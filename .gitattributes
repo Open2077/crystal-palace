@@ -1,0 +1,20 @@
+# line endings: scripts that run on Linux stay LF, Windows runners stay CRLF, everything else is normalised
+* text=auto
+*.sh   text eol=lf
+*.py   text eol=lf
+*.lua  text eol=lf
+*.md   text eol=lf
+*.json text eol=lf
+*.ps1  text eol=crlf
+*.bat  text eol=crlf
+# the NCWE projects are large generated JSON: stored as-is, never diffed
+*.ncwe -text -diff linguist-generated
+world/*.layout.json linguist-generated
+resources/crystal_palace/shared/station.lua linguist-generated
+# binaries
+*.zip binary
+*.jpg binary
+*.png binary
+*.tgz binary
+# the deployed resources are stored byte for byte: the kit's SHA256SUMS and the servers' copies match them
+resources/** -text

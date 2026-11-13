@@ -1,0 +1,255 @@
+#!/usr/bin/env bash
+# Crystal Palace -- install or update the station world + travel resources on an Open77 server.
+#
+#   sudo bash deploy.sh <server-folder> <systemd-unit>
+#   e.g.  sudo bash deploy.sh /opt/open77-live open77-live
+#
+# The server starts its resources one after another and stops at the first one that fails to start, so a
+# broken station would keep every resource after it down: step 5 watches for that and puts everything back.
+#
+# Every step goes to /var/log/crystal-palace/deploy-<time>.log:
+#   1. checks: this kit, the unit runs from the target, archivexl is there (the world needs it)
+#   2. refuses while players are connected (a restart drops them)
+#   3. backup: server.jsonc and any earlier crystal_palace* folders -> <target>/.crystal-palace-backup/<time>/
+#   4. installs resources/crystal_palace_world (the NCWE world package) and resources/crystal_palace,
+#      lists both in resources.load (text edit, comments kept), validates with --check-config
+#   5. restarts the unit and checks: listening, both resources started, crystal_palace's own start line (version,
+#      build, sectors), its sky report and its hotel line, no script errors from them, at least as many resources
+#      started as before
+#   6. anything off -> puts the backup back and restarts (rollback.sh), exit 1
+set -Eeuo pipefail
+
+if [ "$#" -lt 2 ] || [ -z "$1" ] || [ -z "$2" ]; then
+  echo "usage: sudo bash $0 <server-folder> <systemd-unit>   (e.g. /opt/open77-live open77-live)" >&2
+  exit 2
+fi
+TARGET="$1"
+UNIT="$2"
+KIT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+TS="$(date -u +%Y%m%dT%H%M%SZ)"
+LOGDIR="${CP_LOGDIR:-/var/log/crystal-palace}"
+SYSTEMCTL="${CP_SYSTEMCTL:-systemctl}"
+JOURNALCTL="${CP_JOURNALCTL:-journalctl}"
+DOTNET="${CP_DOTNET:-/opt/dotnet/dotnet}"
+WAIT_SECONDS="${CP_WAIT_SECONDS:-300}"
+RESOURCES=(crystal_palace_world crystal_palace)
+# Sent to players' games on purpose (client scripts, no dependencies). Everything else must stay server only.
+CLIENT_OK=(crystal_palace)
+
+mkdir -p "$LOGDIR"
+LOG="$LOGDIR/deploy-$TS.log"
+exec > >(tee -a "$LOG") 2>&1
+log()  { printf '%s [deploy] %s\n' "$(date -u +%FT%TZ)" "$*"; }
+# set -E hands the ERR trap to every $(...) too: only the main shell may report, undo or exit the
+# deploy -- a subshell just fails and the main shell's own ERR trap takes over from there.
+in_main() { [ "${BASHPID:-$$}" = "$$" ]; }
+fail() { in_main || exit 1; log "FAILED: $*"; log "log: $LOG"; exit 1; }
+trap 'fail "unexpected error at line $LINENO: $BASH_COMMAND (exit $?)"' ERR
+redact() { grep -viE 'pin|passkey|password|secret|token|warden|setup|licen[cs]e|credential|connectionstring' || true; }
+started_count() { { grep -a -oE '\[resource:[^]]+\] started generation=' || true; } | sort -u | wc -l; }
+
+[ "$(id -u)" = 0 ] || fail "run it with sudo"
+log "Crystal Palace deploy -- kit=$KIT target=$TARGET unit=$UNIT host=$(hostname)"
+log "kit: crystal_palace $(sed -n 's/^version "\(.*\)"/\1/p' "$KIT/resources/crystal_palace/open77.lua"), world package $(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(d["sha256"][:16], d["bytes"], "bytes, exported", d["exportedUtc"])' "$KIT/resources/crystal_palace_world/ncwe-export.json")"
+
+# ---------------------------------------------------------------- 1. checks
+log "step 1/6: checks"
+# A dependency on a resource without client scripts makes every player's game refuse the set (and the join).
+for r in "${CLIENT_OK[@]}"; do
+  if grep -Eq '^[[:space:]]*dependenc' "$KIT/resources/$r/open77.lua"; then fail "$r declares a dependency; players' games would refuse it"; fi
+  grep -Eq '^[[:space:]]*client_script' "$KIT/resources/$r/open77.lua" || fail "$r has no client_script; it would be refused as a client resource"
+done
+log "client resources in the kit: ${CLIENT_OK[*]} (no dependencies)"
+( cd "$KIT" && sha256sum --quiet -c SHA256SUMS ) || fail "kit files do not match SHA256SUMS -- copy the kit again"
+[ -d "$TARGET/resources" ] && [ -f "$TARGET/server.jsonc" ] || fail "$TARGET is not an Open77 server folder"
+UNIT_TEXT="$("$SYSTEMCTL" cat "$UNIT" 2>/dev/null || true)"
+[ -n "$UNIT_TEXT" ] || fail "no systemd unit $UNIT"
+grep -qF -- "$TARGET" <<<"$UNIT_TEXT" || fail "unit $UNIT does not run from $TARGET"
+. "$KIT/tools/serverlog.sh"
+serverlog_init "$UNIT_TEXT"
+VERSION="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["version"])' "$TARGET/package-manifest.json" 2>/dev/null || echo unknown)"
+log "server version: $VERSION"
+# which server this is (name, game port, slots) -- so the log says plainly where the station went
+IDENT="$(python3 -B -c '
+import sys
+sys.path.insert(0, sys.argv[1])
+import jsonc_load_rule as j
+d = j.parse(open(sys.argv[2]).read())
+i, n = d.get("identity") or {}, d.get("network") or {}
+print("%s (UDP %s, %s slots)" % (i.get("name", "?"), n.get("port", "?"), n.get("maximumPlayers", "?")))
+' "$KIT/tools" "$TARGET/server.jsonc" 2>/dev/null || echo "<unreadable>")"
+log "server: $IDENT"
+[ -f "$TARGET/resources/archivexl/open77.lua" ] || fail "resources/archivexl is missing: the station world needs ArchiveXL"
+python3 -B "$KIT/tools/jsonc_load_rule.py" check "$TARGET/server.jsonc" archivexl >/dev/null || fail "server.jsonc does not parse"
+python3 -B "$KIT/tools/jsonc_load_rule.py" check "$TARGET/server.jsonc" archivexl | grep -q "is listed" \
+  || fail "archivexl is not in resources.load: the station world needs it loaded"
+AXL_HAVE="$(sed -n 's/^version "\(.*\)"/\1/p' "$TARGET/resources/archivexl/open77.lua" | head -n 1)"
+AXL_NEED="$(sed -n 's/^dependency "archivexl >=\(.*\)"/\1/p' "$KIT/resources/crystal_palace_world/open77.lua" | head -n 1)"
+log "archivexl on the server: ${AXL_HAVE:-<unreadable>}; the station world needs >= ${AXL_NEED:-<any>}"
+if [ -n "$AXL_NEED" ]; then
+  [ -n "$AXL_HAVE" ] || fail "cannot read the version in resources/archivexl/open77.lua -- nothing changed"
+  [ "$(printf '%s\n%s\n' "$AXL_NEED" "$AXL_HAVE" | sort -V | head -n 1)" = "$AXL_NEED" ] \
+    || fail "the server's archivexl is $AXL_HAVE but the station world needs >= $AXL_NEED -- nothing changed"
+fi
+
+# ---------------------------------------------------------------- 2. guard
+log "step 2/6: nobody-connected guard"
+QUERY_URL="${CP_QUERY_URL:-$(python3 -B "$KIT/tools/query_url.py" "$TARGET/server.jsonc" 2>/dev/null || true)}"
+players="$(curl -fsS -m 5 "$QUERY_URL" 2>/dev/null | python3 -c 'import json,sys;print(json.load(sys.stdin).get("numplayers","unknown"))' 2>/dev/null || echo unknown)"
+log "players connected: $players (query: ${QUERY_URL:-none})"
+[ "$players" = 0 ] || fail "players connected: $players -- nothing changed. Run again when it is empty."
+SET_URL="${QUERY_URL%/query/v1/status}/resources/v1/set"
+client_set() { curl -fsS -m 10 "$SET_URL" 2>/dev/null | python3 -B "$KIT/tools/client_set.py" 2>/dev/null || true; }
+CLIENT_BEFORE="$(client_set)"
+log "resources sent to players' games now: $(wc -w <<<"$CLIENT_BEFORE") (${SET_URL})"
+
+# ---------------------------------------------------------------- 3. backup
+BACKUP="$TARGET/.crystal-palace-backup/$TS"
+log "step 3/6: backup to $BACKUP"
+mkdir -p "$BACKUP/resources"
+cp -a "$TARGET/server.jsonc" "$BACKUP/server.jsonc"
+for r in "${RESOURCES[@]}"; do
+  if [ -e "$TARGET/resources/$r" ]; then cp -a "$TARGET/resources/$r" "$BACKUP/resources/$r"; log "backed up the earlier resources/$r"; fi
+done
+printf '%s\n' "${RESOURCES[@]}" > "$BACKUP/installed.list"
+cp -a "$KIT/rollback.sh" "$BACKUP/"; mkdir -p "$BACKUP/tools"; cp -a "$KIT"/tools/* "$BACKUP/tools/"
+BEFORE_STARTED="$(serverlog_current_run | started_count)"
+log "resources started by the running server: $BEFORE_STARTED"
+
+PUT_BACK_STARTED=""
+put_back() {
+  in_main || exit 1
+  [ -z "$PUT_BACK_STARTED" ] || fail "$1"
+  PUT_BACK_STARTED=1
+  trap - ERR
+  log "PUTTING IT BACK: $1"
+  CP_LOGDIR="$LOGDIR" CP_SYSTEMCTL="$SYSTEMCTL" CP_JOURNALCTL="$JOURNALCTL" CP_WAIT_SECONDS="$WAIT_SECONDS" \
+    CP_EXPECT_STARTED="$BEFORE_STARTED" \
+    bash "$BACKUP/rollback.sh" "$TARGET" "$UNIT" "$BACKUP" || log "the put-back reported a problem too -- see $LOGDIR"
+  fail "$1"
+}
+trap 'put_back "unexpected error at line $LINENO: $BASH_COMMAND"' ERR
+
+# ---------------------------------------------------------------- 4. install
+log "step 4/6: installing ${RESOURCES[*]}"
+owner="$(stat -c '%u:%g' "$TARGET/resources")"
+for r in "${RESOURCES[@]}"; do
+  rm -rf "${TARGET:?}/resources/.$r.cpnew"
+  cp -a "$KIT/resources/$r" "$TARGET/resources/.$r.cpnew"
+  chown -R "$owner" "$TARGET/resources/.$r.cpnew"
+  rm -rf "${TARGET:?}/resources/$r"
+  mv "$TARGET/resources/.$r.cpnew" "$TARGET/resources/$r"
+  log "resources/$r: $(find "$TARGET/resources/$r" -type f | wc -l) file(s), owner $owner"
+  python3 -B "$KIT/tools/jsonc_load_rule.py" add "$TARGET/server.jsonc" "$r" || put_back "could not list $r in resources.load"
+done
+sha256sum "$TARGET/server.jsonc" | cut -d' ' -f1 > "$BACKUP/post-deploy-server.jsonc.sha256"
+MAINPID="$("$SYSTEMCTL" show -p MainPID --value "$UNIT" 2>/dev/null || echo 0)"
+check_out="$(python3 -B "$KIT/tools/checkconfig.py" "$MAINPID" "$TARGET" "$DOTNET" "$TARGET/Open77.Server.dll" "$TARGET/server.jsonc" 2>&1 || true)"
+redact <<<"$check_out" | sed 's/^/    | /'
+grep -q 'Configuration valid' <<<"$check_out" || put_back "the server does not accept the new server.jsonc (lines above)"
+
+# ---------------------------------------------------------------- 5. restart + verify
+log "step 5/6: restarting $UNIT (up to 90 s to stop)"
+serverlog_mark
+t0="$(date +%s)"
+"$SYSTEMCTL" restart "$UNIT"
+log "restart issued after $(( $(date +%s) - t0 )) s"
+deadline=$(( $(date +%s) + WAIT_SECONDS )); listening=""; world=""; travel=""; station=""; sky=""; hotel=""
+while [ "$(date +%s)" -lt "$deadline" ]; do
+  sleep 3
+  "$SYSTEMCTL" is-active --quiet "$UNIT" || { sleep 6; "$SYSTEMCTL" is-active --quiet "$UNIT" || put_back "$UNIT is not running after the restart"; }
+  out="$(serverlog_since_start)"
+  [ -n "$listening" ] || listening="$(grep -a -m1 -E 'listening on UDP' <<<"$out" || true)"
+  [ -n "$world" ] || world="$(grep -a -m1 -E '\[resource:crystal_palace_world\] (started|failed)' <<<"$out" || true)"
+  [ -n "$travel" ] || travel="$(grep -a -m1 -E '\[resource:crystal_palace\] (started|failed)' <<<"$out" || true)"
+  [ -n "$station" ] || station="$(grep -a -m1 -E '\[crystal_palace\] started [0-9]' <<<"$out" || true)"
+  [ -n "$sky" ] || sky="$(grep -a -m1 -E '\[crystal_palace\] station sky' <<<"$out" || true)"
+  [ -n "$hotel" ] || hotel="$(grep -a -m1 -E '\[crystal_palace\] hotel: [0-9]+ rooms' <<<"$out" || true)"
+  if [ -n "$listening" ] && [ -n "$world" ] && [ -n "$travel" ] && [ -n "$station" ] && [ -n "$sky" ] && [ -n "$hotel" ]; then break; fi
+  # the server starts resources in resources.load order and STOPS at the first one that fails: no point waiting
+  if grep -a -q -E '\[(ERR|FTL)\] Automatic resource start failed' <<<"$out"; then
+    log "the server reported a resource that failed to start -- not waiting any longer"; break
+  fi
+done
+sleep 5
+out="$(serverlog_since_start)"
+[ -n "$listening" ] || listening="$(grep -a -m1 -E 'listening on UDP' <<<"$out" || true)"
+[ -n "$world" ] || world="$(grep -a -m1 -E '\[resource:crystal_palace_world\] (started|failed)' <<<"$out" || true)"
+[ -n "$travel" ] || travel="$(grep -a -m1 -E '\[resource:crystal_palace\] (started|failed)' <<<"$out" || true)"
+[ -n "$station" ] || station="$(grep -a -m1 -E '\[crystal_palace\] started [0-9]' <<<"$out" || true)"
+[ -n "$sky" ] || sky="$(grep -a -m1 -E '\[crystal_palace\] station sky' <<<"$out" || true)"
+[ -n "$hotel" ] || hotel="$(grep -a -m1 -E '\[crystal_palace\] hotel: [0-9]+ rooms' <<<"$out" || true)"
+AFTER_STARTED="$(started_count <<<"$out")"
+log "listening : ${listening:-<not seen>}"
+log "world     : ${world:-<not seen>}"
+log "travel    : ${travel:-<not seen>}"
+log "station   : ${station:-<not seen>}"
+log "sky       : ${sky:-<not seen>}"
+log "hotel     : ${hotel:-<not seen>}"
+log "resources started: $AFTER_STARTED (before: $BEFORE_STARTED)"
+# A resource that fails to start ("[ERR] Automatic resource start failed: ...") also keeps every resource after it in
+# resources.load down, so it is named first, whichever resource it is.
+startfail="$(grep -a -E '\[(ERR|FTL)\] Automatic resource start failed|\[(ERR|FTL)\] .*crystal_palace' <<<"$out" | redact || true)"
+if [ -n "$startfail" ]; then
+  printf '%s\n' "$startfail" | tail -n 10 | sed 's/^/    | /'
+  put_back "the server could not start a resource (lines above), so only $AFTER_STARTED of $BEFORE_STARTED resources run"
+fi
+[ -n "$listening" ] || put_back "the server did not report listening within ${WAIT_SECONDS}s"
+grep -q 'started' <<<"$world" || put_back "crystal_palace_world did not start"
+grep -q 'started' <<<"$travel" || put_back "crystal_palace did not start"
+# crystal_palace's own start line comes from its onResourceStart handler: no line = the handler failed.
+[ -n "$station" ] || put_back "crystal_palace did not log its own start line (its start handler failed?)"
+# the Grand Hotel's module (server/hotel.lua) logs its room count when it loads: no line = it failed to load.
+[ -n "$hotel" ] || put_back "crystal_palace's hotel module did not log its rooms (server/hotel.lua failed to load?)"
+# Lua errors are logged as "[INF] [resource:<name>] script error: ..." (and load/reload failures as [ERR]) -- any
+# from the station's resources undo the deploy.
+errs="$(grep -a -E '\[resource:crystal_palace(_world)?\] script error|\[(ERR|FTL)\] \[resource:crystal_palace(_world)?\]' <<<"$out" | redact || true)"
+[ -z "$errs" ] || { printf '%s\n' "$errs" | tail -n 20 | sed 's/^/    | /'; put_back "the station's resources logged errors (lines above)"; }
+warns="$(grep -a -E '\[WRN\] \[resource:crystal_palace(_world)?\]' <<<"$out" | redact || true)"
+[ -z "$warns" ] || { log "warnings from the station's resources (kept, worth a look):"; printf '%s\n' "$warns" | tail -n 10 | sed 's/^/    | /'; }
+# The players' games hold the space sky themselves (crystal_palace's client script). A server-side sky for the
+# station's bucket is a bonus on servers with a weather API; without it nothing else changes.
+case "$sky" in
+  *"set by the server"*) log "station sky: set by the server for the station's bucket, and held by the players' games" ;;
+  "") log "WARNING: crystal_palace did not report on the station sky; the players' games still hold it (look for 'sky:' lines in their logs)" ;;
+  *) log "station sky: held by the players' games (the server has no sky for the station's bucket -- that is fine)" ;;
+esac
+[ "$AFTER_STARTED" -ge "$BEFORE_STARTED" ] || put_back "only $AFTER_STARTED resources started, $BEFORE_STARTED before"
+# Players' games refuse resources they cannot load, and one refusal stops every join. Only crystal_palace
+# (CLIENT_OK) may join the set sent to players; the world package stays server only (the launcher preloads it).
+CLIENT_AFTER=""
+for _ in $(seq 1 20); do CLIENT_AFTER="$(client_set)"; [ -n "$CLIENT_AFTER" ] && break; sleep 3; done
+log "resources sent to players' games after: $(wc -w <<<"$CLIENT_AFTER")"
+# Plain word matching: no sort/comm, whose order checks depend on the server's locale.
+if [ -n "$CLIENT_BEFORE" ] && [ -n "$CLIENT_AFTER" ]; then
+  added=""; removed=""
+  set -f
+  for n in $CLIENT_AFTER; do
+    case " $CLIENT_BEFORE ${CLIENT_OK[*]} " in *" $n "*) ;; *) added="$added $n" ;; esac
+  done
+  for n in $CLIENT_BEFORE; do case " $CLIENT_AFTER " in *" $n "*) ;; *) removed="$removed $n" ;; esac; done
+  set +f
+  [ -z "$added" ] || put_back "the server now sends players' games resources it did not send before:$added"
+  [ -z "$removed" ] || log "no longer sent to players' games:$removed"
+else
+  log "WARNING: could not read the resource set sent to players (${SET_URL}); join once to check"
+fi
+for r in "${RESOURCES[@]}"; do
+  case " ${CLIENT_OK[*]} " in *" $r "*) continue ;; esac
+  case " $CLIENT_AFTER " in *" $r "*) put_back "$r is sent to players' games; it must stay server only" ;; esac
+done
+for r in "${CLIENT_OK[@]}"; do
+  case " $CLIENT_AFTER " in *" $r "*) log "$r is sent to players' games (expected: space sky + sector tracking)" ;;
+    *) [ -z "$CLIENT_AFTER" ] || log "WARNING: $r is NOT in the set sent to players' games: no space sky and no sector tracking until it is" ;; esac
+done
+
+# ---------------------------------------------------------------- 6. report
+log "step 6/6: done"
+grep -a -E 'crystal_palace|preloads .*crystal|listening on UDP|ERR\]|FTL\]' <<<"$out" | redact | tail -n 20 | sed 's/^/    | /' || true
+log "in game: /shuttle at the NCX Spaceport gate flies you up to the Sky Port (and from the Sky Port back down); /cp_where names your sector"
+log "in game: /room on the station checks you into the Grand Hotel (a private copy of your room); /room leave, /room invite <id>, /room visit <id>"
+log "in game (operator): /cp_go = Sky Port, /cp_back = NCX, /cp_status = report in the server log, /cp_debug = sector toasts, /cp_rooms = the hotel"
+log "undo: sudo bash $BACKUP/rollback.sh $TARGET $UNIT $BACKUP"
+log "backup: $BACKUP   log: $LOG"
+trap - ERR
+exit 0

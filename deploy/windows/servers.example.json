@@ -1,0 +1,7 @@
+{
+  "_comment": "Copy this file to servers.json (same folder) and fill it in. servers.json is in .gitignore: it never goes into the repository.",
+  "host": "your.server.example.com",
+  "user": "your-ssh-user",
+  "staging": { "name": "Staging", "target": "/opt/open77-staging", "unit": "open77-staging" },
+  "live":    { "name": "Live",    "target": "/opt/open77-live",    "unit": "open77-live" }
+}

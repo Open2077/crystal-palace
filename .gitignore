@@ -1,0 +1,15 @@
+# built kits (bash deploy/build-kit.sh) -- the repository root's dist/ only: resources/*/dist/ is the world package
+/dist/
+deploy/windows/cp-kit.tgz
+deploy/windows/cp-kit.tgz.sha256
+# runner and test logs
+deploy/windows/*.log
+tests/*.log
+# Python
+__pycache__/
+*.pyc
+# never commit server secrets, server details or personal data
+deploy/windows/servers.json
+acl.jsonc
+*.key
+*.env

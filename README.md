@@ -1,0 +1,516 @@
+<p align="center">
+  <img src="docs/images/hero.jpg" alt="Crystal Palace: an orbital luxury station for Open77 servers" width="100%">
+</p>
+
+<h1 align="center">Crystal Palace</h1>
+
+<p align="center">
+  <b>An orbital luxury station for Cyberpunk 2077 multiplayer on Open77.</b><br>
+  Fly up from the NCX Spaceport, dock at the Sky Port, and spend the night in a 500-room hotel above the Earth.
+</p>
+
+<p align="center">
+  <img alt="Open77" src="https://img.shields.io/badge/Open77-2.50.0%2Bop77.223-0b1220?style=flat-square&labelColor=3ee6ff&color=0b1220">
+  <img alt="Cyberpunk 2077" src="https://img.shields.io/badge/Cyberpunk%202077-2.5%20%2B%20Phantom%20Liberty-0b1220?style=flat-square&labelColor=fcee0a&color=0b1220">
+  <img alt="World" src="https://img.shields.io/badge/world-1.0.6%20(r6c)-0b1220?style=flat-square&labelColor=ff40be&color=0b1220">
+  <img alt="Resource" src="https://img.shields.io/badge/crystal__palace-0.4.0-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-156%20passing-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
+</p>
+
+---
+
+The Crystal Palace is Cyberpunk 2077's orbital luxury station, built out as a full multiplayer destination for
+[Open77](https://github.com/Open2077) servers. The station hangs in space about 24 km from Night City, with the
+Earth filling the windows. Inside its two habitat rings are casinos with bars on every floor, a nightclub, a spa,
+a pool deck, a rainforest terrarium with ponds and bridges, a food hall, a Phantom Liberty-style arms market with
+a shooting range, the 500-room Grand Hotel, a 150 ft cinema, staff offices, and a glass-domed Head Admin office
+at the very top. Players reach it the way Songbird does: a shuttle launch from the NCX Spaceport.
+
+Two resources make it work:
+
+| Resource | Version | What it is |
+|---|---|---|
+| `crystal_palace_world` | 1.0.6 | The station itself, an [NCWE](#editing-the-world) world (24,232 placed meshes, 1,334 lights, 159 entities, 4,865 collision boxes, 7 elevators). The server preloads it as the required mod `crystal_palace_world-assets` (1.3 MB). The Open77 launcher installs it before the game starts. |
+| `crystal_palace` | 0.4.0 | Server and client Lua: shuttle travel, the space sky, 36 debug sectors, staff-only areas, the Grand Hotel's private rooms, and detailed logging. |
+
+## Contents
+
+- [Gallery](#gallery)
+- [Features](#features)
+- [Requirements](#requirements)
+- [Installation](#installation)
+  - [Option A: one-click from Windows (recommended)](#option-a-one-click-from-windows-recommended)
+  - [Option B: the kit, by hand on the Linux server](#option-b-the-kit-by-hand-on-the-linux-server)
+  - [Option C: fully manual](#option-c-fully-manual)
+  - [Check that it worked](#check-that-it-worked)
+  - [Updating and rolling back](#updating-and-rolling-back)
+  - [What players need](#what-players-need)
+- [Playing: commands](#playing-commands)
+- [Permissions (ACL)](#permissions-acl)
+- [Configuration](#configuration)
+- [Where everything is](#where-everything-is)
+- [How it works](#how-it-works)
+- [Logs and troubleshooting](#logs-and-troubleshooting)
+- [Editing the world](#editing-the-world)
+- [Tests](#tests)
+- [Repository layout](#repository-layout)
+- [Known limits and what still needs an in-game check](#known-limits-and-what-still-needs-an-in-game-check)
+- [Version history](#version-history)
+- [Credits and legal](#credits-and-legal)
+
+## Gallery
+
+Rendered in NCWE Studio's editor viewport. The game's own lighting, reflections and eye adaptation look richer
+in game.
+
+| | | |
+|:---:|:---:|:---:|
+| <img src="docs/images/gallery/station-and-earth.jpg" width="280"><br>The station against the Earth | <img src="docs/images/gallery/arrivals-hall.jpg" width="280"><br>Arrivals hall | <img src="docs/images/gallery/sky-port.jpg" width="280"><br>Sky Port arrival deck |
+| <img src="docs/images/gallery/shuttle-cabin.jpg" width="280"><br>Shuttle cabin (Space Force One seats) | <img src="docs/images/gallery/north-lift.jpg" width="280"><br>North Lift on the Sky Deck | <img src="docs/images/gallery/casino-floor.jpg" width="280"><br>Casino floor |
+| <img src="docs/images/gallery/casino-bar.jpg" width="280"><br>A casino bar by the window | <img src="docs/images/gallery/grand-hotel-corridor.jpg" width="280"><br>Grand Hotel corridor | <img src="docs/images/gallery/grand-hotel-room.jpg" width="280"><br>A Grand Hotel room |
+| <img src="docs/images/gallery/terrarium.jpg" width="280"><br>Terrarium | <img src="docs/images/gallery/food-hall.jpg" width="280"><br>Food Hall | <img src="docs/images/gallery/arms-market.jpg" width="280"><br>Arms Market |
+| <img src="docs/images/gallery/head-admin-dome.jpg" width="280"><br>Head Admin Dome (staff only) | <img src="docs/images/gallery/palace-cinema.jpg" width="280"><br>Palace Cinema | <img src="docs/images/gallery/staff-office.jpg" width="280"><br>Staff office |
+
+## Features
+
+**Getting there**
+- `/shuttle` at the NCX Spaceport gate starts a 33-second launch to orbit (countdown, liftoff shake, engine
+  cutoff, docking). Players ride in the shuttle's cabin, fitted with the game's Space Force One seats. The trip
+  down takes 31 seconds and lands at NCX.
+- The **Sky Port**: a docking bay with a gangway and airlock, opening onto the **Sky Deck**, the station's arrival
+  plaza.
+
+**Getting around**
+- **Grand Lift**: the central lift, stopping at the Palace Cinema, Casino Ring, Galleria, Resort Ring, Sky Garden,
+  Sky Port / Sky Deck and the Head Admin Dome.
+- **North Lift**: a second central lift so a full server doesn't queue at one door. It stops at the Food Hall /
+  Arms Market, Grand Hotel, Sky Port / Sky Deck and the Head Admin Dome.
+- Spoke walkways and spoke lifts out to both rings, and ring elevators between the lower and upper rings.
+
+**Ring L (lower)**: the nightclub; the **west and east casinos**, with island bars and glass bars (6 more bars per
+casino floor in r9) and a staff-only **back office** (MANAGER, SECURITY, CASH, STAFF); the **arrivals hall**; the
+**Sky Lounge**; the **Terrarium**, an Arasaka Tower-style rainforest with ponds and slatted bridges; the **North
+Hall**; the **Food Hall** (sushi, ramen, tacos, steakhouse, noodles, cafe); and the **Arms Market**, with Dogtown
+weapon stalls, Kurtz tents, black-market neon and a shooting range.
+
+**Ring U (upper)**: the hotel suites, the spa, the resort lobby, the **pool deck and Sky Bar**, the staff area, and
+the **Grand Hotel**: 500 numbered rooms in two wings off a lobby, every one a private copy (see
+[the hotel](#the-grand-hotel)).
+
+**On bridges off the Grand Lift**: the **Palace Cinema** (a 150 ft screen), the **Galleria** and the **Sky Garden**.
+
+**At the top**: the **Head Admin Dome**, a glass sphere over the Sky Deck for staff only, with the Head Admin
+office.
+
+**Everywhere**: Night City-style 3-screen ad stands, neon, ambient walkway lights and billboards; the station
+holds a permanent night sky (stars, the Earth, the Moon) instead of Night City's daylight.
+
+**For operators**: 36 named debug sectors (every area has an ID such as `L3` or `HE`), staff-only areas enforced
+by the ACL, a log line for every move, sector change, check-in and failure, and a deploy kit that backs up, checks
+and puts the server back by itself if anything goes wrong.
+
+## Requirements
+
+**Server**
+- An Open77 dedicated server, 2.50.0+op77.x. Tested end to end on **2.50.0+op77.223**, the real server binary in a
+  copy of the server.
+- The **ArchiveXL** resource, **1.28.0 or newer**, listed in `resources.load`. The world package needs it.
+- The **routing-bucket API** (`Open77.routingBuckets`, with `setPlayer`) for private hotel rooms. Without it the
+  station still works and the hotel says so in the log.
+- For the deploy kit: Linux with systemd, `bash`, `python3`, `curl`, `sha256sum`, `tar`, and `sudo` for the person
+  deploying.
+
+**Players**
+- Cyberpunk 2077 **2.5 with Phantom Liberty**. The world uses Phantom Liberty assets: the Dogtown weapon stalls,
+  the Kurtz tents, the shuttle's Space Force One seats and more.
+- The **Open77 launcher**. It downloads and installs the station package (`crystal_palace_world-assets`,
+  1.3 MB) before the game starts.
+
+**For the Windows one-click runners**: Windows 10/11 with the **OpenSSH Client** (Settings, System, Optional
+features).
+
+## Installation
+
+Every way below ends the same: both resources in the server's `resources/` folder, both listed in
+`resources.load` after `archivexl`, and a restart while **nobody is connected**. A restart drops everyone, and
+a running game can't load a new world package anyway.
+
+> **The server starts its resources one after another and stops at the first one that fails to start.** A broken
+> station would keep every resource listed after it down. The deploy kit watches for exactly that and puts the
+> server back. If you install by hand, read the log right after the restart.
+
+### Option A: one-click from Windows (recommended)
+
+1. **Build the kit** from the repository root (Linux, WSL or Git Bash):
+
+   ```bash
+   bash deploy/build-kit.sh
+   # -> dist/cp-kit.tgz and dist/cp-kit.tgz.sha256
+   ```
+
+   The script checks that the world package matches its export manifest, checks Lua syntax (when `luac` is
+   installed) and writes `SHA256SUMS` into the kit. `deploy.sh` refuses a kit whose files don't match it.
+
+2. **Copy** `dist/cp-kit.tgz` and `dist/cp-kit.tgz.sha256` into `deploy/windows/`, next to the `.bat` files.
+
+3. **Tell the runners where your servers are.** Copy `deploy/windows/servers.example.json` to
+   `deploy/windows/servers.json` and fill it in: the SSH host and user, and for each server its folder and
+   systemd unit. A `name` is optional and only used in messages. `servers.json` is in `.gitignore`, so your
+   server details never go into the repository.
+
+   ```json
+   {
+     "host": "your.server.example.com",
+     "user": "your-ssh-user",
+     "staging": { "name": "Staging", "target": "/opt/open77-staging", "unit": "open77-staging" },
+     "live":    { "name": "Live",    "target": "/opt/open77-live",    "unit": "open77-live" }
+   }
+   ```
+
+4. **Double-click** one of these:
+
+   | Runner | What it does |
+   |---|---|
+   | `Deploy-CrystalPalace-Staging-then-Live.bat` | **Recommended.** Deploys to the staging server first, then to the live server, but only if staging passed every check. |
+   | `Deploy-CrystalPalace-Staging.bat` | The staging server only. |
+   | `Deploy-CrystalPalace-Live.bat` | The live server only. |
+
+5. **Type your password** when asked: once for the upload, once for the login, once for `sudo` (sudo usually
+   remembers it for the second server). Live runs ask you to type `LIVE` first. Nothing is stored, and the
+   runners never see your password: `scp`, `ssh` and `sudo` ask for it themselves.
+
+6. Read the output. `== all done ==` and a green **DONE** line mean every server passed. Each run leaves a log
+   next to the runner (`deploy-<where>-<time>.log`). The full server-side log is in `/var/log/crystal-palace/`.
+
+Parameters override `servers.json` (`-Server`, `-User`, `-StagingTarget`, `-StagingUnit`, `-LiveTarget`,
+`-LiveUnit`, or `-Config` for another file). `-DryRun` prints the exact remote command without connecting:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File deploy\windows\Deploy-CrystalPalace.ps1 -Where Both -DryRun
+powershell -ExecutionPolicy Bypass -File deploy\windows\Deploy-CrystalPalace.ps1 -Where Live `
+  -Server your.server.example.com -User your-ssh-user -LiveTarget /opt/open77-live -LiveUnit open77-live
+```
+
+### Option B: the kit, by hand on the Linux server
+
+```bash
+bash deploy/build-kit.sh                               # on your machine
+scp dist/cp-kit.tgz user@your-server:/tmp/cp-kit.tgz
+ssh -t user@your-server
+rm -rf /tmp/cp-kit && mkdir -p /tmp/cp-kit && tar -xzf /tmp/cp-kit.tgz -C /tmp/cp-kit
+sudo bash /tmp/cp-kit/deploy.sh /opt/open77-live open77-live     # <server folder> <systemd unit>
+```
+
+What `deploy.sh` does. Every step goes to `/var/log/crystal-palace/deploy-<time>.log`:
+
+1. **Checks.** The kit matches `SHA256SUMS`. The unit exists and runs from the folder. ArchiveXL is there, listed,
+   and new enough. `crystal_palace` declares no dependency (players' games refuse one, and that blocks every
+   join). It logs the server's name, game port, slots and version.
+2. **Nobody-connected guard.** It asks the server's public query endpoint how many players are on, and stops
+   with nothing changed if it isn't 0.
+3. **Backup.** It copies `server.jsonc` and any earlier `crystal_palace*` folders to
+   `<server>/.crystal-palace-backup/<time>/`, along with a copy of `rollback.sh`.
+4. **Install.** It copies both resources in and adds them to `resources.load` as a text edit, so comments and
+   formatting stay. Then it validates the new configuration with the server's own `--check-config`.
+5. **Restart and verify.** The server must be listening. Both resources must start, with the station's start line
+   (`started 0.4.0: build r6c ... 36 sectors`), the hotel line (`500 rooms ... bucket read yes, bucket move yes`)
+   and the sky line. There must be no script errors and no failed resource start, at least as many resources
+   running as before, and no new resources sent to players' games other than `crystal_palace`.
+6. **Anything off** puts the backup back, restarts, counts the running resources again and exits 1.
+
+Optional environment variables: `CP_WAIT_SECONDS` (default 300), `CP_LOGDIR`, `CP_DOTNET` (default
+`/opt/dotnet/dotnet`), `CP_QUERY_URL`, `CP_SYSTEMCTL`, `CP_JOURNALCTL`.
+
+### Option C: fully manual
+
+1. Copy `resources/crystal_palace_world/` and `resources/crystal_palace/` into the server's `resources/` folder.
+2. Add both to `resources.load` in `server.jsonc`, after `archivexl`:
+
+   ```jsonc
+   "resources": {
+     "load": [
+       // ... what is already there ...
+       "archivexl",
+       "crystal_palace_world",
+       "crystal_palace"
+     ]
+   }
+   ```
+
+3. When nobody is connected: `sudo systemctl restart <unit>`.
+4. Read the log right away and look for the lines in the next section. If `[ERR] Automatic resource start
+   failed` shows up, take the two folders out again and restart. Every resource after the failed one is down.
+
+### Check that it worked
+
+These lines appear in the server log after a good start (`journalctl -u <unit>` or the unit's log file):
+
+```text
+[INF] Resource 'crystal_palace_world' preloads 'dist/crystal-palace-world.zip' as required mod 'crystal_palace_world-assets' (1296473 bytes, sha256=0f5a3b53...)
+[INF] [resource:crystal_palace] [crystal_palace] hotel: 500 rooms in 2 wings, room copies in buckets 7701-8200, private copies from 9001 (server APIs: bucket read yes, bucket move yes, sky per bucket yes)
+[INF] [resource:crystal_palace] started generation=1
+[INF] [resource:crystal_palace_world] started generation=1
+[INF] [resource:crystal_palace] [crystal_palace] started 0.4.0: build r6c, station centre -15000.0 10500.0 14840.0 (radius 2600), 36 sectors, bucket 77, Sky Port -14997.5 10484.0 15416.0, NCX -2380.0 365.0 29.6
+[INF] [resource:crystal_palace] [crystal_palace] station sky set by the server: bucket 77 at 01:00, clock stopped, weather sunny
+[INF] [resource:crystal_palace_world] [crystal_palace_world] NCWE world "Crystal Palace" is installed by the launcher before the game starts.
+```
+
+In game, an operator can type `/cp_status` and read the summary in the server log.
+
+### Updating and rolling back
+
+- **Updating** works the same as installing: build a new kit and run it. Each deploy makes its own backup.
+- **Rolling back**: `Rollback-CrystalPalace-Staging.bat` or `Rollback-CrystalPalace-Live.bat` undoes the newest
+  deploy on that server. `server.jsonc` comes back byte for byte if nobody edited it since. If someone did, only
+  the Crystal Palace entries are taken out. The installed folders move into the backup, so nothing is deleted.
+  Run it again to step back one more deploy. On the server itself:
+
+  ```bash
+  sudo bash <server>/.crystal-palace-backup/<time>/rollback.sh <server> <unit> <server>/.crystal-palace-backup/<time>
+  ```
+
+### What players need
+
+Nothing new to install by hand. After the server restart, players **restart their game from the Open77
+launcher**. The launcher downloads the 1.3 MB station package and installs it before Cyberpunk starts. A game that
+was already running can't load a new world package.
+
+## Playing: commands
+
+| Command | Who | What it does |
+|---|---|---|
+| `/shuttle` | everyone | At the NCX Spaceport gate (within 120 m of the gate or the pad): fly up to the Sky Port. On the station (Sky Deck, gangway or cabin): fly back down to NCX. 20 s cooldown. |
+| `/room` | everyone | On the station: check in to the Grand Hotel (the lowest free room number), or go back to your room. |
+| `/room leave` | everyone | Check out. |
+| `/room invite <id>` / `/room uninvite <id>` | everyone | Let a player into your room's copy (up to 8 guests), or take them off the list. |
+| `/room visit <id>` | everyone | Go to the room of a player who invited you. |
+| `/room info` | everyone | Your room, your guests, and where you stand. |
+| `/cp_where` | everyone | Your sector, position and bucket (also logged). |
+| `/cp_go` | operators | Teleport to the Sky Deck. |
+| `/cp_back` | operators | Teleport to the NCX gate. |
+| `/cp_status` | operators | Writes a full report to the server log: every player's position and sector, recent moves, shuttles, hotel. |
+| `/cp_debug` | operators | Toggles a toast each time your sector changes. |
+| `/cp_rooms` | operators | Writes the hotel's state to the server log: who has which room, guests, bucket moves, failures. |
+
+## Permissions (ACL)
+
+Open77 has one source of rights: the server ACL (`acl.jsonc`, written by Warden's **Players, Rights** and
+**Access** pages, or by hand).
+
+| Permission | Lets a player |
+|---|---|
+| `command.cp_go`, `command.cp_back`, `command.cp_status`, `command.cp_debug`, `command.cp_rooms` | Use the operator commands. `command.cp_go` also counts as staff for the areas below. |
+| `crystal_palace.staff` | Into the staff area (`U5`), the casino back office (`LB`) and the Head Admin Dome (`T2`), which holds the Head Admin office. |
+| `crystal_palace.admin` | The same areas. The config also has an admin-only level (`guards.admin`), but no sector uses it in r6c. |
+
+Without one of these, a player who walks into the **Head Admin Dome** is taken back to the Sky Deck. A player in
+the **staff area** or the **casino back office** is warned and logged.
+
+A role you can paste into `acl.jsonc` (then give it to a principal with `"role": "palace-staff"`):
+
+```jsonc
+"roles": [
+  { "name": "palace-staff", "permissions": [ "crystal_palace.staff" ] },
+  { "name": "palace-admin", "permissions": [ "crystal_palace.admin", "command.cp_go", "command.cp_back",
+                                              "command.cp_status", "command.cp_debug", "command.cp_rooms" ] }
+]
+```
+
+## Configuration
+
+Everything you are likely to change is in `resources/crystal_palace/shared/config.lua`.
+`shared/station.lua` holds where things are. It is generated with the world, so don't edit it by hand (see
+[Editing the world](#editing-the-world)).
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `bucket` | `77` | The station's own routing bucket: players on the station only see each other. |
+| `environment` | 01:00, `sunny` | The space look. Clock stopped at 1 a.m. with a clear sky, so the game draws a black sky with stars, the Earth and the Moon. Players' games hold it themselves. Servers with a per-bucket environment set it as well. |
+| `ncx.arrival`, `ncx.pad`, `ncx.boardRadius` | NCX gate, ep1 launch pad, 120 m | Night City's end of the shuttle line, and how close `/shuttle` works. |
+| `shuttle.command`, `shuttle.cooldownMs` | `shuttle`, 20000 | The command word and the per-player cooldown. |
+| `shuttle.boardSectors` | `T1`, `T3`, `SH` | Where `/shuttle` works on the station: Sky Deck, gangway, cabin. |
+| `shuttle.up` / `shuttle.down` | 7 and 6 steps | The flight script: seconds after boarding, the message, an optional screen effect. |
+| `guards.dome` / `guards.staff` | eject / warn | Who may stay where (any permission listed is enough), and what happens to everyone else. `guards.admin` (eject, admins only) is there for a sector you mark admin-only. |
+| `hotel.command` | `room` | The hotel's command word. |
+| `hotel.roomBucketBase` | `7700` | Room *n*'s shared copy is bucket 7700 + *n* (7701 to 8200). |
+| `hotel.privateBucketBase` | `9000` | Player *p* alone in someone else's room, or in a suite, is in bucket 9000 + *p*. |
+| `hotel.maxInvites`, `hotel.sweepMs` | 8, 1000 | Guests per room; how often everyone's position is checked against the rooms. |
+| `log.whereEveryMs`, `log.sectorChanges` | 60000, true | A position line per player on the station each minute; a line for each sector change. |
+
+Pick bucket numbers that no other resource on your server uses (for example, a character-selection screen that
+parks players in buckets of their own).
+
+## Where everything is
+
+The station's rings sit around a vertical axis at **x -15000, y 10500**. Angles are measured counter-clockwise
+from +X. The lower ring's floor is at z 15042, the upper ring's at z 15192, and the Sky Deck at z 15416.
+`/cp_debug` shows the sector IDs in game. The full table is in [`docs/SECTORS.md`](docs/SECTORS.md).
+
+| Where | Sectors |
+|---|---|
+| Arrival | `T1` Sky Port and Sky Deck, `T3` Sky Port gangway, `SH` Shuttle cabin, `T2` Head Admin Dome |
+| Lifts and walkways | `C0` Grand Lift, `C6` North Lift, `C1` to `C5` spoke walkways and bridges, `C7`/`C8` north walkways |
+| Bridges off the Grand Lift | `W1` Palace Cinema, `W2` Galleria, `W3` Sky Garden |
+| Ring L (z 15042) | `L4` Nightclub (-150° to -129°), `L2` West casino (-129° to -96°) with `LB` back office, `L1` Arrivals hall (-96° to -84°), `L3` East casino (-84° to -51°), `L5` Sky Lounge (-51° to -30°), `L6` Terrarium (-30° to -3°), `L9` Arms Market (51° to 84°), `L7` North Hall (84° to 96°), `L8` Food Hall (96° to 129°) |
+| Ring U (z 15192) | `U4` Hotel suites (-150° to -117°), `U3` Spa, `U1` Resort lobby, `U2` Pool deck and Sky Bar (-84° to -30°), `U5` Staff area (-30° to -12°), `HE` Grand Hotel east wing (-10.5° to 84°), `U6` Grand Hotel lobby (84° to 96°), `HW` west wing (96° to 201°) |
+
+## How it works
+
+### Travel
+
+`/shuttle` puts the player in the shuttle cabin and plays the flight script as notifications with screen effects.
+At the end, the player is moved to the destination with a fade and into the right routing bucket: 77 on the
+station, 0 in Night City. Every move is logged with its outcome and its time in milliseconds, failures with their
+reason. A player who logs off on the station comes back where they stood, in the station's bucket, or in a private
+copy of the room if they stood in a hotel room.
+
+### The space sky
+
+Night City has a day/night cycle and weather. Space doesn't. Every game on the station holds its own clock at 01:00
+with a clear sky, so there is no sun and no cloud, and the game draws a black sky with the starfield. The station
+package adds an Earth 1.7 km in radius 3 km away, a Moon, and spot lights that throw sunlight onto the Earth. On
+servers with a per-bucket environment API, the server sets the same sky for bucket 77 too.
+
+### Sectors
+
+`shared/station.lua` describes the station as 36 sectors: rings by angle, radius and height, plus boxes and
+cylinders. The first match wins. Each player's game works out its own sector and reports changes to the server,
+which logs them, runs the staff guards and feeds the hotel. The debug toasts (`/cp_debug`) show the same thing.
+
+### The Grand Hotel
+
+Rooms 1 to 236 are in the east wing and 237 to 500 in the west wing. Odd and even numbers face each other across
+the corridor. "Private copy" means routing buckets:
+
+- The room's **owner and their invited guests** share bucket `7700 + room`.
+- **Anyone else** who walks into a room, and anyone in an old **suite**, gets bucket `9000 + player id`. They are
+  alone there and see no one.
+- **Corridors and the rest of the station** are bucket 77.
+
+The world is the same for everyone. Only who sees whom changes. A sweep checks positions every second, and
+sector reports move players at once. Disconnecting releases the room and the player's invitations.
+
+### Lifts
+
+The lifts are NCWE elevators: the Grand Lift (7 stops), the North Lift (4 stops), two north spoke lifts, a spoke
+lift and two ring elevators. They are part of the world package and run in each player's game.
+
+## Logs and troubleshooting
+
+Everything the resource does is logged with a `[crystal_palace]` prefix. Look for `travel`, `guard:`, `hotel:`,
+`sector` and `status:` lines. The deploy kit logs to `/var/log/crystal-palace/` (`deploy-*.log`,
+`rollback-*.log`).
+
+| Symptom | Look at | Usually |
+|---|---|---|
+| Joining fails with "resources could not load" | The server log at join time; `deploy.sh` step 1 | A client resource declared a dependency, or the game is older than the package. `crystal_palace` must have no `dependency` line. Restart the game from the launcher. |
+| The station is bright and sunny | The `station sky` log line; the player's game log (`sky:` lines) | The game didn't get `crystal_palace` (not in the resource set), or another resource forces the time or weather in bucket 77. |
+| Hotel rooms are not private | The hotel load line (`server APIs: ...`); `/cp_rooms` | The server lacks `routingBuckets.setPlayer` (the hotel then moves players with an on-the-spot teleport), or another resource moves buckets. |
+| Someone can't get into the dome | `guard:` lines | The ACL doesn't grant `crystal_palace.staff`, `crystal_palace.admin` or `command.cp_go`. |
+| A deploy refuses | The first `FAILED:` line | Players connected; ArchiveXL too old or not listed; wrong folder or unit. Nothing changed. |
+| A deploy put the server back | The `[ERR]` lines it prints | Fix what they name. The server is as it was before the deploy. |
+| Only some resources run after a manual install | `[ERR] Automatic resource start failed` | That resource failed, and every one after it never started. |
+
+## Editing the world
+
+The world is an **NCWE Studio** project: [`world/crystal_palace.ncwe`](world/crystal_palace.ncwe) (project "Crystal
+Palace"). There are two ways to change it.
+
+**By hand in NCWE Studio.** Open the project, edit, then export it as an Open77 resource. That replaces
+`resources/crystal_palace_world/` (new version, new `dist/crystal-palace-world.zip`, new `ncwe-export.json`). If you
+moved or added whole areas, update the sectors in `shared/station.lua` to match.
+
+**With the generator.** [`generator/`](generator/) builds the whole station from the base import
+(`base-station.ncwe`) in Python: the rings, interiors, lifts, lights, collisions, the Grand Hotel's 500 rooms, the
+space backdrop, and the shift out into space. It also writes the layout that `station.lua` and
+[`docs/SECTORS.md`](docs/SECTORS.md) come from:
+
+```bash
+cd generator
+python3 build5.py base-station.ncwe ../world/crystal_palace.ncwe          # ~2 s; writes ../world/crystal_palace.layout.json
+python3 gen_station_lua.py ../world/crystal_palace.layout.json ../resources/crystal_palace ../docs/SECTORS.md r6c
+```
+
+The generator is deterministic. Rebuilding gives the same 24,232 meshes, 1,493 elements, 4,865 collisions and 7
+elevators, a byte-identical layout, `station.lua` and `SECTORS.md`, and new object IDs. **It rebuilds the project
+from scratch, so edits made by hand in Studio are lost.** Pick one way per change.
+
+Coordinates: the generator works in a *design frame* (the station as first imported, near x -15000 y -5000 z 3000)
+and moves everything by `SHIFT = (0, 15500, 11000)` at the end (`build5_shift.py`). Every coordinate stays inside
+±16384 m, REDengine's world-position range.
+
+## Tests
+
+The Lua resource runs in a stand-in for the Open77 runtime ([`tests/harness.lua`](tests/harness.lua)), with a fake
+clock, players, teleports, buckets, notifications and ACL:
+
+```bash
+python3 -m pip install lupa
+python3 tests/run_tests.py resources/crystal_palace world/crystal_palace.layout.json
+# ... 156 checks, "ALL PASS"
+```
+
+They cover:
+
+- Start-up and logging.
+- `/cp_go` and `/cp_back` with promise and non-promise teleports.
+- The shuttle in both directions, its cooldown and where it may board.
+- Every sector, including ring wrap-around past 180°.
+- The staff guards, with eject and warn.
+- Rejoins on the station.
+- The hotel: check-in, private copies, invites, visits, the corridor, suites, check-out, disconnects, all 500
+  room doors, and servers without a bucket API or without `setPlayer`.
+
+Before each release, the deploy kit is also run against a copy of the real server (Open77 2.50.0+op77.223): a
+good deploy, a deliberately broken one (put back in under a minute), the Staging-then-Live chain, and the rollback.
+
+## Repository layout
+
+```text
+crystal-palace/
+├─ resources/
+│  ├─ crystal_palace/            Lua resource 0.4.0 (server: main, shuttle, hotel; client: sky + sectors)
+│  └─ crystal_palace_world/      NCWE world 1.0.6: open77.lua, ncwe-export.json, dist/crystal-palace-world.zip
+├─ world/
+│  ├─ crystal_palace.ncwe        the NCWE Studio project (open this in Studio)
+│  └─ crystal_palace.layout.json sectors, points, lifts, hotel rooms (input for station.lua)
+├─ generator/                    Python that builds the world from base-station.ncwe, and station.lua from the layout
+├─ deploy/
+│  ├─ deploy.sh, rollback.sh     the server side of the kit (backup, guard, install, verify, put back)
+│  ├─ tools/                     jsonc load-rule editor, config check, query/log helpers
+│  ├─ build-kit.sh               builds dist/cp-kit.tgz (+ .sha256) from this repository
+│  └─ windows/                   one-click runners: Deploy-CrystalPalace*.bat/.ps1, Rollback-CrystalPalace*.bat/.ps1
+├─ tests/                        run_tests.py + harness.lua, server_test.lua, client_test.lua
+└─ docs/
+   ├─ SECTORS.md                 every sector with its bounds
+   └─ images/                    hero.jpg and the gallery
+```
+
+## Known limits and what still needs an in-game check
+
+- **Screenshots come from NCWE Studio's editor.** Its night preview has no eye adaptation, so the game itself is
+  brighter and richer.
+- **Not yet verified in game**: how bright the Earth and the new sunlight look through the windows at the
+  station's 01:00 sky; room privacy with two players (same room number, then `/room invite`); the frame rate around
+  the hotel and casinos (~24k meshes); ad videos on the TV stands.
+- The white spire around the lifts at the Sky Deck and the dome has no collision, so players walk through it to
+  the lift doors. Glowing portals and name plates mark the doors.
+- Bucket numbers 77, 7701 to 8200 and 9001 and up must be free on your server.
+
+## Version history
+
+| Kit | World | Resource | Highlights |
+|---|---|---|---|
+| r9 | 1.0.6 (r6c) | 0.4.0 | North Lift and north walkways; Food Hall; Arms Market with range; Grand Hotel with 500 private rooms and `/room`; 6 more bars per casino floor and a staff back office; Head Admin Dome guard; Earth closer, with sunlight. Deploy kit: names a failed resource start and puts the server back at once; Staging-then-Live runner. |
+| r8 | 1.0.5 (r6b) | 0.3.0 | Real Space Force One shuttle seats; terrarium ponds and bridges; glass Head Admin Dome; Night City 3-screen ad stands. |
+| r5 to r7 | 1.0.1 to 1.0.4 | 0.2.x | Roofs everywhere; debug sectors; TV poles; terrarium; staff area; head admin room; Sky Port with a docked shuttle; the Earth in the windows; the whole station moved out into space; the permanent night sky. |
+| r1 to r4 | | | Luxury interiors inside both rings: casinos, nightclub, spa, pools, hotel suites; the Grand Lift; cinema, galleria, Sky Garden; neon and billboards. |
+
+## Credits and legal
+
+- **Cyberpunk 2077**, **Phantom Liberty** and every game asset this world uses are © CD PROJEKT S.A. This
+  repository contains no game files. The world refers to the game's own meshes by path, and NCWE builds a package
+  that loads them from each player's installed game.
+- Built for and with **Open77**, NCWE Studio and fivem2open77 Studio.
+- Private repository. All rights reserved by the owner. Don't commit server secrets here (`acl.jsonc`, keys,
+  database strings or license keys).

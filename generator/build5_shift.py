@@ -1,0 +1,41 @@
+# build5 final step (exec'd last inside build5.py): move the whole palace out into space. Everything was built in
+# the design frame (the station as first imported at x -15000 y -5000 z 3000..4678, about 4 km over the sea west of
+# Morro Rock). The shift lifts it 11 km and moves it 15.5 km north: the station base sits at 14 km, the Night City
+# map is 22+ km away and behind the windows. Every coordinate stays inside +-16384 m (REDengine's WorldPosition is
+# fixed point, 17 fractional bits) -- the highest walkable floor is the Head Admin office at 15426.
+SHIFT = (0.0, 15500.0, 11000.0)
+
+
+def _shift(pos):
+    pos["X"] = round(pos["X"] + SHIFT[0], 4)
+    pos["Y"] = round(pos["Y"] + SHIFT[1], 4)
+    pos["Z"] = round(pos["Z"] + SHIFT[2], 4)
+
+
+moved = {"added": 0, "elements": 0, "collisions": 0, "elevators": 0}
+for table, key in ((p.added, "added"), (p.elements, "elements"), (p.collisions, "collisions")):
+    for obj in table.values():
+        _shift(obj["Transform"]["Position"])
+        moved[key] += 1
+for lift_ in p.d["Changes"]["Elevators"].values():
+    _shift(lift_["Position"])
+    moved["elevators"] += 1
+worst = 0.0
+for table in (p.added, p.elements, p.collisions):
+    for obj in table.values():
+        pos = obj["Transform"]["Position"]
+        worst = max(worst, abs(pos["X"]), abs(pos["Y"]), abs(pos["Z"]))
+print("shift", SHIFT, "moved", moved, "largest coordinate %.1f" % worst)
+assert worst < 16384.0, "a node lies outside REDengine's WorldPosition range"
+
+# hand the sector table and the travel points to the resource generator (design frame + the shift)
+out_dir = os.path.dirname(os.path.abspath(dst))
+# <out>.ncwe -> <out>.layout.json next to it
+with open(os.path.join(out_dir, os.path.splitext(os.path.basename(dst))[0] + ".layout.json"), "w") as f_:
+    _json.dump({"shift": SHIFT, "station_center_design": STATION_C, "ring_center_design": (CX, CY),
+                "sectors": SECTORS, "points": NEW_POINTS, "space": SPACE_INFO,
+                "grand_lift": {"x": GL_X, "y": GL_Y, "floors": [f["Height"] for f in grand["Floors"]],
+                               "names": [f["Name"] for f in grand["Floors"]], "base_z": D1_Z},
+                "admin_box": (AX0, AY0, ADMIN_Z, AX1, AY1, ADMIN_Z + AH), "dome": (CX, CY, ADMIN_Z, DOME_R), "cabin": CAB, "shuttle": (SX0, SY0, SZ0, SYAW),
+                "north_lift": NORTH_INFO["lift"], "hotel": HOTEL_LAYOUT},
+               f_, indent=1)
