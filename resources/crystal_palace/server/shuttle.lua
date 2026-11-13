@@ -1,10 +1,13 @@
 -- Crystal Palace (server): the shuttle between NCX Spaceport and the Sky Port.
 --
--- /shuttle (everyone) at the NCX gate or pad: you are taken aboard shuttle CP-7 -- its cabin is docked at the Sky
--- Port, in the station's bucket -- and fly up: countdown, liftoff, orbit, docking, about 33 s of messages and a little
--- shaking. Then you walk out through the airlock and the gangway onto the Sky Deck.
--- /shuttle on the Sky Deck, the gangway or in the cabin: aboard, undock, re-entry, touchdown at NCX (about 31 s).
--- Leaving the cabin or disconnecting during a flight cancels it. Every step of every flight is logged with its id.
+-- /shuttle (everyone; also /cp_shuttle) at the NCX gate or pad: you are taken aboard shuttle CP-7 -- its cabin is
+-- docked at the Sky Port, in the station's bucket -- and fly up: countdown, liftoff, orbit, docking, about 33 s of
+-- messages and a little shaking. Then you walk out through the airlock and the gangway onto the Sky Deck.
+-- /shuttle anywhere on the station (config.shuttle.boardAnywhere; else only at the Sky Port): aboard, undock, re-entry,
+-- touchdown at NCX (about 31 s). Walking out of the cabin (further than cabinRadius, cabinMisses looks in a row) or
+-- disconnecting during a flight cancels it. A cabin that cannot be reached does not stop a flight: it flies without
+-- it and lands (down) or docks at the Sky Port (up). A landing that fails is tried again. Every step of every flight
+-- is logged with its id.
 local cfg = CrystalPalace.config
 local scfg = cfg.shuttle
 local log, notify, fmtPos = CrystalPalace.log, CrystalPalace.notify, CrystalPalace.fmtPos
@@ -44,6 +47,7 @@ local function boardingDirection(playerId)
     if CrystalPalace.onStation(pos) then
         local _, sector = CrystalPalace.describe(pos)
         if sector and scfg.boardSectors[sector.id] then return "down", sector.id, pos end
+        if scfg.boardAnywhere then return "down", sector and sector.id or "the station", pos end
         return nil, "board at the Sky Port: take the Grand Lift to the Sky Deck", pos
     end
     local nearGate = CrystalPalace.distance(pos, cfg.ncx.arrival) <= cfg.ncx.boardRadius
@@ -52,11 +56,13 @@ local function boardingDirection(playerId)
     return nil, ("board at NCX Spaceport (Morro Rock), %.0f m from here"):format(CrystalPalace.distance(pos, cfg.ncx.arrival)), pos
 end
 
+-- Aboard: in the cabin's sector, or (scfg.cabinRadius) close enough to the cabin that a nudge does not count as leaving.
 local function inCabin(playerId)
     local pos = Open77.players.position(playerId)
-    if not pos then return false, nil end
+    if not pos then return false, nil, nil end
     local _, sector = CrystalPalace.describe(pos)
-    return sector ~= nil and sector.id == "SH", pos
+    local d = CrystalPalace.distance(pos, cfg.station.cabin)
+    return (sector ~= nil and sector.id == "SH") or d <= (tonumber(scfg.cabinRadius) or 0), pos, d
 end
 
 local function fly(f)
@@ -72,14 +78,24 @@ local function fly(f)
             record(f, "player left the server")
             return
         end
-        if f.dir == "down" and i > 1 and not step.done then
-            local aboard, pos = inCabin(f.player)
-            if not aboard then
-                log("shuttle #%d: player %d left the cabin at step %d (now at %s): flight cancelled", f.id, f.player, i, fmtPos(pos))
-                notify(f.player, "warning", "You left the shuttle. Flight cancelled.")
-                flights[f.player] = nil
-                record(f, "left the cabin")
-                return
+        if f.dir == "down" and i > 1 and not step.done and not f.noCabin then
+            local aboard, pos, d = inCabin(f.player)
+            if aboard then
+                f.misses = 0
+            else
+                f.misses = (f.misses or 0) + 1
+                local need = tonumber(scfg.cabinMisses) or 1
+                if f.misses >= need then
+                    log("shuttle #%d: player %d left the cabin at step %d (now at %s, %s, %.0f m from it): flight cancelled",
+                        f.id, f.player, i, fmtPos(pos), tostring((CrystalPalace.describe(pos))), d or -1)
+                    notify(f.player, "warning", "You left the shuttle. Flight cancelled.")
+                    flights[f.player] = nil
+                    record(f, "left the cabin")
+                    return
+                end
+                log("shuttle #%d: player %d is outside the cabin at step %d (%s, %.0f m from it): %d more look%s before "
+                    .. "the flight is cancelled", f.id, f.player, i, fmtPos(pos), d or -1, need - f.misses,
+                    need - f.misses == 1 and "" or "s")
             end
         end
         log("shuttle #%d: player %d %s step %d/%d at %.1f s: %s", f.id, f.player, f.dir, i, #steps,
@@ -88,34 +104,61 @@ local function fly(f)
         screenFx(f.player, step.fx, f.id)
     end
     -- arrival
-    if f.dir == "up" then
+    local elapsed = function() return (GetGameTimer() - f.started) / 1000 end
+    if f.dir == "up" and not f.noCabin then
         local aboard, pos = inCabin(f.player)
-        log("shuttle #%d: player %d docked at the Sky Port after %.1f s, %s (%s)", f.id, f.player,
-            (GetGameTimer() - f.started) / 1000, aboard and "still in the cabin" or "already out of the cabin",
-            (CrystalPalace.describe(pos)))
+        log("shuttle #%d: player %d docked at the Sky Port after %.1f s, %s (%s)", f.id, f.player, elapsed(),
+            aboard and "still in the cabin" or "already out of the cabin", tostring((CrystalPalace.describe(pos))))
         flights[f.player] = nil
         lastFlight[f.player] = GetGameTimer()
         record(f, "docked")
         return
     end
-    local ok, reason = CrystalPalace.travel(f.player, "ncx", "shuttle #" .. f.id .. " landing", function(placed, why)
-        flights[f.player] = nil
-        lastFlight[f.player] = GetGameTimer()
-        if placed then
-            log("shuttle #%d: player %d landed at NCX after %.1f s", f.id, f.player, (GetGameTimer() - f.started) / 1000)
-            record(f, "landed")
-        else
-            log("shuttle #%d: player %d could not be landed at NCX: %s", f.id, f.player, tostring(why))
-            notify(f.player, "error", "Landing failed: " .. tostring(why) .. ". Try /shuttle again.")
-            record(f, "landing failed: " .. tostring(why))
+    -- down: land at NCX; up without a cabin: straight onto the Sky Deck. A failed move is tried again.
+    local where = f.dir == "up" and "station" or "ncx"
+    local name = f.dir == "up" and "the Sky Port" or "NCX"
+    local retries = tonumber(scfg.landRetries) or 0
+    local tries = 0
+    local function land()
+        if flights[f.player] ~= f then return end
+        if not Open77.players.get(f.player) then
+            log("shuttle #%d: player %d is gone before the landing: flight over", f.id, f.player)
+            flights[f.player] = nil
+            record(f, "player left the server")
+            return
         end
-    end)
-    if not ok then
-        flights[f.player] = nil
-        log("shuttle #%d: player %d landing refused: %s", f.id, f.player, tostring(reason))
-        notify(f.player, "error", "Landing refused: " .. tostring(reason))
-        record(f, "landing refused: " .. tostring(reason))
+        tries = tries + 1
+        local started = false
+        local function failed(why, refusedAtOnce)
+            if tries <= retries then
+                log("shuttle #%d: player %d: %s at %s %s (%s): trying again in 3 s (%d/%d)", f.id, f.player,
+                    f.dir == "up" and "arrival" or "landing", name, refusedAtOnce and "refused" or "failed", tostring(why),
+                    tries, retries)
+                SetTimeout(3000, land)
+                return
+            end
+            flights[f.player] = nil
+            lastFlight[f.player] = GetGameTimer()
+            log("shuttle #%d: player %d could not be %s %s after %d tries: %s", f.id, f.player,
+                f.dir == "up" and "brought to" or "landed at", name, tries, tostring(why))
+            notify(f.player, "error", (f.dir == "up" and "Docking" or "Landing") .. " failed: " .. tostring(why) ..
+                ". Try /" .. scfg.command .. " again.")
+            record(f, (f.dir == "up" and "arrival" or "landing") .. " failed: " .. tostring(why))
+        end
+        local ok, reason = CrystalPalace.travel(f.player, where, "shuttle #" .. f.id .. (f.dir == "up" and " arrival" or " landing"),
+            function(placed, why)
+                if not started or flights[f.player] ~= f then return end
+                if not placed then failed(why, false) return end
+                flights[f.player] = nil
+                lastFlight[f.player] = GetGameTimer()
+                log("shuttle #%d: player %d %s %s after %.1f s%s", f.id, f.player, f.dir == "up" and "arrived at" or "landed at",
+                    name, elapsed(), tries > 1 and (" (try " .. tries .. ")") or "")
+                record(f, f.dir == "up" and "arrived without the cabin" or "landed")
+            end)
+        started = ok == true
+        if not ok then failed(reason, true) end
     end
+    land()
 end
 
 local function board(playerId)
@@ -137,39 +180,60 @@ local function board(playerId)
         CreateThread(function() fly(f) end)
     end
     local aboard = inCabin(playerId)
-    if aboard then
+    if aboard and dir == "down" then
         log("shuttle #%d: player %d is already in the cabin", f.id, playerId)
         start()
         return true
     end
+    -- the cabin: a flight that cannot reach it still flies (and lands at NCX, or arrives on the Sky Deck)
+    local started = false
+    local function withoutCabin(why)
+        f.noCabin = true
+        log("shuttle #%d: player %d could not be taken into the cabin (%s): flying without it", f.id, playerId, tostring(why))
+        start()
+    end
     local ok, reason = CrystalPalace.travel(playerId, "cabin", "shuttle #" .. f.id .. " boarding", function(placed, why)
-        if flights[playerId] ~= f then return end
-        if not placed then
-            flights[playerId] = nil
-            log("shuttle #%d: boarding failed for player %d: %s", f.id, playerId, tostring(why))
-            notify(playerId, "error", "Boarding failed: " .. tostring(why))
-            record(f, "boarding failed: " .. tostring(why))
-            return
-        end
+        if not started or flights[playerId] ~= f then return end
+        if not placed then withoutCabin(why) return end
         start()
     end)
+    started = ok == true
     if not ok then
-        flights[playerId] = nil
-        log("shuttle #%d: boarding refused for player %d: %s", f.id, playerId, tostring(reason))
-        record(f, "boarding refused: " .. tostring(reason))
-        return false, reason
+        if reason == "player_not_ready" or reason == "already_travelling" or reason == "invalid_player" then
+            flights[playerId] = nil
+            log("shuttle #%d: boarding refused for player %d: %s", f.id, playerId, tostring(reason))
+            record(f, "boarding refused: " .. tostring(reason))
+            return false, reason
+        end
+        withoutCabin(reason)
     end
     return true
 end
 CrystalPalace.boardShuttle = board
 
-RegisterCommand(scfg.command, function(source)
+local function shuttleCommand(source, _, raw)
     local ok, reason = board(source)
     if not ok then
-        log("shuttle: player %s cannot board: %s", tostring(source), tostring(reason))
+        log("shuttle: player %s cannot board: %s (%s)", tostring(source), tostring(reason), tostring(raw or ("/" .. scfg.command)))
         notify(source, "warning", "Shuttle: " .. tostring(reason))
     end
-end, false)
+end
+RegisterCommand(scfg.command, shuttleCommand, false)
+local names = { "/" .. scfg.command }
+for _, alias in ipairs(scfg.aliases or {}) do
+    if type(alias) == "string" and alias ~= "" and alias ~= scfg.command then
+        RegisterCommand(alias, shuttleCommand, false)
+        names[#names + 1] = "/" .. alias
+    end
+end
+
+AddEventHandler("onResourceStart", function(name)
+    if name ~= GetCurrentResourceName() then return end
+    log("shuttle: %s open to everyone; down from %s; cabin radius %.0f m, cancelled after %d looks outside; a failed "
+        .. "landing is tried %d more time%s", table.concat(names, " and "),
+        scfg.boardAnywhere and "anywhere on the station" or "the Sky Port only", tonumber(scfg.cabinRadius) or 0,
+        tonumber(scfg.cabinMisses) or 1, tonumber(scfg.landRetries) or 0, (tonumber(scfg.landRetries) or 0) == 1 and "" or "s")
+end)
 
 AddEventHandler("playerDropped", function()
     local id = tonumber(source)

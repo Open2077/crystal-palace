@@ -1,13 +1,14 @@
 -- Crystal Palace (server): travel between NCX and the station, the station's sky, sectors, staff guards.
 --
--- Commands (operators): cp_go, cp_back, cp_status, cp_debug, cp_rooms.  Everyone: cp_where, shuttle (server/shuttle.lua),
--- room (the Grand Hotel, server/hotel.lua).
+-- Commands (operators): cp_go, cp_back, cp_status, cp_debug, cp_rooms, cp_spawn (server/spawn.lua).  Everyone: cp_where,
+-- shuttle (server/shuttle.lua), room (the Grand Hotel, server/hotel.lua).
+-- Every joiner starts at the spawn point on the Sky Deck (server/spawn.lua, config.spawn).
 -- Every move is logged with its outcome and timing, every sector change a player's game reports is logged, and once a
 -- minute every player on the station is logged with their sector. Failures always name their reason.
 local cfg = CrystalPalace.config
 local layout = CrystalPalace.layout
 local RESOURCE = GetCurrentResourceName()
-local VERSION = "0.4.1"
+local VERSION = "0.5.0"
 
 local function log(fmt, ...)
     print(("[crystal_palace] " .. fmt):format(...))
@@ -113,6 +114,11 @@ end
 
 local travelling = {}   -- playerId -> destination label while a move is in flight
 local history = {}      -- the last 30 moves, newest last
+local moves = {}        -- playerId -> how many moves this resource has started for them (the join spawn's guard reads it)
+
+--- How many moves crystal_palace has started for a player: a change means one of ours (shuttle, hotel, guard, /cp_*)
+--- moved them, not another resource.
+function CrystalPalace.movesOf(playerId) return moves[tonumber(playerId) or -1] or 0 end
 
 local function remember(entry)
     history[#history + 1] = entry
@@ -127,20 +133,51 @@ local function destination(where)
     return cfg.ncx.arrival, 0, cfg.ncx.name
 end
 
+-- A move the platform stopped waiting for can still land: the client re-issues a move that dropped through a floor
+-- that had not streamed in yet, and a long one (Night City <-> the station) streams a whole new area. By then the
+-- platform has put the player's old bucket back. Look a little longer; when they are there, put the bucket right.
+local LATE_MS, FAR_M = 8000, 500.0
+local function lateArrival(playerId, dest, bucket)
+    local t0 = GetGameTimer()
+    while GetGameTimer() - t0 < LATE_MS do
+        local pos = Open77.players.position(playerId)
+        if pos and CrystalPalace.distance(pos, dest) < 8.0 then
+            local rb = Open77.routingBuckets
+            if type(rb) == "table" and type(rb.getPlayer) == "function" and type(rb.setPlayer) == "function" then
+                local okG, now = pcall(rb.getPlayer, playerId)
+                if okG and now ~= bucket then pcall(rb.setPlayer, playerId, bucket) end
+            end
+            return { x = pos.x, y = pos.y, z = pos.z, state = "late" }
+        end
+        Wait(500)
+    end
+    return nil
+end
+
 --- Move a player to "station" | "cabin" | "lobby" | "ncx" | { pos, bucket, label }. Returns true when the move
 --- started, or false, reason.
---- onDone(placed|nil, reason) runs when it is over. opts.fade (default true).
+--- onDone(placed|nil, reason) runs when it is over. opts.fade (default true), opts.settleMs: the player's game's own
+--- budget to settle the body (the platform's teleport timeoutMs, 1000..30000; default 30000 for a move further than
+--- FAR_M or from an unknown place -- it streams a whole new area -- else 12000).
 local function travel(playerId, where, why, onDone, opts)
     playerId = tonumber(playerId)
     if not playerId then return false, "invalid_player" end
     if travelling[playerId] then return false, "already_travelling" end
-    if not Open77.ready.isReady(playerId) then return false, "player_not_ready" end
+    if type(Open77.ready) == "table" and type(Open77.ready.isReady) == "function" and not Open77.ready.isReady(playerId) then
+        return false, "player_not_ready"
+    end
     local dest, bucket, label = destination(where)
     if bucket == cfg.bucket then ensureSky(true) end
+    local from = Open77.players.position(playerId)
+    local dist = from and CrystalPalace.distance(from, dest) or nil
+    local settleMs = math.floor(tonumber(opts and opts.settleMs) or ((dist == nil or dist > FAR_M) and 30000 or 12000))
+    settleMs = math.max(1000, math.min(30000, settleMs))
     local started = GetGameTimer()
-    local promise, refused = Open77.players.teleport(playerId, dest, {
+    local okCall, promise, refused = pcall(Open77.players.teleport, playerId, dest, {
         heading = dest.heading, bucket = bucket, fade = not (opts and opts.fade == false), dismount = true,
+        timeoutMs = settleMs,
     })
+    if not okCall then promise, refused = nil, "teleport error: " .. tostring(promise) end
     if not promise then
         log("travel: player %d -> %s refused at once: %s (%s)", playerId, label, tostring(refused), tostring(why))
         remember({ player = playerId, to = label, ok = false, reason = tostring(refused), why = why })
@@ -148,12 +185,24 @@ local function travel(playerId, where, why, onDone, opts)
         return false, refused
     end
     travelling[playerId] = label
-    log("travel: player %d -> %s (%s): moving to %s heading %.0f, bucket %d", playerId, label, tostring(why), fmtPos(dest),
-        dest.heading or 0, bucket)
+    moves[playerId] = (moves[playerId] or 0) + 1
+    log("travel: player %d -> %s (%s): moving to %s heading %.0f, bucket %d, %s away, settle budget %.0f s", playerId,
+        label, tostring(why), fmtPos(dest), dest.heading or 0, bucket, dist and ("%.0f m"):format(dist) or "? m",
+        settleMs / 1000)
     CreateThread(function()
-        local placed, reason = awaitTravel(promise, playerId, dest, 20000)
+        local placed, reason = awaitTravel(promise, playerId, dest, settleMs + 6000)
+        if type(placed) ~= "table" and (Open77.players.get(playerId) ~= nil) then
+            local late = lateArrival(playerId, dest, bucket)
+            if late then
+                log("travel: player %d reached %s after the move itself gave up (%s): bucket %d set again", playerId,
+                    label, tostring(reason), bucket)
+                placed = late
+            end
+        end
         travelling[playerId] = nil
-        local ms = GetGameTimer() - started
+        -- the server's clock is fractional milliseconds: a whole number for "%d ms" (a fraction there is a script
+        -- error that ends this thread before onDone -- r10's shuttle never took off because of it)
+        local ms = math.floor(GetGameTimer() - started + 0.5)
         if type(placed) ~= "table" then
             log("travel: player %d -> %s FAILED after %d ms: %s", playerId, label, ms, tostring(reason or placed))
             remember({ player = playerId, to = label, ok = false, reason = tostring(reason or placed), ms = ms, why = why })
@@ -286,6 +335,7 @@ RegisterCommand("cp_status", function(source)
         log("status: travel player %s -> %s %s %s %s (%s)", tostring(h.player), h.to, h.ok and "ok" or "FAILED",
             h.ok and tostring(h.state) or tostring(h.reason), h.ms and (tostring(h.ms) .. " ms") or "", tostring(h.why))
     end
+    if CrystalPalace.spawnStatus then CrystalPalace.spawnStatus() end
     if CrystalPalace.shuttleStatus then CrystalPalace.shuttleStatus() end
     if CrystalPalace.hotelStatus then CrystalPalace.hotelStatus() end
     if source and source ~= 0 then
@@ -293,11 +343,14 @@ RegisterCommand("cp_status", function(source)
     end
 end, true)
 
--- ------------------------------------------------------------------ joiners who left from the station
--- A player who quits on the station comes back with the station's coordinates but in bucket 0: put them back in
--- the station's bucket where they stand.
-AddEventHandler("onPlayerReady", function(playerId)
+-- ------------------------------------------------------------------ joiners
+-- With the join spawn on (config.spawn.onJoin, server/spawn.lua) every joiner is placed at the spawn point and that is
+-- all. Without it: a player who quits on the station comes back with the station's coordinates but in bucket 0: put
+-- them back in the station's bucket where they stand.
+AddEventHandler("onPlayerReady", function(playerId, detail)
     local id = tonumber(playerId)
+    if not id then return end
+    if CrystalPalace.joinSpawn and CrystalPalace.joinSpawn(id, detail) then return end
     CreateThread(function()
         for _ = 1, 20 do
             Wait(1000)

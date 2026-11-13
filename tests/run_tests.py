@@ -10,7 +10,10 @@ import math
 import os
 import sys
 
-from lupa import LuaRuntime
+try:
+    from lupa.lua54 import LuaRuntime      # the Open77 server runs Lua 5.4: test on the same language
+except ImportError:
+    from lupa import LuaRuntime
 
 res, layout_path = sys.argv[1], sys.argv[2]
 echo = "--echo" in sys.argv
@@ -18,6 +21,7 @@ here = os.path.dirname(os.path.abspath(__file__))
 L = json.load(open(layout_path))
 sx, sy, sz = L["shift"]
 failures = 0
+print("Lua: %s" % LuaRuntime().eval("_VERSION"))
 
 
 def runtime():
@@ -106,7 +110,7 @@ ok("describe names the room", "room 17" in describe(*[v + o for v, o in zip(HT["
 report("sectors (%d)" % len(L["sectors"]), {i + 1: r for i, r in enumerate(results)})
 
 # ---------------------------------------------------------------------------------------------- server, client
-for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua", "server/main.lua", "server/shuttle.lua", "server/hotel.lua")),
+for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua", "server/main.lua", "server/spawn.lua", "server/shuttle.lua", "server/hotel.lua")),
                              ("client (server runs an opx-style weather authority)", "client_test.lua", ("client/main.lua",)),
                              ("client (no weather authority)", "client_test.lua", ("client/main.lua",))):
     lua = runtime()

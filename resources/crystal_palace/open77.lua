@@ -1,5 +1,5 @@
 resource "crystal_palace"
-version "0.4.1"
+version "0.5.0"
 auto_start true
 
 -- The station's geometry (shared/station.lua, generated with the world build) runs on both sides: the server logs and
@@ -8,8 +8,9 @@ auto_start true
 shared_script "shared/station.lua"
 server_script "shared/config.lua"
 server_script "server/main.lua"
+server_script "server/spawn.lua"
 server_script "server/shuttle.lua"
 server_script "server/hotel.lua"
 client_script "client/main.lua"
 
-permissions { "players.teleport", "players.screenfx", "world.environment", "network.events", "acl.read" }
+permissions { "players.teleport", "players.life.read", "players.screenfx", "world.environment", "network.events", "acl.read" }

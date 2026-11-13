@@ -114,8 +114,10 @@ def box_polar(th, r, z0, z1, length, depth, name, yaw_local=0.0, preset="World S
     return p.box((x, y, (z0 + z1) / 2.0), (length, depth, z1 - z0), yaw=th + 90.0 + yaw_local, name=name, preset=preset)
 
 
-def chord_wall(pa, pb, z0, rows, face, app="default", name="wall", collision=True, coll_top=None, preset="World Static"):
-    """Modules along the straight line pa->pb, face pointing along `face` (unit, into the room)."""
+def chord_wall(pa, pb, z0, rows, face, app="default", name="wall", collision=True, coll_top=None, preset="World Static",
+               coll_depth=0.3):
+    """Modules along the straight line pa->pb, face pointing along `face` (unit, into the room). The collision box runs
+    from the face coll_depth back."""
     dx, dy = pb[0] - pa[0], pb[1] - pa[1]
     L = math.hypot(dx, dy)
     if L < 0.05:
@@ -136,8 +138,8 @@ def chord_wall(pa, pb, z0, rows, face, app="default", name="wall", collision=Tru
         z += h
     if collision:
         top = coll_top if coll_top is not None else z
-        mx, my = (pa[0] + pb[0]) / 2 - face[0] * 0.15, (pa[1] + pb[1]) / 2 - face[1] * 0.15
-        p.box((mx, my, (z0 + top) / 2), (L, 0.3, top - z0), yaw=math.degrees(math.atan2(d[1], d[0])), name=name + " collision",
+        mx, my = (pa[0] + pb[0]) / 2 - face[0] * coll_depth / 2, (pa[1] + pb[1]) / 2 - face[1] * coll_depth / 2
+        p.box((mx, my, (z0 + top) / 2), (L, coll_depth, top - z0), yaw=math.degrees(math.atan2(d[1], d[0])), name=name + " collision",
               preset=preset)
 
 
@@ -349,8 +351,8 @@ def polar_pool(a0, a1, r0, r1, z, depth=1.2, light_color=(0.35, 0.78, 1.0), ligh
         t = tang(th)
         pool_side(P(th, r0), P(th, r1), (t[0] * tw, t[1] * tw), bottom, depth, name)
         x0, y0 = P(th, (r0 + r1) / 2)
-        p.box((x0 - t[0] * tw * 0.15, y0 - t[1] * tw * 0.15, bottom + depth / 2), (r1 - r0, 0.3, depth + 0.5),
-              yaw=th, name=name + " end collision")
+        p.box((x0 - t[0] * tw * 0.15, y0 - t[1] * tw * 0.15, bottom + depth / 2 - 0.25), (r1 - r0, 0.3, depth + 0.5),
+              yaw=th, name=name + " end collision")   # r11: up to the deck (was 0.25 m above it)
 
 
 def in_box(th, r, boxes):
@@ -600,7 +602,7 @@ for k in range(25):  # loungers on the walk between the pools, facing the infini
     put(A["DECK_CHAIR"], th, 421.6, FU, yaw_local=180, app="white", name="lounger")
     if k % 2 == 1:
         put(A["UMBRELLA"], th + 0.75, 424.2, FU, yaw_local=0, name="umbrella")
-for th in (-82.5, -81.0, -57.0, -48.0, -46.5):  # loungers on the deck cells beside the main pool
+for th in (-82.5, -81.0, -48.0, -46.5):  # loungers on the deck cells beside the main pool (r11: -57 is a pool bar)
     put(A["DECK_CHAIR"], th, 426.0, FU, yaw_local=180, app="white", name="lounger")
 for k in range(12):  # palms along the outer wall, none behind the sky bar
     if not -41.5 <= -81.75 + 4.5 * k <= -33.5:
@@ -683,6 +685,7 @@ exec(open("build5_night.py").read())   # r5c: lights for the permanent night
 exec(open("build6.py").read())         # r6c: North Lift, north halls, food hall, arms market, Grand Hotel, casino bars
 exec(open("build7.py").read())         # r7 (kit r10): modelled lift shafts
 exec(open("build8.py").read())         # r8 (kit r10): airlock gates where walkways cross the hull skin
+exec(open("build9.py").read())         # r9 (kit r11): pool steps, the resort's bars, bottles and glasses on every bar
 exec(open("build5_space.py").read())
 exec(open("build5_shift.py").read())
 p.save(dst)

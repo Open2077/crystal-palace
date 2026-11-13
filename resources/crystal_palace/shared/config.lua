@@ -23,6 +23,23 @@ CrystalPalace.config = {
         oldArrival = layout.points.oldArrival,
     },
 
+    -- Where everyone starts (server/spawn.lua). onJoin: every player who joins the server is placed here once their
+    -- game is up (the platform's readiness gate open), in the station's bucket when the point is on the station.
+    -- Another resource that also places joiners (a gamemode's join spawn, a saved-position restore) is waited out
+    -- first (the player must stand still for settleMs), and for guardMs afterwards a player moved off the station, or
+    -- jumped more than jumpM between two looks, by something that is not crystal_palace is put back (maxReplace
+    -- times). onJoin = false: no join spawn; a player who quit on the station is only put back into its bucket.
+    spawn = {
+        onJoin = true,
+        point = { name = "here", label = "Here", x = -14997.08, y = 10479.86, z = 15416.00, heading = 359.3 },
+        settleMs = 1500,               -- the player must have stood still this long before the spawn
+        settleMaxMs = 20000,           -- ...but never wait longer than this
+        presenceMaxMs = 60000,         -- how long to wait for a first position after the gate opened
+        retryMs = 1000, retries = 10,  -- a refused move is tried again
+        guardMs = 20000, jumpM = 60.0, maxReplace = 2,
+        welcome = "Welcome aboard the Crystal Palace. /shuttle takes you down to NCX Spaceport.",
+    },
+
     -- NCX Spaceport at Morro Rock: Night City's end of the shuttle line.
     ncx = {
         name = "NCX Spaceport",
@@ -33,7 +50,12 @@ CrystalPalace.config = {
 
     shuttle = {
         command = "shuttle",           -- open to every player
-        boardSectors = { T1 = true, T3 = true, SH = true },   -- where /shuttle works on the station
+        aliases = { "cp_shuttle" },    -- the same command under another name (in case another resource owns /shuttle)
+        boardSectors = { T1 = true, T3 = true, SH = true },   -- the Sky Port: where the shuttle hint is shown
+        boardAnywhere = true,          -- /shuttle anywhere on the station flies down (false: only in boardSectors)
+        cabinRadius = 12.0,            -- during a flight down, this close to the cabin still counts as aboard
+        cabinMisses = 2,               -- ...and the flight is cancelled only after this many looks in a row outside
+        landRetries = 1,               -- a failed landing is tried again this many times
         cooldownMs = 20000,            -- per player, between two flights
         -- the flight, step by step: seconds after boarding, the message, a screen effect (optional)
         up = {

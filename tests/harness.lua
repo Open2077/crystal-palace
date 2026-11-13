@@ -3,7 +3,9 @@
 -- (players, environment...) are installed by the test scripts.
 H = { now = 0, tasks = {}, logs = {}, handlers = {}, net = {}, commands = {}, sent = {}, exportsT = {}, seq = 0 }
 
-function GetGameTimer() return H.now end
+-- The real server's clock is fractional milliseconds (a double pushed every tick): so is this one, or an integer-only
+-- format ("%d ms") that breaks on the server passes here. Monotonic: the fraction stays below 1 ms.
+function GetGameTimer() return H.now + ((H.now * 7919) % 997) / 1000 end
 function GetCurrentResourceName() return "crystal_palace" end
 function print(...)
     local parts = {}

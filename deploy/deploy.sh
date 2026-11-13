@@ -179,6 +179,8 @@ out="$(serverlog_since_start)"
 [ -n "$station" ] || station="$(grep -a -m1 -E '\[crystal_palace\] started [0-9]' <<<"$out" || true)"
 [ -n "$sky" ] || sky="$(grep -a -m1 -E '\[crystal_palace\] station sky' <<<"$out" || true)"
 [ -n "$hotel" ] || hotel="$(grep -a -m1 -E '\[crystal_palace\] hotel: [0-9]+ rooms' <<<"$out" || true)"
+spawnline="$(grep -a -m1 -E '\[crystal_palace\] join spawn: ' <<<"$out" || true)"
+shuttleline="$(grep -a -m1 -E '\[crystal_palace\] shuttle: /' <<<"$out" || true)"
 AFTER_STARTED="$(started_count <<<"$out")"
 log "listening : ${listening:-<not seen>}"
 log "world     : ${world:-<not seen>}"
@@ -186,6 +188,8 @@ log "travel    : ${travel:-<not seen>}"
 log "station   : ${station:-<not seen>}"
 log "sky       : ${sky:-<not seen>}"
 log "hotel     : ${hotel:-<not seen>}"
+log "spawn     : ${spawnline:-<not seen>}"
+log "shuttle   : ${shuttleline:-<not seen>}"
 log "resources started: $AFTER_STARTED (before: $BEFORE_STARTED)"
 # A resource that fails to start ("[ERR] Automatic resource start failed: ...") also keeps every resource after it in
 # resources.load down, so it is named first, whichever resource it is.
@@ -201,6 +205,9 @@ grep -q 'started' <<<"$travel" || put_back "crystal_palace did not start"
 [ -n "$station" ] || put_back "crystal_palace did not log its own start line (its start handler failed?)"
 # the Grand Hotel's module (server/hotel.lua) logs its room count when it loads: no line = it failed to load.
 [ -n "$hotel" ] || put_back "crystal_palace's hotel module did not log its rooms (server/hotel.lua failed to load?)"
+# the join spawn (server/spawn.lua) and the shuttle (server/shuttle.lua) log their settings at start: no line = no module.
+[ -n "$spawnline" ] || put_back "crystal_palace's join spawn did not log its start line (server/spawn.lua failed to load?)"
+[ -n "$shuttleline" ] || put_back "crystal_palace's shuttle did not log its start line (server/shuttle.lua failed to load?)"
 # Lua errors are logged as "[INF] [resource:<name>] script error: ..." (and load/reload failures as [ERR]) -- any
 # from the station's resources undo the deploy.
 errs="$(grep -a -E '\[resource:crystal_palace(_world)?\] script error|\[(ERR|FTL)\] \[resource:crystal_palace(_world)?\]' <<<"$out" | redact || true)"
@@ -246,9 +253,9 @@ done
 # ---------------------------------------------------------------- 6. report
 log "step 6/6: done"
 grep -a -E 'crystal_palace|preloads .*crystal|listening on UDP|ERR\]|FTL\]' <<<"$out" | redact | tail -n 20 | sed 's/^/    | /' || true
-log "in game: /shuttle at the NCX Spaceport gate flies you up to the Sky Port (and from the Sky Port back down); /cp_where names your sector"
+log "in game: every player who joins starts on the Sky Deck (\"Here\"); /shuttle (or /cp_shuttle) anywhere on the station flies down to NCX Spaceport, and at the NCX gate flies back up; /cp_where names your sector"
 log "in game: /room on the station checks you into the Grand Hotel (a private copy of your room); /room leave, /room invite <id>, /room visit <id>"
-log "in game (operator): /cp_go = Sky Port, /cp_back = NCX, /cp_status = report in the server log, /cp_debug = sector toasts, /cp_rooms = the hotel"
+log "in game (operator): /cp_go = Sky Port, /cp_back = NCX, /cp_status = report in the server log, /cp_debug = sector toasts, /cp_rooms = the hotel, /cp_spawn [id] = put a player at the join spawn, /cp_spawn on|off = the join spawn itself"
 log "undo: sudo bash $BACKUP/rollback.sh $TARGET $UNIT $BACKUP"
 log "backup: $BACKUP   log: $LOG"
 trap - ERR

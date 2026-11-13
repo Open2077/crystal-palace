@@ -17,6 +17,14 @@ SHAFT_T = 0.30          # wall thickness (chord_wall's collision box)
 SHAFT_GAP = 0.08        # a landing door's opening is this much larger all round (the door brings its own frame)
 SHAFT_ROW = 6.0         # target height of one row of wall modules
 FRONT_OUT = 0.10        # the front wall stands this far outside the landing-door plane (keeps its collision off the cabin)
+# r11: the call panels. NCWE puts one beside every landing door (NCWE.Core ElevatorLayout.Panel): on the landing wall's
+# plane (WallY), PANEL_SIDE beyond the door's edge on the PanelOnLeft side, its screen's centre PANEL_Z above the floor,
+# 0.24 x 0.46 m, 0.053 m deep towards the landing. r10's front walls (their face FRONT_OUT in front of that plane) and door
+# posts buried them: each panel now gets a window through the wall with a niche behind it, and the posts stand clear.
+PANEL_Z, PANEL_SIDE = 1.475, 0.30
+PANEL_WIN_W, PANEL_WIN_H = 0.40, 0.62    # the window round a panel (the panel itself 0.241 x 0.461)
+NICHE_BACK = 0.005                       # the niche's back stands this far behind the panel's back (the wall plane)
+POST_OUT = 0.50                          # door posts: centred this far beyond the door opening's edge (+0.08)
 
 
 def lift_info(e):
@@ -24,8 +32,41 @@ def lift_info(e):
     return {"name": e["Name"], "x": pos["X"], "y": pos["Y"], "z": pos["Z"], "yaw": float(e["Yaw"]),
             "minx": t["Min"]["X"], "maxx": t["Max"]["X"], "miny": t["Min"]["Y"], "maxy": t["Max"]["Y"],
             "below": t["Below"], "above": t["Above"], "door_w": t["DoorWidth"], "door_h": t["DoorHeight"],
-            "door_c": t["DoorCenter"], "wall_y": t["WallY"],
-            "stops": [pos["Z"] + f["Height"] for f in e["Floors"] if f.get("Door", True)]}
+            "door_c": t["DoorCenter"], "wall_y": t["WallY"], "panel_left": bool(e.get("PanelOnLeft", True)),
+            "stops": [pos["Z"] + f["Height"] for f in e["Floors"] if f.get("Door", True)],
+            "panels": [pos["Z"] + f["Height"] for f in e["Floors"]]}
+
+
+def panel_x(L):
+    """The local x of a lift's call panels (NCWE: DoorCenter + (DoorWidth / 2 + 0.3) towards the PanelOnLeft side)."""
+    return L["door_c"] + (L["door_w"] / 2.0 + PANEL_SIDE) * (-1.0 if L["panel_left"] else 1.0)
+
+
+def panel_windows(L, pa, pb):
+    """shaft_face openings round a lift's call panels on the face pa->pb: (u, w, h, [z]) as the doors are given, sized so
+    the cut is PANEL_WIN_W x PANEL_WIN_H centred on each panel (shaft_face adds SHAFT_GAP round a door opening)."""
+    dx, dy = pb[0] - pa[0], pb[1] - pa[1]
+    Lf = math.hypot(dx, dy)
+    q = lw(L, panel_x(L), L["wall_y"])
+    u = ((q[0] - pa[0]) * dx + (q[1] - pa[1]) * dy) / Lf
+    zs = [z + PANEL_Z - PANEL_WIN_H / 2.0 + 0.02 for z in L["panels"]]
+    return [(u, PANEL_WIN_W - 2.0 * SHAFT_GAP, PANEL_WIN_H - 0.02 - SHAFT_GAP, zs)]
+
+
+PANEL_LOG = []
+
+
+def panel_niches(L, glass=False):
+    """The back of every panel's window: a slab just behind the panel, facing the landing (no collision)."""
+    n = lw({"x": 0.0, "y": 0.0, "yaw": L["yaw"]}, 0.0, -1.0)
+    px = panel_x(L)
+    a = lw(L, px - PANEL_WIN_W / 2.0, L["wall_y"] + NICHE_BACK)
+    b = lw(L, px + PANEL_WIN_W / 2.0, L["wall_y"] + NICHE_BACK)
+    for z in L["panels"]:
+        chord_wall(a, b, z + PANEL_Z - PANEL_WIN_H / 2.0, [(A["AR_WALL"], PANEL_WIN_H)], n, app="default",
+                   name=L["name"] + " call panel niche", collision=False)
+        q = lw(L, px, L["wall_y"])
+        PANEL_LOG.append((L["name"], round(q[0], 3), round(q[1], 3), round(z + PANEL_Z, 3)))
 
 
 def lw(L, lx, ly):
@@ -97,12 +138,12 @@ def landing_dress(L, label, glow_col=CYAN):
     tx, ty = -ny, nx                                                       # along the wall
     dxy = door_point(L)
     yaw_out = math.degrees(math.atan2(ny, nx)) - 90.0
-    half = L["door_w"] / 2.0 + SHAFT_GAP + 0.18
+    half = L["door_w"] / 2.0 + SHAFT_GAP + POST_OUT
     for z in L["stops"]:
         for sgn in (-1.0, 1.0):
             x = dxy[0] + tx * sgn * half + nx * 0.06
             y = dxy[1] + ty * sgn * half + ny * 0.06
-            xy_put(ARA_GLOW, x, y, z, yaw=yaw_out, scale=(0.06, 1.0, (L["door_h"] + 0.5) / 8.0), anchor=(-1.5, 0.2, 0.0),
+            xy_put(ARA_GLOW, x, y, z, yaw=yaw_out, scale=(0.06, 0.25, (L["door_h"] + 0.5) / 8.0), anchor=(-1.5, 0.2, 0.0),
                    app="emissive", name=L["name"] + " door post")
         plate_text(label, dxy[0] + nx * 0.08, dxy[1] + ny * 0.08, z + L["door_h"] + 0.55, yaw_out, scale=1.0, app=GLOW,
                    name=L["name"] + " landing sign")
@@ -132,8 +173,9 @@ def single_shaft(L, label, glass=False, from_floor=True, back_glass=False):
     s = lw({"x": 0.0, "y": 0.0, "yaw": L["yaw"]}, 1.0, 0.0)
     wall = GLASS if glass else A["AR_WALL"]
     door_u = L["door_c"] - xl
-    shaft_face(c["fl"], c["fr"], z0, z1, n, [(door_u, L["door_w"], L["door_h"], L["stops"])], wall,
-               L["name"] + " shaft front", inner=not glass, glass=glass)
+    shaft_face(c["fl"], c["fr"], z0, z1, n, [(door_u, L["door_w"], L["door_h"], L["stops"])] +
+               panel_windows(L, c["fl"], c["fr"]), wall, L["name"] + " shaft front", inner=not glass, glass=glass)
+    panel_niches(L)
     shaft_face(c["fr"], c["br"], z0, z1, s, [], wall, L["name"] + " shaft side", inner=not glass, glass=glass)
     shaft_face(c["bl"], c["fl"], z0, z1, (-s[0], -s[1]), [], wall, L["name"] + " shaft side", inner=not glass, glass=glass)
     shaft_face(c["br"], c["bl"], z0, z1, (-n[0], -n[1]), [], GLASS if (glass or back_glass) else wall,
@@ -165,16 +207,27 @@ gl_high = [z for z in GLL["stops"] if z >= CORE_STEP_Z]
 nl_low = [z for z in NLL["stops"] if z < CORE_STEP_Z]
 nl_high = [z for z in NLL["stops"] if z >= CORE_STEP_Z]
 # below the step: the full width
+def _split(wins, lo, hi):
+    return [(u, w, h, [z for z in zs if lo <= z < hi]) for u, w, h, zs in wins]
+
+
+GL_WIN = panel_windows(GLL, (CORE_X0, CORE_YS), (CORE_X1, CORE_YS))
+NL_WIN = panel_windows(NLL, (CORE_X1, CORE_YN), (CORE_X0, CORE_YN))
+NL_WIN_TOP = panel_windows(NLL, (CORE_X1_TOP, CORE_YN), (CORE_X0, CORE_YN))
 shaft_face((CORE_X0, CORE_YS), (CORE_X1, CORE_YS), CORE_Z0, CORE_STEP_Z, (0.0, -1.0),
-           [(gl_u, GLL["door_w"], GLL["door_h"], gl_low)], A["AR_WALL"], "central lift core south")
+           [(gl_u, GLL["door_w"], GLL["door_h"], gl_low)] + _split(GL_WIN, -1e9, CORE_STEP_Z), A["AR_WALL"],
+           "central lift core south")
 shaft_face((CORE_X1, CORE_YN), (CORE_X0, CORE_YN), CORE_Z0, CORE_STEP_Z, (0.0, 1.0),
-           [(nl_u, NLL["door_w"], NLL["door_h"], nl_low)], A["AR_WALL"], "central lift core north")
+           [(nl_u, NLL["door_w"], NLL["door_h"], nl_low)] + _split(NL_WIN, -1e9, CORE_STEP_Z), A["AR_WALL"],
+           "central lift core north")
 shaft_face((CORE_X1, CORE_YS), (CORE_X1, CORE_YN), CORE_Z0, CORE_STEP_Z, (1.0, 0.0), [], A["AR_WALL"], "central lift core east")
 # above the step: the east face steps in to the Grand Lift's side
 shaft_face((CORE_X0, CORE_YS), (CORE_X1_TOP, CORE_YS), CORE_STEP_Z, CORE_Z1, (0.0, -1.0),
-           [(gl_u, GLL["door_w"], GLL["door_h"], gl_high)], A["AR_WALL"], "central lift core south")
+           [(gl_u, GLL["door_w"], GLL["door_h"], gl_high)] + _split(GL_WIN, CORE_STEP_Z, 1e9), A["AR_WALL"],
+           "central lift core south")
 shaft_face((CORE_X1_TOP, CORE_YN), (CORE_X0, CORE_YN), CORE_STEP_Z, CORE_Z1, (0.0, 1.0),
-           [(nl_u_top, NLL["door_w"], NLL["door_h"], nl_high)], A["AR_WALL"], "central lift core north")
+           [(nl_u_top, NLL["door_w"], NLL["door_h"], nl_high)] + _split(NL_WIN_TOP, CORE_STEP_Z, 1e9), A["AR_WALL"],
+           "central lift core north")
 shaft_face((CORE_X1_TOP, CORE_YS), (CORE_X1_TOP, CORE_YN), CORE_STEP_Z, CORE_Z1, (1.0, 0.0), [], A["AR_WALL"],
            "central lift core east")
 cap(CORE_X1_TOP, CORE_YS, CORE_X1, CORE_YN, CORE_STEP_Z, True, "central lift core ledge")
@@ -185,6 +238,8 @@ cap(CORE_X0, CORE_YS, CORE_X1, CORE_YN, CORE_Z0 + 0.02, True, "central lift core
 cap(CORE_X0, CORE_YS, CORE_X1_TOP, CORE_YN, CORE_Z1, True, "central lift core roof")
 landing_dress(GLL, "GRAND LIFT")
 landing_dress(NLL, "NORTH LIFT", glow_col=VIOLET)
+panel_niches(GLL)
+panel_niches(NLL)
 SHAFT_LOG.append("central core x %.2f..%.2f (%.2f above z %.1f) y %.2f..%.2f z %.1f..%.1f: Grand Lift %d landings, "
                  "North Lift %d" % (CORE_X0, CORE_X1, CORE_X1_TOP, CORE_STEP_Z, CORE_YS, CORE_YN, CORE_Z0, CORE_Z1,
                                     len(GLL["stops"]), len(NLL["stops"])))
@@ -198,8 +253,9 @@ NB_YB = N1["y"] + N1["maxy"] + SHAFT_C + SHAFT_T
 NB_Z0, NB_Z1 = min(N1["stops"]), max(N1["stops"]) + N1["above"]
 shaft_face((NB_X0, NB_YF), (NB_X1, NB_YF), NB_Z0, NB_Z1, (0.0, -1.0),
            [(door_point(N1)[0] - NB_X0, N1["door_w"], N1["door_h"], N1["stops"]),
-            (door_point(N2)[0] - NB_X0, N2["door_w"], N2["door_h"], N2["stops"])], A["AR_WALL"], "north spoke lifts front",
-           inner=True)
+            (door_point(N2)[0] - NB_X0, N2["door_w"], N2["door_h"], N2["stops"])] +
+           panel_windows(N1, (NB_X0, NB_YF), (NB_X1, NB_YF)) + panel_windows(N2, (NB_X0, NB_YF), (NB_X1, NB_YF)),
+           A["AR_WALL"], "north spoke lifts front", inner=True)
 shaft_face((NB_X1, NB_YF), (NB_X1, NB_YB), NB_Z0, NB_Z1, (1.0, 0.0), [], A["AR_WALL"], "north spoke lifts side", inner=True)
 shaft_face((NB_X0, NB_YB), (NB_X0, NB_YF), NB_Z0, NB_Z1, (-1.0, 0.0), [], A["AR_WALL"], "north spoke lifts side", inner=True)
 shaft_face((NB_X1, NB_YB), (NB_X0, NB_YB), NB_Z0, NB_Z1, (0.0, 1.0), [], A["AR_WALL"], "north spoke lifts back", inner=True)
@@ -207,6 +263,8 @@ cap(NB_X0, NB_YF, NB_X1, NB_YB, NB_Z1, True, "north spoke lifts roof")
 cap(NB_X0, NB_YF, NB_X1, NB_YB, NB_Z1 - 0.02, False, "north spoke lifts ceiling")
 landing_dress(N1, "LIFT")
 landing_dress(N2, "LIFT")
+panel_niches(N1)
+panel_niches(N2)
 SHAFT_LOG.append("north spoke lifts block x %.2f..%.2f y %.2f..%.2f z %.1f..%.1f" % (NB_X0, NB_X1, NB_YF, NB_YB, NB_Z0, NB_Z1))
 
 # ------------------------------------------------------------------ the south spoke lift and the two ring elevators
@@ -218,3 +276,4 @@ covered = {"Grand Lift", "North Lift", "North spoke lift 1", "North spoke lift 2
 assert set(LIFTS) <= covered, "a lift without a shaft: %s" % sorted(set(LIFTS) - covered)
 for line in SHAFT_LOG:
     print("r7 shafts:", line)
+print("r11 call panels: %d windows with niches (%s)" % (len(PANEL_LOG), ", ".join(sorted(set(n for n, *_ in PANEL_LOG)))))

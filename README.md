@@ -12,9 +12,9 @@
 <p align="center">
   <img alt="Open77" src="https://img.shields.io/badge/Open77-2.50.0%2Bop77.223-0b1220?style=flat-square&labelColor=3ee6ff&color=0b1220">
   <img alt="Cyberpunk 2077" src="https://img.shields.io/badge/Cyberpunk%202077-2.5%20%2B%20Phantom%20Liberty-0b1220?style=flat-square&labelColor=fcee0a&color=0b1220">
-  <img alt="World" src="https://img.shields.io/badge/world-1.0.7%20(r10)-0b1220?style=flat-square&labelColor=ff40be&color=0b1220">
-  <img alt="Resource" src="https://img.shields.io/badge/crystal__palace-0.4.1-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
-  <img alt="Tests" src="https://img.shields.io/badge/tests-155%20passing-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
+  <img alt="World" src="https://img.shields.io/badge/world-1.0.8%20(r11)-0b1220?style=flat-square&labelColor=ff40be&color=0b1220">
+  <img alt="Resource" src="https://img.shields.io/badge/crystal__palace-0.5.0-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-191%20passing-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
 </p>
 
 ---
@@ -22,16 +22,17 @@
 The Crystal Palace is Cyberpunk 2077's orbital luxury station, built out as a full multiplayer destination for
 [Open77](https://github.com/Open2077) servers. The station hangs in space about 24 km from Night City, with the
 Earth filling the windows. Inside its two habitat rings are casinos with bars on every floor, a nightclub, a spa,
-a pool deck, a rainforest terrarium with ponds and bridges, a food hall, a Phantom Liberty-style arms market with
-a shooting range, the 500-room Grand Hotel, a 150 ft cinema, staff offices, and a glass-domed Head Admin office
-at the very top. Players reach it the way Songbird does: a shuttle launch from the NCX Spaceport.
+a pool deck with pool bars, a rainforest terrarium with ponds and bridges, a food hall, a Phantom Liberty-style
+arms market with a shooting range, the 500-room Grand Hotel, a 150 ft cinema, staff offices, and a glass-domed
+Head Admin office at the very top. Every player who joins the server starts on its Sky Deck, and a shuttle flies
+between the station and the NCX Spaceport, the way Songbird travels.
 
 Two resources make it work:
 
 | Resource | Version | What it is |
 |---|---|---|
-| `crystal_palace_world` | 1.0.7 | The station itself, an [NCWE](#editing-the-world) world (27,503 placed meshes, 1,395 lights, 159 entities, 6,200 collision boxes, 7 elevators). The server preloads it as the required mod `crystal_palace_world-assets` (1.5 MB). The Open77 launcher installs it before the game starts. |
-| `crystal_palace` | 0.4.1 | Server and client Lua: shuttle travel, the space sky, 36 debug sectors, staff-only areas, the Grand Hotel's private rooms, and detailed logging. |
+| `crystal_palace_world` | 1.0.8 | The station itself, an [NCWE](#editing-the-world) world (30,784 placed meshes, 1,401 lights, 159 entities, 6,273 collision boxes, 7 elevators). The server preloads it as the required mod `crystal_palace_world-assets` (1.6 MB). The Open77 launcher installs it before the game starts. |
+| `crystal_palace` | 0.5.0 | Server and client Lua: the join spawn on the Sky Deck, shuttle travel, the space sky, 36 debug sectors, staff-only areas, the Grand Hotel's private rooms, and detailed logging. |
 
 ## Contents
 
@@ -69,15 +70,22 @@ in game.
 | <img src="docs/images/gallery/shuttle-cabin.jpg" width="280"><br>Shuttle cabin (Space Force One seats) | <img src="docs/images/gallery/north-lift.jpg" width="280"><br>The lift tower on the Sky Deck (North Lift) | <img src="docs/images/gallery/casino-floor.jpg" width="280"><br>Casino floor |
 | <img src="docs/images/gallery/casino-bar.jpg" width="280"><br>A casino bar by the window | <img src="docs/images/gallery/grand-hotel-corridor.jpg" width="280"><br>Grand Hotel corridor | <img src="docs/images/gallery/grand-hotel-room.jpg" width="280"><br>A Grand Hotel room |
 | <img src="docs/images/gallery/terrarium.jpg" width="280"><br>Terrarium | <img src="docs/images/gallery/food-hall.jpg" width="280"><br>Food Hall | <img src="docs/images/gallery/arms-market.jpg" width="280"><br>Arms Market |
-| <img src="docs/images/gallery/airlock-gate.jpg" width="280"><br>Airlock gate before the Grand Lift | <img src="docs/images/gallery/lift-lobby.jpg" width="280"><br>Grand Lift lobby | <img src="docs/images/gallery/ring-elevator.jpg" width="280"><br>Glass ring-elevator shaft |
+| <img src="docs/images/gallery/airlock-gate.jpg" width="280"><br>Airlock gate before the Grand Lift | <img src="docs/images/gallery/lift-lobby.jpg" width="280"><br>Grand Lift lobby, call panel by the door | <img src="docs/images/gallery/ring-elevator.jpg" width="280"><br>Glass ring-elevator shaft |
 | <img src="docs/images/gallery/head-admin-dome.jpg" width="280"><br>Head Admin Dome (staff only) | <img src="docs/images/gallery/palace-cinema.jpg" width="280"><br>Palace Cinema: stadium seating | <img src="docs/images/gallery/staff-office.jpg" width="280"><br>Staff office |
+| <img src="docs/images/gallery/sky-deck-spawn.jpg" width="280"><br>Where every player starts: the Sky Deck | <img src="docs/images/gallery/call-panel.jpg" width="280"><br>A lift's call panel in its niche (ring elevator) | <img src="docs/images/gallery/pool-steps.jpg" width="280"><br>Steps into the lap pool |
+| <img src="docs/images/gallery/pool-bar.jpg" width="280"><br>Pool bar on the resort deck | <img src="docs/images/gallery/sky-bar.jpg" width="280"><br>The Sky Bar's back-bar | <img src="docs/images/gallery/casino-glass-bar.jpg" width="280"><br>A casino glass bar, stocked |
 
 ## Features
 
 **Getting there**
-- `/shuttle` at the NCX Spaceport gate starts a 33-second launch to orbit (countdown, liftoff shake, engine
-  cutoff, docking). Players ride in the shuttle's cabin, fitted with the game's Space Force One seats. The trip
-  down takes 31 seconds and lands at NCX.
+- **Everyone starts on the station.** A player who joins the server is placed on the Sky Deck ("Here", facing the
+  lift tower) as soon as their game is up, in the station's routing bucket, with a welcome message. Another
+  resource's own join placement is waited out first, and for 20 seconds afterwards a player moved off the
+  station by something else is put back (twice at most).
+- `/shuttle` anywhere on the station flies down to NCX: the player boards the shuttle's cabin (fitted with the
+  game's Space Force One seats) and lands at the NCX gate 31 seconds later. At the NCX Spaceport gate, `/shuttle`
+  starts a 33-second launch to orbit (countdown, liftoff shake, engine cutoff, docking). `/cp_shuttle` is the same
+  command, for servers where another resource owns `/shuttle`.
 - The **Sky Port**: a docking bay with a gangway and airlock, opening onto the **Sky Deck**, the station's arrival
   plaza, enclosed in full-height glass with Arasaka bands and columns.
 
@@ -89,18 +97,21 @@ in game.
 - Spoke walkways and spoke lifts out to both rings, and ring elevators between the lower and upper rings.
 - Every lift has a **modelled shaft**: the Grand Lift and North Lift share a central core of Arasaka wall panels
   with a door opening at every landing, the spoke lifts stand in their own blocks, and the ring elevators run in
-  glass tubes between the rings. Where a walkway reaches the core it passes an **airlock gate** (two on the lower
+  glass tubes between the rings. Every landing's **call panel** sits in a recessed niche beside the door, clear of
+  the shaft walls. Where a walkway reaches the core it passes an **airlock gate** (two on the lower
   levels), and on the Sky Deck and in the dome the lifts stand in a clad hexagonal tower.
 
 **Ring L (lower)**: the nightclub; the **west and east casinos**, with island bars and glass bars (6 more bars per
 casino floor in r9) and a staff-only **back office** (MANAGER, SECURITY, CASH, STAFF); the **arrivals hall**; the
 **Sky Lounge**; the **Terrarium**, an Arasaka Tower-style rainforest with ponds and slatted bridges; the **North
 Hall**; the **Food Hall** (sushi, ramen, tacos, steakhouse, noodles, cafe); and the **Arms Market**, with Dogtown
-weapon stalls, Kurtz tents, black-market neon and a shooting range.
+weapon stalls, Kurtz tents, black-market neon and a shooting range. Every bar on the station is stocked: bottles
+on the back-bar shelves, tumblers on the top shelves, glasses on the counters.
 
-**Ring U (upper)**: the hotel suites, the spa, the resort lobby, the **pool deck and Sky Bar**, the staff area, and
-the **Grand Hotel**: 500 numbered rooms in two wings off a lobby, every one a private copy (see
-[the hotel](#the-grand-hotel)).
+**Ring U (upper)**: the hotel suites, the spa, the resort lobby, the **pool deck** (an infinity pool against the
+glass, a main pool, a lap pool, jacuzzis and hot tubs, every one with steps down into the water) with **two pool
+bars** and the **Sky Bar**, the staff area, and the **Grand Hotel**: 500 numbered rooms in two wings off a lobby,
+every one a private copy (see [the hotel](#the-grand-hotel)).
 
 **On bridges off the Grand Lift**: the **Palace Cinema** (a 150 ft screen over 15 rows of stadium seating that
 climb away from it, aisles of lit steps), the **Galleria** and the **Sky Garden**.
@@ -219,9 +230,11 @@ What `deploy.sh` does. Every step goes to `/var/log/crystal-palace/deploy-<time>
 4. **Install.** It copies both resources in and adds them to `resources.load` as a text edit, so comments and
    formatting stay. Then it validates the new configuration with the server's own `--check-config`.
 5. **Restart and verify.** The server must be listening. Both resources must start, with the station's start line
-   (`started 0.4.1: build r10 ... 36 sectors`), the hotel line (`500 rooms ... bucket read yes, bucket move yes`)
-   and the sky line. There must be no script errors and no failed resource start, at least as many resources
-   running as before, and no new resources sent to players' games other than `crystal_palace`.
+   (`started 0.5.0: build r11 ... 36 sectors`), the hotel line (`500 rooms ... bucket read yes, bucket move yes`),
+   the sky line, the join spawn line (`join spawn: on -- every joiner starts at Here ...`) and the shuttle line
+   (`shuttle: /shuttle and /cp_shuttle open to everyone ...`). There must be no script errors and no failed
+   resource start, at least as many resources running as before, and no new resources sent to players' games
+   other than `crystal_palace`.
 6. **Anything off** puts the backup back, restarts, counts the running resources again and exits 1.
 
 Optional environment variables: `CP_WAIT_SECONDS` (default 300), `CP_LOGDIR`, `CP_DOTNET` (default
@@ -252,16 +265,21 @@ Optional environment variables: `CP_WAIT_SECONDS` (default 300), `CP_LOGDIR`, `C
 These lines appear in the server log after a good start (`journalctl -u <unit>` or the unit's log file):
 
 ```text
-[INF] Resource 'crystal_palace_world' preloads 'dist/crystal-palace-world.zip' as required mod 'crystal_palace_world-assets' (1296473 bytes, sha256=0f5a3b53...)
+[INF] Resource 'crystal_palace_world' preloads 'dist/crystal-palace-world.zip' as required mod 'crystal_palace_world-assets' (1613505 bytes, sha256=349431ca...)
 [INF] [resource:crystal_palace] [crystal_palace] hotel: 500 rooms in 2 wings, room copies in buckets 7701-8200, private copies from 9001 (server APIs: bucket read yes, bucket move yes, sky per bucket yes)
 [INF] [resource:crystal_palace] started generation=1
 [INF] [resource:crystal_palace_world] started generation=1
-[INF] [resource:crystal_palace] [crystal_palace] started 0.4.1: build r10, station centre -15000.0 10500.0 14840.0 (radius 2600), 36 sectors, bucket 77, Sky Port -14997.5 10484.0 15416.0, NCX -2380.0 365.0 29.6
+[INF] [resource:crystal_palace] [crystal_palace] shuttle: /shuttle and /cp_shuttle open to everyone; down from anywhere on the station; cabin radius 12 m, cancelled after 2 looks outside; a failed landing is tried 1 more time
+[INF] [resource:crystal_palace] [crystal_palace] join spawn: on -- every joiner starts at Here (-14997.1 10479.9 15416.0 heading 359.3) in bucket 77, T1 Sky Port and Sky Deck; still 1.5 s before, guard 20 s, up to 2 put-backs
+[INF] [resource:crystal_palace] [crystal_palace] started 0.5.0: build r11, station centre -15000.0 10500.0 14840.0 (radius 2600), 36 sectors, bucket 77, Sky Port -14997.5 10484.0 15416.0, NCX -2380.0 365.0 29.6
 [INF] [resource:crystal_palace] [crystal_palace] station sky set by the server: bucket 77 at 01:00, clock stopped, weather sunny
 [INF] [resource:crystal_palace_world] [crystal_palace_world] NCWE world "Crystal Palace" is installed by the launcher before the game starts.
 ```
 
-In game, an operator can type `/cp_status` and read the summary in the server log.
+In game, an operator can type `/cp_status` and read the summary in the server log (it lists the last 30 joins).
+After the first players join, look for `join:` lines: `placed at Here ... (put back 0 times)` is the normal end.
+`Putting them back (1/2)` or `gave up after 2 put-backs` means another resource also places joiners: switch that
+one's join spawn off, or set `spawn.onJoin = false` if you would rather keep theirs.
 
 ### Updating and rolling back
 
@@ -278,14 +296,15 @@ In game, an operator can type `/cp_status` and read the summary in the server lo
 ### What players need
 
 Nothing new to install by hand. After the server restart, players **restart their game from the Open77
-launcher**. The launcher downloads the 1.5 MB station package and installs it before Cyberpunk starts. A game that
+launcher**. The launcher downloads the 1.6 MB station package and installs it before Cyberpunk starts. A game that
 was already running can't load a new world package.
 
 ## Playing: commands
 
 | Command | Who | What it does |
 |---|---|---|
-| `/shuttle` | everyone | At the NCX Spaceport gate (within 120 m of the gate or the pad): fly up to the Sky Port. On the station (Sky Deck, gangway or cabin): fly back down to NCX. 20 s cooldown. |
+| `/shuttle` | everyone | At the NCX Spaceport gate (within 120 m of the gate or the pad): fly up to the Sky Port. Anywhere on the station: fly down to NCX. 20 s cooldown. |
+| `/cp_shuttle` | everyone | The same as `/shuttle` (for servers where another resource owns `/shuttle`). |
 | `/room` | everyone | On the station: check in to the Grand Hotel (the lowest free room number), or go back to your room. |
 | `/room leave` | everyone | Check out. |
 | `/room invite <id>` / `/room uninvite <id>` | everyone | Let a player into your room's copy (up to 8 guests), or take them off the list. |
@@ -297,6 +316,8 @@ was already running can't load a new world package.
 | `/cp_status` | operators | Writes a full report to the server log: every player's position and sector, recent moves, shuttles, hotel. |
 | `/cp_debug` | operators | Toggles a toast each time your sector changes. |
 | `/cp_rooms` | operators | Writes the hotel's state to the server log: who has which room, guests, bucket moves, failures. |
+| `/cp_spawn [id]` | operators | Places a player (you, or player `id`) at the join spawn now. |
+| `/cp_spawn on` / `off` | operators | Switches the join spawn on or off until the next restart (`spawn.onJoin` is the lasting switch). |
 
 ## Permissions (ACL)
 
@@ -305,9 +326,9 @@ Open77 has one source of rights: the server ACL (`acl.jsonc`, written by Warden'
 
 | Permission | Lets a player |
 |---|---|
-| `command.cp_go`, `command.cp_back`, `command.cp_status`, `command.cp_debug`, `command.cp_rooms` | Use the operator commands. `command.cp_go` also counts as staff for the areas below. |
+| `command.cp_go`, `command.cp_back`, `command.cp_status`, `command.cp_debug`, `command.cp_rooms`, `command.cp_spawn` | Use the operator commands. `command.cp_go` also counts as staff for the areas below. |
 | `crystal_palace.staff` | Into the staff area (`U5`), the casino back office (`LB`) and the Head Admin Dome (`T2`), which holds the Head Admin office. |
-| `crystal_palace.admin` | The same areas. The config also has an admin-only level (`guards.admin`), but no sector uses it in r10. |
+| `crystal_palace.admin` | The same areas. The config also has an admin-only level (`guards.admin`), but no sector uses it in r11. |
 
 Without one of these, a player who walks into the **Head Admin Dome** is taken back to the Sky Deck. A player in
 the **staff area** or the **casino back office** is warned and logged.
@@ -318,7 +339,8 @@ A role you can paste into `acl.jsonc` (then give it to a principal with `"role":
 "roles": [
   { "name": "palace-staff", "permissions": [ "crystal_palace.staff" ] },
   { "name": "palace-admin", "permissions": [ "crystal_palace.admin", "command.cp_go", "command.cp_back",
-                                              "command.cp_status", "command.cp_debug", "command.cp_rooms" ] }
+                                              "command.cp_status", "command.cp_debug", "command.cp_rooms",
+                                              "command.cp_spawn" ] }
 ]
 ```
 
@@ -332,9 +354,12 @@ Everything you are likely to change is in `resources/crystal_palace/shared/confi
 |---|---|---|
 | `bucket` | `77` | The station's own routing bucket: players on the station only see each other. |
 | `environment` | 01:00, `sunny` | The space look. Clock stopped at 1 a.m. with a clear sky, so the game draws a black sky with stars, the Earth and the Moon. Players' games hold it themselves. Servers with a per-bucket environment set it as well. |
+| `spawn.onJoin`, `spawn.point` | `true`, Here on the Sky Deck | Every player who joins starts at `point` (x, y, z, heading), in the station's bucket when the point is on the station. `false`: no join spawn; a player who quit on the station only gets the station's bucket back. |
+| `spawn.settleMs`, `spawn.guardMs`, `spawn.maxReplace` | 1500, 20000, 2 | How long a joiner must stand still before the spawn (another resource's placement goes first); how long afterwards a move off the station by something else is undone; how many times. |
 | `ncx.arrival`, `ncx.pad`, `ncx.boardRadius` | NCX gate, ep1 launch pad, 120 m | Night City's end of the shuttle line, and how close `/shuttle` works. |
-| `shuttle.command`, `shuttle.cooldownMs` | `shuttle`, 20000 | The command word and the per-player cooldown. |
-| `shuttle.boardSectors` | `T1`, `T3`, `SH` | Where `/shuttle` works on the station: Sky Deck, gangway, cabin. |
+| `shuttle.command`, `shuttle.aliases`, `shuttle.cooldownMs` | `shuttle`, `cp_shuttle`, 20000 | The command word, other names for it, and the per-player cooldown. |
+| `shuttle.boardAnywhere`, `shuttle.boardSectors` | `true`; `T1`, `T3`, `SH` | `/shuttle` flies down from anywhere on the station; with `false`, only from the Sky Deck, gangway and cabin. |
+| `shuttle.cabinRadius`, `shuttle.cabinMisses`, `shuttle.landRetries` | 12 m, 2, 1 | During a flight, this close to the cabin counts as aboard; the flight is cancelled after this many looks in a row outside; a failed landing is tried again this many times. |
 | `shuttle.up` / `shuttle.down` | 7 and 6 steps | The flight script: seconds after boarding, the message, an optional screen effect. |
 | `guards.dome` / `guards.staff` | eject / warn | Who may stay where (any permission listed is enough), and what happens to everyone else. `guards.admin` (eject, admins only) is there for a sector you mark admin-only. |
 | `hotel.command` | `room` | The hotel's command word. |
@@ -367,8 +392,15 @@ from +X. The lower ring's floor is at z 15042, the upper ring's at z 15192, and 
 `/shuttle` puts the player in the shuttle cabin and plays the flight script as notifications with screen effects.
 At the end, the player is moved to the destination with a fade and into the right routing bucket: 77 on the
 station, 0 in Night City. Every move is logged with its outcome and its time in milliseconds, failures with their
-reason. A player who logs off on the station comes back where they stood, in the station's bucket, or in a private
-copy of the room if they stood in a hotel room.
+reason. A move across the 22 km between Night City and the station gets a 30-second settle budget, and a player
+who arrives after the platform gave up on the move still counts as arrived.
+
+The **join spawn** waits for the platform's readiness gate (the player's game is up), then for the player to stand
+still for 1.5 seconds, so a gamemode's own spawn or a saved-position restore finishes first. Then it places the
+player at Here and watches for 20 seconds: a move off the station, or a jump of more than 60 m that crystal_palace
+did not make, is put back, twice at most. Every step is logged (`join:` lines) with its timing. With the join spawn
+switched off (`spawn.onJoin = false`), a player who logs off on the station comes back where they stood, in the
+station's bucket, or in a private copy of the room if they stood in a hotel room.
 
 ### The space sky
 
@@ -399,7 +431,9 @@ sector reports move players at once. Disconnecting releases the room and the pla
 ### Lifts
 
 The lifts are NCWE elevators: the Grand Lift (7 stops), the North Lift (4 stops), two north spoke lifts, a spoke
-lift and two ring elevators. They are part of the world package and run in each player's game.
+lift and two ring elevators. They are part of the world package and run in each player's game. NCWE puts each
+lift's call panel on the wall beside its landing door; the shaft walls have a window cut around every panel with a
+recessed niche behind it, so all 21 panels can be seen and used.
 
 ## Logs and troubleshooting
 
@@ -412,6 +446,8 @@ Everything the resource does is logged with a `[crystal_palace]` prefix. Look fo
 | Joining fails with "resources could not load" | The server log at join time; `deploy.sh` step 1 | A client resource declared a dependency, or the game is older than the package. `crystal_palace` must have no `dependency` line. Restart the game from the launcher. |
 | The station is bright and sunny | The `station sky` log line; the player's game log (`sky:` lines) | The game didn't get `crystal_palace` (not in the resource set), or another resource forces the time or weather in bucket 77. |
 | Hotel rooms are not private | The hotel load line (`server APIs: ...`); `/cp_rooms` | The server lacks `routingBuckets.setPlayer` (the hotel then moves players with an on-the-spot teleport), or another resource moves buckets. |
+| Players don't start on the Sky Deck, or bounce on joining | `join:` lines; `/cp_status` | Another resource also places joiners (look for `Putting them back` / `gave up`). Switch its join spawn off, or set `spawn.onJoin = false`. |
+| `/shuttle` does nothing | `shuttle:` and `travel` lines | Another resource owns `/shuttle`: use `/cp_shuttle`. A refusal is logged with its reason (`cannot board: ...`). |
 | Someone can't get into the dome | `guard:` lines | The ACL doesn't grant `crystal_palace.staff`, `crystal_palace.admin` or `command.cp_go`. |
 | A deploy refuses | The first `FAILED:` line | Players connected; ArchiveXL too old or not listed; wrong folder or unit. Nothing changed. |
 | A deploy put the server back | The `[ERR]` lines it prints | Fix what they name. The server is as it was before the deploy. |
@@ -427,18 +463,18 @@ Palace"). There are two ways to change it.
 moved or added whole areas, update the sectors in `shared/station.lua` to match.
 
 **With the generator.** [`generator/`](generator/) builds the whole station from the base import
-(`base-station.ncwe`) in Python: the rings, interiors, lifts, lift shafts (`build7.py`), the airlock gates on the
-hull (`build8.py`), lights, collisions, the Grand Hotel's 500 rooms, the space backdrop, and the shift out into
-space. It also writes the layout that `station.lua` and
-[`docs/SECTORS.md`](docs/SECTORS.md) come from:
+(`base-station.ncwe`) in Python: the rings, interiors, lifts, lift shafts and their call-panel niches
+(`build7.py`), the airlock gates on the hull (`build8.py`), the pool steps, the resort bars and every bar's bottles
+and glasses (`build9.py`), lights, collisions, the Grand Hotel's 500 rooms, the space backdrop, and the shift out
+into space. It also writes the layout that `station.lua` and [`docs/SECTORS.md`](docs/SECTORS.md) come from:
 
 ```bash
 cd generator
 python3 build5.py base-station.ncwe ../world/crystal_palace.ncwe          # ~2 s; writes ../world/crystal_palace.layout.json
-python3 gen_station_lua.py ../world/crystal_palace.layout.json ../resources/crystal_palace ../docs/SECTORS.md r10
+python3 gen_station_lua.py ../world/crystal_palace.layout.json ../resources/crystal_palace ../docs/SECTORS.md r11
 ```
 
-The generator is deterministic. Rebuilding gives the same 27,503 meshes, 1,554 elements, 6,200 collisions and 7
+The generator is deterministic. Rebuilding gives the same 30,784 meshes, 1,560 elements, 6,273 collisions and 7
 elevators, a byte-identical layout, `station.lua` and `SECTORS.md`, and new object IDs. **It rebuilds the project
 from scratch, so edits made by hand in Studio are lost.** Pick one way per change.
 
@@ -448,20 +484,23 @@ and moves everything by `SHIFT = (0, 15500, 11000)` at the end (`build5_shift.py
 
 ## Tests
 
-The Lua resource runs in a stand-in for the Open77 runtime ([`tests/harness.lua`](tests/harness.lua)), with a fake
-clock, players, teleports, buckets, notifications and ACL:
+The Lua resource runs in a stand-in for the Open77 runtime ([`tests/harness.lua`](tests/harness.lua)) on Lua 5.4,
+the server's language, with fake players, teleports, buckets, notifications and ACL, and a fake clock that reports
+fractions of a millisecond like the real one:
 
 ```bash
 python3 -m pip install lupa
 python3 tests/run_tests.py resources/crystal_palace world/crystal_palace.layout.json
-# ... 155 checks, "ALL PASS"
+# ... 191 checks, "ALL PASS"
 ```
 
 They cover:
 
 - Start-up and logging.
 - `/cp_go` and `/cp_back` with promise and non-promise teleports.
-- The shuttle in both directions, its cooldown and where it may board.
+- The shuttle in both directions, its cooldown, boarding anywhere on the station, the cancel after looks outside
+  the cabin, a retried landing, the `/cp_shuttle` alias, settle budgets and late arrivals.
+- The join spawn: waiting for the player to settle, the placement, the guard and its put-backs, `/cp_spawn`.
 - Every sector, including ring wrap-around past 180°.
 - The staff guards, with eject and warn.
 - Rejoins on the station.
@@ -469,15 +508,17 @@ They cover:
   room doors, and servers without a bucket API or without `setPlayer`.
 
 Before each release, the deploy kit is also run against a copy of the real server (Open77 2.50.0+op77.223): a
-good deploy, a deliberately broken one (put back in under a minute), the Staging-then-Live chain, and the rollback.
+good deploy, a tampered kit (refused), a deliberately broken one (put back in under a minute), the
+Staging-then-Live chain, and the rollback. A bot client over the real network protocol then joins, is placed at
+Here, and flies `/shuttle` down and `/cp_shuttle` back up.
 
 ## Repository layout
 
 ```text
 crystal-palace/
 ├─ resources/
-│  ├─ crystal_palace/            Lua resource 0.4.1 (server: main, shuttle, hotel; client: sky + sectors)
-│  └─ crystal_palace_world/      NCWE world 1.0.7: open77.lua, ncwe-export.json, dist/crystal-palace-world.zip
+│  ├─ crystal_palace/            Lua resource 0.5.0 (server: main, spawn, shuttle, hotel; client: sky + sectors)
+│  └─ crystal_palace_world/      NCWE world 1.0.8: open77.lua, ncwe-export.json, dist/crystal-palace-world.zip
 ├─ world/
 │  ├─ crystal_palace.ncwe        the NCWE Studio project (open this in Studio)
 │  └─ crystal_palace.layout.json sectors, points, lifts, hotel rooms (input for station.lua)
@@ -499,7 +540,8 @@ crystal-palace/
   brighter and richer.
 - **Not yet verified in game**: how bright the Earth and the new sunlight look through the windows at the
   station's 01:00 sky; room privacy with two players (same room number, then `/room invite`); the frame rate around
-  the hotel and casinos (~27.5k meshes); ad videos on the TV stands; the glow of the airlock fields.
+  the hotel and casinos (~30.8k meshes); ad videos on the TV stands; the glow of the airlock fields; using the lifts'
+  call panels and walking down the pool steps; how the join spawn gets along with other resources that place joiners.
 - The station's hull is one game mesh that cannot be cut, and its faces are drawn from outside only. Where a
   walkway meets the spindle right before a lift, an airlock gate now stands on the hull (Arasaka walls, an open
   doorway filled with a glowing field, the lift's name). Further out, the casino and resort spokes and the galleria
@@ -511,6 +553,7 @@ crystal-palace/
 
 | Kit | World | Resource | Highlights |
 |---|---|---|---|
+| r11 | 1.0.8 (r11) | 0.5.0 | Every player who joins starts on the Sky Deck (join spawn with a guard against other resources' placements, `/cp_spawn`); `/shuttle` back to NCX fixed (a Lua 5.4 number-format error on the real server's fractional clock stopped the flight after boarding) and now works anywhere on the station, with `/cp_shuttle`, a cabin radius, a retried landing and 30 s settle budgets; the lifts' call panels in niches, visible at all 21 landings; steps into every pool; two pool bars and a Sky Bar back-bar; bottles and glasses on every bar. |
 | r10 | 1.0.7 (r10) | 0.4.1 | Sky Port / Sky Deck enclosed in glass; modelled shafts for every lift (central core, spoke-lift blocks, glass ring-elevator tubes); airlock gates where the walkways meet the hull before the lifts, and a clad lift tower on the Sky Deck and in the dome; the Palace Cinema 2.2 times larger with 15 rows of stadium seating. |
 | r9 | 1.0.6 (r6c) | 0.4.0 | North Lift and north walkways; Food Hall; Arms Market with range; Grand Hotel with 500 private rooms and `/room`; 6 more bars per casino floor and a staff back office; Head Admin Dome guard; Earth closer, with sunlight. Deploy kit: names a failed resource start and puts the server back at once; Staging-then-Live runner. |
 | r8 | 1.0.5 (r6b) | 0.3.0 | Real Space Force One shuttle seats; terrarium ponds and bridges; glass Head Admin Dome; Night City 3-screen ad stands. |
