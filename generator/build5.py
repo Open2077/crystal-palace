@@ -688,6 +688,7 @@ exec(open("build8.py").read())         # r8 (kit r10): airlock gates where walkw
 exec(open("build9.py").read())         # r9 (kit r11): pool steps, the resort's bars, bottles and glasses on every bar
 exec(open("build10.py").read())        # r10 (kit r12): station mesh cut out of the walkable volumes, real water, furnishing
 exec(open("build5_space.py").read())
+exec(open("build11.py").read())        # r11 (kit r12b): the space backdrop as full-size meshes (the game hid the scaled-up small ones)
 exec(open("build5_shift.py").read())
 p.save(dst)
 print(dict(p.count), "| added", len(p.added), "elements", len(p.elements), "collisions", len(p.collisions),

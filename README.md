@@ -12,9 +12,9 @@
 <p align="center">
   <img alt="Open77" src="https://img.shields.io/badge/Open77-2.50.0%2Bop77.223-0b1220?style=flat-square&labelColor=3ee6ff&color=0b1220">
   <img alt="Cyberpunk 2077" src="https://img.shields.io/badge/Cyberpunk%202077-2.5%20%2B%20Phantom%20Liberty-0b1220?style=flat-square&labelColor=fcee0a&color=0b1220">
-  <img alt="World" src="https://img.shields.io/badge/world-1.0.10%20(r12)-0b1220?style=flat-square&labelColor=ff40be&color=0b1220">
+  <img alt="World" src="https://img.shields.io/badge/world-1.0.11%20(r12b)-0b1220?style=flat-square&labelColor=ff40be&color=0b1220">
   <img alt="Resource" src="https://img.shields.io/badge/crystal__palace-0.5.3-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
-  <img alt="Tests" src="https://img.shields.io/badge/tests-324%20passing-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-335%20passing-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
 </p>
 
 ---
@@ -33,7 +33,7 @@ Two resources make it work:
 
 | Resource | Version | What it is |
 |---|---|---|
-| `crystal_palace_world` | 1.0.10 | The station itself, an [NCWE](#editing-the-world) world (30,830 placed meshes, 1,406 lights, 272 entities, 6,342 collision boxes, 7 elevators), with the station's own hull cut out of every room and walkway. The server preloads it as the required mod `crystal_palace_world-assets` (2.1 MB). The Open77 launcher installs it before the game starts. |
+| `crystal_palace_world` | 1.0.11 | The station itself, an [NCWE](#editing-the-world) world (30,830 placed meshes, 1,406 lights, 272 entities, 6,342 collision boxes, 7 elevators), with the station's own hull cut out of every room and walkway. The server preloads it as the required mod `crystal_palace_world-assets` (2.7 MB). The Open77 launcher installs it before the game starts. |
 | `crystal_palace` | 0.5.3 | Server and client Lua: the join spawn on the Sky Deck, shuttle travel with seats, landings that are watched until the player stands, the space sky, 36 debug sectors, staff-only areas, the Grand Hotel's private rooms, and detailed logging. |
 
 ## Contents
@@ -128,7 +128,10 @@ climb away from it, aisles of lit steps), the **Galleria** and the **Sky Garden*
 office.
 
 **Everywhere**: Night City-style 3-screen ad stands, neon, ambient walkway lights and billboards; the station
-holds a permanent night sky (stars, the Earth, the Moon) instead of Night City's daylight.
+holds a permanent night sky (stars and the galaxy, the Earth, the Moon) instead of Night City's daylight. The Earth,
+the Moon and the sphere of stars are CDPR's own space backdrop from the endings, rebuilt as full-size meshes (r12b):
+the game hides a mesh at the distance its own size gives it, so the small quest meshes scaled up on their nodes
+were hidden in game.
 
 **Furnished** (r12): 69 vending machines, the game's own VendingMachine device in 19 brand looks (Cirrus, Nicola,
 Chromanticore, Moonchies, Holobites, Tiancha and more), in the arrivals hall, the North Hall, the resort and hotel
@@ -285,7 +288,7 @@ Optional environment variables: `CP_WAIT_SECONDS` (default 300), `CP_LOGDIR`, `C
 These lines appear in the server log after a good start (`journalctl -u <unit>` or the unit's log file):
 
 ```text
-[INF] Resource 'crystal_palace_world' preloads 'dist/crystal-palace-world.zip' as required mod 'crystal_palace_world-assets' (2065854 bytes, sha256=57d5fc0b...)
+[INF] Resource 'crystal_palace_world' preloads 'dist/crystal-palace-world.zip' as required mod 'crystal_palace_world-assets' (2699317 bytes, sha256=bcf79c9e...)
 [INF] [resource:crystal_palace] [crystal_palace] hotel: 500 rooms in 2 wings, room copies in buckets 7701-8200, private copies from 9001 (server APIs: bucket read yes, bucket move yes, sky per bucket yes)
 [INF] [resource:crystal_palace] started generation=1
 [INF] [resource:crystal_palace_world] started generation=1
@@ -323,7 +326,7 @@ join lines of the running server before it restarts it.
 ### What players need
 
 Nothing new to install by hand. After the server restart, players **restart their game from the Open77
-launcher**. The launcher downloads the 2.1 MB station package and installs it before Cyberpunk starts. A game that
+launcher**. The launcher downloads the 2.7 MB station package and installs it before Cyberpunk starts. A game that
 was already running can't load a new world package.
 
 ## Playing: commands
@@ -525,8 +528,8 @@ moved or added whole areas, update the sectors in `shared/station.lua` to match.
 (`base-station.ncwe`) in Python: the rings, interiors, lifts, lift shafts and their call-panel niches (`build7.py`),
 the airlock gates on the hull (`build8.py`), the pool steps, the resort bars and every bar's bottles and glasses
 (`build9.py`), the hull cut-out, the pools' real water and the furnishing (`build10.py`), lights, collisions, the
-Grand Hotel's 500 rooms, the space backdrop, and the shift out into space. It also writes the layout that
-`station.lua` and [`docs/SECTORS.md`](docs/SECTORS.md) come from:
+Grand Hotel's 500 rooms, the space backdrop (made full-size by `build11.py`), and the shift out into space. It also
+writes the layout that `station.lua` and [`docs/SECTORS.md`](docs/SECTORS.md) come from:
 
 ```bash
 cd generator
@@ -552,7 +555,7 @@ fractions of a millisecond like the real one:
 ```bash
 python3 -m pip install lupa
 python3 tests/run_tests.py resources/crystal_palace world/crystal_palace.layout.json
-# ... 324 checks, "ALL PASS"
+# ... 335 checks, "ALL PASS"
 ```
 
 They cover:
@@ -584,7 +587,9 @@ They cover:
   wheel room, lift shaft, the gangway and the shuttle cabin lie inside the hull's cut boxes, while the hull's outer
   skin, floors and roofs stay whole; no old water sheet is left and every pool and pond cell is a copy of the game's
   pool-water node; the vending machines, Brendan, stands and Corpo Plaza pieces, none within 2.5 m of a spawn,
-  travel, seat or hotel-room point or inside a lift shaft; the shuttle seats' backrest-only collision.
+  travel, seat or hotel-room point or inside a lift shaft; the shuttle seats' backrest-only collision; the Earth,
+  the Moon and the starfield as full-size meshes (every vertex scaled, nodes unscaled), streamed from 10 km, the
+  Earth and the Moon inside the world range.
 
 Before each release, the deploy kit is also run against a copy of the real server (Open77 2.50.0+op77.223): a
 good deploy, a tampered kit (refused), a deliberately broken one (put back in under a minute), the
@@ -597,7 +602,7 @@ Here, and flies `/shuttle` down and `/cp_shuttle` back up.
 crystal-palace/
 ├─ resources/
 │  ├─ crystal_palace/            Lua resource 0.5.3 (server: main, spawn, shuttle, hotel; client: sky + sectors)
-│  └─ crystal_palace_world/      NCWE world 1.0.10: open77.lua, ncwe-export.json, dist/crystal-palace-world.zip
+│  └─ crystal_palace_world/      NCWE world 1.0.11: open77.lua, ncwe-export.json, dist/crystal-palace-world.zip
 ├─ world/
 │  ├─ crystal_palace.ncwe        the NCWE Studio project (open this in Studio)
 │  └─ crystal_palace.layout.json sectors, points, lifts, hotel rooms (input for station.lua)
@@ -623,11 +628,17 @@ crystal-palace/
   call panels and walking down the pool steps; how the join spawn gets along with other resources that place joiners;
   how the chair posture sits in the Space Force One seats (the posture is the game's generic lean-back chair, and
   the seats are reclined: `/cp_seat 4B 0.5 0.08` tries other offsets in game).
-- **New in r12, not yet seen in game**: the edited hull (Studio shows it cut, and the export cooks the edited mesh);
-  the pools' water (copies of the game's pool-water node from a rooftop hot tub in the city; neighbouring cells of
-  the curved pools overlap by up to 0.2 m at the inner edge, which may show as faint seams); the vending machines
-  (the game's VendingMachine device: whether Open77 opens their shop menu, and Brendan's voice lines); the
-  holographic fish's animation.
+- **New in r12b, not yet seen in game**: the full-size Earth, Moon and starfield through the windows (r12 in game
+  showed the hull through them but none of the backdrop). NCWE Studio draws the edited Earth as a grey ball in its
+  hazy preview (only the game's own backdrop meshes get its no-haze treatment); the game draws the meshes with their
+  own materials, as it does the edited hull. The starfield (a 6.2 km sphere round the station) reaches past the
+  game's +-16384 m world range to the west and above; the Earth (moved 450 m east for this) and the Moon lie
+  inside it.
+- **New in r12, not yet seen in game**: the pools' water (copies of the game's pool-water node from a rooftop hot tub
+  in the city; neighbouring cells of the curved pools overlap by up to 0.2 m at the inner edge, which may show as
+  faint seams); the vending machines (the game's VendingMachine device: whether Open77 opens their shop menu, and
+  Brendan's voice lines); the holographic fish's animation. Seen in game (r12): the station working, and the hull
+  itself through the ring windows.
 - The station's hull is one game mesh, drawn from outside only. Since r12 NCWE cuts it out of every walkable
   volume (see Clear paths), and where a walkway meets the spindle right before a lift an airlock gate stands on the
   hull (Arasaka walls, an open doorway filled with a glowing field, the lift's name). Left uncut on purpose: the
@@ -643,6 +654,7 @@ crystal-palace/
 
 | Kit | World | Resource | Highlights |
 |---|---|---|---|
+| r12b | 1.0.11 (r12b) | 0.5.3 | The Earth, the Moon and the starfield rebuilt as full-size meshes: in game (r12) none of them showed through the windows while the station's hull did, because the game hides a mesh at the distance its own size gives it and these were 1 to 2 m quest meshes scaled up thousands of times on their nodes. Their vertices are now scaled (NCWE mesh edits) and their nodes are not; the Earth moved 450 m east to lie inside the world range; the backdrop and the hull stream from 10 km. |
 | r12 | 1.0.10 (r12) | 0.5.3 | Furnished: 69 vending machines with Brendan, the AI vending machine, in 16 places; snack, souvenir and coffee stands; Corpo Plaza's benches, ad stands, ficus trees and its two holographic fish. Real water in every pool and the terrarium ponds (the game's own pool-water surface instead of a flat water sheet). The station's grey hull mesh cut out of every room, walkway, bridge, lift shaft and the shuttle cabin (234 NCWE cut boxes), so it no longer blocks paths. World checks in the test run. |
 | r11d | 1.0.9 (r11c) | 0.5.3 | The flight down lands inside the NCX Spaceport terminal (the server owner's point, by the Orbital Air desk facing the Main Hall); `/shuttle` flies up from the terminal, the old gate or the launch pad, and players at any of them are told how to board. |
 | r11c | 1.0.9 (r11c) | 0.5.2 | Landing at NCX fixed: the arrival point was 1.6 m inside the bridge deck under the road (z 29.6) and players fell under the map; it is now on the road in front of the gate (z 31.3), and every landing across the map is watched for 12 s (a body that sinks is put back on its mark, no fall damage meanwhile). Players sit in the shuttle's seats for the whole flight (the platform's chair posture, third person while seated) and stand up at touchdown or when docked; `/cp_seat` to try the posture. The seats' collision now covers only their backrests, so a body can sit in them. |

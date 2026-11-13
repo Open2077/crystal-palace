@@ -8,6 +8,7 @@ usage: world_checks.py <world.ncwe> <layout.json>
   furnish:  vending machines and Brendan (the city's VendingMachine device), stands, Corpo Plaza pieces; nothing
             stands on a spawn or landing point or in a lift shaft
   seats:    the shuttle seat collisions are the backrests only (r11c)
+  backdrop: the Earth, the Moon and the starfield are full-size meshes (r12b), stream from 10 km, inside the world range
 """
 import json
 import math
@@ -204,6 +205,49 @@ ok("nothing new within 2.5 m of any of the %d points" % len(marks), not blocked,
 for nm, sx_, sy_ in (("Grand Lift", -14996.18, -5000.0), ("North Lift", -15003.82, -4999.5)):
     inside = [p for p in new_pts if math.hypot(p[0] - sx_, p[1] - sy_) < 3.0]
     ok("nothing new in the %s shaft" % nm, not inside, inside[:2])
+
+# ------------------------------------------------------------------------------------------------ space backdrop
+print("== space backdrop")
+# The game hides a mesh at the distance its own size gives it: the Earth, the Moon and the starfield are full-size
+# meshes (an NCWE mesh edit scales their vertices), not 1 m quest meshes scaled up on their nodes.
+SKY = {"space_starfield": (2, (439, 439)), "space_moon": (1, (1677,)), "space_earth globe": (1, (6473,)),
+       "space_earth city lights": (2, (23605, 23565))}
+by_name = {}
+for o in added.values():
+    if o["Name"].startswith("space_"):
+        by_name.setdefault(o["Name"], []).append(o)
+ok("one of each backdrop mesh", all(len(by_name.get(n, [])) == 1 for n in list(SKY) + ["space_earth atmosphere"]),
+   {n: len(v) for n, v in by_name.items()})
+for name, (parts, counts) in SKY.items():
+    o = by_name[name][0]
+    me = o.get("MeshEdit") or {}
+    ops = me.get("Ops") or []
+    sc = o["Transform"]["Scale"]
+    good = (len(ops) == 1 and ops[0].get("op") == "transform" and me.get("Id") == o["Id"]
+            and (me.get("Source") or {}).get("Path") == o["Mesh"]["Path"])
+    verts = ops[0].get("Vertices") if good else []
+    every = good and len(verts) == parts and all(v["Part"] == i and v["Indices"] == list(range(counts[i])) for i, v in enumerate(verts))
+    m = ops[0].get("Matrix", {}) if good else {}
+    s_ = m.get("M11", 0)
+    uniform = good and s_ > 10 and m.get("M22") == s_ and m.get("M33") == s_ and m.get("M44") == 1 and all(
+        m.get("M%d%d" % (r, c), 1) == 0 for r in range(1, 5) for c in range(1, 5) if r != c)
+    ok("%s: full-size mesh (x%.0f in its vertices, every vertex of %d part(s)), node unscaled" % (name, s_, parts),
+       every and uniform and sc["X"] == sc["Y"] == sc["Z"] == 1, (good, every, uniform, sc))
+atm = by_name["space_earth atmosphere"][0]
+ok("the atmosphere shell keeps its node scale (its air is drawn around a radius in mesh units)",
+   atm.get("MeshEdit") is None and atm["Transform"]["Scale"]["X"] > 1000)
+streams = [o.get("StreamingDistance") for n in list(SKY) + ["space_earth atmosphere"] for o in by_name[n]] + [ext.get("StreamingDistance")]
+ok("backdrop and hull stream from 10 km at most (NCWE's own maximum)", all(v is not None and 0 < v <= 10000 for v in streams), streams)
+earth = [by_name[n][0]["Transform"]["Position"] for n in ("space_earth globe", "space_earth city lights", "space_earth atmosphere")]
+ok("the Earth's three layers share one centre", all(abs(e[k] - earth[0][k]) < 1e-3 for e in earth for k in "XYZ"))
+R_ATM = by_name["space_earth atmosphere"][0]["Transform"]["Scale"]["X"] * 0.499
+R_MOON = 386.2 * 0.5          # the Moon mesh is 0.985 m across, scaled x386.2
+for nm, c, r in (("the Earth (atmosphere shell)", earth[0], R_ATM), ("the Moon", by_name["space_moon"][0]["Transform"]["Position"], R_MOON)):
+    lo = [c[k] - r for k in "XYZ"]; hi = [c[k] + r for k in "XYZ"]
+    ok("%s lies inside the world range (+-16384 m)" % nm, all(-16384 <= v <= 16384 for v in lo + hi), (lo, hi))
+suns = [e for e in elements.values() if e["Name"] == "space_earth sunlight"]
+ok("five sunlight spots, centred on the Earth's east-west line", len(suns) == 5 and abs(
+    sum(e["Transform"]["Position"]["X"] for e in suns) / 5 - earth[0]["X"]) < 1.0, [e["Transform"]["Position"]["X"] for e in suns])
 
 # ------------------------------------------------------------------------------------------------ seats
 print("== shuttle seats")
