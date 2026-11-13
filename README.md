@@ -13,8 +13,8 @@
   <img alt="Open77" src="https://img.shields.io/badge/Open77-2.50.0%2Bop77.223-0b1220?style=flat-square&labelColor=3ee6ff&color=0b1220">
   <img alt="Cyberpunk 2077" src="https://img.shields.io/badge/Cyberpunk%202077-2.5%20%2B%20Phantom%20Liberty-0b1220?style=flat-square&labelColor=fcee0a&color=0b1220">
   <img alt="World" src="https://img.shields.io/badge/world-1.0.9%20(r11c)-0b1220?style=flat-square&labelColor=ff40be&color=0b1220">
-  <img alt="Resource" src="https://img.shields.io/badge/crystal__palace-0.5.2-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
-  <img alt="Tests" src="https://img.shields.io/badge/tests-266%20passing-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
+  <img alt="Resource" src="https://img.shields.io/badge/crystal__palace-0.5.3-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-272%20passing-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
 </p>
 
 ---
@@ -32,7 +32,7 @@ Two resources make it work:
 | Resource | Version | What it is |
 |---|---|---|
 | `crystal_palace_world` | 1.0.9 | The station itself, an [NCWE](#editing-the-world) world (30,784 placed meshes, 1,401 lights, 159 entities, 6,273 collision boxes, 7 elevators). The server preloads it as the required mod `crystal_palace_world-assets` (1.6 MB). The Open77 launcher installs it before the game starts. |
-| `crystal_palace` | 0.5.2 | Server and client Lua: the join spawn on the Sky Deck, shuttle travel with seats, landings that are watched until the player stands, the space sky, 36 debug sectors, staff-only areas, the Grand Hotel's private rooms, and detailed logging. |
+| `crystal_palace` | 0.5.3 | Server and client Lua: the join spawn on the Sky Deck, shuttle travel with seats, landings that are watched until the player stands, the space sky, 36 debug sectors, staff-only areas, the Grand Hotel's private rooms, and detailed logging. |
 
 ## Contents
 
@@ -83,10 +83,11 @@ in game.
   character back where it left (opx_infinity does) is waited out: the move comes once the player is alive and
   standing still, and a later placement by another resource (a new character's spawn menu) is undone.
 - `/shuttle` anywhere on the station flies down to NCX: the player boards the shuttle's cabin (fitted with the
-  game's Space Force One seats), **sits down in a seat** for the flight, stands up at touchdown and lands on the
-  plaza in front of the NCX Spaceport gate 31 seconds later. At the NCX Spaceport gate, `/shuttle` starts a
-  33-second launch to orbit, seated too (countdown, liftoff shake, engine cutoff, docking), and the player stands
-  up when the shuttle docks. `/cp_shuttle` is the same command, for servers where another resource owns `/shuttle`.
+  game's Space Force One seats), **sits down in a seat** for the flight, stands up at touchdown and lands **inside
+  the NCX Spaceport terminal**, by the Orbital Air desk facing the Main Hall, 31 seconds later. At NCX Spaceport
+  (the terminal, the gate at the end of the bridge, or the launch pad), `/shuttle` starts a 33-second launch to
+  orbit, seated too (countdown, liftoff shake, engine cutoff, docking), and the player stands up when the shuttle
+  docks. `/cp_shuttle` is the same command, for servers where another resource owns `/shuttle`.
 - **Landings are watched.** After every move across the map the player is watched for 12 seconds: a body that
   sinks through a floor the game has not streamed in yet is put straight back on its mark, and landings do not
   hurt meanwhile.
@@ -234,7 +235,7 @@ What `deploy.sh` does. Every step goes to `/var/log/crystal-palace/deploy-<time>
 4. **Install.** It copies both resources in and adds them to `resources.load` as a text edit, so comments and
    formatting stay. Then it validates the new configuration with the server's own `--check-config`.
 5. **Restart and verify.** The server must be listening. Both resources must start, with the station's start line
-   (`started 0.5.2: build r11 ... 36 sectors`), the hotel line (`500 rooms ... bucket read yes, bucket move yes`),
+   (`started 0.5.3: build r11 ... 36 sectors`), the hotel line (`500 rooms ... bucket read yes, bucket move yes`),
    the sky line, the join spawn line (`join spawn: on -- every joiner starts at Here ...`) and the shuttle line
    (`shuttle: /shuttle and /cp_shuttle open to everyone ...`). There must be no script errors and no failed
    resource start, at least as many resources running as before, and no new resources sent to players' games
@@ -276,7 +277,8 @@ These lines appear in the server log after a good start (`journalctl -u <unit>` 
 [INF] [resource:crystal_palace] [crystal_palace] shuttle: /shuttle and /cp_shuttle open to everyone; down from anywhere on the station; cabin radius 12 m, cancelled after 2 looks outside; a failed landing is tried 1 more time
 [INF] [resource:crystal_palace] [crystal_palace] shuttle: seats on -- 44 seats, the chair posture 0.40 m in front of each seat's pivot and 0.05 m above the floor, third person while seated
 [INF] [resource:crystal_palace] [crystal_palace] join spawn: on -- every joiner starts at Here (-14997.1 10479.9 15416.0 heading 359.3) in bucket 77, T1 Sky Port and Sky Deck; once alive and still 1.5 s (not before 2.5 s after the gate), up to 8 tries, guard 10 s, placements undone for 10 min, up to 3 put-backs; lines mirrored to the player's game log: yes; 0 player(s) already on the server left alone
-[INF] [resource:crystal_palace] [crystal_palace] started 0.5.2: build r11, station centre -15000.0 10500.0 14840.0 (radius 2600), 36 sectors, bucket 77, Sky Port -14997.5 10484.0 15416.0, NCX -2380.0 365.0 31.3
+[INF] [resource:crystal_palace] [crystal_palace] started 0.5.3: build r11, station centre -15000.0 10500.0 14840.0 (radius 2600), 36 sectors, bucket 77, Sky Port -14997.5 10484.0 15416.0, NCX -3576.3 383.4 32.1
+[INF] [resource:crystal_palace] [crystal_palace] ncx: flights down land at NCX terminal -3576.3 383.4 32.1 heading 89.8; /shuttle flies up within 120 m of: NCX terminal -3576.3 383.4 32.1, NCX gate -2380.0 365.0 31.3, NCX pad -3847.2 383.6 27.3
 [INF] [resource:crystal_palace] [crystal_palace] landing guard: on -- after a move across the map a player who sinks more than 3 m below the mark is put back on it for 12 s (up to 3 times), fall damage off meanwhile: yes
 [INF] [resource:crystal_palace] [crystal_palace] station sky set by the server: bucket 77 at 01:00, clock stopped, weather sunny
 [INF] [resource:crystal_palace_world] [crystal_palace_world] NCWE world "Crystal Palace" is installed by the launcher before the game starts.
@@ -313,7 +315,7 @@ was already running can't load a new world package.
 
 | Command | Who | What it does |
 |---|---|---|
-| `/shuttle` | everyone | At the NCX Spaceport gate (within 120 m of the gate or the pad): fly up to the Sky Port. Anywhere on the station: fly down to NCX. 20 s cooldown. |
+| `/shuttle` | everyone | At NCX Spaceport (within 120 m of the terminal, the gate or the pad): fly up to the Sky Port. Anywhere on the station: fly down to the NCX terminal. 20 s cooldown. |
 | `/cp_shuttle` | everyone | The same as `/shuttle` (for servers where another resource owns `/shuttle`). |
 | `/room` | everyone | On the station: check in to the Grand Hotel (the lowest free room number), or go back to your room. |
 | `/room leave` | everyone | Check out. |
@@ -322,7 +324,7 @@ was already running can't load a new world package.
 | `/room info` | everyone | Your room, your guests, and where you stand. |
 | `/cp_where` | everyone | Your sector, position and bucket (also logged). |
 | `/cp_go` | operators | Teleport to the Sky Deck. |
-| `/cp_back` | operators | Teleport to the NCX gate. |
+| `/cp_back` | operators | Teleport to the NCX terminal (where the shuttle lands). |
 | `/cp_status` | operators | Writes a full report to the server log: every player's position and sector, recent moves, shuttles, hotel. |
 | `/cp_debug` | operators | Toggles a toast each time your sector changes. |
 | `/cp_rooms` | operators | Writes the hotel's state to the server log: who has which room, guests, bucket moves, failures. |
@@ -370,7 +372,8 @@ Everything you are likely to change is in `resources/crystal_palace/shared/confi
 | `spawn.retries`, `spawn.retryMs` | 8, 2000 | A move that fails is tried again once the player is alive and still. |
 | `spawn.guardMs`, `spawn.placementWatchMs`, `spawn.placementKills`, `spawn.maxReplace` | 10000, 600000, `placement`, `join_spawn`, `playerstate:restore`, 3 | A teleport off the station by something else within `guardMs` of the spawn is undone; until `placementWatchMs` after the gate, a placement by another resource (a scripted kill whose weapon contains one of `placementKills`, such as `opx_infinity:placement`) is undone once it has landed. A real death, an admin move and the player's own `/shuttle` are left alone. |
 | `spawn.fallbackMs`, `spawn.mirrorToPlayer` | 15000, `true` | A joiner whose `onPlayerReady` never arrives is taken after being ready and alive this long; every join line also goes to the player's own game log. |
-| `ncx.arrival`, `ncx.pad`, `ncx.boardRadius` | the plaza in front of the NCX gate (z 31.3, on the road), ep1 launch pad, 120 m | Night City's end of the shuttle line, and how close `/shuttle` works. The arrival's height matters: the point must be just above the ground the game has there (the road's surface at the gate is z 31.2). |
+| `ncx.arrival` | the NCX Spaceport terminal by the Orbital Air desk (-3576.30, 383.35, 32.12, heading 89.8) | Where the flight down lands, and `/cp_back`. The height matters: the point must be just above the ground the game has there (the terminal floor is z 31.93). |
+| `ncx.boardPoints`, `ncx.boardRadius` | the gate at the end of the bridge, the ep1 launch pad; 120 m | `/shuttle` flies up within `boardRadius` of the arrival or any of these points (each has a `name`, used in the logs and the hint players get there). |
 | `landing.guardMs`, `landing.dropM`, `landing.nearM`, `landing.maxPins`, `landing.fallShield` | 12000, 3 m, 8 m, 3, `true` | After a move across the map, a player who sinks more than `dropM` below the mark within `nearM` of it is put back on it (up to `maxPins` times) during `guardMs`; with `fallShield`, landings do not hurt meanwhile (only when fall damage was on: another resource's setting is left alone). |
 | `shuttle.seats` | on, profile `chair`, 44 seats, forward 0.40 m, up 0.05 m, third person | The cabin's seats (rows from the nose, `A`/`D` at the windows, `B`/`C` on the aisle) and where the platform's chair posture goes from each seat's pivot. While seated the game shows the player in third person. `enabled = false`: flights run standing. |
 | `shuttle.command`, `shuttle.aliases`, `shuttle.cooldownMs` | `shuttle`, `cp_shuttle`, 20000 | The command word, other names for it, and the per-player cooldown. |
@@ -532,7 +535,7 @@ fractions of a millisecond like the real one:
 ```bash
 python3 -m pip install lupa
 python3 tests/run_tests.py resources/crystal_palace world/crystal_palace.layout.json
-# ... 266 checks, "ALL PASS"
+# ... 272 checks, "ALL PASS"
 ```
 
 They cover:
@@ -570,7 +573,7 @@ Here, and flies `/shuttle` down and `/cp_shuttle` back up.
 ```text
 crystal-palace/
 ├─ resources/
-│  ├─ crystal_palace/            Lua resource 0.5.2 (server: main, spawn, shuttle, hotel; client: sky + sectors)
+│  ├─ crystal_palace/            Lua resource 0.5.3 (server: main, spawn, shuttle, hotel; client: sky + sectors)
 │  └─ crystal_palace_world/      NCWE world 1.0.9: open77.lua, ncwe-export.json, dist/crystal-palace-world.zip
 ├─ world/
 │  ├─ crystal_palace.ncwe        the NCWE Studio project (open this in Studio)
@@ -612,6 +615,7 @@ crystal-palace/
 
 | Kit | World | Resource | Highlights |
 |---|---|---|---|
+| r11d | 1.0.9 (r11c) | 0.5.3 | The flight down lands inside the NCX Spaceport terminal (the server owner's point, by the Orbital Air desk facing the Main Hall); `/shuttle` flies up from the terminal, the old gate or the launch pad, and players at any of them are told how to board. |
 | r11c | 1.0.9 (r11c) | 0.5.2 | Landing at NCX fixed: the arrival point was 1.6 m inside the bridge deck under the road (z 29.6) and players fell under the map; it is now on the road in front of the gate (z 31.3), and every landing across the map is watched for 12 s (a body that sinks is put back on its mark, no fall damage meanwhile). Players sit in the shuttle's seats for the whole flight (the platform's chair posture, third person while seated) and stand up at touchdown or when docked; `/cp_seat` to try the posture. The seats' collision now covers only their backrests, so a body can sit in them. |
 | r11b | 1.0.8 (r11) | 0.5.1 | The join spawn works with a character resource that puts characters back where they left (opx_infinity): r11 tried to move joiners while the platform was still recovering them from that resource's kill and respawn (a teleport moves only the living), ran out of tries and left them there. Now it waits until they are alive and still, retries the same way, undoes a later placement by another resource for 10 minutes (told apart from real deaths and admin moves by the platform's own death records), mirrors every join line into the player's game log, and the deploy kit prints the last joins before it restarts a server. |
 | r11 | 1.0.8 (r11) | 0.5.0 | Every player who joins starts on the Sky Deck (join spawn with a guard against other resources' placements, `/cp_spawn`); `/shuttle` back to NCX fixed (a Lua 5.4 number-format error on the real server's fractional clock stopped the flight after boarding) and now works anywhere on the station, with `/cp_shuttle`, a cabin radius, a retried landing and 30 s settle budgets; the lifts' call panels in niches, visible at all 21 landings; steps into every pool; two pool bars and a Sky Bar back-bar; bottles and glasses on every bar. |

@@ -52,12 +52,17 @@ CrystalPalace.config = {
     -- NCX Spaceport at Morro Rock: Night City's end of the shuttle line.
     ncx = {
         name = "NCX Spaceport",
-        -- on the plaza in front of the spaceport gate at the end of the bridge, facing the booths. The road surface is
-        -- at z 31.2 here (the game's own road mesh and its collision); r10/r11 had z 29.6, 1.6 m inside the bridge
-        -- deck, and a landing there dropped the player under the map.
-        arrival = { x = -2380.0, y = 365.0, z = 31.3, heading = 90.0 },
-        pad = { x = -3847.16, y = 383.57, z = 27.29 },                    -- the launch pad (ep1 spaceport_landing_pad)
-        boardRadius = 120.0,   -- /shuttle works this close to the arrival point or the pad
+        -- where the flight down lands: inside the spaceport's terminal, by the Orbital Air desk, facing the Main Hall
+        -- (the floor there is z 31.93). The point the server owner chose in game.
+        arrival = { name = "NCX terminal", x = -3576.30, y = 383.35, z = 32.12, heading = 89.8 },
+        -- /shuttle flies up from within boardRadius of the arrival or of any of these
+        boardPoints = {
+            -- outside the gate at the end of the bridge (r11c's landing point; the road surface there is z 31.2)
+            { name = "NCX gate", x = -2380.0, y = 365.0, z = 31.3 },
+            -- the launch pad (ep1 spaceport_landing_pad)
+            { name = "NCX pad", x = -3847.16, y = 383.57, z = 27.29 },
+        },
+        boardRadius = 120.0,
     },
 
     -- After every move across the map (the shuttle landing at NCX, the flight up, cp_go/cp_back, the join spawn) the
@@ -146,4 +151,18 @@ CrystalPalace.config = {
 function CrystalPalace.distance(a, b)
     local dx, dy, dz = a.x - b.x, a.y - b.y, (a.z or 0) - (b.z or 0)
     return math.sqrt(dx * dx + dy * dy + dz * dz)
+end
+
+--- The NCX spot a position boards from (within ncx.boardRadius of the arrival or a board point): its name; or nil
+--- and the distance to the arrival.
+function CrystalPalace.ncxSpot(pos)
+    local n = CrystalPalace.config.ncx
+    if type(pos) ~= "table" or type(pos.x) ~= "number" then return nil, nil end
+    local best, bestD = nil, math.huge
+    for _, p in ipairs({ n.arrival, table.unpack(n.boardPoints or {}) }) do
+        local d = CrystalPalace.distance(pos, p)
+        if d <= n.boardRadius and d < bestD then best, bestD = p.name or n.name, d end
+    end
+    if best then return best end
+    return nil, CrystalPalace.distance(pos, n.arrival)
 end

@@ -1,6 +1,7 @@
 -- Crystal Palace (server): the shuttle between NCX Spaceport and the Sky Port.
 --
--- /shuttle (everyone; also /cp_shuttle) at the NCX gate or pad: you are taken aboard shuttle CP-7 -- its cabin is
+-- /shuttle (everyone; also /cp_shuttle) at NCX Spaceport (the terminal where the flight down lands, the gate or the
+-- pad: config.ncx): you are taken aboard shuttle CP-7 -- its cabin is
 -- docked at the Sky Port, in the station's bucket -- sat down in a seat, and fly up: countdown, liftoff, orbit,
 -- docking, about 33 s of messages and a little shaking. Then you stand up and walk out through the airlock and the
 -- gangway onto the Sky Deck.
@@ -211,10 +212,9 @@ local function boardingDirection(playerId)
         if scfg.boardAnywhere then return "down", sector and sector.id or "the station", pos end
         return nil, "board at the Sky Port: take the Grand Lift to the Sky Deck", pos
     end
-    local nearGate = CrystalPalace.distance(pos, cfg.ncx.arrival) <= cfg.ncx.boardRadius
-    local nearPad = CrystalPalace.distance(pos, cfg.ncx.pad) <= cfg.ncx.boardRadius
-    if nearGate or nearPad then return "up", nearGate and "NCX gate" or "NCX pad", pos end
-    return nil, ("board at NCX Spaceport (Morro Rock), %.0f m from here"):format(CrystalPalace.distance(pos, cfg.ncx.arrival)), pos
+    local spot, away = CrystalPalace.ncxSpot(pos)
+    if spot then return "up", spot, pos end
+    return nil, ("board at NCX Spaceport (Morro Rock): the terminal is %.0f m from here"):format(away or -1), pos
 end
 
 -- Aboard: in the cabin's sector, or (scfg.cabinRadius) close enough to the cabin that a nudge does not count as leaving.

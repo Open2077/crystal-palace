@@ -8,7 +8,7 @@
 local cfg = CrystalPalace.config
 local layout = CrystalPalace.layout
 local RESOURCE = GetCurrentResourceName()
-local VERSION = "0.5.2"
+local VERSION = "0.5.3"
 
 local function log(fmt, ...)
     print(("[crystal_palace] " .. fmt):format(...))
@@ -543,16 +543,16 @@ CreateThread(function()
 end)
 
 -- The guard also runs every 2 s for players in a guarded sector (cheap: only positions inside the station), and
--- players reaching the NCX gate are told how to board.
+-- players reaching an NCX boarding spot (the terminal, the gate, the pad) are told how to board.
 CreateThread(function()
     while true do
         Wait(2000)
         for id, pos in pairs(Open77.players.positions() or {}) do
             local pid = tonumber(id)
-            if pid and not CrystalPalace.onStation(pos) and CrystalPalace.distance(pos, cfg.ncx.arrival) <= cfg.ncx.boardRadius
-                and (not hinted[pid] or GetGameTimer() - hinted[pid] > 300000) then
+            local spot = pid and not CrystalPalace.onStation(pos) and CrystalPalace.ncxSpot(pos) or nil
+            if spot and (not hinted[pid] or GetGameTimer() - hinted[pid] > 300000) then
                 hinted[pid] = GetGameTimer()
-                log("hint: player %d at the NCX gate (%s): told how to board", pid, fmtPos(pos))
+                log("hint: player %d at the %s (%s): told how to board", pid, spot, fmtPos(pos))
                 notify(pid, "info", "NCX Spaceport: the shuttle to the Crystal Palace boards here. Type /" ..
                     cfg.shuttle.command .. ".", 7000)
             end
@@ -582,6 +582,10 @@ AddEventHandler("onResourceStart", function(name)
     log("started %s: build %s, station centre %s (radius %.0f), %d sectors, bucket %d, Sky Port %s, NCX %s", VERSION,
         layout.build, fmtPos(layout.center), layout.radius, #layout.sectors, cfg.bucket, fmtPos(cfg.station.arrival),
         fmtPos(cfg.ncx.arrival))
+    local spots = { ("%s %s"):format(cfg.ncx.arrival.name or "arrival", fmtPos(cfg.ncx.arrival)) }
+    for _, p in ipairs(cfg.ncx.boardPoints or {}) do spots[#spots + 1] = ("%s %s"):format(p.name, fmtPos(p)) end
+    log("ncx: flights down land at %s %s heading %.1f; /shuttle flies up within %.0f m of: %s", cfg.ncx.arrival.name or
+        cfg.ncx.name, fmtPos(cfg.ncx.arrival), cfg.ncx.arrival.heading or 0, cfg.ncx.boardRadius, table.concat(spots, ", "))
     log("landing guard: %s -- after a move across the map a player who sinks more than %.0f m below the mark is put "
         .. "back on it for %.0f s (up to %d times), fall damage off meanwhile: %s", (tonumber(lcfg.guardMs) or 12000) > 0
         and "on" or "off", tonumber(lcfg.dropM) or 3.0, (tonumber(lcfg.guardMs) or 12000) / 1000, tonumber(lcfg.maxPins) or 3,

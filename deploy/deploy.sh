@@ -195,6 +195,7 @@ spawnline="$(grep -a -m1 -E '\[crystal_palace\] join spawn: ' <<<"$out" || true)
 shuttleline="$(grep -a -m1 -E '\[crystal_palace\] shuttle: /' <<<"$out" || true)"
 seatline="$(grep -a -m1 -E '\[crystal_palace\] shuttle: seats ' <<<"$out" || true)"
 landline="$(grep -a -m1 -E '\[crystal_palace\] landing guard: ' <<<"$out" || true)"
+ncxline="$(grep -a -m1 -E '\[crystal_palace\] ncx: flights down land at ' <<<"$out" || true)"
 AFTER_STARTED="$(started_count <<<"$out")"
 log "listening : ${listening:-<not seen>}"
 log "world     : ${world:-<not seen>}"
@@ -206,6 +207,7 @@ log "spawn     : ${spawnline:-<not seen>}"
 log "shuttle   : ${shuttleline:-<not seen>}"
 log "seats     : ${seatline:-<not seen>}"
 log "landing   : ${landline:-<not seen>}"
+log "ncx       : ${ncxline:-<not seen>}"
 log "resources started: $AFTER_STARTED (before: $BEFORE_STARTED)"
 # A resource that fails to start ("[ERR] Automatic resource start failed: ...") also keeps every resource after it in
 # resources.load down, so it is named first, whichever resource it is.
@@ -271,7 +273,7 @@ done
 # ---------------------------------------------------------------- 6. report
 log "step 6/6: done"
 grep -a -E 'crystal_palace|preloads .*crystal|listening on UDP|ERR\]|FTL\]' <<<"$out" | redact | tail -n 20 | sed 's/^/    | /' || true
-log "in game: every player who joins starts on the Sky Deck (\"Here\"); /shuttle (or /cp_shuttle) anywhere on the station flies down to NCX Spaceport, seated, and at the NCX gate flies back up; /cp_where names your sector"
+log "in game: every player who joins starts on the Sky Deck (\"Here\"); /shuttle (or /cp_shuttle) anywhere on the station flies down to NCX Spaceport's terminal, seated, and at NCX (the terminal, the gate or the pad) flies back up; /cp_where names your sector"
 log "in game: /room on the station checks you into the Grand Hotel (a private copy of your room); /room leave, /room invite <id>, /room visit <id>"
 log "in game (operator): /cp_go = Sky Port, /cp_back = NCX, /cp_status = report in the server log, /cp_debug = sector toasts, /cp_rooms = the hotel, /cp_spawn [id] = put a player at the join spawn, /cp_spawn on|off = the join spawn itself, /cp_seat [seat] [forward] [up] = try the shuttle seat posture (/cp_seat off)"
 log "undo: sudo bash $BACKUP/rollback.sh $TARGET $UNIT $BACKUP"

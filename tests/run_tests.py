@@ -83,7 +83,7 @@ for name, want in (("skyport_arrival", "T1"), ("cabin_spot", "SH"), ("old_arriva
     p = pts[name]
     got = sector_at(p[0] + sx, p[1] + sy, p[2] + sz)
     ok("%s lands in %s" % (name, want), got == want, got)
-ok("NCX is no sector", sector_at(-2380.0, 365.0, 31.3) is None)
+ok("NCX (the terminal and the gate) is no sector", sector_at(-3576.30, 383.35, 32.12) is None and sector_at(-2380.0, 365.0, 31.3) is None)
 ok("an unmapped point on the station is described with r/angle/design", "design" in describe(-15000.0 + 100, 10500.0, 14840.0),
    describe(-15000.0 + 100, 10500.0, 14840.0))
 ok("every sampled shuttle seat is in the cabin", all(sector_at(a + sx, b + sy, L["shuttle"][2] + sz + 0.5) == "SH" for a, b in pts["seats"]))

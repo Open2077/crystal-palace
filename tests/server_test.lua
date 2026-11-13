@@ -111,7 +111,7 @@ end
 -- boot
 TriggerEvent("onResourceStart", "crystal_palace")
 H.run(H.now + 10)
-check("starts and logs the layout", H.find("started 0%.5%.2: build") ~= nil, H.logs[1])
+check("starts and logs the layout", H.find("started 0%.5%.3: build") ~= nil, H.logs[1])
 check("server sky absent is logged once", H.count("not set by the server") == 1)
 
 -- 1. cp_go from NCX
@@ -123,7 +123,7 @@ check("cp_go bucket is the station's", P[1].bucket == cfg.bucket, P[1].bucket)
 check("cp_go logs the arrival with timing and sector", H.find("arrived at the Sky Port in %d+ ms %(settled%).-T1 Sky Port") ~= nil)
 check("cp_go sends the space sky", (function() for _, s in ipairs(H.sent) do if s.name == "crystal_palace:sky" and s.to == 1 and s.payload.on then return true end end end)())
 
--- 2. shuttle up from the NCX gate
+-- 2. shuttle up from the NCX terminal (where the flight down lands)
 at(2, { x = cfg.ncx.arrival.x + 20, y = cfg.ncx.arrival.y, z = cfg.ncx.arrival.z }, 0)
 local t0 = H.now
 H.command("shuttle", 2)
@@ -217,9 +217,9 @@ H.command("cp_debug", 8)
 H.deliver("crystal_palace:sector", 8, { id = "U5" })
 H.run(H.now + 600)
 check("cp_debug toasts sector changes", notes[8][#notes[8]]:find("^Sector U5") ~= nil, notes[8][#notes[8]])
-H.deliver("crystal_palace:hello", 8, { version = "0.5.2", build = L.build })
+H.deliver("crystal_palace:hello", 8, { version = "0.5.3", build = L.build })
 H.run(H.now + 100)
-check("hello logged with the game's version", H.find("hello: player 8's game runs crystal_palace 0%.5%.2") ~= nil)
+check("hello logged with the game's version", H.find("hello: player 8's game runs crystal_palace 0%.5%.3") ~= nil)
 H.command("cp_status", 0)
 H.run(H.now + 100)
 check("cp_status lists flights", H.find("status: shuttle #2 player 2 down: landed") ~= nil)
@@ -445,8 +445,8 @@ H.run(H.now + 6000)
 check("spawn: a joiner at NCX is placed at Here", atSpawn(30), posOf(30))
 check("spawn: ... in the station's bucket", P[30].bucket == cfg.bucket, P[30].bucket)
 check("spawn: ... on the Sky Deck (T1)", sectorId(30) == "T1", sectorId(30))
-check("spawn: the join is logged step by step", H.find("join: player 30's gate opened %(no detail%); now at %-2380%.0 365%.0 31%.3 .- life alive") ~= nil and
-    H.find("join: player 30: moving them to Here %(%-14997%.1 10479%.9 15416%.0%) from %-2380%.0 365%.0 31%.3, try 1/8") ~= nil and
+check("spawn: the join is logged step by step", H.find("join: player 30's gate opened %(no detail%); now at %-3576%.3 383%.4 32%.1 .- life alive") ~= nil and
+    H.find("join: player 30: moving them to Here %(%-14997%.1 10479%.9 15416%.0%) from %-3576%.3 383%.4 32%.1, try 1/8") ~= nil and
     H.find("join: player 30 placed at Here .-T1 Sky Port") ~= nil)
 check("spawn: every join line also goes to the player's own game log", mirrored(30, "gate opened") and mirrored(30, "placed at Here"))
 check("spawn: welcome toast names /shuttle", lastNote(30):find("/shuttle takes you down to NCX Spaceport") ~= nil, lastNote(30))
@@ -752,7 +752,9 @@ local A = cfg.ncx.arrival
 
 check("seats: the start line names the seats and the posture", H.find("shuttle: seats on %-%- 44 seats, the chair posture 0%.40 m in front of each seat's pivot and 0%.05 m above the floor, third person while seated") ~= nil)
 check("landing: the start line names the guard", H.find("landing guard: on %-%- after a move across the map a player who sinks more than 3 m below the mark is put back on it for 12 s %(up to 3 times%)") ~= nil)
-check("ncx: the arrival stands on the road (z 31.3, not inside the bridge deck at 29.6)", math.abs(A.z - 31.3) < 0.01, A.z)
+check("ncx: flights down land in the terminal, at the server owner's point", math.abs(A.x + 3576.30) < 0.001 and
+    math.abs(A.y - 383.35) < 0.001 and math.abs(A.z - 32.12) < 0.001 and math.abs(A.heading - 89.8) < 0.001, fmtP(A))
+check("ncx: the start line names the landing and the boarding spots", H.find("ncx: flights down land at NCX terminal %-3576%.3 383%.4 32%.1 heading 89%.8; /shuttle flies up within 120 m of: NCX terminal %-3576%.3 383%.4 32%.1, NCX gate %-2380%.0 365%.0 31%.3, NCX pad %-3847%.2 383%.6 27%.3") ~= nil)
 
 -- a. down from the Sky Deck: seated in 4B, stands up at touchdown, lands at NCX; a second passenger gets 4C
 local c0, m0, s0 = #ANIM.calls, #H.logs, #H.sent
@@ -778,12 +780,12 @@ H.run(H.now + 34000)
 check("seats: stands up at touchdown, then lands at NCX", call ~= nil and stopped(call.handle) and
     H.find("player 60 stands up from seat 4B %(touchdown%)", m0) ~= nil and H.find("shuttle #%d+: player 60 landed at NCX", m0) ~= nil)
 check("seats: ...and the game is told", sentTo(60, "crystal_palace:seat", function(p) return p.seated == false end, s0 + 1))
-check("seats: the landing is on the road at NCX, bucket 0", math.abs(P[60].pos.z - 31.3) < 0.01 and P[60].bucket == 0, posOf(60))
+check("seats: the landing is in the NCX terminal, bucket 0", CrystalPalace.distance(P[60].pos, A) < 0.01 and P[60].bucket == 0, posOf(60))
 H.run(H.now + 14000)
 check("seats: both seats free again", (seatsTaken()) == 0)
 check("landing: the NCX landing is watched and ends quietly", H.find("landing: player 60 at NCX Spaceport: stood, lowest 0%.0 m below the mark; fall damage on again", m0) ~= nil, lastLine("landing: player 60"))
 check("landing: fall damage off for the move across the map, on again after (not for the hop into the cabin)", fallSeq(60) == "off,on", fallSeq(60))
-check("landing: the game logs its own landing", sentTo(60, "crystal_palace:landing", function(p) return math.abs(p.z - 31.3) < 0.01 end, s0 + 1))
+check("landing: the game logs its own landing", sentTo(60, "crystal_palace:landing", function(p) return math.abs(p.z - 32.12) < 0.01 end, s0 + 1))
 check("seats: cp_status names the seat of a finished flight", (function()
     H.command("cp_status", 0) H.run(H.now + 50) return lastLine("status: shuttle #%d+ player 60 down: landed after [%d%.]+ s, seat 4B") ~= nil end)())
 
@@ -920,6 +922,30 @@ check("cp_seat: a named seat further away: walked to its aisle first, then seate
 H.command("cp_seat", 71, { "off" })
 H.run(H.now + 500)
 check("cp_seat off stands you up", tc2 ~= nil and stopped(tc2.handle) and lastNote(71):find("Seat trial over") ~= nil, lastNote(71))
+
+-- m. the flight up boards at every NCX spot: the terminal, the old gate, the pad; the hint names the spot
+m0 = #H.logs
+local G = cfg.ncx.boardPoints[1]
+local PAD = cfg.ncx.boardPoints[2]
+at(73, { x = G.x + 15, y = G.y, z = G.z }, 0)
+H.command("shuttle", 73)
+at(74, { x = PAD.x, y = PAD.y + 40, z = PAD.z }, 0)
+H.command("shuttle", 74)
+at(75, { x = A.x - 30, y = A.y, z = A.z }, 0)
+H.command("shuttle", 75)
+H.run(H.now + 2500)
+check("ncx: /shuttle at the old gate still flies up", H.find("shuttle #%d+: player 73 boards at NCX gate", m0) ~= nil and sectorId(73) == "SH", posOf(73))
+check("ncx: /shuttle at the launch pad flies up", H.find("shuttle #%d+: player 74 boards at NCX pad", m0) ~= nil and sectorId(74) == "SH", posOf(74))
+check("ncx: /shuttle in the terminal flies up", H.find("shuttle #%d+: player 75 boards at NCX terminal", m0) ~= nil and sectorId(75) == "SH", posOf(75))
+at(76, { x = -1500, y = 400, z = 20 }, 0)
+H.command("shuttle", 76)
+H.run(H.now + 200)
+check("ncx: far from every spot: refused with the distance to the terminal", H.find("player 76 cannot board: board at NCX Spaceport %(Morro Rock%): the terminal is 2076 m from here", m0) ~= nil,
+    lastLine("player 76 cannot board"))
+at(77, { x = A.x + 3, y = A.y, z = A.z }, 0)
+H.run(H.now + 2500)
+check("ncx: a player in the terminal is told how to board", H.find("hint: player 77 at the NCX terminal %(", m0) ~= nil and lastNote(77):find("boards here") ~= nil, lastNote(77))
+H.run(H.now + 40000)
 
 -- l. a disconnect mid-flight frees the seat
 m0 = #H.logs
