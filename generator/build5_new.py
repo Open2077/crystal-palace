@@ -562,8 +562,9 @@ for row in range(11):
         xy_put(SF1_SEAT, x, y, SZ0, yaw=SYAW - 90.0, name="shuttle seat")
         SEATS.append((round(x, 3), round(y, 3)))
     for side in (-1, 1):   # one collision block per pair of seats, so nobody walks through the backs
-        x, y = sh(lx + 0.11, side * 2.075)
-        p.box((x, y, SZ0 + 0.6), (1.64, 2.05, 1.2), yaw=SYAW, name="shuttle seats collision")
+        # r11c: the backrest only (0.66 m deep, 0.49 m towards the tail) -- the chair posture sits in the seat
+        x, y = sh(lx - 0.38, side * 2.075)
+        p.box((x, y, SZ0 + 0.6), (0.66, 2.05, 1.2), yaw=SYAW, name="shuttle seats collision")
 fx, fy = sh(CAB[1] - 0.1, 0.0)
 xy_put(SCREEN, fx, fy, SZ0 + 0.7, yaw=SYAW + 90.0, scale=(5.6 / 1.5, 1, 2.0), anchor=(-0.75, 0.05, 0), name="shuttle cabin screen")
 for lx in (-33.0, -27.0, -21.0, -15.0, -8.0):

@@ -686,6 +686,7 @@ exec(open("build6.py").read())         # r6c: North Lift, north halls, food hall
 exec(open("build7.py").read())         # r7 (kit r10): modelled lift shafts
 exec(open("build8.py").read())         # r8 (kit r10): airlock gates where walkways cross the hull skin
 exec(open("build9.py").read())         # r9 (kit r11): pool steps, the resort's bars, bottles and glasses on every bar
+exec(open("build10.py").read())        # r10 (kit r12): station mesh cut out of the walkable volumes, real water, furnishing
 exec(open("build5_space.py").read())
 exec(open("build5_shift.py").read())
 p.save(dst)

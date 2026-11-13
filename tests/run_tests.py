@@ -4,6 +4,7 @@ usage: run_tests.py <resource dir> <layout.json> [--echo]
   sectors: every sector's own centre resolves to that sector; named points land where they should
   server:  travel, shuttle up/down/cancel, guards, sector reports, commands, disconnects (server_test.lua)
   client:  70 simulated minutes on the station against an opx-style weather authority (client_test.lua)
+  world:   the generated world project next to the layout: station cut-out, real water, furnishing, seats (world_checks.py)
 """
 import json
 import math
@@ -145,5 +146,16 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
     with open(os.path.join(here, logname), "w") as f:
         f.write("\n".join(logs[i] for i in range(1, len(logs) + 1)) + "\n")
     print("  (%d log lines in %s)" % (len(logs), logname))
+# ---------------------------------------------------------------------------------------------- world project
+world = os.path.join(os.path.dirname(os.path.abspath(layout_path)), "crystal_palace.ncwe")
+if os.path.exists(world):
+    import subprocess
+    r = subprocess.run([sys.executable, os.path.join(here, "world_checks.py"), world, layout_path], capture_output=True, text=True)
+    sys.stdout.write(r.stdout)
+    if r.returncode != 0:
+        failures += max(1, sum(1 for line in r.stdout.splitlines() if line.startswith("  FAIL")))
+        sys.stdout.write(r.stderr)
+else:
+    print("== world project: %s not found, skipped" % world)
 print("\n%s" % ("ALL PASS" if failures == 0 else "%d FAILED" % failures))
 sys.exit(1 if failures else 0)
