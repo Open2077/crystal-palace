@@ -12,7 +12,7 @@
 -- Sectors: on the station this game reports each new sector (in the hotel: each room) to the server (the server logs
 -- it, checks the staff guards and puts the player into the right hotel copy) and logs it here too. Every step is logged as [crystal_palace] in the game's Open77 log.
 local RESOURCE = GetCurrentResourceName()
-local VERSION = "0.4.0"
+local VERSION = "0.4.1"
 local layout = CrystalPalace.layout
 
 local SKY = { hour = 1, minute = 0, second = 0, preset = "24h_weather_sunny", priority = 5 }

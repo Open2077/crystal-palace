@@ -12,9 +12,9 @@
 <p align="center">
   <img alt="Open77" src="https://img.shields.io/badge/Open77-2.50.0%2Bop77.223-0b1220?style=flat-square&labelColor=3ee6ff&color=0b1220">
   <img alt="Cyberpunk 2077" src="https://img.shields.io/badge/Cyberpunk%202077-2.5%20%2B%20Phantom%20Liberty-0b1220?style=flat-square&labelColor=fcee0a&color=0b1220">
-  <img alt="World" src="https://img.shields.io/badge/world-1.0.6%20(r6c)-0b1220?style=flat-square&labelColor=ff40be&color=0b1220">
-  <img alt="Resource" src="https://img.shields.io/badge/crystal__palace-0.4.0-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
-  <img alt="Tests" src="https://img.shields.io/badge/tests-156%20passing-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
+  <img alt="World" src="https://img.shields.io/badge/world-1.0.7%20(r10)-0b1220?style=flat-square&labelColor=ff40be&color=0b1220">
+  <img alt="Resource" src="https://img.shields.io/badge/crystal__palace-0.4.1-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-155%20passing-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
 </p>
 
 ---
@@ -30,8 +30,8 @@ Two resources make it work:
 
 | Resource | Version | What it is |
 |---|---|---|
-| `crystal_palace_world` | 1.0.6 | The station itself, an [NCWE](#editing-the-world) world (24,232 placed meshes, 1,334 lights, 159 entities, 4,865 collision boxes, 7 elevators). The server preloads it as the required mod `crystal_palace_world-assets` (1.3 MB). The Open77 launcher installs it before the game starts. |
-| `crystal_palace` | 0.4.0 | Server and client Lua: shuttle travel, the space sky, 36 debug sectors, staff-only areas, the Grand Hotel's private rooms, and detailed logging. |
+| `crystal_palace_world` | 1.0.7 | The station itself, an [NCWE](#editing-the-world) world (27,503 placed meshes, 1,395 lights, 159 entities, 6,200 collision boxes, 7 elevators). The server preloads it as the required mod `crystal_palace_world-assets` (1.5 MB). The Open77 launcher installs it before the game starts. |
+| `crystal_palace` | 0.4.1 | Server and client Lua: shuttle travel, the space sky, 36 debug sectors, staff-only areas, the Grand Hotel's private rooms, and detailed logging. |
 
 ## Contents
 
@@ -66,10 +66,11 @@ in game.
 | | | |
 |:---:|:---:|:---:|
 | <img src="docs/images/gallery/station-and-earth.jpg" width="280"><br>The station against the Earth | <img src="docs/images/gallery/arrivals-hall.jpg" width="280"><br>Arrivals hall | <img src="docs/images/gallery/sky-port.jpg" width="280"><br>Sky Port arrival deck |
-| <img src="docs/images/gallery/shuttle-cabin.jpg" width="280"><br>Shuttle cabin (Space Force One seats) | <img src="docs/images/gallery/north-lift.jpg" width="280"><br>North Lift on the Sky Deck | <img src="docs/images/gallery/casino-floor.jpg" width="280"><br>Casino floor |
+| <img src="docs/images/gallery/shuttle-cabin.jpg" width="280"><br>Shuttle cabin (Space Force One seats) | <img src="docs/images/gallery/north-lift.jpg" width="280"><br>The lift tower on the Sky Deck (North Lift) | <img src="docs/images/gallery/casino-floor.jpg" width="280"><br>Casino floor |
 | <img src="docs/images/gallery/casino-bar.jpg" width="280"><br>A casino bar by the window | <img src="docs/images/gallery/grand-hotel-corridor.jpg" width="280"><br>Grand Hotel corridor | <img src="docs/images/gallery/grand-hotel-room.jpg" width="280"><br>A Grand Hotel room |
 | <img src="docs/images/gallery/terrarium.jpg" width="280"><br>Terrarium | <img src="docs/images/gallery/food-hall.jpg" width="280"><br>Food Hall | <img src="docs/images/gallery/arms-market.jpg" width="280"><br>Arms Market |
-| <img src="docs/images/gallery/head-admin-dome.jpg" width="280"><br>Head Admin Dome (staff only) | <img src="docs/images/gallery/palace-cinema.jpg" width="280"><br>Palace Cinema | <img src="docs/images/gallery/staff-office.jpg" width="280"><br>Staff office |
+| <img src="docs/images/gallery/airlock-gate.jpg" width="280"><br>Airlock gate before the Grand Lift | <img src="docs/images/gallery/lift-lobby.jpg" width="280"><br>Grand Lift lobby | <img src="docs/images/gallery/ring-elevator.jpg" width="280"><br>Glass ring-elevator shaft |
+| <img src="docs/images/gallery/head-admin-dome.jpg" width="280"><br>Head Admin Dome (staff only) | <img src="docs/images/gallery/palace-cinema.jpg" width="280"><br>Palace Cinema: stadium seating | <img src="docs/images/gallery/staff-office.jpg" width="280"><br>Staff office |
 
 ## Features
 
@@ -78,7 +79,7 @@ in game.
   cutoff, docking). Players ride in the shuttle's cabin, fitted with the game's Space Force One seats. The trip
   down takes 31 seconds and lands at NCX.
 - The **Sky Port**: a docking bay with a gangway and airlock, opening onto the **Sky Deck**, the station's arrival
-  plaza.
+  plaza, enclosed in full-height glass with Arasaka bands and columns.
 
 **Getting around**
 - **Grand Lift**: the central lift, stopping at the Palace Cinema, Casino Ring, Galleria, Resort Ring, Sky Garden,
@@ -86,6 +87,10 @@ in game.
 - **North Lift**: a second central lift so a full server doesn't queue at one door. It stops at the Food Hall /
   Arms Market, Grand Hotel, Sky Port / Sky Deck and the Head Admin Dome.
 - Spoke walkways and spoke lifts out to both rings, and ring elevators between the lower and upper rings.
+- Every lift has a **modelled shaft**: the Grand Lift and North Lift share a central core of Arasaka wall panels
+  with a door opening at every landing, the spoke lifts stand in their own blocks, and the ring elevators run in
+  glass tubes between the rings. Where a walkway reaches the core it passes an **airlock gate** (two on the lower
+  levels), and on the Sky Deck and in the dome the lifts stand in a clad hexagonal tower.
 
 **Ring L (lower)**: the nightclub; the **west and east casinos**, with island bars and glass bars (6 more bars per
 casino floor in r9) and a staff-only **back office** (MANAGER, SECURITY, CASH, STAFF); the **arrivals hall**; the
@@ -97,7 +102,8 @@ weapon stalls, Kurtz tents, black-market neon and a shooting range.
 the **Grand Hotel**: 500 numbered rooms in two wings off a lobby, every one a private copy (see
 [the hotel](#the-grand-hotel)).
 
-**On bridges off the Grand Lift**: the **Palace Cinema** (a 150 ft screen), the **Galleria** and the **Sky Garden**.
+**On bridges off the Grand Lift**: the **Palace Cinema** (a 150 ft screen over 15 rows of stadium seating that
+climb away from it, aisles of lit steps), the **Galleria** and the **Sky Garden**.
 
 **At the top**: the **Head Admin Dome**, a glass sphere over the Sky Deck for staff only, with the Head Admin
 office.
@@ -124,7 +130,7 @@ and puts the server back by itself if anything goes wrong.
 - Cyberpunk 2077 **2.5 with Phantom Liberty**. The world uses Phantom Liberty assets: the Dogtown weapon stalls,
   the Kurtz tents, the shuttle's Space Force One seats and more.
 - The **Open77 launcher**. It downloads and installs the station package (`crystal_palace_world-assets`,
-  1.3 MB) before the game starts.
+  1.5 MB) before the game starts.
 
 **For the Windows one-click runners**: Windows 10/11 with the **OpenSSH Client** (Settings, System, Optional
 features).
@@ -213,7 +219,7 @@ What `deploy.sh` does. Every step goes to `/var/log/crystal-palace/deploy-<time>
 4. **Install.** It copies both resources in and adds them to `resources.load` as a text edit, so comments and
    formatting stay. Then it validates the new configuration with the server's own `--check-config`.
 5. **Restart and verify.** The server must be listening. Both resources must start, with the station's start line
-   (`started 0.4.0: build r6c ... 36 sectors`), the hotel line (`500 rooms ... bucket read yes, bucket move yes`)
+   (`started 0.4.1: build r10 ... 36 sectors`), the hotel line (`500 rooms ... bucket read yes, bucket move yes`)
    and the sky line. There must be no script errors and no failed resource start, at least as many resources
    running as before, and no new resources sent to players' games other than `crystal_palace`.
 6. **Anything off** puts the backup back, restarts, counts the running resources again and exits 1.
@@ -250,7 +256,7 @@ These lines appear in the server log after a good start (`journalctl -u <unit>` 
 [INF] [resource:crystal_palace] [crystal_palace] hotel: 500 rooms in 2 wings, room copies in buckets 7701-8200, private copies from 9001 (server APIs: bucket read yes, bucket move yes, sky per bucket yes)
 [INF] [resource:crystal_palace] started generation=1
 [INF] [resource:crystal_palace_world] started generation=1
-[INF] [resource:crystal_palace] [crystal_palace] started 0.4.0: build r6c, station centre -15000.0 10500.0 14840.0 (radius 2600), 36 sectors, bucket 77, Sky Port -14997.5 10484.0 15416.0, NCX -2380.0 365.0 29.6
+[INF] [resource:crystal_palace] [crystal_palace] started 0.4.1: build r10, station centre -15000.0 10500.0 14840.0 (radius 2600), 36 sectors, bucket 77, Sky Port -14997.5 10484.0 15416.0, NCX -2380.0 365.0 29.6
 [INF] [resource:crystal_palace] [crystal_palace] station sky set by the server: bucket 77 at 01:00, clock stopped, weather sunny
 [INF] [resource:crystal_palace_world] [crystal_palace_world] NCWE world "Crystal Palace" is installed by the launcher before the game starts.
 ```
@@ -272,7 +278,7 @@ In game, an operator can type `/cp_status` and read the summary in the server lo
 ### What players need
 
 Nothing new to install by hand. After the server restart, players **restart their game from the Open77
-launcher**. The launcher downloads the 1.3 MB station package and installs it before Cyberpunk starts. A game that
+launcher**. The launcher downloads the 1.5 MB station package and installs it before Cyberpunk starts. A game that
 was already running can't load a new world package.
 
 ## Playing: commands
@@ -301,7 +307,7 @@ Open77 has one source of rights: the server ACL (`acl.jsonc`, written by Warden'
 |---|---|
 | `command.cp_go`, `command.cp_back`, `command.cp_status`, `command.cp_debug`, `command.cp_rooms` | Use the operator commands. `command.cp_go` also counts as staff for the areas below. |
 | `crystal_palace.staff` | Into the staff area (`U5`), the casino back office (`LB`) and the Head Admin Dome (`T2`), which holds the Head Admin office. |
-| `crystal_palace.admin` | The same areas. The config also has an admin-only level (`guards.admin`), but no sector uses it in r6c. |
+| `crystal_palace.admin` | The same areas. The config also has an admin-only level (`guards.admin`), but no sector uses it in r10. |
 
 Without one of these, a player who walks into the **Head Admin Dome** is taken back to the Sky Deck. A player in
 the **staff area** or the **casino back office** is warned and logged.
@@ -421,17 +427,18 @@ Palace"). There are two ways to change it.
 moved or added whole areas, update the sectors in `shared/station.lua` to match.
 
 **With the generator.** [`generator/`](generator/) builds the whole station from the base import
-(`base-station.ncwe`) in Python: the rings, interiors, lifts, lights, collisions, the Grand Hotel's 500 rooms, the
-space backdrop, and the shift out into space. It also writes the layout that `station.lua` and
+(`base-station.ncwe`) in Python: the rings, interiors, lifts, lift shafts (`build7.py`), the airlock gates on the
+hull (`build8.py`), lights, collisions, the Grand Hotel's 500 rooms, the space backdrop, and the shift out into
+space. It also writes the layout that `station.lua` and
 [`docs/SECTORS.md`](docs/SECTORS.md) come from:
 
 ```bash
 cd generator
 python3 build5.py base-station.ncwe ../world/crystal_palace.ncwe          # ~2 s; writes ../world/crystal_palace.layout.json
-python3 gen_station_lua.py ../world/crystal_palace.layout.json ../resources/crystal_palace ../docs/SECTORS.md r6c
+python3 gen_station_lua.py ../world/crystal_palace.layout.json ../resources/crystal_palace ../docs/SECTORS.md r10
 ```
 
-The generator is deterministic. Rebuilding gives the same 24,232 meshes, 1,493 elements, 4,865 collisions and 7
+The generator is deterministic. Rebuilding gives the same 27,503 meshes, 1,554 elements, 6,200 collisions and 7
 elevators, a byte-identical layout, `station.lua` and `SECTORS.md`, and new object IDs. **It rebuilds the project
 from scratch, so edits made by hand in Studio are lost.** Pick one way per change.
 
@@ -447,7 +454,7 @@ clock, players, teleports, buckets, notifications and ACL:
 ```bash
 python3 -m pip install lupa
 python3 tests/run_tests.py resources/crystal_palace world/crystal_palace.layout.json
-# ... 156 checks, "ALL PASS"
+# ... 155 checks, "ALL PASS"
 ```
 
 They cover:
@@ -469,8 +476,8 @@ good deploy, a deliberately broken one (put back in under a minute), the Staging
 ```text
 crystal-palace/
 ├─ resources/
-│  ├─ crystal_palace/            Lua resource 0.4.0 (server: main, shuttle, hotel; client: sky + sectors)
-│  └─ crystal_palace_world/      NCWE world 1.0.6: open77.lua, ncwe-export.json, dist/crystal-palace-world.zip
+│  ├─ crystal_palace/            Lua resource 0.4.1 (server: main, shuttle, hotel; client: sky + sectors)
+│  └─ crystal_palace_world/      NCWE world 1.0.7: open77.lua, ncwe-export.json, dist/crystal-palace-world.zip
 ├─ world/
 │  ├─ crystal_palace.ncwe        the NCWE Studio project (open this in Studio)
 │  └─ crystal_palace.layout.json sectors, points, lifts, hotel rooms (input for station.lua)
@@ -492,15 +499,19 @@ crystal-palace/
   brighter and richer.
 - **Not yet verified in game**: how bright the Earth and the new sunlight look through the windows at the
   station's 01:00 sky; room privacy with two players (same room number, then `/room invite`); the frame rate around
-  the hotel and casinos (~24k meshes); ad videos on the TV stands.
-- The white spire around the lifts at the Sky Deck and the dome has no collision, so players walk through it to
-  the lift doors. Glowing portals and name plates mark the doors.
+  the hotel and casinos (~27.5k meshes); ad videos on the TV stands; the glow of the airlock fields.
+- The station's hull is one game mesh that cannot be cut, and its faces are drawn from outside only. Where a
+  walkway meets the spindle right before a lift, an airlock gate now stands on the hull (Arasaka walls, an open
+  doorway filled with a glowing field, the lift's name). Further out, the casino and resort spokes and the galleria
+  and Sky Garden bridges still pass through slanted hull faces that no wall can line up with; you walk through
+  them.
 - Bucket numbers 77, 7701 to 8200 and 9001 and up must be free on your server.
 
 ## Version history
 
 | Kit | World | Resource | Highlights |
 |---|---|---|---|
+| r10 | 1.0.7 (r10) | 0.4.1 | Sky Port / Sky Deck enclosed in glass; modelled shafts for every lift (central core, spoke-lift blocks, glass ring-elevator tubes); airlock gates where the walkways meet the hull before the lifts, and a clad lift tower on the Sky Deck and in the dome; the Palace Cinema 2.2 times larger with 15 rows of stadium seating. |
 | r9 | 1.0.6 (r6c) | 0.4.0 | North Lift and north walkways; Food Hall; Arms Market with range; Grand Hotel with 500 private rooms and `/room`; 6 more bars per casino floor and a staff back office; Head Admin Dome guard; Earth closer, with sunlight. Deploy kit: names a failed resource start and puts the server back at once; Staging-then-Live runner. |
 | r8 | 1.0.5 (r6b) | 0.3.0 | Real Space Force One shuttle seats; terrarium ponds and bridges; glass Head Admin Dome; Night City 3-screen ad stands. |
 | r5 to r7 | 1.0.1 to 1.0.4 | 0.2.x | Roofs everywhere; debug sectors; TV poles; terrarium; staff area; head admin room; Sky Port with a docked shuttle; the Earth in the windows; the whole station moved out into space; the permanent night sky. |

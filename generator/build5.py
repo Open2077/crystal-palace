@@ -681,6 +681,8 @@ exec(open("build5_extra.py").read())
 exec(open("build5_new.py").read())
 exec(open("build5_night.py").read())   # r5c: lights for the permanent night
 exec(open("build6.py").read())         # r6c: North Lift, north halls, food hall, arms market, Grand Hotel, casino bars
+exec(open("build7.py").read())         # r7 (kit r10): modelled lift shafts
+exec(open("build8.py").read())         # r8 (kit r10): airlock gates where walkways cross the hull skin
 exec(open("build5_space.py").read())
 exec(open("build5_shift.py").read())
 p.save(dst)

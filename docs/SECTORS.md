@@ -1,4 +1,4 @@
-# Crystal Palace sector map (r6c)
+# Crystal Palace sector map (r10)
 
 Every area of the palace has a short sector id. The id shows up in three places:
 
@@ -22,10 +22,10 @@ x +0 y +15500 z +11000. The game and the logs use world coordinates; the build s
 | C0 | Grand Lift | r < 5 around (-14996.2, -5000.0), z 3912..4435 | the lift cabin itself |
 | C1 | Spoke walkway (casino ring) | x -15002..-14992, y -5420..-5002, z 4053..4066 |  |
 | C2 | Spoke walkway (resort ring) | x -15002..-14992, y -5412..-5002, z 4190..4202 |  |
-| C3 | Bridge to the Palace Cinema | x -15002..-14992, y -5232..-5002, z 3916..3924 |  |
+| C3 | Bridge to the Palace Cinema | x -15002..-14992, y -5224..-5002, z 3916..3924 |  |
 | C4 | Bridge to the Galleria | x -15002..-14992, y -5258..-5002, z 4114..4122 |  |
 | C5 | Bridge to the Sky Garden | x -15002..-14992, y -5232..-5002, z 4248..4256 |  |
-| W1 | Palace Cinema | angle -100..-80 deg, r 230..263, z 3916..3952 |  |
+| W1 | Palace Cinema | angle -105..-75 deg, r 224..271, z 3908..3952 |  |
 | W2 | Galleria | angle -105..-75 deg, r 256..290, z 4114..4137 |  |
 | W3 | Sky Garden | angle -105..-75 deg, r 230..263, z 4248..4278 |  |
 | L4 | Nightclub | angle -150..-129 deg, r 410..438, z 4040..4066 |  |

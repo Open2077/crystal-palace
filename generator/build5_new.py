@@ -488,9 +488,10 @@ lounge_view(-140.0, 15.2, ADMIN_Z, name="dome view lounge")
 # palms in gold planters round the room
 for th_ in (45.0, 115.0, 155.0, -155.0, -115.0, -20.0):   # fan palms, far enough in that no frond meets the glass
     palm(th_, 14.0, ADMIN_Z, big=False)
-# HEAD ADMIN on the spire facing the lift exit, STAFF ONLY beside it
-plate_polar("HEAD ADMIN", -62.0, 8.35, ADMIN_Z + 4.6, facing="out", scale=2.4, app=GLOW, name="head admin sign")
-plate_polar("STAFF ONLY", -62.0, 8.35, ADMIN_Z + 3.6, facing="out", scale=1.5, app="moth_bar_red", name="dome staff only sign")
+# HEAD ADMIN on the spire facing the lift exit, STAFF ONLY beside it (r8: above the lift tower's 4.4 m band, whose
+# doorway carries the lift's name)
+plate_polar("HEAD ADMIN", -62.0, 8.35, ADMIN_Z + 6.0, facing="out", scale=2.4, app=GLOW, name="head admin sign")
+plate_polar("STAFF ONLY", -62.0, 8.35, ADMIN_Z + 5.0, facing="out", scale=1.5, app="moth_bar_red", name="dome staff only sign")
 # light: warm lights hung round the spire, cool uplights washing the glass from its foot (the dome glows from outside)
 for k in range(8):
     th_ = -180.0 + 45.0 * k + 22.5
@@ -591,8 +592,8 @@ roof_polar(-105, -75, D3_Z + 26.2, CR, name="sky garden glass roof")
 
 # ================================================================== cinema entrance sign (the screen itself stays clean)
 p.folder("CP D1 Palace Cinema", "#E35D6A")
-plate_text("PALACE CINEMA", XC, -5230.2, D1_Z + 3.55, 0.0, scale=1.9, app=GLOW, name="cinema entrance sign")
-p.light((XC, -5228.0, D1_Z + 3.9), 900, 8, temp=3000, name="cinema entrance sign light")
+plate_text("PALACE CINEMA", XC, -5223.2, D1_Z + 3.55, 0.0, scale=1.9, app=GLOW, name="cinema entrance sign")   # r7: r 224
+p.light((XC, -5221.0, D1_Z + 3.9), 900, 8, temp=3000, name="cinema entrance sign light")
 
 # ================================================================== TV poles: Night City style ad screens in every sector
 p.folder("CP TV poles", "#FF8A3D")
@@ -615,8 +616,8 @@ for th_ in (-112.0, -101.5):
 for th_ in (-148.0, -119.0):
     tv_pole_polar(th_, 430.5, FU, face="ccw" if th_ < -130 else "cw", h=3.0, scale=0.65, name="U4 tv pole")
 tv_pole_polar(-13.8, 421.0, FU, h=3.0, scale=0.6, name="U5 tv pole")
-for th_ in (-99.3, -80.7):
-    tv_pole_polar(th_, 236.0, D1_Z, name="W1 tv pole")
+for th_ in (-102.6, -77.4):   # r7: on the top cross-aisle (the rows below it step down towards the screen)
+    tv_pole_polar(th_, 226.6, D1_Z, name="W1 tv pole")
 for th_ in (-101.0, -97.0, -83.0, -79.0):
     tv_pole_polar(th_, 273.2, D2_Z, face="ccw", name="W2 tv pole")
 for th_ in (-92.75, -86.5):
@@ -638,10 +639,10 @@ sector("T1", "Sky Port and Sky Deck", "box", x0=DX0 - 0.5, x1=DX1 + 0.5, y0=DY0,
 sector("C0", "Grand Lift", "cyl", x=GL_X, y=GL_Y, r=5.0, z0=D1_Z - 6.0, z1=ADMIN_Z + 9.0)
 sector("C1", "Spoke walkway (casino ring)", "box", x0=CX0 - 1.0, x1=CX1 + 1.0, y0=-5420.5, y1=Y_DOOR + 0.5, z0=SPOKE_L_Z - 2.0, z1=SPOKE_L_Z + 11.0)
 sector("C2", "Spoke walkway (resort ring)", "box", x0=CX0 - 1.0, x1=CX1 + 1.0, y0=-5412.5, y1=Y_DOOR + 0.5, z0=SPOKE_U_Z - 2.0, z1=SPOKE_U_Z + 10.0)
-sector("C3", "Bridge to the Palace Cinema", "box", x0=CX0 - 1.0, x1=CX1 + 1.0, y0=-5231.5, y1=Y_DOOR + 0.5, z0=D1_Z - 2.0, z1=D1_Z + 6.0)
+sector("C3", "Bridge to the Palace Cinema", "box", x0=CX0 - 1.0, x1=CX1 + 1.0, y0=-5224.3, y1=Y_DOOR + 0.5, z0=D1_Z - 2.0, z1=D1_Z + 6.0)
 sector("C4", "Bridge to the Galleria", "box", x0=CX0 - 1.0, x1=CX1 + 1.0, y0=-5258.0, y1=Y_DOOR + 0.5, z0=D2_Z - 2.0, z1=D2_Z + 6.0)
 sector("C5", "Bridge to the Sky Garden", "box", x0=CX0 - 1.0, x1=CX1 + 1.0, y0=-5231.5, y1=Y_DOOR + 0.5, z0=D3_Z - 2.0, z1=D3_Z + 6.0)
-sector("W1", "Palace Cinema", "ring", a0=-100.0, a1=-80.0, r0=230.0, r1=263.0, z0=D1_Z - 2.0, z1=D1_Z + 34.0)
+sector("W1", "Palace Cinema", "ring", a0=-105.0, a1=-75.0, r0=223.5, r1=271.0, z0=D1_Z - 9.5, z1=D1_Z + 34.0)
 sector("W2", "Galleria", "ring", a0=-105.0, a1=-75.0, r0=256.0, r1=290.0, z0=D2_Z - 2.0, z1=D2_Z + 21.0)
 sector("W3", "Sky Garden", "ring", a0=-105.0, a1=-75.0, r0=230.0, r1=263.0, z0=D3_Z - 2.0, z1=D3_Z + 28.0)
 RING_L_SECTORS = [("L4", "Nightclub", -150.0, -129.0), ("L2", "West casino", -129.0, -96.0), ("L1", "Arrivals hall", -96.0, -84.0),
@@ -675,7 +676,7 @@ for th_w, cw_id, ccw_id in ((-117.0, "U4", "U3"), (-96.0, "U3", "U1"), (-84.0, "
     wall_plate(cw_id, th_w, -1, FU, r=416.2 if th_w != -117.0 else 428.6)
     wall_plate(ccw_id, th_w, +1, FU, r=416.2 if th_w != -117.0 else 428.6)
 plate_polar("STAFF ONLY", -30.6, 424.5, FU + 6.5, facing="in", scale=1.8, app="moth_bar_red", name="staff only sign")
-plate_text("W1", XC + 3.2, -5230.2, D1_Z + 2.2, 0.0, scale=2.0, name="plate W1")
+plate_text("W1", XC + 3.2, -5223.2, D1_Z + 2.2, 0.0, scale=2.0, name="plate W1")
 plate_text("W2", XC + 3.2, -5256.7, D2_Z + 2.2, 0.0, scale=2.0, name="plate W2")
 plate_text("W3", XC + 3.2, -5230.2, D3_Z + 2.2, 0.0, scale=2.0, name="plate W3")
 for sid, F_, y_ in (("C1", SPOKE_L_Z, -5404.0), ("C2", SPOKE_U_Z, -5404.0), ("C3", D1_Z, -5010.0), ("C4", D2_Z, -5010.0),

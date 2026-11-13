@@ -133,7 +133,7 @@ p.outliner["Entries"][lid_] = {"Folder": p.folder_id, "Color": None, "Order": 0,
 # ------------------------------------------------------------------ walkways
 walkway("Spoke walkway L (casino ring)", SPOKE_L_Z, -5412.0, wall_h=8.8, lid_h=9.6)
 walkway("Spoke walkway U (resort ring)", SPOKE_U_Z, -5412.0, wall_h=8.6, lid_h=8.9)
-walkway("Bridge D1 (cinema)", D1_Z, -5231.2, wall_h=4.5, lid_h=4.6)
+walkway("Bridge D1 (cinema)", D1_Z, -5224.0, wall_h=4.5, lid_h=4.6)   # r7: the cinema grew inwards to r 224
 walkway("Bridge D2 (galleria)", D2_Z, -5257.7, wall_h=4.5, lid_h=4.6)
 walkway("Bridge D3 (sky garden)", D3_Z, -5231.2, wall_h=4.5, lid_h=4.6)
 
@@ -158,41 +158,123 @@ p.outliner["Entries"][spoke_lift] = {"Folder": p.folder_id, "Color": None, "Orde
                                      "Locked": False, "IsEmpty": False}
 light(-90.0, 416.0, SPOKE_L_Z + 3.0, 1200, 10, color=CYAN, name="mezzanine light")
 
-# ================================================================== D1: Palace Cinema (150 ft screen)
+# ================================================================== D1: Palace Cinema (150 ft screen) -- r7: larger, stadium seating
 p.folder("CP D1 Palace Cinema", "#E35D6A")
-CR = [231.0, 241.5, 251.5, 262.0]
-shell(D1_Z, -100, -80, lambda m, r: "mikoshi_red" if r < 241.5 else "matte", ceiling="dark", height=32.0, rows=CR,
-      inner="solid", name="cinema", r_in=231.0, r_out=262.0)
-radial_wall(-100.0, D1_Z, 32.0, +1, r0=231.0, r1=262.0, name="cinema end wall")
-radial_wall(-80.0, D1_Z, 32.0, -1, r0=231.0, r1=262.0, name="cinema end wall")
-SCREEN_W, SCREEN_H, SCREEN_Z = 45.72, 25.72, D1_Z + 3.0   # 150 ft wide, 16:9
-put(SCREEN, -90.0, 260.6, SCREEN_Z, scale=(SCREEN_W / 1.5, 1, SCREEN_H), anchor=(-0.75, 0.05, 0), name="CINEMA SCREEN 150ft")
-# r5: the screen stands clean -- the old frame of neon_ai pieces (that mesh is the word CINEMA in neon) is gone,
-# and the PALACE CINEMA sign moved to the entrance (build5_new.py). Two slim warm uplights frame the screen edges.
+# r7 (kit r10): the room grew from -100..-80 / r 231..262 to -105..-75 / r 224..270 (2.2 times the floor) and its seats
+# climb away from the screen. The bridge from the Grand Lift still arrives at D1_Z: it opens onto a cross-aisle at the
+# top of the house (r 224..229), 15 rows step down 0.45 m each towards the screen, and the floor in front of the screen
+# lies 7 m below the entrance. The ceiling stays where it was (D1_Z + 32): seen from the entrance the room is as tall
+# as before. Aisles down the middle and along both end walls are stairs (two 0.225 m steps per row).
+CIN_A0, CIN_A1 = -105.0, -75.0
+CIN_R_IN, CIN_R_OUT = 224.0, 270.0
+CIN_LAND = 229.0                                   # the top cross-aisle, r 224..229 at D1_Z
+CIN_ROWS, CIN_RD, CIN_RH = 15, 1.6, 0.45
+CIN_PIT = D1_Z - (CIN_ROWS + 0.5) * CIN_RH         # D1_Z - 6.975: the floor in front of the screen (half a step below the last row)
+CIN_TOP = D1_Z + 32.0
+CIN_FRONT = CIN_LAND + CIN_ROWS * CIN_RD           # r 253: the lowest row's front edge
+CIN_AISLES = [(-105.0, -103.8), (-90.6, -89.4), (-76.2, -75.0)]
+CIN_CR = [CIN_R_IN, 235.5, 247.0, 258.5, CIN_R_OUT]
+CR = [231.0, 241.5, 251.5, 262.0]                  # the Sky Garden's floor bands (the cinema shared them before r7)
+shell(CIN_PIT, CIN_A0, CIN_A1, "matte", ceiling="dark", height=CIN_TOP - CIN_PIT, rows=CIN_CR, inner="solid", name="cinema",
+      r_in=CIN_R_IN, r_out=CIN_R_OUT)
+radial_wall(CIN_A0, CIN_PIT, CIN_TOP - CIN_PIT, +1, r0=CIN_R_IN, r1=CIN_R_OUT, name="cinema end wall")
+radial_wall(CIN_A1, CIN_PIT, CIN_TOP - CIN_PIT, -1, r0=CIN_R_IN, r1=CIN_R_OUT, name="cinema end wall")
+
+
+def cin_segments():
+    """(a0, a1, is_aisle) across the room: aisles as they are, seat blocks cut into pieces of at most DT."""
+    out, th = [], CIN_A0
+    for lo, hi in CIN_AISLES:
+        if lo > th + 1e-6:
+            n = max(1, int(math.ceil((lo - th) / DT - 1e-9)))
+            out += [(th + (lo - th) * k / n, th + (lo - th) * (k + 1) / n, False) for k in range(n)]
+        out.append((lo, hi, True))
+        th = hi
+    return out
+
+
+def cin_band(a0, a1, r0, r1, z, app, name):
+    """A flat band of floor between angles a0..a1 and radii r0..r1 at z: tile, riser face down to z - drop at r1
+    is added by the caller, and a collision slab."""
+    m = (a0 + a1) / 2.0
+    dth = a1 - a0
+    w, r_c = r1 - r0, (r0 + r1) / 2.0
+    ln = chord(r1, dth) + 0.05
+    put(A["AR_FLOOR"], m, r_c, z + 0.004 * (int(r0 * 10) % 2), scale=(ln / 6.0, (w + 0.02) / 6.0, 1), app=app,
+        name=name + " floor", anchor=(-3, -3, 0.003))
+    box_polar(m, r_c, z - 0.6, z, ln, w, name + " collision")
+
+
+def cin_riser(a0, a1, r, z_low, z_high, name):
+    o = outw((a0 + a1) / 2.0)
+    chord_wall(P(a0, r), P(a1, r), z_low, [(A["AR_WALL"], z_high - z_low)], (o[0], o[1]), app="default",
+               name=name, coll_top=z_high)
+
+
+row_z = [D1_Z - CIN_RH * (k + 1) for k in range(CIN_ROWS)]
+for a0, a1, aisle in cin_segments():
+    cin_band(a0, a1, CIN_R_IN - 0.15, CIN_LAND, D1_Z, "mikoshi_red", "cinema cross-aisle")
+    cin_riser(a0, a1, CIN_LAND, D1_Z - (CIN_RH / 2.0 if aisle else CIN_RH), D1_Z, "cinema riser")
+    for k in range(CIN_ROWS):
+        r0, r1, z = CIN_LAND + k * CIN_RD, CIN_LAND + (k + 1) * CIN_RD, row_z[k]
+        if aisle:   # stairs, every step 0.225 m: the back half of the row half a step up, the front half at the row
+            rm = (r0 + r1) / 2.0
+            cin_band(a0, a1, r0, rm, z + CIN_RH / 2.0, "mikoshi_white", "cinema aisle step")
+            cin_band(a0, a1, rm, r1, z, "mikoshi_white", "cinema aisle step")
+            cin_riser(a0, a1, rm, z, z + CIN_RH / 2.0, "cinema aisle riser")
+            cin_riser(a0, a1, r1, z - CIN_RH / 2.0, z, "cinema aisle riser")
+            for rr, zz in ((rm, z + CIN_RH / 2.0), (r1, z)):   # a light line on every step's nose
+                put(ORB_LIGHT, (a0 + a1) / 2.0, rr - 0.12, zz + 0.012, scale=(chord(rr, a1 - a0) * 0.8 / 6.17, 0.1 / 6.0, 1),
+                    anchor=(3.085, -3, -0.061), pitch=180, name="cinema step light")
+        else:
+            z_next = row_z[k + 1] if k + 1 < CIN_ROWS else CIN_PIT
+            cin_band(a0, a1, r0, r1, z, "mikoshi_red", "cinema row")
+            cin_riser(a0, a1, r1, z_next, z, "cinema riser")
+
+# seats: neokitsch sofas along every row, each turned to face the middle of the screen
+SCREEN_W, SCREEN_H = 45.72, 25.72                  # 150 ft wide, 16:9
+SCREEN_R = CIN_R_OUT - 1.4
+SCREEN_Z = CIN_PIT + 2.5
+SC_X, SC_Y = P(-90.0, SCREEN_R)
+SOFA_PITCH = 3.75
+for k in range(CIN_ROWS):
+    r_seat = CIN_LAND + k * CIN_RD + 0.57
+    z = row_z[k]
+    for lo, hi in ((CIN_AISLES[0][1], CIN_AISLES[1][0]), (CIN_AISLES[1][1], CIN_AISLES[2][0])):
+        arc = math.radians(hi - lo) * r_seat - 0.6
+        n = int(arc // SOFA_PITCH)
+        span = math.degrees(n * SOFA_PITCH / r_seat)
+        th0 = (lo + hi) / 2.0 - span / 2.0 + math.degrees(SOFA_PITCH / 2.0 / r_seat)
+        for i in range(n):
+            th = th0 + i * math.degrees(SOFA_PITCH / r_seat)
+            x, y = P(th, r_seat)
+            delta = math.degrees(math.atan2(SC_Y - y, SC_X - x)) - th
+            put(A["SOFA_NK"] if (i + k) % 3 else A["SOFA_NK_B"], th, r_seat, z, yaw_local=180.0 + delta, name="cinema seat")
+            p.box((x, y, z + 0.45), (3.54, 0.9, 0.9), yaw=th + 90.0 + 180.0 + delta, name="cinema seat collision")
+
+# the screen: bottom 2.5 m above the floor in front of it, clean (no frame), warm uplights at its edges
+put(SCREEN, -90.0, SCREEN_R, SCREEN_Z, scale=(SCREEN_W / 1.5, 1, SCREEN_H), anchor=(-0.75, 0.05, 0), name="CINEMA SCREEN 150ft")
 for lx in (-SCREEN_W / 2 - 1.2, SCREEN_W / 2 + 1.2):
-    x_, y_ = P(-90.0, 259.0)
+    x_, y_ = P(-90.0, SCREEN_R - 1.6)
     t_ = tang(-90.0)
-    p.light((x_ + t_[0] * lx, y_ + t_[1] * lx, SCREEN_Z + 2.0), 500, 12, temp=2700, name="screen edge uplight")
-for r_row in (236.0, 239.5, 243.0, 246.5, 250.0):   # rows of sofas facing the screen, centre aisle at -90
-    th = -97.6
-    while th <= -82.4:
-        if abs(th + 90.0) > 0.75:
-            put(A["SOFA_NK"], th, r_row, D1_Z, yaw_local=180.0, name="cinema seat")
-        th += 0.95
-    box_polar(-93.8, r_row, D1_Z, D1_Z + 0.9, chord(r_row, 7.6), 1.0, "cinema seats collision")
-    box_polar(-86.2, r_row, D1_Z, D1_Z + 0.9, chord(r_row, 7.6), 1.0, "cinema seats collision")
-strip_arc(D1_Z, -99.5, -80.5, 233.5, every=1.2, name="cinema aisle light")
-for r_ in (234.0, 238.0, 242.0, 246.0, 250.0, 254.0):
-    put(ORB_LIGHT, -90.0, r_, D1_Z + 0.012, scale=(0.15 / 6.17, 2.0 / 6.0, 1), anchor=(3.085, -3, -0.061), pitch=180,
-        name="cinema aisle light")
-for th in (-98.5, -81.5):
+    p.light((x_ + t_[0] * lx, y_ + t_[1] * lx, SCREEN_Z + 2.0), 600, 14, temp=2700, name="screen edge uplight")
+light(-90.0, SCREEN_R - 6.0, SCREEN_Z + SCREEN_H / 2, 500, 34, temp=6500, name="screen spill")
+# the floor in front of the screen: a glowing edge along the lowest row, violet and magenta floor glow
+strip_arc(CIN_PIT, CIN_A0 + 0.5, CIN_A1 - 0.5, CIN_FRONT + 0.4, every=1.2, name="cinema front light")
+for th, col in ((-100.0, VIOLET), (-80.0, VIOLET), (-94.0, MAGENTA), (-86.0, MAGENTA)):
+    light(th, CIN_FRONT + 6.0, CIN_PIT + 1.0, 700, 12, color=col, name="cinema floor glow")
+# the top cross-aisle: a light line along its edge and warm downlights
+strip_arc(D1_Z, CIN_A0 + 0.4, CIN_A1 - 0.4, CIN_LAND - 0.35, every=1.2, name="cinema cross-aisle light")
+for th in (-101.0, -95.0, -85.0, -79.0):
+    light(th, CIN_R_IN + 2.5, D1_Z + 4.0, 700, 9, temp=2900, name="cinema cross-aisle light")
+# house lights over the rows, dimmed for the show
+for th in (-99.0, -93.0, -87.0, -81.0):
+    for r_ in (234.0, 246.0):
+        light(th, r_, CIN_TOP - 3.0, 1000, 20, temp=2700, name="cinema house light")
+# neon on the end walls
+for th in (CIN_A0 + 0.2, CIN_A1 - 0.2):
     for z in (D1_Z + 6.0, D1_Z + 14.0, D1_Z + 22.0):
-        put(NEON_MOON, th, 252.0, z, yaw_local=90.0 if th < -90 else -90.0, app="dim", name="cinema neon")
-for th, col in ((-97.0, VIOLET), (-83.0, VIOLET), (-94.0, MAGENTA), (-86.0, MAGENTA)):
-    light(th, 240.0, D1_Z + 1.0, 500, 8, color=col, name="cinema floor glow")
-for th in (-95.0, -85.0):
-    light(th, 245.0, D1_Z + 29.0, 900, 16, temp=2700, name="cinema house light")
-light(-90.0, 255.0, SCREEN_Z + SCREEN_H / 2, 400, 30, temp=6500, name="screen spill")
+        put(NEON_MOON, th, 250.0, z, yaw_local=90.0 if th < -90 else -90.0, app="dim", name="cinema neon")
 
 # ================================================================== D2: Galleria (shops, ads, promenade)
 p.folder("CP D2 Galleria", "#F28C28")
@@ -256,9 +338,19 @@ for (x0, x1, y0, y1) in ((DX0, DX1, DY0, HY0), (DX0, DX1, HY1, DY1), (DX0, HX0, 
             xy_put(A["AR_FLOOR"], cx, cy, DECK_Z + 0.006 * ((i + j) % 2), scale=((x1 - x0) / nx / 6.0 + 0.01, (y1 - y0) / ny / 6.0 + 0.01, 1),
                    app="mikoshi_white", anchor=(-3, -3, 0.003), name="sky deck floor")
     p.box(((x0 + x1) / 2, (y0 + y1) / 2, DECK_Z - 0.5), (x1 - x0, y1 - y0, 1.0), name="sky deck floor collision")
+# r7 (kit r10): the Sky Deck is closed -- floor-to-roof glass on every side (it was a 1.6 m railing with space above
+# it), a solid band under the glass roof, a header over the gangway gate, and columns at the corners and every ~11 m.
+DECK_WALL = [(A["AR_WALL"], 0.5), (GLASS, 6.0), (A["AR_WALL"], 0.5)]
 for pa, pb, f in (((DX0, DY0), (CX0, DY0), (0, 1)), ((CX1, DY0), (DX1, DY0), (0, 1)),   # r5: gangway gate CX0..CX1
                   ((DX1, DY1), (DX0, DY1), (0, -1)), ((DX0, DY1), (DX0, DY0), (1, 0)), ((DX1, DY0), (DX1, DY1), (-1, 0))):
-    chord_wall(pa, pb, DECK_Z, [(GLASS, 1.6)], f, name="sky deck railing", coll_top=DECK_Z + 3.5)
+    chord_wall(pa, pb, DECK_Z, DECK_WALL, f, name="sky deck wall", coll_top=DECK_Z + 7.0)
+chord_wall((CX0, DY0), (CX1, DY0), DECK_Z + 3.6, [(A["AR_WALL"], 3.4)], (0, 1), name="sky deck gate header",
+           coll_top=DECK_Z + 7.0)
+for x_, y_ in ([(DX0 + (DX1 - DX0) * k / 4.0, y) for k in range(5) for y in (DY0, DY1)] +
+               [(x, DY0 + (DY1 - DY0) * k / 4.0) for k in range(1, 4) for x in (DX0, DX1)]):
+    if CX0 - 0.6 < x_ < CX1 + 0.6 and abs(y_ - DY0) < 0.01:
+        continue   # the gangway gate stays clear
+    xy_put(PILASTER, x_, y_, DECK_Z, scale=(1.0, 0.5, 7.0 / 4.001), name="sky deck column")
 roof_rect(DX0, DY0, DX1, DY1, DECK_Z + 7.0, panel=6.3, holes=[(HX0 - 0.3, HY0 - 0.3, HX1 + 0.3, HY1 + 0.3)],
           name="sky deck glass roof")   # r5
 for i in range(8):  # benches facing out, glowing edge strips, low lights

@@ -108,7 +108,7 @@ end
 
 -- the resource starts with the player at NCX
 H.run(H.now + 2000)
-check("client logs ready with the build", H.find("client 0%.4%.0 ready: build") ~= nil)
+check("client logs ready with the build", H.find("client 0%.4%.1 ready: build") ~= nil)
 check("client says hello to the server", serverEvents[1] and serverEvents[1].name == "crystal_palace:hello")
 check("no sky taken at NCX", not H.find("taking the space sky"))
 H.run(H.now + 60000)

@@ -197,16 +197,9 @@ NORTH_LIFT = lift_mega("North Lift", GLB_X, GLB_Y, 180, SL_Z, (
     (SL_Z, "Food Hall - Arms Market"), (SPOKE_U_Z, "Grand Hotel"), (DECK_Z, "Sky Port - Sky Deck"),
     (ADMIN_Z, "Head Admin Dome (staff only)")), speed=20, start=2)
 
-# portals on the spire's faces where the two lifts let people out (the spire has no collision: people walk through its
-# skin to the cabins): glowing pylons either side and the lift's name above, on the Sky Deck and in the dome
+# portals on the spire's faces where the two lifts let people out: r8 (build8.py) builds airlock gates on the spire's
+# facets instead of the r6c pylons and signs that stood on a flat line in front of them
 SPIRE_N, SPIRE_S = CY + 8.85, CY - 8.15
-for F_ in (DECK_Z, ADMIN_Z):
-    for (xc_, y_, yaw_, sgn_, label) in ((XBC, SPIRE_N, 0.0, 1.0, "NORTH LIFT"), (XC, SPIRE_S, 180.0, -1.0, "GRAND LIFT")):
-        for dx in (-2.4, 2.4):
-            xy_put(ARA_GLOW, xc_ + dx, y_ + 0.06 * sgn_, F_, yaw=yaw_, scale=(0.22, 1.0, 3.4 / 8.0), anchor=(-1.5, 0.2, 0.0),
-                   app="emissive", name=label.lower() + " portal pylon")
-        plate_text(label, xc_, y_ + 0.09 * sgn_, F_ + 3.75, yaw_, scale=1.8, app=GLOW, name=label.lower() + " portal sign")
-        p.light((xc_, y_ + 1.6 * sgn_, F_ + 3.0), 900, 7, color=CYAN, name=label.lower() + " portal light")
 
 # ================================================================== C7 walkway to the casino ring's north half
 p.folder("CP C7 North walkway L", "#8FD3FF")
