@@ -12,7 +12,7 @@
 -- Sectors: on the station this game reports each new sector (in the hotel: each room) to the server (the server logs
 -- it, checks the staff guards and puts the player into the right hotel copy) and logs it here too. Every step is logged as [crystal_palace] in the game's Open77 log.
 local RESOURCE = GetCurrentResourceName()
-local VERSION = "0.5.0"
+local VERSION = "0.5.1"
 local layout = CrystalPalace.layout
 
 local SKY = { hour = 1, minute = 0, second = 0, preset = "24h_weather_sunny", priority = 5 }
@@ -176,6 +176,13 @@ end)
 RegisterNetEvent("crystal_palace:debug", function(on)
     debug = on == true
     log("debug: sector toasts %s", debug and "on" or "off")
+end)
+
+-- The server's join spawn, step by step, for this player (config.spawn.mirrorToPlayer): the same lines the server
+-- logs, so a join can be read from the game's own log.
+RegisterNetEvent("crystal_palace:joinlog", function(line)
+    if type(line) ~= "string" then return end
+    log("server: %s", line)
 end)
 
 -- ------------------------------------------------------------------ position, station, sector

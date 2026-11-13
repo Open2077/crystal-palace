@@ -13,8 +13,8 @@
   <img alt="Open77" src="https://img.shields.io/badge/Open77-2.50.0%2Bop77.223-0b1220?style=flat-square&labelColor=3ee6ff&color=0b1220">
   <img alt="Cyberpunk 2077" src="https://img.shields.io/badge/Cyberpunk%202077-2.5%20%2B%20Phantom%20Liberty-0b1220?style=flat-square&labelColor=fcee0a&color=0b1220">
   <img alt="World" src="https://img.shields.io/badge/world-1.0.8%20(r11)-0b1220?style=flat-square&labelColor=ff40be&color=0b1220">
-  <img alt="Resource" src="https://img.shields.io/badge/crystal__palace-0.5.0-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
-  <img alt="Tests" src="https://img.shields.io/badge/tests-191%20passing-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
+  <img alt="Resource" src="https://img.shields.io/badge/crystal__palace-0.5.1-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-212%20passing-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
 </p>
 
 ---
@@ -32,7 +32,7 @@ Two resources make it work:
 | Resource | Version | What it is |
 |---|---|---|
 | `crystal_palace_world` | 1.0.8 | The station itself, an [NCWE](#editing-the-world) world (30,784 placed meshes, 1,401 lights, 159 entities, 6,273 collision boxes, 7 elevators). The server preloads it as the required mod `crystal_palace_world-assets` (1.6 MB). The Open77 launcher installs it before the game starts. |
-| `crystal_palace` | 0.5.0 | Server and client Lua: the join spawn on the Sky Deck, shuttle travel, the space sky, 36 debug sectors, staff-only areas, the Grand Hotel's private rooms, and detailed logging. |
+| `crystal_palace` | 0.5.1 | Server and client Lua: the join spawn on the Sky Deck, shuttle travel, the space sky, 36 debug sectors, staff-only areas, the Grand Hotel's private rooms, and detailed logging. |
 
 ## Contents
 
@@ -79,9 +79,9 @@ in game.
 
 **Getting there**
 - **Everyone starts on the station.** A player who joins the server is placed on the Sky Deck ("Here", facing the
-  lift tower) as soon as their game is up, in the station's routing bucket, with a welcome message. Another
-  resource's own join placement is waited out first, and for 20 seconds afterwards a player moved off the
-  station by something else is put back (twice at most).
+  lift tower) in the station's routing bucket, with a welcome message. A character resource that first puts the
+  character back where it left (opx_infinity does) is waited out: the move comes once the player is alive and
+  standing still, and a later placement by another resource (a new character's spawn menu) is undone.
 - `/shuttle` anywhere on the station flies down to NCX: the player boards the shuttle's cabin (fitted with the
   game's Space Force One seats) and lands at the NCX gate 31 seconds later. At the NCX Spaceport gate, `/shuttle`
   starts a 33-second launch to orbit (countdown, liftoff shake, engine cutoff, docking). `/cp_shuttle` is the same
@@ -230,7 +230,7 @@ What `deploy.sh` does. Every step goes to `/var/log/crystal-palace/deploy-<time>
 4. **Install.** It copies both resources in and adds them to `resources.load` as a text edit, so comments and
    formatting stay. Then it validates the new configuration with the server's own `--check-config`.
 5. **Restart and verify.** The server must be listening. Both resources must start, with the station's start line
-   (`started 0.5.0: build r11 ... 36 sectors`), the hotel line (`500 rooms ... bucket read yes, bucket move yes`),
+   (`started 0.5.1: build r11 ... 36 sectors`), the hotel line (`500 rooms ... bucket read yes, bucket move yes`),
    the sky line, the join spawn line (`join spawn: on -- every joiner starts at Here ...`) and the shuttle line
    (`shuttle: /shuttle and /cp_shuttle open to everyone ...`). There must be no script errors and no failed
    resource start, at least as many resources running as before, and no new resources sent to players' games
@@ -270,16 +270,20 @@ These lines appear in the server log after a good start (`journalctl -u <unit>` 
 [INF] [resource:crystal_palace] started generation=1
 [INF] [resource:crystal_palace_world] started generation=1
 [INF] [resource:crystal_palace] [crystal_palace] shuttle: /shuttle and /cp_shuttle open to everyone; down from anywhere on the station; cabin radius 12 m, cancelled after 2 looks outside; a failed landing is tried 1 more time
-[INF] [resource:crystal_palace] [crystal_palace] join spawn: on -- every joiner starts at Here (-14997.1 10479.9 15416.0 heading 359.3) in bucket 77, T1 Sky Port and Sky Deck; still 1.5 s before, guard 20 s, up to 2 put-backs
-[INF] [resource:crystal_palace] [crystal_palace] started 0.5.0: build r11, station centre -15000.0 10500.0 14840.0 (radius 2600), 36 sectors, bucket 77, Sky Port -14997.5 10484.0 15416.0, NCX -2380.0 365.0 29.6
+[INF] [resource:crystal_palace] [crystal_palace] join spawn: on -- every joiner starts at Here (-14997.1 10479.9 15416.0 heading 359.3) in bucket 77, T1 Sky Port and Sky Deck; once alive and still 1.5 s (not before 2.5 s after the gate), up to 8 tries, guard 10 s, placements undone for 10 min, up to 3 put-backs; lines mirrored to the player's game log: yes; 0 player(s) already on the server left alone
+[INF] [resource:crystal_palace] [crystal_palace] started 0.5.1: build r11, station centre -15000.0 10500.0 14840.0 (radius 2600), 36 sectors, bucket 77, Sky Port -14997.5 10484.0 15416.0, NCX -2380.0 365.0 29.6
 [INF] [resource:crystal_palace] [crystal_palace] station sky set by the server: bucket 77 at 01:00, clock stopped, weather sunny
 [INF] [resource:crystal_palace_world] [crystal_palace_world] NCWE world "Crystal Palace" is installed by the launcher before the game starts.
 ```
 
 In game, an operator can type `/cp_status` and read the summary in the server log (it lists the last 30 joins).
-After the first players join, look for `join:` lines: `placed at Here ... (put back 0 times)` is the normal end.
-`Putting them back (1/2)` or `gave up after 2 put-backs` means another resource also places joiners: switch that
-one's join spawn off, or set `spawn.onJoin = false` if you would rather keep theirs.
+Every join is logged step by step as `join:` lines, and the same lines go to the joining player's own game log
+(`[crystal_palace] server: join: ...` in the Open77 client log), so a join can be read from either side. A normal
+join on a server with a character resource reads: the gate opened, the character resource's kill and respawn
+(`life dead ... weapon opx_infinity:placement`, `respawnpending`, `recovering`, `alive`), `moving them to Here`,
+`placed at Here`. `gave up after 3 put-backs` means something keeps moving joiners: switch that resource's join
+placement off, or set `spawn.onJoin = false` if you would rather keep theirs. The deploy kit also prints the last
+join lines of the running server before it restarts it.
 
 ### Updating and rolling back
 
@@ -355,7 +359,10 @@ Everything you are likely to change is in `resources/crystal_palace/shared/confi
 | `bucket` | `77` | The station's own routing bucket: players on the station only see each other. |
 | `environment` | 01:00, `sunny` | The space look. Clock stopped at 1 a.m. with a clear sky, so the game draws a black sky with stars, the Earth and the Moon. Players' games hold it themselves. Servers with a per-bucket environment set it as well. |
 | `spawn.onJoin`, `spawn.point` | `true`, Here on the Sky Deck | Every player who joins starts at `point` (x, y, z, heading), in the station's bucket when the point is on the station. `false`: no join spawn; a player who quit on the station only gets the station's bucket back. |
-| `spawn.settleMs`, `spawn.guardMs`, `spawn.maxReplace` | 1500, 20000, 2 | How long a joiner must stand still before the spawn (another resource's placement goes first); how long afterwards a move off the station by something else is undone; how many times. |
+| `spawn.settleMs`, `spawn.afterGateMs`, `spawn.waitMaxMs` | 1500, 2500, 180000 | The move comes once the joiner is alive and has stood still `settleMs`, never sooner than `afterGateMs` after the gate opened (another resource's placement goes first), and is given up after `waitMaxMs` (a player who stays down is left to the revive rules). |
+| `spawn.retries`, `spawn.retryMs` | 8, 2000 | A move that fails is tried again once the player is alive and still. |
+| `spawn.guardMs`, `spawn.placementWatchMs`, `spawn.placementKills`, `spawn.maxReplace` | 10000, 600000, `placement`, `join_spawn`, `playerstate:restore`, 3 | A teleport off the station by something else within `guardMs` of the spawn is undone; until `placementWatchMs` after the gate, a placement by another resource (a scripted kill whose weapon contains one of `placementKills`, such as `opx_infinity:placement`) is undone once it has landed. A real death, an admin move and the player's own `/shuttle` are left alone. |
+| `spawn.fallbackMs`, `spawn.mirrorToPlayer` | 15000, `true` | A joiner whose `onPlayerReady` never arrives is taken after being ready and alive this long; every join line also goes to the player's own game log. |
 | `ncx.arrival`, `ncx.pad`, `ncx.boardRadius` | NCX gate, ep1 launch pad, 120 m | Night City's end of the shuttle line, and how close `/shuttle` works. |
 | `shuttle.command`, `shuttle.aliases`, `shuttle.cooldownMs` | `shuttle`, `cp_shuttle`, 20000 | The command word, other names for it, and the per-player cooldown. |
 | `shuttle.boardAnywhere`, `shuttle.boardSectors` | `true`; `T1`, `T3`, `SH` | `/shuttle` flies down from anywhere on the station; with `false`, only from the Sky Deck, gangway and cabin. |
@@ -395,12 +402,19 @@ station, 0 in Night City. Every move is logged with its outcome and its time in 
 reason. A move across the 22 km between Night City and the station gets a 30-second settle budget, and a player
 who arrives after the platform gave up on the move still counts as arrived.
 
-The **join spawn** waits for the platform's readiness gate (the player's game is up), then for the player to stand
-still for 1.5 seconds, so a gamemode's own spawn or a saved-position restore finishes first. Then it places the
-player at Here and watches for 20 seconds: a move off the station, or a jump of more than 60 m that crystal_palace
-did not make, is put back, twice at most. Every step is logged (`join:` lines) with its timing. With the join spawn
-switched off (`spawn.onJoin = false`), a player who logs off on the station comes back where they stood, in the
-station's bucket, or in a private copy of the room if they stood in a hotel room.
+The **join spawn** starts when the platform's readiness gate opens for a player. The platform moves only a
+player who is **alive**, and a character resource such as opx_infinity puts the character back where it left at
+that same moment, with a scripted kill and a respawn: the player is dead, then respawning, then recovering (until
+their game acknowledges it -- 17 seconds on a slow first load), and only then alive. So the join spawn waits until
+the player is alive and has stood still for 1.5 seconds (never sooner than 2.5 seconds after the gate), then
+moves them to Here with a fade; a move that fails is tried again the same way. For 10 seconds afterwards a
+teleport off the station by something else is put back, and for 10 minutes after the gate another resource's
+placement (the platform announces every death with its cause and weapon: `opx_infinity:placement`,
+`freeroam:join_spawn`, `playerstate:restore`) is undone once it has landed. A real death, an admin move
+(`opx_infinity:tp`, `open77_admin:tp`) and the player's own `/shuttle` are left alone. Every step is logged
+(`join:` lines) with its timing, on the server and in the player's own game log. With the join spawn switched off
+(`spawn.onJoin = false`), a player who logs off on the station comes back where they stood, in the station's
+bucket, or in a private copy of the room if they stood in a hotel room.
 
 ### The space sky
 
@@ -446,7 +460,7 @@ Everything the resource does is logged with a `[crystal_palace]` prefix. Look fo
 | Joining fails with "resources could not load" | The server log at join time; `deploy.sh` step 1 | A client resource declared a dependency, or the game is older than the package. `crystal_palace` must have no `dependency` line. Restart the game from the launcher. |
 | The station is bright and sunny | The `station sky` log line; the player's game log (`sky:` lines) | The game didn't get `crystal_palace` (not in the resource set), or another resource forces the time or weather in bucket 77. |
 | Hotel rooms are not private | The hotel load line (`server APIs: ...`); `/cp_rooms` | The server lacks `routingBuckets.setPlayer` (the hotel then moves players with an on-the-spot teleport), or another resource moves buckets. |
-| Players don't start on the Sky Deck, or bounce on joining | `join:` lines; `/cp_status` | Another resource also places joiners (look for `Putting them back` / `gave up`). Switch its join spawn off, or set `spawn.onJoin = false`. |
+| Players don't start on the Sky Deck, or bounce on joining | `join:` lines in the server log, or `[crystal_palace] server: join:` in the player's own Open77 client log; `/cp_status` | Each line says what the join is waiting for (`still waiting before the spawn: life recovering ...`) or why a move failed. `gave up after 3 put-backs` means another resource keeps moving joiners: switch its join placement off, or set `spawn.onJoin = false`. |
 | `/shuttle` does nothing | `shuttle:` and `travel` lines | Another resource owns `/shuttle`: use `/cp_shuttle`. A refusal is logged with its reason (`cannot board: ...`). |
 | Someone can't get into the dome | `guard:` lines | The ACL doesn't grant `crystal_palace.staff`, `crystal_palace.admin` or `command.cp_go`. |
 | A deploy refuses | The first `FAILED:` line | Players connected; ArchiveXL too old or not listed; wrong folder or unit. Nothing changed. |
@@ -491,7 +505,7 @@ fractions of a millisecond like the real one:
 ```bash
 python3 -m pip install lupa
 python3 tests/run_tests.py resources/crystal_palace world/crystal_palace.layout.json
-# ... 191 checks, "ALL PASS"
+# ... 212 checks, "ALL PASS"
 ```
 
 They cover:
@@ -500,7 +514,11 @@ They cover:
 - `/cp_go` and `/cp_back` with promise and non-promise teleports.
 - The shuttle in both directions, its cooldown, boarding anywhere on the station, the cancel after looks outside
   the cabin, a retried landing, the `/cp_shuttle` alias, settle budgets and late arrivals.
-- The join spawn: waiting for the player to settle, the placement, the guard and its put-backs, `/cp_spawn`.
+- The join spawn against the platform's life rules (a teleport moves only the living): a character resource's kill
+  and respawn at the gate with a 17-second recovery (nothing is tried until they are alive), a later placement
+  undone, a real death and an admin move left alone, a teleport during the guard put back, retries, no life record
+  yet, a player who stays down, the fallback for a missed `onPlayerReady`, `/cp_spawn`, and the lines mirrored to
+  the player's game log.
 - Every sector, including ring wrap-around past 180°.
 - The staff guards, with eject and warn.
 - Rejoins on the station.
@@ -517,7 +535,7 @@ Here, and flies `/shuttle` down and `/cp_shuttle` back up.
 ```text
 crystal-palace/
 ├─ resources/
-│  ├─ crystal_palace/            Lua resource 0.5.0 (server: main, spawn, shuttle, hotel; client: sky + sectors)
+│  ├─ crystal_palace/            Lua resource 0.5.1 (server: main, spawn, shuttle, hotel; client: sky + sectors)
 │  └─ crystal_palace_world/      NCWE world 1.0.8: open77.lua, ncwe-export.json, dist/crystal-palace-world.zip
 ├─ world/
 │  ├─ crystal_palace.ncwe        the NCWE Studio project (open this in Studio)
@@ -547,12 +565,17 @@ crystal-palace/
   doorway filled with a glowing field, the lift's name). Further out, the casino and resort spokes and the galleria
   and Sky Garden bridges still pass through slanted hull faces that no wall can line up with; you walk through
   them.
+- On a server whose character resource puts characters back where they left (opx_infinity), a joining player sees
+  that place first: the platform moves only the living, so the fade to the Sky Deck comes once that resource's
+  kill and respawn has finished (a few seconds; about 20 on a slow first load). A character whose saved place is
+  already Here lands there directly (at most a short fade on the spot to set the station's bucket).
 - Bucket numbers 77, 7701 to 8200 and 9001 and up must be free on your server.
 
 ## Version history
 
 | Kit | World | Resource | Highlights |
 |---|---|---|---|
+| r11b | 1.0.8 (r11) | 0.5.1 | The join spawn works with a character resource that puts characters back where they left (opx_infinity): r11 tried to move joiners while the platform was still recovering them from that resource's kill and respawn (a teleport moves only the living), ran out of tries and left them there. Now it waits until they are alive and still, retries the same way, undoes a later placement by another resource for 10 minutes (told apart from real deaths and admin moves by the platform's own death records), mirrors every join line into the player's game log, and the deploy kit prints the last joins before it restarts a server. |
 | r11 | 1.0.8 (r11) | 0.5.0 | Every player who joins starts on the Sky Deck (join spawn with a guard against other resources' placements, `/cp_spawn`); `/shuttle` back to NCX fixed (a Lua 5.4 number-format error on the real server's fractional clock stopped the flight after boarding) and now works anywhere on the station, with `/cp_shuttle`, a cabin radius, a retried landing and 30 s settle budgets; the lifts' call panels in niches, visible at all 21 landings; steps into every pool; two pool bars and a Sky Bar back-bar; bottles and glasses on every bar. |
 | r10 | 1.0.7 (r10) | 0.4.1 | Sky Port / Sky Deck enclosed in glass; modelled shafts for every lift (central core, spoke-lift blocks, glass ring-elevator tubes); airlock gates where the walkways meet the hull before the lifts, and a clad lift tower on the Sky Deck and in the dome; the Palace Cinema 2.2 times larger with 15 rows of stadium seating. |
 | r9 | 1.0.6 (r6c) | 0.4.0 | North Lift and north walkways; Food Hall; Arms Market with range; Grand Hotel with 500 private rooms and `/room`; 6 more bars per casino floor and a staff back office; Head Admin Dome guard; Earth closer, with sunlight. Deploy kit: names a failed resource start and puts the server back at once; Staging-then-Live runner. |

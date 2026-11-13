@@ -90,7 +90,7 @@ end
 -- boot
 TriggerEvent("onResourceStart", "crystal_palace")
 H.run(H.now + 10)
-check("starts and logs the layout", H.find("started 0%.5%.0: build") ~= nil, H.logs[1])
+check("starts and logs the layout", H.find("started 0%.5%.1: build") ~= nil, H.logs[1])
 check("server sky absent is logged once", H.count("not set by the server") == 1)
 
 -- 1. cp_go from NCX
@@ -196,9 +196,9 @@ H.command("cp_debug", 8)
 H.deliver("crystal_palace:sector", 8, { id = "U5" })
 H.run(H.now + 600)
 check("cp_debug toasts sector changes", notes[8][#notes[8]]:find("^Sector U5") ~= nil, notes[8][#notes[8]])
-H.deliver("crystal_palace:hello", 8, { version = "0.5.0", build = L.build })
+H.deliver("crystal_palace:hello", 8, { version = "0.5.1", build = L.build })
 H.run(H.now + 100)
-check("hello logged with the game's version", H.find("hello: player 8's game runs crystal_palace 0%.5%.0") ~= nil)
+check("hello logged with the game's version", H.find("hello: player 8's game runs crystal_palace 0%.5%.1") ~= nil)
 H.command("cp_status", 0)
 H.run(H.now + 100)
 check("cp_status lists flights", H.find("status: shuttle #2 player 2 down: landed") ~= nil)
@@ -346,112 +346,265 @@ check("hotel: the missing bucket API is said once", H.count("has no Open77.routi
     H.count("has no Open77.routingBuckets.getPlayer"))
 Open77.routingBuckets = savedRB
 
--- 12. the join spawn: every joiner starts at Here on the Sky Deck, in the station's bucket
+-- 12. the join spawn: every joiner starts at Here on the Sky Deck, in the station's bucket -- once ALIVE
 local SP = cfg.spawn.point
 local function atSpawn(id) return P[id] ~= nil and CrystalPalace.distance(P[id].pos, SP) < 0.5 end
 local function posOf(id) return P[id] and ("%.1f %.1f %.1f b%s"):format(P[id].pos.x, P[id].pos.y, P[id].pos.z, tostring(P[id].bucket)) or "gone" end
-local WATSON = { x = -1430.26, y = 1257.66, z = 23.09 }       -- where a gamemode's own join spawn would put them
-check("spawn: the start line names the point, bucket and sector",
-    H.find("join spawn: on %-%- every joiner starts at Here %(%-14997%.1 10479%.9 15416%.0 heading 359%.3%) in bucket 77, T1 Sky Port") ~= nil)
+local WATSON = { x = -1430.26, y = 1257.66, z = 23.09 }       -- where another resource's placement puts them
+local PREGAME = { x = 2566.90, y = 112.60, z = 78.61 }        -- where a real game stands before its first placement
+local HOSPITAL = { x = -1200.0, y = 1500.0, z = 20.0 }
+-- the platform's life model: phase, revision and the last death; the teleport moves only the living
+local LIFE = {}          -- playerId -> { phase, revision, cause, weapon } (absent: alive since connecting)
+local NOLIFE = {}        -- playerId -> true: no life record yet (the continue screen)
+-- like the server: the snapshot names the death's cause and weapon only while dead (a respawn clears them), and every
+-- change is announced twice -- the bare change, and the platform's own record of it as JSON taken at that moment
+Open77.players.getLifeState = function(id)
+    if not P[id] or NOLIFE[id] then return nil end
+    local l = LIFE[id] or { phase = "alive", revision = 1, cause = "unknown", weapon = "" }
+    local dead = l.phase == "dead"
+    return { playerId = id, phase = l.phase, revision = l.revision, cause = dead and l.cause or "unknown",
+        weapon = dead and l.weapon or "" }
+end
+local function lifeTo(id, phase, extra)
+    local l = LIFE[id] or { phase = "alive", revision = 1, cause = "unknown", weapon = "" }
+    l = { phase = phase, revision = l.revision + 1, cause = extra and extra.cause or l.cause, weapon = extra and extra.weapon or l.weapon }
+    LIFE[id] = l
+    local p = P[id] and P[id].pos or { x = 0, y = 0, z = 0 }
+    local dead = phase == "dead"
+    local reason = dead and "killed" or (phase == "respawnpending" and "respawn" or (phase == "recovering" and "placed" or "recovered"))
+    TriggerEvent("onPlayerLifeStateChanged", tostring(id), tostring(l.revision), phase, reason)
+    TriggerEvent("open77:playerLifeStateChanged", tostring(id), ('{"phase":"%s","revision":%d,"killer":0,"cause":"%s","weapon":"%s","health":100,"position":{"x":%.2f,"y":%.2f,"z":%.2f},"reason":"%s"}')
+        :format(phase, l.revision, dead and l.cause or "unknown", dead and l.weapon or "", p.x, p.y, p.z, reason))
+end
+-- a kill and a respawn somewhere else, as a character resource or a gamemode places a player (or a real death)
+local function killAndRespawn(id, pos, recoverMs, cause, weapon)
+    lifeTo(id, "dead", { cause = cause, weapon = weapon })
+    SetTimeout(200, function()
+        if not P[id] then return end
+        P[id].pos = { x = pos.x, y = pos.y, z = pos.z }
+        P[id].bucket = 0
+        lifeTo(id, "respawnpending")
+        SetTimeout(6500, function()
+            if not P[id] then return end
+            lifeTo(id, "recovering")
+            SetTimeout(recoverMs, function() if P[id] then lifeTo(id, "alive") end end)
+        end)
+    end)
+end
+local tpWhileNotAlive = 0
+local tpReal = Open77.players.teleport
+Open77.players.teleport = function(id, dest, opts)
+    local l = LIFE[id]
+    if NOLIFE[id] then
+        tpWhileNotAlive = tpWhileNotAlive + 1
+        local pr = promiseNew() SetTimeout(30, function() pr.err = "player_not_ready" pr.done = true end) return pr
+    end
+    if l and l.phase ~= "alive" then
+        tpWhileNotAlive = tpWhileNotAlive + 1
+        local pr = promiseNew() SetTimeout(30, function() pr.err = "player_not_alive" pr.done = true end) return pr
+    end
+    return tpReal(id, dest, opts)
+end
+local function mirrored(id, pattern)
+    for _, m in ipairs(H.sent) do
+        if m.name == "crystal_palace:joinlog" and m.to == id and tostring(m.payload):find(pattern) then return true end
+    end
+    return false
+end
+check("spawn: the start line names the point, bucket, sector and the waits",
+    H.find("join spawn: on %-%- every joiner starts at Here %(%-14997%.1 10479%.9 15416%.0 heading 359%.3%) in bucket 77, T1 Sky Port.-once alive and still 1%.5 s %(not before 2%.5 s after the gate%), up to 8 tries, guard 10 s, placements undone for 10 min, up to 3 put%-backs; lines mirrored to the player's game log: yes") ~= nil)
 check("shuttle: the start line names both commands", H.find("shuttle: /shuttle and /cp_shuttle open to everyone; down from anywhere") ~= nil)
--- a joiner at NCX
+
+-- a joiner at NCX, nobody else placing them
 at(30, cfg.ncx.arrival, 0)
 TriggerEvent("onPlayerReady", "30", "")
+H.run(H.now + 1500)
+check("spawn: not moved before afterGateMs", not atSpawn(30) and CrystalPalace.movesOf(30) == 0, posOf(30))
 H.run(H.now + 6000)
 check("spawn: a joiner at NCX is placed at Here", atSpawn(30), posOf(30))
 check("spawn: ... in the station's bucket", P[30].bucket == cfg.bucket, P[30].bucket)
 check("spawn: ... on the Sky Deck (T1)", sectorId(30) == "T1", sectorId(30))
-check("spawn: the join is logged step by step", H.find("join: player 30's gate opened %(no detail%); first seen at %-2380") ~= nil and
-    H.find("join: player 30: placing them at Here") ~= nil and H.find("join: player 30 placed at Here .-T1 Sky Port") ~= nil)
+check("spawn: the join is logged step by step", H.find("join: player 30's gate opened %(no detail%); now at %-2380%.0 365%.0 29%.6 .- life alive") ~= nil and
+    H.find("join: player 30: moving them to Here %(%-14997%.1 10479%.9 15416%.0%) from %-2380%.0 365%.0 29%.6, try 1/8") ~= nil and
+    H.find("join: player 30 placed at Here .-T1 Sky Port") ~= nil)
+check("spawn: every join line also goes to the player's own game log", mirrored(30, "gate opened") and mirrored(30, "placed at Here"))
 check("spawn: welcome toast names /shuttle", lastNote(30):find("/shuttle takes you down to NCX Spaceport") ~= nil, lastNote(30))
-check("spawn: the space sky is sent on arrival", (function() for _, s in ipairs(H.sent) do
-    if s.name == "crystal_palace:sky" and s.to == 30 and s.payload.on then return true end end end)())
-H.run(H.now + 21000)
-check("spawn: the guard ends quietly", H.find("join: player 30: placed at Here, ") ~= nil)
--- another resource moves them off the station after the spawn: put back
-at(31, cfg.ncx.arrival, 0)
-TriggerEvent("onPlayerReady", "31", "")
-H.run(H.now + 5000)
-check("spawn: player 31 placed", atSpawn(31), posOf(31))
-at(31, WATSON, 0)
-H.run(H.now + 5000)
-check("spawn: a later move off the station by another resource is put back", atSpawn(31) and P[31].bucket == cfg.bucket, posOf(31))
-check("spawn: the put-back says where they had been put", H.find("join: player 31 was moved off the station to %-1430%.3 1257%.7 23%.1 .-Putting them back %(1/2%)") ~= nil)
--- another resource's spawn lands first, during the wait: waited out, then placed
-at(32, cfg.ncx.arrival, 0)
+check("spawn: the space sky is sent on arrival", (function() for _, m in ipairs(H.sent) do
+    if m.name == "crystal_palace:sky" and m.to == 30 and m.payload.on then return true end end end)())
+
+-- what the live server does: the character resource puts the character back where it left with a kill and a respawn
+-- the moment the gate opens, and the game takes 17 s to acknowledge the recovery
+at(31, PREGAME, 0)
+TriggerEvent("onPlayerReady", "31", "opx:character-loaded")
+SetTimeout(200, function() killAndRespawn(31, WATSON, 17000, "script", "opx_infinity:placement") end)
+local tp0 = tpWhileNotAlive
+H.run(H.now + 20000)
+check("spawn: no move is even tried while the other resource's placement is respawning or recovering",
+    tpWhileNotAlive == tp0 and not atSpawn(31) and CrystalPalace.movesOf(31) == 0, posOf(31) .. " tries " .. (tpWhileNotAlive - tp0))
+check("spawn: the other placement's phases are logged with its weapon",
+    H.find("join: player 31: life dead %(revision 2, killed%) at .-%(last death: cause script, weapon opx_infinity:placement%)") ~= nil and
+    H.find("join: player 31: life respawnpending %-> recovering %(seen while waiting%)") ~= nil)
+check("spawn: a progress line while waiting", H.find("join: player 31: still waiting before the spawn: life recovering, gate open") ~= nil)
+H.run(H.now + 8000)
+check("spawn: placed at Here once alive and still", atSpawn(31) and P[31].bucket == cfg.bucket, posOf(31))
+check("spawn: the move away is named", H.find("join: player 31 was moved 1 time by something else while waiting, now at %-1430%.3 1257%.7 23%.1") ~= nil)
+check("spawn: ...and that reaches the player's game log too", mirrored(31, "life respawnpending %-> recovering") and
+    mirrored(31, "weapon opx_infinity:placement") and mirrored(31, "placed at Here"))
+
+-- a placement that comes later (a new character's spawn menu): undone once it has landed
+at(32, PREGAME, 0)
 TriggerEvent("onPlayerReady", "32", "")
-H.run(H.now + 500)
-at(32, WATSON, 0)
-H.run(H.now + 6000)
-check("spawn: an earlier move is waited out and they are still placed", atSpawn(32), posOf(32))
-check("spawn: the earlier move is logged", H.find("join: player 32 was moved 1 time by something else before the spawn") ~= nil)
--- something keeps moving them: two put-backs, then a clear message
+H.run(H.now + 7000)
+check("spawn: player 32 placed", atSpawn(32), posOf(32))
+H.run(H.now + 40000)
+killAndRespawn(32, WATSON, 3000, "script", "opx_infinity:placement")
+H.run(H.now + 3000)
+check("spawn: ...not moved back while the later placement is still landing", not atSpawn(32), posOf(32))
+H.run(H.now + 12000)
+check("spawn: a later placement by another resource is put back", atSpawn(32) and P[32].bucket == cfg.bucket, posOf(32))
+check("spawn: the put-back names the placement", H.find("join: player 32 placed by another resource %(last death: cause script, weapon opx_infinity:placement%), now at .-Putting them back once it has landed %(1/3%)") ~= nil)
+
+-- a real death on the station: left alone (the death's own respawn decides)
 at(33, cfg.ncx.arrival, 0)
 TriggerEvent("onPlayerReady", "33", "")
-H.run(H.now + 5000)
-for _ = 1, 3 do
-    at(33, WATSON, 0)
-    H.run(H.now + 5000)
-end
-check("spawn: gives up after 2 put-backs and says what to switch off",
-    H.find("join: player 33 was moved off the station AGAIN .- gave up after 2 put%-backs: switch off") ~= nil)
--- the player's own /shuttle during the guard is not undone
+H.run(H.now + 7000)
+check("spawn: player 33 placed", atSpawn(33), posOf(33))
+H.run(H.now + 10000)
+killAndRespawn(33, HOSPITAL, 2000, "firearm", "tweak:0x1234")
+H.run(H.now + 15000)
+check("spawn: a real death is not undone", not atSpawn(33) and CrystalPalace.distance(P[33].pos, HOSPITAL) < 1, posOf(33))
+check("spawn: ...and says why", H.find("join: player 33: placed at Here; then life [a-z]+ %(last death: cause firearm, weapon tweak:0x1234%) %-%- not a placement, left alone") ~= nil)
+
+-- an admin's move (a scripted kill that is not a placement) after the guard: left alone
 at(34, cfg.ncx.arrival, 0)
 TriggerEvent("onPlayerReady", "34", "")
-H.run(H.now + 5000)
-H.command("shuttle", 34)
-H.run(H.now + 45000)
-check("spawn: /shuttle during the guard is not put back", H.find("shuttle #%d+: player 34 landed at NCX") ~= nil and
-    H.find("join: player 34: placed at Here %(then moved on by crystal_palace itself%)") ~= nil and P[34].bucket == 0, posOf(34))
--- a player still respawning is not moved until alive
-local lifeOf = {}
-Open77.players.getLifeState = function(id) return { phase = lifeOf[id] or "alive" } end
+H.run(H.now + 7000)
+H.run(H.now + 35000)
+killAndRespawn(34, WATSON, 2000, "script", "open77_admin:tp")
+H.run(H.now + 12000)
+check("spawn: an admin move is not undone", not atSpawn(34) and CrystalPalace.distance(P[34].pos, WATSON) < 1, posOf(34))
+
+-- another resource teleports them off the station during the guard: put back
 at(35, cfg.ncx.arrival, 0)
-lifeOf[35] = "respawnpending"
 TriggerEvent("onPlayerReady", "35", "")
-H.run(H.now + 4000)
-check("spawn: not moved while respawning", not atSpawn(35), posOf(35))
-lifeOf[35] = "alive"
-H.run(H.now + 5000)
-check("spawn: placed once alive", atSpawn(35), posOf(35))
-Open77.players.getLifeState = nil
--- a refused move is tried again
-local realTp = Open77.players.teleport
-local refusedOnce = false
-Open77.players.teleport = function(id, dest, opts)
-    if id == 36 and not refusedOnce then refusedOnce = true return nil, "transition_in_progress" end
-    return realTp(id, dest, opts)
-end
+H.run(H.now + 7000)
+check("spawn: player 35 placed", atSpawn(35), posOf(35))
+at(35, WATSON, 0)
+H.run(H.now + 8000)
+check("spawn: a teleport off the station during the guard is put back", atSpawn(35) and P[35].bucket == cfg.bucket, posOf(35))
+check("spawn: the put-back says where they had been put", H.find("join: player 35 moved off the station, now at %-1430%.3 1257%.7 23%.1 .-Putting them back once it has landed %(1/3%)") ~= nil)
+
+-- something keeps moving them: three put-backs, then a clear message
 at(36, cfg.ncx.arrival, 0)
 TriggerEvent("onPlayerReady", "36", "")
-H.run(H.now + 8000)
-Open77.players.teleport = realTp
-check("spawn: a refused move is tried again", atSpawn(36) and
-    H.find("join: player 36: the move to Here was refused %(transition_in_progress%), trying again in 1000 ms %(1/10%)") ~= nil, posOf(36))
--- leaving during the join spawn
+H.run(H.now + 7000)
+for _ = 1, 4 do
+    at(36, WATSON, 0)
+    H.run(H.now + 8000)
+end
+check("spawn: gives up after 3 put-backs and says what to switch off",
+    H.find("join: player 36 moved off the station AGAIN, now at .- gave up after 3 put%-backs: switch off") ~= nil)
+
+-- the player's own /shuttle during the guard is not undone
 at(37, cfg.ncx.arrival, 0)
 TriggerEvent("onPlayerReady", "37", "")
+H.run(H.now + 7000)
+H.command("shuttle", 37)
+H.run(H.now + 45000)
+check("spawn: /shuttle during the guard is not put back", H.find("shuttle #%d+: player 37 landed at NCX") ~= nil and
+    H.find("join: player 37: placed at Here %(then moved on by crystal_palace itself%)") ~= nil and P[37].bucket == 0, posOf(37))
+
+-- a move that fails is tried again once they are alive and still
+local refusedOnce = false
+local tpLife = Open77.players.teleport
+Open77.players.teleport = function(id, dest, opts)
+    if id == 38 and not refusedOnce then refusedOnce = true return nil, "transition_in_progress" end
+    return tpLife(id, dest, opts)
+end
+at(38, cfg.ncx.arrival, 0)
+TriggerEvent("onPlayerReady", "38", "")
+H.run(H.now + 12000)
+Open77.players.teleport = tpLife
+check("spawn: a refused move is tried again", atSpawn(38) and
+    H.find("join: player 38: the move to Here did not happen %(transition_in_progress%): trying again once they are alive and still %(1/8%)") ~= nil and
+    H.find("join: player 38: moving them to Here .-try 2/8") ~= nil, posOf(38))
+-- killed between the look and the move (the platform answers player_not_alive): waited out, then moved
+at(50, cfg.ncx.arrival, 0)
+TriggerEvent("onPlayerReady", "50", "")
+H.run(H.now + 2400)
+killAndRespawn(50, WATSON, 2000, "script", "freeroam:join_spawn")
+H.run(H.now + 20000)
+check("spawn: a kill racing the move is waited out and they are still placed", atSpawn(50), posOf(50))
+
+-- no life record yet (the continue screen): nothing is tried until there is one
+at(51, cfg.ncx.arrival, 0)
+NOLIFE[51] = true
+local tpN = tpWhileNotAlive
+TriggerEvent("onPlayerReady", "51", "")
+H.run(H.now + 16000)
+check("spawn: nothing is tried without a life record", not atSpawn(51) and tpWhileNotAlive == tpN, posOf(51))
+check("spawn: ...and the wait says so", H.find("join: player 51: still waiting before the spawn: life none") ~= nil)
+NOLIFE[51] = nil
+H.run(H.now + 6000)
+check("spawn: placed once the life record is there", atSpawn(51), posOf(51))
+
+-- restored down at the join (a downed character): never placed, left to whatever revives them, no error toast
+at(55, cfg.ncx.arrival, 0)
+TriggerEvent("onPlayerReady", "55", "")
+SetTimeout(300, function() lifeTo(55, "dead", { cause = "script", weapon = "opx:downed:restore" }) end)
+H.run(H.now + 190000)
+check("spawn: a player who stays down is left to the revive rules", not atSpawn(55) and
+    H.find("join: player 55: not placed: not alive and still within 180 s %(life dead") ~= nil and
+    not lastNote(55):find("Could not take you"), lastNote(55))
+
+-- leaving during the join spawn
+at(52, cfg.ncx.arrival, 0)
+TriggerEvent("onPlayerReady", "52", "")
 H.run(H.now + 500)
-P[37] = nil
-for _, fn in ipairs(H.handlers["playerDropped"] or {}) do source = 37 fn() end
+P[52] = nil
+for _, fn in ipairs(H.handlers["playerDropped"] or {}) do source = 52 fn() end
 H.run(H.now + 5000)
-check("spawn: a disconnect during the join spawn is logged", H.find("join: player 37 left during the join spawn") ~= nil)
+check("spawn: a disconnect during the join spawn is logged", H.find("join: player 52 left during the join spawn") ~= nil)
+
 -- already standing at Here in the station's bucket (somebody restored them there): not moved
 at(39, SP, cfg.bucket)
 local moves0 = CrystalPalace.movesOf(39)
 TriggerEvent("onPlayerReady", "39", "playerstate:restored")
-H.run(H.now + 4000)
+H.run(H.now + 6000)
 check("spawn: already at Here in bucket 77 -> not moved", CrystalPalace.movesOf(39) == moves0 and
     H.find("join: player 39 already stands at Here in bucket 77") ~= nil)
 check("spawn: the gate's detail is logged", H.find("join: player 39's gate opened %(playerstate:restored%)") ~= nil)
+
+-- a joiner whose onPlayerReady never arrives: taken after ready and alive fallbackMs
+local ALL = {}
+Open77.players.all = function() local out = {} for id in pairs(ALL) do out[#out + 1] = id end table.sort(out) return out end
+at(53, cfg.ncx.arrival, 0)
+ALL[53] = true
+H.run(H.now + 12000)
+check("spawn: no fallback before fallbackMs", not atSpawn(53), posOf(53))
+H.run(H.now + 14000)
+check("spawn: a joiner nobody announced is taken by the fallback", atSpawn(53) and
+    H.find("join: player 53's gate opened %(no detail%) %-%- no onPlayerReady reached crystal_palace; ready and alive 15 s") ~= nil, posOf(53))
+H.run(H.now + 20000)
+check("spawn: ...once only", H.count("join: player 53's gate opened") == 1, H.count("join: player 53's gate opened"))
+ALL[53] = nil
+Open77.players.all = nil
+
 -- /cp_spawn <id>
-at(38, cfg.ncx.arrival, 0)
-H.command("cp_spawn", 0, { "38" })
+at(54, cfg.ncx.arrival, 0)
+H.command("cp_spawn", 0, { "54" })
 H.run(H.now + 3000)
-check("cp_spawn places a player at Here", atSpawn(38) and H.find("cp_spawn: player 38 placed at Here") ~= nil, posOf(38))
+check("cp_spawn places a player at Here", atSpawn(54) and H.find("cp_spawn: player 54 placed at Here") ~= nil, posOf(54))
+-- the joins end once their watch is over (10 min after the gate), and cp_status lists them
+H.run(H.now + 610000)
+check("spawn: a join ends quietly when its watch is over", H.find("join: player 30: placed at Here, ") ~= nil)
+check("spawn: nothing is ever tried while not alive", tpWhileNotAlive == 0, tpWhileNotAlive)
 H.command("cp_status", 0)
 H.run(H.now + 100)
-check("cp_status lists the joins", H.find("status: join player 30: placed at Here") ~= nil)
+check("cp_status lists the joins", H.find("status: join player 30: placed at Here") ~= nil and
+    H.find("status: join player 32: placed at Here") ~= nil)
+Open77.players.teleport = tpReal
+Open77.players.getLifeState = nil
 
 -- 13. the shuttle down from anywhere on the station, a look outside the cabin, no cabin, a failed landing, the alias
 at(40, L.points.oldArrival, cfg.bucket)

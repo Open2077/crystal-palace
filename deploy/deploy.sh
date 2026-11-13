@@ -10,7 +10,8 @@
 # Every step goes to /var/log/crystal-palace/deploy-<time>.log:
 #   1. checks: this kit, the unit runs from the target, archivexl is there (the world needs it)
 #   2. refuses while players are connected (a restart drops them)
-#   3. backup: server.jsonc and any earlier crystal_palace* folders -> <target>/.crystal-palace-backup/<time>/
+#   3. backup: server.jsonc and any earlier crystal_palace* folders -> <target>/.crystal-palace-backup/<time>/;
+#      reports what the join spawn did since the server last started (the restart wipes it)
 #   4. installs resources/crystal_palace_world (the NCWE world package) and resources/crystal_palace,
 #      lists both in resources.load (text edit, comments kept), validates with --check-config
 #   5. restarts the unit and checks: listening, both resources started, crystal_palace's own start line (version,
@@ -115,6 +116,15 @@ printf '%s\n' "${RESOURCES[@]}" > "$BACKUP/installed.list"
 cp -a "$KIT/rollback.sh" "$BACKUP/"; mkdir -p "$BACKUP/tools"; cp -a "$KIT"/tools/* "$BACKUP/tools/"
 BEFORE_STARTED="$(serverlog_current_run | started_count)"
 log "resources started by the running server: $BEFORE_STARTED"
+# What the join spawn did on this server since it last started -- the restart below wipes the resource's memory, so
+# this is the one place the last joins are reported together (players who joined, how they were placed, or why not).
+JOINLINES="$(serverlog_current_run | grep -a -E '\[crystal_palace\] (join|join spawn|cp_spawn)|\[crystal_palace\] travel: player [0-9]+ -> Here' | redact | tail -n 60 || true)"
+if [ -n "$JOINLINES" ]; then
+  log "the join spawn on this server since its last start (the last 60 lines, before this restart):"
+  printf '%s\n' "$JOINLINES" | sed 's/^/    | /'
+else
+  log "the join spawn on this server since its last start: no lines (nobody joined, or an older crystal_palace)"
+fi
 
 PUT_BACK_STARTED=""
 put_back() {

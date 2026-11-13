@@ -25,18 +25,27 @@ CrystalPalace.config = {
 
     -- Where everyone starts (server/spawn.lua). onJoin: every player who joins the server is placed here once their
     -- game is up (the platform's readiness gate open), in the station's bucket when the point is on the station.
-    -- Another resource that also places joiners (a gamemode's join spawn, a saved-position restore) is waited out
-    -- first (the player must stand still for settleMs), and for guardMs afterwards a player moved off the station, or
-    -- jumped more than jumpM between two looks, by something that is not crystal_palace is put back (maxReplace
-    -- times). onJoin = false: no join spawn; a player who quit on the station is only put back into its bucket.
+    -- The platform moves only a player who is ALIVE. Another resource that also places joiners (opx_infinity puts a
+    -- character back where it left with a kill and a respawn the moment the gate opens; a gamemode's join spawn; a
+    -- saved-position restore) is waited out: the move waits until the player is alive and has stood still settleMs,
+    -- and not before afterGateMs after the gate. A failed move is tried again once they are alive and still (retries).
+    -- For guardMs after the spawn a player moved off the station (or more than jumpM) by something that is not
+    -- crystal_palace is put back, and until placementWatchMs after the gate a placement by another resource (a
+    -- scripted kill whose weapon contains one of placementKills) is undone once it has landed -- maxReplace times.
+    -- A real death, an admin move and the player's own /shuttle are left alone.
+    -- onJoin = false: no join spawn; a player who quit on the station is only put back into its bucket.
     spawn = {
         onJoin = true,
         point = { name = "here", label = "Here", x = -14997.08, y = 10479.86, z = 15416.00, heading = 359.3 },
-        settleMs = 1500,               -- the player must have stood still this long before the spawn
-        settleMaxMs = 20000,           -- ...but never wait longer than this
-        presenceMaxMs = 60000,         -- how long to wait for a first position after the gate opened
-        retryMs = 1000, retries = 10,  -- a refused move is tried again
-        guardMs = 20000, jumpM = 60.0, maxReplace = 2,
+        settleMs = 1500,               -- alive and standing still this long before the move
+        afterGateMs = 2500,            -- ...and never sooner than this after the gate opened
+        waitMaxMs = 180000,            -- give up when they are not alive and still within this
+        retryMs = 2000, retries = 8,   -- a failed move is tried again (each try waits for alive and still)
+        guardMs = 10000, jumpM = 60.0, maxReplace = 3,   -- a teleport away within guardMs of the spawn is undone
+        placementWatchMs = 600000,     -- another resource's placement is undone this long after the gate (10 min)
+        placementKills = { "placement", "join_spawn", "playerstate:restore" },   -- opx_infinity:placement, ...
+        fallbackMs = 15000,            -- a joiner whose onPlayerReady never arrived: taken after ready and alive this long
+        mirrorToPlayer = true,         -- every join line also goes to that player's game log ([crystal_palace] server:)
         welcome = "Welcome aboard the Crystal Palace. /shuttle takes you down to NCX Spaceport.",
     },
 

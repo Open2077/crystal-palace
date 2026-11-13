@@ -26,6 +26,9 @@ print("Lua: %s" % LuaRuntime().eval("_VERSION"))
 
 def runtime():
     lua = LuaRuntime(unpack_returned_tuples=True)
+    # the server's json.decode (the platform's life records arrive as JSON text): a Lua function, as on the server
+    lua.globals().py_json_decode = lambda text: lua.table_from(json.loads(text), recursive=True)
+    lua.execute("json = { decode = function(text) return py_json_decode(text) end }")
     lua.execute(open(os.path.join(here, "harness.lua")).read())
     if echo:
         lua.execute("H.echo = true")
