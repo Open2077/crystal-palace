@@ -83,10 +83,22 @@ for name, want in (("skyport_arrival", "T1"), ("cabin_spot", "SH"), ("old_arriva
     p = pts[name]
     got = sector_at(p[0] + sx, p[1] + sy, p[2] + sz)
     ok("%s lands in %s" % (name, want), got == want, got)
-ok("NCX is no sector", sector_at(-2380.0, 365.0, 29.6) is None)
+ok("NCX is no sector", sector_at(-2380.0, 365.0, 31.3) is None)
 ok("an unmapped point on the station is described with r/angle/design", "design" in describe(-15000.0 + 100, 10500.0, 14840.0),
    describe(-15000.0 + 100, 10500.0, 14840.0))
 ok("every sampled shuttle seat is in the cabin", all(sector_at(a + sx, b + sy, L["shuttle"][2] + sz + 0.5) == "SH" for a, b in pts["seats"]))
+# the shuttle's seat list (config.shuttle.seats) holds the world's own seats, and every seat's posture is in the cabin
+load(lua, os.path.join(res, "shared/config.lua"), "shared/config.lua")
+SC = lua.eval("CrystalPalace.config.shuttle.seats")
+rows = [SC["rows"][i] for i in range(1, len(SC["rows"]) + 1)]
+cols = {k: SC["cols"][k] for k in ("A", "B", "C", "D")}
+cfg_seats = {(round(x, 2), round(y, 2)) for x in rows for y in cols.values()}
+world_seats = {(round(a + sx, 2), round(b + sy, 2)) for a, b in pts["seats"]}
+ok("the shuttle's %d configured seats include the world's sampled seats" % len(cfg_seats), world_seats <= cfg_seats and len(cfg_seats) == 44,
+   sorted(world_seats - cfg_seats))
+ok("every seat's posture point and aisle point is in the cabin (SH)",
+   all(sector_at(x - SC["forward"], y, SC["floor"] + 0.5) == "SH" and sector_at(x - SC["forward"], SC["aisleY"], SC["floor"] + 0.5) == "SH"
+       for x in rows for y in cols.values()))
 for name, want in (("hotel_lobby", "U6"), ("food_hall", "L8"), ("arms_market", "L9"), ("dome_entry", "T2")):
     p = pts[name]
     got = sector_at(p[0] + sx, p[1] + sy, p[2] + sz)

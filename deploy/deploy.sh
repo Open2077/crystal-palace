@@ -11,7 +11,8 @@
 #   1. checks: this kit, the unit runs from the target, archivexl is there (the world needs it)
 #   2. refuses while players are connected (a restart drops them)
 #   3. backup: server.jsonc and any earlier crystal_palace* folders -> <target>/.crystal-palace-backup/<time>/;
-#      reports what the join spawn did since the server last started (the restart wipes it)
+#      reports what the join spawn, the shuttle's seats and the landings did since the server last started (the
+#      restart wipes it)
 #   4. installs resources/crystal_palace_world (the NCWE world package) and resources/crystal_palace,
 #      lists both in resources.load (text edit, comments kept), validates with --check-config
 #   5. restarts the unit and checks: listening, both resources started, crystal_palace's own start line (version,
@@ -116,14 +117,15 @@ printf '%s\n' "${RESOURCES[@]}" > "$BACKUP/installed.list"
 cp -a "$KIT/rollback.sh" "$BACKUP/"; mkdir -p "$BACKUP/tools"; cp -a "$KIT"/tools/* "$BACKUP/tools/"
 BEFORE_STARTED="$(serverlog_current_run | started_count)"
 log "resources started by the running server: $BEFORE_STARTED"
-# What the join spawn did on this server since it last started -- the restart below wipes the resource's memory, so
-# this is the one place the last joins are reported together (players who joined, how they were placed, or why not).
-JOINLINES="$(serverlog_current_run | grep -a -E '\[crystal_palace\] (join|join spawn|cp_spawn)|\[crystal_palace\] travel: player [0-9]+ -> Here' | redact | tail -n 60 || true)"
+# What the join spawn, the shuttle's seats and the landings did on this server since it last started -- the restart
+# below wipes the resource's memory, so this is the one place they are reported together (players who joined, how
+# they were placed or why not, who sat where, which landing had to be put back).
+JOINLINES="$(serverlog_current_run | grep -a -E '\[crystal_palace\] (join|join spawn|cp_spawn|landing|cp_seat)|\[crystal_palace\] travel: player [0-9]+ -> Here|\[crystal_palace\] shuttle #[0-9]+: player [0-9]+ (boards|sits|stands|could not|is no longer|landed|docked)' | redact | tail -n 80 || true)"
 if [ -n "$JOINLINES" ]; then
-  log "the join spawn on this server since its last start (the last 60 lines, before this restart):"
+  log "joins, seats and landings on this server since its last start (the last 80 lines, before this restart):"
   printf '%s\n' "$JOINLINES" | sed 's/^/    | /'
 else
-  log "the join spawn on this server since its last start: no lines (nobody joined, or an older crystal_palace)"
+  log "joins, seats and landings on this server since its last start: no lines (nobody joined or flew, or an older crystal_palace)"
 fi
 
 PUT_BACK_STARTED=""
@@ -191,6 +193,8 @@ out="$(serverlog_since_start)"
 [ -n "$hotel" ] || hotel="$(grep -a -m1 -E '\[crystal_palace\] hotel: [0-9]+ rooms' <<<"$out" || true)"
 spawnline="$(grep -a -m1 -E '\[crystal_palace\] join spawn: ' <<<"$out" || true)"
 shuttleline="$(grep -a -m1 -E '\[crystal_palace\] shuttle: /' <<<"$out" || true)"
+seatline="$(grep -a -m1 -E '\[crystal_palace\] shuttle: seats ' <<<"$out" || true)"
+landline="$(grep -a -m1 -E '\[crystal_palace\] landing guard: ' <<<"$out" || true)"
 AFTER_STARTED="$(started_count <<<"$out")"
 log "listening : ${listening:-<not seen>}"
 log "world     : ${world:-<not seen>}"
@@ -200,6 +204,8 @@ log "sky       : ${sky:-<not seen>}"
 log "hotel     : ${hotel:-<not seen>}"
 log "spawn     : ${spawnline:-<not seen>}"
 log "shuttle   : ${shuttleline:-<not seen>}"
+log "seats     : ${seatline:-<not seen>}"
+log "landing   : ${landline:-<not seen>}"
 log "resources started: $AFTER_STARTED (before: $BEFORE_STARTED)"
 # A resource that fails to start ("[ERR] Automatic resource start failed: ...") also keeps every resource after it in
 # resources.load down, so it is named first, whichever resource it is.
@@ -218,6 +224,8 @@ grep -q 'started' <<<"$travel" || put_back "crystal_palace did not start"
 # the join spawn (server/spawn.lua) and the shuttle (server/shuttle.lua) log their settings at start: no line = no module.
 [ -n "$spawnline" ] || put_back "crystal_palace's join spawn did not log its start line (server/spawn.lua failed to load?)"
 [ -n "$shuttleline" ] || put_back "crystal_palace's shuttle did not log its start line (server/shuttle.lua failed to load?)"
+# seats need the platform's chair posture (Open77.animations.playAt): without it flights still run, standing
+case "$seatline" in *"seats on"*) ;; *) log "WARNING: the shuttle's seats are not on (${seatline:-no seats line}): flights run standing" ;; esac
 # Lua errors are logged as "[INF] [resource:<name>] script error: ..." (and load/reload failures as [ERR]) -- any
 # from the station's resources undo the deploy.
 errs="$(grep -a -E '\[resource:crystal_palace(_world)?\] script error|\[(ERR|FTL)\] \[resource:crystal_palace(_world)?\]' <<<"$out" | redact || true)"
@@ -263,9 +271,9 @@ done
 # ---------------------------------------------------------------- 6. report
 log "step 6/6: done"
 grep -a -E 'crystal_palace|preloads .*crystal|listening on UDP|ERR\]|FTL\]' <<<"$out" | redact | tail -n 20 | sed 's/^/    | /' || true
-log "in game: every player who joins starts on the Sky Deck (\"Here\"); /shuttle (or /cp_shuttle) anywhere on the station flies down to NCX Spaceport, and at the NCX gate flies back up; /cp_where names your sector"
+log "in game: every player who joins starts on the Sky Deck (\"Here\"); /shuttle (or /cp_shuttle) anywhere on the station flies down to NCX Spaceport, seated, and at the NCX gate flies back up; /cp_where names your sector"
 log "in game: /room on the station checks you into the Grand Hotel (a private copy of your room); /room leave, /room invite <id>, /room visit <id>"
-log "in game (operator): /cp_go = Sky Port, /cp_back = NCX, /cp_status = report in the server log, /cp_debug = sector toasts, /cp_rooms = the hotel, /cp_spawn [id] = put a player at the join spawn, /cp_spawn on|off = the join spawn itself"
+log "in game (operator): /cp_go = Sky Port, /cp_back = NCX, /cp_status = report in the server log, /cp_debug = sector toasts, /cp_rooms = the hotel, /cp_spawn [id] = put a player at the join spawn, /cp_spawn on|off = the join spawn itself, /cp_seat [seat] [forward] [up] = try the shuttle seat posture (/cp_seat off)"
 log "undo: sudo bash $BACKUP/rollback.sh $TARGET $UNIT $BACKUP"
 log "backup: $BACKUP   log: $LOG"
 trap - ERR

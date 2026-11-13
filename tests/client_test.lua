@@ -3,7 +3,7 @@
 -- after an unexplained clock move, rolls the weather every 8 minutes and raises opx:on:weather:updated on every
 -- 15 s sync), and a player who flies up to the station, stays 70 minutes and flies home.
 local engine = { secs = 12 * 3600.0, frozen = false, preset = "24h_weather_cloudy", wfrozen = false, setCalls = 0 }
-local player = { x = -2380.0, y = 365.0, z = 29.6 }
+local player = { x = -2380.0, y = 365.0, z = 31.3 }
 local serverEvents = {}
 
 local function hms(s)
@@ -108,7 +108,7 @@ end
 
 -- the resource starts with the player at NCX
 H.run(H.now + 2000)
-check("client logs ready with the build", H.find("client 0%.5%.1 ready: build") ~= nil)
+check("client logs ready with the build", H.find("client 0%.5%.2 ready: build") ~= nil)
 check("client says hello to the server", serverEvents[1] and serverEvents[1].name == "crystal_palace:hello")
 check("no sky taken at NCX", not H.find("taking the space sky"))
 H.run(H.now + 60000)
@@ -141,8 +141,40 @@ check("the authority stood back (moves seen) and never fought for long", AUTHORI
 check("status line logged every minute", H.count("status: T1 Sky Port and Sky Deck | sky 01:00") + H.count("status: T1 Sky Port and Sky Deck | sky 00:55") >= 60)
 check("sector change to T1 logged", H.find("sector: SH %-> T1 Sky Port and Sky Deck") ~= nil)
 
--- fly home
-player.x, player.y, player.z = -2380.0, 365.0, 29.6
+-- seated for the flight home: third person while seated, the player's own view after
+local persp = { calls = {} }
+Open77.perspective = {
+    setThirdPerson = function(on, force) persp.calls[#persp.calls + 1] = ("tps %s %s"):format(tostring(on), tostring(force)) return true end,
+    clearThirdPersonOverride = function() persp.calls[#persp.calls + 1] = "clear" return true end,
+}
+H.deliver("crystal_palace:seat", 0, { seated = true, seat = "4B" })
+H.run(H.now + 100)
+check("seat: third person forced while seated", persp.calls[1] == "tps true true" and
+    H.find("seat: seated in 4B %-%- third person while seated") ~= nil, persp.calls[1])
+H.deliver("crystal_palace:seat", 0, { seated = false, why = "touchdown" })
+H.run(H.now + 100)
+check("seat: standing up gives the player's own view back", persp.calls[2] == "clear" and
+    H.find("seat: stood up %(touchdown%) %-%- your own view again$") ~= nil, persp.calls[2])
+Open77.perspective = { setThirdPerson = function() return false, "refused_by_policy" end }
+H.deliver("crystal_palace:seat", 0, { seated = true, seat = "5C" })
+H.deliver("crystal_palace:seat", 0, { seated = false, why = "docked" })
+H.run(H.now + 100)
+check("seat: a server policy that refuses third person is logged, nothing else", H.find("seat: seated in 5C %-%- third person refused: refused_by_policy") ~= nil and
+    H.find("seat: stood up %(docked%)$") ~= nil)
+Open77.perspective = nil
+
+-- fly home: the landing at the NCX gate, logged by this game as the server watches it
+player.x, player.y, player.z = -2380.0, 365.0, 31.3
+H.deliver("crystal_palace:landing", 0, { x = -2380.0, y = 365.0, z = 31.3, label = "NCX Spaceport", guardMs = 12000 })
+H.run(H.now + 600)
+player.z = 31.3 - 4.2                -- sinking through a floor that is not there yet
+H.run(H.now + 600)
+player.z = 31.3
+H.run(H.now + 8000)
+check("landing: the game logs its landing", H.find("landing: at NCX Spaceport %(%-2380%.0 365%.0 31%.3%) %-%- watching 12 s") ~= nil and
+    H.find("landing: %+0%.25 s at %-2380%.0 365%.0 31%.3 %-%- 0%.0 m above the mark, 0%.0 m beside it") ~= nil)
+check("landing: ...including a body below the mark", H.find("landing: %+1%.00 s at %-2380%.0 365%.0 27%.1 %-%- 4%.2 m BELOW the mark") ~= nil)
+check("landing: five samples over 8 s", H.count("landing: %+") == 5, H.count("landing: %+"))
 H.run(H.now + 1000)
 check("sky given back on leaving", H.find("sky: gave the sky back %(left the station%)") ~= nil)
 check("clock running again after leaving", engine.frozen == false)

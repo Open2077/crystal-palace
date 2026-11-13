@@ -6,6 +6,7 @@ local P = { }            -- playerId -> { pos = {x,y,z}, bucket = n }
 local notes = {}         -- playerId -> list of notification messages
 local allowedPerms = {}  -- playerId -> set of permissions
 local settleMs = 1800    -- how long a teleport takes to settle
+ANIM = { n = 0, calls = {}, active = {}, stopped = {}, refuse = nil, refuseNext = {} }
 
 local function promiseNew()
     local p = { done = false }
@@ -64,6 +65,26 @@ Open77 = {
         end,
     },
     acl = { isAllowed = function(id, perm) return allowedPerms[id] ~= nil and allowedPerms[id][perm] == true end },
+    -- the platform's placed postures: the body is moved to the anchor (at most 5 m away), the handle stops it
+    animations = {
+        playAt = function(id, profile, pos, yaw, opts)
+            if not P[id] then return nil, "invalid_player" end
+            if ANIM.refuse then return nil, ANIM.refuse end
+            if ANIM.refuseNext[id] then local r = ANIM.refuseNext[id] ANIM.refuseNext[id] = nil return nil, r end
+            if CrystalPalace.distance(P[id].pos, pos) > 5.0 then return nil, "anchor_too_far" end
+            ANIM.n = ANIM.n + 1
+            local handle = "pb-" .. ANIM.n
+            ANIM.calls[#ANIM.calls + 1] = { id = id, profile = profile, pos = pos, yaw = yaw, opts = opts, handle = handle }
+            ANIM.active[handle] = id
+            SetTimeout(300, function() if P[id] and ANIM.active[handle] then P[id].pos = { x = pos.x, y = pos.y, z = pos.z } end end)
+            return { playbackId = handle, anchor = { x = pos.x, y = pos.y, z = pos.z, yaw = yaw }, active = true }
+        end,
+        stopAt = function(handle)
+            ANIM.stopped[#ANIM.stopped + 1] = handle
+            ANIM.active[handle] = nil
+            return true
+        end,
+    },
     effects = { screen = function(id, name, opts) table.insert(H.sent, { fx = name, to = id }) return true end },
     environment = { setTime = function() return nil, "environment_unavailable" end },
 }
@@ -90,7 +111,7 @@ end
 -- boot
 TriggerEvent("onResourceStart", "crystal_palace")
 H.run(H.now + 10)
-check("starts and logs the layout", H.find("started 0%.5%.1: build") ~= nil, H.logs[1])
+check("starts and logs the layout", H.find("started 0%.5%.2: build") ~= nil, H.logs[1])
 check("server sky absent is logged once", H.count("not set by the server") == 1)
 
 -- 1. cp_go from NCX
@@ -196,9 +217,9 @@ H.command("cp_debug", 8)
 H.deliver("crystal_palace:sector", 8, { id = "U5" })
 H.run(H.now + 600)
 check("cp_debug toasts sector changes", notes[8][#notes[8]]:find("^Sector U5") ~= nil, notes[8][#notes[8]])
-H.deliver("crystal_palace:hello", 8, { version = "0.5.1", build = L.build })
+H.deliver("crystal_palace:hello", 8, { version = "0.5.2", build = L.build })
 H.run(H.now + 100)
-check("hello logged with the game's version", H.find("hello: player 8's game runs crystal_palace 0%.5%.1") ~= nil)
+check("hello logged with the game's version", H.find("hello: player 8's game runs crystal_palace 0%.5%.2") ~= nil)
 H.command("cp_status", 0)
 H.run(H.now + 100)
 check("cp_status lists flights", H.find("status: shuttle #2 player 2 down: landed") ~= nil)
@@ -424,8 +445,8 @@ H.run(H.now + 6000)
 check("spawn: a joiner at NCX is placed at Here", atSpawn(30), posOf(30))
 check("spawn: ... in the station's bucket", P[30].bucket == cfg.bucket, P[30].bucket)
 check("spawn: ... on the Sky Deck (T1)", sectorId(30) == "T1", sectorId(30))
-check("spawn: the join is logged step by step", H.find("join: player 30's gate opened %(no detail%); now at %-2380%.0 365%.0 29%.6 .- life alive") ~= nil and
-    H.find("join: player 30: moving them to Here %(%-14997%.1 10479%.9 15416%.0%) from %-2380%.0 365%.0 29%.6, try 1/8") ~= nil and
+check("spawn: the join is logged step by step", H.find("join: player 30's gate opened %(no detail%); now at %-2380%.0 365%.0 31%.3 .- life alive") ~= nil and
+    H.find("join: player 30: moving them to Here %(%-14997%.1 10479%.9 15416%.0%) from %-2380%.0 365%.0 31%.3, try 1/8") ~= nil and
     H.find("join: player 30 placed at Here .-T1 Sky Port") ~= nil)
 check("spawn: every join line also goes to the player's own game log", mirrored(30, "gate opened") and mirrored(30, "placed at Here"))
 check("spawn: welcome toast names /shuttle", lastNote(30):find("/shuttle takes you down to NCX Spaceport") ~= nil, lastNote(30))
@@ -625,7 +646,7 @@ check("shuttle: one look outside the cabin does not cancel the flight", H.find("
     H.find("shuttle #%d+: player 41 landed at NCX") ~= nil, posOf(41))
 local realTp2 = Open77.players.teleport
 Open77.players.teleport = function(id, dest, opts)
-    if id == 42 and dest == cfg.station.cabin then return nil, "bucket_change_failed" end
+    if id == 42 and dest.z > 15000 and math.abs(dest.y - cfg.shuttle.seats.aisleY) < 0.01 then return nil, "bucket_change_failed" end
     return realTp2(id, dest, opts)
 end
 at(42, L.points.skyport, cfg.bucket)
@@ -688,6 +709,227 @@ check("travel: a move that lands after the platform gave up is found, and its bu
     H.find("travel: player 45 reached the Sky Port after the move itself gave up %(settle_timeout%): bucket 77 set again") ~= nil,
     posOf(45))
 check("travel: ...and counts as arrived", lastNote(45):find("Welcome aboard") ~= nil, lastNote(45))
+
+-- 14. the shuttle's seats and the landing guard
+local SC = cfg.shuttle.seats
+local function fmtP(p) return p and ("%.2f %.2f %.2f"):format(p.x, p.y, p.z) or "nil" end
+local function sentTo(id, name, pred, from)
+    for i = from or 1, #H.sent do
+        local m = H.sent[i]
+        if m.name == name and m.to == id and (not pred or pred(m.payload or {})) then return true end
+    end
+    return false
+end
+local function stopped(handle) for _, h in ipairs(ANIM.stopped) do if h == handle then return true end end return false end
+local function callsFor(id, from)
+    local out = {}
+    for i = from or 1, #ANIM.calls do if ANIM.calls[i].id == id then out[#out + 1] = ANIM.calls[i] end end
+    return out
+end
+local function lastLine(pattern)
+    for i = #H.logs, 1, -1 do if H.logs[i]:find(pattern) then return H.logs[i] end end
+    return nil
+end
+local function seatsTaken()
+    H.command("cp_status", 0)
+    H.run(H.now + 50)
+    local l = lastLine("status: shuttle seats %d+ of %d+ taken")
+    return l and tonumber(l:match("seats (%d+) of")) or -1, l
+end
+local FALL, fallCalls = {}, {}
+Open77.players.isFallDamageEnabled = function(id) return FALL[id] ~= false end
+Open77.players.setFallDamage = function(id, on)
+    fallCalls[#fallCalls + 1] = { id = id, on = on }
+    FALL[id] = on
+    return true
+end
+local function fallSeq(id)
+    local out = {}
+    for _, c in ipairs(fallCalls) do if c.id == id then out[#out + 1] = c.on and "on" or "off" end end
+    return table.concat(out, ",")
+end
+local A = cfg.ncx.arrival
+
+check("seats: the start line names the seats and the posture", H.find("shuttle: seats on %-%- 44 seats, the chair posture 0%.40 m in front of each seat's pivot and 0%.05 m above the floor, third person while seated") ~= nil)
+check("landing: the start line names the guard", H.find("landing guard: on %-%- after a move across the map a player who sinks more than 3 m below the mark is put back on it for 12 s %(up to 3 times%)") ~= nil)
+check("ncx: the arrival stands on the road (z 31.3, not inside the bridge deck at 29.6)", math.abs(A.z - 31.3) < 0.01, A.z)
+
+-- a. down from the Sky Deck: seated in 4B, stands up at touchdown, lands at NCX; a second passenger gets 4C
+local c0, m0, s0 = #ANIM.calls, #H.logs, #H.sent
+at(60, L.points.skyport, cfg.bucket)
+H.command("shuttle", 60)
+H.run(H.now + 3000)
+local call = callsFor(60, c0 + 1)[1]
+check("seats: boarding sits the player down with the chair posture, facing the nose", call ~= nil and call.profile == "chair" and
+    call.yaw == 90.0 and call.opts.loop == true and call.opts.durationMs >= 60000, call and call.profile)
+check("seats: ...in seat 4B, the posture 0.40 m in front of its pivot and 0.05 m above the floor", call ~= nil and
+    math.abs(call.pos.x - (SC.rows[4] - 0.40)) < 0.001 and math.abs(call.pos.y - SC.cols.B) < 0.001 and
+    math.abs(call.pos.z - 15416.05) < 0.001, call and fmtP(call.pos))
+check("seats: boarding took them into the aisle beside the seat first", H.find("travel: player 60 %-> the shuttle cabin %(seat 4B%) .-moving to %-14986%.1 10439%.7 15416%.%d", m0) ~= nil)
+check("seats: the seat is logged", H.find("shuttle #%d+: player 60 boards at T1 .- seat 4B", m0) ~= nil and
+    H.find("shuttle #%d+: player 60 sits down in seat 4B %(chair posture at %-14986%.1 10441%.%d 15416%.%d, facing 90", m0) ~= nil)
+check("seats: the game is told (third person while seated)", sentTo(60, "crystal_palace:seat", function(p) return p.seated == true and p.seat == "4B" end, s0 + 1))
+at(61, L.points.skyport, cfg.bucket)
+H.command("shuttle", 61)
+H.run(H.now + 3000)
+check("seats: a second passenger at the same time gets the next seat (4C)", H.find("shuttle #%d+: player 61 sits down in seat 4C", m0) ~= nil)
+check("seats: two seats taken during the flights", (seatsTaken()) == 2)
+H.run(H.now + 34000)
+check("seats: stands up at touchdown, then lands at NCX", call ~= nil and stopped(call.handle) and
+    H.find("player 60 stands up from seat 4B %(touchdown%)", m0) ~= nil and H.find("shuttle #%d+: player 60 landed at NCX", m0) ~= nil)
+check("seats: ...and the game is told", sentTo(60, "crystal_palace:seat", function(p) return p.seated == false end, s0 + 1))
+check("seats: the landing is on the road at NCX, bucket 0", math.abs(P[60].pos.z - 31.3) < 0.01 and P[60].bucket == 0, posOf(60))
+H.run(H.now + 14000)
+check("seats: both seats free again", (seatsTaken()) == 0)
+check("landing: the NCX landing is watched and ends quietly", H.find("landing: player 60 at NCX Spaceport: stood, lowest 0%.0 m below the mark; fall damage on again", m0) ~= nil, lastLine("landing: player 60"))
+check("landing: fall damage off for the move across the map, on again after (not for the hop into the cabin)", fallSeq(60) == "off,on", fallSeq(60))
+check("landing: the game logs its own landing", sentTo(60, "crystal_palace:landing", function(p) return math.abs(p.z - 31.3) < 0.01 end, s0 + 1))
+check("seats: cp_status names the seat of a finished flight", (function()
+    H.command("cp_status", 0) H.run(H.now + 50) return lastLine("status: shuttle #%d+ player 60 down: landed after [%d%.]+ s, seat 4B") ~= nil end)())
+
+-- b. up from NCX: seated, stands up when docked, walks out of the cabin
+c0, m0 = #ANIM.calls, #H.logs
+at(62, { x = A.x + 10, y = A.y, z = A.z }, 0)
+ANIM.refuseNext[62] = "player_unavailable"     -- the platform's answer right after a move into a new bucket
+H.command("shuttle", 62)
+H.run(H.now + 4000)
+local up = callsFor(62, c0 + 1)[1]
+check("seats: the flight up seats the player too", up ~= nil and sectorId(62) == "SH", posOf(62))
+check("seats: ...after a move across the map that is watched like a landing", H.find("travel: player 62 %-> the shuttle cabin %(seat 4B%) .- settle budget 30 s", m0) ~= nil)
+check("seats: a refusal that passes (player_unavailable right after the bucket change) is tried again",
+    H.find("player 62 cannot sit down in seat 4B yet %(player_unavailable%): trying again in 1%.5 s %(1/4%)", m0) ~= nil and
+    H.find("shuttle #%d+: player 62 sits down in seat 4B", m0) ~= nil)
+H.run(H.now + 36000)
+check("seats: stands up when docked, still in the cabin", up ~= nil and stopped(up.handle) and
+    H.find("player 62 stands up from seat 4B %(docked%)", m0) ~= nil and H.find("shuttle #%d+: player 62 docked at the Sky Port .- still in the cabin", m0) ~= nil)
+
+-- c. the platform refuses the posture: they fly standing, and land
+m0 = #H.logs
+ANIM.refuse = "permission_denied:players.animations.control"
+at(63, L.points.skyport, cfg.bucket)
+H.command("shuttle", 63)
+H.run(H.now + 50000)
+ANIM.refuse = nil
+check("seats: a refused posture is logged and the flight goes on standing", H.find("player 63 could not sit down in seat %w+ %(permission_denied:players%.animations%.control%): flying standing in the aisle", m0) ~= nil and
+    H.find("shuttle #%d+: player 63 landed at NCX", m0) ~= nil, posOf(63))
+
+-- d. the posture ends mid-flight: not started by the game -> sat down again; stood up by the player -> left standing
+c0, m0 = #ANIM.calls, #H.logs
+at(64, L.points.skyport, cfg.bucket)
+H.command("shuttle", 64)
+H.run(H.now + 4000)
+local first = callsFor(64, c0 + 1)[1]
+TriggerEvent("onPlayerAnimationChanged", "64", ('{"playerId":64,"playbackId":"%s","active":false,"reason":"anchor_unreached"}'):format(first and first.handle or "?"))
+H.run(H.now + 2000)
+local second = callsFor(64, c0 + 1)[2]
+check("seats: a posture the game could not start is tried again", second ~= nil and
+    H.find("player 64 is no longer seated in seat 4B %(anchor_unreached%): sitting them down again", m0) ~= nil)
+TriggerEvent("onPlayerAnimationChanged", "64", ('{"playerId":64,"playbackId":"%s","active":false,"reason":"cancelled"}'):format(second and second.handle or "?"))
+H.run(H.now + 2000)
+check("seats: a player who stands up is left standing", #callsFor(64, c0 + 1) == 2 and
+    H.find("player 64 is no longer seated in seat 4B %(cancelled%)$", m0) ~= nil, #callsFor(64, c0 + 1))
+TriggerEvent("onPlayerAnimationChanged", "64", '{"playerId":64,"playbackId":"pb-other","active":false,"reason":"moved"}')
+H.run(H.now + 40000)
+check("seats: ...and still lands at NCX", H.find("shuttle #%d+: player 64 landed at NCX", m0) ~= nil, posOf(64))
+
+-- e. a server without the posture: flights run standing (said once), boarding into the cabin as before
+m0 = #H.logs
+local savedA = Open77.animations
+Open77.animations = nil
+at(65, L.points.skyport, cfg.bucket)
+H.command("shuttle", 65)
+H.run(H.now + 45000)
+Open77.animations = savedA
+check("seats: no posture on the server -> standing, said once", H.count("shuttle: no Open77%.animations%.playAt on this server: flights run standing") == 1 and
+    H.find("travel: player 65 %-> the shuttle cabin %(shuttle", m0) ~= nil and H.find("shuttle #%d+: player 65 landed at NCX", m0) ~= nil)
+
+-- f. the landing guard: a body that sinks through a floor that is not there yet is put back on the mark
+m0 = #H.logs
+at(66, L.points.skyport, cfg.bucket)
+H.command("cp_back", 66)
+H.run(H.now + 2500)
+check("landing: cp_back lands at NCX", math.abs(P[66].pos.x - A.x) < 0.01 and math.abs(P[66].pos.z - A.z) < 0.01, posOf(66))
+P[66].pos = { x = A.x + 0.4, y = A.y, z = A.z - 6.0 }          -- falling through the plaza
+H.run(H.now + 600)
+check("landing: the sinking body is seen at once", H.find("landing: player 66 sank 6%.0 m below the mark at NCX Spaceport %(.-%) [%d%.]+ s after the move %-%- the floor was not there yet: putting them back on it %(1/3%)", m0) ~= nil)
+H.run(H.now + 2500)
+check("landing: ...and put back on the mark", math.abs(P[66].pos.z - A.z) < 0.01 and H.find("landing: player 66 back on the mark at NCX Spaceport: settled", m0) ~= nil, posOf(66))
+H.run(H.now + 13000)
+check("landing: the watch ends with its count", H.find("landing: player 66 at NCX Spaceport: stood, 1 put%-back, lowest 6%.0 m below the mark; fall damage on again", m0) ~= nil, lastLine("landing: player 66"))
+check("landing: no fall damage meanwhile", fallSeq(66) == "off,on", fallSeq(66))
+
+-- g. a player who walks away from the mark is no longer watched
+m0 = #H.logs
+at(67, L.points.skyport, cfg.bucket)
+H.command("cp_back", 67)
+H.run(H.now + 2500)
+P[67].pos = { x = A.x + 20, y = A.y + 5, z = A.z + 0.5 }
+H.run(H.now + 1000)
+check("landing: walking away ends the watch", H.find("landing: player 67 at NCX Spaceport: walked off", m0) ~= nil, lastLine("landing: player 67"))
+
+-- h. fall damage already off (another resource's choice): left as it is
+m0 = #H.logs
+at(68, L.points.skyport, cfg.bucket)
+FALL[68] = false
+H.command("cp_back", 68)
+H.run(H.now + 16000)
+check("landing: another resource's fall-damage setting is never touched", fallSeq(68) == "" and FALL[68] == false and
+    H.find("landing: player 68 at NCX Spaceport: stood, lowest 0%.0 m below the mark$", m0) ~= nil, fallSeq(68) .. " | " .. tostring(lastLine("landing: player 68")))
+
+-- i. a floor that never comes: three put-backs, then left to the game
+m0 = #H.logs
+at(69, L.points.skyport, cfg.bucket)
+H.command("cp_back", 69)
+H.run(H.now + 2500)
+local sinking = true
+CreateThread(function()
+    while sinking do
+        if P[69] then P[69].pos = { x = A.x, y = A.y, z = A.z - 5.0 } end
+        Wait(200)
+    end
+end)
+H.run(H.now + 20000)
+sinking = false
+H.run(H.now + 300)
+check("landing: gives up after 3 put-backs and says so", H.count("landing: player 69 sank") == 3 and
+    H.find("landing: player 69 is still sinking at NCX Spaceport %(.-, 5%.0 m below the mark%) after 3 put%-backs: left to the game", m0) ~= nil and
+    H.find("landing: player 69 at NCX Spaceport: gave up, 3 put%-backs", m0) ~= nil, H.count("landing: player 69 sank"))
+
+-- j. a hop on the station is not a landing
+m0 = #H.logs
+at(70, { x = -14997.5, y = 10465.0, z = 15416.05 }, cfg.bucket)   -- the gangway, 19 m from the Sky Port
+H.command("cp_go", 70)
+H.run(H.now + 15000)
+check("landing: a hop on the station is not watched and keeps fall damage", H.find("travel: player 70 arrived at the Sky Port", m0) ~= nil and
+    H.find("landing: player 70", m0) == nil and fallSeq(70) == "", fallSeq(70))
+
+-- k. /cp_seat: try the posture in game
+c0, m0 = #ANIM.calls, #H.logs
+at(71, { x = SC.rows[4] - 0.40, y = SC.aisleY, z = 15416.05 }, cfg.bucket)
+H.command("cp_seat", 71, {})
+H.run(H.now + 1000)
+local tc = callsFor(71, c0 + 1)[1]
+check("cp_seat: sits you in the nearest free seat with the config's offsets", tc ~= nil and
+    H.find("cp_seat: player 71 sits in seat 4[BC], the posture's chair at .- %(forward 0%.40 m, up 0%.05 m%) for a minute", m0) ~= nil, tc and fmtP(tc.pos))
+H.command("cp_seat", 71, { "6c", "0.5", "0.1" })
+H.run(H.now + 4000)
+local tc2 = callsFor(71, c0 + 1)[2]
+check("cp_seat: a named seat further away: walked to its aisle first, then seated with the given offsets", tc ~= nil and stopped(tc.handle) and
+    tc2 ~= nil and math.abs(tc2.pos.x - (SC.rows[6] - 0.5)) < 0.001 and math.abs(tc2.pos.y - SC.cols.C) < 0.001 and
+    math.abs(tc2.pos.z - 15416.1) < 0.001 and H.find("cp_seat: player 71 sits in seat 6C", m0) ~= nil, tc2 and fmtP(tc2.pos))
+H.command("cp_seat", 71, { "off" })
+H.run(H.now + 500)
+check("cp_seat off stands you up", tc2 ~= nil and stopped(tc2.handle) and lastNote(71):find("Seat trial over") ~= nil, lastNote(71))
+
+-- l. a disconnect mid-flight frees the seat
+m0 = #H.logs
+at(72, L.points.skyport, cfg.bucket)
+H.command("shuttle", 72)
+H.run(H.now + 4000)
+P[72] = nil
+for _, fn in ipairs(H.handlers["playerDropped"] or {}) do source = 72 fn() end
+H.run(H.now + 40000)
+check("seats: a disconnect mid-flight frees the seat", H.find("player 72 disconnected mid%-flight", m0) ~= nil and (seatsTaken()) == 0)
 check("no task errors", (H.errors or 0) == 0, H.errors)
 
 return results

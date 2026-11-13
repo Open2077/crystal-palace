@@ -1,13 +1,15 @@
 -- Crystal Palace (server): the shuttle between NCX Spaceport and the Sky Port.
 --
 -- /shuttle (everyone; also /cp_shuttle) at the NCX gate or pad: you are taken aboard shuttle CP-7 -- its cabin is
--- docked at the Sky Port, in the station's bucket -- and fly up: countdown, liftoff, orbit, docking, about 33 s of
--- messages and a little shaking. Then you walk out through the airlock and the gangway onto the Sky Deck.
--- /shuttle anywhere on the station (config.shuttle.boardAnywhere; else only at the Sky Port): aboard, undock, re-entry,
--- touchdown at NCX (about 31 s). Walking out of the cabin (further than cabinRadius, cabinMisses looks in a row) or
--- disconnecting during a flight cancels it. A cabin that cannot be reached does not stop a flight: it flies without
--- it and lands (down) or docks at the Sky Port (up). A landing that fails is tried again. Every step of every flight
--- is logged with its id.
+-- docked at the Sky Port, in the station's bucket -- sat down in a seat, and fly up: countdown, liftoff, orbit,
+-- docking, about 33 s of messages and a little shaking. Then you stand up and walk out through the airlock and the
+-- gangway onto the Sky Deck.
+-- /shuttle anywhere on the station (config.shuttle.boardAnywhere; else only at the Sky Port): aboard, seated, undock,
+-- re-entry, touchdown, you stand up and land at NCX (about 31 s). Walking out of the cabin (further than cabinRadius,
+-- cabinMisses looks in a row) or disconnecting during a flight cancels it. A cabin that cannot be reached does not
+-- stop a flight: it flies without it and lands (down) or docks at the Sky Port (up). A seat that cannot be taken
+-- does not stop it either: the player flies standing in the aisle. A landing that fails is tried again. Every step of
+-- every flight is logged with its id.
 local cfg = CrystalPalace.config
 local scfg = cfg.shuttle
 local log, notify, fmtPos = CrystalPalace.log, CrystalPalace.notify, CrystalPalace.fmtPos
@@ -20,7 +22,7 @@ local fxWarned = false
 
 local function record(f, outcome)
     finished[#finished + 1] = { id = f.id, player = f.player, dir = f.dir, outcome = outcome,
-        seconds = (GetGameTimer() - f.started) / 1000 }
+        seconds = (GetGameTimer() - f.started) / 1000, seat = f.seatName }
     if #finished > 20 then table.remove(finished, 1) end
 end
 
@@ -40,6 +42,165 @@ local function screenFx(playerId, fx, flightId)
     end
 end
 
+-- ------------------------------------------------------------------ seats
+-- The cabin's seats (config.shuttle.seats): rows from the nose, A/D at the windows, B/C on the aisle. Each has the
+-- point where the chair posture goes (anchor) and the aisle point beside it where boarding puts the player.
+local seatCfg = type(scfg.seats) == "table" and scfg.seats or { enabled = false }
+local SEATS = {}          -- index -> { name, x, y, anchor = {x,y,z}, aisle = {x,y,z,heading}, yaw, order }
+local seatOf = {}         -- seat index -> flight (or a /cp_seat trial) holding it
+local seatNote = nil      -- why seating is not available (said once per reason)
+
+local function buildSeats()
+    SEATS = {}
+    if seatCfg.enabled == false or type(seatCfg.rows) ~= "table" or type(seatCfg.cols) ~= "table" then return end
+    local yaw = tonumber(seatCfg.yaw) or 90.0
+    local fx, fy = -math.sin(math.rad(yaw)), math.cos(math.rad(yaw))   -- where a seat at this yaw faces
+    local fwd, up = tonumber(seatCfg.forward) or 0.40, tonumber(seatCfg.up) or 0.05
+    local floor = tonumber(seatCfg.floor) or (cfg.station.cabin.z - 0.05)
+    local cabin = cfg.station.cabin
+    for r, x in ipairs(seatCfg.rows) do
+        for _, letter in ipairs({ "A", "B", "C", "D" }) do
+            local y = tonumber(seatCfg.cols[letter])
+            if y then
+                local ax, ay = x + fx * fwd, y + fy * fwd
+                local window = letter == "A" or letter == "D"
+                SEATS[#SEATS + 1] = {
+                    name = r .. letter, x = x, y = y, yaw = yaw,
+                    anchor = { x = ax, y = ay, z = floor + up },
+                    aisle = { x = ax, y = tonumber(seatCfg.aisleY) or cabin.y, z = floor + 0.05, heading = yaw },
+                    -- the seats nearest the cabin door's end of the aisle first, the aisle seats before the windows
+                    order = math.abs(x - cabin.x) + (window and 1.5 or 0) + (letter == "C" and 0.01 or 0),
+                }
+            end
+        end
+    end
+end
+buildSeats()
+
+local function seatsReady()
+    if #SEATS == 0 then return false, "seats switched off (config.shuttle.seats)" end
+    local A = Open77.animations
+    if type(A) ~= "table" or type(A.playAt) ~= "function" or type(A.stopAt) ~= "function" then
+        return false, "no Open77.animations.playAt on this server"
+    end
+    return true
+end
+
+local function takeSeat(holder)
+    local best = nil
+    for i, s in ipairs(SEATS) do
+        if not seatOf[i] and (not best or s.order < SEATS[best].order) then best = i end
+    end
+    if best then seatOf[best] = holder end
+    return best
+end
+
+local function seatByName(name)
+    for i, s in ipairs(SEATS) do if s.name == name then return i end end
+    return nil
+end
+
+-- Sit a player down on a seat. Returns the playback handle, or nil, reason.
+local function sit(playerId, s, durationMs, fwd, up)
+    local anchor = s.anchor
+    if fwd or up then
+        local yaw = math.rad(s.yaw)
+        local floor = tonumber(seatCfg.floor) or 15416.0
+        fwd, up = fwd or tonumber(seatCfg.forward) or 0.40, up or tonumber(seatCfg.up) or 0.05
+        anchor = { x = s.x - math.sin(yaw) * fwd, y = s.y + math.cos(yaw) * fwd, z = floor + up }
+    end
+    local okCall, state, err = pcall(Open77.animations.playAt, playerId, seatCfg.profile or "chair",
+        { x = anchor.x, y = anchor.y, z = anchor.z }, s.yaw,
+        { loop = true, durationMs = math.max(1000, math.min(600000, math.floor(durationMs))) })
+    if not okCall then return nil, "error: " .. tostring(state) end
+    if type(state) ~= "table" or state.playbackId == nil then return nil, tostring(err or state) end
+    if seatCfg.thirdPerson ~= false then TriggerClientEvent("crystal_palace:seat", playerId, { seated = true, seat = s.name }) end
+    return tostring(state.playbackId), anchor
+end
+
+local function unsit(playerId, handle, why)
+    if handle then
+        local okCall, ok, err = pcall(Open77.animations.stopAt, handle)
+        if not okCall or not ok then
+            log("shuttle: player %d: the seat posture %s did not stop (%s): %s", playerId, handle, tostring(why),
+                tostring(okCall and err or ok))
+        end
+    end
+    if seatCfg.thirdPerson ~= false then TriggerClientEvent("crystal_palace:seat", playerId, { seated = false, why = why }) end
+end
+
+local function flightSeconds(dir)
+    local steps = scfg[dir] or {}
+    return steps[#steps] and steps[#steps].at or 40
+end
+
+-- Refusals that pass: right after a move across the map (a new routing bucket) the platform answers
+-- player_unavailable for a moment, and the server may still hold the old position (anchor_too_far).
+local SIT_AGAIN = { player_unavailable = true, player_not_ready = true, position_unavailable = true,
+    transition_in_progress = true, anchor_move_refused = true, anchor_too_far = true, actor_busy = true }
+
+local function sitDown(f)
+    if not f.seat or flights[f.player] ~= f then return end
+    local ok, why = seatsReady()
+    if not ok then
+        if seatNote ~= why then seatNote = why; log("shuttle: %s: flights run standing", why) end
+        return
+    end
+    f.sitTries = (f.sitTries or 0) + 1
+    local tries = tonumber(seatCfg.sitTries) or 4
+    local s = SEATS[f.seat]
+    local handle, anchorOrErr = sit(f.player, s, (flightSeconds(f.dir) + 60) * 1000)
+    if not handle then
+        local reason = tostring(anchorOrErr)
+        if SIT_AGAIN[reason:match("^[%w_]+") or ""] and f.sitTries < tries then
+            log("shuttle #%d: player %d cannot sit down in seat %s yet (%s): trying again in 1.5 s (%d/%d)", f.id,
+                f.player, s.name, reason, f.sitTries, tries)
+            SetTimeout(1500, function() sitDown(f) end)
+            return
+        end
+        log("shuttle #%d: player %d could not sit down in seat %s (%s): flying standing in the aisle", f.id, f.player,
+            s.name, reason)
+        return
+    end
+    f.playback = handle
+    log("shuttle #%d: player %d sits down in seat %s (chair posture at %s, facing %.0f; playback %s)", f.id, f.player,
+        s.name, fmtPos(anchorOrErr), s.yaw, handle)
+end
+
+local function standUp(f, why)
+    local handle = f.playback
+    f.playback = nil
+    if handle then
+        unsit(f.player, handle, why)
+        log("shuttle #%d: player %d stands up from seat %s (%s)", f.id, f.player, f.seatName or "?", why)
+    end
+    if f.seat and seatOf[f.seat] == f then seatOf[f.seat] = nil end
+    f.seat = nil
+end
+
+-- The platform reports every end of a posture. One that ends mid-flight: the player stood up (left alone), or the
+-- game could not start it (tried once more).
+AddEventHandler("onPlayerAnimationChanged", function(playerId, state)
+    local id = tonumber(playerId)
+    local f = id and flights[id]
+    if not f or not f.playback then return end
+    if type(state) == "string" and type(json) == "table" and type(json.decode) == "function" then
+        local okD, decoded = pcall(json.decode, state)
+        state = okD and decoded or nil
+    end
+    if type(state) ~= "table" or state.active ~= false then return end
+    if state.playbackId ~= nil and tostring(state.playbackId) ~= f.playback then return end
+    local reason = tostring(state.reason or "?")
+    f.playback = nil
+    if seatCfg.thirdPerson ~= false then TriggerClientEvent("crystal_palace:seat", id, { seated = false, why = reason }) end
+    local retry = (reason == "anchor_unreached" or reason == "animation_interrupted" or reason == "animation_refused")
+        and (f.sitTries or 0) < (tonumber(seatCfg.sitTries) or 4)
+    log("shuttle #%d: player %d is no longer seated in seat %s (%s)%s", f.id, id, f.seatName or "?", reason,
+        retry and ": sitting them down again" or "")
+    if retry then SetTimeout(1000, function() sitDown(f) end) end
+end)
+
+-- ------------------------------------------------------------------ boarding and flight
 -- Where a player may board, and in which direction.
 local function boardingDirection(playerId)
     local pos = Open77.players.position(playerId)
@@ -65,6 +226,13 @@ local function inCabin(playerId)
     return (sector ~= nil and sector.id == "SH") or d <= (tonumber(scfg.cabinRadius) or 0), pos, d
 end
 
+-- A flight is over: the seat is free again.
+local function over(f, outcome)
+    if flights[f.player] == f then flights[f.player] = nil end
+    standUp(f, outcome)
+    record(f, outcome)
+end
+
 local function fly(f)
     local steps = scfg[f.dir]
     local t0 = GetGameTimer()
@@ -74,8 +242,7 @@ local function fly(f)
         if flights[f.player] ~= f then return end                       -- cancelled meanwhile
         if not Open77.players.get(f.player) then
             log("shuttle #%d: player %d is gone (step %d): flight over", f.id, f.player, i)
-            flights[f.player] = nil
-            record(f, "player left the server")
+            over(f, "player left the server")
             return
         end
         if f.dir == "down" and i > 1 and not step.done and not f.noCabin then
@@ -89,8 +256,7 @@ local function fly(f)
                     log("shuttle #%d: player %d left the cabin at step %d (now at %s, %s, %.0f m from it): flight cancelled",
                         f.id, f.player, i, fmtPos(pos), tostring((CrystalPalace.describe(pos))), d or -1)
                     notify(f.player, "warning", "You left the shuttle. Flight cancelled.")
-                    flights[f.player] = nil
-                    record(f, "left the cabin")
+                    over(f, "left the cabin")
                     return
                 end
                 log("shuttle #%d: player %d is outside the cabin at step %d (%s, %.0f m from it): %d more look%s before "
@@ -107,14 +273,19 @@ local function fly(f)
     local elapsed = function() return (GetGameTimer() - f.started) / 1000 end
     if f.dir == "up" and not f.noCabin then
         local aboard, pos = inCabin(f.player)
+        standUp(f, "docked")
         log("shuttle #%d: player %d docked at the Sky Port after %.1f s, %s (%s)", f.id, f.player, elapsed(),
             aboard and "still in the cabin" or "already out of the cabin", tostring((CrystalPalace.describe(pos))))
-        flights[f.player] = nil
         lastFlight[f.player] = GetGameTimer()
-        record(f, "docked")
+        over(f, "docked")
         return
     end
-    -- down: land at NCX; up without a cabin: straight onto the Sky Deck. A failed move is tried again.
+    -- down: stand up, then land at NCX; up without a cabin: straight onto the Sky Deck. A failed move is tried again.
+    if f.playback then
+        standUp(f, "touchdown")
+        Wait(math.max(0, tonumber(seatCfg.standMs) or 1200))
+        if flights[f.player] ~= f then return end
+    end
     local where = f.dir == "up" and "station" or "ncx"
     local name = f.dir == "up" and "the Sky Port" or "NCX"
     local retries = tonumber(scfg.landRetries) or 0
@@ -123,8 +294,7 @@ local function fly(f)
         if flights[f.player] ~= f then return end
         if not Open77.players.get(f.player) then
             log("shuttle #%d: player %d is gone before the landing: flight over", f.id, f.player)
-            flights[f.player] = nil
-            record(f, "player left the server")
+            over(f, "player left the server")
             return
         end
         tries = tries + 1
@@ -137,23 +307,21 @@ local function fly(f)
                 SetTimeout(3000, land)
                 return
             end
-            flights[f.player] = nil
             lastFlight[f.player] = GetGameTimer()
             log("shuttle #%d: player %d could not be %s %s after %d tries: %s", f.id, f.player,
                 f.dir == "up" and "brought to" or "landed at", name, tries, tostring(why))
             notify(f.player, "error", (f.dir == "up" and "Docking" or "Landing") .. " failed: " .. tostring(why) ..
                 ". Try /" .. scfg.command .. " again.")
-            record(f, (f.dir == "up" and "arrival" or "landing") .. " failed: " .. tostring(why))
+            over(f, (f.dir == "up" and "arrival" or "landing") .. " failed: " .. tostring(why))
         end
         local ok, reason = CrystalPalace.travel(f.player, where, "shuttle #" .. f.id .. (f.dir == "up" and " arrival" or " landing"),
             function(placed, why)
                 if not started or flights[f.player] ~= f then return end
                 if not placed then failed(why, false) return end
-                flights[f.player] = nil
                 lastFlight[f.player] = GetGameTimer()
                 log("shuttle #%d: player %d %s %s after %.1f s%s", f.id, f.player, f.dir == "up" and "arrived at" or "landed at",
                     name, elapsed(), tries > 1 and (" (try " .. tries .. ")") or "")
-                record(f, f.dir == "up" and "arrived without the cabin" or "landed")
+                over(f, f.dir == "up" and "arrived without the cabin" or "landed")
             end)
         started = ok == true
         if not ok then failed(reason, true) end
@@ -174,35 +342,53 @@ local function board(playerId)
     local f = { id = nextId, player = playerId, dir = dir, started = GetGameTimer(), from = where }
     nextId = nextId + 1
     flights[playerId] = f
-    log("shuttle #%d: player %d boards at %s (%s), flight %s", f.id, playerId, where, fmtPos(pos),
-        dir == "up" and "NCX -> Crystal Palace" or "Crystal Palace -> NCX")
+    -- a seat, when seating works on this server
+    local seatsOk, seatsWhy = seatsReady()
+    if seatsOk then
+        f.seat = takeSeat(f)
+        f.seatName = f.seat and SEATS[f.seat].name or nil
+    elseif seatNote ~= seatsWhy then
+        seatNote = seatsWhy
+        log("shuttle: %s: flights run standing", seatsWhy)
+    end
+    log("shuttle #%d: player %d boards at %s (%s), flight %s, %s", f.id, playerId, where, fmtPos(pos),
+        dir == "up" and "NCX -> Crystal Palace" or "Crystal Palace -> NCX",
+        f.seat and ("seat " .. f.seatName) or (seatsOk and "no free seat: standing" or "standing"))
     local function start()
         CreateThread(function() fly(f) end)
     end
-    local aboard = inCabin(playerId)
-    if aboard and dir == "down" then
+    -- already in the cabin, close enough to the seat to sit down where they stand
+    local aboard, here = inCabin(playerId)
+    if aboard and dir == "down" and (not f.seat or (here and CrystalPalace.distance(here, SEATS[f.seat].anchor) <= 4.5)) then
         log("shuttle #%d: player %d is already in the cabin", f.id, playerId)
+        sitDown(f)
         start()
         return true
     end
-    -- the cabin: a flight that cannot reach it still flies (and lands at NCX, or arrives on the Sky Deck)
+    -- the cabin (the aisle beside the seat): a flight that cannot reach it still flies (and lands at NCX, or arrives
+    -- on the Sky Deck)
     local started = false
     local function withoutCabin(why)
         f.noCabin = true
         log("shuttle #%d: player %d could not be taken into the cabin (%s): flying without it", f.id, playerId, tostring(why))
+        standUp(f, "no cabin")
         start()
     end
-    local ok, reason = CrystalPalace.travel(playerId, "cabin", "shuttle #" .. f.id .. " boarding", function(placed, why)
+    local dest = "cabin"
+    if f.seat then
+        dest = { pos = SEATS[f.seat].aisle, bucket = cfg.bucket, label = "the shuttle cabin (seat " .. f.seatName .. ")" }
+    end
+    local ok, reason = CrystalPalace.travel(playerId, dest, "shuttle #" .. f.id .. " boarding", function(placed, why)
         if not started or flights[playerId] ~= f then return end
         if not placed then withoutCabin(why) return end
+        sitDown(f)
         start()
     end)
     started = ok == true
     if not ok then
         if reason == "player_not_ready" or reason == "already_travelling" or reason == "invalid_player" then
-            flights[playerId] = nil
             log("shuttle #%d: boarding refused for player %d: %s", f.id, playerId, tostring(reason))
-            record(f, "boarding refused: " .. tostring(reason))
+            over(f, "boarding refused: " .. tostring(reason))
             return false, reason
         end
         withoutCabin(reason)
@@ -227,33 +413,120 @@ for _, alias in ipairs(scfg.aliases or {}) do
     end
 end
 
+-- ------------------------------------------------------------------ /cp_seat: try the seat posture in game
+-- /cp_seat [seat] [forward] [up]: sits you down in a seat of the cabin (the nearest free one, or e.g. 4B) for a
+-- minute, with the posture's chair forward/up metres from the seat's pivot (default: the config's) -- to see how the
+-- posture fits the seat and tune config.shuttle.seats.forward/up. /cp_seat off stands you up.
+local trials = {}   -- playerId -> { handle, seat }
+local function endTrial(id, why)
+    local t = trials[id]
+    if not t then return false end
+    trials[id] = nil
+    unsit(id, t.handle, why)
+    if seatOf[t.seat] == t then seatOf[t.seat] = nil end
+    return true
+end
+
+RegisterCommand("cp_seat", function(source, args)
+    local id = tonumber(source)
+    if not id or id == 0 then log("cp_seat: run it in game") return end
+    args = args or {}
+    if args[1] == "off" then
+        local was = endTrial(id, "cp_seat off")
+        notify(id, "info", was and "Seat trial over." or "You are not in a seat trial.")
+        return
+    end
+    local ok, why = seatsReady()
+    if not ok then notify(id, "error", "Seats: " .. why) return end
+    if flights[id] then notify(id, "warning", "Not during a flight.") return end
+    endTrial(id, "next trial")
+    local idx = args[1] and seatByName(tostring(args[1]):upper()) or nil
+    local fwd, up = tonumber(args[idx and 2 or 1]), tonumber(args[idx and 3 or 2])
+    local pos = Open77.players.position(id)
+    if not idx then   -- the nearest free seat
+        local best, bestD = nil, math.huge
+        for i, s in ipairs(SEATS) do
+            local d = pos and CrystalPalace.distance(pos, s.anchor) or math.huge
+            if not seatOf[i] and d < bestD then best, bestD = i, d end
+        end
+        idx = best
+    end
+    if not idx then notify(id, "error", "No free seat.") return end
+    if seatOf[idx] then notify(id, "warning", "Seat " .. SEATS[idx].name .. " is taken.") return end
+    local s = SEATS[idx]
+    local function go()
+        local t = { seat = idx }
+        seatOf[idx] = t
+        local handle, anchorOrErr = sit(id, s, 60000, fwd, up)
+        if not handle then
+            seatOf[idx] = nil
+            log("cp_seat: player %d could not sit in seat %s: %s", id, s.name, tostring(anchorOrErr))
+            notify(id, "error", "Could not sit down: " .. tostring(anchorOrErr))
+            return
+        end
+        t.handle = handle
+        trials[id] = t
+        log("cp_seat: player %d sits in seat %s, the posture's chair at %s (forward %.2f m, up %.2f m) for a minute",
+            id, s.name, fmtPos(anchorOrErr), fwd or tonumber(seatCfg.forward) or 0.40, up or tonumber(seatCfg.up) or 0.05)
+        notify(id, "info", ("Seat %s: forward %.2f m, up %.2f m. /cp_seat off to stand up."):format(s.name,
+            fwd or tonumber(seatCfg.forward) or 0.40, up or tonumber(seatCfg.up) or 0.05), 8000)
+        SetTimeout(61000, function() if trials[id] == t then endTrial(id, "trial over") end end)
+    end
+    if pos and CrystalPalace.distance(pos, s.anchor) <= 4.5 then go() return end
+    local okT, reason = CrystalPalace.travel(id, { pos = s.aisle, bucket = cfg.bucket, label = "seat " .. s.name },
+        "cp_seat", function(placed, why)
+            if placed then go() else notify(id, "error", "Could not reach seat " .. s.name .. ": " .. tostring(why)) end
+        end)
+    if not okT then notify(id, "error", "Not now: " .. tostring(reason)) end
+end, true)
+
 AddEventHandler("onResourceStart", function(name)
     if name ~= GetCurrentResourceName() then return end
     log("shuttle: %s open to everyone; down from %s; cabin radius %.0f m, cancelled after %d looks outside; a failed "
         .. "landing is tried %d more time%s", table.concat(names, " and "),
         scfg.boardAnywhere and "anywhere on the station" or "the Sky Port only", tonumber(scfg.cabinRadius) or 0,
         tonumber(scfg.cabinMisses) or 1, tonumber(scfg.landRetries) or 0, (tonumber(scfg.landRetries) or 0) == 1 and "" or "s")
+    local ok, why = seatsReady()
+    log("shuttle: seats %s -- %d seats, the %s posture %.2f m in front of each seat's pivot and %.2f m above the floor%s",
+        ok and "on" or ("OFF (" .. tostring(why) .. ")"), #SEATS, tostring(seatCfg.profile or "chair"),
+        tonumber(seatCfg.forward) or 0.40, tonumber(seatCfg.up) or 0.05,
+        seatCfg.thirdPerson ~= false and ", third person while seated" or "")
 end)
 
 AddEventHandler("playerDropped", function()
     local id = tonumber(source)
     if id and flights[id] then
         log("shuttle #%d: player %d disconnected mid-flight", flights[id].id, id)
-        record(flights[id], "disconnected")
+        local f = flights[id]
         flights[id] = nil
+        f.playback = nil    -- the platform ends a disconnected player's posture itself
+        standUp(f, "disconnected")
+        record(f, "disconnected")
     end
-    if id then lastFlight[id] = nil end
+    if id then
+        lastFlight[id] = nil
+        if trials[id] then
+            local t = trials[id]
+            trials[id] = nil
+            if seatOf[t.seat] == t then seatOf[t.seat] = nil end
+        end
+    end
 end)
 
 function CrystalPalace.shuttleStatus()
     local n = 0
     for id, f in pairs(flights) do
         n = n + 1
-        log("status: shuttle #%d player %d %s, %.1f s in", f.id, id, f.dir, (GetGameTimer() - f.started) / 1000)
+        log("status: shuttle #%d player %d %s, %.1f s in, %s", f.id, id, f.dir, (GetGameTimer() - f.started) / 1000,
+            f.seatName and ("seat " .. f.seatName .. (f.playback and " (seated)" or " (standing)")) or "standing")
     end
     for _, r in ipairs(finished) do
-        log("status: shuttle #%d player %d %s: %s after %.1f s", r.id, r.player, r.dir, r.outcome, r.seconds)
+        log("status: shuttle #%d player %d %s: %s after %.1f s%s", r.id, r.player, r.dir, r.outcome, r.seconds,
+            r.seat and (", seat " .. r.seat) or "")
     end
+    local taken = 0
+    for _ in pairs(seatOf) do taken = taken + 1 end
+    log("status: shuttle seats %d of %d taken", taken, #SEATS)
     if n == 0 and #finished == 0 then log("status: no shuttle flights yet") end
 end
 

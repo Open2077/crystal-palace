@@ -11,8 +11,11 @@
 --
 -- Sectors: on the station this game reports each new sector (in the hotel: each room) to the server (the server logs
 -- it, checks the staff guards and puts the player into the right hotel copy) and logs it here too. Every step is logged as [crystal_palace] in the game's Open77 log.
+--
+-- Seated in the shuttle this game holds third person until the player stands up, and after every move across the map
+-- it logs where it stands for a few seconds (the server watches the landing and puts a body back that sank).
 local RESOURCE = GetCurrentResourceName()
-local VERSION = "0.5.1"
+local VERSION = "0.5.2"
 local layout = CrystalPalace.layout
 
 local SKY = { hour = 1, minute = 0, second = 0, preset = "24h_weather_sunny", priority = 5 }
@@ -183,6 +186,51 @@ end)
 RegisterNetEvent("crystal_palace:joinlog", function(line)
     if type(line) ~= "string" then return end
     log("server: %s", line)
+end)
+
+-- Seated in the shuttle: third person while the chair posture plays (the player's own view comes back after).
+local seatedView = false
+RegisterNetEvent("crystal_palace:seat", function(msg)
+    if type(msg) ~= "table" then return end
+    local P = Open77.perspective
+    local can = type(P) == "table" and type(P.setThirdPerson) == "function"
+    if msg.seated then
+        if not can then log("seat: seated in %s (no third-person control in this game)", tostring(msg.seat)) return end
+        local okC, ok, reason = pcall(P.setThirdPerson, true, true)
+        seatedView = okC and ok == true
+        log("seat: seated in %s -- third person %s", tostring(msg.seat),
+            seatedView and "while seated" or ("refused: " .. tostring(okC and reason or ok)))
+    elseif seatedView then
+        seatedView = false
+        local okC, ok, reason = false, nil, nil
+        if can and type(P.clearThirdPersonOverride) == "function" then okC, ok, reason = pcall(P.clearThirdPersonOverride) end
+        log("seat: stood up (%s) -- your own view again%s", tostring(msg.why),
+            (okC and ok ~= false) and "" or (" (not restored: " .. tostring(reason or ok) .. ")"))
+    else
+        log("seat: stood up (%s)", tostring(msg.why))
+    end
+end)
+
+-- After a move across the map the server watches the landing; this game logs where it stands meanwhile, so a landing
+-- can be read from the game's own log (how high above or below the mark, when).
+RegisterNetEvent("crystal_palace:landing", function(msg)
+    if type(msg) ~= "table" or type(msg.z) ~= "number" then return end
+    local mark = { x = msg.x, y = msg.y, z = msg.z }
+    log("landing: at %s (%.1f %.1f %.1f) -- watching %.0f s", tostring(msg.label), mark.x, mark.y, mark.z,
+        (tonumber(msg.guardMs) or 0) / 1000)
+    CreateThread(function()
+        local t0 = nowMs()
+        for _, at in ipairs({ 250, 1000, 2000, 4000, 8000 }) do
+            local waitMs = at - (nowMs() - t0)
+            if waitMs > 0 then Wait(waitMs) end
+            local x, y, z = Open77.character.position()
+            if type(x) == "number" then
+                local dx, dy = x - mark.x, y - mark.y
+                log("landing: +%.2f s at %.1f %.1f %.1f -- %.1f m %s the mark, %.1f m beside it", (nowMs() - t0) / 1000, x, y,
+                    z, math.abs(z - mark.z), z >= mark.z and "above" or "BELOW", math.sqrt(dx * dx + dy * dy))
+            end
+        end
+    end)
 end)
 
 -- ------------------------------------------------------------------ position, station, sector

@@ -8,7 +8,7 @@
 local cfg = CrystalPalace.config
 local layout = CrystalPalace.layout
 local RESOURCE = GetCurrentResourceName()
-local VERSION = "0.5.1"
+local VERSION = "0.5.2"
 
 local function log(fmt, ...)
     print(("[crystal_palace] " .. fmt):format(...))
@@ -154,6 +154,121 @@ local function lateArrival(playerId, dest, bucket)
     return nil
 end
 
+-- ------------------------------------------------------------------ landing guard
+-- A move across the map lands where the game may still be streaming the floor in. The platform holds the body on the
+-- mark until its settle reports it standing (or gives up with "near"), but a floor that arrives after that, or a mark
+-- the body cannot stand on, drops the player through the world. For config.landing.guardMs after such a move the
+-- player's height is watched: one who sinks more than dropM below the mark, within nearM of it, is put back on it
+-- (maxPins times). While the watch runs, landings do not hurt (fall damage off when it was on, given back after).
+local lcfg = cfg.landing or {}
+local landing = {}        -- playerId -> the running watch
+local shieldNote = nil    -- why the fall shield is not available (said once per reason)
+
+local function shieldOn(playerId)
+    if lcfg.fallShield == false then return false end
+    local P = Open77.players
+    if type(P.setFallDamage) ~= "function" then
+        if shieldNote ~= "no_api" then
+            shieldNote = "no_api"
+            log("landing: no Open77.players.setFallDamage on this server: landings keep their fall damage")
+        end
+        return false
+    end
+    if type(P.isFallDamageEnabled) == "function" then
+        local okR, enabled = pcall(P.isFallDamageEnabled, playerId)
+        if okR and enabled == false then return false end   -- already off (another resource's choice): not ours to give back
+    end
+    local okC, ok, reason = pcall(P.setFallDamage, playerId, false)
+    if not okC or not ok then
+        local note = tostring(okC and reason or ok)
+        if note ~= shieldNote then
+            shieldNote = note
+            log("landing: fall damage not switched off for player %d during the landing: %s", playerId, note)
+        end
+        return false
+    end
+    return true
+end
+
+local function shieldOff(playerId)
+    local okC, ok, reason = pcall(Open77.players.setFallDamage, playerId, true)
+    if not okC or not ok then
+        log("landing: player %d: fall damage NOT given back: %s", playerId, tostring(okC and reason or ok))
+        return false
+    end
+    return true
+end
+
+local function flat(a, b)
+    local dx, dy = a.x - b.x, a.y - b.y
+    return math.sqrt(dx * dx + dy * dy)
+end
+
+local function watchLanding(playerId, dest, bucket, label, shield)
+    local w = { dest = dest, bucket = bucket, label = label, shield = shield, started = GetGameTimer(), pins = 0 }
+    landing[playerId] = w
+    local guardMs = tonumber(lcfg.guardMs) or 12000
+    local every = math.max(100, tonumber(lcfg.everyMs) or 250)
+    local dropM, nearM = tonumber(lcfg.dropM) or 3.0, tonumber(lcfg.nearM) or 8.0
+    local maxPins = tonumber(lcfg.maxPins) or 3
+    TriggerClientEvent("crystal_palace:landing", playerId, { x = dest.x, y = dest.y, z = dest.z, label = label,
+        guardMs = guardMs })
+    CreateThread(function()
+        local lowest, outcome = 0.0, "replaced by the next move"
+        while landing[playerId] == w do
+            if GetGameTimer() - w.started >= guardMs then outcome = "stood" break end
+            Wait(every)
+            if not Open77.players.get(playerId) then outcome = "left" break end
+            if landing[playerId] ~= w then outcome = "replaced by the next move" break end
+            local life = type(Open77.players.getLifeState) == "function" and Open77.players.getLifeState(playerId) or nil
+            if type(life) == "table" and life.phase ~= nil and life.phase ~= "alive" then outcome = "life " .. tostring(life.phase) break end
+            local pos = Open77.players.position(playerId)
+            if pos then
+                local below = dest.z - pos.z
+                local away = flat(pos, dest)
+                if away > nearM then   -- walked away from the mark, or moved away by something else: no longer a landing
+                    outcome = math.abs(below) <= dropM and "walked off" or ("moved away to " .. fmtPos(pos))
+                    break
+                end
+                if below > lowest then lowest = below end
+                if below > dropM then
+                    if w.pins >= maxPins then
+                        log("landing: player %d is still sinking at %s (%s, %.1f m below the mark) after %d put-backs: left to the game",
+                            playerId, label, fmtPos(pos), below, w.pins)
+                        outcome = "gave up"
+                        break
+                    end
+                    w.pins = w.pins + 1
+                    log("landing: player %d sank %.1f m below the mark at %s (%s) %.1f s after the move -- the floor was not "
+                        .. "there yet: putting them back on it (%d/%d)", playerId, below, label, fmtPos(pos),
+                        (GetGameTimer() - w.started) / 1000, w.pins, maxPins)
+                    local okC, promise, refused = pcall(Open77.players.teleport, playerId, dest, {
+                        heading = dest.heading, bucket = bucket, fade = false, timeoutMs = 12000 })
+                    if okC and promise then
+                        local placed, why = awaitTravel(promise, playerId, dest, 18000)
+                        log("landing: player %d back on the mark at %s: %s", playerId, label,
+                            type(placed) == "table" and tostring(placed.state) or ("FAILED: " .. tostring(why)))
+                    else
+                        log("landing: player %d could not be put back at %s: %s", playerId, label,
+                            tostring(okC and refused or promise))
+                    end
+                    w.started = GetGameTimer()   -- a fresh watch after a put-back
+                end
+            end
+        end
+        if landing[playerId] == w then landing[playerId] = nil end
+        local shieldNoteText = ""
+        if w.shield and Open77.players.get(playerId) ~= nil then   -- (a player who left starts vanilla when they come back)
+            shieldNoteText = shieldOff(playerId) and "; fall damage on again" or "; fall damage NOT given back"
+        end
+        log("landing: player %d at %s: %s%s, lowest %.1f m below the mark%s", playerId, label, outcome,
+            w.pins > 0 and (", " .. w.pins .. " put-back" .. (w.pins == 1 and "" or "s")) or "", lowest, shieldNoteText)
+    end)
+end
+
+--- Is a landing being watched for this player (the shuttle, the join spawn and the tests read it).
+function CrystalPalace.landingOf(playerId) return landing[tonumber(playerId) or -1] end
+
 --- Move a player to "station" | "cabin" | "lobby" | "ncx" | { pos, bucket, label }. Returns true when the move
 --- started, or false, reason.
 --- onDone(placed|nil, reason) runs when it is over. opts.fade (default true), opts.settleMs: the player's game's own
@@ -170,8 +285,19 @@ local function travel(playerId, where, why, onDone, opts)
     if bucket == cfg.bucket then ensureSky(true) end
     local from = Open77.players.position(playerId)
     local dist = from and CrystalPalace.distance(from, dest) or nil
-    local settleMs = math.floor(tonumber(opts and opts.settleMs) or ((dist == nil or dist > FAR_M) and 30000 or 12000))
+    local far = dist == nil or dist > FAR_M
+    local settleMs = math.floor(tonumber(opts and opts.settleMs) or (far and 30000 or 12000))
     settleMs = math.max(1000, math.min(30000, settleMs))
+    -- a landing still being watched ends here; its fall shield carries over to a new move across the map
+    local prev = landing[playerId]
+    landing[playerId] = nil
+    local shield = false
+    if prev and prev.shield then
+        prev.shield = false
+        if far then shield = true else shieldOff(playerId) end
+    elseif far then
+        shield = shieldOn(playerId)
+    end
     local started = GetGameTimer()
     local okCall, promise, refused = pcall(Open77.players.teleport, playerId, dest, {
         heading = dest.heading, bucket = bucket, fade = not (opts and opts.fade == false), dismount = true,
@@ -179,6 +305,7 @@ local function travel(playerId, where, why, onDone, opts)
     })
     if not okCall then promise, refused = nil, "teleport error: " .. tostring(promise) end
     if not promise then
+        if shield then shieldOff(playerId) end
         log("travel: player %d -> %s refused at once: %s (%s)", playerId, label, tostring(refused), tostring(why))
         remember({ player = playerId, to = label, ok = false, reason = tostring(refused), why = why })
         if onDone then onDone(nil, refused) end
@@ -204,6 +331,7 @@ local function travel(playerId, where, why, onDone, opts)
         -- error that ends this thread before onDone -- r10's shuttle never took off because of it)
         local ms = math.floor(GetGameTimer() - started + 0.5)
         if type(placed) ~= "table" then
+            if shield and Open77.players.get(playerId) ~= nil then shieldOff(playerId) end
             log("travel: player %d -> %s FAILED after %d ms: %s", playerId, label, ms, tostring(reason or placed))
             remember({ player = playerId, to = label, ok = false, reason = tostring(reason or placed), ms = ms, why = why })
             if onDone then onDone(nil, reason or "settle_failed") end
@@ -214,6 +342,11 @@ local function travel(playerId, where, why, onDone, opts)
             tostring(placed.state), fmtPos(placed), okB and tostring(nowBucket) or "?", (CrystalPalace.describe(placed)))
         skyFor(playerId, bucket == cfg.bucket, "arrived at " .. label)
         remember({ player = playerId, to = label, ok = true, state = placed.state, ms = ms, why = why })
+        if far and (tonumber(lcfg.guardMs) or 12000) > 0 then
+            watchLanding(playerId, dest, bucket, label, shield)
+        elseif shield then
+            shieldOff(playerId)
+        end
         if onDone then onDone(placed) end
     end)
     return true
@@ -335,6 +468,10 @@ RegisterCommand("cp_status", function(source)
         log("status: travel player %s -> %s %s %s %s (%s)", tostring(h.player), h.to, h.ok and "ok" or "FAILED",
             h.ok and tostring(h.state) or tostring(h.reason), h.ms and (tostring(h.ms) .. " ms") or "", tostring(h.why))
     end
+    for id, w in pairs(landing) do
+        log("status: landing player %s at %s watched for %.1f s, %d put-back%s, fall shield %s", tostring(id), w.label,
+            (GetGameTimer() - w.started) / 1000, w.pins, w.pins == 1 and "" or "s", w.shield and "on" or "off")
+    end
     if CrystalPalace.spawnStatus then CrystalPalace.spawnStatus() end
     if CrystalPalace.shuttleStatus then CrystalPalace.shuttleStatus() end
     if CrystalPalace.hotelStatus then CrystalPalace.hotelStatus() end
@@ -375,6 +512,7 @@ AddEventHandler("playerDropped", function()
     if not id then return end
     if sectorOf[id] then log("left: player %d disconnected in sector %s", id, tostring(sectorOf[id])) end
     sectorOf[id], debugOn[id], lastReport[id], guardState[id], travelling[id], hinted[id] = nil, nil, nil, nil, nil, nil
+    landing[id] = nil
 end)
 
 -- A game that (re)starts this resource says hello: answer with the sky and the debug state.
@@ -444,6 +582,11 @@ AddEventHandler("onResourceStart", function(name)
     log("started %s: build %s, station centre %s (radius %.0f), %d sectors, bucket %d, Sky Port %s, NCX %s", VERSION,
         layout.build, fmtPos(layout.center), layout.radius, #layout.sectors, cfg.bucket, fmtPos(cfg.station.arrival),
         fmtPos(cfg.ncx.arrival))
+    log("landing guard: %s -- after a move across the map a player who sinks more than %.0f m below the mark is put "
+        .. "back on it for %.0f s (up to %d times), fall damage off meanwhile: %s", (tonumber(lcfg.guardMs) or 12000) > 0
+        and "on" or "off", tonumber(lcfg.dropM) or 3.0, (tonumber(lcfg.guardMs) or 12000) / 1000, tonumber(lcfg.maxPins) or 3,
+        lcfg.fallShield == false and "no" or (type(Open77.players.setFallDamage) == "function" and "yes" or
+        "no (no Open77.players.setFallDamage here)"))
     if ensureSky() then return end
     CreateThread(function()
         for _ = 1, 10 do
