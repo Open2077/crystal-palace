@@ -10,12 +10,13 @@
 -- standing back, re-applies the clear sky right after each of its weather updates, and checks once a second.
 --
 -- Sectors: on the station this game reports each new sector (in the hotel: each room) to the server (the server logs
--- it, checks the staff guards and puts the player into the right hotel copy) and logs it here too. Every step is logged as [crystal_palace] in the game's Open77 log.
+-- it, checks the staff guards and puts the player into the right hotel copy), logs it here too and puts the area's
+-- name on screen (client/zones.lua). Every step is logged as [crystal_palace] in the game's Open77 log.
 --
 -- Seated in the shuttle this game holds third person until the player stands up, and after every move across the map
 -- it logs where it stands for a few seconds (the server watches the landing and puts a body back that sank).
 local RESOURCE = GetCurrentResourceName()
-local VERSION = "0.8.0"
+local VERSION = "0.9.0"
 local layout = CrystalPalace.layout
 
 local SKY = { hour = 1, minute = 0, second = 0, preset = "24h_weather_sunny", priority = 5 }
@@ -279,6 +280,9 @@ local function tick()
         log("sector: %s -> %s at %.1f %.1f %.1f", tostring(current or "arrival"), text, pos.x, pos.y, pos.z)
         current = id
         TriggerServerEvent("crystal_palace:sector", { id = id, x = pos.x, y = pos.y, z = pos.z })
+        -- the area's name on screen (client/zones.lua)
+        TriggerEvent("crystal_palace:zone", { id = id, sector = sector and sector.id or nil, name = sector and sector.name or nil,
+                                              guard = sector and sector.guard or nil })
     end
     local now = nowMs()
     if now - lastStatus >= STATUS_MS then

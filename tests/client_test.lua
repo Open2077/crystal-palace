@@ -108,11 +108,44 @@ end
 
 -- the resource starts with the player at NCX
 H.run(H.now + 2000)
-check("client logs ready with the build", H.find("client 0%.8%.0 ready: build") ~= nil)
+check("client logs ready with the build", H.find("client 0%.9%.0 ready: build") ~= nil)
 check("client says hello to the server", serverEvents[1] and serverEvents[1].name == "crystal_palace:hello")
 check("no sky taken at NCX", not H.find("taking the space sky"))
 H.run(H.now + 60000)
 local before = engine.secs
+
+-- the area-name banner (r16, client/zones.lua): with NativeUI in the run with a weather authority; the game's own
+-- side toast in the other run
+local ZUI = { created = {}, calls = {}, toasts = {} }
+local function zoneDoc()
+    local d = { shown = false, model = {} }
+    function d:onEvent(kind, fn) return true end
+    function d:id() return 11 end
+    function d:merge(model, fields)
+        ZUI.calls[#ZUI.calls + 1] = "merge " .. model
+        for k, v in pairs(fields) do self.model[k] = v end
+        return true
+    end
+    function d:show() ZUI.calls[#ZUI.calls + 1] = "show" self.shown = true return true end
+    function d:hide() ZUI.calls[#ZUI.calls + 1] = "hide" self.shown = false return true end
+    function d:animate(sel, spec, onDone)
+        ZUI.calls[#ZUI.calls + 1] = "animate " .. sel
+        if onDone then onDone({}) end
+        return true
+    end
+    return d
+end
+if AUTHORITY ~= false then
+    Open77.ui = { create = function(opts)
+        ZUI.created[#ZUI.created + 1] = opts
+        ZUI.doc = zoneDoc()
+        return ZUI.doc
+    end }
+end
+Open77.hud = { notify = function(text, opts) ZUI.toasts[#ZUI.toasts + 1] = text return true end }
+local function zonesShown(pattern, from)
+    return H.find("zones: " .. pattern, from)
+end
 
 -- arrive on the station (the shuttle cabin)
 local cab = CrystalPalace.layout.points.cabin
@@ -120,6 +153,21 @@ player.x, player.y, player.z = cab.x, cab.y, cab.z
 H.run(H.now + 1000)
 check("sky taken within a second of arriving", H.find("sky: taking the space sky %(arrived on the station%)") ~= nil)
 check("sector SH reported to the server", (function() for _, e in ipairs(serverEvents) do if e.name == "crystal_palace:sector" and e.payload.id == "SH" then return true end end end)())
+if AUTHORITY ~= false then
+    local c1 = ZUI.created[1] or {}
+    check("zones: the banner is made once, hidden, on the HUD layer, from ui/zone.rml with its model",
+        #ZUI.created == 1 and c1.document == "ui/zone.rml" and c1.layer == "hud" and c1.visible == false and
+        type(c1.models) == "table" and type(c1.models.zone) == "table", #ZUI.created)
+    check("zones: arriving in the shuttle cabin shows its name and its part of the palace", ZUI.doc and ZUI.doc.shown and
+        ZUI.doc.model.title == "Shuttle cabin" and ZUI.doc.model.sub == "SKY PORT" and ZUI.doc.model.staff == false and
+        zonesShown('SH: "Shuttle cabin" %(SKY PORT%)$') ~= nil, ZUI.doc and ZUI.doc.model.title)
+    H.run(H.now + 5500)
+    check("zones: the name goes after 4.5 s (slid out, then hidden)", ZUI.doc.shown == false and ZUI.calls[#ZUI.calls] == "hide",
+        table.concat(ZUI.calls, ","))
+else
+    check("zones: without NativeUI the name is the game's own side toast", ZUI.toasts[1] == "Shuttle cabin  -  SKY PORT" and
+        zonesShown('SH: "Shuttle cabin" %(SKY PORT%) as a side toast %-%- no banner: no NativeUI') ~= nil, ZUI.toasts[1])
+end
 
 -- 70 minutes on the station, walking to the deck after the flight; sample the sky every second
 local samples, darkOk, clearOk, worstGap, gap = 0, 0, 0, 0, 0
@@ -140,6 +188,58 @@ check(("clear sky >= 98%% of samples (%.2f%%)"):format(100 * clearOk / samples),
 check("the authority stood back (moves seen) and never fought for long", AUTHORITY == false or opx.moves >= 1, ("moves %d corrections %d"):format(opx.moves, opx.corrections))
 check("status line logged every minute", H.count("status: T1 Sky Port and Sky Deck | sky 01:00") + H.count("status: T1 Sky Port and Sky Deck | sky 00:55") >= 60)
 check("sector change to T1 logged", H.find("sector: SH %-> T1 Sky Port and Sky Deck") ~= nil)
+check("zones: walking onto the deck names it", zonesShown('T1: "Sky Port and Sky Deck" %(SKY PORT%)') ~= nil)
+-- back and forth over the gangway boundary: an area is not named again within 45 s
+local z0, toasts0 = #H.logs + 1, #ZUI.toasts
+local gw = { x = -14997.5, y = 10465.0, z = 15416.05 }
+player.x, player.y, player.z = gw.x, gw.y, gw.z
+H.run(H.now + 1000)
+check("zones: the gangway named on the way in", zonesShown('T3: "Sky Port gangway" %(SKY PORT%)', z0) ~= nil)
+player.x, player.y, player.z = deck.x, deck.y, deck.z
+H.run(H.now + 1000)
+player.x, player.y, player.z = gw.x, gw.y, gw.z
+H.run(H.now + 1000)
+player.x, player.y, player.z = deck.x, deck.y, deck.z
+H.run(H.now + 1000)
+local function countFrom(pattern, from)
+    local n = 0
+    for i = from, #H.logs do if H.logs[i]:find(pattern) then n = n + 1 end end
+    return n
+end
+check("zones: ...but not again on stepping back and forth within 45 s (the deck, last named an hour ago, once)",
+    countFrom('zones: T3: ', z0) == 1 and countFrom('zones: T1: ', z0) == 1,
+    ("T3 %d, T1 %d"):format(countFrom('zones: T3: ', z0), countFrom('zones: T1: ', z0)))
+-- a hotel room: its number, and the wing under it (the side toast comes at most every 8 s: wait that out first)
+H.run(H.now + 9000)
+local rm = CrystalPalace.layout.hotel.rooms[123]
+local hx, hy = rm.x - math.sin(math.rad(rm.heading)) * 2.0, rm.y + math.cos(math.rad(rm.heading)) * 2.0
+player.x, player.y, player.z = hx, hy, rm.z
+H.run(H.now + 1000)
+check("zones: a hotel room is named by its number, its wing under it", zonesShown('HE#123: "Room 123" %(GRAND HOTEL EAST WING%)') ~= nil)
+-- a staff area: STAFF ONLY under its name
+H.run(H.now + 9000)
+local u5 = { x = -15000 + 424.5 * math.cos(math.rad(-21.0)), y = 10500 + 424.5 * math.sin(math.rad(-21.0)), z = 15192.05 }
+player.x, player.y, player.z = u5.x, u5.y, u5.z
+H.run(H.now + 1000)
+check("zones: a guarded area says STAFF ONLY", zonesShown('U5: "Staff area" %(RING U / RESORT RING%) STAFF ONLY') ~= nil)
+if AUTHORITY ~= false then
+    check("zones: ...on the banner too", ZUI.doc.model.staff == true and ZUI.doc.model.title == "Staff area")
+end
+-- /cp_zones off: no names; on: names again
+H.command("cp_zones", 0, { "off" })
+H.run(H.now + 100)
+check("zones: /cp_zones off is logged", H.find("zones: area names off %(/cp_zones%)") ~= nil)
+local z1 = #H.logs + 1
+player.x, player.y, player.z = -15000 + 424.5 * math.cos(math.rad(-90.0)), 10500 + 424.5 * math.sin(math.rad(-90.0)), 15192.05
+H.run(H.now + 1000)
+check("zones: ...and nothing is named while off", zonesShown('U1: ', z1) == nil)
+H.command("cp_zones", 0, { "on" })
+H.run(H.now + 9000)
+player.x, player.y, player.z = -15000 + 424.5 * math.cos(math.rad(-60.0)), 10500 + 424.5 * math.sin(math.rad(-60.0)), 15192.05
+H.run(H.now + 1000)
+check("zones: /cp_zones on names areas again", zonesShown('U2: "Pool deck and Sky Bar" %(RING U / RESORT RING%)', z1) ~= nil)
+player.x, player.y, player.z = deck.x, deck.y, deck.z
+H.run(H.now + 1000)
 
 -- seated for the flight home: third person while seated, the player's own view after
 local persp = { calls = {} }

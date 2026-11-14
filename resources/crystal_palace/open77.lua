@@ -1,5 +1,5 @@
 resource "crystal_palace"
-version "0.8.0"
+version "0.9.0"
 auto_start true
 
 -- The station's geometry (shared/station.lua, generated with the world build) runs on both sides: the server logs and
@@ -16,14 +16,16 @@ server_script "server/monitor.lua"
 client_script "client/main.lua"
 client_script "client/lifts.lua"
 client_script "client/monitor.lua"
+client_script "client/zones.lua"
 
--- the live staff monitor's panel (client/monitor.lua draws it with NativeUI)
-files { "ui/monitor.rml" }
+-- the live staff monitor's panel (client/monitor.lua) and the area-name banner (client/zones.lua), drawn with NativeUI
+files { "ui/monitor.rml", "ui/zone.rml" }
 
 -- players.animations.control: the shuttle's seats (the chair posture); players.life.falldamage: no fall damage while a
 -- landing is watched; perspective.policy: the seated player's game holds third person until they stand up.
 -- world.elevators: the server adopts the station's lifts (one lift for everyone); elevators.read: each game lists the
--- lifts around it for the server (client/lifts.lua).
+-- lifts around it for the server (client/lifts.lua). ui.vanilla.hud: a game without NativeUI shows the area's name as
+-- Cyberpunk's own side toast (client/zones.lua).
 permissions { "players.teleport", "players.life.read", "players.life.falldamage", "players.animations.control",
               "players.screenfx", "world.environment", "network.events", "acl.read", "perspective.policy",
-              "world.elevators", "elevators.read" }
+              "world.elevators", "elevators.read", "ui.vanilla.hud" }

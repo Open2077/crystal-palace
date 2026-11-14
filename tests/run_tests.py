@@ -168,8 +168,8 @@ report("sectors (%d)" % len(L["sectors"]), {i + 1: r for i, r in enumerate(resul
 
 # ---------------------------------------------------------------------------------------------- server, client
 for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua", "server/main.lua", "server/spawn.lua", "server/shuttle.lua", "server/hotel.lua", "server/lifts.lua", "server/monitor.lua")),
-                             ("client (server runs an opx-style weather authority)", "client_test.lua", ("client/main.lua", "client/lifts.lua", "client/monitor.lua")),
-                             ("client (no weather authority)", "client_test.lua", ("client/main.lua", "client/lifts.lua", "client/monitor.lua"))):
+                             ("client (server runs an opx-style weather authority)", "client_test.lua", ("client/main.lua", "client/lifts.lua", "client/monitor.lua", "client/zones.lua")),
+                             ("client (no weather authority)", "client_test.lua", ("client/main.lua", "client/lifts.lua", "client/monitor.lua", "client/zones.lua"))):
     lua = runtime()
     if "no weather authority" in title:
         lua.execute("AUTHORITY = false")

@@ -12,9 +12,9 @@
 <p align="center">
   <img alt="Open77" src="https://img.shields.io/badge/Open77-2.50.0%2Bop77.223-0b1220?style=flat-square&labelColor=3ee6ff&color=0b1220">
   <img alt="Cyberpunk 2077" src="https://img.shields.io/badge/Cyberpunk%202077-2.5%20%2B%20Phantom%20Liberty-0b1220?style=flat-square&labelColor=fcee0a&color=0b1220">
-  <img alt="World" src="https://img.shields.io/badge/world-1.0.14%20(r15)-0b1220?style=flat-square&labelColor=ff40be&color=0b1220">
-  <img alt="Resource" src="https://img.shields.io/badge/crystal__palace-0.8.0-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
-  <img alt="Tests" src="https://img.shields.io/badge/tests-678%20passing-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
+  <img alt="World" src="https://img.shields.io/badge/world-1.0.15%20(r16)-0b1220?style=flat-square&labelColor=ff40be&color=0b1220">
+  <img alt="Resource" src="https://img.shields.io/badge/crystal__palace-0.9.0-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-749%20passing-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
 </p>
 
 ---
@@ -28,17 +28,18 @@ Grand Hotel, a 150 ft cinema, forty two-floor penthouse mansions round the cinem
 round the spire under the Sky Deck, staff offices, and a glass-domed Head Admin office at the very top, with an
 Arasaka server room over its lifts and a monitoring office whose video wall shows every sector. Vending machines (Brendan, the
 city's talking AI vending machine, among them), food stands and Corpo Plaza's benches and ad stands furnish it,
-paintings and sculptures hang and stand in its rooms, red carpet runners lead along its walkways, Corpo Plaza's giant
+refreshment bars with stocked shelves serve every level, paintings and sculptures hang and stand in its rooms (a
+full gallery of them in the Galleria), red carpet runners lead along its walkways, Corpo Plaza's giant
 holographic fish swim round the rings outside the windows, and the pools hold real water. Every player who joins the
 server starts on its Sky Deck, and a shuttle flies between the station and the NCX Spaceport, the way Songbird
-travels.
+travels. Walk into any area and its name comes up on screen.
 
 Two resources make it work:
 
 | Resource | Version | What it is |
 |---|---|---|
-| `crystal_palace_world` | 1.0.14 | The station itself, an [NCWE](#editing-the-world) world (55,083 placed meshes, 3,291 lights, 328 entities, 22 particle effects, 13,449 collision boxes, 7 elevators), with the station's own hull cut out of every room and walkway, round the lifts and out of the penthouse level and the Snow Realm, and 17 models and 3 effects made for it (r15: igloos, snowmen, pines, snowy peaks, the ice bar, hot tubs, fire pits, the rotunda's glass vault, red Arasaka server racks; falling snow, steam, fire). The server preloads it as the required mod `crystal_palace_world-assets` (5.4 MB). The Open77 launcher installs it before the game starts. |
-| `crystal_palace` | 0.8.0 | Server and client Lua: the join spawn on the Sky Deck, shuttle travel with seats, landings that are watched until the player stands, the space sky, 101 debug sectors (the Snow Realm's and the Staff Residences' among them), staff-only areas (the dome, its server room and monitoring office, the Staff Residences), the **live staff monitor** (`/cp_monitor`: who is in which sector, every 3 seconds, in a panel on screen), the Grand Hotel's private rooms, the station's lifts shared by everyone (one lift for all players instead of one per game), and detailed logging. |
+| `crystal_palace_world` | 1.0.15 | The station itself, an [NCWE](#editing-the-world) world (60,090 placed meshes, 3,361 lights, 330 entities, 22 effects and 15 particle systems, 19,842 collision boxes, 7 elevators), with the station's own hull cut out of every room and walkway, round the lifts and out of the penthouse level and the Snow Realm, and 17 models and 3 effects made for it (r15: igloos, snowmen, pines, snowy peaks, the ice bar, hot tubs, fire pits, the rotunda's glass vault, red Arasaka server racks; falling snow, steam, fire). The server preloads it as the required mod `crystal_palace_world-assets` (6.5 MB). The Open77 launcher installs it before the game starts. |
+| `crystal_palace` | 0.9.0 | Server and client Lua: the join spawn on the Sky Deck, **area names on screen** as you walk in (`/cp_zones`), shuttle travel with seats, landings that are watched until the player stands, the space sky, 101 debug sectors (the Snow Realm's and the Staff Residences' among them), staff-only areas (the dome, its server room and monitoring office, the Staff Residences), the **live staff monitor** (`/cp_monitor`: who is in which sector, every 3 seconds, in a panel on screen), the Grand Hotel's private rooms, the station's lifts shared by everyone (one lift for all players instead of one per game), and detailed logging. |
 
 ## Contents
 
@@ -67,13 +68,14 @@ Two resources make it work:
 
 ## Gallery
 
-Rendered in NCWE Studio's editor viewport: the Snow Realm, the Staff Residences, the server room, Palace
-Operations, the Penthouse Rotunda and the views of the lifts on the cinema level on the current build (r15), the
-other areas on r13 and r14. Rooms are shown in the editor's night preview, with the shadows lifted a little because
-the preview has no eye adaptation; views out into space are in its day preview, where the holo fish and the hull
-show. The editor draws no glow, draws glass milky or dark and leaves the paintings' canvases plain, so the game's
-own lighting, reflections and eye adaptation look richer in game. The station-and-Earth view in the banner is an
-older render: since r12b the editor draws the full-size Earth as a grey ball.
+Rendered in NCWE Studio's editor viewport: the Sky Port Cafe, a lift landing's glass and the shuttle cabin on the
+current build (r16); the Snow Realm, the Staff Residences, the server room, Palace Operations, the Penthouse Rotunda
+and the views of the lifts on the cinema level on r15, the other areas on r13 and r14. Rooms are shown in the
+editor's night preview, with the shadows lifted a little because the preview has no eye adaptation; views out into
+space are in its day preview, where the holo fish and the hull show. The editor draws no glow, draws glass milky or
+dark and leaves the paintings' canvases plain, so the game's own lighting, reflections and eye adaptation look
+richer in game. The station-and-Earth view in the banner is an older render: since r12b the editor draws the
+full-size Earth as a grey ball.
 
 | | | |
 |:---:|:---:|:---:|
@@ -97,6 +99,7 @@ older render: since r12b the editor draws the full-size Earth as a grey ball.
 | <img src="docs/images/gallery/staff-residence-pool.jpg" width="280"><br>An Arasaka Noir residence: the indoor pool along the glass | <img src="docs/images/gallery/call-panel.jpg" width="280"><br>A ring elevator's call panel in its niche | <img src="docs/images/gallery/ring-elevator.jpg" width="280"><br>Glass ring-elevator shaft between the rings |
 | <img src="docs/images/gallery/head-admin-dome.jpg" width="280"><br>Head Admin Dome (staff only) | <img src="docs/images/gallery/server-room-stairs.jpg" width="280"><br>The staircase up to the server room, under the dome | <img src="docs/images/gallery/server-room.jpg" width="280"><br>The server room: red Arasaka racks, the command desk |
 | <img src="docs/images/gallery/server-room-command-desk.jpg" width="280"><br>The server room's command desk: three screens between the racks | <img src="docs/images/gallery/monitoring-office.jpg" width="280"><br>Palace Operations: one screen per sector, four operator desks | <img src="docs/images/gallery/palace-operations-wall.jpg" width="280"><br>The video wall up close: every sector labelled, the operator desks below |
+| <img src="docs/images/gallery/sky-port-cafe.jpg" width="280"><br>The Sky Port Cafe: stocked shelves, stools, its name in lights | <img src="docs/images/gallery/lift-landing-glass.jpg" width="280"><br>A Grand Lift landing: glass panes in metal posts beside the door, the shaft lit inside | <img src="docs/images/gallery/shuttle-cabin-aisle.jpg" width="280"><br>The shuttle cabin: a clear view down the aisle to the back |
 
 ## Features
 
@@ -232,6 +235,35 @@ the lifts, from the bottom of the shafts to the dome, (r14) the penthouse level 
 (r15) the Snow Realm (341 NCWE cut boxes; the export ships an edited copy of the hull), so no stray hull face blocks a
 path or a view.
 
+**Finishing touches** (r16), from the server owner's list:
+- **Refreshment bars** on every level that had none: the **Sky Port Cafe**, and bars in the arrivals hall, the
+  resort and hotel lobbies, the Penthouses' lobby, the Galleria and the Sky Garden. Each has four shelf units
+  stocked with about 70 bottles, 90 cans and 50 snacks, glasses and snacks on its counters, stools all round, a
+  lamp, and its name in lights over a dark board.
+- **Glass and metal at every lift landing**: beside each door of the Grand Lift, the North Lift and the spoke
+  lifts, glass panes in metal posts with a kick plate and a lit trim, the shaft lit inside behind them (16
+  landings); the two big shafts lined inside, so the walls no longer show through from the cabin; small holes in
+  the floors round the landings closed (11), and every door checked for an open edge (none).
+- **Collision on the furniture**: 6,115 sofas, chairs, stools, beds, tables, planters, palms, kiosks and the like
+  that players walked through are now solid (8,033 pieces checked; small things such as bottles, lamps and rugs
+  left alone).
+- **Trash cans** (244: by the benches, at the lift landings, the bars and along the promenades), an **air
+  conditioner** over the head of every bed that has a wall behind it (596), and **air vents** high on the halls'
+  long walls (126).
+- **The nightclub**: the Pyramid club's hologram dance floor (the pyramid one in the middle) and spotlight beams,
+  two of the Horus club's laser rigs, light-beam cones and coloured spots from the ceiling.
+- **The Galleria as a gallery**: 13 paintings in gold frames with picture lights along its outer wall, hung where
+  the wall is bare (clear of the ad screens, the neon, the stands and the vending machines), and 9 sculptures on
+  plinths down the hall.
+- **The resort's staff area lived in**: mugs, staplers and tape on the desks, archive boxes, a coffee machine in
+  the break room, a towel cart and boxes of supplies.
+- **Fixes**: the TV poles that stood inside the U2 pool bar's back-bar and in the casino's staff room moved clear;
+  the resort's STAFF ONLY sign on the staff gate's lintel instead of in mid-air; the shuttle cabin's view to the
+  back cleared (10 hull pieces cut); red runners on the four bridges that had none.
+- **Area names on screen** (0.9.0): walking into an area shows its name at the top of the screen for a few seconds
+  (the area, the part of the palace, STAFF ONLY where staff guard it; a Grand Hotel room shows its number), not
+  again for the same area within 45 s. `/cp_zones off` turns it off for your game.
+
 **For operators**: 101 named debug sectors (every area has an ID such as `L3` or `HE`), staff-only areas enforced
 by the ACL, the **live staff monitor** (r15: `/cp_monitor`, or sit at an operator desk in the dome: a panel on the
 right of the screen lists every occupied sector and who is in it, refreshed every 3 seconds, with a red ALERT for
@@ -343,7 +375,7 @@ What `deploy.sh` does. Every step goes to `/var/log/crystal-palace/deploy-<time>
    hashes) and adds them to `resources.load` as a text edit, so comments and formatting stay. Then it validates
    the new configuration with the server's own `--check-config`.
 5. **Restart and verify.** The server must be listening. Both resources must start, with the station's start line
-   (`started 0.8.0: build r15 ... 101 sectors`), the hotel line (`500 rooms ... bucket read yes, bucket move yes`),
+   (`started 0.9.0: build r16 ... 101 sectors`), the hotel line (`500 rooms ... bucket read yes, bucket move yes`),
    the lifts line (`lifts: 7 station lifts, network elevators on ...`), the sky line, the join spawn line
    (`join spawn: on -- every joiner starts at Here ...`), the shuttle line
    (`shuttle: /shuttle and /cp_shuttle open to everyone ...`) and the staff monitor's line
@@ -380,7 +412,7 @@ Optional environment variables: `CP_WAIT_SECONDS` (default 300), `CP_LOGDIR`, `C
 These lines appear in the server log after a good start (`journalctl -u <unit>` or the unit's log file):
 
 ```text
-[INF] Resource 'crystal_palace_world' preloads 'dist/crystal-palace-world.zip' as required mod 'crystal_palace_world-assets' (5444299 bytes, sha256=60454f94...)
+[INF] Resource 'crystal_palace_world' preloads 'dist/crystal-palace-world.zip' as required mod 'crystal_palace_world-assets' (6513362 bytes, sha256=f46cf4ec...)
 [INF] [resource:crystal_palace] [crystal_palace] hotel: 500 rooms in 2 wings, room copies in buckets 7701-8200, private copies from 9001 (server APIs: bucket read yes, bucket move yes, sky per bucket yes)
 [INF] [resource:crystal_palace] started generation=1
 [INF] [resource:crystal_palace_world] started generation=1
@@ -392,7 +424,7 @@ These lines appear in the server log after a good start (`journalctl -u <unit>` 
 [INF] [resource:crystal_palace] [crystal_palace] lifts: 2 of 7 lifts adopted at start (nobody on the station: each at its start floor); the rest wait for a game on the station to see them
 [INF] [resource:crystal_palace] [crystal_palace] lifts: North Lift (5 floors) point 1/1 mid-shaft z 15240.5: Food Hall - Arms Market in within 127 m, Grand Hotel in within 220 m, Staff Residences (staff only) in within 164 m, ...
 [INF] [resource:crystal_palace] [crystal_palace] monitor: /cp_monitor for staff (crystal_palace.staff, crystal_palace.admin, command.cp_go); the list every 3.0 s; on at 4 operator desk(s) within 2.5 m: 1 -15010.6 10508.6 15426.0; ...
-[INF] [resource:crystal_palace] [crystal_palace] started 0.8.0: build r15, station centre -15000.0 10500.0 14840.0 (radius 2600), 101 sectors, bucket 77, Sky Port -14997.5 10484.0 15416.0, NCX -3576.3 383.4 32.1
+[INF] [resource:crystal_palace] [crystal_palace] started 0.9.0: build r16, station centre -15000.0 10500.0 14840.0 (radius 2600), 101 sectors, bucket 77, Sky Port -14997.5 10484.0 15416.0, NCX -3576.3 383.4 32.1
 [INF] [resource:crystal_palace] [crystal_palace] ncx: flights down land at NCX terminal -3576.3 383.4 32.1 heading 89.8; /shuttle flies up within 120 m of: NCX terminal -3576.3 383.4 32.1, NCX gate -2380.0 365.0 31.3, NCX pad -3847.2 383.6 27.3
 [INF] [resource:crystal_palace] [crystal_palace] landing guard: on -- after a move across the map a player who sinks more than 3 m below the mark is put back on it for 12 s (up to 3 times), fall damage off meanwhile: yes
 [INF] [resource:crystal_palace] [crystal_palace] station sky set by the server: bucket 77 at 01:00, clock stopped, weather sunny
@@ -423,7 +455,7 @@ join lines of the running server before it restarts it.
 ### What players need
 
 Nothing new to install by hand. After the server restart, players **restart their game from the Open77
-launcher**. The launcher downloads the 2.8 MB station package and installs it before Cyberpunk starts. A game that
+launcher**. The launcher downloads the 6.5 MB station package and installs it before Cyberpunk starts. A game that
 was already running can't load a new world package.
 
 ## Playing: commands
@@ -438,6 +470,7 @@ was already running can't load a new world package.
 | `/room visit <id>` | everyone | Go to the room of a player who invited you. |
 | `/room info` | everyone | Your room, your guests, and where you stand. |
 | `/cp_where` | everyone | Your sector, position and bucket (also logged). |
+| `/cp_zones` | everyone | Area names on screen off or on for your own game (`/cp_zones off` / `on`; on by default). |
 | `/cp_monitor` | staff | The live staff monitor on or off: who is in which sector of the palace, every 3 seconds, in a panel on the right of the screen (`/cp_monitor on` / `off` say which). It also comes on by itself at the operator desks in the dome's monitoring office and goes off when you walk away. In the server console it writes the list to the log. |
 | `/cp_go` | operators | Teleport to the Sky Deck. |
 | `/cp_back` | operators | Teleport to the NCX terminal (where the shuttle lands). |
@@ -590,6 +623,16 @@ shafts): rings by angle, radius and height, plus boxes and cylinders. The first 
 out its own sector and reports changes to the server, which logs them, runs the staff guards and feeds the hotel. The
 debug toasts (`/cp_debug`) show the same thing.
 
+### Area names
+
+`client/zones.lua` and `ui/zone.rml` (0.9.0). When the player's game moves into another sector it shows the
+sector's name at the top of the screen for 4.5 seconds with NativeUI (Open77 clients from op77.212): the area
+(`Galleria`, `Room 123` in the Grand Hotel), the part of the palace under it (`GALLERIA LEVEL`, `RING U / GRAND
+HOTEL`) and a red STAFF ONLY tag in the areas staff guard. Walking back and forth over a boundary does not repeat
+it: an area shows again only after 45 seconds. A game without NativeUI shows the game's own side notification
+instead (at most one every 8 seconds). `/cp_zones off|on` switches it for that game; every name shown is logged as
+`[crystal_palace] zones:` in the player's game log.
+
 ### The Grand Hotel
 
 Rooms 1 to 236 are in the east wing and 237 to 500 in the west wing. Odd and even numbers face each other across
@@ -674,6 +717,7 @@ Everything the resource does is logged with a `[crystal_palace]` prefix. Look fo
 | `/shuttle` does nothing | `shuttle:` and `travel` lines | Another resource owns `/shuttle`: use `/cp_shuttle`. A refusal is logged with its reason (`cannot board: ...`). |
 | Players stand in the shuttle instead of sitting | The `shuttle: seats` start line; `shuttle #N: player ... sits down` / `could not sit down` lines; `seat:` lines in the player's game log | `seats OFF (no Open77.animations.playAt ...)`: the server build has no placed postures. `could not sit down (permission_denied...)`: the manifest lost `players.animations.control`. `no longer seated (...)`: the reason the game gave. `/cp_seat` tries the posture by hand. |
 | Players end up under the map after a landing | `landing:` lines on the server; `[crystal_palace] landing: +... s` in the player's game log | `put back on it (n/3)` lines mean the floor came late and the guard caught it. `BELOW the mark` in the game log with no put-back means the mark itself is wrong: check the point's height against the ground there. |
+| No area name shows on screen | `[crystal_palace] zones:` lines in the player's game log | `not shown -- no banner (...)`: the reason NativeUI gave, and the side notification failed too. `as a side toast`: the player's Open77 client is older than op77.212. `area names off`: the player typed `/cp_zones off`. An area seen in the last 45 s is not shown again. |
 | Someone can't get into the dome or the Staff Residences | `guard:` lines | The ACL doesn't grant `crystal_palace.staff`, `crystal_palace.admin` or `command.cp_go`. |
 | `/cp_monitor` shows nothing | `monitor:` lines; `[crystal_palace] monitor:` in the player's game log | `without permission ... refused`: the ACL. `cannot draw the panel (no NativeUI ...)`: the player's Open77 client is older than op77.212; the list then comes as a notification every 10 s. `panel: ... failed`: the reason NativeUI gave. |
 | Two players see a lift in different places | `lifts:` lines, `/cp_lifts`; `[crystal_palace] lifts:` lines in each player's game log | `not adopted -- waiting for a game on the station to see it`: no game has reported it from within 300 m of the foot of its shaft yet (the Grand Lift: go down to the Resort Ring or lower). `is synced in player N's game` for both players means both games show the server's lift. `has not received the lift's state` names a game the server's state did not reach; `has no lift with that hash loaded` means the hash is wrong for that game (`/cp_lifts forget <lift>`). At the Grand Lift, `players near ... and near ...` means players are at both ends: the other end runs its own copy until one end is free. |
@@ -700,22 +744,26 @@ runners and the art (`build12.py`: it takes out the old core, the walkway gates 
 towers, cuts the core away and builds the two slim shafts and their entrances), the Penthouses (`build13.py`: the
 forty mansions, the promenade, the lobby, the lift deck and its three bridges, and the hull cut out of them), r15
 (`build14.py`: the Penthouse Rotunda; `build14_snow.py`: the Snow Realm; `build14_staff.py`: the Staff Residences;
-`build14_dome.py`: the server room, its staircase and the monitoring office), and the shift out into space. It
+`build14_dome.py`: the server room, its staircase and the monitoring office), r16 (`build16.py` with
+`build16_fix.py`: the fixes and the lift landings' glass; `build16_decor.py`, `build16_decor2.py`: the refreshment
+bars, trash cans, air conditioners, vents, the nightclub, the staff area and the Galleria; `build16_collide.py`: the
+furniture's collision; `walkable.py`: the landing-floor check), and the shift out into space. It
 also writes the layout that `station.lua` and [`docs/SECTORS.md`](docs/SECTORS.md) come from:
 
 ```bash
 cd generator
 python3 build5.py base-station.ncwe ../world/crystal_palace.ncwe          # ~10 s; writes ../world/crystal_palace.layout.json
-python3 gen_station_lua.py ../world/crystal_palace.layout.json ../resources/crystal_palace ../docs/SECTORS.md r15
+python3 gen_station_lua.py ../world/crystal_palace.layout.json ../resources/crystal_palace ../docs/SECTORS.md r16
 ```
 
-The generator is deterministic. Rebuilding gives the same 55,083 meshes, 3,641 elements, 13,449 collisions and 7
+The generator is deterministic. Rebuilding gives the same 60,090 meshes, 3,728 elements, 19,842 collisions and 7
 elevators, the same 341 cut boxes on the hull, a byte-identical layout, `station.lua` and `SECTORS.md`, and new
 object IDs. **It rebuilds the project from scratch, so edits made by hand in Studio are lost.** Pick one way per
 change.
 
 **Two limits.** NCWE Studio opens projects of at most 64 MiB, so the generator writes the project as compact JSON
-once the indented text passes 60 MiB (r15: 56 MB). Saved from Studio, the project is written indented again (about
+once the indented text passes 60 MiB (r16: 62.2 MiB, close to the limit: the next big addition needs the project
+made smaller first). Saved from Studio, the project is written indented again (about
 80 MB) and Studio then refuses to open it: save it under another name, or regenerate. And the game takes at most
 65,535 vertices in one part of a mesh. Every cut box splits the hull's triangles along its faces, and the hull's main
 part ("lambert1") has 64,193 vertices after the 341 boxes (63,727 after r14's 323, 59,407 after r13's 250; the
@@ -749,7 +797,7 @@ fractions of a millisecond like the real one:
 ```bash
 python3 -m pip install lupa
 python3 tests/run_tests.py resources/crystal_palace world/crystal_palace.layout.json
-# ... 678 checks, "ALL PASS"
+# ... 749 checks, "ALL PASS"
 ```
 
 They cover:
@@ -781,6 +829,9 @@ They cover:
   leaves, a guest at a desk, the notification fallback for a game without NativeUI, the console list, the summary
   line, `/cp_status` and a disconnect. In the game: the panel created once on the HUD layer with its model, updated,
   shown and hidden, and without NativeUI the server told at most every 10 seconds.
+- Area names (0.9.0): the banner for the shuttle cabin, the Sky Port and the gangway, hidden after 4.5 s, shown once when a player
+  walks back and forth over a boundary, a Grand Hotel room by its number, STAFF ONLY in a guarded area,
+  `/cp_zones off` and `on`, and the side notification (at most every 8 s) for a game without NativeUI.
 - Rejoins on the station.
 - The hotel: check-in, private copies, invites, visits, the corridor, suites, check-out, disconnects, all 500
   room doors, and servers without a bucket API or without `setPlayer`.
@@ -828,7 +879,12 @@ They cover:
   eleven standing spots in every residence, every staircase's 24 rises, the pools' water, the furnishing and the
   sectors with their guard; the server room's 68 racks with their collision, 40 steps of 0.2 m, railings, the open
   door and glass round the rest; one lit screen per sector ID on the video wall, four desks, and the operations desk
-  as a layout point.
+  as a layout point. And (r16): the lift landings' glass zones solid and the shafts lined, a walk-off check in front
+of all 18 lift doors over 10 cm cells (floor, and no edge into a drop within 9 m), the refreshment bars stocked
+and on the floor all round, every sign with its dark board, every trash can on a floor in a sector, every air
+conditioner on a wall, the vents 3 m up, the nightclub's effects in the nightclub, the staff area's clutter, the
+Galleria's paintings none behind a vending machine, a stand, a sign or a screen, over a vent or against another
+(the earlier r16 drafts, which hung paintings behind vending machines, a kiosk and under the ad screens, fail it), every bed solid and the furniture's collision.
 
 Before each release, the deploy kit is also run against a copy of the real server (Open77 2.50.0+op77.223): a
 good deploy, a tampered kit (refused), a deliberately broken one (put back in under a minute), the
@@ -843,21 +899,24 @@ guard), is taken back to the Sky Deck from the Staff Residences' lobby, from a r
 and from the server room, is refused `/cp_monitor`, and gets no monitor at an operator desk; a staff bot (a test
 principal with the admin role on the copy only) stays in all of them, turns the monitor on and receives the list
 every 3 seconds with its own sector and name in it, has it come on at an operator desk and go off when it walks
-away, and runs `/cp_status`; no errors on the server.
+away, and runs `/cp_status`; no errors on the server. For r16 (0.9.0) the server preloads the new 6.5 MB package, the
+players' resource set carries `client/zones.lua` and `ui/zone.rml`, and a guest bot walks the Sky Deck, the
+Galleria, the nightclub, the staff area (warned) and the arrivals hall, each logged by name, then flies `/shuttle`
+down to NCX's terminal (31 s, landed and stood).
 
 ## Repository layout
 
 ```text
 crystal-palace/
 ├─ resources/
-│  ├─ crystal_palace/            Lua resource 0.8.0 (server: main, spawn, shuttle, hotel, lifts, monitor; client:
-│  │                             sky + sectors, lifts, monitor; ui/monitor.rml: the staff monitor's panel)
-│  └─ crystal_palace_world/      NCWE world 1.0.14: open77.lua, ncwe-export.json, dist/crystal-palace-world.zip
+│  ├─ crystal_palace/            Lua resource 0.9.0 (server: main, spawn, shuttle, hotel, lifts, monitor; client:
+│  │                             sky + sectors, lifts, monitor, zones; ui/: the staff monitor's panel, the area name)
+│  └─ crystal_palace_world/      NCWE world 1.0.15: open77.lua, ncwe-export.json, dist/crystal-palace-world.zip
 ├─ world/
 │  ├─ crystal_palace.ncwe        the NCWE Studio project (open this in Studio)
 │  └─ crystal_palace.layout.json sectors, points, lifts, hotel rooms (input for station.lua)
 ├─ generator/                    Python that builds the world from base-station.ncwe, and station.lua from the layout;
-│                                models/ (the r15 models, ids.json) and vfx/ (the r15 effects)
+│                                models/ (the r15 models, ids.json, asset_bounds.json) and vfx/ (the r15 effects)
 ├─ deploy/
 │  ├─ deploy.sh, rollback.sh     the server side of the kit (backup, guard, install, verify, put back)
 │  ├─ tools/                     jsonc load-rule editor, config check, query/log helpers
@@ -895,6 +954,12 @@ crystal-palace/
   both have it: the end that had it keeps it and the other end's games run their own copy until one end is free
   (logged). The Head Admin Dome's landings are in reach only for riders (who keep the lift from the landing they
   boarded at).
+- **New in r16, not yet seen in game.** The nightclub's hologram dance floor, spotlight beams, lasers and light
+  cones (Studio draws neither particles nor light beams); the area-name banner (tested with a stand-in for
+  NativeUI); the paintings' pictures in the Galleria (Studio draws the canvases plain); the new collision on the
+  furniture underfoot (a box per piece, its footprint, at most 2.4 m tall, palms by their trunk). Beds against
+  glass (59, in the master suites) have no air conditioner: there is no wall behind them. The project is now 62.2
+  MiB of NCWE Studio's 64 MiB.
 - **New in r15, not yet seen in game.** The Snow Realm: the falling snow (17 emitters of up to 2,600 flakes, each
   drawn within 75 m), the steam and the fire pits (effects made for the station; Studio shows them still), how the
   made-for-the-station models take the game's lighting (no textures: plain colours with roughness), and the frame
@@ -940,6 +1005,7 @@ crystal-palace/
 
 | Kit | World | Resource | Highlights |
 |---|---|---|---|
+| r16 | 1.0.15 (r16) | 0.9.0 | From the server owner's fix list. **Refreshment bars** on every level that had none (the Sky Port Cafe and six more), stocked shelves and counters. **Glass and metal at every lift landing** (16 landings), the big shafts lined inside, the landing floors' holes closed and every door checked for an open edge. **Collision** on 6,115 pieces of furniture players walked through. 244 **trash cans**, 596 **air conditioners** over the beds, 126 **vents**. **The nightclub**: the Pyramid club's hologram dance floor and spotlight beams, the Horus club's lasers, light cones and coloured spots. **The Galleria** hung as a gallery (13 paintings where the wall is bare, 9 sculptures). The staff area's clutter. Fixes: two TV poles, the STAFF ONLY sign, the shuttle cabin's view to the back, red runners on four bridges. **Area names on screen** when you walk in (`/cp_zones`). 749 tests (world checks 267); sim deploy and a bot's walk and flight. |
 | r15 | 1.0.14 (r15) | 0.8.0 | **The Snow Realm**: ring L between the Terrarium and the Arms Market as a luxury alpine resort with falling snow, drifts, snowy peaks, six igloos, twelve snowmen, forty pines, the Ice Bar, three steaming hot tubs of real water and two fire lounges (17 models and 3 effects made for the station). **The Staff Residences**, staff only: eight two-floor residences round the spire under the Sky Deck, a lobby, a promenade and a bridge from the North Lift's new stop. **The Head Admin Dome**: an Arasaka server room (68 red racks, a command desk) on a platform over the lifts with a sweeping staircase, and the Palace Operations monitoring office with a video wall of every sector and four operator desks. **The live staff monitor** (`/cp_monitor`, and at the desks): who is in which sector, every 3 s, in a NativeUI panel, with alerts. **Sealed glass**: the cinema-level lift deck is the Penthouse Rotunda under a glass vault, joined to its four bridges, and every bridge meets the glass through an opening its own size (r14's PL gap fixed). 14 new sectors (101); 18 more hull cut boxes (341; 64,193 vertices in the hull's main part). 678 tests (world checks 217); sim deploy and guest and staff bot runs. |
 | r14 | 1.0.13 (r14) | 0.7.0 | **The Penthouses**: forty two-floor penthouse mansions round the cinema's level (330 degrees of the rim, about 2,800 m2 each, five looks, 24 with an indoor pool of real water, a showroom supercar in every hall, 120 beds, 960 floating stair treads), a 6 m promenade with glass onto the hub, a lobby across from the cinema, doorways from the cinema's cross-aisle, and a deck round both lift shafts with three new bridges (north, east, west). The Grand Lift's first stop is now `Palace Cinema - Penthouses`. The hull cut in 10 degree boxes (70 more, 323 in all) to stay under the game's 65,535 vertices per mesh part. 51 new sectors (87). The project is saved as compact JSON (Studio's 64 MiB limit). 540 tests (world checks 143; a penthouse walk in the server tests); sim deploy and a bot's walk through the level and `/shuttle` from the lobby. |
 | r13c | 1.0.12 (r13) | 0.6.0 | One lift for everyone: the server adopts the station's seven lifts (Open77's network elevators), so all players near a lift see the same cabin, trip and doors and a button press is a request to the server. The players' games report the lifts they see; the server learns each lift's engine hash from them, keeps it (`data/`, carried over by the deploy kit) and adopts the lift at once at the next start. Each lift is adopted at a point from which its landings are in reach; the Grand Lift's 508 m shaft has two (the Resort Ring, and 50 m lower while players come back to the cinema). In-depth `lifts:` logging, `/cp_lifts` (status, `call`, `forget`), 70 new tests (447). |

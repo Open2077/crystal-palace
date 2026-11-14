@@ -307,6 +307,17 @@ def covers(o, p, depth=0.35):
             and z0 - 1e-3 <= p[2] <= z0 + 4.001 * sc["Z"] + 1e-3)
 
 
+def covers_glass(o, p, depth=0.35):
+    """Does this Arasaka glass pane (3 x 0.452 x 6 m, local x -3..0, y -0.051..0.401) cover the design point p?"""
+    x0, y0, z0 = design(o["Transform"]["Position"])
+    sc = o["Transform"]["Scale"]
+    a = math.radians(yaw_of(o))
+    dx, dy = p[0] - x0, p[1] - y0
+    lx, ly = dx * math.cos(a) + dy * math.sin(a), -dx * math.sin(a) + dy * math.cos(a)
+    return (-3.0 * sc["X"] - 1e-3 <= lx <= 1e-3 and -0.051 * sc["Y"] - depth <= ly <= 0.401 * sc["Y"] + depth
+            and z0 - 1e-3 <= p[2] <= z0 + 6.0 * sc["Z"] + 1e-3)
+
+
 for nm, lx, ly, yaw, stops in (("Grand Lift", GLX, GLY, 0.0, [3918.0, 4055.0, 4116.0, 4192.0, 4250.0, 4416.0, 4426.0]),
                                ("North Lift", NLX, NLY, 180.0, [4055.0, 4192.0, 4395.0, 4416.0, 4426.0])):   # r15: the residences
     front = [o for o in added.values() if o["Name"] == nm + " shaft front"]
@@ -318,7 +329,9 @@ for nm, lx, ly, yaw, stops in (("Grand Lift", GLX, GLY, 0.0, [3918.0, 4055.0, 41
     blocked = [p for p in door if any(covers(o, p) for o in front)]
     ok("%s: its doors open at all %d stops" % (nm, len(stops)), not blocked, blocked[:2])
     beside = [loc(-1.32 + 3.0, -3.51) + (z + 1.25,) for z in stops]    # 3 m beside the door: the wall
-    ok("%s: the shaft wall stands beside its doors" % nm, all(any(covers(o, p) for o in front) for p in beside))
+    glass_ = [o for o in added.values() if o["Name"] == nm + " landing glass"]     # r16: glass there, at every landing
+    ok("%s: the shaft wall, or since r16 its landing glass, stands beside its doors" % nm,
+       all(any(covers(o, p) for o in front) or any(covers_glass(o, p) for o in glass_) for p in beside))
     cols = sum(1 for o in added.values() if o["Name"] == nm + " portal column")
     signs = sum(1 for o in added.values() if o["Name"].startswith(nm + " portal sign "))
     mats = sum(1 for o in added.values() if o["Name"] == nm + " landing mat")
@@ -373,7 +386,7 @@ print("== red runners")
 runs = [o for o in added.values() if o["Name"].endswith(" red runner")]
 names_ = sorted({o["Name"] for o in runs})
 length = sum(max(o["Transform"]["Scale"]["X"], o["Transform"]["Scale"]["Y"]) * 6.0 for o in runs)
-ok("red runners: %d runs, %.0f m" % (len(names_), length), len(names_) == 9 and length > 2000.0, names_)
+ok("red runners: %d runs, %.0f m (r16: four more bridges)" % (len(names_), length), len(names_) == 13 and length > 2600.0, names_)
 ok("every runner tile wears the Mikoshi red floor", all(o["Mesh"]["Appearance"] == "mikoshi_red" for o in runs))
 SECT = {s_["id"]: s_ for s_ in L["sectors"]}
 
@@ -401,7 +414,8 @@ def tile_centre(o):
 
 
 off = [tuple(round(c, 1) for c in tile_centre(o)) for o in runs     # (L1, L7: the two mezzanines at the rings' glass)
-       if not any(in_sector(sid, *tile_centre(o)) for sid in ("C1", "C2", "C3", "C4", "C5", "C7", "C8", "T1", "T3", "L1", "L7"))]
+       if not any(in_sector(sid, *tile_centre(o)) for sid in ("C1", "C2", "C3", "C4", "C5", "C7", "C8", "T1", "T3", "L1", "L7",
+                                                              "C9", "CE", "CW", "CD", "SR"))]
 ok("every runner tile lies on a walkway, a bridge, a mezzanine, the gangway or the Sky Deck", not off, off[:3])
 in_shaft = [o["Name"] for o in runs if math.hypot(tile_centre(o)[0] - GLX, tile_centre(o)[1] - GLY) < 3.6 or
             math.hypot(tile_centre(o)[0] - NLX, tile_centre(o)[1] - NLY) < 3.6]
@@ -430,8 +444,8 @@ for o in paint + posters + sculpt:
     if sid not in SECT or not in_sector(sid, x, y, z):
         wrong.append((o["Name"], round(x, 1), round(y, 1), round(z, 1)))
 ok("every piece hangs or stands inside the room it is named for", not wrong, wrong[:3])
-ok("2-3 pieces per room (posters count as a set): %s" % per,
-   all(1 <= (v if sid != "L9" else v // 3) <= 4 for sid, v in per.items()), per)
+ok("2-3 pieces per room (posters count as a set; the Galleria a gallery since r16): %s" % per,
+   all(1 <= (v if sid != "L9" else v // 3) <= 4 for sid, v in per.items() if sid != "W2") and per.get("W2", 0) >= 20, per)
 
 # ------------------------------------------------------------------------------------------------ seats
 print("== shuttle seats")
@@ -587,13 +601,19 @@ while th < 254.8:
         x, y = P(th, r)
         if not floor_under((x, y, PF1)):
             pr_floor.append(round(th, 2))
-        for dz in (0.6, 1.5):
-            b_ = blocked((x, y, PF1 + dz))
-            if b_ and not all(n.endswith(("bench collision",)) for n in b_):
-                pr_block.append((round(th, 2), r, b_[:1]))
+    lane = []
+    for r in (225.6, 227.0, 228.6):
+        x, y = P(th, r)
+        stops_ = [n for dz in (0.6, 1.5) for n in blocked((x, y, PF1 + dz))]
+        if stops_ and not all(n.endswith(("bench collision", "planter collision (r16)", "palm collision (r16)", "trash can collision"))
+                              for n in stops_):
+            pr_block.append((round(th, 2), r, stops_[:1]))
+        lane.append(not stops_)
+    if not any(lane):
+        pr_block.append((round(th, 2), "no clear lane", None))
     th += 0.5
 ok("the promenade: a floor from the cinema's east end wall round to its west end wall (every 0.5 deg)", not pr_floor, pr_floor[:4])
-ok("the promenade: nothing in the way but its benches", not pr_block, pr_block[:3])
+ok("the promenade: nothing in the way but its benches, planters, palms and bins -- and a clear lane at every 0.5 deg", not pr_block, pr_block[:3])
 # the cinema's end walls: open at the cross-aisle (r 224..229.2, up to 4.5 m), closed above
 door_bad = []
 for th_w, sgn in ((-75.0, 1.0), (-105.0, -1.0)):           # the wall stands 0..0.3 m on the promenade's side of the cinema's end
@@ -785,9 +805,10 @@ for f in SNOW.get("features", []):
     if f["kind"] == "igloo":
         q = P(f["th"], f["r"])
         cell = (int(round((f["th"] - _A0) / 0.1)), int(round((f["r"] - _R0) / 0.5)))
-        if not (_open.get(cell) and cell in _seen):
+        near_ = [(cell[0] + di, cell[1] + dj) for di in range(-3, 4) for dj in range(-3, 4)]   # 0.3 deg x 1.5 m round it
+        if not any(_open.get(c_) and c_ in _seen for c_ in near_):
             _ig_bad.append((f["th"], f["r"]))
-ok("Snow Realm: every igloo can be walked into", not _ig_bad, _ig_bad)
+ok("Snow Realm: every igloo can be walked into (round its low table, solid since r16)", not _ig_bad, _ig_bad)
 _feat = SNOW.get("features", [])
 _clash = []
 for i, a in enumerate(_feat):
@@ -919,6 +940,243 @@ ok("four operator desks, three screens each", cnt("monitoring desk") == 4 and cn
 ok("the operations desk is a layout point", "monitor_desk" in (L.get("points") or {}))
 _rem = [o["Name"] for o in added.values() if o["Name"] in ("dome console", "dome lounge sofa")]
 ok("the old console and west lounge made way", not _rem, _rem)
+
+
+# ------------------------------------------------------------------------------------------------ r16 (kit r16)
+# The owner's fix list: two TV poles out of a bar and a back office, the resort's STAFF ONLY sign on its wall, the
+# shuttle's hull cut out of its cabin, glass and metal at every lift landing with the core shafts lined inside, no edge
+# to fall off in front of any lift door, refreshment bars, trash cans, air conditioning, vents, the nightclub's effects,
+# the staff area's clutter, the Galleria's art and collision on the furniture.
+print("== r16: the fixes")
+R16 = L.get("r16") or {}
+ok("the layout carries the r16 records", all(k in R16 for k in ("tv_poles", "staff_sign", "shuttle_cut", "landings",
+   "shaft_inside", "runners", "decor", "collide")), sorted(R16))
+_near = lambda o, x, y, rad: (design(o["Transform"]["Position"])[0] - x) ** 2 + (design(o["Transform"]["Position"])[1] - y) ** 2 < rad * rad
+for tv in R16.get("tv_poles", []):
+    fx, fy = P(*tv["from"])
+    tx, ty = P(*tv["to"])
+    left = [o["Name"] for o in list(added.values()) + list(elements.values()) if o["Name"].startswith(tv["name"]) and _near(o, fx, fy, 1.2)]
+    there = [o["Name"] for o in list(added.values()) + list(elements.values()) if o["Name"].startswith(tv["name"]) and _near(o, tx, ty, 1.6)]
+    ok("%s: nothing left where it stood (%s)" % (tv["name"], tv["why"]), not left, left[:3])
+    ok("%s: the whole pole at its new spot (stand, mount, frame, 3 screens)" % tv["name"], len(there) >= 6, len(there))
+    ok("%s: its new spot is clear (no other furniture's collision within 1.2 m at knee height)" % tv["name"],
+       not [n for n in blockers15((tx, ty, FU + 0.6 if tv["name"].startswith("U") else FL + 0.6)) if not n.startswith(tv["name"])])
+SS = R16.get("staff_sign") or {}
+_sx, _sy = P(SS.get("th", 0.0), SS.get("r", 0.0))
+_letters = [o for o in added.values() if o["Name"].startswith("staff only sign ") and abs(design(o["Transform"]["Position"])[2] - SS.get("z", 0)) < 0.3]
+ok("STAFF ONLY: nine letters on the staff gate's lintel, %.2f m up" % (SS.get("z", 0) - FU), len(_letters) == 9 and
+   all(_near(o, _sx, _sy, 2.2) for o in _letters), len(_letters))
+_old = [o for o in added.values() if o["Name"].startswith("staff only sign ") and abs(design(o["Transform"]["Position"])[2] - (FU + 6.5)) < 0.05]
+ok("STAFF ONLY: none left in mid-air at 6.5 m", not _old, len(_old))
+SC = R16.get("shuttle_cut") or {}
+_hull = [o for o in added.values() if "int_shuttle_a" in o["Mesh"]["Path"]]
+_cut = [o for o in _hull if (o.get("MeshEdit") or {}).get("Ops")]
+ok("the shuttle's hull: every piece (%d) carries one cut box over the cabin" % len(_hull), len(_hull) >= 4 and len(_cut) == len(_hull) and
+   all(len(o["MeshEdit"]["Ops"]) == 1 and o["MeshEdit"]["Ops"][0]["op"] == "cut" for o in _cut), (len(_hull), len(_cut)))
+ok("the cut runs the cabin's length (31.8 m) and height", SC and abs((SC["box"]["x"][1] - SC["box"]["x"][0]) - 31.8) < 0.3 and
+   SC["box"]["z"][1] - SC["box"]["z"][0] > 2.8, SC.get("box"))
+
+print("== r16: glass and metal at the lift landings")
+LD = R16.get("landings", [])
+ok("16 landings dressed (Grand Lift 7, North Lift 5, the north spoke lifts 2, the spoke lift 2)", len(LD) == 16 and
+   sorted(set(r_["lift"] for r_ in LD)) == ["Grand Lift", "North Lift", "North spoke lifts", "Spoke lift"], len(LD))
+ok("every landing: glass panes beside its door, a post at every pane edge", all(r_["panes"] >= 2 and r_["posts"] >= r_["panes"] + len(r_["zones"]) for r_ in LD),
+   [(r_["lift"], r_["z"], r_["panes"], r_["posts"]) for r_ in LD if not (r_["panes"] >= 2 and r_["posts"] >= r_["panes"] + len(r_["zones"]))][:3])
+_glass16 = sum(1 for o in added.values() if o["Name"] in ("Grand Lift landing glass", "North Lift landing glass",
+                                                          "North spoke lifts landing glass", "Spoke lift landing glass"))
+ok("the glass panes are in the world (%d)" % _glass16, _glass16 == sum(r_["panes"] for r_ in LD), (_glass16, sum(r_["panes"] for r_ in LD)))
+_solid = []
+_wallmods = {}
+for o in added.values():
+    if o["Name"].endswith("shaft front") or o["Name"] == "north spoke lifts front":
+        _wallmods.setdefault(o["Name"], []).append(o)
+for r_ in LD:
+    for ua, ub, pa, pb in r_["zones"]:
+        n_ = 12
+        for k in range(1, n_):
+            x_ = pa[0] + (pb[0] - pa[0]) * k / n_
+            y_ = pa[1] + (pb[1] - pa[1]) * k / n_
+            for dz in (0.5, 1.5, 2.3):
+                # the face's own collision: just behind the face line, inside the shaft
+                if not any(blockers15((x_ + dx_, y_ + dy_, r_["z"] + dz)) for dx_, dy_ in ((0, 0.1), (0, -0.1), (0.1, 0), (-0.1, 0))):
+                    _solid.append((r_["lift"], r_["z"], round(x_, 2), round(y_, 2), dz))
+ok("the glass is solid: the face's collision across every glass zone, floor to door top", not _solid, _solid[:4])
+SI = R16.get("shaft_inside") or {}
+for nm in ("Grand Lift", "North Lift"):
+    n_mods = sum(1 for o in added.values() if o["Name"] in (nm + " shaft front", nm + " shaft side", nm + " shaft back")
+                 and o["Mesh"]["Path"].endswith("int_mlt_jp_arasaka_a_wall_a_l600.mesh"))
+    ok("%s: every wall panel of its shaft has its inside twin (%d)" % (nm, n_mods), cnt(nm + " shaft inside") == n_mods == SI.get(nm, {}).get("skin"),
+       (cnt(nm + " shaft inside"), n_mods))
+    ok("%s: glowing lines up the shaft's four inside corners" % nm, cnt(nm + " shaft inside corner light") == SI.get(nm, {}).get("corner_lights", -1) >= 100)
+# the walk-off check on the finished world: every landing door, its floor, no edge into a drop
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "generator"))
+import walkable as _wk
+_wboxes = _wk.boxes_of(collisions.values(), shift=(SX, SY, SZ))
+_bad_floor = []
+_n_doors = 0
+for r_ in LD:
+    for f_ in r_.get("floor", []):
+        _n_doors += 1
+        res_ = _wk.audit_landing(_wboxes, tuple(f_["door"]), tuple(f_["normal"]), r_["z"], f_["door_half"])
+        if res_["start"] != "floor" or res_["edges"]:
+            _bad_floor.append((r_["lift"], r_["z"], f_["door"], res_["start"], res_["edges"][:2]))
+ok("in front of every lift door (%d): floor, and no edge into a drop within 9 m (a player's reach counted)" % _n_doors,
+   _n_doors == 18 and not _bad_floor, _bad_floor[:3])
+
+print("== r16: decor")
+DC = R16.get("decor") or {}
+VD = DC.get("vendors", [])
+ok("seven refreshment bars, every one placed (the Sky Port's first)", len(VD) == 7 and all(v["placed"] for v in VD) and VD[0]["id"] == "SP",
+   [(v["id"], v["placed"]) for v in VD])
+for v in VD:
+    if not v.get("placed"):
+        continue
+    vx, vy = P(v["th"], v["r"])
+    shelf = sum(1 for o in added.values() if o["Name"] == "%s refreshment bar shelves" % v["id"])
+    stock = {k: sum(1 for o in added.values() if o["Name"] == "%s refreshment bar %s" % (v["id"], k)) for k in ("bottle", "snack", "can")}
+    ok("%s (%s): four stocked shelf units -- %d bottles, %d snacks, %d cans" % (v["id"], v["sign"], stock["bottle"], stock["snack"], stock["can"]),
+       shelf == 4 and stock["bottle"] >= 50 and stock["snack"] >= 40 and stock["can"] >= 60, (shelf, stock))
+    ok("%s: its collision, its sign, inside a sector, on the floor all round" % v["id"],
+       any(c["Name"] == "%s refreshment bar collision" % v["id"] for c in collisions.values()) and
+       sum(1 for o in added.values() if o["Name"].startswith("%s refreshment bar sign " % v["id"])) >= 2 * len(v["sign"].replace(" ", "")) and
+       first_sector(vx, vy, v["z"] + 1.0) is not None and
+       all(floor15(P(v["th"], v["r"] + dr) + (v["z"],)) for dr in (-2.6, 2.6)), v["id"])
+BN = DC.get("bins") or {}
+_bins = [o for o in added.values() if o["Name"] == "trash can"]
+ok("trash cans: %d, each with its collision" % len(_bins), len(_bins) == len(BN.get("all", [])) >= 200 and
+   sum(1 for c in collisions.values() if c["Name"] == "trash can collision") == len(_bins), (len(_bins), len(BN.get("all", []))))
+_bad_bins = [tuple(round(v_, 1) for v_ in design(o["Transform"]["Position"])) for o in _bins
+             if not floor15(design(o["Transform"]["Position"])) or first_sector(*design(o["Transform"]["Position"])) is None]
+ok("every trash can stands on a floor inside a sector", not _bad_bins, _bad_bins[:3])
+AC = DC.get("ac") or {}
+_acs = [o for o in added.values() if o["Name"].endswith(" air conditioner")]
+ok("air conditioning: %d wall units over the beds" % len(_acs), len(_acs) == AC.get("units") >= 500, (len(_acs), AC))
+
+
+def _back_on_wall(o):
+    x_, y_, z_ = design(o["Transform"]["Position"])
+    a_ = math.radians(yaw_of(o))
+    bx, by = x_ + math.cos(a_) * 0.08, y_ + math.sin(a_) * 0.08          # 8 cm behind its back (local +X)
+    return bool(blockers15((bx, by, z_ + 0.3)))
+
+
+_off = [o["Name"] for o in _acs if not _back_on_wall(o)]
+ok("every unit hangs on a wall (a wall's collision right behind it)", not _off, (len(_off), _off[:3]))
+VT = DC.get("vents") or {}
+_vents = [o for o in added.values() if o["Name"].endswith(" vent") and o["Mesh"]["Path"].endswith("vent_grating_a_l100.mesh")]
+ok("vents: %d Arasaka grilles, 3 m up the hall walls" % len(_vents), len(_vents) == VT.get("vents") >= 80 and
+   all(any(abs(design(o["Transform"]["Position"])[2] - (f_ + 3.0)) < 0.02 for f_ in (FL, FU, 3918.0, 4116.0, 4250.0, 4416.0)) for o in _vents),
+   len(_vents))
+NC = DC.get("nightclub") or {}
+_club = [e for e in elements.values() if e["Name"].startswith("club ") and e["Properties"]["Kind"] in (1, 6)]
+_fx = [e for e in _club if e["Properties"]["Kind"] == 1]
+ok("the nightclub: the Pyramid club's hologram dance floor (3) and spotlight beams (%d), the Horus club's lasers (2)" % (len(_fx) - 3),
+   sum(1 for e in _fx if "hologram_dancefloor" in e["Properties"]["Resource"]) == 3 and
+   sum(1 for e in _fx if "spotlight_beam" in e["Properties"]["Resource"]) >= 8 and
+   sum(1 for e in _club if e["Properties"]["Kind"] == 6 and e["Properties"]["Resource"].endswith("q303_horus_club_lasers_fx.ent")) == 2 and
+   all(e["Properties"].get("ResourceExtension") == ".particle" for e in _fx), (len(_fx), NC))
+ok("...all of it in the nightclub (sector L4)", all(first_sector(*design(e["Transform"]["Position"])) == "L4" for e in _club),
+   [first_sector(*design(e["Transform"]["Position"])) for e in _club][:4])
+ok("...with light-beam cones and coloured spots from the ceiling", cnt("club light beam") == NC.get("beams") >= 6 and
+   sum(1 for e in elements.values() if e["Name"] == "club spot" and e["Properties"]["LightType"] == 1) == NC.get("spots"))
+SA = DC.get("staff_area") or {}
+ok("the staff area: desk items, archive boxes, a coffee machine, a towel cart with towels, boxes of supplies",
+   SA.get("desk_items", 0) >= 8 and SA.get("break_room", 0) >= 3 and SA.get("carts") == 1 and SA.get("towels", 0) >= 4 and
+   SA.get("boxes", 0) >= 8, SA)
+GA = DC.get("galleria") or {}
+_gp = [o for o in added.values() if o["Name"] == "W2 Galleria painting"]
+_gs = [o for o in added.values() if o["Name"] == "W2 Galleria sculpture"]
+ok("the Galleria: %d paintings and %d sculptures, all inside it" % (len(_gp), len(_gs)), len(_gp) >= 12 and len(_gs) >= 8 and
+   all(first_sector(*design(o["Transform"]["Position"])) == "W2" for o in _gp + _gs), (len(_gp), len(_gs)))
+# r16f: r16e hung one behind two vending machines (entities, which its check did not look at), others under the ad
+# billboards' bottom edge and against a neon sign. Meshes of known size (generator/models/asset_bounds.json, measured in
+# NCWE Studio) as their boxes, turned and scaled as they stand: none may reach into a frame's space (its width + 0.8 m
+# either side, 0.3 m behind the wall to 2 m out, 0.2 m under it to 0.3 m over it)
+_hung = GA.get("hung", [])
+_AB = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "generator", "models", "asset_bounds.json")))["assets"]
+_wall_boxes = []
+for o in added.values():
+    if o["Name"] in ("galleria outer wall", "galleria floor", "galleria ceiling", "galleria walkway light") or \
+            o["Name"].startswith("W2 Galleria painting") or not o.get("Mesh") or o["Mesh"]["Path"] not in _AB:
+        continue
+    q_ = design(o["Transform"]["Position"])
+    if not (4115.0 <= q_[2] <= 4131.0) or not (283.0 <= math.hypot(q_[0] - CX, q_[1] - CY) <= 295.0):
+        continue
+    mn_, mx_ = _AB[o["Mesh"]["Path"]]
+    sc_ = o["Transform"]["Scale"]
+    a_ = math.radians(yaw_of(o))
+    cs_ = [(q_[0] + lx * math.cos(a_) - ly * math.sin(a_), q_[1] + lx * math.sin(a_) + ly * math.cos(a_))
+           for lx in (mn_[0] * sc_["X"], mx_[0] * sc_["X"]) for ly in (mn_[1] * sc_["Y"], mx_[1] * sc_["Y"])]
+    _wall_boxes.append((cs_, q_[2] + min(mn_[2], mx_[2]) * sc_["Z"], q_[2] + max(mn_[2], mx_[2]) * sc_["Z"], o["Name"]))
+_ents = [(design(e["Transform"]["Position"]), e["Name"]) for e in elements.values() if e["Properties"]["Kind"] == 6]
+_w2_vents = []
+for o in _vents:
+    q_ = design(o["Transform"]["Position"])
+    a_ = math.radians(yaw_of(o))
+    _w2_vents.append(((q_[0] - 0.6 * math.cos(a_), q_[1] - 0.6 * math.sin(a_)), q_[2]))   # the grille's middle (pivot at one end)
+_bad_hang = []
+for i_, (x0_, y0_, w_, h_, zc_, n_) in enumerate(_hung):
+    t_ = (-n_[1], n_[0])
+    for q_, nm_ in _ents:       # (an entity's pivot can be behind the wall's face: the vending machines' are 0.5 m in)
+        dx_, dy_ = q_[0] - x0_, q_[1] - y0_
+        if abs(q_[2] - 4116.0) < 3.0 and abs(dx_ * t_[0] + dy_ * t_[1]) <= w_ / 2.0 + 1.0 and -1.5 <= dx_ * n_[0] + dy_ * n_[1] <= 2.0:
+            _bad_hang.append(("entity", nm_, round(x0_, 1), round(y0_, 1)))
+    for (vx_, vy_), vz_ in _w2_vents:
+        dx_, dy_ = vx_ - x0_, vy_ - y0_
+        if (abs(dx_ * n_[0] + dy_ * n_[1]) < 0.5 and abs(dx_ * t_[0] + dy_ * t_[1]) < w_ / 2.0 + 0.6 + 0.05 and
+                vz_ < zc_ + h_ / 2.0 + 0.05 and vz_ + 0.45 > zc_ - h_ / 2.0 - 0.05):
+            _bad_hang.append(("vent", round(x0_, 1), round(y0_, 1)))
+    for x1_, y1_, w1_, _h1, _z1, _n1 in _hung[i_ + 1:]:
+        if math.hypot(x1_ - x0_, y1_ - y0_) < (w_ + w1_) / 2.0 + 0.5:
+            _bad_hang.append(("painting", round(x0_, 1), round(y0_, 1)))
+    for cs_, zb_, zt_, nm_ in _wall_boxes:
+        if zt_ < zc_ - h_ / 2.0 - 0.2 or zb_ > zc_ + h_ / 2.0 + 0.3:
+            continue
+        us_ = [(cx_ - x0_) * t_[0] + (cy_ - y0_) * t_[1] for cx_, cy_ in cs_]
+        vs_ = [(cx_ - x0_) * n_[0] + (cy_ - y0_) * n_[1] for cx_, cy_ in cs_]
+        if max(us_) >= -w_ / 2.0 - 0.8 and min(us_) <= w_ / 2.0 + 0.8 and max(vs_) >= -0.3 and min(vs_) <= 2.0:
+            _bad_hang.append(("box", nm_, round(x0_, 1), round(y0_, 1)))
+    # nothing solid in front of it (r16f hung one half behind the souvenir kiosk): over its width + 0.2 m, 0.25-1.4 m
+    # out, from its bottom edge to its top
+    _solid_ = None
+    for k_ in range(int((w_ + 0.4) / 0.3) + 1):
+        u_ = -w_ / 2.0 - 0.2 + k_ * 0.3
+        for v_ in (0.25, 0.6, 1.0, 1.4):
+            for z_ in (zc_ - h_ / 2.0, zc_, zc_ + h_ / 2.0 - 0.05):
+                b_ = blockers15((x0_ + t_[0] * u_ + n_[0] * v_, y0_ + t_[1] * u_ + n_[1] * v_, z_))
+                _solid_ = _solid_ or (b_[0] if b_ else None)
+    if _solid_:
+        _bad_hang.append(("solid", _solid_, round(x0_, 1), round(y0_, 1)))
+_r16_gp = [o for o in _gp if any(math.hypot(design(o["Transform"]["Position"])[0] - h_[0], design(o["Transform"]["Position"])[1] - h_[1]) < 0.2
+                                 for h_ in _hung)]
+ok("...the %d on its outer wall: none behind a vending machine or other entity, a stand, a sign or a screen, over a vent "
+   "or against another" % len(_hung),
+   len(_hung) == GA.get("paintings") >= 10 and len(_r16_gp) == len(_hung) and not _bad_hang, (len(_hung), len(_r16_gp), _bad_hang[:3]))
+# r16f: the refreshment bars' signs have a dark board between their two faces (r16e showed each face's letters mirrored
+# through the other's)
+_bad_board = []
+for v in VD:
+    b_ = [o for o in added.values() if o["Name"] == "%s refreshment bar sign board" % v["id"]]
+    if len(b_) != 1:
+        _bad_board.append((v["id"], "boards", len(b_)))
+        continue
+    q_ = design(b_[0]["Transform"]["Position"])
+    sx_, sy_, sz_ = (b_[0]["Transform"]["Scale"][k_] for k_ in ("X", "Y", "Z"))
+    bx_, by_ = P(v["th"], v["r"])
+    text_w = (len(v["sign"]) - 1) * 0.24 * 1.1 + 0.2
+    if (math.hypot(q_[0] - bx_, q_[1] - by_) > 0.01 or sx_ * 1.04 < text_w or not (0.05 <= sy_ * 2.004 <= 0.1) or
+            q_[2] > v["z"] + 3.75 or q_[2] + sz_ * 4.001 < v["z"] + 3.75 + 0.265):
+        _bad_board.append((v["id"], round(math.hypot(q_[0] - bx_, q_[1] - by_), 3), round(sx_ * 1.04, 2), round(sy_ * 2.004, 3)))
+ok("every refreshment bar's sign has a dark board between its two faces, behind all of its letters", not _bad_board, _bad_board)
+CO = R16.get("collide") or {}
+_r16c = sum(1 for c in collisions.values() if c["Name"].endswith(" collision (r16)"))
+ok("collision on the furniture players walked through: %d boxes" % _r16c, _r16c == CO.get("added") >= 4000 and CO.get("no_bounds") == 0,
+   (_r16c, CO.get("added")))
+_beds = [o for o in added.values() if o["Mesh"]["Path"].endswith("neokitsch_double_bed_a.mesh")]
+_soft = [o["Name"] for o in _beds if not hits(design(o["Transform"]["Position"])[:2] + (design(o["Transform"]["Position"])[2] + 0.3,))]
+ok("every bed (%d) is solid" % len(_beds), not _soft, (len(_soft), _soft[:3]))
+RN = R16.get("runners", [])
+ok("red runners on the four bridges that had none", len(RN) == 4 and all(r_["tiles"] >= 5 for r_ in RN), [(r_["name"], r_["tiles"]) for r_ in RN])
 
 
 print("world checks: %d, failed %d" % (checks, fails))
