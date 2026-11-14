@@ -111,7 +111,7 @@ end
 -- boot
 TriggerEvent("onResourceStart", "crystal_palace")
 H.run(H.now + 10)
-check("starts and logs the layout", H.find("started 0%.5%.3: build") ~= nil, H.logs[1])
+check("starts and logs the layout", H.find("started 0%.6%.0: build") ~= nil, H.logs[1])
 check("server sky absent is logged once", H.count("not set by the server") == 1)
 
 -- 1. cp_go from NCX
@@ -217,9 +217,9 @@ H.command("cp_debug", 8)
 H.deliver("crystal_palace:sector", 8, { id = "U5" })
 H.run(H.now + 600)
 check("cp_debug toasts sector changes", notes[8][#notes[8]]:find("^Sector U5") ~= nil, notes[8][#notes[8]])
-H.deliver("crystal_palace:hello", 8, { version = "0.5.3", build = L.build })
+H.deliver("crystal_palace:hello", 8, { version = "0.6.0", build = L.build })
 H.run(H.now + 100)
-check("hello logged with the game's version", H.find("hello: player 8's game runs crystal_palace 0%.5%.3") ~= nil)
+check("hello logged with the game's version", H.find("hello: player 8's game runs crystal_palace 0%.6%.0") ~= nil)
 H.command("cp_status", 0)
 H.run(H.now + 100)
 check("cp_status lists flights", H.find("status: shuttle #2 player 2 down: landed") ~= nil)

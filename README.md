@@ -13,8 +13,8 @@
   <img alt="Open77" src="https://img.shields.io/badge/Open77-2.50.0%2Bop77.223-0b1220?style=flat-square&labelColor=3ee6ff&color=0b1220">
   <img alt="Cyberpunk 2077" src="https://img.shields.io/badge/Cyberpunk%202077-2.5%20%2B%20Phantom%20Liberty-0b1220?style=flat-square&labelColor=fcee0a&color=0b1220">
   <img alt="World" src="https://img.shields.io/badge/world-1.0.12%20(r13)-0b1220?style=flat-square&labelColor=ff40be&color=0b1220">
-  <img alt="Resource" src="https://img.shields.io/badge/crystal__palace-0.5.3-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
-  <img alt="Tests" src="https://img.shields.io/badge/tests-377%20passing-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
+  <img alt="Resource" src="https://img.shields.io/badge/crystal__palace-0.6.0-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-447%20passing-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
 </p>
 
 ---
@@ -35,7 +35,7 @@ Two resources make it work:
 | Resource | Version | What it is |
 |---|---|---|
 | `crystal_palace_world` | 1.0.12 | The station itself, an [NCWE](#editing-the-world) world (32,048 placed meshes, 1,451 lights, 280 entities, 6,319 collision boxes, 7 elevators), with the station's own hull cut out of every room and walkway and round the lifts. The server preloads it as the required mod `crystal_palace_world-assets` (2.8 MB). The Open77 launcher installs it before the game starts. |
-| `crystal_palace` | 0.5.3 | Server and client Lua: the join spawn on the Sky Deck, shuttle travel with seats, landings that are watched until the player stands, the space sky, 36 debug sectors, staff-only areas, the Grand Hotel's private rooms, and detailed logging. |
+| `crystal_palace` | 0.6.0 | Server and client Lua: the join spawn on the Sky Deck, shuttle travel with seats, landings that are watched until the player stands, the space sky, 36 debug sectors, staff-only areas, the Grand Hotel's private rooms, the station's lifts shared by everyone (one lift for all players instead of one per game), and detailed logging. |
 
 ## Contents
 
@@ -110,6 +110,11 @@ in the banner is an older render: since r12b the editor draws the full-size Eart
 - **North Lift**: a second central lift so a full server doesn't queue at one door. It stops at the Food Hall /
   Arms Market, Grand Hotel, Sky Port / Sky Deck and the Head Admin Dome.
 - Spoke walkways and spoke lifts out to both rings, and ring elevators between the lower and upper rings.
+- **One lift for everyone** (0.6.0). A lift in Cyberpunk runs in each player's own game, so on its own one player
+  calls the Grand Lift and only their game sees it come. The server now takes every station lift over (Open77's
+  network elevators): everyone near a lift sees the same cabin, the same trip and the same doors, and a button
+  press is a request to the server. The players' games tell the server which lifts they see; it learns each lift's
+  engine hash from them and keeps it for the next start. See [Lifts](#lifts).
 - Every lift has a **modelled shaft**. The Grand Lift and the North Lift each run in their own **slim shaft** of
   Arasaka wall panels with lit corner lines, from the cinema up to the Head Admin Dome, standing free in an open
   atrium where the station's grey core column used to be (r13). Every one of their 11 landings has an
@@ -270,11 +275,13 @@ What `deploy.sh` does. Every step goes to `/var/log/crystal-palace/deploy-<time>
    with nothing changed if it isn't 0.
 3. **Backup.** It copies `server.jsonc` and any earlier `crystal_palace*` folders to
    `<server>/.crystal-palace-backup/<time>/`, along with a copy of `rollback.sh`.
-4. **Install.** It copies both resources in and adds them to `resources.load` as a text edit, so comments and
-   formatting stay. Then it validates the new configuration with the server's own `--check-config`.
+4. **Install.** It copies both resources in (with the earlier `crystal_palace`'s `data/` folder: the lifts' learned
+   hashes) and adds them to `resources.load` as a text edit, so comments and formatting stay. Then it validates
+   the new configuration with the server's own `--check-config`.
 5. **Restart and verify.** The server must be listening. Both resources must start, with the station's start line
-   (`started 0.5.3: build r11 ... 36 sectors`), the hotel line (`500 rooms ... bucket read yes, bucket move yes`),
-   the sky line, the join spawn line (`join spawn: on -- every joiner starts at Here ...`) and the shuttle line
+   (`started 0.6.0: build r11 ... 36 sectors`), the hotel line (`500 rooms ... bucket read yes, bucket move yes`),
+   the lifts line (`lifts: 7 station lifts, network elevators on ...`), the sky line, the join spawn line
+   (`join spawn: on -- every joiner starts at Here ...`) and the shuttle line
    (`shuttle: /shuttle and /cp_shuttle open to everyone ...`). There must be no script errors and no failed
    resource start, at least as many resources running as before, and no new resources sent to players' games
    other than `crystal_palace`.
@@ -315,7 +322,10 @@ These lines appear in the server log after a good start (`journalctl -u <unit>` 
 [INF] [resource:crystal_palace] [crystal_palace] shuttle: /shuttle and /cp_shuttle open to everyone; down from anywhere on the station; cabin radius 12 m, cancelled after 2 looks outside; a failed landing is tried 1 more time
 [INF] [resource:crystal_palace] [crystal_palace] shuttle: seats on -- 44 seats, the chair posture 0.40 m in front of each seat's pivot and 0.05 m above the floor, third person while seated
 [INF] [resource:crystal_palace] [crystal_palace] join spawn: on -- every joiner starts at Here (-14997.1 10479.9 15416.0 heading 359.3) in bucket 77, T1 Sky Port and Sky Deck; once alive and still 1.5 s (not before 2.5 s after the gate), up to 8 tries, guard 10 s, placements undone for 10 min, up to 3 put-backs; lines mirrored to the player's game log: yes; 0 player(s) already on the server left alone
-[INF] [resource:crystal_palace] [crystal_palace] started 0.5.3: build r11, station centre -15000.0 10500.0 14840.0 (radius 2600), 36 sectors, bucket 77, Sky Port -14997.5 10484.0 15416.0, NCX -3576.3 383.4 32.1
+[INF] [resource:crystal_palace] [crystal_palace] lifts: 7 station lifts, network elevators on: each is adopted in bucket 77 once a game on the station sees it (match within 3.5 m), its hash kept in Open77.kvp
+[INF] [resource:crystal_palace] [crystal_palace] lifts: Grand Lift (7 floors) point 1/2 the Sky Deck end z 15192.0: Palace Cinema riders only (kept within 23 m), Casino Ring in within 178 m, ...
+[INF] [resource:crystal_palace] [crystal_palace] lifts: 2 of 7 lifts adopted at start (nobody on the station: each at its start floor); the rest wait for a game on the station to see them
+[INF] [resource:crystal_palace] [crystal_palace] started 0.6.0: build r11, station centre -15000.0 10500.0 14840.0 (radius 2600), 36 sectors, bucket 77, Sky Port -14997.5 10484.0 15416.0, NCX -3576.3 383.4 32.1
 [INF] [resource:crystal_palace] [crystal_palace] ncx: flights down land at NCX terminal -3576.3 383.4 32.1 heading 89.8; /shuttle flies up within 120 m of: NCX terminal -3576.3 383.4 32.1, NCX gate -2380.0 365.0 31.3, NCX pad -3847.2 383.6 27.3
 [INF] [resource:crystal_palace] [crystal_palace] landing guard: on -- after a move across the map a player who sinks more than 3 m below the mark is put back on it for 12 s (up to 3 times), fall damage off meanwhile: yes
 [INF] [resource:crystal_palace] [crystal_palace] station sky set by the server: bucket 77 at 01:00, clock stopped, weather sunny
@@ -369,6 +379,9 @@ was already running can't load a new world package.
 | `/cp_spawn [id]` | operators | Places a player (you, or player `id`) at the join spawn now. |
 | `/cp_spawn on` / `off` | operators | Switches the join spawn on or off until the next restart (`spawn.onJoin` is the lasting switch). |
 | `/cp_seat [seat] [forward] [up]` | operators | Sits you in a shuttle seat for a minute (the nearest free one, or e.g. `4B`), with the seat posture `forward`/`up` metres from the seat's pivot: to see how it fits and tune `shuttle.seats.forward`/`up`. `/cp_seat off` stands you up. |
+| `/cp_lifts` | operators | Writes the station's lifts to the server log: which are adopted (elevator id, hash and where it came from), where each stands, its trips, and in which players' games it shows synced. |
+| `/cp_lifts call <lift> <floor>` | operators | Sends a lift to a floor from the server (lifts: `grand`, `north`, `spoke`, `ring`, `north_spoke_1`, `north_spoke_2`, `north_ring`; floors from 0 at the bottom). Two players near it must both see it go: the test for the sync. |
+| `/cp_lifts forget <lift\|all>` | operators | Drops a lift's learned hash and releases it; the next game that sees it reports it again. |
 
 ## Permissions (ACL)
 
@@ -377,7 +390,7 @@ Open77 has one source of rights: the server ACL (`acl.jsonc`, written by Warden'
 
 | Permission | Lets a player |
 |---|---|
-| `command.cp_go`, `command.cp_back`, `command.cp_status`, `command.cp_debug`, `command.cp_rooms`, `command.cp_spawn`, `command.cp_seat` | Use the operator commands. `command.cp_go` also counts as staff for the areas below. |
+| `command.cp_go`, `command.cp_back`, `command.cp_status`, `command.cp_debug`, `command.cp_rooms`, `command.cp_spawn`, `command.cp_seat`, `command.cp_lifts` | Use the operator commands. `command.cp_go` also counts as staff for the areas below. |
 | `crystal_palace.staff` | Into the staff area (`U5`), the casino back office (`LB`) and the Head Admin Dome (`T2`), which holds the Head Admin office. |
 | `crystal_palace.admin` | The same areas. The config also has an admin-only level (`guards.admin`), but no sector uses it in r11. |
 
@@ -391,7 +404,7 @@ A role you can paste into `acl.jsonc` (then give it to a principal with `"role":
   { "name": "palace-staff", "permissions": [ "crystal_palace.staff" ] },
   { "name": "palace-admin", "permissions": [ "crystal_palace.admin", "command.cp_go", "command.cp_back",
                                               "command.cp_status", "command.cp_debug", "command.cp_rooms",
-                                              "command.cp_spawn", "command.cp_seat" ] }
+                                              "command.cp_spawn", "command.cp_seat", "command.cp_lifts" ] }
 ]
 ```
 
@@ -423,6 +436,11 @@ Everything you are likely to change is in `resources/crystal_palace/shared/confi
 | `hotel.roomBucketBase` | `7700` | Room *n*'s shared copy is bucket 7700 + *n* (7701 to 8200). |
 | `hotel.privateBucketBase` | `9000` | Player *p* alone in someone else's room, or in a suite, is in bucket 9000 + *p*. |
 | `hotel.maxInvites`, `hotel.sweepMs` | 8, 1000 | Guests per room; how often everyone's position is checked against the rooms. |
+| `lifts.enabled` | `true` | The server adopts the station's lifts so every player sees the same one. `false`: every game runs its own copy, as before 0.6.0. |
+| `lifts.list` | the world's 7 lifts | Each lift's place, floors, start floor and speed (the world's own: the tests check they match `crystal_palace.ncwe`), its floor names for the log, and `anchors`: the height of the point Open77 sends its state from. `engine = "0x..."` pins a lift's hash (the log prints every hash it learns). |
+| `lifts.matchM` | 3.5 m | A lift a game reports is a station lift when it stands this close (across) to one. |
+| `lifts.holdMs`, `lifts.restMs` | 8000, 30000 | The Grand Lift's point moves at most every 8 s, and goes back to the Sky Deck end after 30 s with nobody near either end. |
+| `lifts.waitWarnMs`, `lifts.toPlayer` | 10000, `true` | A game within reach of a lift that still does not show it after this long is logged; lift lines about a player's game also go to that game's own log. |
 | `log.whereEveryMs`, `log.sectorChanges` | 60000, true | A position line per player on the station each minute; a line for each sector change. |
 
 Pick bucket numbers that no other resource on your server uses (for example, a character-selection screen that
@@ -511,17 +529,43 @@ sector reports move players at once. Disconnecting releases the room and the pla
 ### Lifts
 
 The lifts are NCWE elevators: the Grand Lift (7 stops), the North Lift (4 stops), two north spoke lifts, a spoke
-lift and two ring elevators. They are part of the world package and run in each player's game. NCWE puts each
-lift's call panel on the wall beside its landing door; the shaft walls have a window cut around every panel with a
-recessed niche behind it, so all 21 panels can be seen and used. The Grand Lift and the North Lift run side by side
-in two shafts of about 7 by 6.2 m each, 521 m tall, with a lit line up every corner; the station's core is cut away
-round them as a 16-sided column 66 m across, with a floor laid at its bottom and a lit white cap at its top, under
-the spire.
+lift and two ring elevators. They are part of the world package. NCWE puts each lift's call panel on the wall beside
+its landing door; the shaft walls have a window cut around every panel with a recessed niche behind it, so all 21
+panels can be seen and used. The Grand Lift and the North Lift run side by side in two shafts of about 7 by 6.2 m
+each, 521 m tall, with a lit line up every corner; the station's core is cut away round them as a 16-sided column
+66 m across, with a floor laid at its bottom and a lit white cap at its top, under the spire.
+
+**One lift for everyone** (0.6.0, `server/lifts.lua`, `client/lifts.lua`). A game runs its own copy of every lift:
+before 0.6.0, one player called a lift and only their game saw it move. Open77's network elevators share a lift
+once the server **adopts** it: the server then owns the lift's state in the station's bucket (where it stands, a
+trip with its target, the doors), every game near the lift shows that state with the game's own lift (its motion,
+sound and doors), and a button press becomes a request to the server, which starts the trip for everyone. A lift is
+adopted by its engine hash, which only a game can read, so:
+
+1. Every game on the station looks at the lifts around it every 2 seconds (`Open77.elevators.nearby`, which lists a
+   lift within 300 m of the foot of its shaft) and at the server's lifts it has (`Open77.elevators.all`), and sends
+   both to the server when something changed, and every 10 seconds anyway.
+2. The server takes a reported lift as one of the seven when the player stands in the station's bucket within 300 m
+   of it, it stands within 3.5 m (across) of a configured lift and it has that lift's floor count; then it adopts
+   it, at the floor that game shows, and keeps the hash (`Open77.kvp`, in the resource's `data/` folder, which the
+   deploy kit carries over to the next version). At the next start the lifts it knows are adopted at once.
+3. From the games' lists the server logs, once per player and lift, that the lift is synced in that game; a game
+   within reach that has not received it after 10 seconds, or that got it but has no lift with that hash loaded, is
+   logged with what to do. A hash that turns out wrong (the world rebuilt) is replaced by the one the games keep
+   seeing at that place, as long as no game ever showed the old one synced.
+
+Open77 sends a lift's state to the games within 225 m of one point and keeps sending it up to 275 m. Each lift is
+adopted at a point on its shaft from which its landings are in reach; the start lines list every landing. The Grand
+Lift's shaft is 508 m tall, too tall for one point, so it has two: the Resort Ring (the Casino Ring up to the Sky
+Deck in reach; the Palace Cinema and the Dome kept for riders) and 50 m lower (the Palace Cinema up to the Sky
+Garden in reach). It sits at the first and moves to the second while players come back towards the cinema's
+landing and nobody is near its top two; it moves only while it stands still, and goes back after 30 seconds with
+nobody near either end.
 
 ## Logs and troubleshooting
 
 Everything the resource does is logged with a `[crystal_palace]` prefix. Look for `travel`, `guard:`, `hotel:`,
-`sector` and `status:` lines. The deploy kit logs to `/var/log/crystal-palace/` (`deploy-*.log`,
+`lifts:`, `sector` and `status:` lines. The deploy kit logs to `/var/log/crystal-palace/` (`deploy-*.log`,
 `rollback-*.log`).
 
 | Symptom | Look at | Usually |
@@ -534,6 +578,8 @@ Everything the resource does is logged with a `[crystal_palace]` prefix. Look fo
 | Players stand in the shuttle instead of sitting | The `shuttle: seats` start line; `shuttle #N: player ... sits down` / `could not sit down` lines; `seat:` lines in the player's game log | `seats OFF (no Open77.animations.playAt ...)`: the server build has no placed postures. `could not sit down (permission_denied...)`: the manifest lost `players.animations.control`. `no longer seated (...)`: the reason the game gave. `/cp_seat` tries the posture by hand. |
 | Players end up under the map after a landing | `landing:` lines on the server; `[crystal_palace] landing: +... s` in the player's game log | `put back on it (n/3)` lines mean the floor came late and the guard caught it. `BELOW the mark` in the game log with no put-back means the mark itself is wrong: check the point's height against the ground there. |
 | Someone can't get into the dome | `guard:` lines | The ACL doesn't grant `crystal_palace.staff`, `crystal_palace.admin` or `command.cp_go`. |
+| Two players see a lift in different places | `lifts:` lines, `/cp_lifts`; `[crystal_palace] lifts:` lines in each player's game log | `not adopted -- waiting for a game on the station to see it`: no game has reported it from within 300 m of the foot of its shaft yet (the Grand Lift: go down to the Resort Ring or lower). `is synced in player N's game` for both players means both games show the server's lift. `has not received the lift's state` names a game the server's state did not reach; `has no lift with that hash loaded` means the hash is wrong for that game (`/cp_lifts forget <lift>`). At the Grand Lift, `players near ... and near ...` means players are at both ends: the other end runs its own copy until one end is free. |
+| A lift does not move when called | `lifts: ... trip #` lines | No trip line: the press did not reach the server (the lift is that game's own copy). A trip ending `the server's 60 s limit ended it` means the game of the player who sent it did not say it arrived (it left the lift's reach on the way). |
 | A deploy refuses | The first `FAILED:` line | Players connected; ArchiveXL too old or not listed; wrong folder or unit. Nothing changed. |
 | A deploy put the server back | The `[ERR]` lines it prints | Fix what they name. The server is as it was before the deploy. |
 | Only some resources run after a manual install | `[ERR] Automatic resource start failed` | That resource failed, and every one after it never started. |
@@ -580,7 +626,7 @@ fractions of a millisecond like the real one:
 ```bash
 python3 -m pip install lupa
 python3 tests/run_tests.py resources/crystal_palace world/crystal_palace.layout.json
-# ... 377 checks, "ALL PASS"
+# ... 447 checks, "ALL PASS"
 ```
 
 They cover:
@@ -607,6 +653,18 @@ They cover:
 - Rejoins on the station.
 - The hotel: check-in, private copies, invites, visits, the corridor, suites, check-out, disconnects, all 500
   room doors, and servers without a bucket API or without `setPlayer`.
+- The lifts ([`tests/lifts_e2e.py`](tests/lifts_e2e.py)): the server against a stand-in for Open77's elevator
+  authority ([`tests/elevators_fake.lua`](tests/elevators_fake.lua): adoption, requests with the 18 m check, trips
+  that end on the rider's word or the 60 s limit, state sent within 225 m and kept to 275 m), and players' games
+  (`client/lifts.lua`, each in its own Lua state) that report what they see. Two games share the Grand Lift and the
+  North Lift; nothing is adopted from the Sky Deck (the feet of the big lifts are beyond 300 m); a trip sent by one
+  game reaches both; riders keep the lift down to the Palace Cinema; the Grand Lift's point moves to the cinema end
+  and back, stays put with players at both ends, and rests at the Sky Deck end; restarts adopt from the kept hashes
+  at the kept floors; a stale hash is replaced; another resource's adoption is left alone; reports from another
+  bucket, from too far, of a lift no one configured or with the wrong floor count, and malformed ones are refused;
+  a game that never gets a state and a game without the lift loaded are logged; `/cp_lifts`, `call` and `forget`.
+  And the configured lifts against the world's elevators (place, floors, start floor, speed), and every landing in
+  reach of one of its lift's points.
 - The world project ([`tests/world_checks.py`](tests/world_checks.py), run by `run_tests.py` when
   `world/crystal_palace.ncwe` sits next to the layout): about 22,800 points through every room, walkway, bridge,
   wheel room, lift shaft, the gangway and the shuttle cabin lie inside the hull's cut boxes, while the hull's outer
@@ -626,14 +684,18 @@ They cover:
 Before each release, the deploy kit is also run against a copy of the real server (Open77 2.50.0+op77.223): a
 good deploy, a tampered kit (refused), a deliberately broken one (put back in under a minute), the
 Staging-then-Live chain, and the rollback. A bot client over the real network protocol then joins, is placed at
-Here, and flies `/shuttle` down and `/cp_shuttle` back up.
+Here, and flies `/shuttle` down and `/cp_shuttle` back up. For the lifts (0.6.0) a bot reports lifts the way a
+game does: the real server adopts them, sends the bot the Grand Lift's state on the Sky Deck (224.9 m from its
+point) and at the cinema's landing once the point has moved, accepts the bot's button presses and its arrivals,
+runs `/cp_lifts call`, keeps the hashes over a restart and a redeploy (`data/` carried over).
 
 ## Repository layout
 
 ```text
 crystal-palace/
 ├─ resources/
-│  ├─ crystal_palace/            Lua resource 0.5.3 (server: main, spawn, shuttle, hotel; client: sky + sectors)
+│  ├─ crystal_palace/            Lua resource 0.6.0 (server: main, spawn, shuttle, hotel, lifts; client: sky +
+│  │                             sectors, lifts)
 │  └─ crystal_palace_world/      NCWE world 1.0.12: open77.lua, ncwe-export.json, dist/crystal-palace-world.zip
 ├─ world/
 │  ├─ crystal_palace.ncwe        the NCWE Studio project (open this in Studio)
@@ -644,7 +706,8 @@ crystal-palace/
 │  ├─ tools/                     jsonc load-rule editor, config check, query/log helpers
 │  ├─ build-kit.sh               builds dist/cp-kit.tgz (+ .sha256) from this repository
 │  └─ windows/                   one-click runners: Deploy-CrystalPalace*.bat/.ps1, Rollback-CrystalPalace*.bat/.ps1
-├─ tests/                        run_tests.py + harness.lua, server_test.lua, client_test.lua, world_checks.py
+├─ tests/                        run_tests.py + harness.lua, server_test.lua, client_test.lua, world_checks.py,
+│                                lifts_e2e.py + elevators_fake.lua
 └─ docs/
    ├─ SECTORS.md                 every sector with its bounds
    └─ images/                    hero.jpg, social-preview.jpg (for GitHub's Settings > Social preview),
@@ -663,6 +726,18 @@ crystal-palace/
   call panels and walking down the pool steps; how the join spawn gets along with other resources that place joiners;
   how the chair posture sits in the Space Force One seats (the posture is the game's generic lean-back chair, and
   the seats are reclined: `/cp_seat 4B 0.5 0.08` tries other offsets in game).
+- **New in 0.6.0, not yet seen in game: two players sharing a lift.** The server side and the network are tested
+  against the real server with a bot (adoption, its state sent where it should be, button presses, arrivals); how
+  the game shows the NCWE lifts from the server's state can only be seen in game. To check: two players at the Grand
+  Lift's landing on the Sky Deck, `/cp_lifts call grand 3` (both must see it leave), then one calls it back with
+  the button; `/cp_lifts` should list both players as synced.
+- **The lifts after a fresh install**: a lift is adopted once a game reports it, and a game lists a lift only within
+  300 m of the foot of its shaft, so the first trip down the Grand Lift (from the Resort Ring or below) and the
+  North Lift (from the Sky Garden or below) runs in that game alone; from then on the hash is kept, also over
+  restarts and updates. At the Grand Lift, players at the cinema's landing and at its top at the same time cannot
+  both have it: the end that had it keeps it and the other end's games run their own copy until one end is free
+  (logged). The Head Admin Dome's landings are in reach only for riders (who keep the lift from the landing they
+  boarded at).
 - **New in r13, not yet seen in game**: the holo fish swimming (Studio shows them still; each loop is the game's own
   Corpo Plaza animation, at the plaza's size, inside the box the tests keep clear of the station); how the shafts'
   lit corner lines and the light panels of the cap under the spire glow (Studio draws no glow); the paintings'
@@ -691,6 +766,7 @@ crystal-palace/
 
 | Kit | World | Resource | Highlights |
 |---|---|---|---|
+| r13c | 1.0.12 (r13) | 0.6.0 | One lift for everyone: the server adopts the station's seven lifts (Open77's network elevators), so all players near a lift see the same cabin, trip and doors and a button press is a request to the server. The players' games report the lifts they see; the server learns each lift's engine hash from them, keeps it (`data/`, carried over by the deploy kit) and adopts the lift at once at the next start. Each lift is adopted at a point from which its landings are in reach; the Grand Lift's 508 m shaft has two (the Resort Ring, and 50 m lower while players come back to the cinema). In-depth `lifts:` logging, `/cp_lifts` (status, `call`, `forget`), 70 new tests (447). |
 | r13 | 1.0.12 (r13) | 0.5.3 | The lift area rebuilt: the station's grey core column cut away round the lifts (16 more cut boxes, 250 in all), the Grand Lift and the North Lift each in a slim shaft with lit corner lines, and an entrance at all 11 of their landings (columns, a lintel with the lift's name, a light line, a landing mat); the old shared core, the walkway gates (but the cinema bridge's) and the lift towers on the Sky Deck and in the dome are gone. Ten of Corpo Plaza's giant holographic fish swim round the rings in view of the windows, clear of the hull. Red carpet runners along the walkways, the bridges and the gangway (9 runs, about 2.4 km). Art: 25 framed paintings, 6 posters and 9 sculptures, sparse, in 17 rooms. |
 | r12b | 1.0.11 (r12b) | 0.5.3 | The Earth, the Moon and the starfield rebuilt as full-size meshes: in game (r12) none of them showed through the windows while the station's hull did, because the game hides a mesh at the distance its own size gives it and these were 1 to 2 m quest meshes scaled up thousands of times on their nodes. Their vertices are now scaled (NCWE mesh edits) and their nodes are not; the Earth moved 450 m east to lie inside the world range; the backdrop and the hull stream from 10 km. |
 | r12 | 1.0.10 (r12) | 0.5.3 | Furnished: 69 vending machines with Brendan, the AI vending machine, in 16 places; snack, souvenir and coffee stands; Corpo Plaza's benches, ad stands, ficus trees and its two holographic fish. Real water in every pool and the terrarium ponds (the game's own pool-water surface instead of a flat water sheet). The station's grey hull mesh cut out of every room, walkway, bridge, lift shaft and the shuttle cabin (234 NCWE cut boxes), so it no longer blocks paths. World checks in the test run. |

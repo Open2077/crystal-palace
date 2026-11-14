@@ -142,6 +142,62 @@ CrystalPalace.config = {
         sweepMs = 1000,                -- how often everyone's position is checked against the rooms
     },
 
+    -- The station's seven lifts (server/lifts.lua, client/lifts.lua). In Cyberpunk a lift runs in each player's own
+    -- game: one player calls it and only their game sees it come. The server ADOPTS each lift (Open77's network
+    -- elevators): from then on it owns the lift's state in the station's bucket and every game near the lift shows the
+    -- same cabin, trip and doors. A lift is adopted by its engine hash, which only a game can read: every game on the
+    -- station reports the lifts it sees, the server checks the report (the player is in the station's bucket within
+    -- 300 m of the lift, whose place and floor count are one of the lifts below), adopts the lift, and keeps the hash
+    -- (Open77.kvp in this resource's data/ folder, carried over by deploy.sh) to adopt it as the resource starts next
+    -- time. engine = "0x...": a hash used as it is (the server log prints every hash it learns).
+    -- Open77 sends a lift's state to the games within 225 m of one point and keeps sending it up to 275 m: each lift
+    -- is adopted at a point (anchors: its height) from which its landings are in reach -- logged at start. The Grand
+    -- Lift's shaft is 508 m tall, too tall for one point: it sits at the Resort Ring (the Casino Ring up to the Sky
+    -- Deck in reach, the Palace Cinema and the Dome for riders) and moves 50 m down -- the Palace Cinema up to the Sky
+    -- Garden in reach -- while players come back towards the cinema's landing and nobody is near its top two
+    -- (want: who pulls a point there); it moves only while the lift stands still. Positions, floors and speeds are the
+    -- world's (crystal_palace.ncwe; tests/run_tests.py checks they match).
+    -- (A game on the station looks at the lifts around it every 2 s and sends its view when it changed, or every 10 s:
+    -- client/lifts.lua.)
+    lifts = {
+        enabled = true,
+        matchM = 3.5,                  -- a reported lift is a station lift when it stands this close (across) to one
+        everyMs = 1000,                -- server: how often each lift's point and the games waiting for it are checked
+        holdMs = 8000,                 -- a lift's point moves at most this often
+        restMs = 30000,                -- with nobody near either end, the Grand Lift goes back to its first point
+        waitWarnMs = 10000,            -- a game within reach that still shows its own copy this long is logged
+        toPlayer = true,               -- lift lines about a player's game also go to that game's log
+        list = {
+            { key = "grand", name = "Grand Lift", x = -14996.18, y = 10500.0, yaw = 0, speed = 20, start = 1,
+              floors = { 14918.0, 15055.0, 15116.0, 15192.0, 15250.0, 15416.0, 15426.0 },
+              names = { "Palace Cinema", "Casino Ring", "Galleria", "Resort Ring", "Sky Garden", "Sky Port - Sky Deck",
+                        "Head Admin Dome" },
+              anchors = {
+                  { z = 15192.0, name = "the Sky Deck end", want = { zMin = 15380, zMax = 15445, nearM = 18 } },
+                  { z = 15142.0, name = "the Palace Cinema end", want = { zMin = 14900, zMax = 14965, nearM = 80 } },
+              } },
+            { key = "north", name = "North Lift", x = -15003.82, y = 10500.5, yaw = 180, speed = 20, start = 2,
+              floors = { 15055.0, 15192.0, 15416.0, 15426.0 },
+              names = { "Food Hall - Arms Market", "Grand Hotel", "Sky Port - Sky Deck", "Head Admin Dome" },
+              anchors = { { z = 15240.5 } } },
+            { key = "spoke", name = "Spoke lift", x = -14997.5, y = 10078.5, yaw = 180, speed = 6, start = 0,
+              floors = { 15042.02, 15055.0 }, names = { "Casino ring", "Grand Lift walkway" },
+              anchors = { { z = 15048.5 } } },
+            { key = "ring", name = "Ring elevator", x = -14994.335, y = 10067.287, yaw = -179.25, speed = 14, start = 0,
+              floors = { 15042.02, 15192.0 }, names = { "Casino ring", "Resort ring" },
+              anchors = { { z = 15117.0 } } },
+            { key = "north_spoke_1", name = "North spoke lift 1", x = -15005.99, y = 10922.0, yaw = 0, speed = 8, start = 1,
+              floors = { 15042.02, 15055.0 }, names = { "Food Hall - Arms Market", "North Lift walkway" },
+              anchors = { { z = 15048.5 } } },
+            { key = "north_spoke_2", name = "North spoke lift 2", x = -14998.37, y = 10922.0, yaw = 0, speed = 8, start = 1,
+              floors = { 15042.02, 15055.0 }, names = { "Food Hall - Arms Market", "North Lift walkway" },
+              anchors = { { z = 15048.5 } } },
+            { key = "north_ring", name = "North ring elevator", x = -14994.335, y = 10932.713, yaw = -0.75, speed = 14,
+              start = 0, floors = { 15042.02, 15192.0 }, names = { "Food Hall - Arms Market", "Grand Hotel lobby" },
+              anchors = { { z = 15117.0 } } },
+        },
+    },
+
     log = {
         whereEveryMs = 60000,          -- one line per player on the station
         sectorChanges = true,          -- one line each time a player's game reports a new sector

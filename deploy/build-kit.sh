@@ -43,6 +43,8 @@ mkdir -p "$STAGE/tools" "$STAGE/resources"
 cp "$ROOT"/deploy/tools/*.py "$ROOT"/deploy/tools/*.sh "$STAGE/tools/"
 cp -R "$ROOT/resources/crystal_palace" "$ROOT/resources/crystal_palace_world" "$STAGE/resources/"
 find "$STAGE" -name '__pycache__' -prune -exec rm -rf {} +
+# a resource's data/ (its Open77.kvp store, e.g. from a local server) is the server's own: never shipped
+rm -rf "${STAGE:?}/resources/crystal_palace/data" "${STAGE:?}/resources/crystal_palace_world/data"
 chmod 755 "$STAGE/deploy.sh" "$STAGE/rollback.sh"
 (cd "$STAGE" && find . -type f ! -name SHA256SUMS -print0 | LC_ALL=C sort -z | xargs -0 sha256sum > SHA256SUMS)
 

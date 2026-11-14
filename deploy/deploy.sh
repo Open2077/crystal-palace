@@ -13,11 +13,12 @@
 #   3. backup: server.jsonc and any earlier crystal_palace* folders -> <target>/.crystal-palace-backup/<time>/;
 #      reports what the join spawn, the shuttle's seats and the landings did since the server last started (the
 #      restart wipes it)
-#   4. installs resources/crystal_palace_world (the NCWE world package) and resources/crystal_palace,
-#      lists both in resources.load (text edit, comments kept), validates with --check-config
+#   4. installs resources/crystal_palace_world (the NCWE world package) and resources/crystal_palace (its data/
+#      folder -- the lifts' learned hashes, Open77.kvp -- carried over from the earlier install), lists both in
+#      resources.load (text edit, comments kept), validates with --check-config
 #   5. restarts the unit and checks: listening, both resources started, crystal_palace's own start line (version,
-#      build, sectors), its sky report and its hotel line, no script errors from them, at least as many resources
-#      started as before
+#      build, sectors), its sky report, its hotel line and its lifts line, no script errors from them, at least as many
+#      resources started as before
 #   6. anything off -> puts the backup back and restarts (rollback.sh), exit 1
 set -Eeuo pipefail
 
@@ -127,6 +128,13 @@ if [ -n "$JOINLINES" ]; then
 else
   log "joins, seats and landings on this server since its last start: no lines (nobody joined or flew, or an older crystal_palace)"
 fi
+# The lifts the server adopted and the games that showed them synced (0.6.0 and later): the hashes are kept in
+# crystal_palace's data/ folder, which step 4 carries over.
+LIFTLINES="$(serverlog_current_run | grep -a -E '\[crystal_palace\] lifts: .*(adopted as elevator|kept for the next start|NOT kept|is synced in player|has not received|has no lift with that hash|adoption refused|already adopted by|the world changed)' | redact | tail -n 40 || true)"
+if [ -n "$LIFTLINES" ]; then
+  log "lifts on this server since its last start (the last 40 lines, before this restart):"
+  printf '%s\n' "$LIFTLINES" | sed 's/^/    | /'
+fi
 
 PUT_BACK_STARTED=""
 put_back() {
@@ -148,6 +156,11 @@ owner="$(stat -c '%u:%g' "$TARGET/resources")"
 for r in "${RESOURCES[@]}"; do
   rm -rf "${TARGET:?}/resources/.$r.cpnew"
   cp -a "$KIT/resources/$r" "$TARGET/resources/.$r.cpnew"
+  # a resource's own store (Open77.kvp: crystal_palace keeps the lifts' hashes there) survives the update
+  if [ -d "$TARGET/resources/$r/data" ] && [ ! -e "$TARGET/resources/.$r.cpnew/data" ]; then
+    cp -a "$TARGET/resources/$r/data" "$TARGET/resources/.$r.cpnew/data"
+    log "resources/$r/data carried over ($(find "$TARGET/resources/$r/data" -type f | wc -l) file(s): the resource's Open77.kvp store)"
+  fi
   chown -R "$owner" "$TARGET/resources/.$r.cpnew"
   rm -rf "${TARGET:?}/resources/$r"
   mv "$TARGET/resources/.$r.cpnew" "$TARGET/resources/$r"
@@ -166,7 +179,7 @@ serverlog_mark
 t0="$(date +%s)"
 "$SYSTEMCTL" restart "$UNIT"
 log "restart issued after $(( $(date +%s) - t0 )) s"
-deadline=$(( $(date +%s) + WAIT_SECONDS )); listening=""; world=""; travel=""; station=""; sky=""; hotel=""
+deadline=$(( $(date +%s) + WAIT_SECONDS )); listening=""; world=""; travel=""; station=""; sky=""; hotel=""; lifts=""
 while [ "$(date +%s)" -lt "$deadline" ]; do
   sleep 3
   "$SYSTEMCTL" is-active --quiet "$UNIT" || { sleep 6; "$SYSTEMCTL" is-active --quiet "$UNIT" || put_back "$UNIT is not running after the restart"; }
@@ -177,7 +190,9 @@ while [ "$(date +%s)" -lt "$deadline" ]; do
   [ -n "$station" ] || station="$(grep -a -m1 -E '\[crystal_palace\] started [0-9]' <<<"$out" || true)"
   [ -n "$sky" ] || sky="$(grep -a -m1 -E '\[crystal_palace\] station sky' <<<"$out" || true)"
   [ -n "$hotel" ] || hotel="$(grep -a -m1 -E '\[crystal_palace\] hotel: [0-9]+ rooms' <<<"$out" || true)"
-  if [ -n "$listening" ] && [ -n "$world" ] && [ -n "$travel" ] && [ -n "$station" ] && [ -n "$sky" ] && [ -n "$hotel" ]; then break; fi
+  [ -n "$lifts" ] || lifts="$(grep -a -m1 -E '\[crystal_palace\] lifts: [0-9]+ station lifts' <<<"$out" || true)"
+  if [ -n "$listening" ] && [ -n "$world" ] && [ -n "$travel" ] && [ -n "$station" ] && [ -n "$sky" ] && [ -n "$hotel" ] \
+     && [ -n "$lifts" ]; then break; fi
   # the server starts resources in resources.load order and STOPS at the first one that fails: no point waiting
   if grep -a -q -E '\[(ERR|FTL)\] Automatic resource start failed' <<<"$out"; then
     log "the server reported a resource that failed to start -- not waiting any longer"; break
@@ -191,6 +206,8 @@ out="$(serverlog_since_start)"
 [ -n "$station" ] || station="$(grep -a -m1 -E '\[crystal_palace\] started [0-9]' <<<"$out" || true)"
 [ -n "$sky" ] || sky="$(grep -a -m1 -E '\[crystal_palace\] station sky' <<<"$out" || true)"
 [ -n "$hotel" ] || hotel="$(grep -a -m1 -E '\[crystal_palace\] hotel: [0-9]+ rooms' <<<"$out" || true)"
+[ -n "$lifts" ] || lifts="$(grep -a -m1 -E '\[crystal_palace\] lifts: [0-9]+ station lifts' <<<"$out" || true)"
+liftstart="$(grep -a -m1 -E '\[crystal_palace\] lifts: [0-9]+ of [0-9]+ lifts adopted at start' <<<"$out" || true)"
 spawnline="$(grep -a -m1 -E '\[crystal_palace\] join spawn: ' <<<"$out" || true)"
 shuttleline="$(grep -a -m1 -E '\[crystal_palace\] shuttle: /' <<<"$out" || true)"
 seatline="$(grep -a -m1 -E '\[crystal_palace\] shuttle: seats ' <<<"$out" || true)"
@@ -203,6 +220,8 @@ log "travel    : ${travel:-<not seen>}"
 log "station   : ${station:-<not seen>}"
 log "sky       : ${sky:-<not seen>}"
 log "hotel     : ${hotel:-<not seen>}"
+log "lifts     : ${lifts:-<not seen>}"
+log "lifts now : ${liftstart:-<not seen>}"
 log "spawn     : ${spawnline:-<not seen>}"
 log "shuttle   : ${shuttleline:-<not seen>}"
 log "seats     : ${seatline:-<not seen>}"
@@ -223,6 +242,12 @@ grep -q 'started' <<<"$travel" || put_back "crystal_palace did not start"
 [ -n "$station" ] || put_back "crystal_palace did not log its own start line (its start handler failed?)"
 # the Grand Hotel's module (server/hotel.lua) logs its room count when it loads: no line = it failed to load.
 [ -n "$hotel" ] || put_back "crystal_palace's hotel module did not log its rooms (server/hotel.lua failed to load?)"
+# the lifts module (server/lifts.lua) logs the station's lifts when it loads: no line = it failed to load.
+[ -n "$lifts" ] || put_back "crystal_palace's lifts module did not log its start line (server/lifts.lua failed to load?)"
+case "$lifts" in
+  *"network elevators on"*) log "lifts: the server adopts the station's lifts as games report them (one lift for everyone)" ;;
+  *) log "WARNING: the station's lifts are not synced on this server (${lifts}): every game runs its own copy" ;;
+esac
 # the join spawn (server/spawn.lua) and the shuttle (server/shuttle.lua) log their settings at start: no line = no module.
 [ -n "$spawnline" ] || put_back "crystal_palace's join spawn did not log its start line (server/spawn.lua failed to load?)"
 [ -n "$shuttleline" ] || put_back "crystal_palace's shuttle did not log its start line (server/shuttle.lua failed to load?)"
@@ -276,6 +301,7 @@ grep -a -E 'crystal_palace|preloads .*crystal|listening on UDP|ERR\]|FTL\]' <<<"
 log "in game: every player who joins starts on the Sky Deck (\"Here\"); /shuttle (or /cp_shuttle) anywhere on the station flies down to NCX Spaceport's terminal, seated, and at NCX (the terminal, the gate or the pad) flies back up; /cp_where names your sector"
 log "in game: /room on the station checks you into the Grand Hotel (a private copy of your room); /room leave, /room invite <id>, /room visit <id>"
 log "in game (operator): /cp_go = Sky Port, /cp_back = NCX, /cp_status = report in the server log, /cp_debug = sector toasts, /cp_rooms = the hotel, /cp_spawn [id] = put a player at the join spawn, /cp_spawn on|off = the join spawn itself, /cp_seat [seat] [forward] [up] = try the shuttle seat posture (/cp_seat off)"
+log "in game (operator): /cp_lifts = the station's lifts in the server log, /cp_lifts call <lift> <floor> = send one (a test with two games: both see it go), /cp_lifts forget <lift|all> = learn a lift's hash again"
 log "undo: sudo bash $BACKUP/rollback.sh $TARGET $UNIT $BACKUP"
 log "backup: $BACKUP   log: $LOG"
 trap - ERR

@@ -4,6 +4,8 @@ usage: run_tests.py <resource dir> <layout.json> [--echo]
   sectors: every sector's own centre resolves to that sector; named points land where they should
   server:  travel, shuttle up/down/cancel, guards, sector reports, commands, disconnects (server_test.lua)
   client:  70 simulated minutes on the station against an opx-style weather authority (client_test.lua)
+  lifts:   the station's lifts adopted from the games' reports, two games sharing them, the Grand Lift's two points,
+           restarts, stale hashes, refusals, /cp_lifts (lifts_e2e.py against elevators_fake.lua)
   world:   the generated world project next to the layout: station cut-out, real water, furnishing, seats, backdrop,
            the lift area, holo fish, red runners, art (world_checks.py)
 """
@@ -124,12 +126,48 @@ th = math.radians(-135.0)
 ok("a U4 suite answers 'suite'", room_at(cx + 419 * math.cos(th) + sx, cy + 419 * math.sin(th) + sy, HT["floor"] + sz + 1.0) == "suite")
 ok("describe names the room", "room 17" in describe(*[v + o for v, o in zip(HT["rooms"]["17"][:3], (sx, sy, sz + 1.0))]),
    describe(*[v + o for v, o in zip(HT["rooms"]["17"][:3], (sx, sy, sz + 1.0))]))
+# the lifts the server adopts (config.lifts.list) are the world's elevators: place, floors, start floor, speed
+world_path = os.path.join(os.path.dirname(os.path.abspath(layout_path)), "crystal_palace.ncwe")
+LC = lua.eval("CrystalPalace.config.lifts")
+cfg_lifts = [LC["list"][i] for i in range(1, len(LC["list"]) + 1)]
+if os.path.exists(world_path):
+    W = json.load(open(world_path))["Changes"]["Elevators"]
+    world_by_name = {e["Name"]: e for e in W.values()}
+    ok("config.lifts lists the world's %d elevators by name" % len(W),
+       sorted(world_by_name) == sorted(c["name"] for c in cfg_lifts), (sorted(world_by_name), sorted(c["name"] for c in cfg_lifts)))
+    bad = []
+    for c in cfg_lifts:
+        e = world_by_name.get(c["name"])
+        if not e:
+            continue
+        zs = [c["floors"][i] for i in range(1, len(c["floors"]) + 1)]
+        wz = [e["Position"]["Z"] + f["Height"] for f in e["Floors"]]
+        if (abs(c["x"] - e["Position"]["X"]) > 0.01 or abs(c["y"] - e["Position"]["Y"]) > 0.01 or len(zs) != len(wz)
+                or any(abs(a - b) > 0.01 for a, b in zip(zs, wz)) or c["start"] != e["StartFloor"] or c["speed"] != e["Speed"]):
+            bad.append((c["name"], (c["x"], c["y"], zs, c["start"], c["speed"]),
+                        (e["Position"]["X"], e["Position"]["Y"], wz, e["StartFloor"], e["Speed"])))
+    ok("every configured lift has the world's place, floors, start floor and speed", not bad, bad)
+else:
+    ok("the world project is there to compare the lifts with", False, world_path)
+# every landing streams the lift's state in from one of its points (225 m), but the Grand Lift's Dome (riders only)
+reach = []
+for c in cfg_lifts:
+    zs = [c["floors"][i] for i in range(1, len(c["floors"]) + 1)]
+    pts = [c["anchors"][i]["z"] for i in range(1, len(c["anchors"]) + 1)]
+    for f, z in enumerate(zs):
+        best = min(abs(z - p) for p in pts)
+        name = c["names"][f + 1]
+        if best > 224.0 and not (c["key"] == "grand" and name == "Head Admin Dome"):
+            reach.append((c["name"], name, best))
+    if abs(zs[-1] - pts[0]) > 274.0 or abs(zs[0] - pts[0]) > 274.0:
+        reach.append((c["name"], "first point holds riders at both ends", pts[0]))
+ok("every lift landing gets the lift's state from one of its points (the Grand Lift's Dome: riders only)", not reach, reach)
 report("sectors (%d)" % len(L["sectors"]), {i + 1: r for i, r in enumerate(results)})
 
 # ---------------------------------------------------------------------------------------------- server, client
-for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua", "server/main.lua", "server/spawn.lua", "server/shuttle.lua", "server/hotel.lua")),
-                             ("client (server runs an opx-style weather authority)", "client_test.lua", ("client/main.lua",)),
-                             ("client (no weather authority)", "client_test.lua", ("client/main.lua",))):
+for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua", "server/main.lua", "server/spawn.lua", "server/shuttle.lua", "server/hotel.lua", "server/lifts.lua")),
+                             ("client (server runs an opx-style weather authority)", "client_test.lua", ("client/main.lua", "client/lifts.lua")),
+                             ("client (no weather authority)", "client_test.lua", ("client/main.lua", "client/lifts.lua"))):
     lua = runtime()
     if "no weather authority" in title:
         lua.execute("AUTHORITY = false")
@@ -147,10 +185,17 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
     with open(os.path.join(here, logname), "w") as f:
         f.write("\n".join(logs[i] for i in range(1, len(logs) + 1)) + "\n")
     print("  (%d log lines in %s)" % (len(logs), logname))
+# ---------------------------------------------------------------------------------------------- lifts end to end
+# the server's lift adoption against a stand-in for Open77's elevator authority, with players' games (lifts_e2e.py)
+import subprocess
+r = subprocess.run([sys.executable, os.path.join(here, "lifts_e2e.py"), res], capture_output=True, text=True)
+sys.stdout.write(r.stdout)
+if r.returncode != 0:
+    failures += max(1, sum(1 for line in r.stdout.splitlines() if line.startswith("  FAIL")))
+    sys.stdout.write(r.stderr[-3000:])
 # ---------------------------------------------------------------------------------------------- world project
 world = os.path.join(os.path.dirname(os.path.abspath(layout_path)), "crystal_palace.ncwe")
 if os.path.exists(world):
-    import subprocess
     r = subprocess.run([sys.executable, os.path.join(here, "world_checks.py"), world, layout_path], capture_output=True, text=True)
     sys.stdout.write(r.stdout)
     if r.returncode != 0:
