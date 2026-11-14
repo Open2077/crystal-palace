@@ -9,6 +9,13 @@ usage: world_checks.py <world.ncwe> <layout.json>
             stands on a spawn or landing point or in a lift shaft
   seats:    the shuttle seat collisions are the backrests only (r11c)
   backdrop: the Earth, the Moon and the starfield are full-size meshes (r12b), stream from 10 km, inside the world range
+  lifts:    (r13) the station mesh is cut away round the Grand Lift and the North Lift (a 16-sided column), the old
+            core, gates and towers are gone, each lift has its own shaft with its doors open at every stop, a portal
+            at every landing, the Sky Deck and dome floors close round the shafts
+  fish:     (r13) ten Corpo Plaza holo fish round the rings, every swim loop clear of the rings' hull, the rims and the
+            walkways
+  runners:  (r13) red runners only on walkways, bridges, mezzanines, the gangway and the Sky Deck, never in a shaft
+  art:      (r13) framed paintings, posters and sculptures on plinths, each inside the room it is named for
 """
 import json
 import math
@@ -167,8 +174,7 @@ brendan = [e for e in vend if e["Properties"].get("Appearance") == "vending_mach
 ok("vending machines (the city's VendingMachine device): 60 or more", len(vend) >= 60, len(vend))
 ok("Brendan in 10 or more places", len(brendan) >= 10, len(brendan))
 ok("every vending machine wears a vending look", all(e["Properties"].get("Appearance", "").startswith(LOOKS) for e in vend))
-fish = [e for e in elements.values() if "flying_plaza_fish" in e["Properties"].get("Resource", "")]
-ok("Corpo Plaza's two holographic fish swim in the core", len(fish) == 2, len(fish))
+fish_all = [e for e in elements.values() if "flying_plaza_fish" in e["Properties"].get("Resource", "")]   # (r13: see below)
 ads = [e for e in elements.values() if "digital_stand_frame" in e["Properties"].get("Resource", "")]
 ok("Corpo Plaza ad stands: 20 or more", len(ads) >= 20, len(ads))
 benches = [o for o in added.values() if o.get("Mesh") and o["Mesh"]["Path"].endswith("outdoor_bench_a.mesh")]
@@ -179,12 +185,11 @@ coll_names = set(c["Name"] for c in collisions.values())
 ok("benches, stands and ad stands have collision", all(n in coll_names for n in ("galleria Corpo Plaza bench collision",
                                                                                "pool deck snack stand collision",
                                                                                "sky deck Corpo Plaza ad stand collision")))
-for e in fish:
-    x, y, z = design(e["Transform"]["Position"])
-    r = math.hypot(x - CX, y - CY)
-    ok("%s swims between the rims and the rings (r %.0f)" % (e["Name"], r), 300.0 <= r <= 360.0 and 4100 < z < 4200)
 # nothing new on a spawn/landing point or in a lift shaft
 new_pts = [design(e["Transform"]["Position"]) for e in vend + ads] + [design(o["Transform"]["Position"]) for o in benches + stands]
+# r13: the portals' columns and the sculptures' plinths stand on floors people walk too
+new_pts += [design(o["Transform"]["Position"]) for o in added.values()
+            if o["Name"].endswith(" portal column") or o["Name"].endswith(" sculpture plinth")]
 marks = []
 for key, p in sorted((L.get("points") or {}).items()):         # travel points, design frame [x, y, z, heading]
     if isinstance(p, list) and len(p) == 4 and abs(p[0]) > 1000:
@@ -203,7 +208,7 @@ for nm, mx, my, mz in marks:
         blocked.append((nm, [tuple(round(c, 1) for c in q) for q in near[:2]]))
 ok("nothing new within 2.5 m of any of the %d points" % len(marks), not blocked, blocked[:4])
 for nm, sx_, sy_ in (("Grand Lift", -14996.18, -5000.0), ("North Lift", -15003.82, -4999.5)):
-    inside = [p for p in new_pts if math.hypot(p[0] - sx_, p[1] - sy_) < 3.0]
+    inside = [p for p in new_pts if math.hypot(p[0] - sx_, p[1] - sy_) < 2.3]     # the cabin (r13: portals stand 3.5 m out)
     ok("nothing new in the %s shaft" % nm, not inside, inside[:2])
 
 # ------------------------------------------------------------------------------------------------ space backdrop
@@ -248,6 +253,177 @@ for nm, c, r in (("the Earth (atmosphere shell)", earth[0], R_ATM), ("the Moon",
 suns = [e for e in elements.values() if e["Name"] == "space_earth sunlight"]
 ok("five sunlight spots, centred on the Earth's east-west line", len(suns) == 5 and abs(
     sum(e["Transform"]["Position"]["X"] for e in suns) / 5 - earth[0]["X"]) < 1.0, [e["Transform"]["Position"]["X"] for e in suns])
+
+# ------------------------------------------------------------------------------------------------ lift area (r13)
+print("== lift area")
+GLX, GLY, NLX, NLY = -14996.18, -5000.0, -15003.82, -4999.5
+# the station mesh is cut away round the lifts: everything within r 32.5 of the axis from under the pits to the dome's
+# top band; the stem below, the spire above, the hub's discs further out and the cinema bridge's rim stay
+col = []
+for k in range(48):
+    t = math.radians(7.5 * k)
+    for r in (0.5, 9.0, 16.0, 24.0, 32.4):
+        for z in (3913.0, 3935.0, 4060.0, 4135.0, 4205.0, 4300.0, 4380.0, 4416.5, 4441.3):
+            col.append((CX + r * math.cos(t), CY + r * math.sin(t), z))
+miss = [p for p in col if not inside_cut(*p)]
+ok("the column round the lifts is cut away (%d samples, r <= 32.4, z 3913..4441.3)" % len(col), not miss,
+   "%d outside, e.g. %s" % (len(miss), [tuple(round(c, 2) for c in m) for m in miss[:3]]))
+keep = [(CX + 9.5, CY, 3905.0), (CX, CY + 9.5, 3890.0), (CX + 8.0, CY, 4450.0), (CX, CY - 8.0, 4500.0),
+        (CX + 45.0, CY, 4060.0), (CX - 50.0, CY, 4130.0), (CX, CY + 60.0, 4250.0), (CX + 44.0, CY, 3925.0)]
+ok("the stem, the spire, the hub's discs (r >= 45) and the lower rim stay", not any(inside_cut(*p) for p in keep),
+   [p for p in keep if inside_cut(*p)])
+OLD = ("central lift core", "Sky Deck lift tower", "Dome lift tower", "Cinema bridge gate", "Cinema bridge lobby gate",
+       "Casino walkway gate", "Casino walkway lobby gate", "Galleria bridge gate", "Galleria bridge lobby gate",
+       "Resort walkway gate", "Sky garden bridge gate", "North casino walkway gate", "North casino walkway lobby gate",
+       "North resort walkway gate", "Grand Lift landing sign", "North Lift landing sign")
+left = sorted({o["Name"] for t in (added, elements, collisions) for o in t.values()
+               if any(o["Name"] == f or o["Name"].startswith(f + " ") for f in OLD)})
+ok("the old core, the spindle's gates and the two hexagonal towers are gone", not left, left[:5])
+ok("the cinema bridge's gates on the hub's lower rim stay", all(any(o["Name"].startswith(f) for o in added.values())
+                                                                 for f in ("Cinema bridge outer gate", "Cinema bridge inner gate")))
+
+
+def yaw_of(o):
+    q = o["Transform"]["Rotation"]
+    return math.degrees(2.0 * math.atan2(q.get("Z", 0.0), q.get("W", 1.0))) if not q.get("IsIdentity") else 0.0
+
+
+def covers(o, p, depth=0.35):
+    """Does this Arasaka wall module (6.001 x 0.202 x 4.001 m, pivot at its +X end) cover the design point p?"""
+    x0, y0, z0 = design(o["Transform"]["Position"])
+    sc = o["Transform"]["Scale"]
+    a = math.radians(yaw_of(o))
+    dx, dy = p[0] - x0, p[1] - y0
+    lx, ly = dx * math.cos(a) + dy * math.sin(a), -dx * math.sin(a) + dy * math.cos(a)
+    return (-6.001 * sc["X"] - 1e-3 <= lx <= 1e-3 and -depth <= ly <= 0.202 * sc["Y"] + depth
+            and z0 - 1e-3 <= p[2] <= z0 + 4.001 * sc["Z"] + 1e-3)
+
+
+for nm, lx, ly, yaw, stops in (("Grand Lift", GLX, GLY, 0.0, [3918.0, 4055.0, 4116.0, 4192.0, 4250.0, 4416.0, 4426.0]),
+                               ("North Lift", NLX, NLY, 180.0, [4055.0, 4192.0, 4416.0, 4426.0])):
+    front = [o for o in added.values() if o["Name"] == nm + " shaft front"]
+    parts = {k: sum(1 for o in added.values() if o["Name"] == nm + " shaft " + k) for k in ("front", "side", "back", "roof", "pit")}
+    ok("%s: its own shaft (front, sides, back, roof, pit)" % nm, all(v > 0 for v in parts.values()), parts)
+    c, s_ = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
+    loc = lambda u, v: (lx + u * c - v * s_, ly + u * s_ + v * c)
+    door = [loc(-1.32, -3.51) + (z + 1.25,) for z in stops]           # the door's middle, on the shaft's front plane
+    blocked = [p for p in door if any(covers(o, p) for o in front)]
+    ok("%s: its doors open at all %d stops" % (nm, len(stops)), not blocked, blocked[:2])
+    beside = [loc(-1.32 + 3.0, -3.51) + (z + 1.25,) for z in stops]    # 3 m beside the door: the wall
+    ok("%s: the shaft wall stands beside its doors" % nm, all(any(covers(o, p) for o in front) for p in beside))
+    cols = sum(1 for o in added.values() if o["Name"] == nm + " portal column")
+    signs = sum(1 for o in added.values() if o["Name"].startswith(nm + " portal sign "))
+    mats = sum(1 for o in added.values() if o["Name"] == nm + " landing mat")
+    ok("%s: a portal at every landing (%d columns, %d lintel letters, %d mats)" % (nm, cols, signs, mats),
+       cols == 2 * len(stops) and mats == len(stops) and signs == 9 * len(stops))
+    lines = sum(1 for o in added.values() if o["Name"] == nm + " shaft corner light")
+    ok("%s: light lines up the shaft's four corners" % nm, lines >= 100, lines)
+ends = sorted(o["Name"] for o in added.values() if o["Name"].endswith(" end wall") and o["Name"].split(" end wall")[0] in (
+    "Bridge D1 (cinema)", "Spoke walkway L (casino ring)", "Bridge D2 (galleria)", "Spoke walkway U (resort ring)", "Bridge D3 (sky garden)"))
+ok("the five south walkways end flush with the Grand Lift's shaft", len({n for n in ends}) == 5, sorted(set(ends)))
+for nm_, need in (("lift plinth", 20), ("lift column floor", 100), ("dome cap", 20), ("dome cap light", 4),
+                  ("sky deck floor filler", 1), ("dome floor filler", 1), ("dome landing floor underside", 8)):
+    n_ = sum(1 for o in added.values() if o["Name"] == nm_)
+    ok("%s: %d piece(s)" % (nm_, n_), n_ >= need, n_)
+heads = [design(o["Transform"]["Position"]) for o in added.values() if o["Name"].startswith(("head admin sign ", "dome staff only sign "))]
+ok("the dome's HEAD ADMIN / STAFF ONLY signs hang on the Grand Lift's shaft (not in the air)",
+   len(heads) == 18 and all(abs(p_[1] - (GLY - 3.51 - 0.05)) < 0.02 and p_[2] > 4430.0 for p_ in heads), heads[:2])
+
+# ------------------------------------------------------------------------------------------------ holo fish (r13)
+print("== holo fish")
+# a fish swims a loop inside a box round its anchor (flying_plaza_fish_v1.ent's bounds, turned with its yaw): the
+# whole box must stay out of the rings' hull (their inner noses start at r 380, z 3990-4070 and 4150-4222), out of
+# the wheel rims' heights (z 4070-4150 and 4220-4300 reach r 320 / 290) and off the spokes and walkways (+-90 deg),
+# and reach a ring's windows (eye level 4044 / 4194)
+FISH_BOX = (-83.432, 83.298, -53.499, 53.214, -9.436, 43.006)
+ok("ten Corpo Plaza holo fish", len(fish_all) == 10, len(fish_all))
+angs = []
+for e in fish_all:
+    x, y, z = design(e["Transform"]["Position"])
+    q = e["Transform"]["Rotation"]
+    yaw = 0.0 if q.get("IsIdentity") else 2.0 * math.atan2(q.get("Z", 0.0), q.get("W", 1.0))
+    corners = [(x + lx * math.cos(yaw) - ly * math.sin(yaw), y + lx * math.sin(yaw) + ly * math.cos(yaw))
+               for lx in FISH_BOX[:2] for ly in FISH_BOX[2:4]]
+    r_far = max(math.hypot(cx - CX, cy - CY) for cx, cy in corners)
+    zl, zh = z + FISH_BOX[4], z + FISH_BOX[5]
+    over = lambda a, b: zl < b and zh > a
+    hull_clear = r_far < 380.0 or not (over(3990.0, 4070.0) or over(4150.0, 4222.0))
+    rims_clear = not (over(4070.0, 4150.0) or over(4220.0, 4300.0))
+    span = [math.degrees(math.atan2(cy - CY, cx - CX)) for cx, cy in corners]
+    spokes_clear = all(abs(abs(a) - 90.0) > 3.0 for a in span) and not any(
+        min(span) < sgn * 90.0 < max(span) for sgn in (-1.0, 1.0) if max(span) - min(span) < 180.0)
+    sees = (zl <= 4044.0 <= zh) or (zl <= 4194.0 <= zh)
+    angs.append(math.degrees(math.atan2(y - CY, x - CX)))
+    ok("%s: its loop (r <= %.1f, z %.0f..%.0f) stays out of the rings, the rims and the walkways, in a ring's windows" % (
+        e["Name"], r_far, zl, zh), hull_clear and rims_clear and spokes_clear and sees, (hull_clear, rims_clear, spokes_clear, sees))
+angs.sort()
+gaps = [b - a for a, b in zip(angs, angs[1:] + [angs[0] + 360.0])]
+ok("the fish are spread round the station (widest gap %.0f deg, across a spoke)" % max(gaps), max(gaps) <= 65.0, [round(g) for g in gaps])
+
+# ------------------------------------------------------------------------------------------------ red runners (r13)
+print("== red runners")
+runs = [o for o in added.values() if o["Name"].endswith(" red runner")]
+names_ = sorted({o["Name"] for o in runs})
+length = sum(max(o["Transform"]["Scale"]["X"], o["Transform"]["Scale"]["Y"]) * 6.0 for o in runs)
+ok("red runners: %d runs, %.0f m" % (len(names_), length), len(names_) == 9 and length > 2000.0, names_)
+ok("every runner tile wears the Mikoshi red floor", all(o["Mesh"]["Appearance"] == "mikoshi_red" for o in runs))
+SECT = {s_["id"]: s_ for s_ in L["sectors"]}
+
+
+def in_box(sid, x, y, z):
+    s_ = SECT[sid]
+    return s_["x0"] <= x <= s_["x1"] and s_["y0"] <= y <= s_["y1"] and s_["z0"] <= z <= s_["z1"]
+
+
+def in_sector(sid, x, y, z):
+    s_ = SECT[sid]
+    if s_["kind"] == "box":
+        return in_box(sid, x, y, z)
+    if s_["kind"] == "cyl":
+        return math.hypot(x - s_["x"], y - s_["y"]) <= s_["r"] and s_["z0"] <= z <= s_["z1"]
+    th = math.degrees(math.atan2(y - CY, x - CX))
+    r = math.hypot(x - CX, y - CY)
+    return (s_["a0"] <= th <= s_["a1"] or s_["a0"] <= th + 360.0 <= s_["a1"]) and s_["r0"] <= r <= s_["r1"] and s_["z0"] <= z <= s_["z1"]
+
+
+def tile_centre(o):
+    x, y, z = design(o["Transform"]["Position"])                      # the pivot is the tile's +X +Y corner
+    sc = o["Transform"]["Scale"]
+    return (x - 3.0 * sc["X"], y - 3.0 * sc["Y"], z)
+
+
+off = [tuple(round(c, 1) for c in tile_centre(o)) for o in runs     # (L1, L7: the two mezzanines at the rings' glass)
+       if not any(in_sector(sid, *tile_centre(o)) for sid in ("C1", "C2", "C3", "C4", "C5", "C7", "C8", "T1", "T3", "L1", "L7"))]
+ok("every runner tile lies on a walkway, a bridge, a mezzanine, the gangway or the Sky Deck", not off, off[:3])
+in_shaft = [o["Name"] for o in runs if math.hypot(tile_centre(o)[0] - GLX, tile_centre(o)[1] - GLY) < 3.6 or
+            math.hypot(tile_centre(o)[0] - NLX, tile_centre(o)[1] - NLY) < 3.6]
+ok("no runner tile inside a lift shaft", not in_shaft, in_shaft[:3])
+
+# ------------------------------------------------------------------------------------------------ art (r13)
+print("== art")
+paint = [o for o in added.values() if o["Name"].endswith(" painting")]
+frames = [o for o in added.values() if o["Name"].endswith(" painting frame")]
+posters = [o for o in added.values() if o["Name"].endswith(" poster")]
+sculpt = [o for o in added.values() if o["Name"].endswith(" sculpture")]
+plinths = [o for o in added.values() if o["Name"].endswith(" sculpture plinth")]
+scoll = [c for c in collisions.values() if c["Name"].endswith(" sculpture collision")]
+ok("framed paintings: %d, each in its frame" % len(paint), len(paint) >= 20 and len(frames) == len(paint))
+ok("frames wear the gold look (metal and default show a dark pane in Studio)", all(o["Mesh"]["Appearance"] == "gold" for o in frames))
+ok("posters in the arms market: %d" % len(posters), len(posters) == 6 and all(o["Name"].startswith("L9 ") for o in posters))
+ok("sculptures: %d, each on a plinth with collision" % len(sculpt), len(sculpt) >= 8 and len(plinths) == len(sculpt) == len(scoll))
+
+
+wrong = []
+per = {}
+for o in paint + posters + sculpt:
+    sid = o["Name"].split(" ")[0]
+    x, y, z = design(o["Transform"]["Position"])
+    per[sid] = per.get(sid, 0) + 1
+    if sid not in SECT or not in_sector(sid, x, y, z):
+        wrong.append((o["Name"], round(x, 1), round(y, 1), round(z, 1)))
+ok("every piece hangs or stands inside the room it is named for", not wrong, wrong[:3])
+ok("2-3 pieces per room (posters count as a set): %s" % per,
+   all(1 <= (v if sid != "L9" else v // 3) <= 4 for sid, v in per.items()), per)
 
 # ------------------------------------------------------------------------------------------------ seats
 print("== shuttle seats")

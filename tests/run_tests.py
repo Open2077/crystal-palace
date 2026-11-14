@@ -4,7 +4,8 @@ usage: run_tests.py <resource dir> <layout.json> [--echo]
   sectors: every sector's own centre resolves to that sector; named points land where they should
   server:  travel, shuttle up/down/cancel, guards, sector reports, commands, disconnects (server_test.lua)
   client:  70 simulated minutes on the station against an opx-style weather authority (client_test.lua)
-  world:   the generated world project next to the layout: station cut-out, real water, furnishing, seats (world_checks.py)
+  world:   the generated world project next to the layout: station cut-out, real water, furnishing, seats, backdrop,
+           the lift area, holo fish, red runners, art (world_checks.py)
 """
 import json
 import math
