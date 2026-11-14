@@ -64,21 +64,26 @@ Two resources make it work:
 
 ## Gallery
 
-Rendered in NCWE Studio's editor viewport. The game's own lighting, reflections and eye adaptation look richer
-in game.
+Rendered in NCWE Studio's editor viewport on the current build (r13). Rooms are shown in the editor's night
+preview, with the shadows lifted a little because the preview has no eye adaptation; views out into space are in
+its day preview, where the holo fish and the hull show. The editor draws no glow and leaves the paintings' canvases
+plain, so the game's own lighting, reflections and eye adaptation look richer in game. The station-and-Earth view
+in the banner is an older render: since r12b the editor draws the full-size Earth as a grey ball.
 
 | | | |
 |:---:|:---:|:---:|
-| <img src="docs/images/gallery/station-and-earth.jpg" width="280"><br>The station against the Earth | <img src="docs/images/gallery/arrivals-hall.jpg" width="280"><br>Arrivals hall | <img src="docs/images/gallery/sky-port.jpg" width="280"><br>Sky Port arrival deck |
-| <img src="docs/images/gallery/shuttle-cabin.jpg" width="280"><br>Shuttle cabin (Space Force One seats) | <img src="docs/images/gallery/north-lift.jpg" width="280"><br>The North Lift's entrance on the Sky Deck | <img src="docs/images/gallery/casino-floor.jpg" width="280"><br>Casino floor |
-| <img src="docs/images/gallery/casino-bar.jpg" width="280"><br>A casino bar by the window | <img src="docs/images/gallery/grand-hotel-corridor.jpg" width="280"><br>Grand Hotel corridor | <img src="docs/images/gallery/grand-hotel-room.jpg" width="280"><br>A Grand Hotel room |
-| <img src="docs/images/gallery/terrarium.jpg" width="280"><br>Terrarium | <img src="docs/images/gallery/food-hall.jpg" width="280"><br>Food Hall | <img src="docs/images/gallery/arms-market.jpg" width="280"><br>Arms Market |
-| <img src="docs/images/gallery/airlock-gate.jpg" width="280"><br>Airlock gate on the cinema bridge, before the Grand Lift | <img src="docs/images/gallery/lift-lobby.jpg" width="280"><br>A Grand Lift entrance on the casino walkway, call panel by the door | <img src="docs/images/gallery/ring-elevator.jpg" width="280"><br>Glass ring-elevator shaft |
-| <img src="docs/images/gallery/head-admin-dome.jpg" width="280"><br>Head Admin Dome (staff only) | <img src="docs/images/gallery/palace-cinema.jpg" width="280"><br>Palace Cinema: stadium seating | <img src="docs/images/gallery/staff-office.jpg" width="280"><br>Staff office |
-| <img src="docs/images/gallery/sky-deck-spawn.jpg" width="280"><br>Where every player starts: the Sky Deck, a red carpet to the Grand Lift | <img src="docs/images/gallery/call-panel.jpg" width="280"><br>A lift's call panel in its niche (ring elevator) | <img src="docs/images/gallery/pool-steps.jpg" width="280"><br>Steps into the lap pool |
-| <img src="docs/images/gallery/pool-bar.jpg" width="280"><br>Pool bar on the resort deck | <img src="docs/images/gallery/sky-bar.jpg" width="280"><br>The Sky Bar's back-bar | <img src="docs/images/gallery/casino-glass-bar.jpg" width="280"><br>A casino glass bar, stocked |
-| <img src="docs/images/gallery/pool-water.jpg" width="280"><br>Real water in the infinity pool, a holo fish outside the glass | <img src="docs/images/gallery/walkway-rest-stop.jpg" width="280"><br>A walkway rest stop: vending, Brendan, a Corpo Plaza bench and ad stand | <img src="docs/images/gallery/sky-deck-vending.jpg" width="280"><br>Vending on the Sky Deck, Brendan in the middle |
-| <img src="docs/images/gallery/holo-fish.jpg" width="280"><br>Giant holo fish round the rings, seen from an east casino window | <img src="docs/images/gallery/lift-atrium.jpg" width="280"><br>The lift atrium: the grey core cut away, each lift in its own slim shaft | <img src="docs/images/gallery/galleria-sculpture.jpg" width="280"><br>A crane sculpture in the Galleria, holo fish outside |
+| <img src="docs/images/gallery/station-in-orbit.jpg" width="280"><br>The station in orbit: holo fish round its rings, the Moon behind | <img src="docs/images/gallery/sky-port.jpg" width="280"><br>Sky Port gangway: a red carpet from the shuttle to the Grand Lift | <img src="docs/images/gallery/sky-deck-spawn.jpg" width="280"><br>Where every player starts: the Sky Deck and the Grand Lift |
+| <img src="docs/images/gallery/shuttle-cabin.jpg" width="280"><br>Shuttle cabin (Space Force One seats) | <img src="docs/images/gallery/arrivals-hall.jpg" width="280"><br>Arrivals hall, the west casino beyond | <img src="docs/images/gallery/north-lift.jpg" width="280"><br>The North Lift's entrance on the Sky Deck |
+| <img src="docs/images/gallery/lift-lobby.jpg" width="280"><br>A Grand Lift entrance on the casino walkway, call panel by the door | <img src="docs/images/gallery/lift-atrium.jpg" width="280"><br>The lift atrium: the grey core cut away, each lift in its own slim shaft | <img src="docs/images/gallery/airlock-gate.jpg" width="280"><br>Airlock gate on the cinema bridge, before the Grand Lift |
+| <img src="docs/images/gallery/casino-floor.jpg" width="280"><br>West casino floor | <img src="docs/images/gallery/casino-bar.jpg" width="280"><br>A casino glass bar by the window | <img src="docs/images/gallery/casino-glass-bar.jpg" width="280"><br>A casino glass bar, stocked |
+| <img src="docs/images/gallery/holo-fish.jpg" width="280"><br>Giant holo fish round the rings, seen from an east casino window | <img src="docs/images/gallery/holo-fish-rings.jpg" width="280"><br>A holo fish swimming between the rings and the hub | <img src="docs/images/gallery/terrarium.jpg" width="280"><br>Terrarium |
+| <img src="docs/images/gallery/sky-lounge.jpg" width="280"><br>Sky Lounge | <img src="docs/images/gallery/food-hall.jpg" width="280"><br>Food Hall | <img src="docs/images/gallery/arms-market.jpg" width="280"><br>Arms Market |
+| <img src="docs/images/gallery/red-carpet.jpg" width="280"><br>A red carpet down the resort walkway | <img src="docs/images/gallery/walkway-rest-stop.jpg" width="280"><br>A walkway rest stop: vending on the red carpet | <img src="docs/images/gallery/sky-deck-vending.jpg" width="280"><br>Vending on the Sky Deck, Brendan in the middle |
+| <img src="docs/images/gallery/resort-lobby.jpg" width="280"><br>Resort lobby: the ring elevator and the way to the spa | <img src="docs/images/gallery/pool-water.jpg" width="280"><br>Real water in the infinity pool | <img src="docs/images/gallery/pool-bar.jpg" width="280"><br>Pool bar on the resort deck |
+| <img src="docs/images/gallery/sky-bar.jpg" width="280"><br>The Sky Bar | <img src="docs/images/gallery/spa.jpg" width="280"><br>The spa's lap pool | <img src="docs/images/gallery/staff-office.jpg" width="280"><br>Staff office |
+| <img src="docs/images/gallery/hotel-lobby.jpg" width="280"><br>Grand Hotel lobby: a sculpture and a painting | <img src="docs/images/gallery/grand-hotel-corridor.jpg" width="280"><br>Grand Hotel corridor | <img src="docs/images/gallery/grand-hotel-room.jpg" width="280"><br>A Grand Hotel room, holo fish outside the window |
+| <img src="docs/images/gallery/palace-cinema.jpg" width="280"><br>Palace Cinema: stadium seating | <img src="docs/images/gallery/galleria-sculpture.jpg" width="280"><br>A crane sculpture in the Galleria, holo fish outside | <img src="docs/images/gallery/sky-garden.jpg" width="280"><br>Sky Garden |
+| <img src="docs/images/gallery/call-panel.jpg" width="280"><br>A ring elevator's call panel in its niche | <img src="docs/images/gallery/ring-elevator.jpg" width="280"><br>Glass ring-elevator shaft between the rings | <img src="docs/images/gallery/head-admin-dome.jpg" width="280"><br>Head Admin Dome (staff only) |
 
 ## Features
 
@@ -642,13 +647,16 @@ crystal-palace/
 ├─ tests/                        run_tests.py + harness.lua, server_test.lua, client_test.lua, world_checks.py
 └─ docs/
    ├─ SECTORS.md                 every sector with its bounds
-   └─ images/                    hero.jpg and the gallery
+   └─ images/                    hero.jpg, social-preview.jpg (for GitHub's Settings > Social preview),
+                                 make_hero.py (rebuilds both from the gallery) and gallery/
 ```
 
 ## Known limits and what still needs an in-game check
 
-- **Screenshots come from NCWE Studio's editor.** Its night preview has no eye adaptation, so the game itself is
-  brighter and richer.
+- **Screenshots come from NCWE Studio's editor.** Its night preview has no eye adaptation (the gallery lifts the
+  shadows of those shots a little), draws no glow and leaves the paintings' canvases plain, so the game itself is
+  brighter and richer. The steps into the pools no longer show in the editor: the real water's surface covers
+  them.
 - **Not yet verified in game**: how bright the Earth and the new sunlight look through the windows at the
   station's 01:00 sky; room privacy with two players (same room number, then `/room invite`); the frame rate around
   the hotel and casinos (~32k meshes); ad videos on the TV stands; the glow of the airlock fields; using the lifts'
