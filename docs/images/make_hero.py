@@ -29,12 +29,19 @@ TILES = {
     "art": ("hotel-lobby.jpg", (120, 60, 1050, 781), 0.6, 0.5, "ART  ·  GRAND HOTEL LOBBY"),
     "hotel": ("grand-hotel-corridor.jpg", None, 0.5, 0.55, "GRAND HOTEL  ·  500 ROOMS"),
     "shuttle": ("shuttle-cabin.jpg", None, 0.45, 0.6, "SHUTTLE TO ORBIT"),
+    # r15: the newest areas (1306x972 shots)
+    "snow": ("snow-realm-hot-tubs.jpg", None, 0.35, 0.45, "SNOW REALM  ·  HOT TUBS"),
+    "penthouse": ("penthouse-pool.jpg", None, 0.5, 0.45, "40 PENTHOUSE MANSIONS"),
+    "server": ("server-room.jpg", None, 0.5, 0.5, "ARASAKA SERVER ROOM"),
+    "ops": ("palace-operations-wall.jpg", None, 0.5, 0.35, "PALACE OPERATIONS"),
 }
 LAYOUTS = {
-    "hero": dict(W=1920, H=840, LEFT_W=1104, cols=2, tiles=["lift", "fish", "casino", "art", "hotel", "shuttle"],
-                 title=92, title_sp=9, sub=22, sub_sp=4.2, line=20, cap=17, cap_sp=2.2, pad=58, bar=(110, 32)),
-    "social": dict(W=1280, H=640, LEFT_W=720, cols=2, tiles=["fish", "lift", "casino", "hotel"],
-                   title=62, title_sp=6, sub=15, sub_sp=2.8, line=14.5, cap=12.5, cap_sp=1.6, pad=44, bar=(76, 22)),
+    "hero": dict(W=1920, H=840, LEFT_W=1104, cols=2, tiles=["snow", "penthouse", "casino", "fish", "server", "hotel"],
+                 title=92, title_sp=9, sub=22, sub_sp=4.2, line=20, cap=17, cap_sp=2.2, pad=58, bar=(110, 32),
+                 tagline="Casinos, a Snow Realm, forty penthouses, a 500-room hotel, giant holo fish and a shuttle to orbit"),
+    "social": dict(W=1280, H=640, LEFT_W=720, cols=2, tiles=["snow", "penthouse", "fish", "casino"],
+                   title=62, title_sp=6, sub=15, sub_sp=2.8, line=14.5, cap=12.5, cap_sp=1.6, pad=44, bar=(76, 22),
+                   tagline="Casinos, a Snow Realm, forty penthouses, a 500-room hotel and a shuttle to orbit"),
 }
 
 
@@ -126,7 +133,7 @@ def build(KIND, OUT):
     l_font = font("InterDisplay-Regular.otf", LAYOUT["line"])
     title = "CRYSTAL PALACE"
     sub = "ORBITAL LUXURY STATION  ·  OPEN77  ·  CYBERPUNK 2077"
-    line = "Casinos, spa, terrarium, food hall, arms market, a 500-room hotel, giant holo fish and a shuttle to orbit"
+    line = LAYOUT["tagline"]
     pad = LAYOUT["pad"]
     t_w = spaced_width(title, t_font, LAYOUT["title_sp"])
     l_w = l_font.getlength(line)

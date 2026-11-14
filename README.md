@@ -67,17 +67,19 @@ Two resources make it work:
 
 ## Gallery
 
-Rendered in NCWE Studio's editor viewport on the current build (r15). Rooms are shown in the editor's night
-preview, with the shadows lifted a little because the preview has no eye adaptation; views out into space are in
-its day preview, where the holo fish and the hull show. The editor draws no glow and leaves the paintings' canvases
-plain, so the game's own lighting, reflections and eye adaptation look richer in game. The station-and-Earth view
-in the banner is an older render: since r12b the editor draws the full-size Earth as a grey ball.
+Rendered in NCWE Studio's editor viewport: the Snow Realm, the Staff Residences, the server room, Palace
+Operations, the Penthouse Rotunda and the views of the lifts on the cinema level on the current build (r15), the
+other areas on r13 and r14. Rooms are shown in the editor's night preview, with the shadows lifted a little because
+the preview has no eye adaptation; views out into space are in its day preview, where the holo fish and the hull
+show. The editor draws no glow, draws glass milky or dark and leaves the paintings' canvases plain, so the game's
+own lighting, reflections and eye adaptation look richer in game. The station-and-Earth view in the banner is an
+older render: since r12b the editor draws the full-size Earth as a grey ball.
 
 | | | |
 |:---:|:---:|:---:|
 | <img src="docs/images/gallery/station-in-orbit.jpg" width="280"><br>The station in orbit: holo fish round its rings, the Moon behind | <img src="docs/images/gallery/sky-port.jpg" width="280"><br>Sky Port gangway: a red carpet from the shuttle to the Grand Lift | <img src="docs/images/gallery/sky-deck-spawn.jpg" width="280"><br>Where every player starts: the Sky Deck and the Grand Lift |
 | <img src="docs/images/gallery/shuttle-cabin.jpg" width="280"><br>Shuttle cabin (Space Force One seats) | <img src="docs/images/gallery/arrivals-hall.jpg" width="280"><br>Arrivals hall, the west casino beyond | <img src="docs/images/gallery/north-lift.jpg" width="280"><br>The North Lift's entrance on the Sky Deck |
-| <img src="docs/images/gallery/lift-lobby.jpg" width="280"><br>A Grand Lift entrance on the casino walkway, call panel by the door | <img src="docs/images/gallery/lift-atrium.jpg" width="280"><br>The lift atrium: the grey core cut away, each lift in its own slim shaft | <img src="docs/images/gallery/airlock-gate.jpg" width="280"><br>Airlock gate on the cinema bridge, before the Grand Lift |
+| <img src="docs/images/gallery/lift-lobby.jpg" width="280"><br>A Grand Lift entrance on the casino walkway, call panel by the door | <img src="docs/images/gallery/lift-atrium.jpg" width="280"><br>The lift atrium: the slim shafts rising out of the glass rotunda on the cinema level | <img src="docs/images/gallery/airlock-gate.jpg" width="280"><br>The airlock gate on the cinema bridge: the glass rotunda and the Grand Lift beyond |
 | <img src="docs/images/gallery/casino-floor.jpg" width="280"><br>West casino floor | <img src="docs/images/gallery/casino-bar.jpg" width="280"><br>A casino glass bar by the window | <img src="docs/images/gallery/casino-glass-bar.jpg" width="280"><br>A casino glass bar, stocked |
 | <img src="docs/images/gallery/holo-fish.jpg" width="280"><br>Giant holo fish round the rings, seen from an east casino window | <img src="docs/images/gallery/holo-fish-rings.jpg" width="280"><br>A holo fish swimming between the rings and the hub | <img src="docs/images/gallery/terrarium.jpg" width="280"><br>Terrarium |
 | <img src="docs/images/gallery/sky-lounge.jpg" width="280"><br>Sky Lounge | <img src="docs/images/gallery/food-hall.jpg" width="280"><br>Food Hall | <img src="docs/images/gallery/arms-market.jpg" width="280"><br>Arms Market |
@@ -86,12 +88,15 @@ in the banner is an older render: since r12b the editor draws the full-size Eart
 | <img src="docs/images/gallery/sky-bar.jpg" width="280"><br>The Sky Bar | <img src="docs/images/gallery/spa.jpg" width="280"><br>The spa's lap pool | <img src="docs/images/gallery/staff-office.jpg" width="280"><br>Staff office |
 | <img src="docs/images/gallery/hotel-lobby.jpg" width="280"><br>Grand Hotel lobby: a sculpture and a painting | <img src="docs/images/gallery/grand-hotel-corridor.jpg" width="280"><br>Grand Hotel corridor | <img src="docs/images/gallery/grand-hotel-room.jpg" width="280"><br>A Grand Hotel room, holo fish outside the window |
 | <img src="docs/images/gallery/palace-cinema.jpg" width="280"><br>Palace Cinema: stadium seating | <img src="docs/images/gallery/galleria-sculpture.jpg" width="280"><br>A crane sculpture in the Galleria, holo fish outside | <img src="docs/images/gallery/sky-garden.jpg" width="280"><br>Sky Garden |
-| <img src="docs/images/gallery/penthouse-lobby.jpg" width="280"><br>The Penthouses' lobby, across from the cinema | <img src="docs/images/gallery/penthouse-promenade.jpg" width="280"><br>The penthouse promenade: the hub through the glass, a mansion door every 8 degrees | <img src="docs/images/gallery/penthouse-great-room.jpg" width="280"><br>A Gold Empire mansion: the two-storey great room |
-| <img src="docs/images/gallery/penthouse-gallery.jpg" width="280"><br>A Midnight Violet mansion from the master suite: supercar, dining for ten, the stair | <img src="docs/images/gallery/penthouse-master-suite.jpg" width="280"><br>A Konpeki White master suite, glass onto space | <img src="docs/images/gallery/penthouse-supercar.jpg" width="280"><br>An Arasaka Noir hall: the supercar on its dais |
-| <img src="docs/images/gallery/snow-realm.jpg" width="280"><br>The Snow Realm: pines, ice crystals and igloos under the peaks | <img src="docs/images/gallery/snow-realm-fire-lounge.jpg" width="280"><br>A fire lounge in the snow: four sofas round the fire pit | <img src="docs/images/gallery/snow-realm-ice-bar.jpg" width="280"><br>The Ice Bar |
-| <img src="docs/images/gallery/staff-residence.jpg" width="280"><br>A Staff Residence (Gold Empire): the great room | <img src="docs/images/gallery/call-panel.jpg" width="280"><br>A ring elevator's call panel in its niche | <img src="docs/images/gallery/ring-elevator.jpg" width="280"><br>Glass ring-elevator shaft between the rings |
+| <img src="docs/images/gallery/penthouse-rotunda.jpg" width="280"><br>The Penthouse Rotunda: glass walls and a glass vault round the lifts, sealed to all four bridges | <img src="docs/images/gallery/penthouse-lobby-bridge.jpg" width="280"><br>The Penthouses' lobby: the north bridge meets the glass by the GRAND LIFT sign, no gap | <img src="docs/images/gallery/penthouse-lobby.jpg" width="280"><br>The Penthouses' lobby, across from the cinema |
+| <img src="docs/images/gallery/penthouse-promenade.jpg" width="280"><br>The penthouse promenade: the hub through the glass, a mansion door every 8 degrees | <img src="docs/images/gallery/penthouse-great-room.jpg" width="280"><br>A Gold Empire mansion: the two-storey great room | <img src="docs/images/gallery/penthouse-gallery.jpg" width="280"><br>A Midnight Violet mansion from the master suite: supercar, dining for ten, the stair |
+| <img src="docs/images/gallery/penthouse-master-suite.jpg" width="280"><br>A Konpeki White master suite, glass onto space | <img src="docs/images/gallery/penthouse-supercar.jpg" width="280"><br>An Arasaka Noir hall: the supercar on its dais | <img src="docs/images/gallery/penthouse-pool.jpg" width="280"><br>A Jade Garden mansion: the indoor pool along the glass, the Milky Way outside |
+| <img src="docs/images/gallery/snow-realm-doorway.jpg" width="280"><br>From the Terrarium into the Snow Realm | <img src="docs/images/gallery/snow-realm.jpg" width="280"><br>The Snow Realm: pines, ice crystals and igloos under the peaks | <img src="docs/images/gallery/snow-realm-igloo.jpg" width="280"><br>An igloo of carved snow blocks, lit from inside |
+| <img src="docs/images/gallery/snow-realm-hot-tubs.jpg" width="280"><br>A snowman by the steaming hot tubs | <img src="docs/images/gallery/snow-realm-fire-lounge.jpg" width="280"><br>A fire lounge in the snow: four sofas round the fire pit | <img src="docs/images/gallery/snow-realm-ice-bar.jpg" width="280"><br>The Ice Bar |
+| <img src="docs/images/gallery/staff-residences-lobby.jpg" width="280"><br>The Staff Residences' lobby: chandeliers, the concierge desk, glass onto space | <img src="docs/images/gallery/staff-residences-promenade.jpg" width="280"><br>The staff promenade round the spire: a residence door every 40 degrees | <img src="docs/images/gallery/staff-residence.jpg" width="280"><br>A Staff Residence (Gold Empire): the great room |
+| <img src="docs/images/gallery/staff-residence-pool.jpg" width="280"><br>An Arasaka Noir residence: the indoor pool along the glass | <img src="docs/images/gallery/call-panel.jpg" width="280"><br>A ring elevator's call panel in its niche | <img src="docs/images/gallery/ring-elevator.jpg" width="280"><br>Glass ring-elevator shaft between the rings |
 | <img src="docs/images/gallery/head-admin-dome.jpg" width="280"><br>Head Admin Dome (staff only) | <img src="docs/images/gallery/server-room-stairs.jpg" width="280"><br>The staircase up to the server room, under the dome | <img src="docs/images/gallery/server-room.jpg" width="280"><br>The server room: red Arasaka racks, the command desk |
-| <img src="docs/images/gallery/monitoring-office.jpg" width="280"><br>Palace Operations: one screen per sector, four operator desks | | |
+| <img src="docs/images/gallery/server-room-command-desk.jpg" width="280"><br>The server room's command desk: three screens between the racks | <img src="docs/images/gallery/monitoring-office.jpg" width="280"><br>Palace Operations: one screen per sector, four operator desks | <img src="docs/images/gallery/palace-operations-wall.jpg" width="280"><br>The video wall up close: every sector labelled, the operator desks below |
 
 ## Features
 
@@ -898,8 +903,11 @@ crystal-palace/
   server side and the network are tested on the real server with bots, and the panel with a stand-in for NativeUI;
   how it looks needs a staff player in game (`/cp_monitor`). The North Lift's new stop: the lift's hash is learned
   again if the five-floor lift reports a new one (logged; it then works as before).
-- **New in r14, not yet seen in game: the Penthouses.** The frame rate on the cinema's level (the world grew from
-  32k to 47k meshes, about 290 pieces in each mansion; if it stutters there, the furniture can be thinned); the
+- **The Penthouses (r14).** Two faults reported on r14 are fixed in r15: the glass on the cinema's level did not
+  close round the lift deck and its bridges (now the glass rotunda), and the lobby had a gap to fall through by the
+  GRAND LIFT sign (now the bridge meets the glass exactly). Not yet confirmed in game: the frame rate on the cinema's
+  level (the world grew from 32k to 47k meshes, about 290 pieces in each mansion; if it stutters there, the
+  furniture can be thinned); the
   showroom supercars (the game's own parked-car entities, placed as world entities like the vending machines);
   the pools' water under the master suites; the light curtains in the doorways and the gold
   pylons' glow (Studio draws no glow); the floating stairs underfoot (each tread has its own collision box). Seen in
