@@ -1,4 +1,4 @@
-# Crystal Palace sector map (r14)
+# Crystal Palace sector map (r15)
 
 Every area of the palace has a short sector id. The id shows up in three places:
 
@@ -15,6 +15,8 @@ x +0 y +15500 z +11000. The game and the logs use world coordinates; the build s
 | Id | Area | Where (design frame) | Notes |
 |---|---|---|---|
 | LB | Casino back office | angle -129..-124 deg, r 429..438, z 4040..4047 | staff only: a warning, logged |
+| T2S | Server Room | r < 11 around (-15000.0, -5000.0), z 4433..4441 | the server room over the dome's lifts (staff only, like the dome) |
+| T2M | Monitoring office | angle 116..204 deg, r 11..19, z 4425..4434 | the monitoring office: the screen wall (one screen per sector) and the live staff monitor at its desks |
 | T2 | Head Admin Dome | r < 19 around (-15000.0, -5000.0), z 4425..4445 | glass dome, staff only: anyone without staff/admin is moved back to the Sky Deck |
 | SH | Shuttle cabin | x -15002..-14970, y -5064..-5052, z 4415..4420 | inside the docked shuttle; flights start and end here |
 | T3 | Sky Port gangway | x -15002..-14993, y -5052..-5022, z 4415..4420 |  |
@@ -39,6 +41,17 @@ x +0 y +15500 z +11000. The game and the logs use world coordinates; the build s
 | U1 | Resort lobby | angle -96..-84 deg, r 410..438, z 4188..4214 |  |
 | U2 | Pool deck and Sky Bar | angle -84..-30 deg, r 410..438, z 4188..4214 |  |
 | U5 | Staff area | angle -30..-12 deg, r 410..438, z 4188..4214 | staff only: a warning, logged |
+| SR | Staff Residences bridge | x -15008..-14998, y -4997..-4964, z 4393..4401 | the bridge from the North Lift's Staff Residences stop; staff only (moved back to the Sky Deck) |
+| SL | Staff Residences lobby | angle 70..110 deg, r 42..83, z 4393..4409 | staff only (moved back to the Sky Deck) |
+| SR1 | Staff Residence 1 (Gold Empire) | angle 110..150 deg, r 42..83, z 4393..4409 | a staff residence; staff only (moved back to the Sky Deck) |
+| SR2 | Staff Residence 2 (Jade Garden) | angle 150..190 deg, r 42..83, z 4393..4409 | a staff residence; staff only (moved back to the Sky Deck) |
+| SR3 | Staff Residence 3 (Midnight Violet) | angle -170..-130 deg, r 42..83, z 4393..4409 | a staff residence; staff only (moved back to the Sky Deck) |
+| SR4 | Staff Residence 4 (Arasaka Noir) | angle -130..-90 deg, r 42..83, z 4393..4409 | a staff residence; staff only (moved back to the Sky Deck) |
+| SR5 | Staff Residence 5 (Konpeki White) | angle -90..-50 deg, r 42..83, z 4393..4409 | a staff residence; staff only (moved back to the Sky Deck) |
+| SR6 | Staff Residence 6 (Gold Empire) | angle -50..-10 deg, r 42..83, z 4393..4409 | a staff residence; staff only (moved back to the Sky Deck) |
+| SR7 | Staff Residence 7 (Jade Garden) | angle -10..30 deg, r 42..83, z 4393..4409 | a staff residence; staff only (moved back to the Sky Deck) |
+| SR8 | Staff Residence 8 (Midnight Violet) | angle 30..70 deg, r 42..83, z 4393..4409 | a staff residence; staff only (moved back to the Sky Deck) |
+| SP | Staff promenade | angle -180..180 deg, r 36..42, z 4393..4402 | staff only (moved back to the Sky Deck) |
 | C6 | North Lift | r < 4 around (-15003.8, -4999.5), z 4049..4435 | the North Lift's cabin |
 | C7 | North walkway (casino ring) | x -15008..-14998, y -4997..-4590, z 4053..4066 |  |
 | C8 | North walkway (resort ring) | x -15008..-14990, y -4997..-4590, z 4190..4202 |  |
@@ -48,6 +61,7 @@ x +0 y +15500 z +11000. The game and the logs use world coordinates; the build s
 | U6 | Grand Hotel lobby | angle 84..96 deg, r 410..438, z 4188..4214 |  |
 | HE | Grand Hotel east wing | angle -10..84 deg, r 410..438, z 4188..4197 | rooms 1-236 (private copies: see the hotel section) |
 | HW | Grand Hotel west wing | angle 96..201 deg, r 410..438, z 4188..4197 | rooms 237-500 (private copies) |
+| L10 | Snow Realm | angle -3..51 deg, r 410..438, z 4040..4066 | the Snow Realm: igloos, the Ice Bar, hot tubs, fire lounges, snowfall |
 | LX | Ring L (unbuilt stretch) | angle -180..180 deg, r 410..438, z 4040..4066 | parts of ring L nobody has built yet |
 | UX | Ring U (unbuilt stretch) | angle -180..180 deg, r 410..438, z 4188..4214 | parts of ring U nobody has built yet |
 | CD | Cinema level lift deck | x -15012..-15002, y -5010..-5004, z 3916..3924 |  |
@@ -120,6 +134,7 @@ south, where the Grand Lift's walkways run. Ring L is the casino ring (floor 404
 
 - Food Hall - Arms Market -- floor 4055.0 (world z 15055.0)
 - Grand Hotel -- floor 4192.0 (world z 15192.0)
+- Staff Residences (staff only) -- floor 4395.0 (world z 15395.0)
 - Sky Port - Sky Deck -- floor 4416.0 (world z 15416.0)
 - Head Admin Dome (staff only) -- floor 4426.0 (world z 15426.0)
 

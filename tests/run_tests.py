@@ -76,8 +76,10 @@ for s in L["sectors"]:
         p = ((s["x0"] + s["x1"]) / 2, (s["y0"] + s["y1"]) / 2, s["z0"] + 1.05)
     elif s["kind"] == "cyl":
         p = (s["x"], s["y"], (s["z0"] + s["z1"]) / 2)
+        if s["id"] == "T2":          # the dome's middle is the server room (T2S) now: a point on the dome's floor
+            p = (s["x"] + 15.0, s["y"], s["z0"] + 1.05)
     else:
-        th = math.radians({"LX": 0.0, "UX": -155.0}.get(s["id"], (s["a0"] + s["a1"]) / 2))   # unbuilt stretches
+        th = math.radians({"LX": 170.0, "UX": -155.0}.get(s["id"], (s["a0"] + s["a1"]) / 2))   # unbuilt stretches
         r = (s["r0"] + s["r1"]) / 2
         p = (cx + r * math.cos(th), cy + r * math.sin(th), s["z0"] + 3.5)
     got = sector_at(p[0] + sx, p[1] + sy, p[2] + sz)
@@ -165,9 +167,9 @@ ok("every lift landing gets the lift's state from one of its points (the Grand L
 report("sectors (%d)" % len(L["sectors"]), {i + 1: r for i, r in enumerate(results)})
 
 # ---------------------------------------------------------------------------------------------- server, client
-for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua", "server/main.lua", "server/spawn.lua", "server/shuttle.lua", "server/hotel.lua", "server/lifts.lua")),
-                             ("client (server runs an opx-style weather authority)", "client_test.lua", ("client/main.lua", "client/lifts.lua")),
-                             ("client (no weather authority)", "client_test.lua", ("client/main.lua", "client/lifts.lua"))):
+for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua", "server/main.lua", "server/spawn.lua", "server/shuttle.lua", "server/hotel.lua", "server/lifts.lua", "server/monitor.lua")),
+                             ("client (server runs an opx-style weather authority)", "client_test.lua", ("client/main.lua", "client/lifts.lua", "client/monitor.lua")),
+                             ("client (no weather authority)", "client_test.lua", ("client/main.lua", "client/lifts.lua", "client/monitor.lua"))):
     lua = runtime()
     if "no weather authority" in title:
         lua.execute("AUTHORITY = false")

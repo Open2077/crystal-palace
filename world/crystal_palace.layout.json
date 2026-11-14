@@ -27,6 +27,29 @@
    "guard": "staff"
   },
   {
+   "id": "T2S",
+   "name": "Server Room",
+   "kind": "cyl",
+   "x": -15000.0,
+   "y": -5000.0,
+   "r": 10.8,
+   "z0": 4433.01,
+   "z1": 4440.71,
+   "guard": "dome"
+  },
+  {
+   "id": "T2M",
+   "name": "Monitoring office",
+   "kind": "ring",
+   "a0": 116.0,
+   "a1": 204.0,
+   "r0": 11.0,
+   "r1": 18.6,
+   "z0": 4425.0,
+   "z1": 4434.0,
+   "guard": "dome"
+  },
+  {
    "id": "T2",
    "name": "Head Admin Dome",
    "kind": "cyl",
@@ -291,6 +314,138 @@
    "guard": "staff"
   },
   {
+   "id": "SR",
+   "name": "Staff Residences bridge",
+   "kind": "box",
+   "x0": -15007.5,
+   "x1": -14997.5,
+   "y0": -4996.65,
+   "y1": -4963.836910464289,
+   "z0": 4393.0,
+   "z1": 4401.0,
+   "guard": "residences"
+  },
+  {
+   "id": "SL",
+   "name": "Staff Residences lobby",
+   "kind": "ring",
+   "a0": 70.0,
+   "a1": 110.0,
+   "r0": 41.8,
+   "r1": 83.0,
+   "z0": 4393.0,
+   "z1": 4408.6,
+   "guard": "residences"
+  },
+  {
+   "id": "SR1",
+   "name": "Staff Residence 1 (Gold Empire)",
+   "kind": "ring",
+   "a0": 110.0,
+   "a1": 150.0,
+   "r0": 41.8,
+   "r1": 83.0,
+   "z0": 4393.0,
+   "z1": 4408.6,
+   "guard": "residences"
+  },
+  {
+   "id": "SR2",
+   "name": "Staff Residence 2 (Jade Garden)",
+   "kind": "ring",
+   "a0": 150.0,
+   "a1": 190.0,
+   "r0": 41.8,
+   "r1": 83.0,
+   "z0": 4393.0,
+   "z1": 4408.6,
+   "guard": "residences"
+  },
+  {
+   "id": "SR3",
+   "name": "Staff Residence 3 (Midnight Violet)",
+   "kind": "ring",
+   "a0": -170.0,
+   "a1": -130.0,
+   "r0": 41.8,
+   "r1": 83.0,
+   "z0": 4393.0,
+   "z1": 4408.6,
+   "guard": "residences"
+  },
+  {
+   "id": "SR4",
+   "name": "Staff Residence 4 (Arasaka Noir)",
+   "kind": "ring",
+   "a0": -130.0,
+   "a1": -90.0,
+   "r0": 41.8,
+   "r1": 83.0,
+   "z0": 4393.0,
+   "z1": 4408.6,
+   "guard": "residences"
+  },
+  {
+   "id": "SR5",
+   "name": "Staff Residence 5 (Konpeki White)",
+   "kind": "ring",
+   "a0": -90.0,
+   "a1": -50.0,
+   "r0": 41.8,
+   "r1": 83.0,
+   "z0": 4393.0,
+   "z1": 4408.6,
+   "guard": "residences"
+  },
+  {
+   "id": "SR6",
+   "name": "Staff Residence 6 (Gold Empire)",
+   "kind": "ring",
+   "a0": -50.0,
+   "a1": -10.0,
+   "r0": 41.8,
+   "r1": 83.0,
+   "z0": 4393.0,
+   "z1": 4408.6,
+   "guard": "residences"
+  },
+  {
+   "id": "SR7",
+   "name": "Staff Residence 7 (Jade Garden)",
+   "kind": "ring",
+   "a0": -10.0,
+   "a1": 30.0,
+   "r0": 41.8,
+   "r1": 83.0,
+   "z0": 4393.0,
+   "z1": 4408.6,
+   "guard": "residences"
+  },
+  {
+   "id": "SR8",
+   "name": "Staff Residence 8 (Midnight Violet)",
+   "kind": "ring",
+   "a0": 30.0,
+   "a1": 70.0,
+   "r0": 41.8,
+   "r1": 83.0,
+   "z0": 4393.0,
+   "z1": 4408.6,
+   "guard": "residences"
+  },
+  {
+   "id": "SP",
+   "name": "Staff promenade",
+   "kind": "ring",
+   "a0": -180.0,
+   "a1": 180.0,
+   "r0": 35.5,
+   "r1": 41.8,
+   "z0": 4393.0,
+   "z1": 4402.0,
+   "guard": "residences"
+  },
+  {
    "id": "C6",
    "name": "North Lift",
    "kind": "cyl",
@@ -389,6 +544,17 @@
    "z0": 4188.5,
    "z1": 4197.2,
    "hotel": true
+  },
+  {
+   "id": "L10",
+   "name": "Snow Realm",
+   "kind": "ring",
+   "a0": -3.0,
+   "a1": 51.0,
+   "r0": 410.5,
+   "r1": 438.5,
+   "z0": 4040.0,
+   "z1": 4066.0
   },
   {
    "id": "LX",
@@ -1056,6 +1222,30 @@
    -4600.320007776916,
    4042.07,
    -19.5
+  ],
+  "snow_realm": [
+   -14575.709465124746,
+   -5013.333867228665,
+   4042.07,
+   -1.8
+  ],
+  "staff_residences": [
+   -15000.0,
+   -4952.0,
+   4395.05,
+   0.0
+  ],
+  "server_room": [
+   -14990.840921391018,
+   -4997.885460089167,
+   4434.06,
+   103.0
+  ],
+  "monitor_desk": [
+   -15012.118,
+   -4993.826,
+   4426.05,
+   243.0
   ]
  },
  "space": {
@@ -1156,12 +1346,14 @@
   "floors": [
    0.0,
    137.0,
+   340.0,
    361.0,
    371.0
   ],
   "names": [
    "Food Hall - Arms Market",
    "Grand Hotel",
+   "Staff Residences (staff only)",
    "Sky Port - Sky Deck",
    "Head Admin Dome (staff only)"
   ],
@@ -4788,5 +4980,1451 @@
     "car": "shion"
    }
   ]
+ },
+ "r15": {
+  "rotunda": {
+   "deck": [
+    -15012.0,
+    -14987.0,
+    -5009.28,
+    -4990.0
+   ],
+   "z": 3918.0,
+   "wall_h": 6.0,
+   "mouth_h": 4.5,
+   "vault_top": 3931.0,
+   "mouths": {
+    "south": [
+     [
+      -15001.5,
+      -14993.5
+     ]
+    ],
+    "north": [
+     [
+      -15001.5,
+      -14993.5
+     ]
+    ],
+    "west": [
+     [
+      -5004.0,
+      -4996.0
+     ]
+    ],
+    "east": [
+     [
+      -5004.0,
+      -4996.0
+     ]
+    ]
+   },
+   "lid": 3924.2
+  },
+  "snow": {
+   "a0": -3.0,
+   "a1": 51.0,
+   "floor": 4042.02,
+   "height": 22.0,
+   "walk": [
+    420.0,
+    426.0
+   ],
+   "features": [
+    {
+     "kind": "snowman",
+     "th": -1.3,
+     "r": 416.4,
+     "rad": 0.65
+    },
+    {
+     "kind": "snowman",
+     "th": -1.3,
+     "r": 430.0,
+     "rad": 0.65
+    },
+    {
+     "kind": "igloo",
+     "th": 2.6,
+     "r": 427.6,
+     "rad": 3.7
+    },
+    {
+     "kind": "igloo",
+     "th": 5.9,
+     "r": 418.3,
+     "rad": 3.7
+    },
+    {
+     "kind": "igloo",
+     "th": 9.3,
+     "r": 427.6,
+     "rad": 3.7
+    },
+    {
+     "kind": "fire lounge",
+     "th": 14.5,
+     "r": 423.0,
+     "rad": 4.4
+    },
+    {
+     "kind": "crystals",
+     "th": 20.45,
+     "r": 428.4,
+     "rad": 0.8
+    },
+    {
+     "kind": "crystals",
+     "th": 24.55,
+     "r": 428.4,
+     "rad": 0.8
+    },
+    {
+     "kind": "ice bar",
+     "th": 22.5,
+     "r": 428.6,
+     "rad": 11.0
+    },
+    {
+     "kind": "hot tub",
+     "th": 28.2,
+     "r": 416.9,
+     "rad": 2.2
+    },
+    {
+     "kind": "hot tub",
+     "th": 30.9,
+     "r": 416.9,
+     "rad": 2.2
+    },
+    {
+     "kind": "hot tub",
+     "th": 33.6,
+     "r": 416.9,
+     "rad": 2.2
+    },
+    {
+     "kind": "igloo",
+     "th": 37.3,
+     "r": 418.3,
+     "rad": 3.7
+    },
+    {
+     "kind": "igloo",
+     "th": 40.6,
+     "r": 427.6,
+     "rad": 3.7
+    },
+    {
+     "kind": "igloo",
+     "th": 44.0,
+     "r": 418.3,
+     "rad": 3.7
+    },
+    {
+     "kind": "fire lounge",
+     "th": 47.6,
+     "r": 424.4,
+     "rad": 4.4
+    },
+    {
+     "kind": "snowman",
+     "th": 50.0,
+     "r": 416.4,
+     "rad": 0.65
+    },
+    {
+     "kind": "snowman",
+     "th": 50.0,
+     "r": 430.0,
+     "rad": 0.65
+    },
+    {
+     "kind": "snowman",
+     "th": 4.3,
+     "r": 421.0,
+     "rad": 0.65
+    },
+    {
+     "kind": "snowman",
+     "th": 7.7,
+     "r": 426.8,
+     "rad": 0.65
+    },
+    {
+     "kind": "snowman",
+     "th": 17.6,
+     "r": 420.6,
+     "rad": 0.65
+    },
+    {
+     "kind": "snowman",
+     "th": 26.6,
+     "r": 425.9,
+     "rad": 0.65
+    },
+    {
+     "kind": "snowman",
+     "th": 35.0,
+     "r": 421.9,
+     "rad": 0.65
+    },
+    {
+     "kind": "snowman",
+     "th": 38.9,
+     "r": 427.2,
+     "rad": 0.65
+    },
+    {
+     "kind": "snowman",
+     "th": 42.3,
+     "r": 422.0,
+     "rad": 0.65
+    },
+    {
+     "kind": "snowman",
+     "th": 45.0,
+     "r": 427.6,
+     "rad": 0.65
+    },
+    {
+     "kind": "crystals",
+     "th": 0.6,
+     "r": 420.1,
+     "rad": 0.8
+    },
+    {
+     "kind": "crystals",
+     "th": 11.9,
+     "r": 415.6,
+     "rad": 0.8
+    },
+    {
+     "kind": "crystals",
+     "th": 17.9,
+     "r": 430.2,
+     "rad": 0.8
+    },
+    {
+     "kind": "crystals",
+     "th": 27.0,
+     "r": 420.6,
+     "rad": 0.8
+    },
+    {
+     "kind": "crystals",
+     "th": 35.2,
+     "r": 430.3,
+     "rad": 0.8
+    },
+    {
+     "kind": "crystals",
+     "th": 46.0,
+     "r": 419.6,
+     "rad": 0.8
+    },
+    {
+     "kind": "pine",
+     "th": 0.9,
+     "r": 430.6,
+     "rad": 0.55
+    },
+    {
+     "kind": "pine",
+     "th": 4.6,
+     "r": 431.0,
+     "rad": 0.625
+    },
+    {
+     "kind": "pine",
+     "th": 7.6,
+     "r": 430.9,
+     "rad": 0.575
+    },
+    {
+     "kind": "pine",
+     "th": 11.0,
+     "r": 431.2,
+     "rad": 0.65
+    },
+    {
+     "kind": "pine",
+     "th": 13.4,
+     "r": 431.0,
+     "rad": 0.6
+    },
+    {
+     "kind": "pine",
+     "th": 16.2,
+     "r": 430.8,
+     "rad": 0.5
+    },
+    {
+     "kind": "pine",
+     "th": 18.6,
+     "r": 431.2,
+     "rad": 0.625
+    },
+    {
+     "kind": "pine",
+     "th": 26.4,
+     "r": 431.1,
+     "rad": 0.6
+    },
+    {
+     "kind": "pine",
+     "th": 28.5,
+     "r": 431.0,
+     "rad": 0.65
+    },
+    {
+     "kind": "pine",
+     "th": 31.5,
+     "r": 430.8,
+     "rad": 0.55
+    },
+    {
+     "kind": "pine",
+     "th": 34.2,
+     "r": 431.1,
+     "rad": 0.625
+    },
+    {
+     "kind": "pine",
+     "th": 36.6,
+     "r": 430.9,
+     "rad": 0.6
+    },
+    {
+     "kind": "pine",
+     "th": 38.9,
+     "r": 431.2,
+     "rad": 0.5
+    },
+    {
+     "kind": "pine",
+     "th": 42.4,
+     "r": 430.8,
+     "rad": 0.65
+    },
+    {
+     "kind": "pine",
+     "th": 45.1,
+     "r": 431.0,
+     "rad": 0.575
+    },
+    {
+     "kind": "pine",
+     "th": 49.4,
+     "r": 430.8,
+     "rad": 0.525
+    },
+    {
+     "kind": "pine",
+     "th": 1.0,
+     "r": 415.2,
+     "rad": 0.4
+    },
+    {
+     "kind": "pine",
+     "th": 3.6,
+     "r": 414.8,
+     "rad": 0.425
+    },
+    {
+     "kind": "pine",
+     "th": 8.0,
+     "r": 415.0,
+     "rad": 0.45
+    },
+    {
+     "kind": "pine",
+     "th": 13.0,
+     "r": 415.0,
+     "rad": 0.425
+    },
+    {
+     "kind": "pine",
+     "th": 16.0,
+     "r": 415.2,
+     "rad": 0.4
+    },
+    {
+     "kind": "pine",
+     "th": 19.2,
+     "r": 415.0,
+     "rad": 0.45
+    },
+    {
+     "kind": "pine",
+     "th": 25.8,
+     "r": 415.0,
+     "rad": 0.425
+    },
+    {
+     "kind": "pine",
+     "th": 35.6,
+     "r": 415.0,
+     "rad": 0.4
+    },
+    {
+     "kind": "pine",
+     "th": 39.0,
+     "r": 414.9,
+     "rad": 0.425
+    },
+    {
+     "kind": "pine",
+     "th": 42.4,
+     "r": 415.1,
+     "rad": 0.45
+    },
+    {
+     "kind": "pine",
+     "th": 46.0,
+     "r": 415.2,
+     "rad": 0.425
+    },
+    {
+     "kind": "pine",
+     "th": 49.6,
+     "r": 415.0,
+     "rad": 0.4
+    },
+    {
+     "kind": "pine",
+     "th": 2.2,
+     "r": 433.2,
+     "rad": 0.7
+    },
+    {
+     "kind": "pine",
+     "th": 6.2,
+     "r": 433.4,
+     "rad": 0.725
+    },
+    {
+     "kind": "pine",
+     "th": 9.9,
+     "r": 433.3,
+     "rad": 0.675
+    },
+    {
+     "kind": "pine",
+     "th": 14.9,
+     "r": 433.4,
+     "rad": 0.75
+    },
+    {
+     "kind": "pine",
+     "th": 20.3,
+     "r": 433.5,
+     "rad": 0.7
+    },
+    {
+     "kind": "pine",
+     "th": 24.8,
+     "r": 433.4,
+     "rad": 0.725
+    },
+    {
+     "kind": "pine",
+     "th": 29.9,
+     "r": 433.3,
+     "rad": 0.675
+    },
+    {
+     "kind": "pine",
+     "th": 33.0,
+     "r": 433.5,
+     "rad": 0.75
+    },
+    {
+     "kind": "pine",
+     "th": 37.8,
+     "r": 433.3,
+     "rad": 0.7
+    },
+    {
+     "kind": "pine",
+     "th": 41.4,
+     "r": 433.4,
+     "rad": 0.725
+    },
+    {
+     "kind": "pine",
+     "th": 44.1,
+     "r": 433.5,
+     "rad": 0.675
+    },
+    {
+     "kind": "pine",
+     "th": 48.0,
+     "r": 433.3,
+     "rad": 0.75
+    }
+   ],
+   "doors": {
+    "terrarium": -3.0,
+    "arms_market": 51.0,
+    "radii": [
+     420.5,
+     428.5
+    ],
+    "height": 7.0
+   },
+   "counts": {
+    "igloos": 6,
+    "pines": 40,
+    "snowmen": 12,
+    "lights": 51,
+    "flakes": 12,
+    "snowfall": 17,
+    "crystals": 8,
+    "tubs": 3,
+    "pits": 2
+   },
+   "bottles": 108
+  },
+  "residences": {
+   "levels": [
+    4395.0,
+    4401.3,
+    4407.6
+   ],
+   "radii": [
+    36.0,
+    42.0,
+    82.0
+   ],
+   "lobby": [
+    70.0,
+    110.0
+   ],
+   "mouth": [
+    87.61198453673123,
+    100.40212100895187
+   ],
+   "homes": [
+    {
+     "id": "SR1",
+     "a0": 110.0,
+     "a1": 150.0,
+     "theme": "Gold Empire",
+     "door": [
+      127.817,
+      132.183
+     ],
+     "pool": [
+      124.0,
+      136.0,
+      74.5,
+      80.5
+     ],
+     "stairs": {
+      "u": [
+       11.0,
+       14.4
+      ],
+      "v": [
+       61.5,
+       53.5
+      ]
+     },
+     "car": "type66"
+    },
+    {
+     "id": "SR2",
+     "a0": 150.0,
+     "a1": 190.0,
+     "theme": "Jade Garden",
+     "door": [
+      167.817,
+      172.183
+     ],
+     "pool": [
+      164.0,
+      176.0,
+      74.5,
+      80.5
+     ],
+     "stairs": {
+      "u": [
+       11.0,
+       14.4
+      ],
+      "v": [
+       61.5,
+       53.5
+      ]
+     },
+     "car": "caliburn"
+    },
+    {
+     "id": "SR3",
+     "a0": 190.0,
+     "a1": 230.0,
+     "theme": "Midnight Violet",
+     "door": [
+      207.817,
+      212.183
+     ],
+     "pool": [
+      204.0,
+      216.0,
+      74.5,
+      80.5
+     ],
+     "stairs": {
+      "u": [
+       11.0,
+       14.4
+      ],
+      "v": [
+       61.5,
+       53.5
+      ]
+     },
+     "car": "shion"
+    },
+    {
+     "id": "SR4",
+     "a0": 230.0,
+     "a1": 270.0,
+     "theme": "Arasaka Noir",
+     "door": [
+      247.817,
+      252.183
+     ],
+     "pool": [
+      244.0,
+      256.0,
+      74.5,
+      80.5
+     ],
+     "stairs": {
+      "u": [
+       11.0,
+       14.4
+      ],
+      "v": [
+       61.5,
+       53.5
+      ]
+     },
+     "car": "caliburn"
+    },
+    {
+     "id": "SR5",
+     "a0": 270.0,
+     "a1": 310.0,
+     "theme": "Konpeki White",
+     "door": [
+      287.817,
+      292.183
+     ],
+     "pool": [
+      284.0,
+      296.0,
+      74.5,
+      80.5
+     ],
+     "stairs": {
+      "u": [
+       11.0,
+       14.4
+      ],
+      "v": [
+       61.5,
+       53.5
+      ]
+     },
+     "car": "shion"
+    },
+    {
+     "id": "SR6",
+     "a0": 310.0,
+     "a1": 350.0,
+     "theme": "Gold Empire",
+     "door": [
+      327.817,
+      332.183
+     ],
+     "pool": [
+      324.0,
+      336.0,
+      74.5,
+      80.5
+     ],
+     "stairs": {
+      "u": [
+       11.0,
+       14.4
+      ],
+      "v": [
+       61.5,
+       53.5
+      ]
+     },
+     "car": "type66"
+    },
+    {
+     "id": "SR7",
+     "a0": 350.0,
+     "a1": 390.0,
+     "theme": "Jade Garden",
+     "door": [
+      367.817,
+      372.183
+     ],
+     "pool": [
+      364.0,
+      376.0,
+      74.5,
+      80.5
+     ],
+     "stairs": {
+      "u": [
+       11.0,
+       14.4
+      ],
+      "v": [
+       61.5,
+       53.5
+      ]
+     },
+     "car": "caliburn"
+    },
+    {
+     "id": "SR8",
+     "a0": 390.0,
+     "a1": 430.0,
+     "theme": "Midnight Violet",
+     "door": [
+      407.817,
+      412.183
+     ],
+     "pool": [
+      404.0,
+      416.0,
+      74.5,
+      80.5
+     ],
+     "stairs": {
+      "u": [
+       11.0,
+       14.4
+      ],
+      "v": [
+       61.5,
+       53.5
+      ]
+     },
+     "car": "shion"
+    }
+   ],
+   "bridge": {
+    "x": [
+     -15006.5,
+     -14998.5
+    ],
+    "y": [
+     -4997.15,
+     -4964.136910464289
+    ],
+    "z": 4395.0
+   },
+   "counts": {
+    "pools": 8,
+    "cars": 8,
+    "beds": 24,
+    "treads": 192,
+    "screens": 24
+   }
+  },
+  "server_room": {
+   "z": 4434.01,
+   "r": 10.4,
+   "ceiling": 4440.21,
+   "door": [
+    6.388948517721271,
+    19.61105148227873,
+    3.0
+   ],
+   "rows": [
+    {
+     "y": 4.175,
+     "yaw": 180.0,
+     "racks": 19,
+     "x": [
+      -7.38,
+      7.38
+     ]
+    },
+    {
+     "y": -4.175,
+     "yaw": 0.0,
+     "racks": 19,
+     "x": [
+      -7.38,
+      7.38
+     ]
+    },
+    {
+     "y": 6.425,
+     "yaw": 0.0,
+     "racks": 15,
+     "x": [
+      -5.74,
+      5.74
+     ]
+    },
+    {
+     "y": -6.425,
+     "yaw": 180.0,
+     "racks": 15,
+     "x": [
+      -5.74,
+      5.74
+     ]
+    }
+   ],
+   "stairs": {
+    "a0": -56.0,
+    "a1": 5.8891120478863925,
+    "r": [
+     10.7,
+     13.0
+    ],
+    "steps": 40,
+    "rise": 0.20025000000000545
+   },
+   "landing": [
+    5.8891120478863925,
+    21.11105148227873
+   ],
+   "command_desk": [
+    -15004.2,
+    -5000.0,
+    4434.01
+   ]
+  },
+  "monitoring": {
+   "a0": 116.0,
+   "a1": 204.0,
+   "r": 16.7,
+   "cols": 20,
+   "rows": 5,
+   "screens": [
+    {
+     "id": "LB",
+     "th": 119.584,
+     "z": 4430.72,
+     "label": "CASINO BACK OFFICE"
+    },
+    {
+     "id": "T2S",
+     "th": 123.838,
+     "z": 4430.72,
+     "label": "SERVER ROOM"
+    },
+    {
+     "id": "T2M",
+     "th": 128.093,
+     "z": 4430.72,
+     "label": "MONITORING OFFICE"
+    },
+    {
+     "id": "T2",
+     "th": 132.347,
+     "z": 4430.72,
+     "label": "HEAD ADMIN DOME"
+    },
+    {
+     "id": "SH",
+     "th": 136.601,
+     "z": 4430.72,
+     "label": "SHUTTLE CABIN"
+    },
+    {
+     "id": "T3",
+     "th": 140.856,
+     "z": 4430.72,
+     "label": "SKY PORT GANGWAY"
+    },
+    {
+     "id": "T1",
+     "th": 145.11,
+     "z": 4430.72,
+     "label": "SKY PORT AND SKY DECK"
+    },
+    {
+     "id": "C0",
+     "th": 149.364,
+     "z": 4430.72,
+     "label": "GRAND LIFT"
+    },
+    {
+     "id": "C1",
+     "th": 153.619,
+     "z": 4430.72,
+     "label": "SPOKE WALKWAY CASINO"
+    },
+    {
+     "id": "C2",
+     "th": 157.873,
+     "z": 4430.72,
+     "label": "SPOKE WALKWAY RESORT"
+    },
+    {
+     "id": "C3",
+     "th": 162.127,
+     "z": 4430.72,
+     "label": "BRIDGE TO THE PALACE"
+    },
+    {
+     "id": "C4",
+     "th": 166.381,
+     "z": 4430.72,
+     "label": "BRIDGE TO THE GALLERIA"
+    },
+    {
+     "id": "C5",
+     "th": 170.636,
+     "z": 4430.72,
+     "label": "BRIDGE TO THE SKY"
+    },
+    {
+     "id": "W1",
+     "th": 174.89,
+     "z": 4430.72,
+     "label": "PALACE CINEMA"
+    },
+    {
+     "id": "W2",
+     "th": 179.144,
+     "z": 4430.72,
+     "label": "GALLERIA"
+    },
+    {
+     "id": "W3",
+     "th": 183.399,
+     "z": 4430.72,
+     "label": "SKY GARDEN"
+    },
+    {
+     "id": "L4",
+     "th": 187.653,
+     "z": 4430.72,
+     "label": "NIGHTCLUB"
+    },
+    {
+     "id": "L2",
+     "th": 191.907,
+     "z": 4430.72,
+     "label": "WEST CASINO"
+    },
+    {
+     "id": "L1",
+     "th": 196.162,
+     "z": 4430.72,
+     "label": "ARRIVALS HALL"
+    },
+    {
+     "id": "L3",
+     "th": 200.416,
+     "z": 4430.72,
+     "label": "EAST CASINO"
+    },
+    {
+     "id": "L5",
+     "th": 119.584,
+     "z": 4429.77,
+     "label": "SKY LOUNGE"
+    },
+    {
+     "id": "L6",
+     "th": 123.838,
+     "z": 4429.77,
+     "label": "TERRARIUM"
+    },
+    {
+     "id": "U4",
+     "th": 128.093,
+     "z": 4429.77,
+     "label": "HOTEL SUITES"
+    },
+    {
+     "id": "U3",
+     "th": 132.347,
+     "z": 4429.77,
+     "label": "SPA"
+    },
+    {
+     "id": "U1",
+     "th": 136.601,
+     "z": 4429.77,
+     "label": "RESORT LOBBY"
+    },
+    {
+     "id": "U2",
+     "th": 140.856,
+     "z": 4429.77,
+     "label": "POOL DECK AND SKY BAR"
+    },
+    {
+     "id": "U5",
+     "th": 145.11,
+     "z": 4429.77,
+     "label": "STAFF AREA"
+    },
+    {
+     "id": "SR",
+     "th": 149.364,
+     "z": 4429.77,
+     "label": "STAFF RESIDENCES"
+    },
+    {
+     "id": "SL",
+     "th": 153.619,
+     "z": 4429.77,
+     "label": "STAFF RESIDENCES LOBBY"
+    },
+    {
+     "id": "SR1",
+     "th": 157.873,
+     "z": 4429.77,
+     "label": "STAFF RESIDENCE 1 GOLD"
+    },
+    {
+     "id": "SR2",
+     "th": 162.127,
+     "z": 4429.77,
+     "label": "STAFF RESIDENCE 2 JADE"
+    },
+    {
+     "id": "SR3",
+     "th": 166.381,
+     "z": 4429.77,
+     "label": "STAFF RESIDENCE 3"
+    },
+    {
+     "id": "SR4",
+     "th": 170.636,
+     "z": 4429.77,
+     "label": "STAFF RESIDENCE 4"
+    },
+    {
+     "id": "SR5",
+     "th": 174.89,
+     "z": 4429.77,
+     "label": "STAFF RESIDENCE 5"
+    },
+    {
+     "id": "SR6",
+     "th": 179.144,
+     "z": 4429.77,
+     "label": "STAFF RESIDENCE 6 GOLD"
+    },
+    {
+     "id": "SR7",
+     "th": 183.399,
+     "z": 4429.77,
+     "label": "STAFF RESIDENCE 7 JADE"
+    },
+    {
+     "id": "SR8",
+     "th": 187.653,
+     "z": 4429.77,
+     "label": "STAFF RESIDENCE 8"
+    },
+    {
+     "id": "SP",
+     "th": 191.907,
+     "z": 4429.77,
+     "label": "STAFF PROMENADE"
+    },
+    {
+     "id": "C6",
+     "th": 196.162,
+     "z": 4429.77,
+     "label": "NORTH LIFT"
+    },
+    {
+     "id": "C7",
+     "th": 200.416,
+     "z": 4429.77,
+     "label": "NORTH WALKWAY CASINO"
+    },
+    {
+     "id": "C8",
+     "th": 119.584,
+     "z": 4428.82,
+     "label": "NORTH WALKWAY RESORT"
+    },
+    {
+     "id": "L9",
+     "th": 123.838,
+     "z": 4428.82,
+     "label": "ARMS MARKET"
+    },
+    {
+     "id": "L7",
+     "th": 128.093,
+     "z": 4428.82,
+     "label": "NORTH HALL"
+    },
+    {
+     "id": "L8",
+     "th": 132.347,
+     "z": 4428.82,
+     "label": "FOOD HALL"
+    },
+    {
+     "id": "U6",
+     "th": 136.601,
+     "z": 4428.82,
+     "label": "GRAND HOTEL LOBBY"
+    },
+    {
+     "id": "HE",
+     "th": 140.856,
+     "z": 4428.82,
+     "label": "GRAND HOTEL EAST WING"
+    },
+    {
+     "id": "HW",
+     "th": 145.11,
+     "z": 4428.82,
+     "label": "GRAND HOTEL WEST WING"
+    },
+    {
+     "id": "L10",
+     "th": 149.364,
+     "z": 4428.82,
+     "label": "SNOW REALM"
+    },
+    {
+     "id": "LX",
+     "th": 153.619,
+     "z": 4428.82,
+     "label": "RING L UNBUILT STRETCH"
+    },
+    {
+     "id": "UX",
+     "th": 157.873,
+     "z": 4428.82,
+     "label": "RING U UNBUILT STRETCH"
+    },
+    {
+     "id": "CD",
+     "th": 162.127,
+     "z": 4428.82,
+     "label": "CINEMA LEVEL LIFT DECK"
+    },
+    {
+     "id": "C9",
+     "th": 166.381,
+     "z": 4428.82,
+     "label": "BRIDGE TO THE"
+    },
+    {
+     "id": "CE",
+     "th": 170.636,
+     "z": 4428.82,
+     "label": "EAST BRIDGE CINEMA"
+    },
+    {
+     "id": "CW",
+     "th": 174.89,
+     "z": 4428.82,
+     "label": "WEST BRIDGE CINEMA"
+    },
+    {
+     "id": "PL",
+     "th": 179.144,
+     "z": 4428.82,
+     "label": "PENTHOUSE LOBBY"
+    },
+    {
+     "id": "PH01",
+     "th": 183.399,
+     "z": 4428.82,
+     "label": "PENTHOUSE 1 ARASAKA"
+    },
+    {
+     "id": "PH02",
+     "th": 187.653,
+     "z": 4428.82,
+     "label": "PENTHOUSE 2 KONPEKI"
+    },
+    {
+     "id": "PH03",
+     "th": 191.907,
+     "z": 4428.82,
+     "label": "PENTHOUSE 3 GOLD"
+    },
+    {
+     "id": "PH04",
+     "th": 196.162,
+     "z": 4428.82,
+     "label": "PENTHOUSE 4 JADE"
+    },
+    {
+     "id": "PH05",
+     "th": 200.416,
+     "z": 4428.82,
+     "label": "PENTHOUSE 5 MIDNIGHT"
+    },
+    {
+     "id": "PH06",
+     "th": 119.584,
+     "z": 4427.87,
+     "label": "PENTHOUSE 6 ARASAKA"
+    },
+    {
+     "id": "PH07",
+     "th": 123.838,
+     "z": 4427.87,
+     "label": "PENTHOUSE 7 KONPEKI"
+    },
+    {
+     "id": "PH08",
+     "th": 128.093,
+     "z": 4427.87,
+     "label": "PENTHOUSE 8 GOLD"
+    },
+    {
+     "id": "PH09",
+     "th": 132.347,
+     "z": 4427.87,
+     "label": "PENTHOUSE 9 JADE"
+    },
+    {
+     "id": "PH10",
+     "th": 136.601,
+     "z": 4427.87,
+     "label": "PENTHOUSE 10 MIDNIGHT"
+    },
+    {
+     "id": "PH11",
+     "th": 140.856,
+     "z": 4427.87,
+     "label": "PENTHOUSE 11 ARASAKA"
+    },
+    {
+     "id": "PH12",
+     "th": 145.11,
+     "z": 4427.87,
+     "label": "PENTHOUSE 12 KONPEKI"
+    },
+    {
+     "id": "PH13",
+     "th": 149.364,
+     "z": 4427.87,
+     "label": "PENTHOUSE 13 GOLD"
+    },
+    {
+     "id": "PH14",
+     "th": 153.619,
+     "z": 4427.87,
+     "label": "PENTHOUSE 14 JADE"
+    },
+    {
+     "id": "PH15",
+     "th": 157.873,
+     "z": 4427.87,
+     "label": "PENTHOUSE 15 MIDNIGHT"
+    },
+    {
+     "id": "PH16",
+     "th": 162.127,
+     "z": 4427.87,
+     "label": "PENTHOUSE 16 ARASAKA"
+    },
+    {
+     "id": "PH17",
+     "th": 166.381,
+     "z": 4427.87,
+     "label": "PENTHOUSE 17 KONPEKI"
+    },
+    {
+     "id": "PH18",
+     "th": 170.636,
+     "z": 4427.87,
+     "label": "PENTHOUSE 18 GOLD"
+    },
+    {
+     "id": "PH19",
+     "th": 174.89,
+     "z": 4427.87,
+     "label": "PENTHOUSE 19 JADE"
+    },
+    {
+     "id": "PH20",
+     "th": 179.144,
+     "z": 4427.87,
+     "label": "PENTHOUSE 20 MIDNIGHT"
+    },
+    {
+     "id": "PH21",
+     "th": 183.399,
+     "z": 4427.87,
+     "label": "PENTHOUSE 21 ARASAKA"
+    },
+    {
+     "id": "PH22",
+     "th": 187.653,
+     "z": 4427.87,
+     "label": "PENTHOUSE 22 KONPEKI"
+    },
+    {
+     "id": "PH23",
+     "th": 191.907,
+     "z": 4427.87,
+     "label": "PENTHOUSE 23 GOLD"
+    },
+    {
+     "id": "PH24",
+     "th": 196.162,
+     "z": 4427.87,
+     "label": "PENTHOUSE 24 JADE"
+    },
+    {
+     "id": "PH25",
+     "th": 200.416,
+     "z": 4427.87,
+     "label": "PENTHOUSE 25 MIDNIGHT"
+    },
+    {
+     "id": "PH26",
+     "th": 119.584,
+     "z": 4426.92,
+     "label": "PENTHOUSE 26 ARASAKA"
+    },
+    {
+     "id": "PH27",
+     "th": 123.838,
+     "z": 4426.92,
+     "label": "PENTHOUSE 27 KONPEKI"
+    },
+    {
+     "id": "PH28",
+     "th": 128.093,
+     "z": 4426.92,
+     "label": "PENTHOUSE 28 GOLD"
+    },
+    {
+     "id": "PH29",
+     "th": 132.347,
+     "z": 4426.92,
+     "label": "PENTHOUSE 29 JADE"
+    },
+    {
+     "id": "PH30",
+     "th": 136.601,
+     "z": 4426.92,
+     "label": "PENTHOUSE 30 MIDNIGHT"
+    },
+    {
+     "id": "PH31",
+     "th": 140.856,
+     "z": 4426.92,
+     "label": "PENTHOUSE 31 ARASAKA"
+    },
+    {
+     "id": "PH32",
+     "th": 145.11,
+     "z": 4426.92,
+     "label": "PENTHOUSE 32 KONPEKI"
+    },
+    {
+     "id": "PH33",
+     "th": 149.364,
+     "z": 4426.92,
+     "label": "PENTHOUSE 33 GOLD"
+    },
+    {
+     "id": "PH34",
+     "th": 153.619,
+     "z": 4426.92,
+     "label": "PENTHOUSE 34 JADE"
+    },
+    {
+     "id": "PH35",
+     "th": 157.873,
+     "z": 4426.92,
+     "label": "PENTHOUSE 35 MIDNIGHT"
+    },
+    {
+     "id": "PH36",
+     "th": 162.127,
+     "z": 4426.92,
+     "label": "PENTHOUSE 36 ARASAKA"
+    },
+    {
+     "id": "PH37",
+     "th": 166.381,
+     "z": 4426.92,
+     "label": "PENTHOUSE 37 KONPEKI"
+    },
+    {
+     "id": "PH38",
+     "th": 170.636,
+     "z": 4426.92,
+     "label": "PENTHOUSE 38 GOLD"
+    },
+    {
+     "id": "PH39",
+     "th": 174.89,
+     "z": 4426.92,
+     "label": "PENTHOUSE 39 JADE"
+    },
+    {
+     "id": "PH40",
+     "th": 179.144,
+     "z": 4426.92,
+     "label": "PENTHOUSE 40 MIDNIGHT"
+    },
+    {
+     "id": "PP",
+     "th": 183.399,
+     "z": 4426.92,
+     "label": "PENTHOUSE PROMENADE"
+    }
+   ],
+   "desks": [
+    {
+     "th": 141.0,
+     "x": -15010.569,
+     "y": -4991.441,
+     "z": 4426.0
+    },
+    {
+     "th": 153.0,
+     "x": -15012.118,
+     "y": -4993.826,
+     "z": 4426.0
+    },
+    {
+     "th": 165.0,
+     "x": -15013.137,
+     "y": -4996.48,
+     "z": 4426.0
+    },
+    {
+     "th": 177.0,
+     "x": -15013.581,
+     "y": -4999.288,
+     "z": 4426.0
+    }
+   ],
+   "operations_desk": [
+    -15012.118,
+    -4993.826,
+    4426.05,
+    243.0
+   ]
+  }
  }
 }

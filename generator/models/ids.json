@@ -1,0 +1,30 @@
+{
+  "_note": "NCWE Studio's custom-mesh and VFX library ids (C:\\Users\\<you>\\...\\NCWE custom library). Import each models/glb/<key>.glb with ncwe_import_model (name = key, up_axis Y, pivot original, scale 1) and each vfx/*.vfx.json with api.vfx.new + api.vfx.save, then write the ids they get here: the generator places these paths.",
+  "meshes": {
+    "cp_snowman_a": "cp_snowman_a_525302",
+    "cp_snowman_b": "cp_snowman_b_56b2c8",
+    "cp_igloo": "cp_igloo_708128",
+    "cp_pine": "cp_pine_8a2a3b",
+    "cp_rotunda_vault": "cp_rotunda_vault_6559bd",
+    "cp_snow_ground_1": "cp_snow_ground_1_f8acbc",
+    "cp_snow_ground_2": "cp_snow_ground_2_fe6d25",
+    "cp_snow_ground_3": "cp_snow_ground_3_e6d99e",
+    "cp_mountains_1": "cp_mountains_1_4a762f",
+    "cp_mountains_2": "cp_mountains_2_9ee467",
+    "cp_mountains_3": "cp_mountains_3_fc2b96",
+    "cp_ice_bar": "cp_ice_bar_40a8a3",
+    "cp_fire_pit": "cp_fire_pit_fb3047",
+    "cp_hot_tub": "cp_hot_tub_465130",
+    "cp_snowflake_orn": "cp_snowflake_orn_7bb20d",
+    "cp_ice_crystals": "cp_ice_crystals_88c5cc",
+    "cp_server_rack": "cp_server_rack_f48187"
+  },
+  "effects": {
+    "cp_snowfall": "cp_snowfall_39d982",
+    "cp_tub_steam": "cp_tub_steam_d8e9cf",
+    "cp_firepit_fire": "cp_firepit_fire_0450a0"
+  },
+  "textures": {
+    "cp_snowflake_dot": "ncwe\\vfx\\textures\\cp_snowflake_dot.xbm"
+  }
+}

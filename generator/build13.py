@@ -346,7 +346,26 @@ def _door_span(mm):
 
 
 PH_DOORS = {k: _door_span((a + b) / 2.0) for k, a, b in PH_MANSIONS}
-PH_MOUTHS = [(th - PH_MOUTH_HALF, th + PH_MOUTH_HALF) for th in PH_BRIDGE_TH]
+# r15 (kit r15): each mouth is exactly its bridge's width -- the angles where the promenade's glass circle meets the
+# bridge's two glass walls. r14 cut them 8.3 m wide centred on 0, 90 and 180 deg; the north bridge runs 2.5 m east of
+# 90 deg (on the cinema bridge's line, x -15001.5..-14993.5), so a 2.6 m gap opened west of it in the lobby (sector
+# PL) with no floor under it, and the glass stood across the bridge's east 2.4 m.
+
+
+def _mouth_x(x0, x1):
+    """North: the glass circle (r R_PI) meets the walls x = x0 and x = x1."""
+    return (_m.degrees(_m.acos((x1 - CX) / R_PI)), _m.degrees(_m.acos((x0 - CX) / R_PI)))
+
+
+def _mouth_y(y0, y1, east):
+    """East (or west): the glass circle meets the walls y = y0 and y = y1."""
+    a, b = _m.degrees(_m.asin((y0 - CY) / R_PI)), _m.degrees(_m.asin((y1 - CY) / R_PI))
+    return (a, b) if east else (180.0 - b, 180.0 - a)
+
+
+PH_MOUTHS = [_mouth_y(MOUTH_EW[0], MOUTH_EW[1], True), _mouth_x(CX0, CX1), _mouth_y(MOUTH_EW[0], MOUTH_EW[1], False)]
+for (lo_, hi_), w_ in zip(PH_MOUTHS, (MOUTH_EW[1] - MOUTH_EW[0], CX1 - CX0, MOUTH_EW[1] - MOUTH_EW[0])):
+    assert abs(chord(R_PI, hi_ - lo_) - w_) < 0.01, (lo_, hi_, w_)      # the opening is the bridge, no wider
 _pts = {CIN_E, CIN_W, PH_LOBBY[0], PH_LOBBY[1]}
 for k, a, b in PH_MANSIONS:
     _pts |= {a, b, PH_DOORS[k][0], PH_DOORS[k][1]}
@@ -450,8 +469,8 @@ for k, a, b in PH_MANSIONS:
     xb, yb = P(hi, R_PO)
     light_curtain(xa, ya, xb, yb, PH_F1, _m.hypot(xb - xa, yb - ya) + 0.05, PH_DOOR_H, "ep1_yellow_a_dim", "penthouse door curtain")
     light(mm_, R_PO - 1.4, PH_F1 + PH_DOOR_H + 0.3, 800, 6, color=th_t["accent"], name="penthouse door light")
-for th_b in PH_BRIDGE_TH:      # over each bridge mouth, read from the promenade: the way back to the lifts
-    plate_polar("GRAND LIFT", th_b, R_PI + 0.12, PH_F1 + 5.05, facing="out", scale=1.2, app=GLOW, name="promenade lift sign")
+for lo_, hi_ in PH_MOUTHS:     # over each bridge mouth, read from the promenade: the way back to the lifts
+    plate_polar("GRAND LIFT", (lo_ + hi_) / 2.0, R_PI + 0.12, PH_F1 + 5.05, facing="out", scale=1.2, app=GLOW, name="promenade lift sign")
 plate_polar("PP", CIN_E + 0.6, R_PO - 0.08, PH_F1 + 2.4, facing="in", scale=2.0, name="plate PP")
 plate_polar("PP", CIN_W - 0.6, R_PO - 0.08, PH_F1 + 2.4, facing="in", scale=2.0, name="plate PP")
 R13_LOG.append("promenade: %(segments)d pieces, %(doors)d door pieces, %(mouths)d bridge-mouth pieces, %(lobby)d open to the lobby" %

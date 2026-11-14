@@ -1,7 +1,8 @@
 -- Crystal Palace (server): travel between NCX and the station, the station's sky, sectors, staff guards.
 --
 -- Commands (operators): cp_go, cp_back, cp_status, cp_debug, cp_rooms, cp_spawn (server/spawn.lua), cp_lifts
--- (server/lifts.lua).  Everyone: cp_where, shuttle (server/shuttle.lua), room (the Grand Hotel, server/hotel.lua).
+-- (server/lifts.lua).  Staff: cp_monitor (the live staff monitor, server/monitor.lua).  Everyone: cp_where, shuttle
+-- (server/shuttle.lua), room (the Grand Hotel, server/hotel.lua).
 -- The station's lifts are one lift for everyone: the server adopts them from the games' reports (server/lifts.lua).
 -- Every joiner starts at the spawn point on the Sky Deck (server/spawn.lua, config.spawn).
 -- Every move is logged with its outcome and timing, every sector change a player's game reports is logged, and once a
@@ -9,7 +10,7 @@
 local cfg = CrystalPalace.config
 local layout = CrystalPalace.layout
 local RESOURCE = GetCurrentResourceName()
-local VERSION = "0.7.0"
+local VERSION = "0.8.0"
 
 local function log(fmt, ...)
     print(("[crystal_palace] " .. fmt):format(...))
@@ -355,15 +356,21 @@ end
 CrystalPalace.travel = travel
 
 -- ------------------------------------------------------------------ staff guards
-local function allowed(playerId, guard)
-    local spec = cfg.guards[guard]
-    if not spec then return true, "no guard" end
+--- Whether a player holds ANY of the permissions (Open77.acl.isAllowed): true and the permission, or false and why.
+local function permitted(playerId, permissions)
     if type(Open77.acl) ~= "table" or type(Open77.acl.isAllowed) ~= "function" then return false, "no acl api" end
-    for _, permission in ipairs(spec.permissions) do
+    for _, permission in ipairs(permissions or {}) do
         local ok, yes = pcall(Open77.acl.isAllowed, playerId, permission)
         if ok and yes == true then return true, permission end
     end
-    return false, "none of " .. table.concat(spec.permissions, ", ")
+    return false, "none of " .. table.concat(permissions or {}, ", ")
+end
+CrystalPalace.permitted = permitted
+
+local function allowed(playerId, guard)
+    local spec = cfg.guards[guard]
+    if not spec then return true, "no guard" end
+    return permitted(playerId, spec.permissions)
 end
 CrystalPalace.allowed = allowed
 
@@ -477,6 +484,7 @@ RegisterCommand("cp_status", function(source)
     if CrystalPalace.shuttleStatus then CrystalPalace.shuttleStatus() end
     if CrystalPalace.hotelStatus then CrystalPalace.hotelStatus() end
     if CrystalPalace.liftsStatus then CrystalPalace.liftsStatus() end
+    if CrystalPalace.monitorStatus then CrystalPalace.monitorStatus() end
     if source and source ~= 0 then
         notify(source, "info", ("%d on the station, %d moves logged (server log)."):format(onStation, #history))
     end

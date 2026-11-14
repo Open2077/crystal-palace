@@ -356,12 +356,12 @@ GL_ROOMS = {D1_Z: ("Palace Cinema bridge", 4.5), SPOKE_L_Z: ("casino ring walkwa
             SPOKE_U_Z: ("resort ring walkway", 8.6), D3_Z: ("Sky Garden bridge", 4.5), DECK_Z: ("Sky Deck", 7.0),
             ADMIN_Z: ("Head Admin Dome", 7.9)}
 NL_ROOMS = {SPOKE_L_Z: ("north casino walkway", 8.8), SPOKE_U_Z: ("north resort walkway", 8.6), DECK_Z: ("Sky Deck", 7.0),
-            ADMIN_Z: ("Head Admin Dome", 7.9)}
+            ADMIN_Z: ("Head Admin Dome", 7.9), SR_F1: ("Staff Residences bridge", 4.5)}       # r15: the residences' stop
 for z_ in GLL["stops"]:
     lift_entrance(GLL, z_, "GRAND LIFT", CYAN, GL_ROOMS[z_][1], GL_ROOMS[z_][0])
 for z_ in NLL["stops"]:
     lift_entrance(NLL, z_, "NORTH LIFT", VIOLET, NL_ROOMS[z_][1], NL_ROOMS[z_][0])
-assert len(ENTRANCES) == len(GLL["stops"]) + len(NLL["stops"]) == 11, len(ENTRANCES)
+assert len(ENTRANCES) == len(GLL["stops"]) + len(NLL["stops"]) == 12, len(ENTRANCES)   # r15: 11 + the residences
 R12_INFO["entrances"] = ENTRANCES
 # the dome's HEAD ADMIN and STAFF ONLY signs hung on the spire (r 8.35): they go up on the Grand Lift's shaft, above
 # its portal, facing the people it brings up

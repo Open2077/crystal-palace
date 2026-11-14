@@ -19,6 +19,7 @@ usage: world_checks.py <world.ncwe> <layout.json>
 """
 import json
 import math
+import os
 import sys
 
 world_path, layout_path = sys.argv[1], sys.argv[2]
@@ -136,7 +137,7 @@ for name, pts in VOLUMES:
        "%d outside, e.g. %s" % (len(miss), [tuple(round(c, 2) for c in m) for m in miss[:3]]))
 # the cut must not reach the hull's own floor, roof or outer skin: samples just outside the rooms stay uncut
 outside = [(P(-60, 438.2) + (FU + 5.0,)), (P(-60, 424.0) + (FU - 0.4,)), (P(-60, 424.0) + (FU + 21.0,)),
-           (P(-120, 438.2) + (FL + 5.0,)), (P(-120, 424.0) + (FL - 0.3,)), (P(20, 424.0) + (FL + 5.0,))]
+           (P(-120, 438.2) + (FL + 5.0,)), (P(-120, 424.0) + (FL - 0.3,)), (P(160, 424.0) + (FL + 5.0,))]   # r15: 20 deg is the Snow Realm now
 ok("the hull outside the rooms (outer skin, floors, roofs, the unbuilt stretch) is left whole",
    not any(inside_cut(*p) for p in outside), [p for p in outside if inside_cut(*p)])
 
@@ -148,8 +149,9 @@ sheets = [o for o in added.values() if o.get("Mesh") and o["Mesh"]["Path"] == SH
 patches = [o for o in added.values() if (o.get("Template") or {}).get("NodeType") == "worldWaterPatchNode"]
 ok("no water sheet left", not sheets, len(sheets))
 _ph_patches = [o for o in patches if o["Name"].startswith(("PH", "lobby reflecting pool"))]
+_r15_patches = [o for o in patches if o["Name"].startswith(("SR", "snow realm"))]
 ok("81 water patches (50 pool cells, 31 terrarium pond cells) besides the penthouses' pools",
-   len(patches) - len(_ph_patches) == 81, len(patches) - len(_ph_patches))
+   len(patches) - len(_ph_patches) - len(_r15_patches) == 81, len(patches) - len(_ph_patches) - len(_r15_patches))
 names = {}
 for o in patches:
     names[o["Name"]] = names.get(o["Name"], 0) + 1
@@ -165,7 +167,9 @@ ok("patches are flat and level", all(abs(o["Transform"]["Scale"]["Z"] - 1) < 1e-
                                      and abs(o["Transform"]["Rotation"]["Y"]) < 1e-6 for o in patches))
 ok("water 0.1 m under the pool decks", all(abs(design(o["Transform"]["Position"])[2] - (FU - 0.1)) < 0.02 or
                                            abs(design(o["Transform"]["Position"])[2] - (FL - 0.1)) < 0.02 or
-                                           (o in _ph_patches and abs(design(o["Transform"]["Position"])[2] - (3918.0 - 0.1)) < 0.02)
+                                           (o in _ph_patches and abs(design(o["Transform"]["Position"])[2] - (3918.0 - 0.1)) < 0.02) or
+                                           (o["Name"].startswith("SR") and abs(design(o["Transform"]["Position"])[2] - (4395.0 - 0.1)) < 0.02) or
+                                           (o["Name"] == "snow realm hot tub water" and abs(design(o["Transform"]["Position"])[2] - (FL + 0.83)) < 0.02)
                                            for o in patches))
 
 # ------------------------------------------------------------------------------------------------ furnishing
@@ -304,7 +308,7 @@ def covers(o, p, depth=0.35):
 
 
 for nm, lx, ly, yaw, stops in (("Grand Lift", GLX, GLY, 0.0, [3918.0, 4055.0, 4116.0, 4192.0, 4250.0, 4416.0, 4426.0]),
-                               ("North Lift", NLX, NLY, 180.0, [4055.0, 4192.0, 4416.0, 4426.0])):
+                               ("North Lift", NLX, NLY, 180.0, [4055.0, 4192.0, 4395.0, 4416.0, 4426.0])):   # r15: the residences
     front = [o for o in added.values() if o["Name"] == nm + " shaft front"]
     parts = {k: sum(1 for o in added.values() if o["Name"] == nm + " shaft " + k) for k in ("front", "side", "back", "roof", "pit")}
     ok("%s: its own shaft (front, sides, back, roof, pit)" % nm, all(v > 0 for v in parts.values()), parts)
@@ -651,6 +655,270 @@ for nm_, x0_, x1_, y0_, y1_ in SHAFTS:
             if x - ex < x1_ - 0.1 and x + ex > x0_ + 0.1 and y - ey < y1_ - 0.1 and y + ey > y0_ + 0.1 and z - hz < 3940.0 and z + hz > 3900.0:
                 _lift_clear.append((nm_, c["Name"]))
 ok("nothing of the penthouse level inside either lift shaft (meshes, lights, collision)", not _lift_clear, _lift_clear[:3])
+
+
+# ------------------------------------------------------------------------------------------------ r15 (kit r15)
+# Every glass ring is sealed where a bridge meets it (r14: the north bridge's opening in the Penthouse lobby was centred
+# 2.5 m off the bridge -- a hole with no floor under it, glass across the bridge's other side); the cinema level's lift
+# deck is a sealed rotunda; the Snow Realm, the Staff Residences, the dome's server room and monitoring office.
+print("== r15: sealed glass where the bridges arrive")
+R15 = L.get("r15") or {}
+ok("the layout carries the r15 areas", all(k in R15 for k in ("rotunda", "snow", "residences", "server_room", "monitoring")),
+   sorted(R15))
+
+
+def floor15(pt):
+    return bool(hits((pt[0], pt[1], pt[2] - 0.05), lambda n: "floor collision" in n or n.endswith(
+        ("tread collision", "landing collision", "stair collision", "deck collision"))))
+
+
+def blockers15(pt, name_ok=None):
+    return [c["Name"] for c in hits(pt) if not ("floor collision" in c["Name"] or c["Name"].endswith(
+        ("tread collision", "landing collision", "stair collision", "deck collision", "lid collision", "ceiling collision")))
+        and (name_ok is None or name_ok(c["Name"]))]
+
+
+def ring_sealed(r_glass, z, a0, a1, step, name):
+    """Along a glass ring: hub-side of the glass there is either a bridge's floor (an opening) -- and then nothing
+    stands in the way -- or the glass's collision. Nothing else: no hole, no glass across a bridge."""
+    holes, across = [], []
+    d_ = math.degrees(0.3 / r_glass)                     # 0.3 m along the ring
+
+    def bridge(a):                                       # a bridge's floor just inside the glass line, running on inwards
+        return floor15(P(a, r_glass - 0.45) + (z,)) and floor15(P(a, r_glass - 2.5) + (z,))
+
+    th = a0
+    while th <= a1 + 1e-9:
+        wall = blockers15(P(th, r_glass - 0.15) + (z + 1.0,)) or blockers15(P(th, r_glass + 0.1) + (z + 1.0,))
+        if wall and bridge(th) and bridge(th - d_) and bridge(th + d_):      # well inside a bridge, not at its edge
+            across.append(round(th, 2))
+        if not wall and not bridge(th):
+            holes.append(round(th, 2))
+        th += step
+    ok("%s: no hole in the glass (every opening has a bridge's floor in it)" % name, not holes, holes[:6])
+    ok("%s: no glass across a bridge" % name, not across, across[:6])
+
+
+ring_sealed(224.0, 3918.0, -74.9, 254.9, 0.05, "Penthouse promenade (r 224)")
+ring_sealed(36.0, 4395.0, -180.0, 179.95, 0.05, "Staff promenade (r 36)")
+pl_mouth = [m_ for m_ in [(88.3372, 90.3837)]]
+_n_pts = [P(th, 223.55) + (3919.0,) for th in (88.4, 89.0, 89.6, 90.3)]
+ok("PL: the north bridge's floor reaches the lobby's floor across the whole opening", all(floor15(q[:2] + (3918.0,)) for q in _n_pts))
+
+print("== r15: the Penthouse Rotunda")
+RT = R15.get("rotunda") or {}
+x0_, x1_, y0_, y1_ = RT.get("deck", [0, 0, 0, 0])
+ok("the deck's railings are gone", not any(o["Name"] == "lift deck railing" for o in added.values()))
+ok("the vault stands on the deck", sum(1 for o in added.values() if o["Name"] == "rotunda vault") == 1)
+_holes, _blocked_mouths = [], []
+_mouth_spans = {"south": [(-15001.5, -14993.5)], "north": [(-15001.5, -14993.5)], "west": [(-5004.0, -4996.0)], "east": [(-5004.0, -4996.0)]}
+for side, coord, a_lo, a_hi, along_x, out in (("south", y0_, x0_, x1_, True, -1), ("north", y1_, x0_, x1_, True, 1),
+                                              ("west", x0_, y0_, y1_, False, -1), ("east", x1_, y0_, y1_, False, 1)):
+    v = a_lo + 0.2
+    while v < a_hi - 0.2:
+        in_mouth = any(lo + 0.15 < v < hi - 0.15 for lo, hi in _mouth_spans[side])
+        on_mouth_edge = any(abs(v - lo) <= 0.15 or abs(v - hi) <= 0.15 for lo, hi in _mouth_spans[side])
+        pt = (v, coord + out * 0.15, 3919.0) if along_x else (coord + out * 0.15, v, 3919.0)
+        wall = blockers15(pt)
+        if in_mouth and wall:
+            _blocked_mouths.append((side, round(v, 2)))
+        if not in_mouth and not on_mouth_edge and not wall:
+            _holes.append((side, round(v, 2)))
+        v += 0.25
+ok("the rotunda's glass closes all four sides, floor to 6 m", not _holes, _holes[:4])
+ok("the four bridge tubes open into it unobstructed", not _blocked_mouths, _blocked_mouths[:4])
+_lid = [c for c in collisions.values() if c["Name"] == "rotunda lid collision"]
+ok("an invisible lid over the deck at 6.2 m", len(_lid) >= 4 and all(abs(box_parts(c)[2] - box_parts(c)[5] - 3924.2) < 0.05 for c in _lid))
+ok("the glass over each opening (4.5..6 m)", sum(1 for o in added.values() if o["Name"] == "rotunda glass"
+                                                  and abs(design(o["Transform"]["Position"])[2] - 3922.5) < 0.05) >= 4)
+
+print("== r15: the Snow Realm")
+SNOW = R15.get("snow") or {}
+FLv = 4042.02
+cnt = lambda nm: sum(1 for o in added.values() if o["Name"] == nm)
+ecnt = lambda nm: sum(1 for o in elements.values() if o["Name"] == nm)
+for nm, n in (("snow realm snow", 18), ("snow realm mountains", 9), ("snow realm igloo", 6), ("snow realm pine", 40),
+              ("snow realm snowman", 12), ("snow realm hot tub", 3), ("snow realm fire pit", 2), ("snow realm ice bar", 3),
+              ("snow realm snowflake", 12), ("snow realm ice crystals", 8)):
+    ok("Snow Realm: %d x %s" % (n, nm), cnt(nm) == n, cnt(nm))
+for nm, n in (("snow realm snowfall", 17), ("snow realm fire", 2), ("snow realm hot tub steam", 3)):
+    ok("Snow Realm: %d effects %s" % (n, nm), ecnt(nm) == n and all(e["Properties"]["Kind"] == 2 and e["Properties"]["Resource"].endswith(".effect")
+                                                                   for e in elements.values() if e["Name"] == nm), ecnt(nm))
+_tubs = [design(o["Transform"]["Position"]) for o in added.values() if o["Name"] == "snow realm hot tub"]
+_tw = [design(o["Transform"]["Position"]) for o in added.values() if o["Name"] == "snow realm hot tub water"]
+ok("every hot tub holds real water", len(_tw) == 3 and all(any(math.hypot(w[0] - t_[0], w[1] - t_[1]) < 0.1 for w in _tw) for t_ in _tubs))
+_cuts15 = [q for q in ring_samples(-2.9, 50.9, 412.5, 436.5, FLv + 0.3, FLv + 21.5)]
+_miss15 = [q for q in _cuts15 if not inside_cut(*q)]
+ok("the station mesh cut out of the Snow Realm (%d samples)" % len(_cuts15), not _miss15, _miss15[:2])
+for th_d, nm in ((-3.0, "Terrarium"), (51.0, "Arms Market")):
+    door_pts = [P(th_d + s, r) + (FLv + h,) for s in (-0.3, 0.0, 0.3) for r in (421.0, 424.5, 428.0) for h in (0.5, 1.4, 6.0)]
+    ok("Snow Realm: the doorway to the %s is open (8 x 7 m)" % nm, not any(blockers15(q) for q in door_pts),
+       [q for q in door_pts if blockers15(q)][:2])
+    ok("Snow Realm: floor through the doorway to the %s" % nm, all(floor15((q[0], q[1], FLv)) for q in door_pts))
+    wall_pts = [P(th_d + s * math.degrees(0.1 / r), r) + (z_,) for r, z_ in ((414.0, FLv + 2.0), (417.0, FLv + 2.0), (431.0, FLv + 2.0),
+                                                                          (435.0, FLv + 2.0), (424.5, FLv + 7.6)) for s in (-1, 1)]
+    ok("Snow Realm: wall beside and over the doorway to the %s" % nm, all(blockers15(q) for q in wall_pts),
+       [q for q in wall_pts if not blockers15(q)][:2])
+# a walk from door to door: breadth-first over 0.1 deg x 0.5 m cells, a cell open when there is floor and nothing at
+# knee or chest height
+_A0, _A1, _R0, _R1 = -2.9, 50.9, 412.6, 432.0
+_na, _nr = int(round((_A1 - _A0) / 0.1)) + 1, int(round((_R1 - _R0) / 0.5)) + 1
+_open = {}
+for i in range(_na):
+    for j in range(_nr):
+        q = P(_A0 + 0.1 * i, _R0 + 0.5 * j)
+        _open[(i, j)] = floor15(q + (FLv,)) and not blockers15(q + (FLv + 0.5,)) and not blockers15(q + (FLv + 1.4,))
+_start = (0, int(round((424.5 - _R0) / 0.5)))
+_seen, _todo = {_start}, [_start]
+while _todo:
+    i, j = _todo.pop()
+    for di, dj in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        nb = (i + di, j + dj)
+        if nb in _open and _open[nb] and nb not in _seen:
+            _seen.add(nb)
+            _todo.append(nb)
+_goal = (_na - 1, int(round((424.5 - _R0) / 0.5)))
+ok("Snow Realm: a clear walk from the Terrarium's door to the Arms Market's", _open[_start] and _goal in _seen,
+   "%d of %d open cells reached" % (len(_seen), sum(1 for v in _open.values() if v)))
+_ig_bad = []
+for f in SNOW.get("features", []):
+    if f["kind"] == "igloo":
+        q = P(f["th"], f["r"])
+        cell = (int(round((f["th"] - _A0) / 0.1)), int(round((f["r"] - _R0) / 0.5)))
+        if not (_open.get(cell) and cell in _seen):
+            _ig_bad.append((f["th"], f["r"]))
+ok("Snow Realm: every igloo can be walked into", not _ig_bad, _ig_bad)
+_feat = SNOW.get("features", [])
+_clash = []
+for i, a in enumerate(_feat):
+    for b in _feat[i + 1:]:
+        pa, pb = P(a["th"], a["r"]), P(b["th"], b["r"])
+        if math.hypot(pa[0] - pb[0], pa[1] - pb[1]) < a["rad"] + b["rad"] - 0.2:
+            _clash.append((a["kind"], a["th"], b["kind"], b["th"]))
+ok("Snow Realm: no two features stand in each other", not _clash, _clash[:3])
+ok("Snow Realm: sector L10", in_sector("L10", *(P(24.0, 424.0) + (FLv + 1.0,))))
+ids15 = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "generator", "models", "ids.json")))
+_cpaths = {"ncwe\\custom\\%s\\%s.mesh" % (v, v) for v in ids15["meshes"].values()}
+_used = {o["Mesh"]["Path"] for o in added.values() if o.get("Mesh") and o["Mesh"]["Path"].startswith("ncwe\\custom\\")}
+ok("every custom mesh placed is one of models/ids.json (%d kinds)" % len(_used), _used and _used <= _cpaths, sorted(_used - _cpaths)[:3])
+_epaths = {"ncwe\\vfx\\%s\\%s.effect" % (v, v) for v in ids15["effects"].values()}
+_eused = {e["Properties"]["Resource"] for e in elements.values() if e["Properties"].get("Kind") == 2}
+ok("every effect placed is one of models/ids.json", _eused and _eused <= _epaths, sorted(_eused - _epaths)[:3])
+
+print("== r15: the Staff Residences")
+RS = R15.get("residences") or {}
+SR_F1_, SR_F2_ = 4395.0, 4401.3
+nl_ = [e for e in d["Changes"]["Elevators"].values() if e.get("Name") == "North Lift"]
+ok("the North Lift stops at the Staff Residences (4395, staff only)", len(nl_) == 1 and any(
+    abs(f["Height"] + nl_[0]["Position"]["Z"] - SX * 0 - (SR_F1_ + SZ)) < 0.01 and f["Name"].startswith("Staff Residences")
+    for f in nl_[0]["Floors"]), [(f["Height"], f["Name"]) for f in (nl_[0]["Floors"] if nl_ else [])])
+ok("the North Lift still starts at the Sky Deck", nl_ and nl_[0]["Floors"][nl_[0]["StartFloor"]]["Name"] == "Sky Port - Sky Deck")
+br = RS.get("bridge", {})
+_bpts = [((br["x"][0] + br["x"][1]) / 2.0, y, SR_F1_) for y in [br["y"][0] + 1.0 + 3.0 * k for k in range(10)] if y < br["y"][1] - 0.3] if br else []
+ok("the bridge from the North Lift: floor all the way, nothing in the way", _bpts and all(floor15(q) and not blockers15(q[:2] + (SR_F1_ + 1.2,))
+                                                                                       for q in _bpts), len(_bpts))
+_homes = RS.get("homes", [])
+ok("eight residences", len(_homes) == 8, len(_homes))
+_walk_bad = []
+for h in _homes:
+    m = (h["a0"] + h["a1"]) / 2.0
+    for nm_, u, v, z in (("door", 0.0, 41.6, SR_F1_), ("foyer", 0.0, 44.0, SR_F1_), ("great room", 0.0, 58.5, SR_F1_),
+                         ("dining", -13.0, 60.0, SR_F1_), ("stair foot", 12.7, 62.3, SR_F1_), ("pool side", 10.5, 73.0, SR_F1_),
+                         ("upper hall", 3.0, 47.0, SR_F2_), ("landing", 12.7, 52.7, SR_F2_), ("master suite", -3.5, 74.5, SR_F2_),
+                         ("CW bedroom", -20.0, 76.0, SR_F2_), ("CCW bedroom", 21.0, 76.0, SR_F2_)):
+        x, y = L_(m, u, v)
+        if not floor15((x, y, z)) or blockers15((x, y, z + 0.6)) or blockers15((x, y, z + 1.5)):
+            _walk_bad.append((h["id"], nm_, blockers15((x, y, z + 0.6))[:1]))
+ok("every residence: floor and room to stand at its door, hall, great room, dining, stairs, pool, upper hall, suite, bedrooms",
+   not _walk_bad, _walk_bad[:4])
+_st_bad = []
+for h in _homes:
+    tops = sorted(round(box_parts(c)[2] + box_parts(c)[5], 3) for c in collisions.values() if c["Name"] == h["id"] + " stair collision")
+    want = [round(SR_F1_ + 0.252 * s, 3) for s in range(1, 25)]
+    if len(tops) != 24 or any(abs(a_ - b_) > 0.01 for a_, b_ in zip(tops, want)):
+        _st_bad.append((h["id"], len(tops)))
+ok("every residence's staircase: 24 rises of 0.252 m", not _st_bad, _st_bad[:2])
+for key, n in (("master bed", 1), ("bedroom bed", 2), ("supercar", 1), ("fireplace", 1), ("grand piano", 1), ("dining table", 1),
+               ("kitchen", 5), ("home bar", 3), ("billiard table", 1), ("study screen", 3), ("great room chandelier", 1)):
+    bad = [h["id"] for h in _homes if sum(1 for o in list(added.values()) + list(elements.values())
+                                          if o["Name"] in (h["id"] + " " + key, h["id"] + " " + key + " frame")) < n]
+    ok("every residence: %s (%d)" % (key, n), not bad, bad[:3])
+_sr_w = [o for o in patches if o["Name"].startswith("SR") and o["Name"].endswith("pool water")]
+ok("every residence's pool holds real water (8 cells each)", len(_sr_w) == 64, len(_sr_w))
+_guarded = [s for s in L["sectors"] if s["id"] in ["SR", "SL", "SP"] + ["SR%d" % k for k in range(1, 9)]]
+ok("sectors SR, SL, SP, SR1..SR8, all guarded (residences)", len(_guarded) == 11 and all(s.get("guard") == "residences" for s in _guarded),
+   [(s["id"], s.get("guard")) for s in _guarded][:4])
+_order = [s["id"] for s in L["sectors"]]
+ok("the bridge's sector comes before the North Lift's (first match wins)", _order.index("SR") < _order.index("C6"))
+ok("a residence's door point is in its own sector", all(in_sector(h["id"], *(L_((h["a0"] + h["a1"]) / 2.0, 0.0, 44.0) + (SR_F1_ + 1.0,)))
+                                                        for h in _homes))
+
+ADMIN_Z_ = 4426.0
+print("== r15: sectors (first match wins)")
+
+
+def first_sector(x, y, z):
+    for s in L["sectors"]:
+        if s["kind"] == "box":
+            if min(s["x0"], s["x1"]) <= x <= max(s["x0"], s["x1"]) and min(s["y0"], s["y1"]) <= y <= max(s["y0"], s["y1"]) \
+                    and s["z0"] <= z <= s["z1"]:
+                return s["id"]
+        elif s["kind"] == "cyl":
+            if math.hypot(x - s["x"], y - s["y"]) <= s["r"] and s["z0"] <= z <= s["z1"]:
+                return s["id"]
+        else:
+            th = math.degrees(math.atan2(y - CY, x - CX))
+            r = math.hypot(x - CX, y - CY)
+            if (s["a0"] <= th <= s["a1"] or s["a0"] <= th + 360.0 <= s["a1"]) and s["r0"] <= r <= s["r1"] and s["z0"] <= z <= s["z1"]:
+                return s["id"]
+    return None
+
+
+_pts15 = L["points"]
+_want = [("the Snow Realm's point", _pts15["snow_realm"], "L10"), ("the residences' lobby point", _pts15["staff_residences"], "SL"),
+         ("the server room's point", _pts15["server_room"], "T2S"), ("the operations desk", _pts15["monitor_desk"], "T2M"),
+         ("the Snow Realm's Ice Bar", P(22.5, 424.0) + (FLv + 1.0,), "L10"), ("the Snow Realm by the Arms Market", P(50.0, 424.5) + (FLv + 1.0,), "L10"),
+         ("the residences' bridge", (-15002.5, -4980.0, SR_F1_ + 1.0), "SR"), ("the staff promenade", P(-90.0, 39.0) + (SR_F1_ + 1.0,), "SP"),
+         ("the dome floor", P(0.0, 15.0) + (ADMIN_Z_ + 1.0,), "T2"), ("the North Lift's cabin at the residences", (-15003.82, -4999.5, SR_F1_ + 1.0), "C6")]
+for h in _homes:
+    _want.append(("%s's great room" % h["id"], L_((h["a0"] + h["a1"]) / 2.0, 0.0, 58.5) + (SR_F1_ + 1.0,), h["id"]))
+    _want.append(("%s's master suite" % h["id"], L_((h["a0"] + h["a1"]) / 2.0, -3.5, 74.5) + (SR_F2_ + 1.0,), h["id"]))
+_wrong = [(nm, tuple(round(v, 1) for v in pt_[:3]), first_sector(*pt_[:3]), want) for nm, pt_, want in _want if first_sector(*pt_[:3]) != want]
+ok("every new area is its own sector where a player stands (%d points)" % len(_want), not _wrong, _wrong[:4])
+
+print("== r15: the dome's server room and monitoring office")
+SV = R15.get("server_room") or {}
+ADMIN_Z_ = 4426.0
+ok("68 red server racks in four rows, each row with its collision", cnt("server rack") == 68 and sum(
+    1 for c in collisions.values() if c["Name"] == "server rack collision") == 4, cnt("server rack"))
+_tread = sorted(box_parts(c)[2] + box_parts(c)[5] for c in collisions.values() if c["Name"] == "server room stair tread collision")
+ok("the staircase: 40 steps of 0.2 m from the dome floor to the platform",
+   len(_tread) == 40 and all(abs(z_ - (ADMIN_Z_ + 0.2 * (k + 1) * (SV["z"] - ADMIN_Z_) / 8.0)) < 0.02 for k, z_ in enumerate(_tread)),
+   (len(_tread), _tread[:2]))
+ok("railings on both sides of every step", sum(1 for o in added.values() if o["Name"] == "server room stair railing") >= 80)
+_dlo, _dhi, _dh = SV.get("door", [0, 0, 0])
+_door = [P((_dlo + _dhi) / 2.0 + s, SV["r"]) + (SV["z"] + h,) for s in (-3.0, 0.0, 3.0) for h in (0.5, 1.5, 2.5)] if SV else []
+ok("the server room's door is open onto the landing", _door and not any(blockers15(q) for q in _door), [q for q in _door if blockers15(q)][:2])
+_ring = [P(th, SV["r"] + 0.1) + (SV["z"] + z_,) for th in range(-180, 180, 5) for z_ in (0.5, 1.5, 4.0) if not (_dlo - 1.0 <= th <= _dhi + 1.0)] if SV else []
+ok("glass round the rest of the room", _ring and all(blockers15(q) for q in _ring), [q for q in _ring if not blockers15(q)][:3])
+ok("the platform's floor under the whole room", all(floor15(P(th, r) + (SV["z"],)) for th in range(-180, 180, 15) for r in (1.0, 5.0, 9.8)))
+ok("the landing joins the last step to the door", all(floor15(P(a, 11.8) + (SV["z"],)) for a in (SV["landing"][0] + 0.5, (_dlo + _dhi) / 2.0)))
+_st = {s["id"]: s for s in L["sectors"]}
+ok("sectors T2S (server room) and T2M (monitoring office) come before T2, guarded like the dome",
+   all(k in _st and _st[k].get("guard") == "dome" for k in ("T2S", "T2M")) and _order.index("T2S") < _order.index("T2")
+   and _order.index("T2M") < _order.index("T2"))
+MO = R15.get("monitoring") or {}
+_uniq = []
+for s in L["sectors"]:
+    if s["id"] not in _uniq:
+        _uniq.append(s["id"])
+ok("the video wall: one lit screen per sector (%d)" % len(_uniq), cnt("monitoring screen") == len(_uniq) == len(MO.get("screens", [])),
+   (cnt("monitoring screen"), len(_uniq)))
+ok("every screen carries its sector's id", sorted(x["id"] for x in MO.get("screens", [])) == sorted(_uniq))
+ok("four operator desks, three screens each", cnt("monitoring desk") == 4 and cnt("monitoring desk screen") == 12)
+ok("the operations desk is a layout point", "monitor_desk" in (L.get("points") or {}))
+_rem = [o["Name"] for o in added.values() if o["Name"] in ("dome console", "dome lounge sofa")]
+ok("the old console and west lounge made way", not _rem, _rem)
 
 
 print("world checks: %d, failed %d" % (checks, fails))

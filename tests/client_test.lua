@@ -108,7 +108,7 @@ end
 
 -- the resource starts with the player at NCX
 H.run(H.now + 2000)
-check("client logs ready with the build", H.find("client 0%.7%.0 ready: build") ~= nil)
+check("client logs ready with the build", H.find("client 0%.8%.0 ready: build") ~= nil)
 check("client says hello to the server", serverEvents[1] and serverEvents[1].name == "crystal_palace:hello")
 check("no sky taken at NCX", not H.find("taking the space sky"))
 H.run(H.now + 60000)
@@ -187,6 +187,84 @@ if AUTHORITY ~= false then
 else
     check("clock running on its own after leaving (no authority)", engine.frozen == false and engine.wfrozen == false)
 end
+
+-- the live staff monitor's panel (r15): NativeUI draws the server's list (the run with a weather authority); without
+-- NativeUI the game tells the server instead, at most every 10 s (the other run)
+local LIST = { on = true, why = "command", source = "COMMAND", at = "21:04:09 UTC", online = 9, aboard = 6, occupied = 3, alerts = 1,
+               foot = "Every 3 s  ·  3 in Night City  ·  /cp_monitor off to close",
+               rows = { { id = "T1", name = "Sky Port and Sky Deck", who = "Ann, Bo", count = 2, guarded = false, alert = false },
+                        { id = "SR5", name = "Staff Residence 5 (Konpeki White)", who = "!#96", count = 1, guarded = true, alert = true },
+                        { id = "L10", name = "Snow Realm", who = "Cy, Di, Ed", count = 3, guarded = false, alert = false } } }
+if AUTHORITY ~= false then
+    local UI = { created = {}, calls = {} }
+    local function fakeDoc()
+        local d = { shown = false, model = nil, events = {} }
+        function d:onEvent(kind, fn) self.events[kind] = fn return true end
+        function d:id() return 7 end
+        function d:merge(model, fields)
+            UI.calls[#UI.calls + 1] = "merge " .. model
+            self.model = self.model or {}
+            for k, v in pairs(fields) do self.model[k] = v end
+            return true
+        end
+        function d:show() UI.calls[#UI.calls + 1] = "show" self.shown = true return true end
+        function d:hide() UI.calls[#UI.calls + 1] = "hide" self.shown = false return true end
+        return d
+    end
+    Open77.ui = { create = function(opts)
+        UI.created[#UI.created + 1] = opts
+        UI.doc = fakeDoc()
+        return UI.doc
+    end }
+    local m0 = #H.logs + 1
+    H.deliver("crystal_palace:monitor", 0, LIST)
+    H.run(H.now + 100)
+    local c1 = UI.created[1] or {}
+    check("monitor: the panel is created once, hidden, on the HUD layer, from ui/monitor.rml with its model",
+        #UI.created == 1 and c1.document == "ui/monitor.rml" and c1.layer == "hud" and c1.visible == false and
+        type(c1.models) == "table" and type(c1.models.mon) == "table" and type(c1.models.mon.rows) == "table", #UI.created)
+    check("monitor: the list goes into the model and the panel shows", UI.doc and UI.doc.shown and UI.doc.model and
+        UI.doc.model.aboard == 6 and UI.doc.model.alerts == 1 and #UI.doc.model.rows == 3 and UI.doc.model.source == "COMMAND" and
+        UI.doc.model.at == "21:04:09 UTC" and UI.calls[1] == "merge mon" and UI.calls[2] == "show", table.concat(UI.calls, ","))
+    check("monitor: logged when it comes on", H.find("monitor: on %(command%): 6 aboard in 3 sector%(s%), 1 alert%(s%)", m0) ~= nil)
+    LIST.aboard, LIST.rows[3].count = 7, 4
+    H.deliver("crystal_palace:monitor", 0, LIST)
+    H.run(H.now + 100)
+    check("monitor: the next list updates the model, no second panel, no second show", #UI.created == 1 and UI.doc.model.aboard == 7 and
+        UI.doc.model.rows[3].count == 4 and #UI.calls == 3, table.concat(UI.calls, ","))
+    H.deliver("crystal_palace:monitor", 0, { on = false, why = "left the operator desks" })
+    H.run(H.now + 100)
+    check("monitor: off hides the panel (logged with the number of updates)", UI.doc.shown == false and UI.calls[#UI.calls] == "hide" and
+        H.find("monitor: off %(left the operator desks%) after 2 update%(s%)", m0) ~= nil)
+    H.deliver("crystal_palace:monitor", 0, LIST)
+    H.run(H.now + 100)
+    check("monitor: on again: the same panel shows again", #UI.created == 1 and UI.doc.shown == true)
+    H.deliver("crystal_palace:monitor", 0, { on = false, why = "/cp_monitor off" })
+    H.run(H.now + 100)
+else
+    local m1, e0 = #H.logs + 1, #serverEvents
+    H.deliver("crystal_palace:monitor", 0, LIST)
+    H.run(H.now + 100)
+    local told = {}
+    for i = e0 + 1, #serverEvents do if serverEvents[i].name == "crystal_palace:monitor_noui" then told[#told + 1] = serverEvents[i] end end
+    check("monitor: without NativeUI the game tells the server why (logged)", #told == 1 and tostring(told[1].payload):find("no NativeUI") ~= nil and
+        H.find("monitor: cannot draw the panel: no NativeUI %(Open77%.ui%) on this client %-%- the server sends the list as notifications instead", m1) ~= nil,
+        #told)
+    for _ = 1, 3 do
+        H.deliver("crystal_palace:monitor", 0, LIST)
+        H.run(H.now + 3000)
+    end
+    local n2 = 0
+    for i = e0 + 1, #serverEvents do if serverEvents[i].name == "crystal_palace:monitor_noui" then n2 = n2 + 1 end end
+    check("monitor: ...at most every 10 s", n2 == 1, n2)
+    H.run(H.now + 1500)
+    H.deliver("crystal_palace:monitor", 0, LIST)
+    H.run(H.now + 100)
+    local n3 = 0
+    for i = e0 + 1, #serverEvents do if serverEvents[i].name == "crystal_palace:monitor_noui" then n3 = n3 + 1 end end
+    check("monitor: ...and again after 10 s (a server that restarted forgets)", n3 == 2, n3)
+end
+check("monitor: no task errors so far", (H.errors or 0) == 0, H.errors)
 check("no task errors", (H.errors or 0) == 0, H.errors)
 return results
 end

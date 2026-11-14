@@ -17,8 +17,8 @@
 #      folder -- the lifts' learned hashes, Open77.kvp -- carried over from the earlier install), lists both in
 #      resources.load (text edit, comments kept), validates with --check-config
 #   5. restarts the unit and checks: listening, both resources started, crystal_palace's own start line (version,
-#      build, sectors), its sky report, its hotel line and its lifts line, no script errors from them, at least as many
-#      resources started as before
+#      build, sectors), its sky report, its hotel line, its lifts line and its staff monitor line, no script errors
+#      from them, at least as many resources started as before
 #   6. anything off -> puts the backup back and restarts (rollback.sh), exit 1
 set -Eeuo pipefail
 
@@ -213,6 +213,7 @@ shuttleline="$(grep -a -m1 -E '\[crystal_palace\] shuttle: /' <<<"$out" || true)
 seatline="$(grep -a -m1 -E '\[crystal_palace\] shuttle: seats ' <<<"$out" || true)"
 landline="$(grep -a -m1 -E '\[crystal_palace\] landing guard: ' <<<"$out" || true)"
 ncxline="$(grep -a -m1 -E '\[crystal_palace\] ncx: flights down land at ' <<<"$out" || true)"
+monitorline="$(grep -a -m1 -E '\[crystal_palace\] monitor: /' <<<"$out" || true)"
 AFTER_STARTED="$(started_count <<<"$out")"
 log "listening : ${listening:-<not seen>}"
 log "world     : ${world:-<not seen>}"
@@ -227,6 +228,7 @@ log "shuttle   : ${shuttleline:-<not seen>}"
 log "seats     : ${seatline:-<not seen>}"
 log "landing   : ${landline:-<not seen>}"
 log "ncx       : ${ncxline:-<not seen>}"
+log "monitor   : ${monitorline:-<not seen>}"
 log "resources started: $AFTER_STARTED (before: $BEFORE_STARTED)"
 # A resource that fails to start ("[ERR] Automatic resource start failed: ...") also keeps every resource after it in
 # resources.load down, so it is named first, whichever resource it is.
@@ -251,6 +253,8 @@ esac
 # the join spawn (server/spawn.lua) and the shuttle (server/shuttle.lua) log their settings at start: no line = no module.
 [ -n "$spawnline" ] || put_back "crystal_palace's join spawn did not log its start line (server/spawn.lua failed to load?)"
 [ -n "$shuttleline" ] || put_back "crystal_palace's shuttle did not log its start line (server/shuttle.lua failed to load?)"
+# the live staff monitor (server/monitor.lua) logs its command and operator desks at start: no line = no module.
+[ -n "$monitorline" ] || put_back "crystal_palace's staff monitor did not log its start line (server/monitor.lua failed to load?)"
 # seats need the platform's chair posture (Open77.animations.playAt): without it flights still run, standing
 case "$seatline" in *"seats on"*) ;; *) log "WARNING: the shuttle's seats are not on (${seatline:-no seats line}): flights run standing" ;; esac
 # Lua errors are logged as "[INF] [resource:<name>] script error: ..." (and load/reload failures as [ERR]) -- any
@@ -302,6 +306,7 @@ log "in game: every player who joins starts on the Sky Deck (\"Here\"); /shuttle
 log "in game: /room on the station checks you into the Grand Hotel (a private copy of your room); /room leave, /room invite <id>, /room visit <id>"
 log "in game (operator): /cp_go = Sky Port, /cp_back = NCX, /cp_status = report in the server log, /cp_debug = sector toasts, /cp_rooms = the hotel, /cp_spawn [id] = put a player at the join spawn, /cp_spawn on|off = the join spawn itself, /cp_seat [seat] [forward] [up] = try the shuttle seat posture (/cp_seat off)"
 log "in game (operator): /cp_lifts = the station's lifts in the server log, /cp_lifts call <lift> <floor> = send one (a test with two games: both see it go), /cp_lifts forget <lift|all> = learn a lift's hash again"
+log "in game (staff): /cp_monitor = the live staff monitor (who is in which sector, every 3 s; it also comes on at the operator desks in the Head Admin Dome's monitoring office); the Staff Residences (North Lift) are staff only"
 log "undo: sudo bash $BACKUP/rollback.sh $TARGET $UNIT $BACKUP"
 log "backup: $BACKUP   log: $LOG"
 trap - ERR

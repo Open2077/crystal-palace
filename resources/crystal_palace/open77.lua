@@ -1,5 +1,5 @@
 resource "crystal_palace"
-version "0.7.0"
+version "0.8.0"
 auto_start true
 
 -- The station's geometry (shared/station.lua, generated with the world build) runs on both sides: the server logs and
@@ -12,8 +12,13 @@ server_script "server/spawn.lua"
 server_script "server/shuttle.lua"
 server_script "server/hotel.lua"
 server_script "server/lifts.lua"
+server_script "server/monitor.lua"
 client_script "client/main.lua"
 client_script "client/lifts.lua"
+client_script "client/monitor.lua"
+
+-- the live staff monitor's panel (client/monitor.lua draws it with NativeUI)
+files { "ui/monitor.rml" }
 
 -- players.animations.control: the shuttle's seats (the chair posture); players.life.falldamage: no fall damage while a
 -- landing is watched; perspective.policy: the seated player's game holds third person until they stand up.

@@ -1,7 +1,7 @@
 -- Crystal Palace: configuration (server side; loaded after shared/station.lua, before server/*.lua).
 -- Where things are on the station comes from shared/station.lua (generated with the world build); this file holds
 -- the choices: the station's routing bucket and sky, Night City's end of the shuttle line, flight timing, who may
--- enter the staff areas, the hotel's buckets, and logging.
+-- enter the staff areas, the staff monitor, the hotel's buckets, the lifts, and logging.
 CrystalPalace = CrystalPalace or {}
 local layout = CrystalPalace.layout
 
@@ -129,6 +129,27 @@ CrystalPalace.config = {
         admin = { label = "Head Admin office", action = "eject", permissions = { "crystal_palace.admin", "command.cp_go" } },
         staff = { label = "Staff area", action = "warn",
                   permissions = { "crystal_palace.staff", "crystal_palace.admin", "command.cp_go" } },
+        -- the Staff Residences round the spire under the Sky Deck (the North Lift's "Staff Residences" stop, its
+        -- bridge, the lobby, the promenade and the eight homes): staff only, like the dome
+        residences = { label = "The Staff Residences level", action = "eject",
+                       permissions = { "crystal_palace.staff", "crystal_palace.admin", "command.cp_go" } },
+    },
+
+    -- The live staff monitor (server/monitor.lua, client/monitor.lua): who is in which sector of the palace, for staff,
+    -- rebuilt every everyMs and shown in a panel on the right of the screen. /cp_monitor turns it on and off anywhere;
+    -- at the operator desks of the Head Admin Dome's monitoring office (layout.monitorDesks, under the screen wall)
+    -- it comes on by itself and goes off again when the player walks away -- unless they turned it on themselves.
+    -- A game without NativeUI (Open77 clients before op77.212) gets the list as a notification every fallbackMs.
+    monitor = {
+        command = "cp_monitor",
+        permissions = { "crystal_palace.staff", "crystal_palace.admin", "command.cp_go" },
+        everyMs = 3000,                -- how often the list is rebuilt and sent to everyone watching
+        deskRadius = 2.5,              -- this close to an operator desk (across; within 2 m in height) turns it on
+        deskCheckMs = 1000,            -- how often the desks are looked at
+        maxNames = 8,                  -- names listed per sector (then "+n more")
+        maxRows = 24,                  -- sectors listed (the busiest first beyond this; the rest summed up)
+        fallbackMs = 10000,            -- the notification fallback: at most this often, and only when the list changed
+        logEveryMs = 60000,            -- a summary line in the server log at most this often while anyone watches
     },
 
     -- The Grand Hotel (server/hotel.lua): every room is a private copy. A room's owner and their guests share bucket
@@ -176,9 +197,10 @@ CrystalPalace.config = {
                   { z = 15192.0, name = "the Sky Deck end", want = { zMin = 15380, zMax = 15445, nearM = 18 } },
                   { z = 15142.0, name = "the Palace Cinema end", want = { zMin = 14900, zMax = 14965, nearM = 80 } },
               } },
-            { key = "north", name = "North Lift", x = -15003.82, y = 10500.5, yaw = 180, speed = 20, start = 2,
-              floors = { 15055.0, 15192.0, 15416.0, 15426.0 },
-              names = { "Food Hall - Arms Market", "Grand Hotel", "Sky Port - Sky Deck", "Head Admin Dome" },
+            { key = "north", name = "North Lift", x = -15003.82, y = 10500.5, yaw = 180, speed = 20, start = 3,
+              floors = { 15055.0, 15192.0, 15395.0, 15416.0, 15426.0 },
+              names = { "Food Hall - Arms Market", "Grand Hotel", "Staff Residences (staff only)", "Sky Port - Sky Deck",
+                        "Head Admin Dome" },
               anchors = { { z = 15240.5 } } },
             { key = "spoke", name = "Spoke lift", x = -14997.5, y = 10078.5, yaw = 180, speed = 6, start = 0,
               floors = { 15042.02, 15055.0 }, names = { "Casino ring", "Grand Lift walkway" },

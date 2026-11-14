@@ -15,7 +15,7 @@
 -- Seated in the shuttle this game holds third person until the player stands up, and after every move across the map
 -- it logs where it stands for a few seconds (the server watches the landing and puts a body back that sank).
 local RESOURCE = GetCurrentResourceName()
-local VERSION = "0.7.0"
+local VERSION = "0.8.0"
 local layout = CrystalPalace.layout
 
 local SKY = { hour = 1, minute = 0, second = 0, preset = "24h_weather_sunny", priority = 5 }

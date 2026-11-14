@@ -47,10 +47,18 @@ pt("skyport", pts["skyport_arrival"])
 pt("cabin", pts["cabin_spot"])
 pt("oldArrival", pts["old_arrival"])
 for key, name in (("dome_entry", "domeEntry"), ("hotel_lobby", "hotelLobby"), ("food_hall", "foodHall"),
-                  ("arms_market", "armsMarket")):
+                  ("arms_market", "armsMarket"), ("snow_realm", "snowRealm"), ("staff_residences", "staffResidences"),
+                  ("server_room", "serverRoom"), ("monitor_desk", "monitorDesk")):
     if key in pts:
         pt(name, pts[key])
 emit("    },")
+MON = (L.get("r15") or {}).get("monitoring")
+if MON:
+    emit("    monitorDesks = {   -- the monitoring office's operator desks (the live staff monitor comes on at them)")
+    for k, dk in enumerate(MON["desks"]):
+        x, y, z = w(dk["x"], dk["y"], dk["z"])
+        emit("        { x = %s, y = %s, z = %s }," % (num(round(x, 3)), num(round(y, 3)), num(round(z, 3))))
+    emit("    },")
 emit("    sectors = {   -- first match wins")
 for s in L["sectors"]:
     fields = ["id = %s" % json.dumps(s["id"]), "name = %s" % json.dumps(s["name"]), "kind = %s" % json.dumps(s["kind"])]
@@ -213,7 +221,14 @@ notes = {"T2": "glass dome, staff only: anyone without staff/admin is moved back
          "C0": "the lift cabin itself", "LX": "parts of ring L nobody has built yet", "UX": "parts of ring U nobody has built yet",
          "L1": "the old arrival hall", "LB": "staff only: a warning, logged", "C6": "the North Lift's cabin",
          "HE": "rooms 1-236 (private copies: see the hotel section)", "HW": "rooms 237-500 (private copies)",
-         "U4": "the suites are private copies too", "L9": "shooting range at the far end (51..57.5)"}
+         "U4": "the suites are private copies too", "L9": "shooting range at the far end (51..57.5)",
+         "L10": "the Snow Realm: igloos, the Ice Bar, hot tubs, fire lounges, snowfall",
+         "SR": "the bridge from the North Lift's Staff Residences stop; staff only (moved back to the Sky Deck)",
+         "SL": "staff only (moved back to the Sky Deck)", "SP": "staff only (moved back to the Sky Deck)",
+         "T2S": "the server room over the dome's lifts (staff only, like the dome)",
+         "T2M": "the monitoring office: the screen wall (one screen per sector) and the live staff monitor at its desks"}
+for _k in range(1, 9):
+    notes["SR%d" % _k] = "a staff residence; staff only (moved back to the Sky Deck)"
 for s in L["sectors"]:
     if s["kind"] == "box":
         where = "x %.0f..%.0f, y %.0f..%.0f, z %.0f..%.0f" % (s["x0"], s["x1"], s["y0"], s["y1"], s["z0"], s["z1"])

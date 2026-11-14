@@ -193,9 +193,10 @@ def wall_plate_at(text, th_wall, side, F, r, z_off=PLATE_Z, scale=2.2, app=PLATE
 
 # ================================================================== C6 North Lift
 p.folder("CP C6 North Lift", "#F2C14E")
+SR_F1 = 4395.0     # r15 (kit r15): the Staff Residences round the spire under the Sky Deck (build14_staff.py)
 NORTH_LIFT = lift_mega("North Lift", GLB_X, GLB_Y, 180, SL_Z, (
-    (SL_Z, "Food Hall - Arms Market"), (SPOKE_U_Z, "Grand Hotel"), (DECK_Z, "Sky Port - Sky Deck"),
-    (ADMIN_Z, "Head Admin Dome (staff only)")), speed=20, start=2)
+    (SL_Z, "Food Hall - Arms Market"), (SPOKE_U_Z, "Grand Hotel"), (SR_F1, "Staff Residences (staff only)"),
+    (DECK_Z, "Sky Port - Sky Deck"), (ADMIN_Z, "Head Admin Dome (staff only)")), speed=20, start=3)
 
 # portals on the spire's faces where the two lifts let people out: r8 (build8.py) builds airlock gates on the spire's
 # facets instead of the r6c pylons and signs that stood on a flat line in front of them

@@ -327,8 +327,9 @@ gl2 = srv.line("lifts: Grand Lift %(7 floors%) point 2/2")
 ok("boot: its second point reaches the cinema and holds the Sky Deck for riders, not the Dome",
    gl2 and "Palace Cinema - Penthouses in within 21 m" in gl2 and "Sky Port - Sky Deck riders only (kept within 23 m)" in gl2
    and "Head Admin Dome OUT of reach" in gl2, gl2)
-nl = srv.line("lifts: North Lift %(4 floors%) point 1/1")
-ok("boot: the North Lift reaches all four landings from one point", nl and nl.count(" in within ") == 4, nl)
+nl = srv.line("lifts: North Lift %%(%d floors%%) point 1/1" % len(NORTH["floors"]))
+ok("boot: the North Lift reaches all %d of its landings from one point" % len(NORTH["floors"]),
+   nl and nl.count(" in within ") == len(NORTH["floors"]), nl)
 ok("boot: nothing adopted yet", srv.find("lifts: 0 of 7 lifts adopted at start") is not None and srv.lift_of(GRAND["engine"]) is None)
 
 # ================================================================================================ 2. a game on the Sky Deck
@@ -346,7 +347,8 @@ run(5000)
 eg, en = srv.lift_of(GRAND["engine"]), srv.lift_of(NORTH["engine"])
 ok("resort ring: the Grand Lift is adopted at its first point, at the floor the game loaded it at",
    eg and abs(eg["z"] - 15192.0) < 0.01 and eg["x"] == GRAND["x"] and eg["floorCount"] == 7 and eg["activeFloor"] == 1, eg)
-ok("resort ring: the North Lift is adopted at mid-shaft", en and abs(en["z"] - 15240.5) < 0.01 and en["activeFloor"] == 2, en)
+ok("resort ring: the North Lift is adopted at mid-shaft, at its start floor (the Sky Deck)",
+   en and abs(en["z"] - 15240.5) < 0.01 and en["activeFloor"] == NORTH["start"], en)
 ok("resort ring: the adoption line names the hash, the game and the point",
    srv.find("lifts: Grand Lift adopted as elevator %d+: 0x00C0FFEE000000A0 from player 1's game %(0%.0 m across") is not None,
    srv.line("lifts: Grand Lift adopted"))
@@ -558,7 +560,7 @@ srv.start()
 run(500)
 eg3, en3 = srv.lift_of(GRAND["engine"]), srv.lift_of(NORTH["engine"])
 ok("restart: both lifts adopted at start from the kept hashes, at the kept floors (players on the station)",
-   eg3 and en3 and eg3["activeFloor"] == 6 and en3["activeFloor"] == 2
+   eg3 and en3 and eg3["activeFloor"] == 6 and en3["activeFloor"] == NORTH["start"]
    and srv.find("lifts: Grand Lift adopted as elevator %d+: 0x00C0FFEE000000A0 from the last run %(learned from player 1%)") is not None
    and srv.find("lifts: 4 of 7 lifts adopted at start %(players on the station: kept floors%)") is not None,
    (eg3, en3, srv.line("adopted at start")))

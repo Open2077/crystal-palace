@@ -5,6 +5,7 @@ local L = CrystalPalace.layout
 local P = { }            -- playerId -> { pos = {x,y,z}, bucket = n }
 local notes = {}         -- playerId -> list of notification messages
 local allowedPerms = {}  -- playerId -> set of permissions
+PNAMES = {}              -- playerId -> the name Open77.players.get answers (none: the monitor shows #id)
 local settleMs = 1800    -- how long a teleport takes to settle
 ANIM = { n = 0, calls = {}, active = {}, stopped = {}, refuse = nil, refuseNext = {} }
 
@@ -34,7 +35,7 @@ Open77 = {
         get = function(id)
             local p = P[id]
             if not p then return nil end
-            return { id = id, position = { x = p.pos.x, y = p.pos.y, z = p.pos.z } }
+            return { id = id, position = { x = p.pos.x, y = p.pos.y, z = p.pos.z }, name = PNAMES[id] }
         end,
         teleport = function(id, dest, opts)
             if not P[id] then return nil, "invalid_player" end
@@ -111,7 +112,7 @@ end
 -- boot
 TriggerEvent("onResourceStart", "crystal_palace")
 H.run(H.now + 10)
-check("starts and logs the layout", H.find("started 0%.7%.0: build") ~= nil, H.logs[1])
+check("starts and logs the layout", H.find("started 0%.8%.0: build") ~= nil, H.logs[1])
 check("server sky absent is logged once", H.count("not set by the server") == 1)
 
 -- 1. cp_go from NCX
@@ -178,7 +179,7 @@ H.run(H.now + 3000)
 check("guard: intruder logged and moved", H.find("guard: player 3 entered T2 Head Admin Dome at .- WITHOUT permission") ~= nil)
 check("guard: intruder now on the Sky Deck", sectorId(3) == "T1", sectorId(3))
 allowedPerms[4] = { ["crystal_palace.staff"] = true }
-at(4, inDome(-12, 3), cfg.bucket)
+at(4, inDome(-3, -12), cfg.bucket)          -- the dome proper (the monitoring office is T2M, 116..204 deg)
 H.deliver("crystal_palace:sector", 4, { id = "T2" })
 H.run(H.now + 3000)
 check("guard: staff allowed in the dome", H.find("guard: player 4 entered T2 Head Admin Dome: allowed %(crystal_palace.staff%)") ~= nil)
@@ -252,9 +253,9 @@ H.command("cp_debug", 8)
 H.deliver("crystal_palace:sector", 8, { id = "U5" })
 H.run(H.now + 600)
 check("cp_debug toasts sector changes", notes[8][#notes[8]]:find("^Sector U5") ~= nil, notes[8][#notes[8]])
-H.deliver("crystal_palace:hello", 8, { version = "0.7.0", build = L.build })
+H.deliver("crystal_palace:hello", 8, { version = "0.8.0", build = L.build })
 H.run(H.now + 100)
-check("hello logged with the game's version", H.find("hello: player 8's game runs crystal_palace 0%.7%.0") ~= nil)
+check("hello logged with the game's version", H.find("hello: player 8's game runs crystal_palace 0%.8%.0") ~= nil)
 H.command("cp_status", 0)
 H.run(H.now + 100)
 check("cp_status lists flights", H.find("status: shuttle #2 player 2 down: landed") ~= nil)
@@ -991,6 +992,175 @@ P[72] = nil
 for _, fn in ipairs(H.handlers["playerDropped"] or {}) do source = 72 fn() end
 H.run(H.now + 40000)
 check("seats: a disconnect mid-flight frees the seat", H.find("player 72 disconnected mid%-flight", m0) ~= nil and (seatsTaken()) == 0)
+-- 15. r15: the Snow Realm (open to everyone), the Staff Residences (staff only: moved out), the dome's server room
+-- (staff, like the dome); the live staff monitor: /cp_monitor, the list every 3 s, alerts, the operator desks, the
+-- notification fallback, the console, the summary line, cp_status, a disconnect
+local r0 = #H.logs + 1
+local function noteOf(id) return notes[id] and notes[id][#notes[id]] or "" end
+local function monitorSent(id, from)
+    local out = {}
+    for i = (from or 0) + 1, #H.sent do
+        local s_ = H.sent[i]
+        if s_.name == "crystal_palace:monitor" and s_.to == id then out[#out + 1] = s_.payload end
+    end
+    return out
+end
+local function row(p_, id_) for _, r_ in ipairs(p_ and p_.rows or {}) do if r_.id == id_ then return r_ end end end
+check("r15: the station knows the new points and the four operator desks", L.points.snowRealm and L.points.staffResidences and
+    L.points.serverRoom and L.points.monitorDesk and #(L.monitorDesks or {}) == 4)
+at(90, L.points.snowRealm, cfg.bucket)
+check("r15: the Snow Realm's point is L10", sectorId(90) == "L10", sectorId(90))
+H.deliver("crystal_palace:sector", 90, { id = "L10" })
+H.run(H.now + 2500)
+check("r15: the Snow Realm is open to everyone (logged, nobody moved)", H.find("sector: player 90 .- %-> L10 Snow Realm", r0) ~= nil and
+    H.find("guard: player 90", r0) == nil and sectorId(90) == "L10", sectorId(90))
+local nl
+for _, l_ in ipairs(cfg.lifts.list) do if l_.key == "north" then nl = l_ end end
+check("r15: the North Lift stops at the Staff Residences, and still starts at the Sky Deck", nl and #nl.floors == 5 and
+    nl.floors[3] == 15395.0 and nl.names[3]:find("Staff Residences") ~= nil and nl.names[nl.start + 1] == "Sky Port - Sky Deck")
+local srb = sec("SR")
+at(91, { x = (srb.x0 + srb.x1) / 2, y = srb.y0 + 6.0, z = 15395.05 }, cfg.bucket)
+check("r15: the residences' bridge is SR", sectorId(91) == "SR", sectorId(91))
+H.deliver("crystal_palace:sector", 91, { id = "SR" })
+H.run(H.now + 3000)
+check("r15: a guest on the residences' bridge is moved to the Sky Deck", H.find("guard: player 91 entered SR Staff Residences bridge at .- WITHOUT permission", r0) ~= nil and
+    sectorId(91) == "T1", sectorId(91))
+check("r15: ...and told why", noteOf(91):find("The Staff Residences level is restricted") ~= nil, noteOf(91))
+local sr3 = sec("SR3")
+local m3 = math.rad((sr3.a0 + sr3.a1) / 2)
+at(92, { x = L.axis.x + 58.5 * math.cos(m3), y = L.axis.y + 58.5 * math.sin(m3), z = 15395.05 }, cfg.bucket)
+check("r15: a residence's great room is its own sector", sectorId(92) == "SR3", sectorId(92))
+H.run(H.now + 4500)
+check("r15: a silent guest in a residence is caught by the sweep", H.find("guard: player 92 entered SR3", r0) ~= nil and sectorId(92) == "T1", sectorId(92))
+allowedPerms[93] = { ["crystal_palace.staff"] = true }
+PNAMES[93] = "Ada Kim"
+at(93, L.points.staffResidences, cfg.bucket)
+check("r15: the residences' lobby point is SL", sectorId(93) == "SL", sectorId(93))
+H.deliver("crystal_palace:sector", 93, { id = "SL" })
+H.run(H.now + 2500)
+check("r15: staff are welcome in the Staff Residences", H.find("guard: player 93 entered SL Staff Residences lobby: allowed %(crystal_palace.staff%)", r0) ~= nil and
+    sectorId(93) == "SL", sectorId(93))
+at(94, L.points.serverRoom, cfg.bucket)
+check("r15: the server room's point is T2S", sectorId(94) == "T2S", sectorId(94))
+H.deliver("crystal_palace:sector", 94, { id = "T2S" })
+H.run(H.now + 3000)
+check("r15: a guest in the server room is moved to the Sky Deck", H.find("guard: player 94 entered T2S Server Room at .- WITHOUT permission", r0) ~= nil and
+    sectorId(94) == "T1", sectorId(94))
+
+-- the live staff monitor
+check("r15: the monitor logs its command and desks at start",
+    H.find("monitor: /cp_monitor for staff %(crystal_palace.staff, crystal_palace.admin, command.cp_go%); the list every 3%.0 s; on at 4 operator desk%(s%) within 2%.5 m") ~= nil)
+at(95, L.points.skyport, cfg.bucket)
+H.command("cp_monitor", 95, {})
+H.run(H.now + 100)
+check("r15: /cp_monitor is refused to guests (logged, told)", H.find("monitor: player 95 typed /cp_monitor without permission", r0) ~= nil and
+    noteOf(95):find("for palace staff") ~= nil, noteOf(95))
+check("r15: ...and nothing is sent to them", #monitorSent(95) == 0)
+local s0 = #H.sent
+H.command("cp_monitor", 93, {})
+H.run(H.now + 100)
+local got = monitorSent(93, s0)
+check("r15: staff turn the monitor on anywhere (logged)", H.find("monitor: player 93 on %(command, /cp_monitor %(crystal_palace.staff%)%) %-%- %d+ watching", r0) ~= nil)
+check("r15: ...and get the list at once", #got == 1 and got[1].on == true and got[1].source == "COMMAND" and got[1].foot:find("/cp_monitor off") ~= nil, #got)
+local p1 = got[1] or { rows = {} }
+check("r15: the list has the Snow Realm (#90, open) and the residences' lobby (Ada Kim, guarded)",
+    row(p1, "L10") and row(p1, "L10").who:find("#90") ~= nil and row(p1, "L10").guarded == false and
+    row(p1, "SL") and row(p1, "SL").who == "Ada Kim" and row(p1, "SL").guarded == true and row(p1, "SL").count == 1)
+local orderOk, lastI = true, 0
+for _, r_ in ipairs(p1.rows or {}) do
+    local i_ = 9999
+    for k, s_ in ipairs(L.sectors) do if s_.id == r_.id then i_ = k break end end
+    if i_ < lastI then orderOk = false end
+    lastI = i_
+end
+check("r15: the rows follow the station's order", orderOk)
+local sum = 0
+for _, r_ in ipairs(p1.rows or {}) do sum = sum + r_.count end
+check("r15: the counts add up to everyone aboard", sum == p1.aboard and p1.aboard > 0 and p1.online >= p1.aboard, sum .. " vs " .. tostring(p1.aboard))
+check("r15: the stamp is the wall clock or the server's uptime", type(p1.at) == "string" and (p1.at:find("^%d%d:%d%d:%d%d UTC$") or p1.at:find("^%+%d+:%d%d:%d%d$")) ~= nil, p1.at)
+local s1 = #H.sent
+H.run(H.now + 9050)
+check("r15: the list comes again every 3 s", #monitorSent(93, s1) == 3, #monitorSent(93, s1))
+-- a guest who slips into a residence is an ALERT until the guard has moved them
+at(96, { x = L.axis.x + 58.5 * math.cos(math.rad(-70)), y = L.axis.y + 58.5 * math.sin(math.rad(-70)), z = 15395.05 }, cfg.bucket)
+local l0 = #H.logs + 1
+H.command("cp_monitor", 0, {})
+H.run(H.now + 10)
+check("r15: /cp_monitor in the console writes the list to the log, the intruder as an ALERT",
+    H.find("monitor:   SR5 .- 1  !#96  << ALERT", l0) ~= nil and H.find("monitor: .- %d+ online, %d+ aboard, %d+ in Night City, %d+ sector%(s%) occupied, %d+ alert%(s%)", l0) ~= nil,
+    H.logs[l0 + 1])
+local s2 = #H.sent
+H.run(H.now + 7000)
+local tail = monitorSent(93, s2)
+local plast = tail[#tail] or {}
+local still96 = false
+for _, r_ in ipairs(plast.rows or {}) do if r_.who:find("#96") and r_.alert then still96 = true end end
+check("r15: once the guard has moved them the alert is gone (the staff areas that only warn still show theirs)",
+    plast.rows and not row(plast, "SR5") and not still96 and sectorId(96) == "T1" and (plast.alerts or -1) >= 0,
+    tostring(plast.alerts) .. " " .. tostring(sectorId(96)))
+-- the operator desks: on by itself, off when walking away
+allowedPerms[97] = { ["crystal_palace.admin"] = true }
+local d2 = L.monitorDesks[2]
+local l1, s3 = #H.logs + 1, #H.sent
+at(97, { x = d2.x + 0.6, y = d2.y, z = d2.z + 0.05 }, cfg.bucket)
+H.run(H.now + 1100)
+check("r15: at an operator desk the monitor comes on by itself (logged)", H.find("monitor: player 97 on %(desk, operator desk 2, 0%.6 m; crystal_palace.admin%)", l1) ~= nil)
+local g97 = monitorSent(97, s3)
+check("r15: ...with the desk's list", #g97 >= 1 and g97[1].source == "DESK" and g97[1].foot:find("leave the desk") ~= nil, #g97)
+check("r15: the desks stand in the monitoring office (T2M), the dome's", sectorId(97) == "T2M" and H.find("guard: player 97 .- WITHOUT", l1) == nil, sectorId(97))
+at(97, { x = d2.x + 4.5, y = d2.y, z = d2.z + 0.05 }, cfg.bucket)
+local s4 = #H.sent
+H.run(H.now + 1100)
+local off97 = monitorSent(97, s4)
+check("r15: walking away from the desks turns it off (logged, the game told)", H.find("monitor: player 97 off %(left the operator desks%)", l1) ~= nil and
+    #off97 >= 1 and off97[#off97].on == false)
+at(97, { x = d2.x + 0.6, y = d2.y, z = d2.z + 0.05 }, cfg.bucket)
+H.run(H.now + 1100)
+local l2 = #H.logs + 1
+H.command("cp_monitor", 97, {})
+H.run(H.now + 3100)
+check("r15: /cp_monitor at a desk turns it off, and the desk leaves it off", H.find("monitor: player 97 off %(/cp_monitor off%)", l2) ~= nil and
+    H.find("monitor: player 97 on", l2) == nil)
+at(97, { x = d2.x + 4.5, y = d2.y, z = d2.z + 0.05 }, cfg.bucket)
+H.run(H.now + 1100)
+at(97, { x = d2.x + 0.6, y = d2.y, z = d2.z + 0.05 }, cfg.bucket)
+H.run(H.now + 1100)
+check("r15: ...until they have left the desks: then it comes on there again", H.find("monitor: player 97 on %(desk", l2) ~= nil)
+local l3 = #H.logs + 1
+local d1 = L.monitorDesks[1]
+at(98, { x = d1.x, y = d1.y, z = d1.z + 0.05 }, cfg.bucket)
+H.run(H.now + 1100)
+check("r15: a guest at a desk gets no monitor (logged)", H.find("monitor: player 98 at operator desk 1 .- without permission", l3) ~= nil and #monitorSent(98) == 0)
+H.run(H.now + 4000)
+check("r15: ...and the dome's guard moves them out", sectorId(98) == "T1", sectorId(98))
+-- a game without NativeUI: notifications instead
+local l4 = #H.logs + 1
+local n0 = #(notes[93] or {})
+H.deliver("crystal_palace:monitor_noui", 93, "no NativeUI (Open77.ui) on this client")
+H.run(H.now + 100)
+check("r15: a game without NativeUI is logged", H.find("monitor: player 93's game cannot draw the panel %(no NativeUI %(Open77.ui%) on this client%): notifications instead", l4) ~= nil)
+H.run(H.now + 21000)
+local fb = {}
+for i = n0 + 1, #(notes[93] or {}) do if notes[93][i]:find("^Palace monitor") then fb[#fb + 1] = notes[93][i] end end
+check("r15: ...and gets the list as a notification, at most every 10 s", #fb >= 1 and #fb <= 3 and fb[1]:find("aboard") ~= nil, #fb)
+H.run(H.now + 61000)
+check("r15: a summary line every minute while anyone watches", H.find("monitor: %d+ watching %(player [%d, ]*93[%d, ]*%); %d+ online, %d+ aboard", l4) ~= nil)
+H.command("cp_status", 0)
+H.run(H.now + 100)
+check("r15: cp_status lists who watches", H.find("status: monitor player 93 watching", l4) ~= nil and
+    H.find("status: monitor %d+ watching, %d+ list%(s%) built, %d+ sent", l4) ~= nil)
+H.command("cp_monitor", 93, { "off" })
+H.run(H.now + 100)
+check("r15: /cp_monitor off (logged)", H.find("monitor: player 93 off %(/cp_monitor off%) after", l4) ~= nil)
+H.command("cp_monitor", 93, { "on" })
+H.run(H.now + 100)
+P[93] = nil
+for _, fn in ipairs(H.handlers["playerDropped"] or {}) do source = 93 fn() end
+local s5 = #H.sent
+H.run(H.now + 3100)
+check("r15: a watcher who disconnects is let go (logged), nothing more is sent", H.find("monitor: player 93 disconnected while watching", l4) ~= nil and
+    #monitorSent(93, s5) == 0)
+
 check("no task errors", (H.errors or 0) == 0, H.errors)
 
 return results
