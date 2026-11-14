@@ -321,11 +321,11 @@ ok("boot: the start line names 7 lifts and network elevators on", srv.find("lift
 ok("boot: one reach line per point (8: the Grand Lift has two)", srv.count("lifts: .- point %d/%d ") == 8, srv.count("lifts: .- point %d/%d "))
 gl1 = srv.line("lifts: Grand Lift %(7 floors%) point 1/2")
 ok("boot: the Grand Lift's first point reaches the Sky Deck from 21 m across and holds the cinema for riders",
-   gl1 and "Sky Port - Sky Deck in within 21 m" in gl1 and "Palace Cinema riders only (kept within 23 m)" in gl1
+   gl1 and "Sky Port - Sky Deck in within 21 m" in gl1 and "Palace Cinema - Penthouses riders only (kept within 23 m)" in gl1
    and "Head Admin Dome riders only" in gl1, gl1)
 gl2 = srv.line("lifts: Grand Lift %(7 floors%) point 2/2")
 ok("boot: its second point reaches the cinema and holds the Sky Deck for riders, not the Dome",
-   gl2 and "Palace Cinema in within 21 m" in gl2 and "Sky Port - Sky Deck riders only (kept within 23 m)" in gl2
+   gl2 and "Palace Cinema - Penthouses in within 21 m" in gl2 and "Sky Port - Sky Deck riders only (kept within 23 m)" in gl2
    and "Head Admin Dome OUT of reach" in gl2, gl2)
 nl = srv.line("lifts: North Lift %(4 floors%) point 1/1")
 ok("boot: the North Lift reaches all four landings from one point", nl and nl.count(" in within ") == 4, nl)
@@ -406,14 +406,14 @@ run(3000)
 gid = srv.lift_of(GRAND["engine"])["id"]
 ok("cinema: the riders kept the lift all the way down (274 m from the first point)", srv.visible(1, gid) and srv.visible(2, gid))
 ok("cinema: it arrived on player 2's word, not the server's limit",
-   (lambda l: l is not None and "60 s limit" not in l)(srv.line("lifts: Grand Lift trip #2: at Palace Cinema %(0%) after", m0)),
+   (lambda l: l is not None and "60 s limit" not in l)(srv.line("lifts: Grand Lift trip #2: at Palace Cinema %- Penthouses %(0%) after", m0)),
    srv.line("trip #2: at", m0))
 ok("cinema: the point did not move during the trip", srv.find("lifts: Grand Lift: point moved", m0) is not None
-   and srv.find("lifts: Grand Lift: point moved", m0) > srv.find("lifts: Grand Lift trip #2: at Palace Cinema", m0))
+   and srv.find("lifts: Grand Lift: point moved", m0) > srv.find("lifts: Grand Lift trip #2: at Palace Cinema %- Penthouses", m0))
 first = srv.line("lifts: Grand Lift: point moved", m0)
 ok("cinema: riders arriving at the cinema's landing move its point to the cinema end at once",
    first is not None and "from the Sky Deck end to the Palace Cinema end (z 15142.0) -- player 1, 2 near the Palace Cinema end" in first
-   and "at Palace Cinema (0) [move 1]" in first, first)
+   and "at Palace Cinema - Penthouses (0) [move 1]" in first, first)
 srv.place(1, *CINEMA_IN)
 srv.place(2, *CINEMA_IN)
 run(4000)
@@ -428,7 +428,7 @@ srv.place(2, *CINEMA_BRIDGE)
 run(3000)
 moved = srv.line("lifts: Grand Lift: point moved from the Sky Deck end to the Palace Cinema end", m1)
 ok("cinema: coming back towards the landing moves its point to the cinema end", moved is not None
-   and "player 1, 2 near the Palace Cinema end" in moved and "at Palace Cinema (0)" in moved, moved)
+   and "player 1, 2 near the Palace Cinema end" in moved and "at Palace Cinema - Penthouses (0)" in moved, moved)
 eg2 = srv.lift_of(GRAND["engine"])
 ok("cinema: re-adopted at z 15142 at the same floor", eg2 and abs(eg2["z"] - 15142.0) < 0.01 and eg2["activeFloor"] == 0, eg2)
 srv.place(1, *landing(GRAND, 0))
@@ -528,7 +528,7 @@ ok("cp_lifts: the status names each lift (4 adopted: the spoke lift and the ring
 gl = srv.line("lifts: Grand Lift: elevator %d+", m7)
 ok("cp_lifts: the Grand Lift's line has its source, point, trips and last trip",
    gl and "from player 1's game" in gl and "point the Sky Deck end (z 15192.0)" in gl and "3 trip(s)" in gl and "moved 6 time(s)" in gl
-   and "last Palace Cinema (0) -> Sky Garden (4)" in gl and "synced now in player 2" in gl, gl)
+   and "last Palace Cinema - Penthouses (0) -> Sky Garden (4)" in gl and "synced now in player 2" in gl, gl)
 srv.command(0, "call", "grand", "6")
 run(500)
 ok("cp_lifts call: sent on the server's clock", srv.find("cp_lifts: Grand Lift sent to Head Admin Dome %(6%)", m7) is not None,

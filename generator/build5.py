@@ -690,6 +690,7 @@ exec(open("build10.py").read())        # r10 (kit r12): station mesh cut out of 
 exec(open("build5_space.py").read())
 exec(open("build11.py").read())        # r11 (kit r12b): the space backdrop as full-size meshes (the game hid the scaled-up small ones)
 exec(open("build12.py").read())        # r12 (kit r13): the lift area rebuilt, holo fish round the rings, red runners, art
+exec(open("build13.py").read())        # r13 (kit r14): the Penthouses -- 40 mansions round the cinema level, its promenade, lobby and bridges
 exec(open("build5_shift.py").read())
 p.save(dst)
 print(dict(p.count), "| added", len(p.added), "elements", len(p.elements), "collisions", len(p.collisions),

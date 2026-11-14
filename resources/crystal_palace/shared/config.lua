@@ -170,7 +170,7 @@ CrystalPalace.config = {
         list = {
             { key = "grand", name = "Grand Lift", x = -14996.18, y = 10500.0, yaw = 0, speed = 20, start = 1,
               floors = { 14918.0, 15055.0, 15116.0, 15192.0, 15250.0, 15416.0, 15426.0 },
-              names = { "Palace Cinema", "Casino Ring", "Galleria", "Resort Ring", "Sky Garden", "Sky Port - Sky Deck",
+              names = { "Palace Cinema - Penthouses", "Casino Ring", "Galleria", "Resort Ring", "Sky Garden", "Sky Port - Sky Deck",
                         "Head Admin Dome" },
               anchors = {
                   { z = 15192.0, name = "the Sky Deck end", want = { zMin = 15380, zMax = 15445, nearM = 18 } },

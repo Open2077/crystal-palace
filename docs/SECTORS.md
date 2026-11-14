@@ -1,4 +1,4 @@
-# Crystal Palace sector map (r11)
+# Crystal Palace sector map (r14)
 
 Every area of the palace has a short sector id. The id shows up in three places:
 
@@ -50,6 +50,57 @@ x +0 y +15500 z +11000. The game and the logs use world coordinates; the build s
 | HW | Grand Hotel west wing | angle 96..201 deg, r 410..438, z 4188..4197 | rooms 237-500 (private copies) |
 | LX | Ring L (unbuilt stretch) | angle -180..180 deg, r 410..438, z 4040..4066 | parts of ring L nobody has built yet |
 | UX | Ring U (unbuilt stretch) | angle -180..180 deg, r 410..438, z 4188..4214 | parts of ring U nobody has built yet |
+| CD | Cinema level lift deck | x -15012..-15002, y -5010..-5004, z 3916..3924 |  |
+| CD | Cinema level lift deck | x -14992..-14986, y -5010..-5004, z 3916..3924 |  |
+| CD | Cinema level lift deck | x -15007..-15002, y -5004..-5002, z 3916..3924 |  |
+| CD | Cinema level lift deck | x -15012..-14986, y -4997..-4990, z 3916..3924 |  |
+| CD | Cinema level lift deck | x -15012..-15007, y -5004..-4997, z 3916..3924 |  |
+| CD | Cinema level lift deck | x -14993..-14986, y -5004..-4997, z 3916..3924 |  |
+| C9 | Bridge to the Penthouses | x -15002..-14992, y -4990..-4776, z 3916..3924 |  |
+| CE | East bridge (cinema level) | x -14986..-14776, y -5005..-4995, z 3916..3924 |  |
+| CW | West bridge (cinema level) | x -15224..-15012, y -5005..-4995, z 3916..3924 |  |
+| PL | Penthouse lobby | angle 86..94 deg, r 230..271, z 3916..3932 |  |
+| PH01 | Penthouse 1 (Arasaka Noir) | angle -75..-67 deg, r 230..271, z 3916..3932 |  |
+| PH02 | Penthouse 2 (Konpeki White) | angle -67..-59 deg, r 230..271, z 3916..3932 |  |
+| PH03 | Penthouse 3 (Gold Empire) | angle -59..-51 deg, r 230..271, z 3916..3932 |  |
+| PH04 | Penthouse 4 (Jade Garden) | angle -51..-43 deg, r 230..271, z 3916..3932 |  |
+| PH05 | Penthouse 5 (Midnight Violet) | angle -43..-35 deg, r 230..271, z 3916..3932 |  |
+| PH06 | Penthouse 6 (Arasaka Noir) | angle -35..-27 deg, r 230..271, z 3916..3932 |  |
+| PH07 | Penthouse 7 (Konpeki White) | angle -27..-19 deg, r 230..271, z 3916..3932 |  |
+| PH08 | Penthouse 8 (Gold Empire) | angle -19..-11 deg, r 230..271, z 3916..3932 |  |
+| PH09 | Penthouse 9 (Jade Garden) | angle -11..-3 deg, r 230..271, z 3916..3932 |  |
+| PH10 | Penthouse 10 (Midnight Violet) | angle -3..6 deg, r 230..271, z 3916..3932 |  |
+| PH11 | Penthouse 11 (Arasaka Noir) | angle 6..14 deg, r 230..271, z 3916..3932 |  |
+| PH12 | Penthouse 12 (Konpeki White) | angle 14..22 deg, r 230..271, z 3916..3932 |  |
+| PH13 | Penthouse 13 (Gold Empire) | angle 22..30 deg, r 230..271, z 3916..3932 |  |
+| PH14 | Penthouse 14 (Jade Garden) | angle 30..38 deg, r 230..271, z 3916..3932 |  |
+| PH15 | Penthouse 15 (Midnight Violet) | angle 38..46 deg, r 230..271, z 3916..3932 |  |
+| PH16 | Penthouse 16 (Arasaka Noir) | angle 46..54 deg, r 230..271, z 3916..3932 |  |
+| PH17 | Penthouse 17 (Konpeki White) | angle 54..62 deg, r 230..271, z 3916..3932 |  |
+| PH18 | Penthouse 18 (Gold Empire) | angle 62..70 deg, r 230..271, z 3916..3932 |  |
+| PH19 | Penthouse 19 (Jade Garden) | angle 70..78 deg, r 230..271, z 3916..3932 |  |
+| PH20 | Penthouse 20 (Midnight Violet) | angle 78..86 deg, r 230..271, z 3916..3932 |  |
+| PH21 | Penthouse 21 (Arasaka Noir) | angle 94..102 deg, r 230..271, z 3916..3932 |  |
+| PH22 | Penthouse 22 (Konpeki White) | angle 102..110 deg, r 230..271, z 3916..3932 |  |
+| PH23 | Penthouse 23 (Gold Empire) | angle 110..118 deg, r 230..271, z 3916..3932 |  |
+| PH24 | Penthouse 24 (Jade Garden) | angle 118..126 deg, r 230..271, z 3916..3932 |  |
+| PH25 | Penthouse 25 (Midnight Violet) | angle 126..134 deg, r 230..271, z 3916..3932 |  |
+| PH26 | Penthouse 26 (Arasaka Noir) | angle 134..142 deg, r 230..271, z 3916..3932 |  |
+| PH27 | Penthouse 27 (Konpeki White) | angle 142..150 deg, r 230..271, z 3916..3932 |  |
+| PH28 | Penthouse 28 (Gold Empire) | angle 150..158 deg, r 230..271, z 3916..3932 |  |
+| PH29 | Penthouse 29 (Jade Garden) | angle 158..166 deg, r 230..271, z 3916..3932 |  |
+| PH30 | Penthouse 30 (Midnight Violet) | angle 166..174 deg, r 230..271, z 3916..3932 |  |
+| PH31 | Penthouse 31 (Arasaka Noir) | angle 174..183 deg, r 230..271, z 3916..3932 |  |
+| PH32 | Penthouse 32 (Konpeki White) | angle 183..191 deg, r 230..271, z 3916..3932 |  |
+| PH33 | Penthouse 33 (Gold Empire) | angle 191..199 deg, r 230..271, z 3916..3932 |  |
+| PH34 | Penthouse 34 (Jade Garden) | angle 199..207 deg, r 230..271, z 3916..3932 |  |
+| PH35 | Penthouse 35 (Midnight Violet) | angle 207..215 deg, r 230..271, z 3916..3932 |  |
+| PH36 | Penthouse 36 (Arasaka Noir) | angle 215..223 deg, r 230..271, z 3916..3932 |  |
+| PH37 | Penthouse 37 (Konpeki White) | angle 223..231 deg, r 230..271, z 3916..3932 |  |
+| PH38 | Penthouse 38 (Gold Empire) | angle 231..239 deg, r 230..271, z 3916..3932 |  |
+| PH39 | Penthouse 39 (Jade Garden) | angle 239..247 deg, r 230..271, z 3916..3932 |  |
+| PH40 | Penthouse 40 (Midnight Violet) | angle 247..255 deg, r 230..271, z 3916..3932 |  |
+| PP | Penthouse promenade | angle -75..255 deg, r 224..230, z 3916..3925 |  |
 
 Angles are measured about the rings' axis (design x -15000, y -5000), counter-clockwise from east; -90 is
 south, where the Grand Lift's walkways run. Ring L is the casino ring (floor 4042), ring U the resort ring
@@ -57,7 +108,7 @@ south, where the Grand Lift's walkways run. Ring L is the casino ring (floor 404
 
 ## Grand Lift stops
 
-- Palace Cinema -- floor 3918.0 (world z 14918.0)
+- Palace Cinema - Penthouses -- floor 3918.0 (world z 14918.0)
 - Casino Ring -- floor 4055.0 (world z 15055.0)
 - Galleria -- floor 4116.0 (world z 15116.0)
 - Resort Ring -- floor 4192.0 (world z 15192.0)

@@ -111,7 +111,7 @@ end
 -- boot
 TriggerEvent("onResourceStart", "crystal_palace")
 H.run(H.now + 10)
-check("starts and logs the layout", H.find("started 0%.6%.0: build") ~= nil, H.logs[1])
+check("starts and logs the layout", H.find("started 0%.7%.0: build") ~= nil, H.logs[1])
 check("server sky absent is logged once", H.count("not set by the server") == 1)
 
 -- 1. cp_go from NCX
@@ -208,6 +208,41 @@ H.run(H.now + 500)
 check("guard: staff area warning logged", H.find("guard: player 8 entered U5 Staff area .- without permission .-: warned") ~= nil)
 check("guard: staff area does not move anyone", sectorId(8) == "U5")
 
+-- 7b. the Penthouses (r14): open to everyone -- a guest walks from the lift deck over the north bridge, along the
+-- promenade and into a mansion, both floors; every step is logged as a sector change and no guard acts
+local function sec(id_) for _, s_ in ipairs(L.sectors) do if s_.id == id_ then return s_ end end end
+local function onRing(s_, r, dz, da)
+    local t = math.rad((s_.a0 + s_.a1) / 2 + (da or 0))
+    return { x = L.axis.x + r * math.cos(t), y = L.axis.y + r * math.sin(t), z = s_.z0 + 2.0 + dz }
+end
+local cd, c9, pp, pl, ph7 = sec("CD"), sec("C9"), sec("PP"), sec("PL"), sec("PH07")
+check("penthouse sectors present: CD, C9, PP, PL, PH01..PH40",
+    cd and c9 and pp and pl and ph7 and sec("PH01") and sec("PH40") and not sec("PH41"))
+local walk = {
+    { "CD", { x = -15010.0, y = 10493.0, z = cd.z0 + 3.0 } },
+    { "C9", { x = -14997.5, y = 10600.0, z = c9.z0 + 3.0 } },
+    { "PP", { x = L.axis.x + 227 * math.cos(math.rad(-22.675)), y = L.axis.y + 227 * math.sin(math.rad(-22.675)), z = pp.z0 + 3.0 } },
+    { "PH07", onRing(ph7, 241, 1.0) },          -- the great room
+    { "PH07", onRing(ph7, 266, 7.3, -1.2) },    -- the master suite upstairs
+    { "PL", onRing(pl, 247, 1.0) },
+}
+local wrong = {}
+for i, w in ipairs(walk) do
+    at(17, w[2], cfg.bucket)
+    if sectorId(17) ~= w[1] then wrong[#wrong + 1] = i .. ":" .. w[1] .. "~=" .. tostring(sectorId(17)) end
+    H.deliver("crystal_palace:sector", 17, { id = w[1] })
+    H.run(H.now + 300)
+end
+check("penthouse walk: each point lies in its sector (deck, bridge, promenade, mansion both floors, lobby)", #wrong == 0,
+    table.concat(wrong, " "))
+check("penthouse walk: the sector changes are logged by name",
+    H.find("sector: player 17 CD %-> C9 Bridge to the Penthouses") ~= nil and
+    H.find("sector: player 17 C9 %-> PP Penthouse promenade") ~= nil and
+    H.find("sector: player 17 PP %-> PH07 Penthouse 7 %(Konpeki White%)") ~= nil and
+    H.find("sector: player 17 PH07 %-> PL Penthouse lobby") ~= nil)
+check("penthouse walk: open to everyone (no guard line, nobody moved)", H.find("guard: player 17") == nil and sectorId(17) == "PL",
+    sectorId(17))
+
 -- 8. cp_where, cp_debug, cp_status, hello
 H.command("cp_where", 8)
 H.run(H.now + 100)
@@ -217,9 +252,9 @@ H.command("cp_debug", 8)
 H.deliver("crystal_palace:sector", 8, { id = "U5" })
 H.run(H.now + 600)
 check("cp_debug toasts sector changes", notes[8][#notes[8]]:find("^Sector U5") ~= nil, notes[8][#notes[8]])
-H.deliver("crystal_palace:hello", 8, { version = "0.6.0", build = L.build })
+H.deliver("crystal_palace:hello", 8, { version = "0.7.0", build = L.build })
 H.run(H.now + 100)
-check("hello logged with the game's version", H.find("hello: player 8's game runs crystal_palace 0%.6%.0") ~= nil)
+check("hello logged with the game's version", H.find("hello: player 8's game runs crystal_palace 0%.7%.0") ~= nil)
 H.command("cp_status", 0)
 H.run(H.now + 100)
 check("cp_status lists flights", H.find("status: shuttle #2 player 2 down: landed") ~= nil)

@@ -147,7 +147,9 @@ PATCH = "engine\\meshes\\global_ocean_patch\\global_ocean_patch.mesh"
 sheets = [o for o in added.values() if o.get("Mesh") and o["Mesh"]["Path"] == SHEET]
 patches = [o for o in added.values() if (o.get("Template") or {}).get("NodeType") == "worldWaterPatchNode"]
 ok("no water sheet left", not sheets, len(sheets))
-ok("81 water patches (50 pool cells, 31 terrarium pond cells)", len(patches) == 81, len(patches))
+_ph_patches = [o for o in patches if o["Name"].startswith(("PH", "lobby reflecting pool"))]
+ok("81 water patches (50 pool cells, 31 terrarium pond cells) besides the penthouses' pools",
+   len(patches) - len(_ph_patches) == 81, len(patches) - len(_ph_patches))
 names = {}
 for o in patches:
     names[o["Name"]] = names.get(o["Name"], 0) + 1
@@ -162,7 +164,9 @@ ok("the template guards are set", t0.get("ExpectedNodes", 0) > 0 and t0.get("Nod
 ok("patches are flat and level", all(abs(o["Transform"]["Scale"]["Z"] - 1) < 1e-6 and abs(o["Transform"]["Rotation"]["X"]) < 1e-6
                                      and abs(o["Transform"]["Rotation"]["Y"]) < 1e-6 for o in patches))
 ok("water 0.1 m under the pool decks", all(abs(design(o["Transform"]["Position"])[2] - (FU - 0.1)) < 0.02 or
-                                           abs(design(o["Transform"]["Position"])[2] - (FL - 0.1)) < 0.02 for o in patches))
+                                           abs(design(o["Transform"]["Position"])[2] - (FL - 0.1)) < 0.02 or
+                                           (o in _ph_patches and abs(design(o["Transform"]["Position"])[2] - (3918.0 - 0.1)) < 0.02)
+                                           for o in patches))
 
 # ------------------------------------------------------------------------------------------------ furnishing
 print("== furnishing")
@@ -430,6 +434,224 @@ print("== shuttle seats")
 seat = [c for c in collisions.values() if c["Name"] == "shuttle seats collision"]
 ok("22 seat-pair collisions", len(seat) == 22, len(seat))
 ok("backrests only (0.66 m deep)", all(abs(c["Shapes"][0]["Size"]["X"] - 0.33) < 1e-6 for c in seat))
+
+
+# ------------------------------------------------------------------------------------------------ the Penthouses (r14)
+print("== penthouses")
+PHL = L.get("penthouses") or {}
+MS = PHL.get("mansions") or []
+PF1, PF2, PTOP = (PHL.get("levels") or [0.0, 0.0, 0.0])
+ok("40 mansions in the layout, PH01..PH40", [m_["id"] for m_ in MS] == ["PH%02d" % k for k in range(1, 41)],
+   [m_["id"] for m_ in MS][:3])
+ok("levels: ground floor at the cinema stop (3918), upper floor 6.3 m up, ceiling 12.6 m up",
+   (PF1, PF2, PTOP) == (3918.0, 3924.3, 3930.6), PHL.get("levels"))
+_sp = [(m_["a0"], m_["a1"]) for m_ in MS]
+ok("the mansions fill -75..86 and 94..255 edge to edge (the cinema and the lobby between)",
+   len(_sp) == 40 and abs(_sp[0][0] + 75.0) < 1e-6 and abs(_sp[19][1] - 86.0) < 1e-3 and abs(_sp[20][0] - 94.0) < 1e-3
+   and abs(_sp[39][1] - 255.0) < 1e-3 and all(abs(_sp[i][1] - _sp[i + 1][0]) < 1e-6 for i in list(range(19)) + list(range(20, 39))),
+   _sp[:2])
+_w_in = [2 * 230.0 * math.sin(math.radians((b_ - a_) / 2.0)) for a_, b_ in _sp]
+_w_out = [2 * 270.0 * math.sin(math.radians((b_ - a_) / 2.0)) for a_, b_ in _sp]
+ok("each about 32 m wide at its door and 38 m at its glass, 40 m deep (2 floors: 2,800 m2)",
+   all(31.5 < a_ < 33.0 for a_ in _w_in) and all(37.5 < b_ < 38.5 for b_ in _w_out), (round(_w_in[0], 2), round(_w_out[0], 2)))
+ok("three looks out of five have an indoor pool (24 of 40)", sum(1 for m_ in MS if m_["pool"]) == 24)
+
+by, eby, cby = {}, {}, {}
+for table, dst_ in ((added, by), (elements, eby), (collisions, cby)):
+    for o in table.values():
+        n_ = o["Name"]
+        if n_[:2] == "PH" and n_[2:4].isdigit() and n_[4:5] == " ":
+            dst_.setdefault(n_[:4], []).append((n_[5:], o))
+NEED = {"floor": 15, "upper floor": 13, "upper ceiling": 20, "ceiling": 13, "glass": 20, "party wall": 8, "front wall": 9,
+        "stair tread": 24, "stair landing": 1, "master bed": 1, "master bed mattress": 1, "master bed duvet": 1, "bedroom bed": 2,
+        "dining table": 1, "dining chair": 10, "kitchen": 5, "fridge": 1, "kitchen island": 2, "bar stool": 6, "home bar": 3,
+        "grand piano": 1, "fireplace": 1, "great room chandelier": 1, "foyer chandelier": 1, "dining chandelier": 1,
+        "lounge sofa": 4, "lounge rug": 1, "sculpture": 2, "sculpture plinth": 2, "painting": 2, "painting frame": 2,
+        "rain shower": 1, "toilet": 1, "wardrobe": 4, "car dais": 1, "billiard table": 1, "study desk": 1, "hall sofa": 1,
+        "master suite glass": 3, "gallery railing": 6, "partition": 4}
+short = []
+for m_ in MS:
+    have = {}
+    for n_, o in by.get(m_["id"], []):
+        have[n_] = have.get(n_, 0) + 1
+    for key, n in NEED.items():
+        if have.get(key, 0) < n:
+            short.append((m_["id"], key, have.get(key, 0), n))
+ok("every mansion fully furnished: %d kinds of piece, each there (floors, walls, glass, stairs, 3 beds, dining for 10, "
+   "kitchen, bar, piano, fireplace, chandeliers, art, bathroom...)" % len(NEED), not short, short[:4])
+ok("every pool mansion's pool holds water (3 cells), the others a sky lounge",
+   all((sum(1 for n_, _ in by.get(m_["id"], []) if n_ == "pool water") == 3) == bool(m_["pool"]) and
+       ((sum(1 for n_, _ in by.get(m_["id"], []) if n_ == "sky lounge sofa") == 6) != bool(m_["pool"])) for m_ in MS))
+cars = {m_["id"]: [o for n_, o in eby.get(m_["id"], []) if n_ == "supercar"] for m_ in MS}
+ok("a supercar on a dais in every hall (the game's decoration Caliburn, Shion, Type-66)",
+   all(len(v) == 1 and v[0]["Properties"]["Resource"].startswith("base\\vehicles\\decoration\\entities\\")
+       and v[0]["Properties"]["Resource"].endswith("_clean_01.ent") for v in cars.values()), [k for k, v in cars.items() if len(v) != 1])
+lights_ = {m_["id"]: sum(1 for n_, o in eby.get(m_["id"], []) if o["Properties"].get("Kind") == 0) for m_ in MS}
+ok("every mansion lit (15 or more lights)", all(v >= 15 for v in lights_.values()), min(lights_.values()) if lights_ else None)
+for key, n in (("stair collision", 24), ("lid collision", 5), ("floor collision", 5), ("upper floor collision", 9),
+               ("party wall collision", 2), ("glass collision", 5), ("supercar collision", 1), ("dining table collision", 1),
+               ("kitchen collision", 1), ("home bar collision", 1), ("stair landing collision", 1)):
+    bad = [m_["id"] for m_ in MS if sum(1 for n_, _ in cby.get(m_["id"], []) if n_ == key) < n]
+    ok("every mansion: %s (%d or more)" % (key, n), not bad, bad[:3])
+
+
+def box_parts(c):
+    x, y, z = design(c["Transform"]["Position"])
+    h = c["Shapes"][0]["Size"]
+    return x, y, z, h["X"], h["Y"], h["Z"], math.radians(yaw_of(c))
+
+
+def in_obb(c, pt, pad=0.0):
+    x, y, z, hx, hy, hz, a = box_parts(c)
+    dx, dy = pt[0] - x, pt[1] - y
+    lx, ly = dx * math.cos(a) + dy * math.sin(a), -dx * math.sin(a) + dy * math.cos(a)
+    return abs(lx) <= hx + pad and abs(ly) <= hy + pad and abs(pt[2] - z) <= hz + pad
+
+
+GRID = {}
+for c in collisions.values():
+    x, y, z, hx, hy, hz, a = box_parts(c)
+    rr = math.hypot(hx, hy)
+    for gx in range(int((x - rr) // 10), int((x + rr) // 10) + 1):
+        for gy in range(int((y - rr) // 10), int((y + rr) // 10) + 1):
+            GRID.setdefault((gx, gy), []).append(c)
+
+
+def hits(pt, name_ok=None):
+    return [c for c in GRID.get((int(pt[0] // 10), int(pt[1] // 10)), []) if in_obb(c, pt) and (name_ok is None or name_ok(c["Name"]))]
+
+
+def L_(m, u, v):
+    """A mansion's frame (u along its middle's CCW tangent, v the radius) to the design frame."""
+    t = math.radians(m)
+    return (CX + v * math.cos(t) - u * math.sin(t), CY + v * math.sin(t) + u * math.cos(t))
+
+
+# the staircase: 24 treads 0.252 m apart up to the landing at the upper floor
+bad_st = []
+for m_ in MS:
+    tops = sorted(round(box_parts(o)[2] + box_parts(o)[5], 3) for n_, o in cby.get(m_["id"], []) if n_ == "stair collision")
+    want = [round(PF1 + 0.252 * s, 3) for s in range(1, 25)]
+    if len(tops) != 24 or any(abs(a_ - b_) > 0.01 for a_, b_ in zip(tops, want)):
+        bad_st.append((m_["id"], tops[:2], tops[-1:] if tops else None))
+ok("every staircase: 24 rises of 0.252 m from the ground floor to the upper floor's landing", not bad_st, bad_st[:2])
+# walking: standing points on the floors (a floor box just under the feet), free at knee and chest height
+_FLOORISH = ("floor collision", "upper floor collision", "stair collision", "stair landing collision", "lift deck floor collision",
+             "pool deck collision")
+
+
+def floor_under(pt):
+    return bool(hits((pt[0], pt[1], pt[2] - 0.05), lambda n: n.endswith(_FLOORISH)))
+
+
+def blocked(pt):
+    return [c["Name"] for c in hits(pt) if not c["Name"].endswith(_FLOORISH)]
+
+
+walk_bad, floor_bad = [], []
+for m_ in MS:
+    m = (m_["a0"] + m_["a1"]) / 2.0
+    pts = [("door", 0.0, 229.6, PF1), ("foyer", 0.0, 233.0, PF1), ("great room", 0.0, 241.5, PF1), ("by the lounge", -5.0, 250.0, PF1),
+           ("stair foot", 15.2, 250.6, PF1), ("kitchen aisle", 14.5, 254.5, PF1), ("upper hall", 0.0, 234.0, PF2),
+           ("CW gallery", -12.5, 250.0, PF2), ("master suite", -4.5, 266.0, PF2), ("CW bedroom", -14.8, 261.5, PF2),
+           ("CCW gallery", 13.0, 256.0, PF2)]
+    for nm_, u, v, z in pts:
+        x, y = L_(m, u, v)
+        if not floor_under((x, y, z)):
+            floor_bad.append((m_["id"], nm_))
+        for dz in (0.6, 1.5):
+            b_ = blocked((x, y, z + dz))
+            if b_:
+                walk_bad.append((m_["id"], nm_, dz, b_[:2]))
+ok("every mansion: a floor under each walking spot (door, foyer, great room, stair foot, kitchen, upper hall, galleries, "
+   "master suite, bedroom)", not floor_bad, floor_bad[:4])
+ok("every mansion: nothing in the way at knee and chest height on those spots", not walk_bad, walk_bad[:4])
+void_bad = []
+for m_ in MS:
+    m = (m_["a0"] + m_["a1"]) / 2.0
+    for u in (-6.0, 0.0, 6.0):
+        for v in (243.0, 250.0, 257.0):
+            x, y = L_(m, u, v)
+            if hits((x, y, PF2 - 0.1), lambda n: n.endswith(("upper floor collision", "stair landing collision"))):
+                void_bad.append((m_["id"], u, v))
+ok("the great room is open two floors high (no upper floor over it)", not void_bad, void_bad[:3])
+# the promenade: a floor all round, nothing in the way, the lid over it
+pr_floor, pr_block = [], []
+th = -74.75
+while th < 254.8:
+    for r in (225.6, 227.0, 228.6):
+        x, y = P(th, r)
+        if not floor_under((x, y, PF1)):
+            pr_floor.append(round(th, 2))
+        for dz in (0.6, 1.5):
+            b_ = blocked((x, y, PF1 + dz))
+            if b_ and not all(n.endswith(("bench collision",)) for n in b_):
+                pr_block.append((round(th, 2), r, b_[:1]))
+    th += 0.5
+ok("the promenade: a floor from the cinema's east end wall round to its west end wall (every 0.5 deg)", not pr_floor, pr_floor[:4])
+ok("the promenade: nothing in the way but its benches", not pr_block, pr_block[:3])
+# the cinema's end walls: open at the cross-aisle (r 224..229.2, up to 4.5 m), closed above
+door_bad = []
+for th_w, sgn in ((-75.0, 1.0), (-105.0, -1.0)):           # the wall stands 0..0.3 m on the promenade's side of the cinema's end
+    for r in (224.8, 226.6, 228.6):
+        x, y = P(th_w + sgn * math.degrees(0.15 / r), r)
+        for dz in (0.5, 2.0, 4.0):
+            b_ = blocked((x, y, PF1 + dz))
+            if b_:
+                door_bad.append((th_w, r, dz, b_[:1]))
+        if not blocked((x, y, PF1 + 5.0)) and not hits((x, y, PF1 + 5.0)):
+            door_bad.append((th_w, r, "no lintel"))
+ok("the cinema's end walls: a doorway at the cross-aisle onto the promenade, the wall above it", not door_bad, door_bad[:3])
+# the bridges and the deck round the lift shafts
+br_bad = []
+for nm_, pts in (("north bridge", [(-14997.5, y_, PF1) for y_ in range(-4989, -4777, 3)]),
+                 ("east bridge", [(x_, -5000.0, PF1) for x_ in range(-14986, -14777, 3)]),
+                 ("west bridge", [(x_, -5000.0, PF1) for x_ in range(-15222, -15013, 3)]),
+                 ("deck", [(-15010.0, -5006.0, PF1), (-14989.5, -5006.0, PF1), (-15009.5, -5000.0, PF1), (-14990.0, -5000.0, PF1),
+                           (-15005.0, -4993.0, PF1), (-14995.0, -4993.0, PF1), (-15004.0, -5003.0, PF1)])):
+    for pt in pts:
+        if not floor_under(pt):
+            br_bad.append((nm_, pt[:2], "no floor"))
+        b_ = blocked((pt[0], pt[1], PF1 + 1.0))
+        if b_:
+            br_bad.append((nm_, pt[:2], b_[:1]))
+ok("north, east and west bridges and the deck round the shafts: floor all along, nothing in the way", not br_bad, br_bad[:3])
+for nm_, pts in (("the promenade (floor to lid)", ring_samples(-75, 255, 224.2, 229.8, PF1 + 0.3, PF1 + 5.7)),
+                 ("the lobby and the mansions (floor to ceiling)", ring_samples(-75, 255, 230.2, 269.8, PF1 + 0.3, PTOP - 0.3)),
+                 ("the promenade's view (the rim's inner skin)", ring_samples(-75, 255, 196.0, 223.4, PF1 + 0.3, PF1 + 5.7)),
+                 ("the north bridge", box_samples(-15001.3, -14993.7, -4989.8, -4776.4, PF1 + 0.3, PF1 + 4.3)),
+                 ("the east bridge", [(x_, y_, z_) for x_ in range(-14986, -14777, 2) for y_ in (-5003.8, -5000.0, -4996.2)
+                                      for z_ in (PF1 + 0.3, PF1 + 4.3)]),
+                 ("the west bridge", [(x_, y_, z_) for x_ in range(-15223, -15012, 2) for y_ in (-5003.8, -5000.0, -4996.2)
+                                      for z_ in (PF1 + 0.3, PF1 + 4.3)])):
+    pts = list(pts)
+    miss = [q for q in pts if not inside_cut(*q)]
+    ok("station cut out of %s: %d samples" % (nm_, len(pts)), not miss, [tuple(round(c, 1) for c in q) for q in miss[:2]])
+gl_ = [e for e in d["Changes"]["Elevators"].values() if e.get("Name") == "Grand Lift"]
+ok("the Grand Lift's first stop is called Palace Cinema - Penthouses",
+   len(gl_) == 1 and gl_[0]["Floors"][0]["Name"] == "Palace Cinema - Penthouses")
+ok("sectors: PP, PL, CD, C9, CE, CW and PH01..PH40",
+   all(s_ in SECT for s_ in ["PP", "PL", "CD", "C9", "CE", "CW"] + ["PH%02d" % k for k in range(1, 41)]))
+ok("every mansion's door point lies in its own sector",
+   all(in_sector(m_["id"], m_["door"][0], m_["door"][1], m_["door"][2] + 1.0) for m_ in MS))
+SHAFTS = (("the Grand Lift", -15000.01, -14992.99, -5003.51, -4997.28), ("the North Lift", -15007.01, -14999.99, -5002.22, -4995.99))
+_NEWN = ("PH", "promenade", "lobby", "lift deck", "East bridge", "West bridge", "Bridge to the Penthouses", "plate C", "plate PP",
+         "plate PL", "cinema end wall")
+_lift_clear = []
+for nm_, x0_, x1_, y0_, y1_ in SHAFTS:
+    for o in list(added.values()) + list(elements.values()):
+        if o["Name"].startswith(_NEWN):
+            x, y, z = design(o["Transform"]["Position"])
+            if x0_ + 0.1 < x < x1_ - 0.1 and y0_ + 0.1 < y < y1_ - 0.1 and 3900.0 < z < 3940.0:
+                _lift_clear.append((nm_, o["Name"]))
+    for c in collisions.values():
+        if c["Name"].startswith(_NEWN):
+            x, y, z, hx, hy, hz, a = box_parts(c)
+            ex, ey = abs(hx * math.cos(a)) + abs(hy * math.sin(a)), abs(hx * math.sin(a)) + abs(hy * math.cos(a))
+            if x - ex < x1_ - 0.1 and x + ex > x0_ + 0.1 and y - ey < y1_ - 0.1 and y + ey > y0_ + 0.1 and z - hz < 3940.0 and z + hz > 3900.0:
+                _lift_clear.append((nm_, c["Name"]))
+ok("nothing of the penthouse level inside either lift shaft (meshes, lights, collision)", not _lift_clear, _lift_clear[:3])
+
 
 print("world checks: %d, failed %d" % (checks, fails))
 sys.exit(1 if fails else 0)

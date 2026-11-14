@@ -200,7 +200,11 @@ class Project:
         return self.mesh(asset["path"], pos, yaw=yaw, scale=scale, **kw)
 
     def save(self, path=None):
-        text = json.dumps(self.d, indent=2, ensure_ascii=False)
+        text = json.dumps(self.d, indent=2, ensure_ascii=False).replace("\n", "\r\n")
+        if len(text) > 60 * 1048576:
+            # NCWE Studio refuses a project file over 64 MiB ("change-set limit"); the same JSON without indentation
+            # (r14, the Penthouses: 80 MiB indented, 45 MiB compact) opens
+            text = json.dumps(self.d, separators=(",", ":"), ensure_ascii=False)
         with open(path or self.path, "wb") as f:
-            f.write(text.replace("\n", "\r\n").encode("utf-8"))
+            f.write(text.encode("utf-8"))
         return path or self.path
