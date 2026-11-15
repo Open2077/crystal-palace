@@ -9,7 +9,8 @@
 #
 # Every step goes to /var/log/crystal-palace/deploy-<time>.log:
 #   1. checks: this kit, the unit runs from the target, archivexl is there (the world needs it)
-#   2. refuses while players are connected (a restart drops them)
+#   2. refuses while players are connected (a restart drops them); a server that restarted moments ago is asked again
+#      until it answers (up to 4 minutes)
 #   3. backup: server.jsonc and any earlier crystal_palace* folders -> <target>/.crystal-palace-backup/<time>/;
 #      reports what the join spawn, the shuttle's seats and the landings did since the server last started (the
 #      restart wipes it)
@@ -100,8 +101,26 @@ fi
 # ---------------------------------------------------------------- 2. guard
 log "step 2/6: nobody-connected guard"
 QUERY_URL="${CP_QUERY_URL:-$(python3 -B "$KIT/tools/query_url.py" "$TARGET/server.jsonc" 2>/dev/null || true)}"
-players="$(curl -fsS -m 5 "$QUERY_URL" 2>/dev/null | python3 -c 'import json,sys;print(json.load(sys.stdin).get("numplayers","unknown"))' 2>/dev/null || echo unknown)"
-log "players connected: $players (query: ${QUERY_URL:-none})"
+# The player count comes from the server's own status query (tools/players.py). A server that restarted moments ago
+# -- in the update kit the builder step restarts it just before this one -- answers 503 ("starting", or
+# "unresponsive" while it loads) for a while: ask again every 5 s for up to CP_QUERY_WAIT_SECONDS. Only a 0 from a
+# server that says it is online lets the deploy go on; anything else after the wait stops it, changing nothing.
+QUERY_WAIT="${CP_QUERY_WAIT_SECONDS:-240}"
+q_t0="$(date +%s)"; q_said=""; q_tries=0
+while :; do
+  q_tries=$((q_tries + 1))
+  players="$(python3 -B "$KIT/tools/players.py" "$QUERY_URL" 2>/dev/null || echo "unknown (tools/players.py failed)")"
+  case "$players" in unknown*) ;; *) break ;; esac
+  [ -n "$QUERY_URL" ] || break
+  [ $(( $(date +%s) - q_t0 )) -lt "$QUERY_WAIT" ] || break
+  if [ "$players" != "$q_said" ]; then
+    log "no player count yet: $players -- asking again every 5 s, for up to ${QUERY_WAIT} s"
+    q_said="$players"
+  fi
+  sleep 5
+done
+q_waited=$(( $(date +%s) - q_t0 ))
+log "players connected: $players (query: ${QUERY_URL:-none}; asked $q_tries time(s) over $q_waited s)"
 [ "$players" = 0 ] || fail "players connected: $players -- nothing changed. Run again when it is empty."
 SET_URL="${QUERY_URL%/query/v1/status}/resources/v1/set"
 client_set() { curl -fsS -m 10 "$SET_URL" 2>/dev/null | python3 -B "$KIT/tools/client_set.py" 2>/dev/null || true; }
