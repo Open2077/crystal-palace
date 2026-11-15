@@ -17,8 +17,9 @@
 #      folder -- the lifts' learned hashes, Open77.kvp -- carried over from the earlier install), lists both in
 #      resources.load (text edit, comments kept), validates with --check-config
 #   5. restarts the unit and checks: listening, both resources started, crystal_palace's own start line (version,
-#      build, sectors), its sky report, its hotel line, its lifts line and its staff monitor line, no script errors
-#      from them, at least as many resources started as before
+#      build, sectors), its sky report, its hotel line, its lifts line, its staff monitor line and its doors line (as
+#      many doors as the kit's station list has), no script errors from them, at least as many resources started as
+#      before
 #   6. anything off -> puts the backup back and restarts (rollback.sh), exit 1
 set -Eeuo pipefail
 
@@ -53,7 +54,8 @@ started_count() { { grep -a -oE '\[resource:[^]]+\] started generation=' || true
 
 [ "$(id -u)" = 0 ] || fail "run it with sudo"
 log "Crystal Palace deploy -- kit=$KIT target=$TARGET unit=$UNIT host=$(hostname)"
-log "kit: crystal_palace $(sed -n 's/^version "\(.*\)"/\1/p' "$KIT/resources/crystal_palace/open77.lua"), world package $(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(d["sha256"][:16], d["bytes"], "bytes, exported", d["exportedUtc"])' "$KIT/resources/crystal_palace_world/ncwe-export.json")"
+KIT_DOORS="$(grep -c '{ id = "D[0-9]' "$KIT/resources/crystal_palace/shared/station.lua" || true)"
+log "kit: crystal_palace $(sed -n 's/^version "\(.*\)"/\1/p' "$KIT/resources/crystal_palace/open77.lua") (${KIT_DOORS} doors in its station list), world package $(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(d["sha256"][:16], d["bytes"], "bytes, exported", d["exportedUtc"])' "$KIT/resources/crystal_palace_world/ncwe-export.json")"
 
 # ---------------------------------------------------------------- 1. checks
 log "step 1/6: checks"
@@ -179,7 +181,7 @@ serverlog_mark
 t0="$(date +%s)"
 "$SYSTEMCTL" restart "$UNIT"
 log "restart issued after $(( $(date +%s) - t0 )) s"
-deadline=$(( $(date +%s) + WAIT_SECONDS )); listening=""; world=""; travel=""; station=""; sky=""; hotel=""; lifts=""
+deadline=$(( $(date +%s) + WAIT_SECONDS )); listening=""; world=""; travel=""; station=""; sky=""; hotel=""; lifts=""; doors=""
 while [ "$(date +%s)" -lt "$deadline" ]; do
   sleep 3
   "$SYSTEMCTL" is-active --quiet "$UNIT" || { sleep 6; "$SYSTEMCTL" is-active --quiet "$UNIT" || put_back "$UNIT is not running after the restart"; }
@@ -191,8 +193,9 @@ while [ "$(date +%s)" -lt "$deadline" ]; do
   [ -n "$sky" ] || sky="$(grep -a -m1 -E '\[crystal_palace\] station sky' <<<"$out" || true)"
   [ -n "$hotel" ] || hotel="$(grep -a -m1 -E '\[crystal_palace\] hotel: [0-9]+ rooms' <<<"$out" || true)"
   [ -n "$lifts" ] || lifts="$(grep -a -m1 -E '\[crystal_palace\] lifts: [0-9]+ station lifts' <<<"$out" || true)"
+  [ -n "$doors" ] || doors="$(grep -a -m1 -E '\[crystal_palace\] doors: [0-9]+ door\(s\) on the station' <<<"$out" || true)"
   if [ -n "$listening" ] && [ -n "$world" ] && [ -n "$travel" ] && [ -n "$station" ] && [ -n "$sky" ] && [ -n "$hotel" ] \
-     && [ -n "$lifts" ]; then break; fi
+     && [ -n "$lifts" ] && [ -n "$doors" ]; then break; fi
   # the server starts resources in resources.load order and STOPS at the first one that fails: no point waiting
   if grep -a -q -E '\[(ERR|FTL)\] Automatic resource start failed' <<<"$out"; then
     log "the server reported a resource that failed to start -- not waiting any longer"; break
@@ -207,6 +210,7 @@ out="$(serverlog_since_start)"
 [ -n "$sky" ] || sky="$(grep -a -m1 -E '\[crystal_palace\] station sky' <<<"$out" || true)"
 [ -n "$hotel" ] || hotel="$(grep -a -m1 -E '\[crystal_palace\] hotel: [0-9]+ rooms' <<<"$out" || true)"
 [ -n "$lifts" ] || lifts="$(grep -a -m1 -E '\[crystal_palace\] lifts: [0-9]+ station lifts' <<<"$out" || true)"
+[ -n "$doors" ] || doors="$(grep -a -m1 -E '\[crystal_palace\] doors: [0-9]+ door\(s\) on the station' <<<"$out" || true)"
 liftstart="$(grep -a -m1 -E '\[crystal_palace\] lifts: [0-9]+ of [0-9]+ lifts adopted at start' <<<"$out" || true)"
 spawnline="$(grep -a -m1 -E '\[crystal_palace\] join spawn: ' <<<"$out" || true)"
 shuttleline="$(grep -a -m1 -E '\[crystal_palace\] shuttle: /' <<<"$out" || true)"
@@ -229,6 +233,7 @@ log "seats     : ${seatline:-<not seen>}"
 log "landing   : ${landline:-<not seen>}"
 log "ncx       : ${ncxline:-<not seen>}"
 log "monitor   : ${monitorline:-<not seen>}"
+log "doors     : ${doors:-<not seen>}"
 log "resources started: $AFTER_STARTED (before: $BEFORE_STARTED)"
 # A resource that fails to start ("[ERR] Automatic resource start failed: ...") also keeps every resource after it in
 # resources.load down, so it is named first, whichever resource it is.
@@ -255,6 +260,11 @@ esac
 [ -n "$shuttleline" ] || put_back "crystal_palace's shuttle did not log its start line (server/shuttle.lua failed to load?)"
 # the live staff monitor (server/monitor.lua) logs its command and operator desks at start: no line = no module.
 [ -n "$monitorline" ] || put_back "crystal_palace's staff monitor did not log its start line (server/monitor.lua failed to load?)"
+# the doors (server/doors.lua, r17) log how many doors the station has: no line = no module; another count = the
+# server runs another station list than the kit's
+[ -n "$doors" ] || put_back "crystal_palace's doors did not log their start line (server/doors.lua failed to load?)"
+RUN_DOORS="$(sed -n 's/.*\[crystal_palace\] doors: \([0-9][0-9]*\) door(s) on the station.*/\1/p' <<<"$doors" | head -n 1)"
+[ "${RUN_DOORS:-x}" = "$KIT_DOORS" ] || put_back "crystal_palace runs ${RUN_DOORS:-?} doors, the kit's station list has $KIT_DOORS"
 # seats need the platform's chair posture (Open77.animations.playAt): without it flights still run, standing
 case "$seatline" in *"seats on"*) ;; *) log "WARNING: the shuttle's seats are not on (${seatline:-no seats line}): flights run standing" ;; esac
 # Lua errors are logged as "[INF] [resource:<name>] script error: ..." (and load/reload failures as [ERR]) -- any
@@ -306,6 +316,8 @@ log "in game: every player who joins starts on the Sky Deck (\"Here\"); /shuttle
 log "in game: /room on the station checks you into the Grand Hotel (a private copy of your room); /room leave, /room invite <id>, /room visit <id>"
 log "in game (operator): /cp_go = Sky Port, /cp_back = NCX, /cp_status = report in the server log, /cp_debug = sector toasts, /cp_rooms = the hotel, /cp_spawn [id] = put a player at the join spawn, /cp_spawn on|off = the join spawn itself, /cp_seat [seat] [forward] [up] = try the shuttle seat posture (/cp_seat off)"
 log "in game (operator): /cp_lifts = the station's lifts in the server log, /cp_lifts call <lift> <floor> = send one (a test with two games: both see it go), /cp_lifts forget <lift|all> = learn a lift's hash again"
+log "in game: every doorway has a door: press the interact key on it and it opens for everyone in the same place, then shuts again 5 s after the doorway is clear; staff doors stay locked for guests (crystal_palace's guards)"
+log "in game (operator): /cp_doors = the doors in the server log, /cp_doors open|close <id or name> = one door for everyone in your place, /cp_doors find <words> = where a door is"
 log "in game (staff): /cp_monitor = the live staff monitor (who is in which sector, every 3 s; it also comes on at the operator desks in the Head Admin Dome's monitoring office); the Staff Residences (North Lift) are staff only"
 log "undo: sudo bash $BACKUP/rollback.sh $TARGET $UNIT $BACKUP"
 log "backup: $BACKUP   log: $LOG"

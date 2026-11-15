@@ -344,8 +344,11 @@ DECK_WALL = [(A["AR_WALL"], 0.5), (GLASS, 6.0), (A["AR_WALL"], 0.5)]
 for pa, pb, f in (((DX0, DY0), (CX0, DY0), (0, 1)), ((CX1, DY0), (DX1, DY0), (0, 1)),   # r5: gangway gate CX0..CX1
                   ((DX1, DY1), (DX0, DY1), (0, -1)), ((DX0, DY1), (DX0, DY0), (1, 0)), ((DX1, DY0), (DX1, DY1), (-1, 0))):
     chord_wall(pa, pb, DECK_Z, DECK_WALL, f, name="sky deck wall", coll_top=DECK_Z + 7.0)
+n0 = len(p.added)
 chord_wall((CX0, DY0), (CX1, DY0), DECK_Z + 3.6, [(A["AR_WALL"], 3.4)], (0, 1), name="sky deck gate header",
            coll_top=DECK_Z + 7.0)
+DOORWAYS.append({"src": "gate", "name": "sky deck gate", "pa": (CX0, DY0), "pb": (CX1, DY0), "z0": DECK_Z, "h": 3.6,
+                 "face": (0.0, 1.0), "ids": _new_ids(n0)})
 for x_, y_ in ([(DX0 + (DX1 - DX0) * k / 4.0, y) for k in range(5) for y in (DY0, DY1)] +
                [(x, DY0 + (DY1 - DY0) * k / 4.0) for k in range(1, 4) for x in (DX0, DX1)]):
     if CX0 - 0.6 < x_ < CX1 + 0.6 and abs(y_ - DY0) < 0.01:

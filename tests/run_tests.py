@@ -167,14 +167,16 @@ ok("every lift landing gets the lift's state from one of its points (the Grand L
 report("sectors (%d)" % len(L["sectors"]), {i + 1: r for i, r in enumerate(results)})
 
 # ---------------------------------------------------------------------------------------------- server, client
-for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua", "server/main.lua", "server/spawn.lua", "server/shuttle.lua", "server/hotel.lua", "server/lifts.lua", "server/monitor.lua")),
-                             ("client (server runs an opx-style weather authority)", "client_test.lua", ("client/main.lua", "client/lifts.lua", "client/monitor.lua", "client/zones.lua")),
-                             ("client (no weather authority)", "client_test.lua", ("client/main.lua", "client/lifts.lua", "client/monitor.lua", "client/zones.lua"))):
+for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua", "server/main.lua", "server/spawn.lua", "server/shuttle.lua", "server/hotel.lua", "server/lifts.lua", "server/monitor.lua", "server/doors.lua")),
+                             ("client (server runs an opx-style weather authority)", "client_test.lua", ("client/main.lua", "client/lifts.lua", "client/monitor.lua", "client/zones.lua", "client/doors.lua")),
+                             ("client (no weather authority)", "client_test.lua", ("client/main.lua", "client/lifts.lua", "client/monitor.lua", "client/zones.lua", "client/doors.lua")),
+                             ("server doors (r17)", "doors_server_test.lua", ("shared/config.lua", "server/main.lua", "server/hotel.lua", "server/doors.lua")),
+                             ("client doors (r17)", "doors_client_test.lua", ("client/doors.lua",))):
     lua = runtime()
     if "no weather authority" in title:
         lua.execute("AUTHORITY = false")
     load(lua, os.path.join(res, "shared/station.lua"), "shared/station.lua")
-    if title == "server":
+    if title.startswith("server"):
         load(lua, os.path.join(res, "shared/config.lua"), "shared/config.lua")
         scripts = scripts[1:]
     T = load(lua, os.path.join(here, test), test)
@@ -183,7 +185,7 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
     before = failures
     report(title, T.run())
     logs = lua.eval("H.logs")
-    logname = title.split(" ")[0] + ("-noauth" if "no weather" in title else "") + "-test.log"
+    logname = title.split(" ")[0] + ("-doors" if "doors" in title else "") + ("-noauth" if "no weather" in title else "") + "-test.log"
     with open(os.path.join(here, logname), "w") as f:
         f.write("\n".join(logs[i] for i in range(1, len(logs) + 1)) + "\n")
     print("  (%d log lines in %s)" % (len(logs), logname))

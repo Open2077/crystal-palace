@@ -23,7 +23,7 @@ SR_LOBBY = (70.0, 110.0)
 SR_HOMES = [(k + 1, SR_LOBBY[1] + SR_W * k, SR_LOBBY[1] + SR_W * (k + 1)) for k in range(8)]   # 110..150, ..., 390..430
 SR_BANDS = (42.0, 52.0, 62.0, 72.0, 82.0)
 SR_NSEG = 8                                     # 5 deg segments
-SR_DOOR_W, SR_DOOR_H = 3.2, 4.2
+SR_DOOR_W, SR_DOOR_H = 3.0, 2.45                # r17: a real door's opening (r15, r16: 3.2 x 4.2, a light curtain)
 assert abs(SR_HOMES[-1][2] - (SR_LOBBY[0] + 360.0)) < 1e-9
 SR_COUNT = {"pools": 0, "cars": 0, "beds": 0, "treads": 0, "screens": 0}
 
@@ -77,6 +77,7 @@ def _in(th, spans):
 
 
 _spc = {"segments": len(SR_SEGS), "doors": 0, "mouth": 0, "lobby": 0}
+_SR_MOUTH_IDS = []      # r17: the mouth's lintel pieces (the mouth gets a door)
 for s0, s1 in SR_SEGS:
     sm = (s0 + s1) / 2.0
     in_door, in_mouth, in_lobby = _in(sm, _dspans), _in(sm, [SR_MOUTH]), _in(sm, [SR_LOBBY])
@@ -87,8 +88,10 @@ for s0, s1 in SR_SEGS:
     o = outw(sm)
     if in_mouth:
         _spc["mouth"] += 1
+        n0 = len(p.added)
         chord_wall(P(s0, SR_PI), P(s1, SR_PI), SR_F1 + 4.5, wall_rows(A["AR_WALL"], SR_PROM_H - 4.5, 5.0), (o[0], o[1]),
                    name="staff promenade lintel")
+        _SR_MOUTH_IDS.extend(_new_ids(n0))
     else:
         chord_wall(P(s0, SR_PI), P(s1, SR_PI), SR_F1, [(GLASS, SR_PROM_H)], (o[0], o[1]), name="staff promenade glass", collision=False)
     if in_lobby:
@@ -157,6 +160,9 @@ plate_polar("STAFF RESIDENCES", (SR_MOUTH[0] + SR_MOUTH[1]) / 2.0, SR_PI + 0.12,
 plate_polar("NORTH LIFT", (SR_MOUTH[0] + SR_MOUTH[1]) / 2.0, SR_PI + 0.12, SR_F1 + 4.65, facing="out", scale=0.8, app=GLOW,
             name="staff promenade lift sign")
 _log14("staff promenade: %(segments)d pieces, %(doors)d door pieces, %(mouth)d bridge-mouth pieces, %(lobby)d open to the lobby" % _spc)
+_o14 = outw((SR_MOUTH[0] + SR_MOUTH[1]) / 2.0)     # r17: a door in the bridge mouth
+DOORWAYS.append({"src": "mouth", "name": "staff promenade bridge mouth", "pa": P(SR_MOUTH[0], SR_PI), "pb": P(SR_MOUTH[1], SR_PI),
+                 "z0": SR_F1, "h": 4.5, "face": (_o14[0], _o14[1]), "ids": list(_SR_MOUTH_IDS)})
 
 # =============================================================================================== 3. the lobby (70..110)
 p.folder("CP SL Staff Residences lobby", "#B48CFF")
@@ -258,14 +264,18 @@ def residence(k, a, b):
     radial_wall(a, F1, TOP - F1, +1, r0=SR_PO, r1=SR_MO, name=sid + " party wall", a=AR_WALL_LONG)
     radial_wall(b, F1, TOP - F1, -1, r0=SR_PO, r1=SR_MO, name=sid + " party wall", a=AR_WALL_LONG)
     dlo, dhi = SR_DOORS[k]
+    n0 = len(p.added)
     for lo, hi in ((a, dlo), (dhi, b)):
         arc_wall(lo, hi, SR_PO + 0.02, F1, wall_rows(AR_WALL_LONG, TOP - F1, 4.2), True, name=sid + " front wall")
     arc_wall(dlo, dhi, SR_PO + 0.02, F1 + SR_DOOR_H, wall_rows(AR_WALL_LONG, TOP - F1 - SR_DOOR_H, 4.2), True, name=sid + " front wall")
+    _o14 = outw((dlo + dhi) / 2.0)
+    DOORWAYS.append({"src": "residence", "name": sid + " entrance", "pa": P(dlo, SR_PO + 0.02), "pb": P(dhi, SR_PO + 0.02),
+                     "z0": F1, "h": SR_DOOR_H, "face": (_o14[0], _o14[1]), "ids": _new_ids(n0)})
     arc_wall(a, b, SR_MO, F1, [(GLASS, 6.3), (GLASS, 6.3)], False, name=sid + " glass")
     v1, v2 = edges[2], edges[6]
     for th_p in (v1, v2):                          # bedroom partitions on the upper floor, r 72..82, a door each
         for tw in (+1, -1):
-            radial_wall(th_p, F2, TOP - F2, tw, r0=72.0, r1=SR_MO, door=(73.0, 76.0, 3.2), name=sid + " partition", a=AR_WALL_LONG)
+            radial_wall(th_p, F2, TOP - F2, tw, r0=72.0, r1=SR_MO, door=(73.0, 76.0, 2.45), name=sid + " partition", a=AR_WALL_LONG)
     arc_wall(v1, v2, 72.0, F2, [(GLASS, TOP - F2)], True, name=sid + " master suite glass")
     # railings round the great room and the stairwell on the upper floor
     t1, t2 = tang(v1), tang(edges[6])

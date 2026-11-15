@@ -148,6 +148,15 @@ def wall_rows(a, h, target):
     return [(a, h / n)] * n
 
 
+# r17: every doorway the walls leave open (radial_wall and wall_cut here, arc_wall_door in build6), with the meshes the
+# call made: build17 gives each doorway that still stands at the end a real door. Recording changes nothing built.
+DOORWAYS = []
+
+
+def _new_ids(n0):
+    return list(p.added)[n0:]
+
+
 def radial_wall(th, z0, h, toward, r0=R_IN, r1=R_OUT, door=None, name="partition", a=None):
     """A solid wall h high across the ring at angle th; toward=+1 faces the CCW side, -1 the CW side.
     door=(r_a, r_b, height): an opening with a lintel above it."""
@@ -159,10 +168,13 @@ def radial_wall(th, z0, h, toward, r0=R_IN, r1=R_OUT, door=None, name="partition
         chord_wall(P(th, r0), P(th, r1), z0, rows, face, name=name)
         return
     ra, rb, dh = door
+    n0 = len(p.added)
     chord_wall(P(th, r0), P(th, ra), z0, rows, face, name=name)
     chord_wall(P(th, rb), P(th, r1), z0, rows, face, name=name)
     if h - dh > 0.05:
         chord_wall(P(th, ra), P(th, rb), z0 + dh, wall_rows(a, h - dh, 5.0), face, name=name + " lintel")
+    DOORWAYS.append({"src": "radial", "name": name, "pa": P(th, ra), "pb": P(th, rb), "z0": z0, "h": dh,
+                     "face": face, "ids": _new_ids(n0)})
 
 
 def partition(th, z0, h_ccw, h_cw, door=None, name="partition"):
@@ -236,6 +248,7 @@ def wall_cut(pa, pb, z0, h, a, target, face, app="default", name="wall"):
         t1, t2 = max(t1, 0.0), min(t2, 1.0)
         at = lambda t: (pa[0] + (pb[0] - pa[0]) * t, pa[1] + (pb[1] - pa[1]) * t)
         lo, hi = max(oz0, z0), min(oz1, top)
+        n0 = len(p.added)
         if lo - z0 > 0.05:
             chord_wall(pa, pb, z0, wall_rows(a, lo - z0, target), face, app=app, name=name)
         if t1 > 0.002:
@@ -244,6 +257,8 @@ def wall_cut(pa, pb, z0, h, a, target, face, app="default", name="wall"):
             chord_wall(at(t2), pb, lo, wall_rows(a, top - lo, target), face, app=app, name=name)
         if top - hi > 0.05:
             chord_wall(at(t1), at(t2), hi, wall_rows(a, top - hi, target), face, app=app, name=name + " lintel")
+        DOORWAYS.append({"src": "cut", "name": name, "pa": at(t1), "pb": at(t2), "z0": lo, "h": hi - lo, "face": face,
+                         "glass": "glass" in a["path"], "ids": _new_ids(n0)})
         return
     chord_wall(pa, pb, z0, wall_rows(a, h, target), face, app=app, name=name)
 
@@ -628,10 +643,13 @@ for t_ in TUBS:
 for th0, th1 in SAUNAS:  # glass saunas against the outer wall, 3 m high, doorway in the front
     mid = (th0 + th1) / 2
     fin = (-outw(mid)[0], -outw(mid)[1])
+    n0 = len(p.added)
     for (pa, pb, f) in ((P(th0, 430.0), P(mid - 0.14, 430.0), fin), (P(mid + 0.14, 430.0), P(th1, 430.0), fin),
                         (P(th0, 430.0), P(th0, 437.0), (-tang(th0)[0], -tang(th0)[1])),
                         (P(th1, 430.0), P(th1, 437.0), tang(th1))):
         chord_wall(pa, pb, FU, [(GLASS, 3.0)], f, name="sauna glass")
+    DOORWAYS.append({"src": "sauna", "name": "sauna", "pa": P(mid - 0.14, 430.0), "pb": P(mid + 0.14, 430.0), "z0": FU,
+                     "h": 3.0, "face": fin, "ids": _new_ids(n0)})
     put(A["VILLA_CEIL"], mid, 433.5, FU + 3.0, scale=(chord(437.0, th1 - th0) / 6.0, 7.0 / 6.0, 1), anchor=(-3, -3, 0),
         name="sauna ceiling")
     for lx in (-3.0, 3.0):
@@ -658,12 +676,17 @@ for k in range(11):  # suites 3 degrees wide (about 22 m at the glass), 15 m dee
     s0, s1 = -150.0 + 3.0 * k, -147.0 + 3.0 * k
     m = (s0 + s1) / 2.0
     o = outw(m)
+    n0 = len(p.added)
     for fsign, nm in ((-1, "suite wall"), (1, "corridor wall")):  # wall at r 427 with the suite door in the middle
         f = (o[0] * fsign, o[1] * fsign)
         chord_wall(P(s0, 427.0), P(m - 0.17, 427.0), FU, [(A["AR_WALL"], HZ)], f, name=nm, collision=(fsign == 1))
         chord_wall(P(m + 0.17, 427.0), P(s1, 427.0), FU, [(A["AR_WALL"], HZ)], f, name=nm, collision=(fsign == 1))
-        chord_wall(P(m - 0.17, 427.0), P(m + 0.17, 427.0), FU + 3.0, [(A["AR_WALL2"], HZ - 3.0)], f, name=nm, collision=False)
-    box_polar(m, 427.15, FU + 3.0, FU + HZ, chord(427.0, 0.34) + 0.1, 0.3, "suite lintel collision")
+        # r17: the doorway 2.45 m high, a real door's (it was 3.0)
+        chord_wall(P(m - 0.17, 427.0), P(m + 0.17, 427.0), FU + 2.45, [(A["AR_WALL2"], HZ - 2.45)], f, name=nm,
+                   collision=False)
+    box_polar(m, 427.15, FU + 2.45, FU + HZ, chord(427.0, 0.34) + 0.1, 0.3, "suite lintel collision")
+    DOORWAYS.append({"src": "suite", "name": "suite %d" % (k + 1), "pa": P(m - 0.17, 427.0), "pb": P(m + 0.17, 427.0),
+                     "z0": FU, "h": 2.45, "face": (o[0], o[1]), "ids": _new_ids(n0)})
     if k > 0:  # party walls between suites, both faces
         radial_wall(s0, FU, HZ, +1, r1=427.0, name="party wall")
         radial_wall(s0, FU, HZ, -1, r1=427.0, name="party wall")
@@ -693,6 +716,7 @@ exec(open("build12.py").read())        # r12 (kit r13): the lift area rebuilt, h
 exec(open("build13.py").read())        # r13 (kit r14): the Penthouses -- 40 mansions round the cinema level, its promenade, lobby and bridges
 exec(open("build14.py").read())        # r14 (kit r15): the Snow Realm, the Staff Residences, the dome's server room and monitoring office, the cinema level's rotunda
 exec(open("build16.py").read())        # r16 (kit r16): the owner's fix list -- fixes, landings, decor, collisions
+exec(open("build17.py").read())        # r17 (kit r17): real doors in every doorway, the Snow Realm's glass roof
 exec(open("build5_shift.py").read())
 p.save(dst)
 print(dict(p.count), "| added", len(p.added), "elements", len(p.elements), "collisions", len(p.collisions),

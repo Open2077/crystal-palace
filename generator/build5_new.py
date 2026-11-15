@@ -279,12 +279,17 @@ ROOMS = [(-30.0, -27.0, "security"), (-27.0, -24.0, "office"), (-24.0, -21.0, "o
 for idx, (s0, s1, kind) in enumerate(ROOMS):
     m = (s0 + s1) / 2.0
     o = outw(m)
+    n0 = len(p.added)
     for fsign, nm in ((-1, "staff room wall"), (1, "staff corridor wall")):   # wall at r 427, door in the middle
         f = (o[0] * fsign, o[1] * fsign)
         chord_wall(P(s0, 427.0), P(m - 0.17, 427.0), FU, [(A["AR_WALL"], SH_)], f, name=nm, collision=(fsign == 1))
         chord_wall(P(m + 0.17, 427.0), P(s1, 427.0), FU, [(A["AR_WALL"], SH_)], f, name=nm, collision=(fsign == 1))
-        chord_wall(P(m - 0.17, 427.0), P(m + 0.17, 427.0), FU + 3.0, [(A["AR_WALL2"], SH_ - 3.0)], f, name=nm, collision=False)
-    box_polar(m, 427.15, FU + 3.0, FU + SH_, chord(427.0, 0.34) + 0.1, 0.3, "staff lintel collision")
+        # r17: the doorway 2.45 m high, a real door's (it was 3.0)
+        chord_wall(P(m - 0.17, 427.0), P(m + 0.17, 427.0), FU + 2.45, [(A["AR_WALL2"], SH_ - 2.45)], f, name=nm,
+                   collision=False)
+    box_polar(m, 427.15, FU + 2.45, FU + SH_, chord(427.0, 0.34) + 0.1, 0.3, "staff lintel collision")
+    DOORWAYS.append({"src": "staff room", "name": "staff %s" % kind, "pa": P(m - 0.17, 427.0), "pb": P(m + 0.17, 427.0),
+                     "z0": FU, "h": 2.45, "face": (o[0], o[1]), "ids": _new_ids(n0)})
     if idx > 0:
         radial_wall(s0, FU, SH_, +1, r1=427.0, name="staff party wall")
         radial_wall(s0, FU, SH_, -1, r1=427.0, name="staff party wall")

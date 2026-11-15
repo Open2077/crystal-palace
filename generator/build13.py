@@ -44,7 +44,7 @@ PH_BANDS = (230.0, 240.0, 250.0, 260.0, 270.0)
 PH_MANSIONS = [(k + 1, CIN_E + PH_W * k, CIN_E + PH_W * (k + 1)) for k in range(20)] + \
               [(k + 21, PH_LOBBY[1] + PH_W * k, PH_LOBBY[1] + PH_W * (k + 1)) for k in range(20)]
 assert abs(PH_MANSIONS[19][2] - PH_LOBBY[0]) < 1e-9 and abs(PH_MANSIONS[-1][2] - CIN_W) < 1e-9
-PH_DOOR_W, PH_DOOR_H = 3.2, 4.2
+PH_DOOR_W, PH_DOOR_H = 3.0, 2.45      # r17: a real door's opening (r13..r16: 3.2 x 4.2 with a light curtain)
 PH_GOLD = (1.0, 0.78, 0.42)
 PH_BRIDGE_TH = (0.0, 90.0, 180.0)  # east, north, west bridges arrive on the promenade here
 PH_MOUTH_HALF = _m.degrees(4.15 / R_PI)
@@ -251,8 +251,12 @@ for th_, toward in ((-105.0, +1), (-75.0, -1)):
     f_ = (t_[0] * toward, t_[1] * toward)
     chord_wall(P(th_, CIN_DOOR[0]), P(th_, CIN_DOOR[1]), CIN_PIT_Z, wall_rows(A["AR_WALL"], D1_Z - CIN_PIT_Z, 5.0), f_,
                name="cinema end wall")
+    n0 = len(p.added)
     chord_wall(P(th_, CIN_DOOR[0]), P(th_, CIN_DOOR[1]), D1_Z + CIN_DOOR[2],
                wall_rows(A["AR_WALL"], CIN_TOP_Z - D1_Z - CIN_DOOR[2], 5.0), f_, name="cinema end wall lintel")
+    DOORWAYS.append({"src": "cinema", "name": "cinema %s end wall" % ("west" if th_ < -90.0 else "east"),
+                     "pa": P(th_, CIN_DOOR[0]), "pb": P(th_, CIN_DOOR[1]), "z0": D1_Z, "h": CIN_DOOR[2], "face": f_,
+                     "ids": _new_ids(n0)})
     chord_wall(P(th_, CIN_DOOR[1]), P(th_, 270.0), CIN_PIT_Z, wall_rows(A["AR_WALL"], CIN_TOP_Z - CIN_PIT_Z, 5.0), f_,
                name="cinema end wall")
     # the promenade's side of the same wall: over the doorway up to the promenade's ceiling, and the strip beyond it
@@ -384,6 +388,7 @@ def _inside(th, spans):
 
 
 _door_spans = list(PH_DOORS.values())
+_MOUTH_IDS13 = {}     # r17: mouth index -> its lintel pieces (each mouth gets a door)
 _prom_counts = {"segments": len(PROM_SEGS), "doors": 0, "mouths": 0, "lobby": 0}
 for s0, s1 in PROM_SEGS:
     sm = (s0 + s1) / 2.0
@@ -394,8 +399,11 @@ for s0, s1 in PROM_SEGS:
     o = outw(sm)
     if in_mouth:      # a bridge arrives: the glass stops 4.5 m up, a lintel above
         _prom_counts["mouths"] += 1
+        n0 = len(p.added)
         chord_wall(P(s0, R_PI), P(s1, R_PI), PH_F1 + 4.5, wall_rows(A["AR_WALL"], PROM_H - 4.5, 5.0), (o[0], o[1]),
                    name="promenade lintel")
+        _MOUTH_IDS13.setdefault(next(i for i, (lo_, hi_) in enumerate(PH_MOUTHS) if lo_ - 1e-6 <= sm <= hi_ + 1e-6),
+                                []).extend(_new_ids(n0))
     else:
         chord_wall(P(s0, R_PI), P(s1, R_PI), PH_F1, [(GLASS, PROM_H)], (o[0], o[1]), name="promenade glass", collision=False)
     if in_lobby:
@@ -456,6 +464,10 @@ while _th < CIN_W - 1.0:
             PROM_BENCHES += 1
     _th += 4.0
     _k += 1
+for _i13, (lo_, hi_) in enumerate(PH_MOUTHS):     # r17: a door in each bridge mouth (the glass lintel over it stays)
+    _o13 = outw((lo_ + hi_) / 2.0)
+    DOORWAYS.append({"src": "mouth", "name": "promenade bridge mouth %d" % (_i13 + 1), "pa": P(lo_, R_PI), "pb": P(hi_, R_PI),
+                     "z0": PH_F1, "h": 4.5, "face": (_o13[0], _o13[1]), "ids": _MOUTH_IDS13.get(_i13, [])})
 for k, a, b in PH_MANSIONS:
     mm_ = (a + b) / 2.0
     th_t = PH_THEMES[(k - 1) % len(PH_THEMES)]
@@ -586,14 +598,18 @@ def mansion(k, a, b):
     radial_wall(a, F1, TOP - F1, +1, r0=R_PO, r1=R_MO, name=sid + " party wall", a=AR_WALL_LONG)
     radial_wall(b, F1, TOP - F1, -1, r0=R_PO, r1=R_MO, name=sid + " party wall", a=AR_WALL_LONG)
     dlo, dhi = PH_DOORS[k]
+    n0 = len(p.added)
     for lo, hi in ((a, dlo), (dhi, b)):
         arc_wall(lo, hi, R_PO + 0.02, F1, wall_rows(AR_WALL_LONG, TOP - F1, 4.2), True, name=sid + " front wall")
     arc_wall(dlo, dhi, R_PO + 0.02, F1 + PH_DOOR_H, wall_rows(AR_WALL_LONG, TOP - F1 - PH_DOOR_H, 4.2), True,
              name=sid + " front wall")
+    _o13 = outw((dlo + dhi) / 2.0)
+    DOORWAYS.append({"src": "penthouse", "name": sid + " entrance", "pa": P(dlo, R_PO + 0.02), "pb": P(dhi, R_PO + 0.02),
+                     "z0": F1, "h": PH_DOOR_H, "face": (_o13[0], _o13[1]), "ids": _new_ids(n0)})
     arc_wall(a, b, R_MO, F1, [(GLASS, 6.3), (GLASS, 6.3)], False, name=sid + " glass")
     for th_p in (v1, v2):        # bedroom partitions on the upper floor, r 260..270, a door each
         for tw in (+1, -1):
-            radial_wall(th_p, F2, TOP - F2, tw, r0=260.0, r1=R_MO, door=(261.0, 264.0, 3.2), name=sid + " partition",
+            radial_wall(th_p, F2, TOP - F2, tw, r0=260.0, r1=R_MO, door=(261.0, 264.0, 2.45), name=sid + " partition",
                         a=AR_WALL_LONG)
     arc_wall(v1, v2, 260.0, F2, [(GLASS, TOP - F2)], True, name=sid + " master suite glass")
     # ---- railings on the upper floor round the great room and the stairwell

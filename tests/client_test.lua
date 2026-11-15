@@ -108,8 +108,12 @@ end
 
 -- the resource starts with the player at NCX
 H.run(H.now + 2000)
-check("client logs ready with the build", H.find("client 0%.9%.0 ready: build") ~= nil)
-check("client says hello to the server", serverEvents[1] and serverEvents[1].name == "crystal_palace:hello")
+check("client logs ready with the build", H.find("client 0%.10%.0 ready: build") ~= nil)
+local function firstEvent(name) for _, e in ipairs(serverEvents) do if e.name == name then return e end end end
+check("client says hello to the server", firstEvent("crystal_palace:hello") ~= nil)
+check("r17: a client without the door backend says so and still says hello to the doors",
+    H.find("doors: this client has no Open77.doors %(door backend%)") ~= nil and firstEvent("crystal_palace:doors:hello") ~= nil and
+    firstEvent("crystal_palace:doors:hello").payload.backend == "missing")
 check("no sky taken at NCX", not H.find("taking the space sky"))
 H.run(H.now + 60000)
 local before = engine.secs

@@ -72,6 +72,7 @@ def arc_wall_door(s0, s1, r, z0, h, faces, door=None, name="wall"):
     """A wall along the chord at radius r from s0 to s1 (degrees), both faces (faces: ((sign, collision), ...), sign
     +1 = facing outwards). door = (th_a, th_b, height): an opening with a lintel above it."""
     o = outw((s0 + s1) / 2.0)
+    n0 = len(p.added)
     for sgn, coll in faces:
         f = (o[0] * sgn, o[1] * sgn)
         if door is None:
@@ -81,6 +82,9 @@ def arc_wall_door(s0, s1, r, z0, h, faces, door=None, name="wall"):
         chord_wall(P(s0, r), P(da, r), z0, wall_rows(A["AR_WALL"], h, 5.0), f, name=name, collision=coll)
         chord_wall(P(db, r), P(s1, r), z0, wall_rows(A["AR_WALL"], h, 5.0), f, name=name, collision=coll)
         chord_wall(P(da, r), P(db, r), z0 + dh, [(A["AR_WALL2"], h - dh)], f, name=name + " lintel", collision=coll)
+    if door is not None:
+        DOORWAYS.append({"src": "arc", "name": name, "pa": P(door[0], r), "pb": P(door[1], r), "z0": z0, "h": door[2],
+                         "face": (o[0] * faces[0][0], o[1] * faces[0][0]), "ids": _new_ids(n0)})
 
 
 def bar_line(pa, pb, z, face, a=BAR01, app="default", name="bar"):
@@ -550,7 +554,8 @@ OFFICE = [(-129.0, -127.625, "MANAGER"), (-127.625, -126.25, "SECURITY"), (-126.
 for i, (s0, s1, kind) in enumerate(OFFICE):
     m = (s0 + s1) / 2.0
     half = math.degrees(0.8 / OFF_R0)
-    arc_wall_door(s0, s1, OFF_R0, FL, OFF_H, ((-1, True), (1, False)), door=(m - half, m + half, 2.8), name="office front wall")
+    arc_wall_door(s0, s1, OFF_R0, FL, OFF_H, ((-1, True), (1, False)), door=(m - half, m + half, 2.45),   # r17: was 2.8
+                  name="office front wall")
     put(A["VILLA_CEIL"], m, (OFF_R0 + R_OUT) / 2.0, FL + OFF_H, scale=(chord(R_OUT, s1 - s0) / 6.0 + 0.02, (R_OUT - OFF_R0) / 6.0, 1),
         anchor=(-3, -3, 0), name="office ceiling")
     put(A["AR_FLOOR"], m, (OFF_R0 + R_OUT) / 2.0, FL + OFF_H + 0.12, scale=(chord(R_OUT, s1 - s0) / 6.0 + 0.02,

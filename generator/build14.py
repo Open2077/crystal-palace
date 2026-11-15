@@ -101,7 +101,10 @@ def _rt_side(pa, pb, face, mouths, along_x):
         qa = (a_, pa[1]) if along_x else (pa[0], a_)
         qb = (b_, pa[1]) if along_x else (pa[0], b_)
         if mouth:
+            n0 = len(p.added)
             chord_wall(qa, qb, RT_Z + RT_MOUTH_H, [(GLASS, RT_H - RT_MOUTH_H)], face, name="rotunda glass", collision=False)
+            DOORWAYS.append({"src": "mouth", "name": "rotunda mouth", "pa": qa, "pb": qb, "z0": RT_Z, "h": RT_MOUTH_H,
+                             "face": face, "ids": _new_ids(n0)})
         else:
             chord_wall(qa, qb, RT_Z, [(GLASS, RT_H)], face, name="rotunda glass", coll_top=RT_Z + RT_H + 0.2)
         pieces += 1

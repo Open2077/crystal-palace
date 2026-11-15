@@ -1,16 +1,17 @@
 -- Crystal Palace (server): travel between NCX and the station, the station's sky, sectors, staff guards.
 --
 -- Commands (operators): cp_go, cp_back, cp_status, cp_debug, cp_rooms, cp_spawn (server/spawn.lua), cp_lifts
--- (server/lifts.lua).  Staff: cp_monitor (the live staff monitor, server/monitor.lua).  Everyone: cp_where, shuttle
+-- (server/lifts.lua), cp_doors (server/doors.lua).  Staff: cp_monitor (the live staff monitor, server/monitor.lua).  Everyone: cp_where, shuttle
 -- (server/shuttle.lua), room (the Grand Hotel, server/hotel.lua).
 -- The station's lifts are one lift for everyone: the server adopts them from the games' reports (server/lifts.lua).
+-- The palace's doors are one door for everyone too: a player's game reports the door it opened (server/doors.lua).
 -- Every joiner starts at the spawn point on the Sky Deck (server/spawn.lua, config.spawn).
 -- Every move is logged with its outcome and timing, every sector change a player's game reports is logged, and once a
 -- minute every player on the station is logged with their sector. Failures always name their reason.
 local cfg = CrystalPalace.config
 local layout = CrystalPalace.layout
 local RESOURCE = GetCurrentResourceName()
-local VERSION = "0.9.0"
+local VERSION = "0.10.0"
 
 local function log(fmt, ...)
     print(("[crystal_palace] " .. fmt):format(...))
@@ -485,6 +486,7 @@ RegisterCommand("cp_status", function(source)
     if CrystalPalace.hotelStatus then CrystalPalace.hotelStatus() end
     if CrystalPalace.liftsStatus then CrystalPalace.liftsStatus() end
     if CrystalPalace.monitorStatus then CrystalPalace.monitorStatus() end
+    if CrystalPalace.doorsStatus then CrystalPalace.doorsStatus() end
     if source and source ~= 0 then
         notify(source, "info", ("%d on the station, %d moves logged (server log)."):format(onStation, #history))
     end

@@ -1,7 +1,7 @@
 -- Crystal Palace: configuration (server side; loaded after shared/station.lua, before server/*.lua).
 -- Where things are on the station comes from shared/station.lua (generated with the world build); this file holds
 -- the choices: the station's routing bucket and sky, Night City's end of the shuttle line, flight timing, who may
--- enter the staff areas, the staff monitor, the hotel's buckets, the lifts, and logging.
+-- enter the staff areas, the staff monitor, the hotel's buckets, the lifts, the doors, and logging.
 CrystalPalace = CrystalPalace or {}
 local layout = CrystalPalace.layout
 
@@ -218,6 +218,27 @@ CrystalPalace.config = {
               start = 0, floors = { 15042.02, 15192.0 }, names = { "Food Hall - Arms Market", "Grand Hotel lobby" },
               anchors = { { z = 15117.0 } } },
         },
+    },
+
+    -- The palace's doors (server/doors.lua, client/doors.lua): one door for everyone. A player opens a door with the
+    -- interact key; their game tells the server, which opens it in every game in the same bucket and closes it again
+    -- closeAfterMs later once nobody stands within clearRadius of its middle. Staff doors (the guards above: the staff
+    -- area, the casino's back office, the Staff Residences, the server room) open only for a player the guard lets in.
+    doors = {
+        command = "cp_doors",          -- operators: /cp_doors [status | open <id or name> | close <id or name> | find <words>]
+        closeAfterMs = 5000,           -- a door shuts again this long after it opened ...
+        clearRadius = 1.4,             -- ... once nobody stands this close to the middle of its opening (within 2.5 m in height)
+        reach = 4.0,                   -- a game's report counts when its player stands this close to the door
+        carryRadius = 3.0,             -- a player who changes bucket this close to an open door takes it along (hotel rooms)
+        reportsPerSecond = 6,          -- more reports than this from one game are refused
+        tickMs = 250,
+        logEveryMs = 60000,            -- a summary line at most this often, when anything happened
+        -- Kinds of doorway whose doors open by themselves for a player who walks up (and stay open while they stand
+        -- within autoRadius), e.g. autoOpen = { gate = true, passage = true }: the ring's big glass gates and the bridge
+        -- mouths. Kinds: "hotel room", office, suite, "staff room", "server room", home, bedroom, sauna, cinema, gate,
+        -- passage. None by default: every door opens with the interact key.
+        autoOpen = {},
+        autoRadius = 2.5,
     },
 
     log = {

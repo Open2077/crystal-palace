@@ -614,18 +614,24 @@ while th < 254.8:
     th += 0.5
 ok("the promenade: a floor from the cinema's east end wall round to its west end wall (every 0.5 deg)", not pr_floor, pr_floor[:4])
 ok("the promenade: nothing in the way but its benches, planters, palms and bins -- and a clear lane at every 0.5 deg", not pr_block, pr_block[:3])
-# the cinema's end walls: open at the cross-aisle (r 224..229.2, up to 4.5 m), closed above
+# the cinema's end walls: a doorway at the cross-aisle (r 224..229.2, up to 4.5 m), closed above; since r17 a door hangs
+# in it: its 2.9 m in the middle stay clear (the door opens there), panels beside it and over it up to the doorway's top
 door_bad = []
 for th_w, sgn in ((-75.0, 1.0), (-105.0, -1.0)):           # the wall stands 0..0.3 m on the promenade's side of the cinema's end
-    for r in (224.8, 226.6, 228.6):
+    for r in (225.4, 226.6, 227.8):
         x, y = P(th_w + sgn * math.degrees(0.15 / r), r)
-        for dz in (0.5, 2.0, 4.0):
+        for dz in (0.5, 2.0):
             b_ = blocked((x, y, PF1 + dz))
             if b_:
                 door_bad.append((th_w, r, dz, b_[:1]))
         if not blocked((x, y, PF1 + 5.0)) and not hits((x, y, PF1 + 5.0)):
             door_bad.append((th_w, r, "no lintel"))
-ok("the cinema's end walls: a doorway at the cross-aisle onto the promenade, the wall above it", not door_bad, door_bad[:3])
+    for r in (224.5, 228.7):                                 # beside the door: its panels (their collision on one side of the line)
+        pts_ = [P(th_w + k_ * math.degrees(0.15 / r), r) for k_ in (-1, 1)]
+        if not any(any(n_.startswith("door side panel") for n_ in blocked((x_, y_, PF1 + 1.0))) for x_, y_ in pts_):
+            door_bad.append((th_w, r, "no panel beside the door"))
+ok("the cinema's end walls: a doorway at the cross-aisle onto the promenade, the wall above it, a door in it (r17)", not door_bad,
+   door_bad[:3])
 # the bridges and the deck round the lift shafts
 br_bad = []
 for nm_, pts in (("north bridge", [(-14997.5, y_, PF1) for y_ in range(-4989, -4777, 3)]),
@@ -708,15 +714,16 @@ def ring_sealed(r_glass, z, a0, a1, step, name):
         return floor15(P(a, r_glass - 0.45) + (z,)) and floor15(P(a, r_glass - 2.5) + (z,))
 
     th = a0
+    not_door = lambda n_: not n_.startswith("door ")       # r17: each mouth's door and the glass beside it
     while th <= a1 + 1e-9:
-        wall = blockers15(P(th, r_glass - 0.15) + (z + 1.0,)) or blockers15(P(th, r_glass + 0.1) + (z + 1.0,))
+        wall = blockers15(P(th, r_glass - 0.15) + (z + 1.0,), not_door) or blockers15(P(th, r_glass + 0.1) + (z + 1.0,), not_door)
         if wall and bridge(th) and bridge(th - d_) and bridge(th + d_):      # well inside a bridge, not at its edge
             across.append(round(th, 2))
         if not wall and not bridge(th):
             holes.append(round(th, 2))
         th += step
     ok("%s: no hole in the glass (every opening has a bridge's floor in it)" % name, not holes, holes[:6])
-    ok("%s: no glass across a bridge" % name, not across, across[:6])
+    ok("%s: no glass across a bridge (its door and the glass beside the door aside, r17)" % name, not across, across[:6])
 
 
 ring_sealed(224.0, 3918.0, -74.9, 254.9, 0.05, "Penthouse promenade (r 224)")
@@ -739,14 +746,14 @@ for side, coord, a_lo, a_hi, along_x, out in (("south", y0_, x0_, x1_, True, -1)
         in_mouth = any(lo + 0.15 < v < hi - 0.15 for lo, hi in _mouth_spans[side])
         on_mouth_edge = any(abs(v - lo) <= 0.15 or abs(v - hi) <= 0.15 for lo, hi in _mouth_spans[side])
         pt = (v, coord + out * 0.15, 3919.0) if along_x else (coord + out * 0.15, v, 3919.0)
-        wall = blockers15(pt)
+        wall = blockers15(pt, lambda n_: not n_.startswith("door ") or not in_mouth)     # r17: a door in each mouth
         if in_mouth and wall:
             _blocked_mouths.append((side, round(v, 2)))
         if not in_mouth and not on_mouth_edge and not wall:
             _holes.append((side, round(v, 2)))
         v += 0.25
 ok("the rotunda's glass closes all four sides, floor to 6 m", not _holes, _holes[:4])
-ok("the four bridge tubes open into it unobstructed", not _blocked_mouths, _blocked_mouths[:4])
+ok("the four bridge tubes open into it unobstructed (but for the door in each mouth, r17)", not _blocked_mouths, _blocked_mouths[:4])
 _lid = [c for c in collisions.values() if c["Name"] == "rotunda lid collision"]
 ok("an invisible lid over the deck at 6.2 m", len(_lid) >= 4 and all(abs(box_parts(c)[2] - box_parts(c)[5] - 3924.2) < 0.05 for c in _lid))
 ok("the glass over each opening (4.5..6 m)", sum(1 for o in added.values() if o["Name"] == "rotunda glass"
@@ -1177,6 +1184,156 @@ _soft = [o["Name"] for o in _beds if not hits(design(o["Transform"]["Position"])
 ok("every bed (%d) is solid" % len(_beds), not _soft, (len(_soft), _soft[:3]))
 RN = R16.get("runners", [])
 ok("red runners on the four bridges that had none", len(RN) == 4 and all(r_["tiles"] >= 5 for r_ in RN), [(r_["name"], r_["tiles"]) for r_ in RN])
+
+
+# ------------------------------------------------------------------------------------------------ r17
+print("== r17: a real door in every doorway")
+R17 = L.get("r17") or {}
+DR = R17.get("doors") or []
+FT = R17.get("fittings") or {}
+FR = FT.get("frame") or {}
+_door_els = {oid: e for oid, e in elements.items() if e["Properties"].get("Kind") == 5}
+ok("700 doors in the layout, 700 door elements in the world", len(DR) == 700 and len(_door_els) == 700, (len(DR), len(_door_els)))
+_kinds17 = {}
+for dd in DR:
+    _kinds17[dd["kind"]] = _kinds17.get(dd["kind"], 0) + 1
+ok("by kind: 500 hotel rooms, 4 back offices, 11 suites, 5 staff rooms, the server room, 48 homes (40 Penthouses, 8 Staff "
+   "Residences), 96 bedrooms, 3 saunas, 2 cinema doors, 15 gates (14 between the ring's sections, the Sky Port's), 15 passages "
+   "(7 bridge and spoke openings, 8 bridge mouths)",
+   _kinds17 == {"hotel room": 500, "office": 4, "suite": 11, "staff room": 5, "server room": 1, "home": 48, "bedroom": 96,
+                "sauna": 3, "cinema": 2, "gate": 15, "passage": 15}, _kinds17)
+_bad_el = []
+for dd in DR:
+    e = elements.get(dd["element"])
+    if not e:
+        _bad_el.append((dd["id"], "no element"))
+        continue
+    pr, dp = e["Properties"], e["Properties"].get("Door") or {}
+    want = FT["narrow"] if dd["fitting"] == "narrow" else (FT["glass"] if dd["glass"] else FT["solid"])
+    pos = design(e["Transform"]["Position"])
+    dyaw = (yaw_of(e) - dd["yaw"] + 180.0) % 360.0 - 180.0
+    if pr.get("Resource") != want or pr.get("ResourceExtension") != ".ent":
+        _bad_el.append((dd["id"], "resource", pr.get("Resource")))
+    elif (dp.get("DoorType"), dp.get("InitialState"), dp.get("Opening"), dp.get("ClosesAutomatically"), dp.get("Decorative")) != \
+            ("INTERACTIVE", "CLOSED", "SLIDING_HORIZONTALLY", False, False):
+        _bad_el.append((dd["id"], "door", dp))
+    elif math.hypot(pos[0] - dd["x"], pos[1] - dd["y"]) > 0.01 or abs(pos[2] - dd["z"]) > 0.01 or abs(dyaw) > 0.05:
+        _bad_el.append((dd["id"], "place", pos, round(dyaw, 3)))
+    elif e["Name"] != "door %s %s" % (dd["id"], dd["name"]):
+        _bad_el.append((dd["id"], "name", e["Name"]))
+ok("every door is the game's Door device: interactive, shut, sliding, without an auto-close of its own (the server closes "
+   "it), the fitting its doorway needs, named, at its doorway and turned along it", not _bad_el, _bad_el[:3])
+# the fit: the panel or the frame covers the opening; a storefront's panels and every transom close the rest
+_bad_fit, _bad_clear, _bad_floor, _bad_side, _bad_top = [], [], [], [], []
+for dd in DR:
+    W, H, z0 = dd["w"], dd["h"], dd["z"]
+    ux, uy = math.cos(math.radians(dd["yaw"])), math.sin(math.radians(dd["yaw"]))
+    nx, ny = dd["nx"], dd["ny"]
+    cx, cy = dd["cx"], dd["cy"]
+    head = 2.606 if dd["fitting"] == "narrow" else FR["head"]
+    if dd["fitting"] == "narrow" and not (W <= 1.45 and 1.48 >= W + 0.1):
+        _bad_fit.append((dd["id"], "narrow", W))
+    if dd["fitting"] == "embedded" and not (1.45 < W <= FR["outer"] - 0.05):
+        _bad_fit.append((dd["id"], "embedded", W))
+    if dd["fitting"] == "storefront" and not W > 3.05:
+        _bad_fit.append((dd["id"], "storefront", W))
+    if abs(ux * nx + uy * ny) > 1e-3:
+        _bad_fit.append((dd["id"], "normal", (nx, ny)))
+    # the way through stays clear of static collision (the door itself opens there), and there is floor both sides
+    half = min(W / 2.0 - 0.2, 1.2)
+    for k_ in (-half, 0.0, half):
+        for dz in (0.5, 1.4, min(2.0, H - 0.3)):
+            b_ = blockers15((cx + ux * k_, cy + uy * k_, z0 + dz))
+            if b_:
+                _bad_clear.append((dd["id"], dd["name"], round(k_, 2), dz, b_[:1]))
+                break
+    for sg in (-1, 1):
+        if not hits((cx + nx * 0.6 * sg, cy + ny * 0.6 * sg, z0 - 0.05)):
+            _bad_floor.append((dd["id"], dd["name"], sg))
+    def _probe(px, py, pz, prefix):
+        for off in (-0.15, 0.0, 0.15):
+            if any(c_["Name"].startswith(prefix) for c_ in hits((px + nx * off, py + ny * off, pz))):
+                return True
+        return False
+    if dd["fitting"] == "storefront":
+        for sg in (-1, 1):
+            k_ = sg * (W / 2.0 - 0.3)
+            if not _probe(cx + ux * k_, cy + uy * k_, z0 + 1.0, "door side panel"):
+                _bad_side.append((dd["id"], dd["name"], sg))
+    if H > head + 0.03 and not _probe(cx, cy, z0 + (head + H) / 2.0, "door transom"):
+        _bad_top.append((dd["id"], dd["name"], H))
+ok("every opening fits its fitting: the hotel's panel (1.48 m) wider than its 1.3 m doorway, a framed door's frame (3.1 m) "
+   "at least as wide as the doorway it is set into, a storefront wider", not _bad_fit, _bad_fit[:3])
+ok("the way through every door is clear (no collision at 0.5, 1.4 and 2 m across its width)", not _bad_clear, _bad_clear[:3])
+ok("floor on both sides of every door", not _bad_floor, _bad_floor[:3])
+ok("every storefront: panels from the door's frame to the doorway's sides (collision)", not _bad_side, _bad_side[:3])
+ok("every door lower than its doorway: a transom over it up to the doorway's top (collision)", not _bad_top, _bad_top[:3])
+_close = []
+for i, a_ in enumerate(DR):
+    for b_ in DR[i + 1:]:
+        if abs(a_["z"] - b_["z"]) < 2.0 and math.hypot(a_["cx"] - b_["cx"], a_["cy"] - b_["cy"]) < 1.5:
+            _close.append((a_["id"], b_["id"]))
+ok("no two doors in one doorway", not _close, _close[:3])
+# the hotel's doors carry their room numbers, and each is in front of its room
+HR = (L.get("hotel") or {}).get("rooms") or {}
+_bad_rooms = []
+for n_ in range(1, 501):
+    ds = [dd for dd in DR if dd["name"] == "room %d" % n_]
+    pt = HR.get(str(n_))
+    if len(ds) != 1 or not pt or math.hypot(ds[0]["cx"] - pt[0], ds[0]["cy"] - pt[1]) > 1.6:
+        _bad_rooms.append(n_)
+ok("the Grand Hotel: every room 1..500 has its door, named by its number, at its doorway", not _bad_rooms, _bad_rooms[:5])
+# staff doors: the guarded side's guard, and only those
+_GUARD_OF = {s["id"]: s.get("guard") for s in L["sectors"]}
+_ORDER = ("admin", "dome", "residences", "staff")
+_bad_guard = []
+for dd in DR:
+    gs = []
+    for sg in (-1, 1):
+        sid = first_sector(dd["cx"] + dd["nx"] * 1.2 * sg, dd["cy"] + dd["ny"] * 1.2 * sg, dd["z"] + 1.0)
+        if sid and _GUARD_OF.get(sid):
+            gs.append(_GUARD_OF[sid])
+    want = next((g for g in _ORDER if g in gs), None)
+    if want != dd.get("guard"):
+        _bad_guard.append((dd["id"], dd["name"], dd.get("guard"), want))
+ok("staff doors (%d): exactly the doors into a guarded sector, with the stricter guard" % sum(1 for dd in DR if dd.get("guard")),
+   not _bad_guard and sum(1 for dd in DR if dd.get("guard")) == 36, _bad_guard[:3])
+ok("the server room's door is the dome staff's; the casino back office's and the staff area's the staff's; the Staff "
+   "Residences' the residences'",
+   all(dd.get("guard") == "dome" for dd in DR if dd["kind"] == "server room") and
+   all(dd.get("guard") == "staff" for dd in DR if dd["kind"] in ("office", "staff room")) and
+   all(dd.get("guard") == "residences" for dd in DR if dd["name"].startswith("SR")))
+ok("the light curtains the Penthouses and the Staff Residences had in their doorways are gone",
+   not any(o["Name"] in ("penthouse door curtain", "staff residence door curtain") for o in added.values()))
+
+print("== r17: the Snow Realm's glass roof")
+RF = R17.get("roof") or {}
+_glass = [o for o in added.values() if o["Name"] == "snow realm glass roof"]
+_beams = [o for o in added.values() if o["Name"] == "snow realm glass roof beam"]
+ok("108 glass panels (36 segments x 3 rows) and 37 beams", len(_glass) == 108 and len(_beams) == 37, (len(_glass), len(_beams)))
+_rows = RF.get("rows") or [412.0, 420.5, 428.5, 437.0]
+_miss = []
+for k_ in range(36):
+    m_ = RF.get("a0", -3.0) + 1.5 * (k_ + 0.5)
+    for i_ in range(3):
+        pc = P(m_, (_rows[i_] + _rows[i_ + 1]) / 2.0)
+        # a panel's pivot is at its corner: look for a panel whose centre (pivot + its rotated offset) is here, by its box
+        if not any(math.hypot(design(o["Transform"]["Position"])[0] - pc[0], design(o["Transform"]["Position"])[1] - pc[1]) < 10.0
+                   for o in _glass):
+            _miss.append((round(m_, 2), i_))
+ok("a panel over every 1.5 deg segment and row of the realm", not _miss, _miss[:4])
+_zs = sorted(set(round(design(o["Transform"]["Position"])[2], 2) for o in _glass))
+FLs = 4042.02
+ok("the glass 21.7 m up (0.3 m under the realm's collision lid at 22 m): above the snowfall (20.5 m) and the snowflakes",
+   abs(RF.get("z", 0) - (FLs + 21.7)) < 0.01 and all(FLs + 21.7 < z_ < FLs + 22.0 for z_ in _zs) and
+   all(design(e["Transform"]["Position"])[2] < FLs + 21.0 for e in elements.values() if e["Name"] in ("snow realm snowfall",)) and
+   all(design(o["Transform"]["Position"])[2] < FLs + 20.0 for o in added.values() if o["Name"] == "snow realm snowflake"), _zs[:3])
+_lid = [c for c in collisions.values() if c["Name"] == "snow realm lid collision"]
+ok("the realm's collision lid is still there over the glass", len(_lid) >= 30, len(_lid))
+
+print("== r17: the project's size")
+_size = os.path.getsize(world_path)
+ok("the project under NCWE Studio's 64 MiB (%d bytes, %.2f MiB)" % (_size, _size / 1048576.0), _size < 64 * 1048576)
 
 
 print("world checks: %d, failed %d" % (checks, fails))

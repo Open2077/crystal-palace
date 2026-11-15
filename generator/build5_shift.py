@@ -39,5 +39,5 @@ with open(os.path.join(out_dir, os.path.splitext(os.path.basename(dst))[0] + ".l
                 "admin_box": (AX0, AY0, ADMIN_Z, AX1, AY1, ADMIN_Z + AH), "dome": (CX, CY, ADMIN_Z, DOME_R), "cabin": CAB, "shuttle": (SX0, SY0, SZ0, SYAW),
                 "north_lift": NORTH_INFO["lift"], "hotel": HOTEL_LAYOUT,
                 "penthouses": globals().get("PH_LAYOUT"), "r15": globals().get("R15_LAYOUT"),
-                "r16": globals().get("R16_LAYOUT")},
+                "r16": globals().get("R16_LAYOUT"), "r17": globals().get("R17_LAYOUT")},
                f_, indent=1)

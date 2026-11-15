@@ -102,6 +102,22 @@ if H:
                                                                            num(round(z + sz, 3)), num(float(h))))
     emit("        },")
     emit("    },")
+DOORS = (L.get("r17") or {}).get("doors") or []
+if DOORS:
+    emit("    -- r17: every door of the palace (world): x, y, z the door's pivot (where the game reports it), cx, cy the middle of")
+    emit("    -- its opening, yaw, the opening's width and height, the staff guard of its stricter side (server/doors.lua,")
+    emit("    -- client/doors.lua). kind: hotel room, office, suite, staff room, server room, home, bedroom, sauna, cinema, gate,")
+    emit("    -- passage (config.doors.autoOpen picks kinds that open by themselves)")
+    emit("    doors = {")
+    for d in DOORS:
+        x, y, z = w(d["x"], d["y"], d["z"])
+        mx, my, _ = w(d["cx"], d["cy"], d["z"])
+        guard = (", guard = %s" % json.dumps(d["guard"])) if d.get("guard") else ""
+        emit("        { id = %s, name = %s, kind = %s, x = %s, y = %s, z = %s, cx = %s, cy = %s, yaw = %s, w = %s, h = %s%s }," % (
+            json.dumps(d["id"]), json.dumps(d["name"]), json.dumps(d["kind"]), num(round(x, 3)), num(round(y, 3)),
+            num(round(z, 3)), num(round(mx, 3)), num(round(my, 3)), num(round(float(d["yaw"]), 2)), num(round(float(d["w"]), 2)),
+            num(round(float(d["h"]), 2)), guard))
+    emit("    },")
 emit("}")
 emit("""
 local layout = CrystalPalace.layout

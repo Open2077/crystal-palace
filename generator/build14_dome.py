@@ -15,7 +15,7 @@ SRV_R = 10.4
 SRV_CEIL = SRV_Z + 6.2
 assert SRV_CEIL < DOME_CAP_Z - 0.6, SRV_CEIL
 assert DOME_R ** 2 - (SRV_CEIL - ADMIN_Z) ** 2 > (SRV_R + 0.5) ** 2      # the glass sphere clears the room's top edge
-SRV_DOOR_TH, SRV_DOOR_W, SRV_DOOR_H = 13.0, 2.4, 3.0
+SRV_DOOR_TH, SRV_DOOR_W, SRV_DOOR_H = 13.0, 2.4, 2.45      # r17: a real door's height (r15, r16: 3.0)
 RED = (1.0, 0.07, 0.05)
 DM = {"racks": 0, "steps": 0, "rails": 0, "screens": 0, "desks": 0}
 
@@ -71,8 +71,12 @@ for _k in range(8):                                    # the red glow under the 
 _d_half = _m14.degrees(SRV_DOOR_W / 2.0 / SRV_R)
 _dlo, _dhi = SRV_DOOR_TH - _d_half, SRV_DOOR_TH + _d_half
 arc_wall_n(_dhi, _dlo + 360.0, SRV_R, SRV_Z, [(GLASS, SRV_CEIL - SRV_Z)], False, 10.0, name="server room glass", coll_top=SRV_CEIL)
+_n0_14 = len(p.added)
 arc_wall_n(_dlo, _dhi, SRV_R, SRV_Z + SRV_DOOR_H, [(A["AR_WALL"], SRV_CEIL - SRV_Z - SRV_DOOR_H)], False, 7.0, name="server room lintel",
            collision=False)
+_o14d = outw(SRV_DOOR_TH)
+DOORWAYS.append({"src": "server room", "name": "server room", "pa": P(_dlo, SRV_R), "pb": P(_dhi, SRV_R), "z0": SRV_Z,
+                 "h": SRV_DOOR_H, "face": (_o14d[0], _o14d[1]), "ids": _new_ids(_n0_14)})
 polar_disc(SRV_CEIL, SRV_R, "matte", False, "server room ceiling", r_mid=3.0)
 for _k in range(24):
     _mm = -180.0 + 15.0 * (_k + 0.5)
@@ -145,8 +149,9 @@ arc_wall_n(_land_a0, _land_a1, ST_R1, SRV_Z, [(GLASS_RAIL, RAIL_H)], False, 6.0,
 _t1 = tang(_land_a1)
 chord_wall(P(_land_a1, SRV_R), P(_land_a1, ST_R1), SRV_Z, [(GLASS_RAIL, RAIL_H)], (-_t1[0], -_t1[1]), name="server room landing railing",
            coll_top=SRV_Z + RAIL_H + 0.1)
-plate_polar("SERVER ROOM", SRV_DOOR_TH, SRV_R + 0.12, SRV_Z + SRV_DOOR_H + 0.55, facing="out", scale=1.1, app=GLOW, name="server room door sign")
-plate_polar("STAFF ONLY", SRV_DOOR_TH, SRV_R + 0.12, SRV_Z + SRV_DOOR_H + 0.18, facing="out", scale=0.8, app="moth_bar_red",
+# the signs stay where they hung over the r15 door (3.0 m): on the wall over the real door now
+plate_polar("SERVER ROOM", SRV_DOOR_TH, SRV_R + 0.12, SRV_Z + 3.55, facing="out", scale=1.1, app=GLOW, name="server room door sign")
+plate_polar("STAFF ONLY", SRV_DOOR_TH, SRV_R + 0.12, SRV_Z + 3.18, facing="out", scale=0.8, app="moth_bar_red",
             name="server room door sign")
 light(SRV_DOOR_TH, 11.6, SRV_Z + 3.4, 700, 6, color=RED, name="server room door light")
 _sp = P(SRV_DOOR_TH, SRV_R - 1.0)
