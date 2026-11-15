@@ -250,6 +250,32 @@ CrystalPalace.config = {
         autoRadius = 2.5,
     },
 
+    -- r19 (0.12.0): Night City's doors that ask for a skill. Open77 starts every player as a fresh level-1 character
+    -- (every attribute at its minimum: Body 3) and gives server resources no way to raise it; its client unlocks the
+    -- city's doors, but a door that asks for a skill check (Force Open: Body 6 and up; Technical Ability) still offers
+    -- only that check, so it stays shut for everyone. With this on, a player who presses the force key (the interact
+    -- key, F, by default; rebindable under Pause > Settings > KEY BINDINGS) at a shut Night City door that the game
+    -- leaves shut asks the server to force it (server/ncdoors.lua, client/ncdoors.lua). The server checks the request
+    -- and opens the door in the game of every player in the same place (routing bucket) within shareRadius, the
+    -- requester's included; a player who comes near within rememberMs gets it too. Never touched: the palace's own doors
+    -- (they keep their rules, server/doors.lua: staff doors stay locked for guests), lift doors, sealed doors.
+    ncDoors = {
+        enabled = true,
+        command = "cp_ncdoors",        -- operators: /cp_ncdoors [status | list | on | off | clear]
+        key = "F",                     -- the force key's default (each player can rebind it)
+        reach = 3.0,                   -- the player stands this close (across) to the door, on its level (3 m up or down)
+        shareRadius = 80.0,            -- the games of players within this of the door, in the same bucket, open it too
+        rememberMs = 600000,           -- ... and those who come within it in the next 10 minutes
+        perMinute = 20,                -- force requests one player may make a minute (and not two within half a second)
+        locked = true,                 -- also doors the game still has locked (false: only shut, unlocked doors)
+        permissions = nil,             -- nil: everyone; or a list (any one is enough), e.g. { "crystal_palace.staff" }
+        -- Places and doors never forced: { x = , y = , z = , r = , name = "..." } spheres (world coordinates, metres)
+        -- and door ids as the log prints them ("0x..."), e.g. exclude = { { x = -1430, y = 1257, z = 23, r = 15,
+        -- name = "the club's back room" }, "0xFC85EAE29622BAC2" }.
+        exclude = {},
+        logEveryMs = 60000,            -- a summary line at most this often, when anything happened
+    },
+
     log = {
         whereEveryMs = 60000,          -- one line per player on the station
         sectorChanges = true,          -- one line each time a player's game reports a new sector

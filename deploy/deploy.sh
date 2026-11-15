@@ -18,9 +18,9 @@
 #      folder -- the lifts' learned hashes, Open77.kvp -- carried over from the earlier install), lists both in
 #      resources.load (text edit, comments kept), validates with --check-config
 #   5. restarts the unit and checks: listening, both resources started, crystal_palace's own start line (version,
-#      build, sectors), its sky report, its hotel line, its lifts line, its staff monitor line and its doors line (as
-#      many doors as the kit's station list has), no script errors from them, at least as many resources started as
-#      before
+#      build, sectors), its sky report, its hotel line, its lifts line, its staff monitor line, its doors line (as
+#      many doors as the kit's station list has) and, from r19, its Night City doors line, no script errors from them,
+#      at least as many resources started as before
 #   6. anything off -> puts the backup back and restarts (rollback.sh), exit 1
 set -Eeuo pipefail
 
@@ -237,6 +237,7 @@ seatline="$(grep -a -m1 -E '\[crystal_palace\] shuttle: seats ' <<<"$out" || tru
 landline="$(grep -a -m1 -E '\[crystal_palace\] landing guard: ' <<<"$out" || true)"
 ncxline="$(grep -a -m1 -E '\[crystal_palace\] ncx: flights down land at ' <<<"$out" || true)"
 monitorline="$(grep -a -m1 -E '\[crystal_palace\] monitor: /' <<<"$out" || true)"
+ncdoorsline="$(grep -a -m1 -E "\[crystal_palace\] ncdoors: Night City's doors that ask for a skill: " <<<"$out" || true)"
 AFTER_STARTED="$(started_count <<<"$out")"
 log "listening : ${listening:-<not seen>}"
 log "world     : ${world:-<not seen>}"
@@ -253,6 +254,7 @@ log "landing   : ${landline:-<not seen>}"
 log "ncx       : ${ncxline:-<not seen>}"
 log "monitor   : ${monitorline:-<not seen>}"
 log "doors     : ${doors:-<not seen>}"
+log "nc doors  : ${ncdoorsline:-<not seen>}"
 log "resources started: $AFTER_STARTED (before: $BEFORE_STARTED)"
 # A resource that fails to start ("[ERR] Automatic resource start failed: ...") also keeps every resource after it in
 # resources.load down, so it is named first, whichever resource it is.
@@ -284,6 +286,14 @@ esac
 [ -n "$doors" ] || put_back "crystal_palace's doors did not log their start line (server/doors.lua failed to load?)"
 RUN_DOORS="$(sed -n 's/.*\[crystal_palace\] doors: \([0-9][0-9]*\) door(s) on the station.*/\1/p' <<<"$doors" | head -n 1)"
 [ "${RUN_DOORS:-x}" = "$KIT_DOORS" ] || put_back "crystal_palace runs ${RUN_DOORS:-?} doors, the kit's station list has $KIT_DOORS"
+# Night City's doors that ask for a skill (server/ncdoors.lua, r19) log their settings at start: no line = no module
+if [ -f "$KIT/resources/crystal_palace/server/ncdoors.lua" ]; then
+  [ -n "$ncdoorsline" ] || put_back "crystal_palace's Night City doors did not log their start line (server/ncdoors.lua failed to load?)"
+  case "$ncdoorsline" in
+    *"skill: on "*) log "Night City's doors: players can force a shut door that asks for a skill (F by default)" ;;
+    *) log "WARNING: forcing Night City's doors is OFF in this config (config.ncDoors.enabled): ${ncdoorsline}" ;;
+  esac
+fi
 # seats need the platform's chair posture (Open77.animations.playAt): without it flights still run, standing
 case "$seatline" in *"seats on"*) ;; *) log "WARNING: the shuttle's seats are not on (${seatline:-no seats line}): flights run standing" ;; esac
 # Lua errors are logged as "[INF] [resource:<name>] script error: ..." (and load/reload failures as [ERR]) -- any
@@ -337,6 +347,9 @@ log "in game (operator): /cp_go = Sky Port, /cp_back = NCX, /cp_status = report 
 log "in game (operator): /cp_lifts = the station's lifts in the server log, /cp_lifts call <lift> <floor> = send one (a test with two games: both see it go), /cp_lifts forget <lift|all> = learn a lift's hash again"
 log "in game: every doorway has a door: press the interact key on it and it opens for everyone in the same place, then shuts again 5 s after the doorway is clear; staff doors stay locked for guests (crystal_palace's guards)"
 log "in game (operator): /cp_doors = the doors in the server log, /cp_doors open|close <id or name> = one door for everyone in your place, /cp_doors find <words> = where a door is"
+if [ -f "$KIT/resources/crystal_palace/server/ncdoors.lua" ]; then
+  log "in game: a shut Night City door that asks for a skill (Force Open: Body 6 and up) -- press F at it (the force key, rebindable) and it is forced open for everyone near; operators: /cp_ncdoors [status | list | on | off | clear]"
+fi
 log "in game (staff): /cp_monitor = the live staff monitor (who is in which sector, every 3 s; it also comes on at the operator desks in the Head Admin Dome's monitoring office); the Staff Residences (North Lift) are staff only"
 log "undo: sudo bash $BACKUP/rollback.sh $TARGET $UNIT $BACKUP"
 log "backup: $BACKUP   log: $LOG"
