@@ -259,6 +259,10 @@ CrystalPalace.config = {
     -- and opens the door in the game of every player in the same place (routing bucket) within shareRadius, the
     -- requester's included; a player who comes near within rememberMs gets it too. Never touched: the palace's own doors
     -- (they keep their rules, server/doors.lua: staff doors stay locked for guests), lift doors, sealed doors.
+    -- r19b (0.12.1): each game forces the door step by step, reading it back after each step -- the game's own unlock and
+    -- open (what open77_forcedoor's /forcedoor sends), a reset, the quest force-open, and last moving the door 3 m down
+    -- into the floor -- and says what came of it; the player is told the outcome (not before), and the way that worked
+    -- goes first in the other games.
     ncDoors = {
         enabled = true,
         command = "cp_ncdoors",        -- operators: /cp_ncdoors [status | list | on | off | clear]
@@ -268,6 +272,8 @@ CrystalPalace.config = {
         rememberMs = 600000,           -- ... and those who come within it in the next 10 minutes
         perMinute = 20,                -- force requests one player may make a minute (and not two within half a second)
         locked = true,                 -- also doors the game still has locked (false: only shut, unlocked doors)
+        staticDoors = true,            -- r19b: a scenery door (no door controller, named like a door: what /forcedoor drops
+                                       -- into the floor) is moved 3 m down in the pressing player's game (false: left alone)
         permissions = nil,             -- nil: everyone; or a list (any one is enough), e.g. { "crystal_palace.staff" }
         -- Places and doors never forced: { x = , y = , z = , r = , name = "..." } spheres (world coordinates, metres)
         -- and door ids as the log prints them ("0x..."), e.g. exclude = { { x = -1430, y = 1257, z = 23, r = 15,

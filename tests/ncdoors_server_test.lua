@@ -1,4 +1,4 @@
--- crystal_palace server: Night City's doors that ask for a skill (server/ncdoors.lua, r19). Run by run_tests.py after
+-- crystal_palace server: Night City's doors that ask for a skill (server/ncdoors.lua, r19; r19b: the games report back). Run by run_tests.py after
 -- harness.lua, shared/station.lua and shared/config.lua, with server/main.lua and server/ncdoors.lua. Players are fake
 -- positions with buckets; the games' requests arrive as network events; what the server sends the games is recorded.
 local cfg = CrystalPalace.config
@@ -83,25 +83,29 @@ end
 local function lastNote(pid) local n = notes[pid] or {} return n[#n] end
 
 check("r19: the shipped settings: on, F, reach 3 m, shared within 80 m, remembered 10 min, 20 a minute, locked doors "
-    .. "forced too, everyone, nothing excluded", shipped.enabled == true and shipped.key == "F" and shipped.reach == 3.0
+    .. "forced too, (r19b) scenery doors moved aside, everyone, nothing excluded", shipped.staticDoors == true
+    and shipped.enabled == true and shipped.key == "F" and shipped.reach == 3.0
     and shipped.shareRadius == 80.0 and shipped.rememberMs == 600000 and shipped.perMinute == 20 and shipped.locked == true
     and shipped.permissions == nil and shippedExclude == 0 and shipped.command == "cp_ncdoors")
 check("r19: the start line: on, the key, the radius, the reach, locked doors, the rate, the excluded places and doors, who",
     H.find("ncdoors: Night City's doors that ask for a skill: on %-%- a player at a shut door the game leaves shut presses F "
         .. "to force it open, for every game in the same bucket within 80 m %(remembered 10 min%); reach 3%.0 m; locked doors: "
-        .. "forced too; 20 request%(s%) a minute; excluded: 1 place%(s%), 1 door%(s%); who: everyone; /cp_ncdoors") ~= nil)
+        .. "forced too; scenery doors: moved aside for the player; 20 request%(s%) a minute; excluded: 1 place%(s%), 1 door%(s%); "
+        .. "who: everyone; /cp_ncdoors") ~= nil)
 
 -- 1. a game says hello: it gets the settings
 at(1, DOOR.x + 1.5, DOOR.y, DOOR.z + 0.05)
 local s0 = #H.sent
-H.deliver("crystal_palace:ncdoors:hello", 1, { version = "0.12.0", backend = "available", key = "key F" })
+H.deliver("crystal_palace:ncdoors:hello", 1, { version = "0.12.1", backend = "available", key = "key F",
+    natives = "aimedAny unlock open reset setSealed sink" })
 H.run(H.now + 100)
 local cfgSent
 for i = s0 + 1, #H.sent do if H.sent[i].name == "crystal_palace:ncdoors:config" and H.sent[i].to == 1 then cfgSent = H.sent[i].payload end end
 check("r19: hello: the game gets on, the reach, the key and the locked-doors rule", cfgSent and cfgSent.enabled == true
     and cfgSent.reach == 3.0 and cfgSent.key == "F" and cfgSent.locked == true)
-check("r19: hello: logged with the client's build, its door backend and its key",
-    H.find("ncdoors: player 1's game: client 0%.12%.0, door backend available, force key key F %-%- told: on") ~= nil)
+check("r19: hello: logged with the client's build, its door backend (r19b: and the door natives it has) and its key",
+    H.find("ncdoors: player 1's game: client 0%.12%.1, door backend available %(aimedAny unlock open reset setSealed sink%), "
+        .. "force key key F %-%- told: on") ~= nil)
 
 -- 2. a forced door opens in every game of that bucket within 80 m, the requester's included
 at(2, DOOR.x + 40.0, DOOR.y + 10.0, DOOR.z)            -- 41 m away, bucket 0
@@ -116,10 +120,87 @@ check("r19: ...not 200 m away, not in another bucket, not on the station",
     not opens(s1, 3, DOOR.id) and not opens(s1, 4, DOOR.id) and not opens(s1, 5, DOOR.id))
 check("r19: ...the games are told who and why", (opens(s1, 2, DOOR.id) or {}).why == "player 1 forced it"
     and (opens(s1, 2, DOOR.id) or {}).by == 1)
-check("r19: ...logged with the door, its place, the bucket, the distance, the class, that it was locked and the games",
+check("r19: ...logged with the door, its place, the bucket, the distance, the class, that it was locked, the kind and the games",
     H.find("ncdoors: player 1 forced 0xFC85EAE29622BAC2 'Door' at %-1430%.0 1257%.0 23%.0 %(bucket 0, 1%.5 m from them; Door, "
-        .. "it was locked%) %-%- opened in 2 game%(s%) within 80 m", l1) ~= nil)
-check("r19: ...and the player is told", lastNote(1) == "Door forced open.")
+        .. "it was locked; door%) %-%- opened in 2 game%(s%) within 80 m", l1) ~= nil)
+check("r19b: ...the player is NOT told yet (r19 said \"Door forced open.\" before any game had done anything)", lastNote(1) == nil)
+-- r19b: the games say what came of it; the requester is told then, and the way that worked goes to the games told after
+local l1b = #H.logs
+H.deliver("crystal_palace:ncdoors:result", 2, { id = DOOR.id, ok = true, how = "toggle", tried = "toggle", mine = false })
+H.run(H.now + 50)
+check("r19b: a nearby game's report: logged, nobody told", H.find("ncdoors: player 2's game: 0xFC85EAE29622BAC2 'Door' OPEN %(the game's "
+    .. "own unlock and open %(as /forcedoor%); tried toggle%)", l1b) ~= nil and lastNote(1) == nil and lastNote(2) == nil)
+H.deliver("crystal_palace:ncdoors:result", 1, { id = DOOR.id, ok = true, how = "quest", tried = "toggle,reset,quest", mine = true })
+H.run(H.now + 50)
+check("r19b: the requester's report: logged with the steps, and the player is told it opened",
+    H.find("ncdoors: player 1's game: 0xFC85EAE29622BAC2 'Door' OPEN %(the quest force%-open; tried toggle,reset,quest%)", l1b) ~= nil
+    and lastNote(1) == "Door forced open." and #(notes[1] or {}) == 1)
+H.deliver("crystal_palace:ncdoors:result", 1, { id = DOOR.id, ok = true, how = "quest", tried = "quest", mine = true })
+H.run(H.now + 50)
+check("r19b: ...a second report of the same forcing within 2 s is ignored", #(notes[1] or {}) == 1)
+local sB = #H.sent
+at(9, DOOR.x + 20.0, DOOR.y, DOOR.z)
+H.run(H.now + 2100)
+check("r19b: a game told after starts with the way that worked (the last report's)", (function()
+    local o = opens(sB, 9, DOOR.id) return o ~= nil and o.doors[1].how == "quest" end)())
+P[9] = nil
+
+-- r19b: a requester whose game never says (an older client) is logged once after 10 s; a door that would not open
+local DOOR3 = { id = "0xCCCC000000000004", x = -1410.0, y = 1240.0, z = 23.0, name = "Porte" }
+at(10, DOOR3.x + 1.0, DOOR3.y, DOOR3.z)
+local l2b = #H.logs
+H.deliver("crystal_palace:ncdoors:force", 10, req(DOOR3))
+H.run(H.now + 12100)
+check("r19b: a requester's game that never reports: logged once (an older client, or it left)",
+    H.count("ncdoors: player 10's game has not said what came of 0xCCCC000000000004 'Porte' %(asked %d+ s ago%)") == 1
+    and lastNote(10) == nil)
+H.run(H.now + 600)
+H.deliver("crystal_palace:ncdoors:force", 10, req(DOOR3))
+H.run(H.now + 100)
+H.deliver("crystal_palace:ncdoors:result", 10, { id = DOOR3.id, ok = false, how = "none", tried = "toggle,reset,quest,sink",
+    mine = true, last = "sink 3.0 m refused: door_not_streamed" })
+H.run(H.now + 100)
+check("r19b: a door no step opened: logged NOT OPENED with the steps and the last thing seen; the player is told",
+    H.find("ncdoors: player 10's game: 0xCCCC000000000004 'Porte' NOT OPENED %(none; tried toggle,reset,quest,sink%) %-%- last: "
+        .. "sink 3%.0 m refused: door_not_streamed", l2b) ~= nil and lastNote(10) == "This door could not be forced.")
+H.run(H.now + 2100)
+H.deliver("crystal_palace:ncdoors:force", 10, req(DOOR3))
+H.run(H.now + 100)
+H.deliver("crystal_palace:ncdoors:result", 10, { id = DOOR3.id, ok = true, how = "sink", tried = "toggle,reset,quest,sink", mine = true })
+H.run(H.now + 100)
+check("r19b: a door moved aside into the floor: the player is told so", lastNote(10) == "That door would not open: it was moved out of the way.")
+H.deliver("crystal_palace:ncdoors:result", 10, { id = "nonsense", ok = true, how = "sink" })
+H.deliver("crystal_palace:ncdoors:result", 10, "nonsense")
+H.run(H.now + 100)
+check("r19b: a malformed report is ignored", lastNote(10) == "That door would not open: it was moved out of the way.")
+P[10] = nil
+
+-- r19b: a scenery door (static): only the requester's game is told (no other game can find it); never shared later
+local SC = { id = "0xDDDD000000000005", x = -1405.0, y = 1235.0, z = 23.0, name = "static door" }
+at(11, SC.x + 1.0, SC.y, SC.z)
+at(12, SC.x + 5.0, SC.y, SC.z)
+local s3b, l3b = #H.sent, #H.logs
+H.deliver("crystal_palace:ncdoors:force", 11, req(SC, { kind = "static", class = "entEntity" }))
+H.run(H.now + 2100)
+check("r19b: a scenery door: only the requester's game is told, with the kind; a player 4 m away is not",
+    (function() local o = opens(s3b, 11, SC.id) return o ~= nil and o.doors[1].kind == "static" end)() and not opens(s3b, 12, SC.id))
+check("r19b: ...logged as moved aside in their game only", H.find("ncdoors: player 11 forced 0xDDDD000000000005 'static door' at .- "
+    .. "%(bucket 0, 1%.0 m from them; entEntity, unlocked; static%) %-%- moved aside in their game only %(a scenery door%)", l3b) ~= nil)
+-- r19b: stuck (the game's records say open, the player pressed again): shared like any door, the kind told
+local ST2 = { id = "0xDDDD000000000006", x = -1404.5, y = 1236.5, z = 23.0, name = "Door" }
+H.run(H.now + 600)
+local s3c, l3c = #H.sent, #H.logs
+H.deliver("crystal_palace:ncdoors:force", 11, req(ST2, { kind = "stuck" }))
+H.run(H.now + 100)
+check("r19b: a stuck door: every game near is told, the kind with it", (function() local o = opens(s3c, 12, ST2.id)
+    return o ~= nil and o.doors[1].kind == "stuck" end)() and opens(s3c, 11, ST2.id) ~= nil
+    and H.find("ncdoors: player 11 forced 0xDDDD000000000006 'Door' at .-; stuck: the game's records say open, the player pressed "
+        .. "again%) %-%- opened in %d+ game%(s%) within 80 m", l3c) ~= nil)
+H.deliver("crystal_palace:ncdoors:result", 11, { id = ST2.id, ok = true, how = "reopen", tried = "reopen", mine = true })
+H.run(H.now + 100)
+check("r19b: a stuck door the requester's game moved again: logged, the player told", H.find("ncdoors: player 11's game: "
+    .. "0xDDDD000000000006 'Door' OPEN %(a quest close, then open; tried reopen%)", l3c) ~= nil and lastNote(11) == "Door forced open.")
+P[11], P[12] = nil, nil
 
 -- 3. refusals, each answered to that game alone and logged
 local function refused(pid, r, kind, pattern, note)
@@ -215,12 +296,16 @@ local l6 = #H.logs
 H.command("cp_ncdoors", 0, { "status" })
 H.command("cp_ncdoors", 0, { "list" })
 H.run(H.now + 100)
-check("r19: /cp_ncdoors status: on, requests, forced, refused by reason, games told, remembered",
+check("r19: /cp_ncdoors status: on, requests, forced, refused by reason, games told, (r19b) the games' reports by way, remembered",
     H.find("ncdoors: on; %d+ request%(s%): %d+ forced, %d+ refused %(.*excluded 2.*far 1.*%); %d+ game%(s%) told, %d+ of them on "
-        .. "coming near later; 2 remembered now, 0 forgotten", l6) ~= nil)
+        .. "coming near later; 5 report%(s%): 4 opened, 1 not %(not opened 1, quest 1, reopen 1, sink 1, toggle 1%); %d+ requester%(s%) "
+        .. "silent; "
+        .. "5 remembered now, 0 forgotten", l6) ~= nil)
 check("r19: /cp_ncdoors list: the remembered doors, newest first",
-    H.find("ncdoors: list: 0xFC85EAE29622BAC2 'Door' at %-1430%.0 1257%.0 23%.0, bucket 0: forced %d+ s ago by player 2 %(2 time%(s%)%)", l6) ~= nil
-    and H.find("ncdoors: list: 2 remembered door%(s%)", l6) ~= nil)
+    H.find("ncdoors: list: 0xFC85EAE29622BAC2 'Door' at %-1430%.0 1257%.0 23%.0, bucket 0: forced %d+ s ago by player 2 %(2 time%(s%)%); "
+        .. "the way that worked: the quest force%-open", l6) ~= nil
+    and H.find("ncdoors: list: 0xCCCC000000000004 'Porte' at .-; the way that worked: moved aside into the floor", l6) ~= nil
+    and H.find("ncdoors: list: 5 remembered door%(s%)", l6) ~= nil)
 local s7, l7 = #H.sent, #H.logs
 H.command("cp_ncdoors", 0, { "off" })
 H.run(H.now + 100)
@@ -239,7 +324,7 @@ check("r19: /cp_ncdoors on: forced again", opens(s8, 1, DOOR2.id) ~= nil)
 local l9 = #H.logs
 H.command("cp_ncdoors", 0, { "clear" })
 H.run(H.now + 2100)
-check("r19: /cp_ncdoors clear: the remembered doors forgotten", H.find("ncdoors: /cp_ncdoors clear by the console: 2 remembered door%(s%) forgotten", l9) ~= nil)
+check("r19: /cp_ncdoors clear: the remembered doors forgotten", H.find("ncdoors: /cp_ncdoors clear by the console: 5 remembered door%(s%) forgotten", l9) ~= nil)
 
 -- 7. forgotten after rememberMs
 H.run(H.now + 600)

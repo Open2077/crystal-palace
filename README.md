@@ -13,8 +13,8 @@
   <img alt="Open77" src="https://img.shields.io/badge/Open77-2.50.0%2Bop77.223-0b1220?style=flat-square&labelColor=3ee6ff&color=0b1220">
   <img alt="Cyberpunk 2077" src="https://img.shields.io/badge/Cyberpunk%202077-2.5%20%2B%20Phantom%20Liberty-0b1220?style=flat-square&labelColor=fcee0a&color=0b1220">
   <img alt="World" src="https://img.shields.io/badge/world-1.0.17%20(r18)-0b1220?style=flat-square&labelColor=ff40be&color=0b1220">
-  <img alt="Resource" src="https://img.shields.io/badge/crystal__palace-0.12.0-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
-  <img alt="Tests" src="https://img.shields.io/badge/tests-948%20passing-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
+  <img alt="Resource" src="https://img.shields.io/badge/crystal__palace-0.12.1-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-979%20passing-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
 </p>
 
 ---
@@ -42,7 +42,7 @@ Two resources make it work:
 | Resource | Version | What it is |
 |---|---|---|
 | `crystal_palace_world` | 1.0.17 | The station itself, an [NCWE](#editing-the-world) world (60,689 placed meshes, 3,384 lights, 330 entities, 705 doors, 22 effects and 15 particle systems, 20,009 collision boxes, 7 elevators), with the station's own hull cut out of every room and walkway, round the lifts and out of the penthouse level, the Snow Realm and the maintenance level, and 17 models and 3 effects made for it (r15: igloos, snowmen, pines, snowy peaks, the ice bar, hot tubs, fire pits, the rotunda's glass vault, red Arasaka server racks; falling snow, steam, fire). The server preloads it as the required mod `crystal_palace_world-assets` (6.6 MB). The Open77 launcher installs it before the game starts. |
-| `crystal_palace` | 0.12.0 | Server and client Lua: the join spawn on the Sky Deck, **area names on screen** as you walk in (`/cp_zones`), shuttle travel with seats, landings that are watched until the player stands, the space sky, 102 debug sectors (the Snow Realm's, the Staff Residences' and the maintenance level's among them), staff-only areas (the dome, its server room and monitoring office, the Staff Residences, the maintenance level), the **live staff monitor** (`/cp_monitor`: who is in which sector, every 3 seconds, in a panel on screen), the Grand Hotel's private rooms, the station's lifts shared by everyone (one lift for all players instead of one per game), **the doors shared by everyone** (a door one player opens opens in every game in the same place; staff doors locked for guests), **Night City's doors that ask for a skill** (r19: press F at one and it is forced open for everyone near), and detailed logging. |
+| `crystal_palace` | 0.12.1 | Server and client Lua: the join spawn on the Sky Deck, **area names on screen** as you walk in (`/cp_zones`), shuttle travel with seats, landings that are watched until the player stands, the space sky, 102 debug sectors (the Snow Realm's, the Staff Residences' and the maintenance level's among them), staff-only areas (the dome, its server room and monitoring office, the Staff Residences, the maintenance level), the **live staff monitor** (`/cp_monitor`: who is in which sector, every 3 seconds, in a panel on screen), the Grand Hotel's private rooms, the station's lifts shared by everyone (one lift for all players instead of one per game), **the doors shared by everyone** (a door one player opens opens in every game in the same place; staff doors locked for guests), **Night City's doors that ask for a skill** (r19, r19b: press F at one and it is forced open for everyone near), and detailed logging. |
 
 ## Contents
 
@@ -302,14 +302,27 @@ niche; the hull is cut out of the level (one cut box) and the old lift pit under
   lift goes to every floor for everyone) is taken straight back to the Sky Deck. Its own sector, `MT`, with a
   screen of its own on the dome's video wall.
 
-**Night City's doors that ask for a skill** (r19, 0.12.0), from the server owner's list. Open77 starts every player
+**Night City's doors that ask for a skill** (r19, 0.12.0; r19b, 0.12.1), from the server owner's list. Open77 starts every player
 as a fresh level-1 character, every attribute at its minimum (Body 3), and gives a server no way to raise it; its
 client unlocks the city's doors, but a door that asks for a skill check (Force Open: Body 6 and up, or Technical
 Ability) offers only that check, so it stayed shut for every player.
 - **Press F at the door.** The force key (F by default, the interact key, so the game's own interaction still
   happens; rebindable under **Pause > Settings > KEY BINDINGS**): at a shut door within 3 m that the game leaves shut,
   the player's game asks the server, and the server forces it open in the game of everyone in the same place within
-  80 m, the player's included ("Door forced open."). A player who comes near in the next 10 minutes sees it open too.
+  80 m, the player's included. A player who comes near in the next 10 minutes sees it open too.
+- **r19b: forced the way /forcedoor forces it, and checked.** In r19 the server said "Door forced open." the moment it
+  agreed, and each game sent only the quest force-open; in game (2026-11-15) the notice came and the door stayed shut.
+  Now each game goes step by step and reads the door back after each step: the game's own unlock and open (what
+  open77_forcedoor's `/forcedoor` sends, the way the owner saw open such a door), a reset and the same again, the
+  quest force-open, a quest close-and-open (for a door the game's records call open while it stands shut on screen),
+  and last the door moved 3 m down into the floor, out of the doorway. Each game reports what came of it; the player
+  is told then ("Door forced open.", "That door would not open: it was moved out of the way.", "This door could not
+  be forced."), and the way that worked goes first in every game told after.
+- **r19b: the two cases r19 let through.** Pressed again within 20 s at a door the game says it opened (the game's
+  records say open, the player still stands before a shut door: seen in game, `LocKey#2136`), the door is forced all
+  the same. At something with no door controller that is named like a door (a scenery door, what `/forcedoor` drops
+  into the floor), it is moved into the floor in that player's game (only that game can find it;
+  `ncDoors.staticDoors = false` leaves those alone). Never a person, a car, a lift or a vending machine.
 - **Left alone**: the palace's own doors (they keep their rules: staff doors stay locked for guests), lift doors,
   sealed doors, and the places and doors the config excludes (`ncDoors.exclude`). `ncDoors.locked = false` forces only
   unlocked doors; `ncDoors.permissions` limits it to some players; `/cp_ncdoors off` turns it off at once.
@@ -427,7 +440,7 @@ What `deploy.sh` does. Every step goes to `/var/log/crystal-palace/deploy-<time>
    hashes) and adds them to `resources.load` as a text edit, so comments and formatting stay. Then it validates
    the new configuration with the server's own `--check-config`.
 5. **Restart and verify.** The server must be listening. Both resources must start, with the station's start line
-   (`started 0.12.0: build r18 ... 102 sectors`), the hotel line (`500 rooms ... bucket read yes, bucket move yes`),
+   (`started 0.12.1: build r18 ... 102 sectors`), the hotel line (`500 rooms ... bucket read yes, bucket move yes`),
    the lifts line (`lifts: 7 station lifts, network elevators on ...`), the sky line, the join spawn line
    (`join spawn: on -- every joiner starts at Here ...`), the shuttle line
    (`shuttle: /shuttle and /cp_shuttle open to everyone ...`) and the staff monitor's line
@@ -481,7 +494,7 @@ These lines appear in the server log after a good start (`journalctl -u <unit>` 
 [INF] [resource:crystal_palace] [crystal_palace] lifts: 2 of 7 lifts adopted at start (nobody on the station: each at its start floor); the rest wait for a game on the station to see them
 [INF] [resource:crystal_palace] [crystal_palace] lifts: North Lift (5 floors) point 1/1 mid-shaft z 15240.5: Food Hall - Arms Market in within 127 m, Grand Hotel in within 220 m, Staff Residences (staff only) in within 164 m, ...
 [INF] [resource:crystal_palace] [crystal_palace] monitor: /cp_monitor for staff (crystal_palace.staff, crystal_palace.admin, command.cp_go); the list every 3.0 s; on at 4 operator desk(s) within 2.5 m: 1 -15010.6 10508.6 15426.0; ...
-[INF] [resource:crystal_palace] [crystal_palace] started 0.12.0: build r18, station centre -15000.0 10500.0 14840.0 (radius 2600), 102 sectors, bucket 77, Sky Port -14997.5 10484.0 15416.0, NCX -3576.3 383.4 32.1
+[INF] [resource:crystal_palace] [crystal_palace] started 0.12.1: build r18, station centre -15000.0 10500.0 14840.0 (radius 2600), 102 sectors, bucket 77, Sky Port -14997.5 10484.0 15416.0, NCX -3576.3 383.4 32.1
 [INF] [resource:crystal_palace] [crystal_palace] ncx: flights down land at NCX terminal -3576.3 383.4 32.1 heading 89.8; /shuttle flies up within 120 m of: NCX terminal -3576.3 383.4 32.1, NCX gate -2380.0 365.0 31.3, NCX pad -3847.2 383.6 27.3
 [INF] [resource:crystal_palace] [crystal_palace] landing guard: on -- after a move across the map a player who sinks more than 3 m below the mark is put back on it for 12 s (up to 3 times), fall damage off meanwhile: yes
 [INF] [resource:crystal_palace] [crystal_palace] station sky set by the server: bucket 77 at 01:00, clock stopped, weather sunny
@@ -543,7 +556,7 @@ was already running can't load a new world package.
 | `/cp_doors` | operators | Writes the doors to the server log: how many of each kind, which are open in which bucket and for how long, and the counts (opened, closed, refused, carried, held). |
 | `/cp_doors open <door>` / `/cp_doors close <door>` | operators | Opens or shuts one door for everyone in your place (from the console: the station's bucket). A door by its id (`D028`) or its name (`sky deck gate`, `room 273`, `PH07 entrance`). An opened door shuts again by itself like any other. |
 | `/cp_doors find <words>` | operators | Lists up to 20 doors whose name has those words, with where each is and how far from you. |
-| **F** at a shut Night City door | everyone | r19: a door that asks for a skill (Force Open: Body 6 and up) and stays shut is forced open for everyone near. The key is rebindable (**Pause > Settings > KEY BINDINGS**, "Force a shut door open (Night City)"). |
+| **F** at a shut Night City door | everyone | r19: a door that asks for a skill (Force Open: Body 6 and up) and stays shut is forced open for everyone near. r19b: still shut on screen after the game "opened" it? Press F again within 20 s. A scenery door (no door controller) is moved into the floor for you. The key is rebindable (**Pause > Settings > KEY BINDINGS**, "Force a shut door open (Night City)"). |
 | `/cp_ncdoors` | operators | Night City's forced doors in the server log: requests, forced, refused by reason, the games told, the doors remembered. `/cp_ncdoors list` lists the remembered doors (the 20 newest), `/cp_ncdoors on` / `off` turns forcing on or off at once (every game is told), `/cp_ncdoors clear` forgets the remembered doors. |
 
 ## Permissions (ACL)
@@ -618,6 +631,7 @@ Everything you are likely to change is in `resources/crystal_palace/shared/confi
 | `doors.autoOpen`, `doors.autoRadius` | none, 2.5 m | Kinds of doorway whose doors open by themselves when a player who may pass walks up, and stay open while someone stands within `autoRadius`: e.g. `autoOpen = { gate = true, passage = true }` (kinds: `hotel room`, `suite`, `office`, `staff room`, `server room`, `home`, `bedroom`, `sauna`, `cinema`, `gate`, `passage`). |
 | `doors.command`, `doors.tickMs`, `doors.logEveryMs` | `cp_doors`, 250, 60000 | The operator command; how often the server looks at the open doors; a summary line at most this often (only when something happened). |
 | `ncDoors.enabled`, `ncDoors.key` | `true`, `F` | r19: forcing Night City's doors that ask for a skill, and the force key's default (each player can rebind it; a new default reaches the games when they rejoin). |
+| `ncDoors.staticDoors` | `true` | r19b: a scenery door (no door controller, named like a door) is moved 3 m down into the floor in the pressing player's game; `false` leaves those alone. |
 | `ncDoors.reach`, `ncDoors.shareRadius`, `ncDoors.rememberMs` | 3 m, 80 m, 600000 | The player stands this close (across, and within 3 m up or down) to the door; the games of the players within `shareRadius` of the door, in the same bucket, open it too, and so do those who come within it in the next `rememberMs`. |
 | `ncDoors.locked`, `ncDoors.permissions`, `ncDoors.perMinute` | `true`, everyone, 20 | Whether a door the game still has locked is forced too (`false`: only shut, unlocked doors); who may force doors (a list of permissions, any one is enough); how many requests a minute one player may make (and never two within half a second). |
 | `ncDoors.exclude` | none | Places (`{ x, y, z, r, name }` spheres, world coordinates) and door ids (`"0x..."`, as the log prints them) where nothing is forced. |
@@ -808,7 +822,7 @@ of their own) and `crystal_palace` 0.10.0 and later keeps them in step (`server/
 
 ### Night City's doors
 
-`server/ncdoors.lua` and `client/ncdoors.lua` (r19, 0.12.0). Open77 enters the world on a fresh level-1 character
+`server/ncdoors.lua` and `client/ncdoors.lua` (r19, 0.12.0; r19b, 0.12.1). Open77 enters the world on a fresh level-1 character
 for every player and session (its client flushes the character's development), and its Lua API lets a resource read
 and set health and stamina but not attributes or the level. Its client also unlocks the city's doors (a world access
 sweep), which leaves one kind shut: a door that asks for a skill check offers only that check, and a Body 3
@@ -818,7 +832,10 @@ character fails every one of them.
    When it is pressed, the game looks at the door under the crosshair (`Open77.doors.aimed`): a shut door of the
    city within `ncDoors.reach`, not a lift door, not sealed, not on the station. It gives the game half a second; a
    door the game opened itself (an ordinary door) is left to it, and one it left shut is asked for
-   (`crystal_palace:ncdoors:force`, with the door's id, place, name and lock).
+   (`crystal_palace:ncdoors:force`, with the door's id, place, name, lock and kind `door`). r19b: a door the game's
+   records call open, pressed again within 20 s, is asked for as `stuck`; nothing with a door controller under the
+   crosshair, the game looks again with `Open77.doors.aimedAny` and asks for an entity named like a door (door, gate,
+   shutter, hatch; never a person, a vehicle, a lift) as `static`.
 2. The server checks the request against its own view: the player's position (not the game's word), within reach
    and on the door's level; not on the station or in a palace bucket; not a lift door, not sealed, not excluded;
    the permission when one is set; and at most `perMinute` requests a minute. A refusal goes back to that game
@@ -826,13 +843,22 @@ character fails every one of them.
 3. An accepted door is sent to the game of every player in the same routing bucket within `shareRadius`, the
    requester's included, and remembered for `rememberMs`: every 2 seconds the server sends it to a player who came
    within `shareRadius` since (once per forcing).
-4. Each game forces it open with the game's own quest-authority action (`Open77.doors.setLocked(id, false, true)`
-   when it is still locked, then `Open77.doors.setOpen(id, true, true)`). A door not streamed in there yet is looked
-   for every second for a minute. Door ids are the engine's persistent ids, the same in every game.
-5. Logged as `[crystal_palace] ncdoors: ...`: in the server log every forced door (who, where, the bucket, how far,
-   locked or not, how many games), every refusal with its reason, the late arrivals, the forgotten doors and a
-   summary each minute; in each game's Open77 log every press at a door and what came of it, every door forced
-   there, and every failure.
+4. Each game forces it step by step (r19b), reading the door back (`Open77.doors.state`) 0.7 s after each step:
+   `toggle` (`Open77.doors.unlock(id)` and `open(id)`, no force: the game's own actions, what `/forcedoor` sends),
+   `reset` (`reset(id)`, then the same), `quest` (`setLocked(id, false, true)`, `setOpen(id, true, true)`: the
+   quest-authority force-open, all r19 did), `reopen` (`setOpen(id, false, true)` then `setOpen(id, true, true)`), and
+   `sink` (`sink(id, 3)`: the door 3 m down into the floor). A `stuck` door starts with `reopen`, a `static` one is only
+   sunk, in the requester's game. A door not streamed in there yet is looked for every second for a minute. Door ids
+   are the engine's persistent ids, the same in every game.
+5. Each game reports the outcome (`crystal_palace:ncdoors:result`: opened or not, the step that did it, the steps
+   tried, what it read last). The server logs every report, tells the requester the outcome (not before), keeps the
+   step that worked and sends it with the door to every game told after, so they start with it; a requester's game
+   that has not reported 10 s on is logged once (an older client, or it left).
+6. Logged as `[crystal_palace] ncdoors: ...`: in the server log every forced door (who, where, the bucket, how far,
+   locked or not, the kind, how many games), every game's report, every refusal with its reason, the late arrivals,
+   the forgotten doors and a summary each minute (with the reports by step); in each game's Open77 log every press
+   (also at nothing door-like: what was under the crosshair), each step with the door's state read back, the
+   outcome, and every failure.
 
 ## Logs and troubleshooting
 
@@ -934,7 +960,7 @@ fractions of a millisecond like the real one:
 ```bash
 python3 -m pip install lupa
 python3 tests/run_tests.py resources/crystal_palace world/crystal_palace.layout.json
-# ... 948 checks, "ALL PASS"
+# ... 979 checks, "ALL PASS"
 ```
 
 They cover:
@@ -1109,13 +1135,22 @@ forces a locked door 1.4 m away and it opens in its game and the observer's 19 m
 then comes down near the door; a guest's `/cp_ncdoors` is refused by the server, the console's runs; and a fourth
 bot that joins a minute later gets the remembered door as it comes near ("came within 1 m ... opened in their
 game").
+For r19b (0.12.1) the copy is brought to where the servers are now (r17b, then r19: builder off, the palace r19),
+r19b goes on over r19 (Staging), is undone (back to r19), goes on Staging then Live, and four undos take it back to
+r16 with the builder on. The bots send what `client/ncdoors.lua` 0.12.1 sends, its reports included: the forcer's
+locked door is opened in its game and the observer's, and the player hears "Door forced open." only when its own
+game reports it open (the observer's report is logged, nobody told); a door it never reports on is logged 12 s later
+("has not said what came of ..."); a door it reports moved into the floor: "That door would not open: it was moved
+out of the way."; pressed again as stuck, the door goes to every game near with the step that worked before; a
+scenery door goes to the forcer alone (the observer and the late bot never get it) and its report brings the same
+notice; the late bot gets the remembered doors with the step that worked, never the scenery door.
 
 ## Repository layout
 
 ```text
 crystal-palace/
 ├─ resources/
-│  ├─ crystal_palace/            Lua resource 0.12.0 (server: main, spawn, shuttle, hotel, lifts, monitor, doors,
+│  ├─ crystal_palace/            Lua resource 0.12.1 (server: main, spawn, shuttle, hotel, lifts, monitor, doors,
 │  │                             ncdoors; client: sky + sectors, lifts, monitor, zones, doors, ncdoors; ui/: the staff
 │  │                             monitor's panel, the area name)
 │  └─ crystal_palace_world/      NCWE world 1.0.17: open77.lua, ncwe-export.json, dist/crystal-palace-world.zip
@@ -1170,6 +1205,13 @@ crystal-palace/
   away shows its state when you come near. A player whose Open77 client has no door API has the doors in their game
   alone. A door only stays open 5 s after the doorway is clear; `doors.autoOpen` makes chosen kinds open by
   themselves. The glass roof's look under the game's lighting (Studio draws glass dark).
+- **New in r19b, to check in game: forcing Night City's doors, step by step.** Seen in game on r19 (2026-11-15): F at a
+  skill door, the server said "Door forced open." and the door stayed shut; one door (`LocKey#2136`) read open in the
+  game's records right after F while it stood shut. r19b's steps and reports are tested with a stand-in for the door
+  API (including doors that only the reset, the quest force-open or the sink move) and on the copy of the real server
+  with bots; which step a real skill door needs is in the player's Open77 log (`step toggle: ... -> OPEN`) and in the
+  server log (`player 3's game: ... OPEN (the game's own unlock and open ...)`). The sink moves the door in the games
+  that have it; a scenery door only in the pressing player's game.
 - **New in r19, not yet seen in game: forcing Night City's doors.** The server side and the network are tested on the
   copy of the real server with bots, and the game side with a stand-in for Open77's door API. In game, to check: F
   at a door that asks for Body 6 or more (the door opens after about half a second, with the door's own opening
@@ -1239,6 +1281,7 @@ crystal-palace/
 
 | Kit | World | Resource | Highlights |
 |---|---|---|---|
+| r19b | 1.0.17 (r18) | 0.12.1 | From the server owner's test of r19 ("gave me splash message but nothing happened"; `/forcedoor` works). **F forces the door the way `/forcedoor` does, and checks it**: each game goes step by step (the game's own unlock and open, a reset, the quest force-open, a close-and-open, last the door into the floor), reads the door back after each step and reports; the player is told the outcome only then, and the step that worked goes first in the other games. F again within 20 s at a door the game "opened" that is still shut: forced anyway. A scenery door (no controller) is moved into the floor for the player (`ncDoors.staticDoors`). 979 tests; sim deploy from r19, undo, Staging then Live, undo to r16; bots with reports. |
 | r19 | 1.0.17 (r18) | 0.12.0 | From the server owner's list. **Night City's doors that ask for a skill**: Open77 starts every player as a fresh level-1 character (Body 3) and gives servers no way to raise attributes, so the city's Body/Tech skill-check doors stayed shut; now F at one forces it open for everyone near (the server checks reach, the palace, lift and sealed doors, excluded places, the rate) and remembers it for 10 minutes. `/cp_ncdoors`, `config.ncDoors`. 948 tests; sim deploy from r17 and over r18, bot runs. |
 | r18 | 1.0.17 (r18) | 0.11.0 | From the server owner's list. **The maintenance level**, staff only, built into the station's grey core 10 m under the cinema level: the **Grand Lift's eighth stop** (`Maintenance (staff only)`, its shaft 10 m deeper, the landing glass and panel niche), a lift lobby, a corridor, a **security office** (a 12-screen camera wall, a desk, consoles, security panels, weapon lockers), a **server room** (12 server racks, a console, a fuse wall), a **janitor closet** (mop, brooms, buckets, a sink, supply shelves), a **restroom** (stalls, urinals, washbasins) and **showers** (showers, cabins, lockers, a bench). Five staff doors (705 doors, 41 staff doors), a guest taken back to the Sky Deck, its own sector `MT` (102) and a screen on the dome's video wall. A door refused from another level is logged as the height. 885 tests (world checks 316); sim deploy from where the servers are (r17, builder off), Staging then Live, four rollbacks, and guest, staff and lift-rider bots. |
 | r17 | 1.0.16 (r17) | 0.10.0 | From the server owner's list. **A real door in every doorway**: 700 of the game's Door devices (the Grand Hotel's 500 rooms, the suites, offices, staff rooms, the server room, the Penthouses' and Staff Residences' front doors and bedrooms, the saunas, the cinema's side doors), **glass storefronts** in the big openings (a sliding glass door, side panels and a transom), doorways made the doors' height, the light curtains gone. **One door for everyone**: a door a player opens opens in every game in the same place and shuts 5 s after the doorway is clear; staff doors locked for guests; `/cp_doors`. **A glass roof over the Snow Realm**. 831 tests (world checks 285); sim deploy (Staging then Live) and a three-bot door test. |
