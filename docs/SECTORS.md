@@ -1,4 +1,4 @@
-# Crystal Palace sector map (r17)
+# Crystal Palace sector map (r18)
 
 Every area of the palace has a short sector id. The id shows up in three places:
 
@@ -21,7 +21,8 @@ x +0 y +15500 z +11000. The game and the logs use world coordinates; the build s
 | SH | Shuttle cabin | x -15002..-14970, y -5064..-5052, z 4415..4420 | inside the docked shuttle; flights start and end here |
 | T3 | Sky Port gangway | x -15002..-14993, y -5052..-5022, z 4415..4420 |  |
 | T1 | Sky Port and Sky Deck | x -15020..-14975, y -5022..-4978, z 4415..4424 | default arrival (`cp_go`) |
-| C0 | Grand Lift | r < 5 around (-14996.2, -5000.0), z 3912..4435 | the lift cabin itself |
+| MT | Maintenance level | x -15013..-14982, y -5036..-5003, z 3906..3913 | the maintenance level, the Grand Lift's lowest stop (r18); staff only (moved back to the Sky Deck) |
+| C0 | Grand Lift | r < 5 around (-14996.2, -5000.0), z 3902..4435 | the lift cabin itself |
 | C1 | Spoke walkway (casino ring) | x -15002..-14992, y -5420..-5002, z 4053..4066 |  |
 | C2 | Spoke walkway (resort ring) | x -15002..-14992, y -5412..-5002, z 4190..4202 |  |
 | C3 | Bridge to the Palace Cinema | x -15002..-14992, y -5224..-5002, z 3916..3924 |  |
@@ -122,6 +123,7 @@ south, where the Grand Lift's walkways run. Ring L is the casino ring (floor 404
 
 ## Grand Lift stops
 
+- Maintenance (staff only) -- floor 3908.0 (world z 14908.0)
 - Palace Cinema - Penthouses -- floor 3918.0 (world z 14918.0)
 - Casino Ring -- floor 4055.0 (world z 15055.0)
 - Galleria -- floor 4116.0 (world z 15116.0)

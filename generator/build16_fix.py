@@ -227,7 +227,14 @@ assert all(abs(F_["n"][0]) < 1e-6 or abs(F_["n"][1]) < 1e-6 for F_ in LANDING_FA
 
 LANDINGS16 = []
 _pieces_cut = _pieces_back = 0
-for F_ in LANDING_FACES:
+
+
+def landing_glass16(F_, only=None, out=None):
+    """The glass, posts and lights either side of the doors of one lift face: at every stop (r16), or only at the
+    stops in `only` (r18: the Grand Lift's maintenance stop). Records go to `out` (default LANDINGS16).
+    Returns (wall modules cut, cut copies put back above/below)."""
+    out = LANDINGS16 if out is None else out
+    n_cut = n_back = 0
     fl, d, nrm, Lf = F_["fl"], F_["d"], F_["n"], F_["L"]
     at = lambda u, fl=fl, d=d: (fl[0] + d[0] * u, fl[1] + d[1] * u)
     holes = [(u - w / 2.0 - SHAFT_GAP, u + w / 2.0 + SHAFT_GAP) for u, w, h, zs in F_["doors"]]
@@ -243,6 +250,9 @@ for F_ in LANDING_FACES:
     face_pieces = [(k, o) for k, o in p.added.items() if (o.get("Name") or "") in (names_out | names_in)
                    and (o.get("Mesh") or {}).get("Path") == _AR["path"]]
     stops = sorted({z for u, w, h, zs in F_["doors"] for z in zs})
+    if only is not None:          # r18: one new stop of a face dressed after the fact
+        stops = [z for z in stops if any(abs(z - q) < 1e-6 for q in only)]
+        assert len(stops) == len(only), (F_["label"], only, stops)
     door_h = max(h for u, w, h, zs in F_["doors"])
     band_h = door_h + SHAFT_GAP
     for z0 in stops:
@@ -262,13 +272,13 @@ for F_ in LANDING_FACES:
             for k, o, za, zb, _out in hit:
                 if za < z0 - 0.01:
                     _cut_copy(o, za, z0)
-                    _pieces_back += 1
+                    n_back += 1
                 if zb > z1 + 0.01:
                     _cut_copy(o, z1, zb)
-                    _pieces_back += 1
+                    n_back += 1
                 p.delete(k)
                 rec["cut"] += 1
-            _pieces_cut += len(hit)
+            n_cut += len(hit)
             # glass panes over a kick plate, flush with the face (its collision box stays)
             n_p = max(1, int(_m16.ceil((ub - ua) / D_PANE_MAX - 1e-9)))
             w_p = (ub - ua) / n_p
@@ -305,7 +315,14 @@ for F_ in LANDING_FACES:
                    name=F_["label"] + " landing glass post")
             rec["slivers"].append([round(ua, 3), round(ub, 3)])
             rec["posts"] += 1
-        LANDINGS16.append(rec)
+        out.append(rec)
+    return n_cut, n_back
+
+
+for F_ in LANDING_FACES:
+    _c16, _b16 = landing_glass16(F_)
+    _pieces_cut += _c16
+    _pieces_back += _b16
 
 # the core's shafts: their inside skin and glowing inside corners
 INSIDE16 = {}

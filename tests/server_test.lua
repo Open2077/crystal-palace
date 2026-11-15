@@ -112,7 +112,7 @@ end
 -- boot
 TriggerEvent("onResourceStart", "crystal_palace")
 H.run(H.now + 10)
-check("starts and logs the layout", H.find("started 0%.10%.0: build") ~= nil, H.logs[1])
+check("starts and logs the layout", H.find("started 0%.11%.0: build") ~= nil, H.logs[1])
 check("server sky absent is logged once", H.count("not set by the server") == 1)
 
 -- 1. cp_go from NCX
@@ -1046,6 +1046,45 @@ H.deliver("crystal_palace:sector", 94, { id = "T2S" })
 H.run(H.now + 3000)
 check("r15: a guest in the server room is moved to the Sky Deck", H.find("guard: player 94 entered T2S Server Room at .- WITHOUT permission", r0) ~= nil and
     sectorId(94) == "T1", sectorId(94))
+
+-- r18: the maintenance level under the cinema level (MT, guard "maintenance"): a guest who steps out of the Grand Lift
+-- there is taken back to the Sky Deck (also when their game stays silent: the 2 s sweep); standing in the lift's cabin
+-- at that stop is the lift (C0); staff are welcome
+local gl18
+for _, l_ in ipairs(cfg.lifts.list) do if l_.key == "grand" then gl18 = l_ end end
+check("r18: the Grand Lift stops at the maintenance level first, and still starts at the Casino Ring", gl18 and #gl18.floors == 8 and
+    gl18.floors[1] == 14908.0 and gl18.names[1] == "Maintenance (staff only)" and gl18.names[gl18.start + 1] == "Casino Ring")
+check("r18: the maintenance guard ejects, staff and admins pass", cfg.guards.maintenance and cfg.guards.maintenance.action == "eject"
+    and cfg.guards.maintenance.permissions[1] == "crystal_palace.staff")
+local mt18, c018 = sec("MT"), sec("C0")
+check("r18: MT comes before the Grand Lift's own sector, which reaches down to the new pit", mt18 and c018 and c018.z0 <= 14902.9 and
+    (function() for i_, s_ in ipairs(L.sectors) do if s_.id == "MT" then return true elseif s_.id == "C0" then return false end end end)())
+at(141, { x = -15006.0, y = 10470.0, z = 14908.05 }, cfg.bucket)          -- the server room
+check("r18: the level is MT", sectorId(141) == "MT", sectorId(141))
+H.deliver("crystal_palace:sector", 141, { id = "MT" })
+H.run(H.now + 3000)
+check("r18: a guest on the maintenance level is moved to the Sky Deck", H.find("guard: player 141 entered MT Maintenance level at .- WITHOUT permission", r0) ~= nil and
+    sectorId(141) == "T1", sectorId(141))
+check("r18: ...and told why", noteOf(141):find("The maintenance level is restricted") ~= nil, noteOf(141))
+at(142, { x = c018.x, y = c018.y, z = 14908.05 }, cfg.bucket)             -- in the cabin at the maintenance stop
+H.run(H.now + 4500)
+check("r18: a guest in the Grand Lift's cabin at the maintenance stop is in the lift (C0): not moved", sectorId(142) == "C0" and
+    H.find("guard: player 142", r0) == nil, sectorId(142))
+at(143, { x = -14997.5, y = 10496.0, z = 14908.05 }, cfg.bucket)          -- the lift lobby, a game that says nothing
+H.run(H.now + 4500)
+check("r18: a silent guest in the lift lobby is caught by the sweep", H.find("guard: player 143 entered MT", r0) ~= nil and sectorId(143) == "T1",
+    sectorId(143))
+allowedPerms[144] = { ["crystal_palace.staff"] = true }
+at(144, { x = -14989.0, y = 10468.0, z = 14908.05 }, cfg.bucket)          -- the showers
+H.deliver("crystal_palace:sector", 144, { id = "MT" })
+H.run(H.now + 2500)
+check("r18: staff are welcome on the maintenance level", H.find("guard: player 144 entered MT Maintenance level: allowed %(crystal_palace.staff%)", r0) ~= nil and
+    sectorId(144) == "MT", sectorId(144))
+for _, id_ in ipairs({ 141, 142, 143, 144 }) do
+    P[id_] = nil
+    for _, fn in ipairs(H.handlers["playerDropped"] or {}) do source = id_ fn() end
+end
+H.run(H.now + 500)
 
 -- the live staff monitor
 check("r15: the monitor logs its command and desks at start",

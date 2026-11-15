@@ -47,6 +47,8 @@ local function check(name, cond, detail)
     results[#results + 1] = { name = name, ok = cond and true or false, detail = detail }
 end
 local cfg = CrystalPalace.config
+local NDOORS = 705          -- r18: 700 + the maintenance level's 5
+local BUILD = L.build:gsub("%p", "%%%0")
 
 local function firstDoor(pred)
     for _, d in ipairs(L.doors) do if pred(d) then return d end end
@@ -79,33 +81,33 @@ for _, d in ipairs(L.doors) do
     kinds[d.kind] = (kinds[d.kind] or 0) + 1
     if d.guard then guards[d.guard] = (guards[d.guard] or 0) + 1 end
 end
-check("r17: the station's door list: 700 doors, 500 of them hotel rooms", n == 700 and kinds["hotel room"] == 500, n)
+check("r17: the station's door list: " .. NDOORS .. " doors, 500 of them hotel rooms", n == NDOORS and kinds["hotel room"] == 500, n)
 check("r17: every door has an id, a name, a kind, a place, an opening's middle and size",
     (function() for _, d in ipairs(L.doors) do
         if not (d.id and d.name and d.kind and d.x and d.y and d.z and d.cx and d.cy and d.w and d.h) then return false end
     end return true end)())
-check("r17: staff doors: the staff area and back office (staff), the Staff Residences, the server room (dome)",
-    (guards.staff or 0) == 10 and (guards.residences or 0) == 25 and (guards.dome or 0) == 1,
-    ("%s %s %s"):format(guards.staff, guards.residences, guards.dome))
+check("r17: staff doors: the staff area and back office (staff), the Staff Residences, the server room (dome), r18: the maintenance level's five (maintenance)",
+    (guards.staff or 0) == 10 and (guards.residences or 0) == 25 and (guards.dome or 0) == 1 and (guards.maintenance or 0) == 5,
+    ("%s %s %s %s"):format(guards.staff, guards.residences, guards.dome, guards.maintenance))
 check("r17: the doors it uses below exist", ROOM and ROOM2 and GATE and SRV and STAFF and HOME)
 
 -- boot
 TriggerEvent("onResourceStart", "crystal_palace")
 H.run(H.now + 10)
-check("r17: doors start and log the list", H.find("doors: 700 door%(s%) on the station %(r17%); a door shuts again 5%.0 s after it opened") ~= nil)
+check("r17: doors start and log the list", H.find("doors: " .. NDOORS .. " door%(s%) on the station %(" .. BUILD .. "%); a door shuts again 5%.0 s after it opened") ~= nil)
 
 -- 1. hello: the open doors of the player's bucket and the staff doors it may open
 at(1, near(ROOM, 0.6, 0.6))
 at(2, near(ROOM, 6, 0))
 at(3, near(ROOM, 1, 0), 0)            -- the same place, another bucket (NCX's)
 local s0 = #H.sent
-H.deliver("crystal_palace:doors:hello", 1, { version = "0.10.0", doors = 700, backend = "available" })
-H.deliver("crystal_palace:doors:hello", 2, { version = "0.10.0", doors = 700, backend = "available" })
+H.deliver("crystal_palace:doors:hello", 1, { version = "0.10.0", doors = NDOORS, backend = "available" })
+H.deliver("crystal_palace:doors:hello", 2, { version = "0.10.0", doors = NDOORS, backend = "available" })
 H.run(H.now + 300)
 local snap = sentTo(1, s0, function(p) return p.snapshot end)[1]
 check("r17: hello answered with a snapshot: bucket, open doors, staff rights, the close delay",
     snap and snap.bucket == 77 and next(snap.doors) == nil and snap.access and snap.access.staff == false and snap.closeAfterMs == 5000)
-check("r17: hello logged with the game's door backend", H.find("doors: player 1's game: 700 door%(s%) in its station list, door backend available, client 0%.10%.0") ~= nil
+check("r17: hello logged with the game's door backend", H.find("doors: player 1's game: " .. NDOORS .. " door%(s%) in its station list, door backend available, client 0%.10%.0") ~= nil
     and H.find("doors: player 1 %(hello%): bucket 77, 0 door%(s%) open there, staff doors: none") ~= nil)
 
 -- 2. a player opens a door: open for everyone in the bucket, nobody else
@@ -149,6 +151,24 @@ H.deliver("crystal_palace:doors:report", 1, { door = ROOM.id, open = true })
 H.run(H.now + 100)
 check("r17: out of reach: refused, told to keep it shut, logged with the distance", says(1, s4, ROOM.id, false) and
     not says(2, s4, ROOM.id, true) and H.find("doors: REFUSED player 1 at .- on " .. ROOM.id .. " .-: 10%.0 m away %(reach 4%.0%)", l4) ~= nil)
+-- r18: right above the door but on another level (the sim: a guest the guard had just taken up to the Sky Deck,
+-- 2.5 m across from the door it tried, 508 m up): refused, and the log says it is the height, not the distance
+local above = near(ROOM, 1.5, 0)
+above.z = ROOM.z + 508.1
+at(1, above)
+H.deliver("crystal_palace:doors:report", 1, { door = ROOM.id, open = true })
+H.run(H.now + 100)
+check("r18: on another level right above the door: refused, logged as the height (not 'm away')",
+    says(1, s4, ROOM.id, false) and H.find("doors: REFUSED player 1 at .- on " .. ROOM.id
+        .. " .-: 508%.1 m above the door's floor %(1%.5 m across: the door is on another level%)", l4) ~= nil)
+local below = near(ROOM, 0.5, 0)
+below.z = ROOM.z - 6.0
+at(1, below)
+H.deliver("crystal_palace:doors:report", 1, { door = ROOM.id, open = true })
+H.run(H.now + 100)
+check("r18: ...and one level down: 'below'", H.find("doors: REFUSED player 1 at .- on " .. ROOM.id
+    .. " .-: 6%.0 m below the door's floor", l4) ~= nil)
+at(1, near(ROOM, 10, 0))
 at(3, near(ROOM, 0.5, 0), 0)
 H.deliver("crystal_palace:doors:report", 3, { door = ROOM.id, open = true })
 H.run(H.now + 100)
@@ -158,7 +178,7 @@ H.deliver("crystal_palace:doors:report", 1, { door = "D999", open = true })
 H.run(H.now + 100)
 check("r17: no such door: refused", H.find("doors: REFUSED player 1 .- on %?: no door D999", l4) ~= nil)
 at(4, near(SRV, 0.5, 0))
-H.deliver("crystal_palace:doors:hello", 4, { version = "0.10.0", doors = 700, backend = "available" })
+H.deliver("crystal_palace:doors:hello", 4, { version = "0.10.0", doors = NDOORS, backend = "available" })
 H.run(H.now + 100)
 local n4 = #(notes[4] or {})
 H.deliver("crystal_palace:doors:report", 4, { door = SRV.id, open = true })
@@ -191,7 +211,7 @@ H.run(H.now + 6000)
 local s5 = #H.sent
 local l5 = #H.logs
 at(9, near(ROOM2, 0.4, 0), 7701)
-H.deliver("crystal_palace:doors:hello", 9, { version = "0.10.0", doors = 700, backend = "available" })
+H.deliver("crystal_palace:doors:hello", 9, { version = "0.10.0", doors = NDOORS, backend = "available" })
 H.run(H.now + 300)
 H.deliver("crystal_palace:doors:report", 9, { door = ROOM2.id, open = true })
 H.run(H.now + 100)
@@ -241,10 +261,10 @@ check("r17: /cp_doors find lists doors by name", H.find("doors: find: D%d+ room 
     H.find("doors: find 'room 294': 1 door%(s%)", l7) ~= nil)
 H.command(cfg.doors.command, 0, {})
 H.run(H.now + 100)
-check("r17: /cp_doors status: the doors by kind and the counts", H.find("status: doors 700 %(.-hotel room 500.-%); %d+ open; %d+ opened, %d+ closed, %d+ refused", l7) ~= nil)
+check("r17: /cp_doors status: the doors by kind and the counts", H.find("status: doors " .. NDOORS .. " %(.-hotel room 500.-server room 2, staff room 9.-%); %d+ open; %d+ opened, %d+ closed, %d+ refused", l7) ~= nil)
 H.command("cp_status", 0)
 H.run(H.now + 100)
-check("r17: cp_status includes the doors", H.count("status: doors 700") >= 2)
+check("r17: cp_status includes the doors", H.count("status: doors " .. NDOORS) >= 2)
 
 -- 9. doors that open by themselves (config.doors.autoOpen) for a player who walks up, held while they stand there
 cfg.doors.autoOpen = { gate = true }
@@ -266,7 +286,7 @@ allowedPerms[4] = { ["crystal_palace.staff"] = true }
 H.run(H.now + 61000)
 check("r17: staff rights granted while playing: a new snapshot with them", #sentTo(4, s9, function(p) return p.snapshot and p.access.dome end) == 1 and
     H.find("doors: player 4's staff rights changed") ~= nil)
-check("r17: a summary line once a minute", H.find("doors: 700 door%(s%) on the station; %d+ opened, %d+ closed, %d+ refused, %d+ carried") ~= nil)
+check("r17: a summary line once a minute", H.find("doors: " .. NDOORS .. " door%(s%) on the station; %d+ opened, %d+ closed, %d+ refused, %d+ carried") ~= nil)
 
 -- 11. leaving
 P[9] = nil

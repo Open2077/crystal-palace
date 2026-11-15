@@ -161,9 +161,13 @@ for c in cfg_lifts:
         name = c["names"][f + 1]
         if best > 224.0 and not (c["key"] == "grand" and name == "Head Admin Dome"):
             reach.append((c["name"], name, best))
-    if abs(zs[-1] - pts[0]) > 274.0 or abs(zs[0] - pts[0]) > 274.0:
+    # its first point keeps riders to both ends -- r18: but the Grand Lift's maintenance stop, 10 m under the cinema's, is
+    # its second point's (a ride from the top leaves Open77's 275 m for its last 9 m; the game finishes it on its own)
+    lo = zs[1] if c["key"] == "grand" else zs[0]
+    if abs(zs[-1] - pts[0]) > 274.0 or abs(lo - pts[0]) > 274.0:
         reach.append((c["name"], "first point holds riders at both ends", pts[0]))
-ok("every lift landing gets the lift's state from one of its points (the Grand Lift's Dome: riders only)", not reach, reach)
+ok("every lift landing gets the lift's state from one of its points (the Grand Lift's Dome: riders only); the first point "
+   "keeps riders to both ends (the Grand Lift: the cinema to the Dome)", not reach, reach)
 report("sectors (%d)" % len(L["sectors"]), {i + 1: r for i, r in enumerate(results)})
 
 # ---------------------------------------------------------------------------------------------- server, client

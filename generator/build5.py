@@ -717,6 +717,7 @@ exec(open("build13.py").read())        # r13 (kit r14): the Penthouses -- 40 man
 exec(open("build14.py").read())        # r14 (kit r15): the Snow Realm, the Staff Residences, the dome's server room and monitoring office, the cinema level's rotunda
 exec(open("build16.py").read())        # r16 (kit r16): the owner's fix list -- fixes, landings, decor, collisions
 exec(open("build17.py").read())        # r17 (kit r17): real doors in every doorway, the Snow Realm's glass roof
+exec(open("build18.py").read())        # r18 (kit r18): the maintenance level under the cinema level, the Grand Lift's 8th stop
 exec(open("build5_shift.py").read())
 p.save(dst)
 print(dict(p.count), "| added", len(p.added), "elements", len(p.elements), "collisions", len(p.collisions),

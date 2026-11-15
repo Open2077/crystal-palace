@@ -133,6 +133,10 @@ CrystalPalace.config = {
         -- bridge, the lobby, the promenade and the eight homes): staff only, like the dome
         residences = { label = "The Staff Residences level", action = "eject",
                        permissions = { "crystal_palace.staff", "crystal_palace.admin", "command.cp_go" } },
+        -- r18: the maintenance level under the cinema level (the Grand Lift's "Maintenance" stop): its lobby, corridor,
+        -- security office, server room, janitor closet, restroom and showers. Standing in the lift's cabin is the lift.
+        maintenance = { label = "The maintenance level", action = "eject",
+                        permissions = { "crystal_palace.staff", "crystal_palace.admin", "command.cp_go" } },
     },
 
     -- The live staff monitor (server/monitor.lua, client/monitor.lua): who is in which sector of the palace, for staff,
@@ -173,11 +177,15 @@ CrystalPalace.config = {
     -- time. engine = "0x...": a hash used as it is (the server log prints every hash it learns).
     -- Open77 sends a lift's state to the games within 225 m of one point and keeps sending it up to 275 m: each lift
     -- is adopted at a point (anchors: its height) from which its landings are in reach -- logged at start. The Grand
-    -- Lift's shaft is 508 m tall, too tall for one point: it sits at the Resort Ring (the Casino Ring up to the Sky
-    -- Deck in reach, the Palace Cinema and the Dome for riders) and moves 50 m down -- the Palace Cinema up to the Sky
-    -- Garden in reach -- while players come back towards the cinema's landing and nobody is near its top two
-    -- (want: who pulls a point there); it moves only while the lift stands still. Positions, floors and speeds are the
-    -- world's (crystal_palace.ncwe; tests/run_tests.py checks they match).
+    -- Lift's shaft is 518 m tall (r18: the maintenance level's stop under the Palace Cinema's), too tall for one point:
+    -- it sits at the Resort Ring (the Casino Ring up to the Sky Deck in reach, the Palace Cinema and the Dome for
+    -- riders) and moves 62 m down -- the maintenance level up to the Sky Garden in reach -- while players come back
+    -- towards the cinema's or the maintenance level's landing and nobody is near its top two (want: who pulls a point
+    -- there); it moves only while the lift stands still. A ride from the top end straight down to the maintenance
+    -- level leaves Open77's 275 m for its last 9 m (the game finishes it on its own and gets the lift back once the
+    -- riders pull the point down); a ride from the bottom end up to the Sky Port leaves it for the last 11 m (the same,
+    -- the point goes back up). Positions, floors and speeds are the world's (crystal_palace.ncwe; tests/run_tests.py
+    -- checks they match).
     -- (A game on the station looks at the lifts around it every 2 s and sends its view when it changed, or every 10 s:
     -- client/lifts.lua.)
     lifts = {
@@ -189,13 +197,13 @@ CrystalPalace.config = {
         waitWarnMs = 10000,            -- a game within reach that still shows its own copy this long is logged
         toPlayer = true,               -- lift lines about a player's game also go to that game's log
         list = {
-            { key = "grand", name = "Grand Lift", x = -14996.18, y = 10500.0, yaw = 0, speed = 20, start = 1,
-              floors = { 14918.0, 15055.0, 15116.0, 15192.0, 15250.0, 15416.0, 15426.0 },
-              names = { "Palace Cinema - Penthouses", "Casino Ring", "Galleria", "Resort Ring", "Sky Garden", "Sky Port - Sky Deck",
-                        "Head Admin Dome" },
+            { key = "grand", name = "Grand Lift", x = -14996.18, y = 10500.0, yaw = 0, speed = 20, start = 2,
+              floors = { 14908.0, 14918.0, 15055.0, 15116.0, 15192.0, 15250.0, 15416.0, 15426.0 },
+              names = { "Maintenance (staff only)", "Palace Cinema - Penthouses", "Casino Ring", "Galleria", "Resort Ring",
+                        "Sky Garden", "Sky Port - Sky Deck", "Head Admin Dome" },
               anchors = {
                   { z = 15192.0, name = "the Sky Deck end", want = { zMin = 15380, zMax = 15445, nearM = 18 } },
-                  { z = 15142.0, name = "the Palace Cinema end", want = { zMin = 14900, zMax = 14965, nearM = 80 } },
+                  { z = 15130.0, name = "the Palace Cinema end", want = { zMin = 14895, zMax = 14965, nearM = 80 } },
               } },
             { key = "north", name = "North Lift", x = -15003.82, y = 10500.5, yaw = 180, speed = 20, start = 3,
               floors = { 15055.0, 15192.0, 15395.0, 15416.0, 15426.0 },
@@ -223,7 +231,8 @@ CrystalPalace.config = {
     -- The palace's doors (server/doors.lua, client/doors.lua): one door for everyone. A player opens a door with the
     -- interact key; their game tells the server, which opens it in every game in the same bucket and closes it again
     -- closeAfterMs later once nobody stands within clearRadius of its middle. Staff doors (the guards above: the staff
-    -- area, the casino's back office, the Staff Residences, the server room) open only for a player the guard lets in.
+    -- area, the casino's back office, the Staff Residences, the server room, the maintenance level's rooms) open only for
+    -- a player the guard lets in.
     doors = {
         command = "cp_doors",          -- operators: /cp_doors [status | open <id or name> | close <id or name> | find <words>]
         closeAfterMs = 5000,           -- a door shuts again this long after it opened ...

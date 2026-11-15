@@ -176,8 +176,13 @@ local function onReport(playerId, id, wantOpen, why)
     if not palaceBucket(bucket) then return refuse(playerId, d, "bucket " .. tostring(bucket) .. " is not the palace's", pos) end
     local dx, dy = pos.x - d.cx, pos.y - d.cy
     local across = math.sqrt(dx * dx + dy * dy)
-    if across > dcfg.reach or math.abs(pos.z - (d.z + 1.0)) > 3.0 then
+    if across > dcfg.reach then
         return refuse(playerId, d, ("%.1f m away (reach %.1f)"):format(across, dcfg.reach), pos)
+    end
+    -- r18: on another level (e.g. just taken up to the Sky Deck by a guard, right above the door): said as such
+    if math.abs(pos.z - (d.z + 1.0)) > 3.0 then
+        return refuse(playerId, d, ("%.1f m %s the door's floor (%.1f m across: the door is on another level)"):format(
+            math.abs(pos.z - d.z), pos.z > d.z and "above" or "below", across), pos)
     end
     if d.guard then
         local ok, yes, perm = pcall(CrystalPalace.allowed, playerId, d.guard)

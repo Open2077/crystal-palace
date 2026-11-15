@@ -81,7 +81,7 @@ def door_kind(src, name):
     return src            # gate, suite, staff room, sauna, cinema, server room
 
 
-def _unit(v):
+def _unit17(v):     # (r18: its own name -- build10's 3-d _unit stays for station_cut)
     L = _m17.hypot(v[0], v[1])
     return (v[0] / L, v[1] / L)
 
@@ -104,7 +104,7 @@ for d in _raw:
         for e in _merged:     # a glass wall's opening was cut piece by piece along the wall: join touching pieces
             if e["src"] != "cut" or e["name"] != d["name"] or abs(e["z0"] - d["z0"]) > 0.01 or abs(e["h"] - d["h"]) > 0.01:
                 continue
-            ue, ud = _unit((e["pb"][0] - e["pa"][0], e["pb"][1] - e["pa"][1])), _unit((d["pb"][0] - d["pa"][0], d["pb"][1] - d["pa"][1]))
+            ue, ud = _unit17((e["pb"][0] - e["pa"][0], e["pb"][1] - e["pa"][1])), _unit17((d["pb"][0] - d["pa"][0], d["pb"][1] - d["pa"][1]))
             if abs(ue[0] * ud[1] - ue[1] * ud[0]) > 0.06:      # the wall's 1.5 deg chords meet at a slight angle
                 continue
             ends = [(e["pa"], e["pb"]), (d["pa"], d["pb"])]
@@ -199,12 +199,16 @@ def fill(pa, pb, z0, h, n, glass, name):
 _cnt = {"narrow": 0, "embedded": 0, "storefront": 0, "fill pieces": 0, "floor moved": 0, "no floor": 0}
 _by_src = {}
 _names_seen = {}
-for d in _merged:
+
+
+def place_door17(d):
+    """A real door in one recorded doorway (r17's loop below; r18 calls it for the maintenance level's doorways).
+    Returns the door's record (R17_LAYOUT['doors'])."""
     ax, ay = d["pa"]
     bx, by = d["pb"]
     W = _m17.hypot(bx - ax, by - ay)
-    u = _unit((bx - ax, by - ay))
-    f_ = _unit(d["face"])
+    u = _unit17((bx - ax, by - ay))
+    f_ = _unit17(d["face"])
     assert abs(u[0] * f_[0] + u[1] * f_[1]) < 0.06, ("face not across the opening", d["name"], u, f_)
     n = (-u[1], u[0]) if (-u[1] * f_[0] + u[0] * f_[1]) > 0 else (u[1], -u[0])   # square to the opening, on the face's side
     cx, cy = (ax + bx) / 2.0, (ay + by) / 2.0
@@ -264,6 +268,11 @@ for d in _merged:
         "cx": round(cx, 3), "cy": round(cy, 3), "yaw": round(yaw, 3), "w": round(W, 3), "h": round(H, 3),
         "nx": round(n[0], 5), "ny": round(n[1], 5), "guard": guard,
         "sectors": [s1["id"] if s1 else None, s2["id"] if s2 else None], "element": oid})
+    return R17_LAYOUT["doors"][-1]
+
+
+for d in _merged:
+    place_door17(d)
 
 # the Penthouses' and the Staff Residences' light curtains: a door hangs in those doorways now
 _curt = [k for k, o in p.added.items() if (o.get("Name") or "") in ("penthouse door curtain", "staff residence door curtain")]

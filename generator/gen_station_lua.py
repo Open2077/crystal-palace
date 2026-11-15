@@ -242,7 +242,8 @@ notes = {"T2": "glass dome, staff only: anyone without staff/admin is moved back
          "SR": "the bridge from the North Lift's Staff Residences stop; staff only (moved back to the Sky Deck)",
          "SL": "staff only (moved back to the Sky Deck)", "SP": "staff only (moved back to the Sky Deck)",
          "T2S": "the server room over the dome's lifts (staff only, like the dome)",
-         "T2M": "the monitoring office: the screen wall (one screen per sector) and the live staff monitor at its desks"}
+         "T2M": "the monitoring office: the screen wall (one screen per sector) and the live staff monitor at its desks",
+         "MT": "the maintenance level, the Grand Lift's lowest stop (r18); staff only (moved back to the Sky Deck)"}
 for _k in range(1, 9):
     notes["SR%d" % _k] = "a staff residence; staff only (moved back to the Sky Deck)"
 for s in L["sectors"]:

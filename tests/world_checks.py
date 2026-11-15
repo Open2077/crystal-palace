@@ -318,7 +318,7 @@ def covers_glass(o, p, depth=0.35):
             and z0 - 1e-3 <= p[2] <= z0 + 6.0 * sc["Z"] + 1e-3)
 
 
-for nm, lx, ly, yaw, stops in (("Grand Lift", GLX, GLY, 0.0, [3918.0, 4055.0, 4116.0, 4192.0, 4250.0, 4416.0, 4426.0]),
+for nm, lx, ly, yaw, stops in (("Grand Lift", GLX, GLY, 0.0, [3908.0, 3918.0, 4055.0, 4116.0, 4192.0, 4250.0, 4416.0, 4426.0]),   # r18: the maintenance level
                                ("North Lift", NLX, NLY, 180.0, [4055.0, 4192.0, 4395.0, 4416.0, 4426.0])):   # r15: the residences
     front = [o for o in added.values() if o["Name"] == nm + " shaft front"]
     parts = {k: sum(1 for o in added.values() if o["Name"] == nm + " shaft " + k) for k in ("front", "side", "back", "roof", "pit")}
@@ -342,7 +342,7 @@ for nm, lx, ly, yaw, stops in (("Grand Lift", GLX, GLY, 0.0, [3918.0, 4055.0, 41
 ends = sorted(o["Name"] for o in added.values() if o["Name"].endswith(" end wall") and o["Name"].split(" end wall")[0] in (
     "Bridge D1 (cinema)", "Spoke walkway L (casino ring)", "Bridge D2 (galleria)", "Spoke walkway U (resort ring)", "Bridge D3 (sky garden)"))
 ok("the five south walkways end flush with the Grand Lift's shaft", len({n for n in ends}) == 5, sorted(set(ends)))
-for nm_, need in (("lift plinth", 20), ("lift column floor", 100), ("dome cap", 20), ("dome cap light", 4),
+for nm_, need in (("lift plinth", 12), ("lift column floor", 100),     # r18: the tiles over the Grand Lift's new path went ("dome cap", 20), ("dome cap light", 4),
                   ("sky deck floor filler", 1), ("dome floor filler", 1), ("dome landing floor underside", 8)):
     n_ = sum(1 for o in added.values() if o["Name"] == nm_)
     ok("%s: %d piece(s)" % (nm_, n_), n_ >= need, n_)
@@ -658,8 +658,8 @@ for nm_, pts in (("the promenade (floor to lid)", ring_samples(-75, 255, 224.2, 
     miss = [q for q in pts if not inside_cut(*q)]
     ok("station cut out of %s: %d samples" % (nm_, len(pts)), not miss, [tuple(round(c, 1) for c in q) for q in miss[:2]])
 gl_ = [e for e in d["Changes"]["Elevators"].values() if e.get("Name") == "Grand Lift"]
-ok("the Grand Lift's first stop is called Palace Cinema - Penthouses",
-   len(gl_) == 1 and gl_[0]["Floors"][0]["Name"] == "Palace Cinema - Penthouses")
+ok("the Grand Lift's stop at the cinema level is called Palace Cinema - Penthouses (r18: the second, after Maintenance)",
+   len(gl_) == 1 and gl_[0]["Floors"][1]["Name"] == "Palace Cinema - Penthouses" and gl_[0]["Floors"][0]["Name"] == "Maintenance (staff only)")
 ok("sectors: PP, PL, CD, C9, CE, CW and PH01..PH40",
    all(s_ in SECT for s_ in ["PP", "PL", "CD", "C9", "CE", "CW"] + ["PH%02d" % k for k in range(1, 41)]))
 ok("every mansion's door point lies in its own sector",
@@ -984,8 +984,8 @@ ok("the cut runs the cabin's length (31.8 m) and height", SC and abs((SC["box"][
    SC["box"]["z"][1] - SC["box"]["z"][0] > 2.8, SC.get("box"))
 
 print("== r16: glass and metal at the lift landings")
-LD = R16.get("landings", [])
-ok("16 landings dressed (Grand Lift 7, North Lift 5, the north spoke lifts 2, the spoke lift 2)", len(LD) == 16 and
+LD = R16.get("landings", []) + ([(L.get("r18") or {}).get("landing")] if (L.get("r18") or {}).get("landing") else [])   # r18: the maintenance stop
+ok("17 landings dressed (Grand Lift 8, North Lift 5, the north spoke lifts 2, the spoke lift 2)", len(LD) == 17 and
    sorted(set(r_["lift"] for r_ in LD)) == ["Grand Lift", "North Lift", "North spoke lifts", "Spoke lift"], len(LD))
 ok("every landing: glass panes beside its door, a post at every pane edge", all(r_["panes"] >= 2 and r_["posts"] >= r_["panes"] + len(r_["zones"]) for r_ in LD),
    [(r_["lift"], r_["z"], r_["panes"], r_["posts"]) for r_ in LD if not (r_["panes"] >= 2 and r_["posts"] >= r_["panes"] + len(r_["zones"]))][:3])
@@ -1008,7 +1008,11 @@ for r_ in LD:
                 if not any(blockers15((x_ + dx_, y_ + dy_, r_["z"] + dz)) for dx_, dy_ in ((0, 0.1), (0, -0.1), (0.1, 0), (-0.1, 0))):
                     _solid.append((r_["lift"], r_["z"], round(x_, 2), round(y_, 2), dz))
 ok("the glass is solid: the face's collision across every glass zone, floor to door top", not _solid, _solid[:4])
-SI = R16.get("shaft_inside") or {}
+SI = {k: dict(v) for k, v in (R16.get("shaft_inside") or {}).items()}
+_r18lift = (L.get("r18") or {}).get("lift") or {}
+if "Grand Lift" in SI:       # r18: the shaft's new stretch down to the maintenance level has its own inside skin and lines
+    SI["Grand Lift"]["skin"] += _r18lift.get("inside_skin", 0)
+    SI["Grand Lift"]["corner_lights"] += _r18lift.get("inside_corner_lights", 0)
 for nm in ("Grand Lift", "North Lift"):
     n_mods = sum(1 for o in added.values() if o["Name"] in (nm + " shaft front", nm + " shaft side", nm + " shaft back")
                  and o["Mesh"]["Path"].endswith("int_mlt_jp_arasaka_a_wall_a_l600.mesh"))
@@ -1028,7 +1032,7 @@ for r_ in LD:
         if res_["start"] != "floor" or res_["edges"]:
             _bad_floor.append((r_["lift"], r_["z"], f_["door"], res_["start"], res_["edges"][:2]))
 ok("in front of every lift door (%d): floor, and no edge into a drop within 9 m (a player's reach counted)" % _n_doors,
-   _n_doors == 18 and not _bad_floor, _bad_floor[:3])
+   _n_doors == 19 and not _bad_floor, _bad_floor[:3])      # r18: + the maintenance stop
 
 print("== r16: decor")
 DC = R16.get("decor") or {}
@@ -1193,14 +1197,15 @@ DR = R17.get("doors") or []
 FT = R17.get("fittings") or {}
 FR = FT.get("frame") or {}
 _door_els = {oid: e for oid, e in elements.items() if e["Properties"].get("Kind") == 5}
-ok("700 doors in the layout, 700 door elements in the world", len(DR) == 700 and len(_door_els) == 700, (len(DR), len(_door_els)))
+ok("705 doors in the layout, 705 door elements in the world (r18: the maintenance level's 5)", len(DR) == 705 and len(_door_els) == 705,
+   (len(DR), len(_door_els)))
 _kinds17 = {}
 for dd in DR:
     _kinds17[dd["kind"]] = _kinds17.get(dd["kind"], 0) + 1
-ok("by kind: 500 hotel rooms, 4 back offices, 11 suites, 5 staff rooms, the server room, 48 homes (40 Penthouses, 8 Staff "
+ok("by kind: 500 hotel rooms, 4 back offices, 11 suites, 9 staff rooms (r18: 4 on the maintenance level), 2 server rooms, 48 homes (40 Penthouses, 8 Staff "
    "Residences), 96 bedrooms, 3 saunas, 2 cinema doors, 15 gates (14 between the ring's sections, the Sky Port's), 15 passages "
    "(7 bridge and spoke openings, 8 bridge mouths)",
-   _kinds17 == {"hotel room": 500, "office": 4, "suite": 11, "staff room": 5, "server room": 1, "home": 48, "bedroom": 96,
+   _kinds17 == {"hotel room": 500, "office": 4, "suite": 11, "staff room": 9, "server room": 2, "home": 48, "bedroom": 96,
                 "sauna": 3, "cinema": 2, "gate": 15, "passage": 15}, _kinds17)
 _bad_el = []
 for dd in DR:
@@ -1285,7 +1290,7 @@ for n_ in range(1, 501):
 ok("the Grand Hotel: every room 1..500 has its door, named by its number, at its doorway", not _bad_rooms, _bad_rooms[:5])
 # staff doors: the guarded side's guard, and only those
 _GUARD_OF = {s["id"]: s.get("guard") for s in L["sectors"]}
-_ORDER = ("admin", "dome", "residences", "staff")
+_ORDER = ("admin", "dome", "residences", "maintenance", "staff")
 _bad_guard = []
 for dd in DR:
     gs = []
@@ -1297,11 +1302,12 @@ for dd in DR:
     if want != dd.get("guard"):
         _bad_guard.append((dd["id"], dd["name"], dd.get("guard"), want))
 ok("staff doors (%d): exactly the doors into a guarded sector, with the stricter guard" % sum(1 for dd in DR if dd.get("guard")),
-   not _bad_guard and sum(1 for dd in DR if dd.get("guard")) == 36, _bad_guard[:3])
+   not _bad_guard and sum(1 for dd in DR if dd.get("guard")) == 41, _bad_guard[:3])
 ok("the server room's door is the dome staff's; the casino back office's and the staff area's the staff's; the Staff "
-   "Residences' the residences'",
-   all(dd.get("guard") == "dome" for dd in DR if dd["kind"] == "server room") and
-   all(dd.get("guard") == "staff" for dd in DR if dd["kind"] in ("office", "staff room")) and
+   "Residences' the residences'; the maintenance level's five the maintenance level's",
+   all(dd.get("guard") == ("maintenance" if dd["name"].startswith("maintenance ") else "dome") for dd in DR if dd["kind"] == "server room") and
+   all(dd.get("guard") == ("maintenance" if dd["name"].startswith("maintenance ") else "staff") for dd in DR if dd["kind"] in ("office", "staff room")) and
+   sum(1 for dd in DR if dd.get("guard") == "maintenance") == 5 and
    all(dd.get("guard") == "residences" for dd in DR if dd["name"].startswith("SR")))
 ok("the light curtains the Penthouses and the Staff Residences had in their doorways are gone",
    not any(o["Name"] in ("penthouse door curtain", "staff residence door curtain") for o in added.values()))
@@ -1330,6 +1336,257 @@ ok("the glass 21.7 m up (0.3 m under the realm's collision lid at 22 m): above t
    all(design(o["Transform"]["Position"])[2] < FLs + 20.0 for o in added.values() if o["Name"] == "snow realm snowflake"), _zs[:3])
 _lid = [c for c in collisions.values() if c["Name"] == "snow realm lid collision"]
 ok("the realm's collision lid is still there over the glass", len(_lid) >= 30, len(_lid))
+
+# ------------------------------------------------------------------------------------------------ r18
+print("== r18: the maintenance level and the Grand Lift's eighth stop")
+R18 = L.get("r18") or {}
+ok("the layout carries the r18 level", all(k in R18 for k in ("rooms", "level", "lift", "cut", "doors", "sector", "landing", "props",
+                                                              "threshold", "entrance", "signs")), sorted(R18))
+_lvl = R18.get("level") or {}
+MTZ, MTC = _lvl.get("z", 0.0), _lvl.get("ceiling", 0.0)
+ok("the level: its floor 10 m under the Palace Cinema's stop (3908, world 14908), its ceiling 4.5 m up, under the lift "
+   "column's floor (3912.75)", MTZ == 3908.0 and MTC == 3912.5, (MTZ, MTC))
+# the elevator: one more floor at the bottom, the old ones where they were
+_gl = gl_[0]
+ok("the Grand Lift: 8 floors, the elevator standing at the maintenance stop (world z 14908), still starting at the Casino Ring",
+   len(_gl["Floors"]) == 8 and abs(_gl["Position"]["Z"] - (3908.0 + SZ)) < 1e-6 and _gl["StartFloor"] == 2
+   and _gl["Floors"][2]["Name"] == "Casino Ring" and [f["Height"] for f in _gl["Floors"]] == [0.0, 10.0, 147.0, 208.0, 284.0, 342.0, 508.0, 518.0]
+   and all(f.get("Door", True) for f in _gl["Floors"]), [(f["Height"], f["Name"]) for f in _gl["Floors"]])
+ok("the layout's grand_lift: base z 3908, eight heights and names", L["grand_lift"]["base_z"] == 3908.0 and
+   len(L["grand_lift"]["floors"]) == 8 and L["grand_lift"]["names"][0] == "Maintenance (staff only)", L["grand_lift"])
+LF = R18.get("lift") or {}
+ok("the lift's record: stops 3908..4426, the new pit at 3902.9 (5.1 m under the stop, as at every NCWE megabuilding lift)",
+   (LF.get("stops") or [None])[0] == 3908.0 and len(LF.get("stops") or []) == 8 and LF.get("pit") == 3902.9, LF.get("stops"))
+# the shaft down to the new pit
+_glp = {k: [o for o in added.values() if o["Name"] == "Grand Lift shaft " + k] for k in ("front", "side", "back", "pit", "underside", "inside")}
+_low = {k: sum(1 for o in v if design(o["Transform"]["Position"])[2] < 3912.85) for k, v in _glp.items()}
+ok("the shaft's front, sides, back and inside skin reach down to the new pit; its pit floor and underside there, none at the old one",
+   all(_low[k] > 0 for k in ("front", "side", "back", "inside")) and len(_glp["pit"]) >= 1 and len(_glp["underside"]) >= 1 and
+   all(abs(design(o["Transform"]["Position"])[2] - 3902.9) < 0.05 for k in ("pit", "underside") for o in _glp[k]), _low)
+_front_low = [o for o in _glp["front"] if design(o["Transform"]["Position"])[2] < 3912.85]
+_door_mid = (GLX - 1.32, GLY - 3.51, MTZ + 1.25)
+ok("its landing door is open in the front at the new stop, the wall or the landing glass beside it",
+   not any(covers(o, _door_mid) for o in _front_low) and
+   any(covers(o, (GLX - 1.32 + 3.0, GLY - 3.51, MTZ + 2.9)) for o in _glp["front"]), _door_mid)
+
+
+def q_rotate(q, v):
+    x, y, z, w = q
+    vx, vy, vz = v
+    tx, ty, tz = 2 * (y * vz - z * vy), 2 * (z * vx - x * vz), 2 * (x * vy - y * vx)
+    return (vx + w * tx + (y * tz - z * ty), vy + w * ty + (z * tx - x * tz), vz + w * tz + (x * ty - y * tx))
+
+
+def world_aabb(o, mn, mx):
+    t = o["Transform"]
+    q = t["Rotation"]
+    qq = (0.0, 0.0, 0.0, 1.0) if q.get("IsIdentity") else (q["X"], q["Y"], q["Z"], q["W"])
+    s_, p_ = t["Scale"], design(t["Position"])
+    pts = [q_rotate(qq, (cx * s_["X"], cy * s_["Y"], cz * s_["Z"])) for cx in (mn[0], mx[0]) for cy in (mn[1], mx[1]) for cz in (mn[2], mx[2])]
+    return (tuple(p_[i] + min(v[i] for v in pts) for i in range(3)), tuple(p_[i] + max(v[i] for v in pts) for i in range(3)))
+
+
+CAB = LF.get("cab") or [0, 0, 0, 0]
+ok("the cabin's footprint (x %.2f..%.2f, y %.2f..%.2f) inside the shaft" % tuple(CAB),
+   -15000.01 < CAB[0] < CAB[1] < -14992.99 and -5003.51 < CAB[2] < CAB[3] < -4997.28, CAB)
+_in_path = []
+for i_ in range(13):
+    for j_ in range(10):
+        for k_ in range(22):
+            q_ = (CAB[0] + 0.05 + (CAB[1] - CAB[0] - 0.1) * i_ / 12.0, CAB[2] + 0.05 + (CAB[3] - CAB[2] - 0.1) * j_ / 9.0, 3907.45 + 0.5 * k_)
+            h_ = hits(q_)
+            if h_:
+                _in_path.append((h_[0]["Name"], tuple(round(c, 2) for c in q_)))
+ok("no collision in the cabin's new path, from under the new stop up to the cinema's (2,860 points)", not _in_path, _in_path[:3])
+
+
+def tile_quad(o):
+    """A floor tile's four corners (x, y), turned and scaled as it lies."""
+    t = o["Transform"]
+    q = t["Rotation"]
+    qq = (0.0, 0.0, 0.0, 1.0) if q.get("IsIdentity") else (q["X"], q["Y"], q["Z"], q["W"])
+    s_, p_ = t["Scale"], design(t["Position"])
+    return [(p_[0] + v[0], p_[1] + v[1]) for v in (q_rotate(qq, (cx * s_["X"], cy * s_["Y"], 0.0))
+                                                   for cx, cy in ((-6.0, -6.0), (0.0, -6.0), (0.0, 0.0), (-6.0, 0.0)))]
+
+
+def quad_hits_rect(quad, r):
+    rect = [(r[0], r[2]), (r[1], r[2]), (r[1], r[3]), (r[0], r[3])]
+    axes = [(1.0, 0.0), (0.0, 1.0)] + [(-(quad[(i + 1) % 4][1] - quad[i][1]), quad[(i + 1) % 4][0] - quad[i][0]) for i in range(4)]
+    for nx_, ny_ in axes:
+        pa_ = [x_ * nx_ + y_ * ny_ for x_, y_ in quad]
+        pb_ = [x_ * nx_ + y_ * ny_ for x_, y_ in rect]
+        if max(pa_) <= min(pb_) or max(pb_) <= min(pa_):
+            return False
+    return True
+
+
+_tiles_in = [o["Name"] for o in added.values() if o["Name"] in ("lift plinth", "lift plinth underside", "lift column floor")
+             and quad_hits_rect(tile_quad(o), CAB)]
+ok("no tile of the lift column's floor or the plinth left over the cabin's path (%s out)" % (LF.get("removed")), not _tiles_in, _tiles_in[:3])
+_deck_cover = [(-15012.5, -14986.5, -5009.78, -4989.5), (-15002.5, -14992.5, -5224.3, -5009.78), (-15002.5, -14992.5, -4989.5, -4775.8)]
+_holes = []
+_kept = [world_aabb(o, (-6.0, -6.0, -0.1), (0.0, 0.0, 0.003)) for o in added.values() if o["Name"] == "lift column floor"]
+for i_ in range(-60, 61):
+    for j_ in range(-60, 61):
+        x_, y_ = GLX + i_ * 0.25 - 3.8, GLY + j_ * 0.25
+        r_ = math.hypot(x_ - CX, y_ - CY)
+        if r_ > 39.5 or any(a_ <= x_ <= b_ and c_ <= y_ <= d_ for a_, b_, c_, d_ in _deck_cover):
+            continue
+        if not any(b_[0][0] <= x_ <= b_[1][0] and b_[0][1] <= y_ <= b_[1][1] for b_ in _kept):
+            _holes.append((round(x_, 2), round(y_, 2)))
+ok("the lift column's floor still whole wherever it can be seen (outside the cinema deck and its bridges)", not _holes, _holes[:3])
+# the station mesh: cut where the lobby crosses the stem's wall, and nowhere else around
+CUT = (R18.get("cut") or {}).get("box") or [0] * 6
+ok("one cut box: x %.2f..%.2f, y %.2f..%.2f, z %.2f..%.2f" % tuple(CUT), (R18.get("cut") or {}).get("ops") == 1 and
+   CUT[4] < MTZ < MTC < CUT[5] and CUT[3] > -5003.6, CUT)
+_lob = list(box_samples(-15004.4, -14990.6, -5014.9, -5003.6, MTZ + 0.05, MTC + 0.2, step=0.5))
+_miss = [q_ for q_ in _lob if not inside_cut(*q_)]
+ok("the lobby and the corridor's first metres lie inside the cut boxes (%d samples)" % len(_lob), not _miss, _miss[:3])
+_outs = [(-15006.0, -5008.0, 3910.0), (-14988.8, -5006.0, 3910.0), (-14997.5, -5008.0, 3907.5), (-15003.0, -5016.0, 3907.0)]
+ok("the stem's wall stays beyond the lobby's walls and under its floor", not any(inside_cut(*q_) for q_ in _outs),
+   [q_ for q_ in _outs if inside_cut(*q_)])
+# the rooms: floor, ceiling, walls round each with only the doorways open
+RM = R18.get("rooms") or {}
+_names18 = ["lobby", "corridor", "security office", "server room", "janitor closet", "restroom", "showers"]
+ok("seven spaces: the lift lobby, the corridor, the security office, the server room, the janitor closet, the restroom, the showers",
+   sorted(RM) == sorted(_names18), sorted(RM))
+ok("every room under the lift column's floor (within r 40 of the axis)",
+   all(math.hypot(x_ - CX, y_ - CY) <= 40.0 for b_ in RM.values() for x_ in b_[:2] for y_ in b_[2:]))
+_nofl = []
+for nm_, (x0_, x1_, y0_, y1_) in RM.items():
+    for i_ in range(1, 6):
+        for j_ in range(1, 6):
+            q_ = (x0_ + (x1_ - x0_) * i_ / 6.0, y0_ + (y1_ - y0_) * j_ / 6.0, MTZ)
+            if not floor15(q_):
+                _nofl.append((nm_, round(q_[0], 2), round(q_[1], 2)))
+ok("floor collision under every room (25 points each)", not _nofl, _nofl[:3])
+TH = R18.get("threshold") or [0] * 4
+ok("the threshold into the cabin: floor from the shaft's front to 5 cm short of the cabin", floor15(((TH[0] + TH[1]) / 2.0, (TH[2] + TH[3]) / 2.0, MTZ))
+   and abs(TH[3] - (CAB[2] - 0.05)) < 1e-6, TH)
+_tiles = {nm_: (cnt("maintenance %s floor" % nm_), cnt("maintenance %s ceiling" % nm_)) for nm_ in RM}
+ok("floor tiles and a ceiling over every room", all(a_ >= 1 and b_ >= 1 for a_, b_ in _tiles.values()), _tiles)
+_DOORS18 = [dd for dd in DR if dd["name"].startswith("maintenance ")]
+_open_at = [(dd["cx"], dd["cy"], dd["w"]) for dd in _DOORS18]
+
+
+def _opening(x_, y_):
+    if abs(y_ - (-5003.51)) < 0.2 and abs(x_ - (GLX - 1.32)) < 1.45:                  # the lift's landing door
+        return True
+    if abs(y_ - (-5012.0)) < 0.2 and -15000.0 + 0.05 < x_ < -14995.0 - 0.05:          # the corridor's mouth
+        return True
+    return any(math.hypot(x_ - cx_, y_ - cy_) < w_ / 2.0 - 0.1 for cx_, cy_, w_ in _open_at)
+
+
+_gaps, _shut = [], []
+for nm_, (x0_, x1_, y0_, y1_) in RM.items():
+    sides = [((x0_, y0_), (x1_, y0_), (0.0, -1.0)), ((x0_, y1_), (x1_, y1_), (0.0, 1.0)),
+             ((x0_, y0_), (x0_, y1_), (-1.0, 0.0)), ((x1_, y0_), (x1_, y1_), (1.0, 0.0))]
+    for (ax_, ay_), (bx_, by_), (nx_, ny_) in sides:
+        L_s = math.hypot(bx_ - ax_, by_ - ay_)
+        n_s = int(L_s / 0.4)
+        for k_ in range(1, n_s):
+            t_ = k_ / float(n_s)
+            x_, y_ = ax_ + (bx_ - ax_) * t_, ay_ + (by_ - ay_) * t_
+            if min(t_ * L_s, (1 - t_) * L_s) < 0.2:
+                continue
+            q_ = (x_ + nx_ * 0.05, y_ + ny_ * 0.05, MTZ + 1.0)
+            b_ = blockers15(q_)
+            if _opening(x_, y_):
+                if [n for n in b_ if "maintenance" in n or "shaft" in n]:
+                    _shut.append((nm_, round(x_, 2), round(y_, 2), b_[:1]))
+            elif not b_:
+                _gaps.append((nm_, round(x_, 2), round(y_, 2)))
+ok("walls round every room (a point every 0.4 m along each side, 1 m up): solid but for the doorways", not _gaps, _gaps[:4])
+ok("...and the doorways, the corridor's mouth and the lift's door open", not _shut, _shut[:3])
+# the doors
+ok("five doors (D701..D705): the security office, the server room, the janitor closet, the restroom, the showers -- the "
+   "framed sliding double door, locked for guests (guard maintenance), the level's sector either side",
+   sorted(dd["name"] for dd in _DOORS18) == sorted("maintenance " + n_ for n_ in ("security office", "server room", "janitor closet",
+                                                                                   "restroom", "showers"))
+   and sorted(dd["id"] for dd in _DOORS18) == ["D701", "D702", "D703", "D704", "D705"] == sorted(R18.get("doors") or [])
+   and all(dd["fitting"] == "embedded" and dd["guard"] == "maintenance" and dd["sectors"] == ["MT", "MT"] and dd["z"] == MTZ
+           and abs(dd["w"] - 3.0) < 1e-6 and abs(dd["h"] - 2.45) < 1e-6 for dd in _DOORS18), [(dd["id"], dd["name"]) for dd in _DOORS18])
+# the sector
+_si = {s_["id"]: i_ for i_, s_ in enumerate(L["sectors"])}
+MTS = SECT.get("MT") or {}
+ok("sector MT 'Maintenance level', guard maintenance, before the Grand Lift's (C0, now from the new pit)",
+   MTS.get("guard") == "maintenance" and MTS.get("name") == "Maintenance level" and _si.get("MT", 99) < _si.get("C0", -1)
+   and SECT["C0"]["z0"] <= 3902.9, (MTS, SECT["C0"]["z0"]))
+_wrong = [(nm_, first_sector((b_[0] + b_[1]) / 2.0, (b_[2] + b_[3]) / 2.0, MTZ + 0.1)) for nm_, b_ in RM.items()
+          if first_sector((b_[0] + b_[1]) / 2.0, (b_[2] + b_[3]) / 2.0, MTZ + 0.1) != "MT"]
+ok("every room's middle, a player standing there, is the level's sector", not _wrong, _wrong)
+ok("in the lift's cabin at the maintenance stop a player is in the lift (C0): only stepping out counts",
+   first_sector(GLX, GLY, MTZ + 0.1) == "C0" and first_sector(GLX - 1.32, -5002.6, MTZ + 0.1) == "C0"
+   and first_sector(GLX - 1.32, -5004.0, MTZ + 0.1) == "MT")
+_gd = (L.get("r17") or {}).get("doors") or []
+# the props the owner asked for, each in its room
+_where = {"security office": ("maintenance camera screen", "maintenance security desk", "maintenance security desk screen",
+                              "maintenance security console", "maintenance weapon locker"),
+          "server room": ("maintenance server rack", "maintenance server room control panel", "maintenance power panel",
+                          "maintenance electrical cabinet"),
+          "janitor closet": ("maintenance mop", "maintenance broom", "maintenance mop bucket", "maintenance bucket",
+                             "maintenance steel bucket", "maintenance cleaning bottle", "maintenance supply shelf",
+                             "maintenance utility sink", "maintenance brush", "maintenance dustpan"),
+          "restroom": ("maintenance toilet", "maintenance urinal", "maintenance urinal divider", "maintenance washbasin",
+                       "maintenance mirror", "maintenance toilet stall wall"),
+          "showers": ("maintenance shower", "maintenance shower cabin", "maintenance locker", "maintenance locker room bench",
+                      "maintenance towels")}
+_need = {"maintenance camera screen": 12, "maintenance security desk": 1, "maintenance security desk screen": 3,
+         "maintenance security console": 3, "maintenance weapon locker": 3, "maintenance server rack": 12,
+         "maintenance server room control panel": 1, "maintenance power panel": 1, "maintenance electrical cabinet": 2,
+         "maintenance mop": 2, "maintenance broom": 2, "maintenance mop bucket": 1, "maintenance bucket": 3,
+         "maintenance steel bucket": 4, "maintenance cleaning bottle": 16, "maintenance supply shelf": 2, "maintenance utility sink": 1,
+         "maintenance brush": 1, "maintenance dustpan": 1, "maintenance toilet": 3, "maintenance urinal": 3,
+         "maintenance urinal divider": 2, "maintenance washbasin": 2, "maintenance mirror": 4, "maintenance toilet stall wall": 3,
+         "maintenance shower": 4, "maintenance shower cabin": 2, "maintenance locker": 4, "maintenance locker room bench": 1,
+         "maintenance towels": 2}
+_cnts = {k_: cnt(k_) for k_ in _need}
+ok("security panels and screens, servers, mops, brooms, buckets, sinks, toilets, urinals, showers: every one asked for",
+   all(_cnts[k_] == v_ for k_, v_ in _need.items()), {k_: (_cnts[k_], v_) for k_, v_ in _need.items() if _cnts[k_] != v_})
+_CENTRE = {"maintenance toilet stall wall": (1.53, 0.05)}       # pivots off the mesh: check the mesh's middle
+_out = []
+for room_, names_ in _where.items():
+    x0_, x1_, y0_, y1_ = RM[room_]
+    for o in added.values():
+        if o["Name"] in names_:
+            q_ = design(o["Transform"]["Position"])
+            if o["Name"] in _CENTRE:
+                a_ = math.radians(yaw_of(o))
+                lx_, ly_ = _CENTRE[o["Name"]]
+                q_ = (q_[0] + lx_ * math.cos(a_) - ly_ * math.sin(a_), q_[1] + lx_ * math.sin(a_) + ly_ * math.cos(a_), q_[2])
+            if not (x0_ - 0.06 <= q_[0] <= x1_ + 0.06 and y0_ - 0.06 <= q_[1] <= y1_ + 0.06 and MTZ - 0.01 <= q_[2] <= MTC):
+                _out.append((o["Name"], tuple(round(c, 2) for c in q_)))
+ok("...each inside its room", not _out, _out[:3])
+_panels = [design(o["Transform"]["Position"]) for o in added.values() if o["Name"] in ("maintenance security panel", "maintenance fuse box")]
+ok("security panels and fuse boxes on the walls of the security office, the corridor and the lobby (%d)" % len(_panels),
+   len(_panels) >= 10 and all(any(abs(q_[0] - w_) < 0.35 for w_ in (-15012.0, -15000.0, -14995.0, -14990.5)) or
+                              any(abs(q_[1] - w_) < 0.35 for w_ in (-5024.0,)) for q_ in _panels), _panels[:2])
+_solid18 = [c["Name"] for c in collisions.values() if c["Name"].startswith("maintenance ") and c["Name"].endswith(" collision")]
+ok("collision on the furniture: desk, consoles, racks, shelves, sinks, stalls, urinals, cabins, lockers, bench (%d boxes)" % len(_solid18),
+   all(any(n_.startswith(k_) for n_ in _solid18) for k_ in ("maintenance security desk", "maintenance security consoles",
+                                                           "maintenance server rack", "maintenance supply shelves", "maintenance utility sink",
+                                                           "maintenance washbasins", "maintenance toilet stall wall", "maintenance urinals",
+                                                           "maintenance shower cabin", "maintenance lockers", "maintenance locker room bench",
+                                                           "maintenance power panel", "maintenance weapon lockers")))
+_lettered = {}
+for o in added.values():
+    if o["Name"].startswith("maintenance sign "):
+        _lettered[o["Name"][-1]] = _lettered.get(o["Name"][-1], 0) + 1
+_texts = [s_["text"] for s_ in R18.get("signs") or []]
+ok("signs: MAINTENANCE and STAFF ONLY over the corridor, GRAND LIFT on its other side, a name over every door, POWER over "
+   "the power panel, SECURITY over the camera wall",
+   sorted(_texts) == sorted(["MAINTENANCE", "STAFF ONLY", "GRAND LIFT", "SECURITY", "SERVER ROOM", "JANITOR", "RESTROOM", "SHOWERS",
+                             "SECURITY", "POWER"]) and sum(_lettered.values()) == sum(len(t_.replace(" ", "")) for t_ in _texts), _texts)
+_l18 = [e for e in elements.values() if e["Properties"].get("Kind") == 0 and (e["Name"] or "").startswith("maintenance ")]
+ok("lights in every room (%d)" % len(_l18), len(_l18) >= 15 and all(any(nm_.split()[0] in (e["Name"] or "") for e in _l18)
+                                                                    for nm_ in ("lobby", "corridor", "security", "server", "janitor",
+                                                                                "restroom", "showers")))
+LDm = R18.get("landing") or {}
+ok("the new landing: glass beside the door, its floor walkable from the door, no edge into a drop",
+   LDm.get("panes", 0) >= 2 and (LDm.get("floor") or [{}])[0].get("start") == "floor" and (LDm.get("floor") or [{}])[0].get("reachable", 0) > 2000
+   and not LDm.get("open"), {k_: LDm.get(k_) for k_ in ("panes", "posts", "lights", "floor")})
+ok("the monitoring office's wall shows the level (MT)", any(x_["id"] == "MT" for x_ in MO.get("screens", [])))
 
 print("== r17: the project's size")
 _size = os.path.getsize(world_path)

@@ -35,9 +35,10 @@ with open(os.path.join(out_dir, os.path.splitext(os.path.basename(dst))[0] + ".l
     _json.dump({"shift": SHIFT, "station_center_design": STATION_C, "ring_center_design": (CX, CY),
                 "sectors": SECTORS, "points": NEW_POINTS, "space": SPACE_INFO,
                 "grand_lift": {"x": GL_X, "y": GL_Y, "floors": [f["Height"] for f in grand["Floors"]],
-                               "names": [f["Name"] for f in grand["Floors"]], "base_z": D1_Z},
+                               "names": [f["Name"] for f in grand["Floors"]], "base_z": globals().get("GL_BASE_Z", D1_Z)},
                 "admin_box": (AX0, AY0, ADMIN_Z, AX1, AY1, ADMIN_Z + AH), "dome": (CX, CY, ADMIN_Z, DOME_R), "cabin": CAB, "shuttle": (SX0, SY0, SZ0, SYAW),
                 "north_lift": NORTH_INFO["lift"], "hotel": HOTEL_LAYOUT,
                 "penthouses": globals().get("PH_LAYOUT"), "r15": globals().get("R15_LAYOUT"),
-                "r16": globals().get("R16_LAYOUT"), "r17": globals().get("R17_LAYOUT")},
+                "r16": globals().get("R16_LAYOUT"), "r17": globals().get("R17_LAYOUT"),
+                "r18": globals().get("R18_LAYOUT")},
                f_, indent=1)

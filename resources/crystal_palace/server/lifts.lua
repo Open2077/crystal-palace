@@ -11,9 +11,10 @@
 --
 -- Open77 sends a lift's state to the games within 225 m of one point and keeps sending it up to 275 m. Each lift is
 -- adopted at a point on its shaft from which its landings are in reach (the start lines list every landing). The Grand
--- Lift's 508 m shaft is too tall for one point: it sits at its first point (the Sky Deck end) and moves to the next one
--- (the Palace Cinema end) while players come back towards the cinema's landing and nobody is near its top -- only while
--- it stands still.
+-- Lift's 518 m shaft (r18: down to the maintenance level) is too tall for one point: it sits at its first point (the
+-- Sky Deck end) and moves to the next one (the Palace Cinema end, from which the maintenance level is in reach too)
+-- while players come back towards the cinema's or the maintenance level's landing and nobody is near its top -- only
+-- while it stands still.
 --
 -- Logged: every adoption and where the hash came from, each game that shows a lift synced (once per player and lift), a
 -- game that still shows its own copy within reach, every trip (from, to, how long, who stood in the cabin), every move
