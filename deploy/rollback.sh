@@ -74,6 +74,28 @@ while [ "$(date +%s)" -lt "$deadline" ]; do
 done
 log "listening: ${listening:-<not seen>}"
 [ -n "$listening" ] || fail "$UNIT did not report listening within ${WAIT_SECONDS}s"
+# A resource this deploy added (no earlier copy in the backup) was moved out above while the server still ran it. As
+# the server let go of it (its hot reload noticing the folder gone, or the restart) it wrote the resource's Open77.kvp
+# store back into resources/<name>/data -- for crystal_palace_games the players' casino chips. That store goes after
+# the folder it belongs to, so resources/ is exactly as it was before the deploy.
+while read -r r; do
+  [ -n "$r" ] || continue
+  [ ! -e "$BACKUP/resources/$r" ] && [ -d "$TARGET/resources/$r" ] && [ ! -e "$TARGET/resources/$r/open77.lua" ] || continue
+  if [ -d "$TARGET/resources/$r/data" ] && [ -n "$(ls -A "$TARGET/resources/$r/data")" ]; then
+    dest="$BACKUP/removed-$TS/$r/data"
+    if [ -e "$dest" ]; then mv "$dest" "$dest.before-stop"; fi
+    mkdir -p "$BACKUP/removed-$TS/$r"
+    mv "$TARGET/resources/$r/data" "$dest"
+    log "resources/$r/data, written by the server as it let go of $r (its newest Open77.kvp store), moved to $dest"
+  elif [ -d "$TARGET/resources/$r/data" ]; then
+    rmdir "$TARGET/resources/$r/data" || true
+  fi
+  if rmdir "$TARGET/resources/$r" 2>/dev/null; then
+    log "resources/$r: the folder the server left behind is gone again"
+  else
+    log "WARNING: resources/$r is still there with: $(ls -A "$TARGET/resources/$r" | head -n 5 | tr '\n' ' ')(left alone)"
+  fi
+done < "$BACKUP/installed.list"
 sleep 5
 serverlog_since_start | grep -a -E 'listening on UDP|ERR\]|FTL\]' | redact | tail -n 8 | sed 's/^/    | /' || true
 # The server starts resources in resources.load order and stops at the first one that fails to start, so count them.

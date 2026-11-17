@@ -1,0 +1,1969 @@
+[
+ {
+  "state": {
+   "room": "Table Games",
+   "shoe": {
+    "left": 312,
+    "total": 312
+   },
+   "dealer": {
+    "soft": false,
+    "shown": false,
+    "cards": {},
+    "bj": false
+   },
+   "seq": 3,
+   "phase": "betting",
+   "id": "G001",
+   "endsIn": 19920,
+   "game": "blackjack",
+   "seats": [
+    {
+     "n": 1,
+     "ready": false,
+     "empty": true,
+     "bet": 0
+    },
+    {
+     "name": "Matt",
+     "me": true,
+     "ghost": false,
+     "n": 2,
+     "ready": false,
+     "bet": 100
+    },
+    {
+     "name": "Riley",
+     "me": false,
+     "ghost": false,
+     "n": 3,
+     "ready": false,
+     "bet": 250
+    },
+    {
+     "n": 4,
+     "ready": false,
+     "empty": true,
+     "bet": 0
+    }
+   ],
+   "limits": [
+    10,
+    1000
+   ],
+   "you": {
+    "chips": 9900,
+    "seat": 2
+   },
+   "tier": "std",
+   "msg": "Bets close soon.",
+   "total": 20000
+  },
+  "game": "blackjack",
+  "seated": {
+   "game": "blackjack",
+   "seat": 2,
+   "table": "G001",
+   "posed": true,
+   "chips": 10000,
+   "pose": "chair"
+  },
+  "label": "blackjack betting"
+ },
+ {
+  "state": {
+   "room": "Table Games",
+   "shoe": {
+    "left": 7,
+    "total": 312
+   },
+   "turn": {
+    "seat": 2,
+    "hand": 1
+   },
+   "dealer": {
+    "soft": false,
+    "shown": false,
+    "cards": [
+     "6D",
+     "??"
+    ],
+    "bj": false,
+    "total": 6
+   },
+   "seq": 12,
+   "phase": "players",
+   "id": "G001",
+   "endsIn": 19920,
+   "game": "blackjack",
+   "seats": [
+    {
+     "n": 1,
+     "ready": false,
+     "empty": true,
+     "bet": 0
+    },
+    {
+     "name": "Matt",
+     "last": 100,
+     "me": true,
+     "ghost": false,
+     "n": 2,
+     "hands": [
+      {
+       "soft": false,
+       "cards": [
+        "8S",
+        "8H"
+       ],
+       "bj": false,
+       "split": false,
+       "bet": 100,
+       "bust": false,
+       "doubled": false,
+       "done": false,
+       "total": 16
+      }
+     ],
+     "ready": false,
+     "bet": 0
+    },
+    {
+     "name": "Riley",
+     "last": 250,
+     "me": false,
+     "ghost": false,
+     "n": 3,
+     "hands": [
+      {
+       "soft": false,
+       "cards": [
+        "KH",
+        "9C"
+       ],
+       "bj": false,
+       "split": false,
+       "bet": 250,
+       "bust": false,
+       "doubled": false,
+       "done": false,
+       "total": 19
+      }
+     ],
+     "ready": false,
+     "bet": 0
+    },
+    {
+     "n": 4,
+     "ready": false,
+     "empty": true,
+     "bet": 0
+    }
+   ],
+   "limits": [
+    10,
+    1000
+   ],
+   "you": {
+    "chips": 9900,
+    "lastBet": 100,
+    "seat": 2,
+    "can": {
+     "hit": true,
+     "split": true,
+     "stand": true,
+     "double": true
+    }
+   },
+   "tier": "std",
+   "msg": "Matt to play: 16.",
+   "total": 20000
+  },
+  "game": "blackjack",
+  "seated": {
+   "game": "blackjack",
+   "seat": 2,
+   "table": "G001",
+   "posed": true,
+   "chips": 10000,
+   "pose": "chair"
+  },
+  "label": "blackjack my turn (pair of 8s)"
+ },
+ {
+  "state": {
+   "room": "Table Games",
+   "shoe": {
+    "left": 6,
+    "total": 312
+   },
+   "turn": {
+    "seat": 2,
+    "hand": 1
+   },
+   "dealer": {
+    "soft": false,
+    "shown": false,
+    "cards": [
+     "6D",
+     "??"
+    ],
+    "bj": false,
+    "total": 6
+   },
+   "seq": 15,
+   "phase": "players",
+   "id": "G001",
+   "endsIn": 19920,
+   "game": "blackjack",
+   "seats": [
+    {
+     "n": 1,
+     "ready": false,
+     "empty": true,
+     "bet": 0
+    },
+    {
+     "name": "Matt",
+     "last": 100,
+     "me": true,
+     "ghost": false,
+     "n": 2,
+     "hands": [
+      {
+       "soft": false,
+       "cards": [
+        "8S",
+        "3D"
+       ],
+       "bj": false,
+       "split": true,
+       "bet": 100,
+       "bust": false,
+       "doubled": false,
+       "done": false,
+       "total": 11
+      },
+      {
+       "soft": false,
+       "cards": [
+        "8H"
+       ],
+       "bj": false,
+       "split": true,
+       "bet": 100,
+       "bust": false,
+       "doubled": false,
+       "done": false,
+       "total": 8
+      }
+     ],
+     "ready": false,
+     "bet": 0
+    },
+    {
+     "name": "Riley",
+     "last": 250,
+     "me": false,
+     "ghost": false,
+     "n": 3,
+     "hands": [
+      {
+       "soft": false,
+       "cards": [
+        "KH",
+        "9C"
+       ],
+       "bj": false,
+       "split": false,
+       "bet": 250,
+       "bust": false,
+       "doubled": false,
+       "done": false,
+       "total": 19
+      }
+     ],
+     "ready": false,
+     "bet": 0
+    },
+    {
+     "n": 4,
+     "ready": false,
+     "empty": true,
+     "bet": 0
+    }
+   ],
+   "limits": [
+    10,
+    1000
+   ],
+   "you": {
+    "chips": 9800,
+    "lastBet": 100,
+    "seat": 2,
+    "can": {
+     "hit": true,
+     "split": false,
+     "stand": true,
+     "double": true
+    }
+   },
+   "tier": "std",
+   "msg": "Matt to play hand 1: 11.",
+   "total": 20000
+  },
+  "game": "blackjack",
+  "seated": {
+   "game": "blackjack",
+   "seat": 2,
+   "table": "G001",
+   "posed": true,
+   "chips": 10000,
+   "pose": "chair"
+  },
+  "label": "blackjack after the split"
+ },
+ {
+  "state": {
+   "room": "Table Games",
+   "shoe": {
+    "left": 4,
+    "total": 312
+   },
+   "dealer": {
+    "soft": false,
+    "shown": true,
+    "cards": [
+     "6D",
+     "QS",
+     "TD"
+    ],
+    "bj": false,
+    "total": 26
+   },
+   "seq": 22,
+   "phase": "settle",
+   "id": "G001",
+   "endsIn": 6470,
+   "game": "blackjack",
+   "seats": [
+    {
+     "n": 1,
+     "ready": false,
+     "empty": true,
+     "bet": 0
+    },
+    {
+     "name": "Matt",
+     "last": 100,
+     "me": true,
+     "hands": [
+      {
+       "result": "win",
+       "soft": false,
+       "cards": [
+        "8S",
+        "3D"
+       ],
+       "bj": false,
+       "back": 200,
+       "split": true,
+       "bet": 100,
+       "bust": false,
+       "doubled": false,
+       "done": true,
+       "total": 11
+      },
+      {
+       "result": "win",
+       "soft": false,
+       "cards": [
+        "8H",
+        "5C"
+       ],
+       "bj": false,
+       "back": 200,
+       "split": true,
+       "bet": 100,
+       "bust": false,
+       "doubled": false,
+       "done": true,
+       "total": 13
+      }
+     ],
+     "ready": false,
+     "bet": 0,
+     "n": 2,
+     "ghost": false,
+     "net": 200
+    },
+    {
+     "name": "Riley",
+     "last": 250,
+     "me": false,
+     "hands": [
+      {
+       "result": "win",
+       "soft": false,
+       "cards": [
+        "KH",
+        "9C"
+       ],
+       "bj": false,
+       "back": 500,
+       "split": false,
+       "bet": 250,
+       "bust": false,
+       "doubled": false,
+       "done": true,
+       "total": 19
+      }
+     ],
+     "ready": false,
+     "bet": 0,
+     "n": 3,
+     "ghost": false,
+     "net": 250
+    },
+    {
+     "n": 4,
+     "ready": false,
+     "empty": true,
+     "bet": 0
+    }
+   ],
+   "limits": [
+    10,
+    1000
+   ],
+   "you": {
+    "chips": 10200,
+    "seat": 2,
+    "lastBet": 100
+   },
+   "tier": "std",
+   "msg": "Dealer busts with 26.",
+   "total": 6500
+  },
+  "game": "blackjack",
+  "seated": {
+   "game": "blackjack",
+   "seat": 2,
+   "table": "G001",
+   "posed": true,
+   "chips": 10000,
+   "pose": "chair"
+  },
+  "label": "blackjack settle"
+ },
+ {
+  "state": {
+   "phase": "betting",
+   "room": "Baccarat",
+   "shoe": {
+    "left": 416,
+    "total": 416
+   },
+   "banker": {
+    "cards": {}
+   },
+   "player": {
+    "cards": {}
+   },
+   "seq": 3,
+   "roads": {},
+   "id": "G145",
+   "endsIn": 19850,
+   "game": "baccarat",
+   "seats": [
+    {
+     "n": 1,
+     "ready": false,
+     "empty": true,
+     "bets": {
+      "bpair": 0,
+      "player": 0,
+      "tie": 0,
+      "banker": 0,
+      "ppair": 0
+     }
+    },
+    {
+     "name": "Matt",
+     "me": true,
+     "ghost": false,
+     "n": 2,
+     "ready": false,
+     "bets": {
+      "bpair": 10,
+      "player": 0,
+      "tie": 25,
+      "banker": 200,
+      "ppair": 0
+     }
+    },
+    {
+     "n": 3,
+     "ready": false,
+     "empty": true,
+     "bets": {
+      "bpair": 0,
+      "player": 0,
+      "tie": 0,
+      "banker": 0,
+      "ppair": 0
+     }
+    },
+    {
+     "n": 4,
+     "ready": false,
+     "empty": true,
+     "bets": {
+      "bpair": 0,
+      "player": 0,
+      "tie": 0,
+      "banker": 0,
+      "ppair": 0
+     }
+    }
+   ],
+   "limits": [
+    10,
+    2000
+   ],
+   "you": {
+    "chips": 9765,
+    "seat": 2,
+    "hasLast": false
+   },
+   "tier": "std",
+   "msg": "Place your bets: Player, Banker or Tie.",
+   "total": 20000
+  },
+  "game": "baccarat",
+  "seated": {
+   "game": "baccarat",
+   "seat": 2,
+   "table": "G145",
+   "posed": true,
+   "chips": 10000,
+   "pose": "chair"
+  },
+  "label": "baccarat betting"
+ },
+ {
+  "state": {
+   "room": "Baccarat",
+   "banker": {
+    "total": 8,
+    "cards": [
+     "6H",
+     "2C"
+    ]
+   },
+   "roads": [
+    {
+     "w": "B"
+    },
+    {
+     "w": "B"
+    },
+    {
+     "w": "P"
+    },
+    {
+     "w": "B"
+    },
+    {
+     "w": "B"
+    },
+    {
+     "w": "P"
+    },
+    {
+     "w": "T"
+    },
+    {
+     "w": "B"
+    },
+    {
+     "w": "P"
+    },
+    {
+     "w": "B"
+    },
+    {
+     "w": "B"
+    },
+    {
+     "w": "P"
+    },
+    {
+     "w": "B"
+    },
+    {
+     "w": "T"
+    },
+    {
+     "w": "P"
+    },
+    {
+     "w": "B"
+    },
+    {
+     "w": "B"
+    },
+    {
+     "w": "P"
+    },
+    {
+     "w": "B"
+    },
+    {
+     "w": "B"
+    },
+    {
+     "w": "T"
+    },
+    {
+     "w": "B"
+    },
+    {
+     "w": "B"
+    },
+    {
+     "w": "P"
+    },
+    {
+     "w": "B"
+    },
+    {
+     "w": "B"
+    },
+    {
+     "w": "P"
+    },
+    {
+     "w": "T"
+    },
+    {
+     "w": "B"
+    },
+    {
+     "w": "P"
+    },
+    {
+     "b": 8,
+     "p": 7,
+     "nat": true,
+     "w": "B"
+    }
+   ],
+   "phase": "settle",
+   "player": {
+    "total": 7,
+    "cards": [
+     "4S",
+     "3D"
+    ]
+   },
+   "tier": "std",
+   "msg": "Banker wins, 8 to 7.",
+   "shoe": {
+    "left": 2,
+    "total": 416
+   },
+   "seq": 9,
+   "endsIn": 6450,
+   "game": "baccarat",
+   "id": "G145",
+   "limits": [
+    10,
+    2000
+   ],
+   "you": {
+    "chips": 10155,
+    "seat": 2,
+    "hasLast": true
+   },
+   "winner": "banker",
+   "seats": [
+    {
+     "n": 1,
+     "ready": false,
+     "empty": true,
+     "bets": {
+      "bpair": 0,
+      "player": 0,
+      "tie": 0,
+      "banker": 0,
+      "ppair": 0
+     }
+    },
+    {
+     "name": "Matt",
+     "me": true,
+     "ghost": false,
+     "n": 2,
+     "bets": {
+      "bpair": 10,
+      "player": 0,
+      "tie": 25,
+      "banker": 200,
+      "ppair": 0
+     },
+     "ready": false,
+     "net": 155
+    },
+    {
+     "n": 3,
+     "ready": false,
+     "empty": true,
+     "bets": {
+      "bpair": 0,
+      "player": 0,
+      "tie": 0,
+      "banker": 0,
+      "ppair": 0
+     }
+    },
+    {
+     "n": 4,
+     "ready": false,
+     "empty": true,
+     "bets": {
+      "bpair": 0,
+      "player": 0,
+      "tie": 0,
+      "banker": 0,
+      "ppair": 0
+     }
+    }
+   ],
+   "total": 6500
+  },
+  "game": "baccarat",
+  "seated": {
+   "game": "baccarat",
+   "seat": 2,
+   "table": "G145",
+   "posed": true,
+   "chips": 10000,
+   "pose": "chair"
+  },
+  "label": "baccarat settle (third cards)"
+ },
+ {
+  "state": {
+   "room": "Table Games",
+   "history": {},
+   "seq": 12,
+   "phase": "betting",
+   "id": "G002",
+   "endsIn": 24040,
+   "game": "roulette",
+   "seats": [
+    {
+     "name": "Jess",
+     "me": false,
+     "ghost": false,
+     "n": 1,
+     "ready": false,
+     "bets": [
+      {
+       "amount": 100,
+       "key": "black"
+      },
+      {
+       "amount": 50,
+       "key": "n17"
+      }
+     ],
+     "total": 150
+    },
+    {
+     "name": "Matt",
+     "me": true,
+     "ghost": false,
+     "n": 2,
+     "ready": false,
+     "bets": [
+      {
+       "amount": 25,
+       "key": "c13"
+      },
+      {
+       "amount": 50,
+       "key": "col3"
+      },
+      {
+       "amount": 50,
+       "key": "doz2"
+      },
+      {
+       "amount": 25,
+       "key": "f4"
+      },
+      {
+       "amount": 25,
+       "key": "l25"
+      },
+      {
+       "amount": 25,
+       "key": "n17"
+      },
+      {
+       "amount": 100,
+       "key": "red"
+      },
+      {
+       "amount": 25,
+       "key": "s0_3"
+      },
+      {
+       "amount": 25,
+       "key": "s17_20"
+      },
+      {
+       "amount": 25,
+       "key": "st31"
+      },
+      {
+       "amount": 25,
+       "key": "t012"
+      }
+     ],
+     "total": 400
+    },
+    {
+     "bets": {},
+     "empty": true,
+     "n": 3,
+     "ready": false,
+     "total": 0
+    }
+   ],
+   "limits": [
+    5,
+    2000
+   ],
+   "you": {
+    "chips": 9600,
+    "seat": 2,
+    "hasLast": false
+   },
+   "tier": "std",
+   "msg": "Place your bets.",
+   "total": 25000
+  },
+  "game": "roulette",
+  "seated": {
+   "game": "roulette",
+   "seat": 2,
+   "table": "G002",
+   "posed": true,
+   "chips": 10000,
+   "pose": "barsit"
+  },
+  "label": "roulette betting"
+ },
+ {
+  "state": {
+   "room": "Table Games",
+   "history": [
+    32,
+    15,
+    0,
+    26,
+    3,
+    35,
+    12,
+    28,
+    7,
+    29,
+    18,
+    17
+   ],
+   "spin": {
+    "dir": -1,
+    "wheel0": 105,
+    "done": false,
+    "ms": 9000,
+    "n": 17,
+    "ballTurns": 8,
+    "wheelTurns": 2.5,
+    "id": 1
+   },
+   "seq": 14,
+   "phase": "spinning",
+   "id": "G002",
+   "endsIn": 8940,
+   "game": "roulette",
+   "seats": [
+    {
+     "name": "Jess",
+     "me": false,
+     "ghost": false,
+     "n": 1,
+     "ready": true,
+     "bets": [
+      {
+       "amount": 100,
+       "key": "black"
+      },
+      {
+       "amount": 50,
+       "key": "n17"
+      }
+     ],
+     "total": 150
+    },
+    {
+     "name": "Matt",
+     "me": true,
+     "ghost": false,
+     "n": 2,
+     "ready": true,
+     "bets": [
+      {
+       "amount": 25,
+       "key": "c13"
+      },
+      {
+       "amount": 50,
+       "key": "col3"
+      },
+      {
+       "amount": 50,
+       "key": "doz2"
+      },
+      {
+       "amount": 25,
+       "key": "f4"
+      },
+      {
+       "amount": 25,
+       "key": "l25"
+      },
+      {
+       "amount": 25,
+       "key": "n17"
+      },
+      {
+       "amount": 100,
+       "key": "red"
+      },
+      {
+       "amount": 25,
+       "key": "s0_3"
+      },
+      {
+       "amount": 25,
+       "key": "s17_20"
+      },
+      {
+       "amount": 25,
+       "key": "st31"
+      },
+      {
+       "amount": 25,
+       "key": "t012"
+      }
+     ],
+     "total": 400
+    },
+    {
+     "bets": {},
+     "empty": true,
+     "n": 3,
+     "ready": false,
+     "total": 0
+    }
+   ],
+   "limits": [
+    5,
+    2000
+   ],
+   "you": {
+    "chips": 9600,
+    "seat": 2,
+    "hasLast": true
+   },
+   "tier": "std",
+   "msg": "No more bets.",
+   "total": 9000
+  },
+  "game": "roulette",
+  "seated": {
+   "game": "roulette",
+   "seat": 2,
+   "table": "G002",
+   "posed": true,
+   "chips": 10000,
+   "pose": "barsit"
+  },
+  "label": "roulette spinning"
+ },
+ {
+  "state": {
+   "room": "Table Games",
+   "result": 17,
+   "history": [
+    32,
+    15,
+    0,
+    26,
+    3,
+    35,
+    12,
+    28,
+    7,
+    29,
+    18,
+    17
+   ],
+   "spin": {
+    "dir": -1,
+    "wheel0": 105,
+    "done": true,
+    "ms": 9000,
+    "n": 17,
+    "ballTurns": 8,
+    "wheelTurns": 2.5,
+    "id": 1
+   },
+   "seq": 15,
+   "phase": "settle",
+   "id": "G002",
+   "endsIn": 6440,
+   "game": "roulette",
+   "seats": [
+    {
+     "name": "Jess",
+     "me": false,
+     "back": 2000,
+     "ready": false,
+     "ghost": false,
+     "n": 1,
+     "net": 1850,
+     "bets": [
+      {
+       "key": "black",
+       "back": 200,
+       "amount": 100
+      },
+      {
+       "key": "n17",
+       "back": 1800,
+       "amount": 50
+      }
+     ],
+     "total": 150
+    },
+    {
+     "name": "Matt",
+     "me": true,
+     "back": 1725,
+     "ready": false,
+     "ghost": false,
+     "n": 2,
+     "net": 1325,
+     "bets": [
+      {
+       "key": "c13",
+       "back": 225,
+       "amount": 25
+      },
+      {
+       "key": "col3",
+       "back": 0,
+       "amount": 50
+      },
+      {
+       "key": "doz2",
+       "back": 150,
+       "amount": 50
+      },
+      {
+       "key": "f4",
+       "back": 0,
+       "amount": 25
+      },
+      {
+       "key": "l25",
+       "back": 0,
+       "amount": 25
+      },
+      {
+       "key": "n17",
+       "back": 900,
+       "amount": 25
+      },
+      {
+       "key": "red",
+       "back": 0,
+       "amount": 100
+      },
+      {
+       "key": "s0_3",
+       "back": 0,
+       "amount": 25
+      },
+      {
+       "key": "s17_20",
+       "back": 450,
+       "amount": 25
+      },
+      {
+       "key": "st31",
+       "back": 0,
+       "amount": 25
+      },
+      {
+       "key": "t012",
+       "back": 0,
+       "amount": 25
+      }
+     ],
+     "total": 400
+    },
+    {
+     "bets": {},
+     "empty": true,
+     "n": 3,
+     "ready": false,
+     "total": 0
+    }
+   ],
+   "limits": [
+    5,
+    2000
+   ],
+   "you": {
+    "chips": 11325,
+    "seat": 2,
+    "hasLast": true
+   },
+   "tier": "std",
+   "msg": "17 black.",
+   "total": 6500
+  },
+  "game": "roulette",
+  "seated": {
+   "game": "roulette",
+   "seat": 2,
+   "table": "G002",
+   "posed": true,
+   "chips": 10000,
+   "pose": "barsit"
+  },
+  "label": "roulette settle (17)"
+ },
+ {
+  "state": {
+   "room": "Table Games",
+   "history": [
+    [
+     3,
+     3
+    ]
+   ],
+   "shooter": 1,
+   "seq": 4,
+   "phase": "betting",
+   "id": "G006",
+   "endsIn": 29630,
+   "game": "craps",
+   "seats": [
+    {
+     "name": "Matt",
+     "me": true,
+     "ghost": false,
+     "n": 1,
+     "shooter": true,
+     "bets": {
+      "hard": {
+       "6": 0,
+       "10": 0,
+       "4": 0,
+       "8": 0
+      },
+      "place": {
+       "8": 0,
+       "9": 0,
+       "6": 0,
+       "10": 0,
+       "4": 0,
+       "5": 0
+      },
+      "anycraps": 0,
+      "odds": 0,
+      "dontpass": 0,
+      "field": 25,
+      "pass": 50,
+      "any7": 0
+     },
+     "total": 75
+    },
+    {
+     "name": "Sam",
+     "me": false,
+     "ghost": false,
+     "n": 2,
+     "shooter": false,
+     "bets": {
+      "hard": {
+       "6": 0,
+       "10": 0,
+       "4": 0,
+       "8": 0
+      },
+      "place": {
+       "8": 0,
+       "9": 0,
+       "6": 0,
+       "10": 0,
+       "4": 0,
+       "5": 0
+      },
+      "anycraps": 0,
+      "odds": 0,
+      "dontpass": 50,
+      "field": 0,
+      "pass": 0,
+      "any7": 0
+     },
+     "total": 50
+    },
+    {
+     "n": 3,
+     "shooter": false,
+     "empty": true,
+     "total": 0
+    },
+    {
+     "n": 4,
+     "shooter": false,
+     "empty": true,
+     "total": 0
+    }
+   ],
+   "limits": [
+    10,
+    2000
+   ],
+   "you": {
+    "seat": 1,
+    "chips": 9925,
+    "shooter": true,
+    "canRoll": true,
+    "oddsMax": 0
+   },
+   "tier": "std",
+   "msg": "Coming out. Matt to roll.",
+   "total": 30000
+  },
+  "game": "craps",
+  "seated": {
+   "game": "craps",
+   "seat": 1,
+   "table": "G006",
+   "posed": true,
+   "chips": 10000,
+   "pose": "barsit"
+  },
+  "label": "craps come-out"
+ },
+ {
+  "state": {
+   "room": "Table Games",
+   "history": [
+    [
+     3,
+     3
+    ]
+   ],
+   "dice": {
+    "d1": 3,
+    "d2": 3,
+    "by": 1,
+    "ms": 2800,
+    "id": 1
+   },
+   "shooter": 1,
+   "seq": 6,
+   "phase": "rolling",
+   "id": "G006",
+   "endsIn": 2730,
+   "game": "craps",
+   "seats": [
+    {
+     "name": "Matt",
+     "me": true,
+     "ghost": false,
+     "n": 1,
+     "shooter": true,
+     "bets": {
+      "hard": {
+       "6": 0,
+       "10": 0,
+       "4": 0,
+       "8": 0
+      },
+      "place": {
+       "8": 0,
+       "9": 0,
+       "6": 0,
+       "10": 0,
+       "4": 0,
+       "5": 0
+      },
+      "anycraps": 0,
+      "odds": 0,
+      "dontpass": 0,
+      "field": 25,
+      "pass": 50,
+      "any7": 0
+     },
+     "total": 75
+    },
+    {
+     "name": "Sam",
+     "me": false,
+     "ghost": false,
+     "n": 2,
+     "shooter": false,
+     "bets": {
+      "hard": {
+       "6": 0,
+       "10": 0,
+       "4": 0,
+       "8": 0
+      },
+      "place": {
+       "8": 0,
+       "9": 0,
+       "6": 0,
+       "10": 0,
+       "4": 0,
+       "5": 0
+      },
+      "anycraps": 0,
+      "odds": 0,
+      "dontpass": 50,
+      "field": 0,
+      "pass": 0,
+      "any7": 0
+     },
+     "total": 50
+    },
+    {
+     "n": 3,
+     "shooter": false,
+     "empty": true,
+     "total": 0
+    },
+    {
+     "n": 4,
+     "shooter": false,
+     "empty": true,
+     "total": 0
+    }
+   ],
+   "limits": [
+    10,
+    2000
+   ],
+   "you": {
+    "seat": 1,
+    "chips": 9925,
+    "shooter": true,
+    "canRoll": false,
+    "oddsMax": 0
+   },
+   "tier": "std",
+   "msg": "Matt rolls.",
+   "total": 2800
+  },
+  "game": "craps",
+  "seated": {
+   "game": "craps",
+   "seat": 1,
+   "table": "G006",
+   "posed": true,
+   "chips": 10000,
+   "pose": "barsit"
+  },
+  "label": "craps rolling"
+ },
+ {
+  "state": {
+   "history": [
+    [
+     3,
+     3
+    ]
+   ],
+   "room": "Table Games",
+   "point": 6,
+   "dice": {
+    "d1": 3,
+    "d2": 3,
+    "done": true,
+    "by": 1,
+    "ms": 2800,
+    "id": 1
+   },
+   "shooter": 1,
+   "seq": 7,
+   "phase": "result",
+   "id": "G006",
+   "endsIn": 2530,
+   "game": "craps",
+   "seats": [
+    {
+     "name": "Matt",
+     "me": true,
+     "shooter": true,
+     "bets": {
+      "hard": {
+       "6": 0,
+       "10": 0,
+       "4": 0,
+       "8": 0
+      },
+      "place": {
+       "8": 0,
+       "9": 0,
+       "6": 0,
+       "10": 0,
+       "4": 0,
+       "5": 0
+      },
+      "anycraps": 0,
+      "odds": 0,
+      "dontpass": 0,
+      "field": 0,
+      "pass": 50,
+      "any7": 0
+     },
+     "ghost": false,
+     "n": 1,
+     "ev": [
+      {
+       "stake": 25,
+       "result": "lose",
+       "bet": "field"
+      }
+     ],
+     "total": 50,
+     "net": -25
+    },
+    {
+     "name": "Sam",
+     "me": false,
+     "shooter": false,
+     "bets": {
+      "hard": {
+       "6": 0,
+       "10": 0,
+       "4": 0,
+       "8": 0
+      },
+      "place": {
+       "8": 0,
+       "9": 0,
+       "6": 0,
+       "10": 0,
+       "4": 0,
+       "5": 0
+      },
+      "anycraps": 0,
+      "odds": 0,
+      "dontpass": 50,
+      "field": 0,
+      "pass": 0,
+      "any7": 0
+     },
+     "ghost": false,
+     "n": 2,
+     "ev": {},
+     "total": 50,
+     "net": 0
+    },
+    {
+     "n": 3,
+     "shooter": false,
+     "empty": true,
+     "total": 0
+    },
+    {
+     "n": 4,
+     "shooter": false,
+     "empty": true,
+     "total": 0
+    }
+   ],
+   "limits": [
+    10,
+    2000
+   ],
+   "you": {
+    "seat": 1,
+    "chips": 9925,
+    "shooter": true,
+    "canRoll": false,
+    "oddsMax": 250
+   },
+   "tier": "std",
+   "msg": "6 the hard way -- the point is 6.",
+   "total": 2600
+  },
+  "game": "craps",
+  "seated": {
+   "game": "craps",
+   "seat": 1,
+   "table": "G006",
+   "posed": true,
+   "chips": 10000,
+   "pose": "barsit"
+  },
+  "label": "craps point 6"
+ },
+ {
+  "state": {
+   "history": [
+    [
+     3,
+     3
+    ]
+   ],
+   "room": "Table Games",
+   "point": 6,
+   "dice": {
+    "d1": 3,
+    "d2": 3,
+    "done": true,
+    "by": 1,
+    "ms": 2800,
+    "id": 1
+   },
+   "shooter": 1,
+   "seq": 10,
+   "phase": "betting",
+   "id": "G006",
+   "endsIn": 29780,
+   "game": "craps",
+   "seats": [
+    {
+     "name": "Matt",
+     "me": true,
+     "shooter": true,
+     "bets": {
+      "hard": {
+       "6": 0,
+       "10": 0,
+       "4": 0,
+       "8": 10
+      },
+      "place": {
+       "8": 60,
+       "9": 0,
+       "6": 0,
+       "10": 0,
+       "4": 0,
+       "5": 0
+      },
+      "anycraps": 0,
+      "odds": 150,
+      "dontpass": 0,
+      "field": 0,
+      "pass": 50,
+      "any7": 0
+     },
+     "ghost": false,
+     "n": 1,
+     "ev": [
+      {
+       "stake": 25,
+       "result": "lose",
+       "bet": "field"
+      }
+     ],
+     "total": 270,
+     "net": -25
+    },
+    {
+     "name": "Sam",
+     "me": false,
+     "shooter": false,
+     "bets": {
+      "hard": {
+       "6": 0,
+       "10": 0,
+       "4": 0,
+       "8": 0
+      },
+      "place": {
+       "8": 0,
+       "9": 0,
+       "6": 0,
+       "10": 0,
+       "4": 0,
+       "5": 0
+      },
+      "anycraps": 0,
+      "odds": 0,
+      "dontpass": 50,
+      "field": 0,
+      "pass": 0,
+      "any7": 0
+     },
+     "ghost": false,
+     "n": 2,
+     "ev": {},
+     "total": 50,
+     "net": 0
+    },
+    {
+     "n": 3,
+     "shooter": false,
+     "empty": true,
+     "total": 0
+    },
+    {
+     "n": 4,
+     "shooter": false,
+     "empty": true,
+     "total": 0
+    }
+   ],
+   "limits": [
+    10,
+    2000
+   ],
+   "you": {
+    "seat": 1,
+    "chips": 9705,
+    "shooter": true,
+    "canRoll": true,
+    "oddsMax": 100
+   },
+   "tier": "std",
+   "msg": "Point is 6. Matt to roll.",
+   "total": 30000
+  },
+  "game": "craps",
+  "seated": {
+   "game": "craps",
+   "seat": 1,
+   "table": "G006",
+   "posed": true,
+   "chips": 10000,
+   "pose": "barsit"
+  },
+  "label": "craps point on, odds and place 8"
+ },
+ {
+  "state": {
+   "handNo": 1,
+   "room": "Poker Room",
+   "sbSeat": 4,
+   "seats": [
+    {
+     "name": "Ava",
+     "me": false,
+     "stack": 2950,
+     "cards": [
+      "??",
+      "??"
+     ],
+     "shown": false,
+     "bet": 0,
+     "toAct": false,
+     "inHand": true,
+     "ghost": false,
+     "n": 1,
+     "allin": false,
+     "folded": false,
+     "out": false
+    },
+    {
+     "n": 2,
+     "empty": true
+    },
+    {
+     "n": 3,
+     "empty": true
+    },
+    {
+     "name": "Matt",
+     "me": true,
+     "stack": 2950,
+     "cards": [
+      "QH",
+      "QS"
+     ],
+     "shown": false,
+     "bet": 0,
+     "toAct": true,
+     "inHand": true,
+     "ghost": false,
+     "n": 4,
+     "allin": false,
+     "folded": false,
+     "out": false
+    },
+    {
+     "n": 5,
+     "empty": true
+    },
+    {
+     "name": "Leo",
+     "me": false,
+     "stack": 2950,
+     "cards": [
+      "??",
+      "??"
+     ],
+     "shown": false,
+     "bet": 0,
+     "toAct": false,
+     "inHand": true,
+     "ghost": false,
+     "n": 6,
+     "allin": false,
+     "folded": false,
+     "out": false
+    },
+    {
+     "n": 7,
+     "empty": true
+    }
+   ],
+   "phase": "flop",
+   "toAct": 4,
+   "minRaise": 50,
+   "limits": [
+    25,
+    50
+   ],
+   "pot": 150,
+   "tier": "std",
+   "blinds": [
+    25,
+    50
+   ],
+   "history": [
+    {
+     "hand": 1,
+     "board": [
+      "QD",
+      "7C",
+      "3S",
+      "KD",
+      "JC"
+     ],
+     "text": "Ava wins 1,350 with straight, king high."
+    }
+   ],
+   "bbSeat": 6,
+   "board": [
+    "QD",
+    "7C",
+    "3S"
+   ],
+   "seq": 20,
+   "button": 1,
+   "endsIn": 24920,
+   "game": "poker",
+   "msg": "Matt to act.",
+   "you": {
+    "inHand": true,
+    "canTopUp": false,
+    "stack": 2950,
+    "buyMax": 5000,
+    "seat": 4,
+    "chips": 7000,
+    "out": false,
+    "buyMin": 1000,
+    "turn": {
+     "canCheck": true,
+     "minTo": 50,
+     "canRaise": true,
+     "maxTo": 2950,
+     "pot": 150,
+     "bet": 0,
+     "current": 0,
+     "toCall": 0
+    }
+   },
+   "id": "G068",
+   "current": 0,
+   "total": 25000
+  },
+  "game": "poker",
+  "seated": {
+   "game": "poker",
+   "seat": 4,
+   "table": "G068",
+   "posed": true,
+   "chips": 7000,
+   "pose": "chair"
+  },
+  "label": "poker my turn on the flop"
+ },
+ {
+  "state": {
+   "handNo": 1,
+   "room": "Poker Room",
+   "pots": [
+    {
+     "winners": [
+      1
+     ],
+     "amount": 1350
+    }
+   ],
+   "sbSeat": 4,
+   "seats": [
+    {
+     "name": "Ava",
+     "allin": false,
+     "me": false,
+     "bet": 0,
+     "stack": 3900,
+     "cards": [
+      "9D",
+      "TC"
+     ],
+     "shown": true,
+     "won": 1350,
+     "hand": "Straight, King high",
+     "toAct": false,
+     "inHand": true,
+     "ghost": false,
+     "n": 1,
+     "winner": true,
+     "folded": false,
+     "out": false
+    },
+    {
+     "n": 2,
+     "empty": true
+    },
+    {
+     "n": 3,
+     "empty": true
+    },
+    {
+     "name": "Matt",
+     "me": true,
+     "stack": 2550,
+     "cards": [
+      "QH",
+      "QS"
+     ],
+     "bet": 0,
+     "shown": true,
+     "hand": "Three of a kind, Queens",
+     "toAct": false,
+     "inHand": true,
+     "ghost": false,
+     "n": 4,
+     "allin": false,
+     "folded": false,
+     "out": false
+    },
+    {
+     "n": 5,
+     "empty": true
+    },
+    {
+     "name": "Leo",
+     "me": false,
+     "stack": 2550,
+     "cards": [
+      "AS",
+      "AH"
+     ],
+     "bet": 0,
+     "shown": true,
+     "hand": "Pair of Aces",
+     "toAct": false,
+     "inHand": true,
+     "ghost": false,
+     "n": 6,
+     "allin": false,
+     "folded": false,
+     "out": false
+    },
+    {
+     "n": 7,
+     "empty": true
+    }
+   ],
+   "phase": "showdown",
+   "minRaise": 50,
+   "limits": [
+    25,
+    50
+   ],
+   "pot": 0,
+   "tier": "std",
+   "blinds": [
+    25,
+    50
+   ],
+   "history": [
+    {
+     "hand": 1,
+     "board": [
+      "QD",
+      "7C",
+      "3S",
+      "KD",
+      "JC"
+     ],
+     "text": "Ava wins 1,350 with straight, king high."
+    }
+   ],
+   "bbSeat": 6,
+   "board": [
+    "QD",
+    "7C",
+    "3S",
+    "KD",
+    "JC"
+   ],
+   "seq": 45,
+   "button": 1,
+   "endsIn": 6990,
+   "game": "poker",
+   "msg": "Ava wins 1,350 with straight, king high.",
+   "you": {
+    "inHand": true,
+    "stack": 2550,
+    "seat": 4,
+    "canTopUp": true,
+    "chips": 7000,
+    "out": false,
+    "buyMin": 1000,
+    "buyMax": 5000
+   },
+   "id": "G068",
+   "current": 0,
+   "total": 7000
+  },
+  "game": "poker",
+  "seated": {
+   "game": "poker",
+   "seat": 4,
+   "table": "G068",
+   "posed": true,
+   "chips": 7000,
+   "pose": "chair"
+  },
+  "label": "poker showdown"
+ }
+]

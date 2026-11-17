@@ -47,7 +47,7 @@ local function check(name, cond, detail)
     results[#results + 1] = { name = name, ok = cond and true or false, detail = detail }
 end
 local cfg = CrystalPalace.config
-local NDOORS = 707          -- r18: 700 + the maintenance level's 5; r20: the Galleria Casino's two (D706, D707)
+local NDOORS = 708          -- r18: 700 + the maintenance level's 5; r20: the Galleria Casino's two (D706, D707); r21: Cloud Nine's (D708)
 local BUILD = L.build:gsub("%p", "%%%0")
 
 local function firstDoor(pred)
@@ -290,13 +290,13 @@ check("r17: a summary line once a minute", H.find("doors: " .. NDOORS .. " door%
 
 -- (r20) a game's door scan summary: logged once per session, with the doors that matched none
 local d0 = #H.logs
-local diag = { version = "0.13.0", scans = 40, around = 6, matched = 2, loose = 1, unmatched = 4, found = 3,
+local diag = { version = "0.14.0", scans = 40, around = 6, matched = 2, loose = 1, unmatched = 4, found = 3,
                sample = { { id = "0x00000000DEADBEEF", name = "Door", class = "Door", at = "-14997.10 10481.40 15416.00",
                             lift = true, nearest = "D028", across = 3.41, dz = 0 } } }
 H.deliver("crystal_palace:doors:diag", 1, diag)
 H.deliver("crystal_palace:doors:diag", 1, diag)
 H.run(H.now + 10)
-check("r20: a game's door scan summary logged once, with the counts", H.count("doors: player 1's game %(client 0%.13%.0%): 40 scan%(s%) "
+check("r20: a game's door scan summary logged once, with the counts", H.count("doors: player 1's game %(client 0%.14%.0%): 40 scan%(s%) "
     .. "on the station, up to 6 game door%(s%) around, up to 2 matched to station doors %(1 loosely%), up to 4 matching none; "
     .. "3 station door%(s%) found") == 1)
 check("r20: ...and the doors that matched none, with the nearest station door", H.find("doors:   game door 0x00000000DEADBEEF "

@@ -498,6 +498,7 @@ for th in (-94.0, -90.0, -86.0):
 light(-90.5, 433.0, FL + 14.0, 1800, 10, temp=4200, name="sign light")
 
 p.folder("CP L2 Casino", "#D9C24A")
+L2_TABLES = []                  # r21: the casino halls' game tables (kind, pose), for the table games
 CASINO_BAR_K = (2, 6, 9)        # r6c: these slot islands became island bars (build6.py)
 CASINO_OFFICE_K = (0, 1)        # r6c: the west casino's first two islands made room for its back office (build6.py)
 for a0, a1 in ((-129.0, -96.0), (-84.0, -51.0)):
@@ -522,7 +523,19 @@ for a0, a1 in ((-129.0, -96.0), (-84.0, -51.0)):
                 continue
             a = (A["ROULETTE"], A["BLACKJACK"], A["CRAPS"])[(k + row) % 3]
             put(a, th, r_t, FL, yaw_local=90 if (k + row) % 3 == 2 else 0, name="table")
-            box_polar(th, r_t, FL, FL + 1.1, 3.4, 3.4, "table collision")
+            # r21: the table games play here too (standing: no stools in this hall) -- build21_games.py
+            L2_TABLES.append({"kind": ("roulette", "blackjack", "craps")[(k + row) % 3], "th": th, "r": r_t, "z": FL,
+                              "yaw": th + 90.0 + (90.0 if (k + row) % 3 == 2 else 0.0), "hall": "west" if a0 < -100.0 else "east"})
+            # r21: the collision fits the table (as in the Galleria Casino) so the players' places round it stay free:
+            # roulette 3.2 x 1.7 (the wheel's housing outwards), blackjack 2.2 x 1.97 round the felt (inwards of the
+            # dealer's edge on the pivot), craps 4.0 x 2.1 (its long side along the ring)
+            _kt = (k + row) % 3
+            if _kt == 0:
+                box_polar(th, r_t + 0.136, FL, FL + 1.1, 3.2, 1.7, "table collision")
+            elif _kt == 1:
+                box_polar(th, r_t - 0.966, FL, FL + 0.85, 2.2, 1.972, "table collision")
+            else:
+                box_polar(th, r_t, FL, FL + 1.15, 4.0, 2.1, "table collision")
         chandelier(a0 + 2.0625 + 2.75 * k, 424.5, FL + 12.0, 0.6, 2600, lit=(k % 2 == 0))
     for k in range(6):  # lounges along the glass, palms between them (r6c: every other palm made room for a glass bar)
         lounge_view(a0 + 2.75 + 5.5 * k, 416.5, FL, "casino lounge")
@@ -540,7 +553,7 @@ p.folder("CP L3 Nightclub", "#DE6FB4")
 DANCE = (-145.5, -136.5, 420.5, 428.5)
 shell(FL, -150, -129, lambda m, r: "mikoshi_red" if in_box(m, r, [DANCE]) else "matte", ceiling="dark", height=12.0,
       name="club")
-radial_wall(-150.0, FL, 12.0, +1, name="club end wall")
+radial_wall(-150.0, FL, 12.0, +1, door=(412.15, 413.95, 2.8), name="club end wall")   # r21: the way into Cloud Nine (build21_clouds)
 partition(-129.0, FL, 12.0, 12.0, door=(420.5, 428.5, 6.0), name="club entrance wall")
 pilasters(FL, -150, -129, 12.0, skip=[sign_skip("PALACE", -139.0, 5)], name="club pilaster", light_every=4, temp=2200)
 for i in range(3):  # DJ stage against the end wall
@@ -720,6 +733,8 @@ exec(open("build17.py").read())        # r17 (kit r17): real doors in every door
 exec(open("build18.py").read())        # r18 (kit r18): the maintenance level under the cinema level, the Grand Lift's 8th stop
 exec(open("build20.py").read())        # r20 (kit r20): the owner's r20 list -- signs onto walls, the Resort & Spa, hotel rooms, holograms, Medbay, crew quarters, the Core, lift domes
 exec(open("build20_casino.py").read())  # r20 (2026-11-17): the Galleria Casino round the D2 rim -- a project of its own (Studio's 64 MiB)
+exec(open("build21_games.py").read())   # r21: the table games' tables, seats, felts, spots and the cashier's showcase
+exec(open("build21_clouds.py").read())  # r21: Cloud Nine, the nightclub's cloud-roofed VIP lounge in ring L's last unbuilt stretch
 exec(open("build5_shift.py").read())
 p.save(dst)
 CASINO_P.save(_casino_path)

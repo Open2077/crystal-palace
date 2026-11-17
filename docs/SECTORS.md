@@ -1,4 +1,4 @@
-# Crystal Palace sector map (r20)
+# Crystal Palace sector map (r21)
 
 Every area of the palace has a short sector id. The id shows up in three places:
 
@@ -30,7 +30,7 @@ x +0 y +15500 z +11000. The game and the logs use world coordinates; the build s
 | C5 | Bridge to the Sky Garden | x -15002..-14992, y -5232..-5002, z 4248..4256 |  |
 | W1 | Palace Cinema | angle -105..-75 deg, r 224..271, z 3908..3952 |  |
 | W2 | Galleria | angle -105..-75 deg, r 256..290, z 4114..4137 |  |
-| W2C | Galleria Casino | angle -75..255 deg, r 264..295, z 4114..4135 |  |
+| W2C | Galleria Casino | angle -75..255 deg, r 264..295, z 4114..4126 |  |
 | W3 | Sky Garden | angle -105..-75 deg, r 230..263, z 4248..4278 |  |
 | L4 | Nightclub | angle -150..-129 deg, r 410..438, z 4040..4066 |  |
 | L2 | West casino | angle -129..-96 deg, r 410..438, z 4040..4066 |  |
@@ -67,6 +67,7 @@ x +0 y +15500 z +11000. The game and the logs use world coordinates; the build s
 | MB | Medbay | angle 129..141 deg, r 410..438, z 4040..4049 |  |
 | RC | The Palace Core | angle 141..171 deg, r 410..438, z 4040..4064 |  |
 | CQ | Crew quarters | angle 171..186 deg, r 410..438, z 4040..4047 |  |
+| CN | Cloud Nine | angle 186..210 deg, r 410..438, z 4040..4050 |  |
 | LX | Ring L (unbuilt stretch) | angle -180..180 deg, r 410..438, z 4040..4066 | parts of ring L nobody has built yet |
 | UX | Ring U (unbuilt stretch) | angle -180..180 deg, r 410..438, z 4188..4214 | parts of ring U nobody has built yet |
 | CD | Cinema level lift deck | x -15012..-15002, y -5010..-5004, z 3916..3924 |  |

@@ -78,7 +78,7 @@ CAS20["monitoring"] = {"screen_from": "LX", "labels_replaced": len(_gone_labels)
 NEW_POINTS["casino"] = tuple(list(P(C_A0 + 1.2, 278.0)) + [C_F + 0.05, C_A0 + 1.2])     # facing along the aisle
 # the doors in the Galleria's end walls (build17 left them for now): glass double doors, the Galleria on one side and
 # the casino on the other, D706 and D707
-_cdoors = [place_door17(d_) for d_ in DEFERRED17]
+_cdoors = [place_door17(d_) for d_ in DEFERRED17 if d_["name"] == "galleria end wall"]
 assert len(_cdoors) == 2 and all(sorted(map(str, e_["sectors"])) == ["W2", "W2C"] for e_ in _cdoors), \
     [(e_["id"], e_["sectors"]) for e_ in _cdoors]
 CAS20["doors"] = [{k_: e_[k_] for k_ in ("id", "name", "kind", "fitting", "glass", "x", "y", "z", "w", "h", "sectors")} for e_ in _cdoors]
@@ -254,39 +254,85 @@ def slot_bank(th, r, look, name="galleria casino slots"):
 
 
 # the tables: (asset, its box's middle off the pivot along local +Y, the box, the seats (lx, ly local, chairs or stools))
+CAS_TABLES = []          # r21: every game table -- its mesh's pose and its seats -- for the table games (build21_games.py)
+
+
+def _face_yaw(th, d_frame):
+    """The world yaw (0 = +Y, counter-clockwise) of a direction given in the frame at th (+X CCW, +Y inwards)."""
+    t, o = tang(th), outw(th)
+    vx, vy = t[0] * d_frame[0] - o[0] * d_frame[1], t[1] * d_frame[0] - o[1] * d_frame[1]
+    return _mC.degrees(_mC.atan2(-vx, vy))
+
+
 def game_table(th, r, kind, side, name="galleria casino table"):
     """A table centred on (th, r), its players' side inwards (side +1, towards the glass) or outwards (-1): stools or
-    chairs on that side, collision round it. kind: roulette, blackjack, blackjack_b, craps, poker, poker_rich."""
+    chairs on that side, collision round it. kind: roulette, blackjack, blackjack_b, craps, poker, poker_rich.
+    r21: blackjack and baccarat players sit on chairs (the chair posture fits a table at chair height), roulette and
+    craps players on stools (the bar posture: those tables stand at bar height); craps turns its pass line (the mesh's
+    -X side) to the stools; the table and its seats go into CAS_TABLES."""
     s = side
     face = 0.0 if s > 0 else 180.0              # yaw_local: the table's local +Y towards the players
     seats = []
+    seat_type = "stool"
+    mesh_yaw_local = face
+    ly_pivot = 0.0
     if kind == "roulette":                      # x -1.577..1.516, y -0.943..0.672 (the wheel's housing on -y)
         put(A["ROULETTE"], th, r, C_F, yaw_local=face, name=name)
         c_box(th, r, C_F, C_F + 1.1, 3.2, 1.7, name + " collision", ly=-s * 0.136)
         seats = [(lx, 1.25) for lx in (-0.85, 0.1, 1.05)]
+        mesh = "roulette"
     elif kind in ("blackjack", "blackjack_b"):  # the dealer's straight edge on the pivot, the players' curve on +y
         a, c_, w_, pts = ((A["BLACKJACK"], 0.966, 2.2, ((-1.45, 0.85), (-0.66, 2.1), (0.66, 2.1), (1.45, 0.85))) if kind == "blackjack"
                           else (BJ_B, 0.623, 3.1, ((-1.8, 0.75), (-0.8, 1.6), (0.8, 1.6), (1.8, 0.75))))
         put(a, th, r, C_F, yaw_local=face, ly=-s * c_, app="warm" if kind == "blackjack_b" else "default", name=name)
         c_box(th, r, C_F, C_F + 0.85, w_, 2.0 * c_ + 0.04, name + " collision")
         seats = [(lx, ly - c_) for lx, ly in pts]
+        seat_type = "chair"
+        ly_pivot = -s * c_
+        mesh = "bj_a" if kind == "blackjack" else "bj_b"
     elif kind == "craps":                       # x -1.035..1.034, y -1.978..1.978: the long side along the ring
-        put(A["CRAPS"], th, r, C_F, yaw_local=90.0, app="warm", name=name)
+        mesh_yaw_local = 90.0 if s < 0 else 270.0
+        put(A["CRAPS"], th, r, C_F, yaw_local=mesh_yaw_local, app="warm", name=name)
         c_box(th, r, C_F, C_F + 1.15, 4.0, 2.1, name + " collision")
         seats = [(lx, 1.5) for lx in (-1.5, -0.5, 0.5, 1.5)]
+        mesh = "craps"
     else:                                       # the poker table: x -1.496..1.496, y -0.777..0.777, eight chairs
         put(POKER_T, th, r, C_F, yaw_local=face, app="rich" if kind == "poker_rich" else "default", name=name)
         c_box(th, r, C_F, C_F + 0.85, 3.05, 1.6, name + " collision")
+        chairs = []
         for lx in (-1.0, 0.0, 1.0):
             for sg in (1, -1):
                 put(LOUNGE_CHAIR, th, r, C_F, yaw_local=0.0 if sg * s > 0 else 180.0, lx=lx, ly=sg * s * 1.25, name=name + " chair")
+                chairs.append((lx, sg * s * 1.25, sg == -1 and lx == 0.0))    # the mesh's -Y middle chair: the dealer's
         for sg in (1, -1):      # (LOUNGE_CHAIR faces its local -y)
             put(LOUNGE_CHAIR, th, r, C_F, yaw_local=-90.0 if sg > 0 else 90.0, lx=sg * 1.95, name=name + " chair")
+            chairs.append((sg * 1.95, 0.0, False))
         _c("game tables")
+        _rec_table(th, r, kind, s, "poker", face, 0.0,
+                   [(lx, ly, "chair", dealer) for lx, ly, dealer in chairs])
         return
     for lx, ly in seats:
-        put(BAR_STOOL, th, r, C_F, lx=lx * s, ly=ly * s, app="Black", name=name + " stool")
+        if seat_type == "chair":                # a casino armchair facing the table (LOUNGE_CHAIR faces its local -y)
+            dx, dy = -lx * s, -ly * s
+            yl = _mC.degrees(_mC.atan2(dx, -dy))
+            put(LOUNGE_CHAIR, th, r, C_F, yaw_local=yl, lx=lx * s, ly=ly * s, name=name + " chair")
+        else:
+            put(BAR_STOOL, th, r, C_F, lx=lx * s, ly=ly * s, app="Black", name=name + " stool")
     _c("game tables")
+    _rec_table(th, r, kind, s, mesh, mesh_yaw_local, ly_pivot, [(lx * s, ly * s, seat_type, False) for lx, ly in seats])
+
+
+def _rec_table(th, r, kind, s, mesh, mesh_yaw_local, ly_pivot, seats):
+    """CAS_TABLES gets the table: its mesh's pivot and yaw, its zone, and each seat's spot (design frame) with the yaw
+    a sitter faces (the table's middle)."""
+    px, py = c_local(th, r, 0.0, ly_pivot)
+    zone = next(z_ for z_ in CZONES if z_[0] <= th < z_[1])
+    recs = []
+    for lx, ly, st, dealer in seats:
+        x, y = c_local(th, r, lx, ly)
+        recs.append({"x": x, "y": y, "yaw": _face_yaw(th, (-lx, -ly)), "type": st, "dealer": bool(dealer)})
+    CAS_TABLES.append({"kind": kind, "mesh": mesh, "th": th, "r": r, "side": s, "x": px, "y": py, "z": C_F,
+                       "yaw": th + 90.0 + mesh_yaw_local, "zone": zone[2], "zone_title": zone[3], "seats": recs})
 
 
 def table_pit(th_c, kinds, n, name="galleria casino table"):
@@ -747,9 +793,9 @@ for _u, _oid in enumerate(_shelves):
     _pool = _CHAMP * 3 + BOTTLES if "champagne" in _bn else BOTTLES
     for _i, _bx in enumerate(BAY_X):
         for _lv_i, _lv in enumerate(LEVELS_ODD if _i % 2 == 0 else LEVELS_EVEN):
-            _cnt = 2 if (_i + _lv_i + _u) % 3 else 1
-            _picks = [_pool[_rnd.randrange(len(_pool))] for _ in range(_cnt)]
-            if _cnt == 2 and _picks[0][2] + _picks[1][2] > 0.27:
+            _nstock = 2 if (_i + _lv_i + _u) % 3 else 1
+            _picks = [_pool[_rnd.randrange(len(_pool))] for _ in range(_nstock)]
+            if _nstock == 2 and _picks[0][2] + _picks[1][2] > 0.27:
                 _picks = _picks[:1]
             _xs = [_bx] if len(_picks) == 1 else [_bx - 0.075, _bx + 0.075]
             for (_path, _looks, _w), _x in zip(_picks, _xs):

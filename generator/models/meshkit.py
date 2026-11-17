@@ -16,9 +16,10 @@ import numpy as np
 
 
 class Material:
-    def __init__(self, name, color, rough=0.6, metal=0.0, emissive=None, double=False, alpha=1.0):
+    def __init__(self, name, color, rough=0.6, metal=0.0, emissive=None, double=False, alpha=1.0, texture=None):
         self.name, self.color, self.rough, self.metal = name, tuple(color), rough, metal
         self.emissive, self.double, self.alpha = emissive, double, alpha
+        self.texture = texture      # r21: PNG bytes for the base colour (glTF baseColorTexture, UV set 0), or None
 
 
 class Mesh:
@@ -96,6 +97,7 @@ class Mesh:
     def write_glb(self, path):
         bin_ = bytearray()
         views, accessors, prims, materials = [], [], [], []
+        images, textures = [], []
 
         def push(arr, target, comp, typ, minmax=False):
             while len(bin_) % 4:
@@ -129,6 +131,15 @@ class Mesh:
                   "doubleSided": bool(m.double)}
             if m.emissive is not None:
                 md["emissiveFactor"] = [float(x) for x in m.emissive]
+            if m.texture is not None:           # r21: an embedded PNG (the importer converts it to a game texture)
+                while len(bin_) % 4:
+                    bin_.append(0)
+                off = len(bin_)
+                bin_.extend(m.texture)
+                views.append({"buffer": 0, "byteOffset": off, "byteLength": len(m.texture)})
+                images.append({"bufferView": len(views) - 1, "mimeType": "image/png", "name": m.name})
+                textures.append({"source": len(images) - 1, "sampler": 0})
+                md["pbrMetallicRoughness"]["baseColorTexture"] = {"index": len(textures) - 1, "texCoord": 0}
             materials.append(md)
         while len(bin_) % 4:
             bin_.append(0)
@@ -136,6 +147,9 @@ class Mesh:
                "scene": 0, "scenes": [{"nodes": [0]}], "nodes": [{"mesh": 0, "name": self.name}],
                "meshes": [{"name": self.name, "primitives": prims}], "materials": materials,
                "buffers": [{"byteLength": len(bin_)}], "bufferViews": views, "accessors": accessors}
+        if images:
+            doc["images"], doc["textures"] = images, textures
+            doc["samplers"] = [{"magFilter": 9729, "minFilter": 9987, "wrapS": 33071, "wrapT": 33071}]
         js = json.dumps(doc, separators=(",", ":")).encode("utf-8")
         while len(js) % 4:
             js += b" "

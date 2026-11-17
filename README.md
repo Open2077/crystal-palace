@@ -12,9 +12,10 @@
 <p align="center">
   <img alt="Open77" src="https://img.shields.io/badge/Open77-2.50.0%2Bop77.223-0b1220?style=flat-square&labelColor=3ee6ff&color=0b1220">
   <img alt="Cyberpunk 2077" src="https://img.shields.io/badge/Cyberpunk%202077-2.5%20%2B%20Phantom%20Liberty-0b1220?style=flat-square&labelColor=fcee0a&color=0b1220">
-  <img alt="World" src="https://img.shields.io/badge/world-1.0.18%20(r20)%20%2B%20casino%201.0.0-0b1220?style=flat-square&labelColor=ff40be&color=0b1220">
-  <img alt="Resource" src="https://img.shields.io/badge/crystal__palace-0.13.0-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
-  <img alt="Tests" src="https://img.shields.io/badge/tests-1104%20passing-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
+  <img alt="World" src="https://img.shields.io/badge/world-1.0.19%20(r21)%20%2B%20casino%201.0.1-0b1220?style=flat-square&labelColor=ff40be&color=0b1220">
+  <img alt="Resource" src="https://img.shields.io/badge/crystal__palace-0.14.0-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
+  <img alt="Games" src="https://img.shields.io/badge/crystal__palace__games-1.0.0-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-1328%20passing-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
 </p>
 
 ---
@@ -35,15 +36,19 @@ holographic fish swim round the rings outside the windows, and the pools hold re
 server starts on its Sky Deck, and a shuttle flies between the station and the NCX Spaceport, the way Songbird
 travels. Walk into any area and its name comes up on screen. Every doorway has a real door: press the interact key
 and it slides open for everyone there. Down in Night City, a door that asks for a skill the players' fresh characters
-don't have opens with F for everyone around.
+don't have opens with F for everyone around. In the Galleria Casino and ring L's casino halls every one of the 253
+game tables plays: walk up to a free seat, press E, and the camera moves in on the felt for blackjack, Texas hold'em,
+roulette, craps or baccarat, dealt by the server and played with casino chips. Behind the nightclub, Cloud Nine is a
+VIP lounge under a roof of the game's balloon clouds.
 
-Three resources make it work:
+Four resources make it work:
 
 | Resource | Version | What it is |
 |---|---|---|
-| `crystal_palace_world` | 1.0.18 | The station itself, an [NCWE](#editing-the-world) world (72,292 placed meshes, 4,024 lights, 358 entities, 707 doors, 22 effects and 15 particle systems, 21,699 collision boxes, 7 elevators), with the station's own hull cut out of every room and walkway, round the lifts and out of the penthouse level, the Snow Realm and the maintenance level, and 17 models and 3 effects made for it (r15: igloos, snowmen, pines, snowy peaks, the ice bar, hot tubs, fire pits, the rotunda's glass vault, red Arasaka server racks; falling snow, steam, fire). The server preloads it as the required mod `crystal_palace_world-assets` (6.6 MB). The Open77 launcher installs it before the game starts. |
-| `crystal_palace_casino` | 1.0.0 | r20: **the Galleria Casino**, a world package of its own (NCWE Studio opens projects of at most 64 MiB and the station is at 60): 1.5 km of casino all round the Galleria's ring -- 10,808 placed meshes (1,536 slot machines, 209 game tables, three stocked bars, 57 lounges, 184 chandeliers), 402 lights, four prize supercars and the station's hologram in both foyers, 1,957 collision boxes. |
-| `crystal_palace` | 0.13.0 | Server and client Lua: the join spawn on the Sky Deck, **area names on screen** as you walk in (`/cp_zones`), shuttle travel with seats, landings that are watched until the player stands, the space sky, 102 debug sectors (the Snow Realm's, the Staff Residences' and the maintenance level's among them), staff-only areas (the dome, its server room and monitoring office, the Staff Residences, the maintenance level), the **live staff monitor** (`/cp_monitor`: who is in which sector, every 3 seconds, in a panel on screen), the Grand Hotel's private rooms, the station's lifts shared by everyone (one lift for all players instead of one per game), **the doors shared by everyone** (a door one player opens opens in every game in the same place; staff doors locked for guests), **Night City's doors that ask for a skill** (r19, r19b: press F at one and it is forced open for everyone near), and detailed logging. |
+| `crystal_palace_world` | 1.0.19 | The station itself, an [NCWE](#editing-the-world) world (72,330 placed meshes, 4,024 lights, 358 entities, 708 doors, 22 effects and 15 particle systems, 21,702 collision boxes, 7 elevators), with the station's own hull cut out of every room and walkway, round the lifts and out of the penthouse level, the Snow Realm and the maintenance level, and 17 models and 3 effects made for it (r15: igloos, snowmen, pines, snowy peaks, the ice bar, hot tubs, fire pits, the rotunda's glass vault, red Arasaka server racks; falling snow, steam, fire). The server preloads it as the required mod `crystal_palace_world-assets` (7.8 MB). The Open77 launcher installs it before the game starts. |
+| `crystal_palace_casino` | 1.0.1 | r20: **the Galleria Casino**, a world package of its own (NCWE Studio opens projects of at most 64 MiB and the station is at 60): 1.5 km of casino all round the Galleria's ring -- 1,536 slot machines, 209 game tables, three stocked bars, 57 lounges, 184 chandeliers, four prize supercars and the station's hologram in both foyers. r21: the roulette layouts and baccarat felts on the tables, the cashier's showcase (every chip, card, die and puck the games use: this package carries the 98 models made for them) and **Cloud Nine**. 13,177 placed meshes, 496 lights, 2,071 collision boxes; preloaded as the required mod `crystal_palace_casino-assets` (3.4 MB). |
+| `crystal_palace_games` | 1.0.0 | r21: **the table games**, server and client Lua with a table screen: blackjack, Texas hold'em, roulette, craps and baccarat at all 253 tables (209 in the Galleria Casino, 44 standing tables in ring L's halls), dealt and settled by the server, played with **casino chips** (a wallet per player in the resource's own store: 10,000 to start, a daily top-up at the cashier's window; the server's money is never touched). E at a free seat sits you down: the table camera frames the felt, the cards, chips, wheel, ball and dice are drawn on the table, and the screen has a button and a key for every bet and decision. |
+| `crystal_palace` | 0.14.0 | Server and client Lua: the join spawn on the Sky Deck, **area names on screen** as you walk in (`/cp_zones`), shuttle travel with seats, landings that are watched until the player stands, the space sky, 107 debug sectors (the Snow Realm's, the Staff Residences', the maintenance level's and Cloud Nine's among them), staff-only areas (the dome, its server room and monitoring office, the Staff Residences, the maintenance level), the **live staff monitor** (`/cp_monitor`: who is in which sector, every 3 seconds, in a panel on screen), the Grand Hotel's private rooms, the station's lifts shared by everyone (one lift for all players instead of one per game), **the doors shared by everyone** (a door one player opens opens in every game in the same place; staff doors locked for guests), **Night City's doors that ask for a skill** (r19, r19b: press F at one and it is forced open for everyone near), and detailed logging. |
 
 ## Contents
 
@@ -58,6 +63,7 @@ Three resources make it work:
   - [Updating and rolling back](#updating-and-rolling-back)
   - [What players need](#what-players-need)
 - [Playing: commands](#playing-commands)
+- [The table games](#the-table-games)
 - [Permissions (ACL)](#permissions-acl)
 - [Configuration](#configuration)
 - [Where everything is](#where-everything-is)
@@ -351,6 +357,27 @@ paintings, neon signs, and the palace's ventilation (r20: a supply main between 
 return grilles, slot diffusers in the ceiling). Its own sector, `W2C`, with the screen ring L's unbuilt stretch gave
 it on the dome's video wall, and a travel point (`casino`) in the east foyer.
 
+**The table games** (r21, `crystal_palace_games` 1.0.0), from the server owner's list: real, working blackjack, poker
+and the other table games, played end to end, with cards and chips made for them, buttons that answer at once, and a
+proper view of the table a player steps into at the press of a key, the way GTA Online's casino does it. All 253
+tables play: 209 in the Galleria Casino and 44 in ring L's two casino halls, where the players stand at the table.
+Blackjack (87 tables), Texas hold'em (52: the Poker Room and the Platinum Room among them), roulette (55), craps (35)
+and baccarat (24, the Baccarat room), each by its real rules (see [The table games](#the-table-games)), each table with
+its limits (the Platinum Room, High Limit and the Private Salon play high). The server deals and settles every hand;
+the chips are the casino's own **casino chips**, never the server's money: 10,000 for every player to start with, and
+once a day the cashier's window tops a short wallet back up. The cards, chips, dealer button, roulette ball, dice and
+pucks are models made for the games (98 of them; the spinning roulette wheel is the game's own), and the felt prints
+too: a European roulette layout on every roulette table and a punto banco felt on the baccarat tables. The cashier's
+counter shows them all.
+
+**Cloud Nine** (r21), from the server owner's list: ring L's last unbuilt stretch (186 to 210 degrees, behind the
+nightclub) is the club's VIP lounge, with Clouds' own VIP roof from Japantown for a ceiling: 1,876 of the game's
+balloon clouds (its five shapes, in their default, pink and blue looks) in 720 drifts under a dark ceiling 7 m up,
+lit from below in rose, lilac and blue. A host desk at the door, an island bar in the middle, plush lounges on rugs,
+view lounges along the glass onto the hub, tall tables, a piano stage at the far end, CLOUD NINE in neon on the outer
+wall and over its door. The way in is a door in the nightclub's end wall by the DJ stage (D708, open to everyone).
+Its own sector, `CN`; the dome's video wall shows it on the nightclub's screen.
+
 ## Requirements
 
 **Server**
@@ -365,15 +392,15 @@ it on the dome's video wall, and a travel point (`casino`) in the east foyer.
 **Players**
 - Cyberpunk 2077 **2.5 with Phantom Liberty**. The world uses Phantom Liberty assets: the Dogtown weapon stalls,
   the Kurtz tents, the shuttle's Space Force One seats and more.
-- The **Open77 launcher**. It downloads and installs the station package (`crystal_palace_world-assets`,
-  1.5 MB) before the game starts.
+- The **Open77 launcher**. It downloads and installs the station's packages (`crystal_palace_world-assets`,
+  7.8 MB, and `crystal_palace_casino-assets`, 3.4 MB) before the game starts.
 
 **For the Windows one-click runners**: Windows 10/11 with the **OpenSSH Client** (Settings, System, Optional
 features).
 
 ## Installation
 
-Every way below ends the same: both resources in the server's `resources/` folder, both listed in
+Every way below ends the same: the four resources in the server's `resources/` folder, all listed in
 `resources.load` after `archivexl`, and a restart while **nobody is connected**. A restart drops everyone, and
 a running game can't load a new world package anyway.
 
@@ -452,19 +479,22 @@ What `deploy.sh` does. Every step goes to `/var/log/crystal-palace/deploy-<time>
    with nothing changed if it isn't 0.
 3. **Backup.** It copies `server.jsonc` and any earlier `crystal_palace*` folders to
    `<server>/.crystal-palace-backup/<time>/`, along with a copy of `rollback.sh`.
-4. **Install.** It copies both resources in (with the earlier `crystal_palace`'s `data/` folder: the lifts' learned
-   hashes) and adds them to `resources.load` as a text edit, so comments and formatting stay. Then it validates
-   the new configuration with the server's own `--check-config`.
-5. **Restart and verify.** The server must be listening. Both resources must start, with the station's start line
-   (`started 0.12.1: build r18 ... 102 sectors`), the hotel line (`500 rooms ... bucket read yes, bucket move yes`),
+4. **Install.** It copies the four resources in (each with the earlier copy's `data/` folder: `crystal_palace`'s
+   is the lifts' learned hashes, `crystal_palace_games`' is every player's casino chips) and adds them to
+   `resources.load` as a text edit, so comments and formatting stay. Then it validates the new configuration with
+   the server's own `--check-config`.
+5. **Restart and verify.** The server must be listening. All four resources must start, with the station's start line
+   (`started 0.14.0: build r21 ... 107 sectors`), the hotel line (`500 rooms ... bucket read yes, bucket move yes`),
    the lifts line (`lifts: 7 station lifts, network elevators on ...`), the sky line, the join spawn line
    (`join spawn: on -- every joiner starts at Here ...`), the shuttle line
    (`shuttle: /shuttle and /cp_shuttle open to everyone ...`) and the staff monitor's line
    (`monitor: /cp_monitor for staff ...`) and the doors' line, with as many doors as the kit's station list has
-   (`doors: 705 door(s) on the station ...`) and, from r19, the Night City doors' line (`ncdoors: Night City's doors
-   that ask for a skill: on ...`). There must be no script errors and no failed
-   resource start, at least as many resources running as before, and no new resources sent to players' games
-   other than `crystal_palace`.
+   (`doors: 708 door(s) on the station ...`) and, from r19, the Night City doors' line (`ncdoors: Night City's doors
+   that ask for a skill: on ...`), and (r21) the table games' line, with as many tables as the kit's table list has
+   and all five games loaded (`crystal_palace_games 1.0.0 (tables r21): 253 tables, 1113 seats, 20 cashier windows;
+   games: baccarat, blackjack, craps, poker, roulette`; a game whose script failed is named `MISSING`). There must be
+   no script errors and no failed resource start, at least as many resources running as before, and no new
+   resources sent to players' games other than `crystal_palace` and `crystal_palace_games`.
 6. **Anything off** puts the backup back, restarts, counts the running resources again and exits 1.
 
 Optional environment variables: `CP_WAIT_SECONDS` (default 300), `CP_LOGDIR`, `CP_DOTNET` (default
@@ -472,8 +502,10 @@ Optional environment variables: `CP_WAIT_SECONDS` (default 300), `CP_LOGDIR`, `C
 
 ### Option C: fully manual
 
-1. Copy `resources/crystal_palace_world/` and `resources/crystal_palace/` into the server's `resources/` folder.
-2. Add both to `resources.load` in `server.jsonc`, after `archivexl`:
+1. Copy `resources/crystal_palace_world/`, `resources/crystal_palace_casino/`, `resources/crystal_palace/` and
+   `resources/crystal_palace_games/` into the server's `resources/` folder (on an update, keep each one's `data/`
+   folder: the lifts' hashes and the players' casino chips).
+2. Add them to `resources.load` in `server.jsonc`, after `archivexl`:
 
    ```jsonc
    "resources": {
@@ -481,25 +513,31 @@ Optional environment variables: `CP_WAIT_SECONDS` (default 300), `CP_LOGDIR`, `C
        // ... what is already there ...
        "archivexl",
        "crystal_palace_world",
-       "crystal_palace"
+       "crystal_palace_casino",
+       "crystal_palace",
+       "crystal_palace_games"
      ]
    }
    ```
 
 3. When nobody is connected: `sudo systemctl restart <unit>`.
 4. Read the log right away and look for the lines in the next section. If `[ERR] Automatic resource start
-   failed` shows up, take the two folders out again and restart. Every resource after the failed one is down.
+   failed` shows up, take the four folders out again and restart. Every resource after the failed one is down.
 
 ### Check that it worked
 
 These lines appear in the server log after a good start (`journalctl -u <unit>` or the unit's log file):
 
 ```text
-[INF] Resource 'crystal_palace_world' preloads 'dist/crystal-palace-world.zip' as required mod 'crystal_palace_world-assets' (6644346 bytes, sha256=605b0453...)
-[INF] [resource:crystal_palace] [crystal_palace] doors: 705 door(s) on the station (r18); a door shuts again 5.0 s after it opened once the doorway is clear; reports count within 4.0 m; staff doors: 41
+[INF] Resource 'crystal_palace_casino' preloads 'dist/crystal-palace-casino.zip' as required mod 'crystal_palace_casino-assets' (3418496 bytes, sha256=ad110dc2...)
+[INF] Resource 'crystal_palace_world' preloads 'dist/crystal-palace-world.zip' as required mod 'crystal_palace_world-assets' (7779365 bytes, sha256=087faa85...)
+[INF] Required mods: 2 declared, digest=..., enabled=True, unsecured=False.
+[INF] [resource:crystal_palace] [crystal_palace] doors: 708 door(s) on the station (r21); a door shuts again 5.0 s after it opened once the doorway is clear; reports count within 4.0 m; staff doors: 41
 [INF] [resource:crystal_palace] [crystal_palace] ncdoors: Night City's doors that ask for a skill: on -- a player at a shut door the game leaves shut presses F to force it open, for every game in the same bucket within 80 m (remembered 10 min); reach 3.0 m; locked doors: forced too; 20 request(s) a minute; excluded: 0 place(s), 0 door(s); who: everyone; /cp_ncdoors
 [INF] [resource:crystal_palace] [crystal_palace] hotel: 500 rooms in 2 wings, room copies in buckets 7701-8200, private copies from 9001 (server APIs: bucket read yes, bucket move yes, sky per bucket yes)
 [INF] [resource:crystal_palace] started generation=1
+[INF] [resource:crystal_palace_casino] started generation=1
+[INF] [resource:crystal_palace_games] started generation=1
 [INF] [resource:crystal_palace_world] started generation=1
 [INF] [resource:crystal_palace] [crystal_palace] shuttle: /shuttle and /cp_shuttle open to everyone; down from anywhere on the station; cabin radius 12 m, cancelled after 2 looks outside; a failed landing is tried 1 more time
 [INF] [resource:crystal_palace] [crystal_palace] shuttle: seats on -- 44 seats, the chair posture 0.40 m in front of each seat's pivot and 0.05 m above the floor, third person while seated
@@ -510,10 +548,12 @@ These lines appear in the server log after a good start (`journalctl -u <unit>` 
 [INF] [resource:crystal_palace] [crystal_palace] lifts: 2 of 7 lifts adopted at start (nobody on the station: each at its start floor); the rest wait for a game on the station to see them
 [INF] [resource:crystal_palace] [crystal_palace] lifts: North Lift (5 floors) point 1/1 mid-shaft z 15240.5: Food Hall - Arms Market in within 127 m, Grand Hotel in within 220 m, Staff Residences (staff only) in within 164 m, ...
 [INF] [resource:crystal_palace] [crystal_palace] monitor: /cp_monitor for staff (crystal_palace.staff, crystal_palace.admin, command.cp_go); the list every 3.0 s; on at 4 operator desk(s) within 2.5 m: 1 -15010.6 10508.6 15426.0; ...
-[INF] [resource:crystal_palace] [crystal_palace] started 0.12.1: build r18, station centre -15000.0 10500.0 14840.0 (radius 2600), 102 sectors, bucket 77, Sky Port -14997.5 10484.0 15416.0, NCX -3576.3 383.4 32.1
+[INF] [resource:crystal_palace] [crystal_palace] started 0.14.0: build r21, station centre -15000.0 10500.0 14840.0 (radius 2600), 107 sectors, bucket 77, Sky Port -14997.5 10484.0 15416.0, NCX -3576.3 383.4 32.1
 [INF] [resource:crystal_palace] [crystal_palace] ncx: flights down land at NCX terminal -3576.3 383.4 32.1 heading 89.8; /shuttle flies up within 120 m of: NCX terminal -3576.3 383.4 32.1, NCX gate -2380.0 365.0 31.3, NCX pad -3847.2 383.6 27.3
 [INF] [resource:crystal_palace] [crystal_palace] landing guard: on -- after a move across the map a player who sinks more than 3 m below the mark is put back on it for 12 s (up to 3 times), fall damage off meanwhile: yes
 [INF] [resource:crystal_palace] [crystal_palace] station sky set by the server: bucket 77 at 01:00, clock stopped, weather sunny
+[INF] [resource:crystal_palace_casino] [crystal_palace_casino] NCWE world "Crystal Palace - Galleria Casino" is installed by the launcher before the game starts.
+[INF] [resource:crystal_palace_games] [crystal_palace_games] crystal_palace_games 1.0.0 (tables r21): 253 tables, 1113 seats, 20 cashier windows; games: baccarat, blackjack, craps, poker, roulette
 [INF] [resource:crystal_palace_world] [crystal_palace_world] NCWE world "Crystal Palace" is installed by the launcher before the game starts.
 ```
 
@@ -528,10 +568,14 @@ join lines of the running server before it restarts it.
 
 ### Updating and rolling back
 
-- **Updating** works the same as installing: build a new kit and run it. Each deploy makes its own backup.
+- **Updating** works the same as installing: build a new kit and run it. Each deploy makes its own backup, and the
+  resources' `data/` folders (the lifts' hashes, the casino chips) come along to the new version.
 - **Rolling back**: `Rollback-CrystalPalace-Staging.bat` or `Rollback-CrystalPalace-Live.bat` undoes the newest
   deploy on that server. `server.jsonc` comes back byte for byte if nobody edited it since. If someone did, only
-  the Crystal Palace entries are taken out. The installed folders move into the backup, so nothing is deleted.
+  the Crystal Palace entries are taken out. The installed folders move into the backup, so nothing is deleted (an
+  undo that takes `crystal_palace_games` away moves the players' chips, its `data/`, into the backup with it -- also
+  what the server writes there as it lets go of the games -- so copy that `data/` folder back before a later deploy
+  to keep them).
   Run it again to step back one more deploy. On the server itself:
 
   ```bash
@@ -541,8 +585,8 @@ join lines of the running server before it restarts it.
 ### What players need
 
 Nothing new to install by hand. After the server restart, players **restart their game from the Open77
-launcher**. The launcher downloads the 6.6 MB station package and installs it before Cyberpunk starts. A game that
-was already running can't load a new world package.
+launcher**. The launcher downloads the station's packages (7.8 MB and 3.4 MB) and installs them before Cyberpunk
+starts. A game that was already running can't load a new world package.
 
 ## Playing: commands
 
@@ -573,7 +617,46 @@ was already running can't load a new world package.
 | `/cp_doors open <door>` / `/cp_doors close <door>` | operators | Opens or shuts one door for everyone in your place (from the console: the station's bucket). A door by its id (`D028`) or its name (`sky deck gate`, `room 273`, `PH07 entrance`). An opened door shuts again by itself like any other. |
 | `/cp_doors find <words>` | operators | Lists up to 20 doors whose name has those words, with where each is and how far from you. |
 | **F** at a shut Night City door | everyone | r19: a door that asks for a skill (Force Open: Body 6 and up) and stays shut is forced open for everyone near. r19b: still shut on screen after the game "opened" it? Press F again within 20 s. A scenery door (no door controller) is moved into the floor for you. The key is rebindable (**Pause > Settings > KEY BINDINGS**, "Force a shut door open (Night City)"). |
+| **E** at a free seat of a game table | everyone | r21: sit down and play (the prompt names the game and the table's limits). At the table: the buttons on screen, or the keys ([The table games](#the-table-games)); **V** changes the camera, **Backspace** (or Esc) stands up. The key is rebindable (**Pause > Settings > KEY BINDINGS**, "Casino: sit at a table / the cashier"). |
+| **E** at the cashier's window | everyone | r21: once a day (UTC), a wallet under 10,000 casino chips is topped back up to 10,000. |
+| `/chips` | everyone | Your casino chips, and whether the cashier can still top you up today. |
+| `/cp_tables` | staff (`command.cp_tables`) | The open tables in the server log (game, room, phase, chips on the table, who sits where) and the house's totals. `/cp_tables reset <id>` stops a table's round and gives every chip on it back; `/cp_tables find` names the table nearest to you; `/cp_tables pose <chair\|stool\|stand> <forward> <up>` tries another seat posture offset until the restart. |
+| `/cp_chips <id> [set\|add\|take <n>]` | admins (`command.cp_chips`) | A player's casino chips: shows them, or sets, adds or takes (logged with who did it). |
 | `/cp_ncdoors` | operators | Night City's forced doors in the server log: requests, forced, refused by reason, the games told, the doors remembered. `/cp_ncdoors list` lists the remembered doors (the 20 newest), `/cp_ncdoors on` / `off` turns forcing on or off at once (every game is told), `/cp_ncdoors clear` forgets the remembered doors. |
+
+## The table games
+
+`crystal_palace_games` (r21). Every game table of the palace plays: the Galleria Casino's 209 (the table pits all
+round the Galleria's ring, the Poker Room, the Baccarat room, the Platinum Room, High Limit, the Private Salon) and
+the 44 in ring L's west and east casino halls, where you play standing.
+
+**Sitting down.** Walk up to a free seat: within 1.5 m a prompt names the game, the room and the table's limits.
+Press **E**. You sit down (or step up to the rail in ring L's halls), the camera moves in on the felt and the
+table's screen comes up. At a poker table you first choose your buy-in (20 to 100 big blinds; the rest of your chips
+stay in your wallet). **Backspace** (or Esc) stands you up; walking away, a teleport or leaving the server stands you
+up too, and whatever is still on the table comes back to you (a hand already in play is finished first, by the rules:
+blackjack hands stand, a poker hand folds, and a craps pass line bet with the point on is lost: it is a contract bet).
+
+**The screen.** The dealer's messages and the clock, your chips, the players at the table, a chip rack (**1** to
+**7**: 1, 5, 25, 100, 500, 1K and 5K) and the game's buttons: click one or press its key. A first chip on an empty
+spot goes down as at least the table minimum. Bets go on the layout with a click: the roulette layout and the craps
+table are drawn on the screen and every spot on them answers. **V** changes the camera: your seat, the whole table,
+the dealer's side, a wide shot, and a free camera (drag with the right mouse button, the wheel zooms); the roulette
+wheel and the dice get their own close-up when they roll. **F1** lists the keys, **M** turns the sounds off. Other
+players see the cards, chips, wheel and dice on the table too, from up to 22 m away.
+
+| Game | Tables | The rules | Keys |
+|---|---|---|---|
+| Blackjack | 87, four seats | Six decks, reshuffled at three quarters. The dealer stands on soft 17; blackjack pays 3 to 2; insurance against an ace pays 2 to 1 (the dealer peeks under an ace or a ten). Double on any two cards, also after a split; split pairs up to four hands, split aces get one card each. | **B** bet the chosen chip, **Space** or **Enter** deal, **R** rebet, **X** clear, **H** hit, **S** stand, **D** double, **P** split, **I** / **N** insurance or not |
+| Texas hold'em | 52, up to seven | No limit; the blinds 25/50 in the Poker Room and the Baccarat room, 100/200 in the Platinum Room and the Private Salon. The minimum raise is the last raise, and a short all-in does not reopen the betting; side pots; the best five of seven at the showdown. 25 s to act: the clock checks or folds, and twice in a row sits you out. | **F** fold, **C** check or call, **R** raise (the slider: minimum, half the pot, the pot), **A** all in, **O** / **I** sit out or back, **T** top up between hands |
+| Roulette | 55, three seats | European, single zero. Straight up 35 to 1, split 17, street 11, corner 8, the trios and first four, six line 5, dozens and columns 2 to 1, red or black, odd or even, 1-18 or 19-36 even money (zero loses those). The bets close 25 s after the first one, or when everyone at the table has pressed Spin. | click the layout; **Space** or **Enter** spin, **U** undo, **X** clear, **R** rebet, **D** double |
+| Craps | 35, four seats | Pass and don't pass (don't pass bars 12), odds behind the line at true odds (3, 4 and 5 times), the field (2 pays double, 12 triple), place 4 to 10, the hard ways, any seven, any craps. The shooter rolls until a seven-out; then the dice pass to the next player. | click to bet, right-click (or Shift-click) to take a bet down; **Space** or **Enter** roll, **G** give the dice to the next player |
+| Baccarat | 24, the Baccarat room | Punto banco from eight decks with the third-card tableau; banker pays 95 for 100, a tie 8 to 1, a player or banker pair 11 to 1; the road of the last 60 coups. | **P** / **B** / **T** bet on player, banker or tie, **Space** or **Enter** deal, **R** rebet, **X** clear |
+
+**Casino chips.** The casino plays for its own chips, never the server's money: every player starts with 10,000. Once
+a day (UTC) the cashier's window -- the cashier's cage, with a window every 2 m along its counter -- tops a wallet
+under 10,000 back up to 10,000 (**E** at the window). `/chips` shows how many you have. Your chips stay with your
+account from one session to the next (the server keeps them; every update carries them over).
 
 ## Permissions (ACL)
 
@@ -585,6 +668,8 @@ Open77 has one source of rights: the server ACL (`acl.jsonc`, written by Warden'
 | `command.cp_go`, `command.cp_back`, `command.cp_status`, `command.cp_debug`, `command.cp_rooms`, `command.cp_spawn`, `command.cp_seat`, `command.cp_lifts`, `command.cp_doors`, `command.cp_ncdoors` | Use the operator commands. `command.cp_go` also counts as staff for the areas below. |
 | `crystal_palace.staff` | Into the staff area (`U5`), the casino back office (`LB`), the Head Admin Dome (`T2`, with its server room `T2S` and monitoring office `T2M`), the Staff Residences (`SR`, `SL`, `SP`, `SR1` to `SR8`) and the maintenance level (`MT`, r18); and the live staff monitor (`/cp_monitor`, the operator desks). |
 | `crystal_palace.admin` | The same areas and the monitor. The config also has an admin-only level (`guards.admin`), but no sector uses it. |
+| `command.cp_tables` | r21: `/cp_tables`, the table games' staff command (the platform checks the permission before the command runs). |
+| `command.cp_chips` | r21: `/cp_chips`, an admin's view and change of a player's casino chips. |
 
 Without one of these, a player who walks into the **Head Admin Dome** (its server room and monitoring office
 included), the **Staff Residences** or the **maintenance level** is taken back to the Sky Deck, and `/cp_monitor` is
@@ -600,7 +685,8 @@ A role you can paste into `acl.jsonc` (then give it to a principal with `"role":
   { "name": "palace-admin", "permissions": [ "crystal_palace.admin", "command.cp_go", "command.cp_back",
                                               "command.cp_status", "command.cp_debug", "command.cp_rooms",
                                               "command.cp_spawn", "command.cp_seat", "command.cp_lifts",
-                                              "command.cp_doors", "command.cp_ncdoors" ] }
+                                              "command.cp_doors", "command.cp_ncdoors", "command.cp_tables",
+                                              "command.cp_chips" ] }
 ]
 ```
 
@@ -670,9 +756,9 @@ ring's floor at z 15042, the upper ring's at z 15192, and the Sky Deck at z 1541
 | The Staff Residences (z 15395) | `SR` the bridge from the North Lift, `SP` promenade (r 36 to 42), `SL` lobby (70° to 110°), `SR1` to `SR8` residences, 40° each from 110° round to 70° |
 | The maintenance level (z 14908) | `MT`: the lift lobby, the corridor, the security office, the server room, the janitor closet, the restroom and the showers, south of the Grand Lift (r18) |
 | Lifts and walkways | `C0` Grand Lift, `C6` North Lift, `C1` to `C5` spoke walkways and bridges, `C7`/`C8` north walkways |
-| Bridges off the Grand Lift | `W1` Palace Cinema, `W2` Galleria, `W3` Sky Garden |
+| Bridges off the Grand Lift | `W1` Palace Cinema, `W2` Galleria, `W3` Sky Garden; `W2C` the Galleria Casino, all round the Galleria's ring (r20) |
 | The Penthouses (z 14918) | `CD` lift deck, `C9` north bridge, `CE`/`CW` east and west bridges, `PP` promenade (-75° to 255°), `PL` lobby (86° to 94°), `PH01` to `PH40` mansions, 8.05° each (`PH01` from -75°, `PH20` to 86°, `PH21` from 94°, `PH40` to 255°) |
-| Ring L (z 15042) | `L4` Nightclub (-150° to -129°), `L2` West casino (-129° to -96°) with `LB` back office, `L1` Arrivals hall (-96° to -84°), `L3` East casino (-84° to -51°), `L5` Sky Lounge (-51° to -30°), `L6` Terrarium (-30° to -3°), `L10` Snow Realm (-3° to 51°), `L9` Arms Market (51° to 84°), `L7` North Hall (84° to 96°), `L8` Food Hall (96° to 129°) |
+| Ring L (z 15042) | `L4` Nightclub (-150° to -129°), `L2` West casino (-129° to -96°) with `LB` back office, `L1` Arrivals hall (-96° to -84°), `L3` East casino (-84° to -51°), `L5` Sky Lounge (-51° to -30°), `L6` Terrarium (-30° to -3°), `L10` Snow Realm (-3° to 51°), `L9` Arms Market (51° to 84°), `L7` North Hall (84° to 96°), `L8` Food Hall (96° to 129°), `MB` Medbay (129° to 141°), `RC` the Palace Core (141° to 171°), `CQ` Crew quarters (171° to 186°), `CN` Cloud Nine (186° to 210°, r21) |
 | Ring U (z 15192) | `U4` Hotel suites (-150° to -117°), `U3` Spa, `U1` Resort lobby, `U2` Pool deck and Sky Bar (-84° to -30°), `U5` Staff area (-30° to -12°), `HE` Grand Hotel east wing (-10.5° to 84°), `U6` Grand Hotel lobby (84° to 96°), `HW` west wing (96° to 201°) |
 
 ## How it works
@@ -876,10 +962,50 @@ character fails every one of them.
    (also at nothing door-like: what was under the crosshair), each step with the door's state read back, the
    outcome, and every failure.
 
+### The table games
+
+`crystal_palace_games` (r21, 1.0.0) is a resource of its own, sent to the players' games (client scripts, no
+dependency) next to `crystal_palace`.
+
+1. **The tables** are generated with the world: `generator/build21_games.py` writes every table into the layout and
+   `generator/gen_games_lua.py` writes `shared/tables.lua` from it -- each table's place and turn, its game, its limits
+   and tier, its seats (where a player sits or stands and which way they face) and where things go on its felt (the
+   bet circles, the hands, the dealer's row, the shoe, roulette's cells, craps' boxes, the poker seats' cards and
+   stacks, the pot), measured in NCWE Studio from straight-down shots of each table model -- and the 20 cashier's
+   windows.
+2. **The server is the dealer.** A table someone sits at or walks up to gets its own round thread on the server
+   (`server/blackjack.lua`, `poker.lua`, `roulette.lua`, `craps.lua`, `baccarat.lua`, with the rules in
+   `shared/rules.lua`): it shuffles real decks (Fisher-Yates), deals, runs the bets and the turns with their clocks,
+   draws the roulette number and the dice, and settles. A player's game only asks (`cp_games:sit`, `cp_games:act` with
+   a bet or a decision, `cp_games:leave`, `cp_games:cashier`), at most 15 times a second (with a short burst); the
+   server checks each ask against its own state -- that the player sits at that table and stands within 4 m of the
+   seat, that it is their turn, the table's limits, their chips -- and answers a refusal with the reason. It sends each table's state to its
+   players and to the games within 22 m that follow it (a poker player's hole cards only to that player, the dealer's
+   hole card only once it is turned), at most ten times a second while something changes.
+3. **The chips.** A bet moves chips from the wallet onto the table (held there by the server); the settlement pays
+   back from them or the house keeps them. Every move is logged with its reason and the balance after it, and the
+   books always balance: the wallets, plus the chips on the tables, plus what the house won, make every chip handed
+   out. Getting up, leaving the server, `/cp_tables reset` and a server stop give back what is still on the table.
+   The wallets are kept in the resource's own store (`Open77.kvp`, in `data/`), one record per player account.
+4. **The player's game** (`client/main.lua`, `client/camera.lua`, `client/props.lua`) shows the prompt at a free seat
+   and at the cashier's windows (**E**, a key mapping), sits the player down (the server starts the posture:
+   `Open77.animations.playAt` with the chair, bar-stool or standing profile at the seat), holds them still while
+   seated (no walking, weapons or quick items), puts the table camera up (`Open77.camera`: the seat, the table, the
+   dealer, wide and free views, blended into each other) and draws the play on the felt with local props
+   (`Open77.props`: at most 230 of the resource's 256 at once, the player's own table first, then the nearest): the
+   cards dealt out of the shoe, the chips on their spots, the dealer button, the roulette wheel turning and the ball
+   dropping into the drawn pocket, the dice thrown down the craps table. The table's screen is an HTML page
+   (`web/`, on Open77's WebUI menu layer) with the card faces as pictures.
+5. **Logged** as `[crystal_palace_games] ...`: in the server log every sit and stand (with the posture), every bet,
+   decision and refusal, every deal and settlement with the cards, every chip move with the balance, the cashier, the
+   commands, and a summary of the house every 5 minutes (`summary: 3 table(s) open, 5 player(s) seated, ...; staked
+   ..., paid back ... (house +...)`); in each game's Open77 log what that game showed and asked, and why.
+
 ## Logs and troubleshooting
 
 Everything the resource does is logged with a `[crystal_palace]` prefix. Look for `travel`, `guard:`, `hotel:`,
-`lifts:`, `doors:`, `monitor:`, `sector` and `status:` lines. The deploy kit logs to `/var/log/crystal-palace/` (`deploy-*.log`,
+`lifts:`, `doors:`, `monitor:`, `sector` and `status:` lines. The table games log with `[crystal_palace_games]`: a
+table's lines start with its id and game (`G001 blackjack: round 3: ...`), a wallet's with `chips:`. The deploy kit logs to `/var/log/crystal-palace/` (`deploy-*.log`,
 `rollback-*.log`).
 
 | Symptom | Look at | Usually |
@@ -900,6 +1026,9 @@ Everything the resource does is logged with a `[crystal_palace]` prefix. Look fo
 | A deploy refuses | The first `FAILED:` line | Players connected; ArchiveXL too old or not listed; wrong folder or unit. Nothing changed. `players connected: unknown (HTTP 503, the server says starting ...)` after the 4-minute wait: the server never came up after its last restart (look at its log); `no answer`: its status query is off or on another port. |
 | A deploy put the server back | The `[ERR]` lines it prints | Fix what they name. The server is as it was before the deploy. |
 | Only some resources run after a manual install | `[ERR] Automatic resource start failed` | That resource failed, and every one after it never started. |
+| No prompt at a game table, or E does nothing | `[crystal_palace_games]` lines in the player's Open77 log; `sit: player N ... refused: <reason>` in the server log | The player's game did not get `crystal_palace_games` (restart the game from the launcher), or the reason says why: `too_far` (the server sees the player more than 4 m from the seat), `seat_taken`, `no_chips` (a poker buy-in over the wallet), `no_identity` (the server could not read the player's account). |
+| A player says chips went missing | `chips: player N (name) ...` lines: every change with its reason and the balance after it | Every bet, payout, buy-in, cash-out, refund, top-up and admin change is there. `/cp_tables` lists what is on each table; the 5-minute `summary:` line has the house's totals. |
+| A table is stuck | `/cp_tables` (its phase and who sits there) | `/cp_tables reset <id>` stops its round and gives every chip on it back to its owner. |
 
 ## Editing the world
 
@@ -925,13 +1054,16 @@ bars, trash cans, air conditioners, vents, the nightclub, the staff area and the
 furniture's collision; `walkable.py`: the landing-floor check), r17 (`build17.py`: a door in every doorway the earlier
 scripts record, its fitting, the panels and transoms round it, the light curtains out, and the Snow Realm's glass roof),
 r18 (`build18.py`: the maintenance level, its rooms, props, doors and sector, and the Grand Lift's eighth stop with
-its shaft taken 10 m down), and the shift out into space. It
+its shaft taken 10 m down), r20 (`build20.py` and `build20_*.py`: the Galleria Casino, written to its own project,
+the hotel rooms, the lifts' surrounds, ring L's crew deck and the ventilation), r21 (`build21_games.py`: the game
+tables, their felts and the cashier's showcase; `build21_clouds.py`: Cloud Nine), and the shift out into space. It
 also writes the layout that `station.lua` and [`docs/SECTORS.md`](docs/SECTORS.md) come from:
 
 ```bash
 cd generator
 python3 build5.py base-station.ncwe ../world/crystal_palace.ncwe          # ~10 s; writes ../world/crystal_palace.layout.json
-python3 gen_station_lua.py ../world/crystal_palace.layout.json ../resources/crystal_palace ../docs/SECTORS.md r18
+python3 gen_station_lua.py ../world/crystal_palace.layout.json ../resources/crystal_palace ../docs/SECTORS.md r21
+python3 gen_games_lua.py ../world/crystal_palace.layout.json ../resources/crystal_palace_games r21    # the game tables
 ```
 
 The generator is deterministic. Rebuilding gives the same 60,689 meshes, 4,456 elements, 20,009 collisions and 7
@@ -952,7 +1084,8 @@ Studio, `api.meshedit.select {"id": <the hull's id>, "select": {"mode": "vertex"
 **Models and effects made for the station** (r15). The Snow Realm's igloos, snowmen, pines, snow and peaks, the ice
 bar, the hot tubs, the fire pits, the snowflakes and ice crystals, the rotunda's glass vault and the server racks are
 built in Python too ([`generator/models/`](generator/models/): `meshkit.py` writes glTF; `m_snow.py`, `m_snowman.py`,
-`m_rotunda.py`, `m_dome.py` hold the models), and the snowfall, the tubs' steam and the fire pits' flames are NCWE
+`m_rotunda.py`, `m_dome.py` hold the models; r21's cards, chips, dice, ball, pucks, dealer button and felts are
+`m_cards.py`, `m_chips.py` and `m_layouts.py`, and `m_ui_cards.py` draws the screen's card faces), and the snowfall, the tubs' steam and the fire pits' flames are NCWE
 effects ([`generator/vfx/make_vfx.py`](generator/vfx/make_vfx.py), the payloads for Studio's `api.vfx.put`). Studio
 keeps imported models and effects in the user's own library under an ID with a random suffix, and the world refers to
 them by that ID: [`generator/models/ids.json`](generator/models/ids.json) maps each model and effect to its ID in the
@@ -976,7 +1109,7 @@ fractions of a millisecond like the real one:
 ```bash
 python3 -m pip install lupa
 python3 tests/run_tests.py resources/crystal_palace world/crystal_palace.layout.json
-# ... 1104 checks, "ALL PASS"
+# ... 1328 checks, "ALL PASS" (the table's screen is checked in Chromium when Playwright is installed)
 ```
 
 They cover:
@@ -1039,6 +1172,19 @@ They cover:
   door and no door: nothing asked; a door not streamed in yet forced once it streams in, or dropped after a minute;
   a refusal logged; nothing on the station; off again; another default key from the server; a server that forces
   only unlocked doors.
+- The table games (r21, [`tests/games_server_test.lua`](tests/games_server_test.lua),
+  [`tests/games_client_test.lua`](tests/games_client_test.lua), [`tests/games_screen_test.py`](tests/games_screen_test.py)):
+  the start line; every game's rules against rigged decks and dice (blackjack's naturals, insurance, doubles, splits to
+  four hands and split aces, the dealer's soft 17; baccarat's whole tableau; all 157 roulette bets, each against
+  every number; every craps bet through the come-out and the point; hold'em's evaluator against known hands, side
+  pots against brute force, the minimum raise and a short all-in); sitting down (too far, taken, already seated, the
+  buy-in), turns and their clocks, refusals with their reasons, players leaving mid-round, a table reset and a server
+  stop giving every chip back, the cashier, `/chips`, `/cp_tables`, `/cp_chips`, the wallets kept in the store; and
+  three simulated hours of bots at every kind of table with the books balanced to the chip all along. In the game: the
+  prompt, the seat, the cameras and their blends, the cards, chips, wheel, ball and dice on the felt (the ball rests in
+  the drawn pocket, the dice in the landing area), the props within the budget at the busiest tables. The screen in a
+  real browser (Chromium): every button and key, every roulette bet read from where it is clicked, the craps layout,
+  the poker buy-in and raise, the second press asked before standing up with chips at risk.
 - Rejoins on the station.
 - The hotel: check-in, private copies, invites, visits, the corridor, suites, check-out, disconnects, all 500
   room doors, and servers without a bucket API or without `setPlayer`.
@@ -1114,6 +1260,10 @@ room's middle in it and the cabin still `C0`; everything asked for there (securi
 mops, brooms, buckets, sinks, toilets, urinals, showers) and each in its room; 11 panels and fuse boxes on the walls,
 collision on 57 pieces of furniture, the signs, 19 lights; the new landing's floor walkable from the door with no edge
 into a drop; and the dome's video wall showing `MT`. 705 doors (41 staff doors) and 102 sectors in all.
+And (r21): every game table of the layout on its table model, its seats free to sit or stand in (no collision at
+0.3, 0.9 and 1.5 m), the roulette layouts and baccarat felts on their tables, every model the games use in the casino's
+project (so its package carries it); Cloud Nine's roof of clouds over its floor, its lights, furniture and sign,
+nothing of it in the hull or the nightclub, its door D708 and its sector. 708 doors and 107 sectors in all.
 
 Before each release, the deploy kit is also run against a copy of the real server (Open77 2.50.0+op77.223): a
 good deploy, a tampered kit (refused), a deliberately broken one (put back in under a minute), the
@@ -1156,6 +1306,22 @@ builder off), r20 goes on over r19b with the update's exact command (Staging): t
 package is preloaded as the required mod `crystal_palace_casino-assets` ("Required mods: 2 declared"), the doors'
 line counts 707; three undos take it back to r16 (the casino's folder moved out, its `resources.load` entry gone) with
 the builder on, and the copy's `server.jsonc` and ACL are as they were.
+For r21 (0.14.0, world 1.0.19, casino 1.0.1, games 1.0.0) the copy is brought to where the servers are (r17b, then
+r19b: builder off). A deliberately broken r21 (its poker script raises as it loads) is put back by itself in 21 s
+(`[ERR] Automatic resource start failed: ... poker.lua`), the server as it was. r21 goes on over r19b with the update's
+exact command (Staging): the four resources start, the doors' line counts 708, the games' line counts 253 tables and
+names all five games, both client resources go to the players' games. Bots stand in for the players' games (sending
+what `client/main.lua` sends): blackjack (two players at one table: a double, hits, a bust; a standing table in ring
+L), roulette (straight up, splits, a corner, a street, dozens, columns, even money, zero; two players), Texas hold'em
+(two and three players: blinds, calls, checks, raises, folds, showdowns, a player leaving mid-hand and cashed out
+after it), craps (the point, odds, leaving with the point on), baccarat (two coups), the cashier's daily top-up after
+an admin took chips from the console, `/chips`, `/cp_tables`, and the platform refusing guests the staff and admin
+commands. The books balanced to the chip. r21 again over r21 (a restart) keeps every wallet (`data/` carried over);
+the first deal and the first spin after each start differ. r20 (the servers' kit) and the final r21 over it, Staging
+then Live; an undo while a player sits at a roulette table: the server lets go of the games and writes their store
+back into `resources/crystal_palace_games/data` as it does, and `rollback.sh` moves it after the folder it belongs
+to, so `resources/` is as it was. Every undo back to r16 with the builder on, the copy's `server.jsonc`, ACL and
+`resources/` as they were.
 For r19b (0.12.1) the copy is brought to where the servers are now (r17b, then r19: builder off, the palace r19),
 r19b goes on over r19 (Staging), is undone (back to r19), goes on Staging then Live, and four undos take it back to
 r16 with the builder on. The bots send what `client/ncdoors.lua` 0.12.1 sends, its reports included: the forcer's
@@ -1171,18 +1337,23 @@ notice; the late bot gets the remembered doors with the step that worked, never 
 ```text
 crystal-palace/
 ├─ resources/
-│  ├─ crystal_palace/            Lua resource 0.13.0 (server: main, spawn, shuttle, hotel, lifts, monitor, doors,
-│  │                             ncdoors; client: sky + sectors, lifts, monitor, zones, doors, ncdoors; ui/: the staff
-│  │                             monitor's panel, the area name)
-│  ├─ crystal_palace_world/      NCWE world 1.0.18: open77.lua, ncwe-export.json, dist/crystal-palace-world.zip
-│  └─ crystal_palace_casino/     NCWE world 1.0.0 (r20, the Galleria Casino): open77.lua, ncwe-export.json,
-│                                dist/crystal-palace-casino.zip
+│  ├─ crystal_palace/            Lua resource 0.14.0 (server: main, spawn, shuttle, hotel, lifts, monitor, doors,
+│  │                             ncdoors, medbay; client: sky + sectors, lifts, monitor, zones, doors, ncdoors; ui/:
+│  │                             the staff monitor's panel, the area name)
+│  ├─ crystal_palace_games/      Lua resource 1.0.0 (r21, the table games: server: main, wallet, blackjack, baccarat,
+│  │                             roulette, craps, poker; client: main, camera, props; shared: tables (generated),
+│  │                             rules, config; web/: the table's screen and the card faces)
+│  ├─ crystal_palace_world/      NCWE world 1.0.19: open77.lua, ncwe-export.json, dist/crystal-palace-world.zip
+│  └─ crystal_palace_casino/     NCWE world 1.0.1 (r20, the Galleria Casino; r21: the felts, Cloud Nine, the games'
+│                                models): open77.lua, ncwe-export.json, dist/crystal-palace-casino.zip
 ├─ world/
 │  ├─ crystal_palace.ncwe        the NCWE Studio project (open this in Studio)
-│  ├─ crystal_palace_casino.ncwe the Galleria Casino's project (r20; built with the station, the same shift)
+│  ├─ crystal_palace_casino.ncwe the Galleria Casino's project (r20; built with the station, the same shift; r21:
+│  │                             Cloud Nine too)
 │  └─ crystal_palace.layout.json sectors, points, lifts, hotel rooms (input for station.lua)
-├─ generator/                    Python that builds the world from base-station.ncwe, and station.lua from the layout;
-│                                models/ (the r15 models, ids.json, asset_bounds.json) and vfx/ (the r15 effects)
+├─ generator/                    Python that builds the world from base-station.ncwe, station.lua and tables.lua from the
+│                                layout; models/ (the models made for the station and the games, ids.json,
+│                                asset_bounds.json) and vfx/ (the r15 effects)
 ├─ deploy/
 │  ├─ deploy.sh, rollback.sh     the server side of the kit (backup, guard, install, verify, put back)
 │  ├─ tools/                     jsonc load-rule editor, config check, query/log helpers
@@ -1190,7 +1361,8 @@ crystal-palace/
 │  └─ windows/                   one-click runners: Deploy-CrystalPalace*.bat/.ps1, Rollback-CrystalPalace*.bat/.ps1
 ├─ tests/                        run_tests.py + harness.lua, server_test.lua, client_test.lua, world_checks.py,
 │                                lifts_e2e.py + elevators_fake.lua, doors_server_test.lua, doors_client_test.lua,
-│                                ncdoors_server_test.lua, ncdoors_client_test.lua
+│                                ncdoors_server_test.lua, ncdoors_client_test.lua, medbay_server_test.lua,
+│                                games_server_test.lua, games_client_test.lua, games_screen_test.py (+ games_states.*)
 └─ docs/
    ├─ SECTORS.md                 every sector with its bounds
    └─ images/                    hero.jpg, social-preview.jpg (for GitHub's Settings > Social preview),
@@ -1206,7 +1378,19 @@ crystal-palace/
   the plain glass double door (r17's came from the Cynosure bunker and asked for Body to open); whether every door
   the game draws matches the station's list is logged by each game (`doors: scan`), not yet read back from a session.
   The lifts' landings: the surround is fitted to each lift's real door (measured in Studio), not yet seen in game.
-- **The lift lobbies' glass domes** asked for in r20 are not in r20: they come in r21.
+- **New in r21, to check in game: the table games.** The server side ran on the copy of the real server with bots
+  standing in for the players' games (every game played, the chips balanced, the wallets kept over a redeploy). The
+  game side is tested against stand-ins for Open77's camera, props, WebUI and input APIs, and the screen in a real
+  browser; what only a game can show: the seat postures at the tables (the platform's generic chair, bar-stool and
+  standing profiles: `/cp_tables pose chair 0.1 0.05` tries other offsets until the restart), the camera views, the
+  cards, chips, wheel and dice on the felts (placed from measurements of the table models in NCWE Studio), the
+  screen over the game. Every press and what came of it is in the player's Open77 log (`[crystal_palace_games]`).
+  Players restart the game through the launcher once (the casino's package is new). The pieces on the table are the
+  player's own props: 230 at a time, the player's own table first (at the busiest poker tables the farthest tables'
+  cards are left out).
+- **New in r21, seen only in NCWE Studio: Cloud Nine.** The clouds' own glow and colours (Studio draws no glow), the
+  light under them, and the frame rate there (1,876 clouds).
+- **The lift lobbies' glass domes** asked for in r20 are not in r21 either: a later release.
 
 - **Screenshots come from NCWE Studio's editor.** Its night preview has no eye adaptation (the gallery lifts the
   shadows of those shots a little), draws no glow and leaves the paintings' canvases plain, so the game itself is
@@ -1314,6 +1498,7 @@ crystal-palace/
 
 | Kit | World | Resource | Highlights |
 |---|---|---|---|
+| r21 | 1.0.19 (r21) + casino 1.0.1 | 0.14.0 + games 1.0.0 | From the server owner's list. **The table games** (`crystal_palace_games`): blackjack, Texas hold'em, roulette, craps and baccarat at all 253 tables of the Galleria Casino and ring L's halls, by their real rules, dealt and settled by the server, played with casino chips (10,000 to start, a daily top-up at the cashier's window, `/chips`; the server's money untouched); E at a free seat sits you down, a table camera frames the felt (five views, V), the cards, chips, wheel, ball and dice are drawn on the table, a screen with a button and a key for every bet and decision. 98 models made for the games (cards, chips, dice, ball, pucks, dealer button), a roulette layout and a baccarat felt on their tables, the cashier's showcase. `/cp_tables`, `/cp_chips`. **Cloud Nine**: the nightclub's VIP lounge in ring L's last unbuilt stretch under a roof of Clouds' balloon clouds (1,876), door D708, sector `CN`. 1328 tests (world checks 416); sim deploy r19b -> r21 (and a broken r21, put back), bots at every game, r21 again (wallets kept), r20 -> r21, undone to r16. |
 | r20 | 1.0.18 (r20) + casino 1.0.0 | 0.13.0 | From the server owner's lists. **The Galleria Casino**: 1.5 km of casino all round the Galleria's ring (its own world package, `crystal_palace_casino`): twenty zones from foyer to foyer -- four slots halls with prize supercars, table pits, a poker room, a baccarat room, three stocked bars, a lounge with a piano, the Platinum Room, High Limit, a Private Salon, a sportsbook, the cashier's cage -- 1,536 slot machines, 209 tables, 184 chandeliers, its own sector `W2C`, glass doors D706 and D707 from the Galleria (no door's id changed). **Doors**: the plain glass double door in every glass doorway (r17's needed Body to open). **Lifts**: each landing's surround fitted to its lift's real door. **Ventilation** all through the palace: supply mains between the pilasters of every hall, supply and return grilles, 2,216 ceiling diffusers (one in every hotel room). Also: signs onto their walls, the Resort & Spa (saunas, changing rooms, massage bays, infinity edges), the hotel rooms furnished, the station's hologram in eight lobbies, the Medbay, the crew quarters and the Palace Core on ring L. 1104 tests (world checks 397); sim deploy r17b, r19b, r20 on Staging, undone to r16. |
 | r19b | 1.0.17 (r18) | 0.12.1 | From the server owner's test of r19 ("gave me splash message but nothing happened"; `/forcedoor` works). **F forces the door the way `/forcedoor` does, and checks it**: each game goes step by step (the game's own unlock and open, a reset, the quest force-open, a close-and-open, last the door into the floor), reads the door back after each step and reports; the player is told the outcome only then, and the step that worked goes first in the other games. F again within 20 s at a door the game "opened" that is still shut: forced anyway. A scenery door (no controller) is moved into the floor for the player (`ncDoors.staticDoors`). 979 tests; sim deploy from r19, undo, Staging then Live, undo to r16; bots with reports. |
 | r19 | 1.0.17 (r18) | 0.12.0 | From the server owner's list. **Night City's doors that ask for a skill**: Open77 starts every player as a fresh level-1 character (Body 3) and gives servers no way to raise attributes, so the city's Body/Tech skill-check doors stayed shut; now F at one forces it open for everyone near (the server checks reach, the palace, lift and sealed doors, excluded places, the rate) and remembers it for 10 minutes. `/cp_ncdoors`, `config.ncDoors`. 948 tests; sim deploy from r17 and over r18, bot runs. |

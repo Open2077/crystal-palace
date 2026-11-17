@@ -283,7 +283,7 @@ def place_door17(d):
 
 # r20: the Galleria's end-wall doorways onto the Galleria Casino get their doors from build20_casino, once the casino's
 # sector exists (the doors' sectors either side) -- and after build18's D701..D705, so no door's id changes
-DEFER17 = ("galleria end wall",)
+DEFER17 = ("galleria end wall", "club end wall")       # r21: the club's (Cloud Nine) is placed by build21_clouds: D708
 DEFERRED17 = [d for d in _merged if d["name"] in DEFER17]
 for d in _merged:
     if d["name"] not in DEFER17:

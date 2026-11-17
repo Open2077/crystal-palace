@@ -4,7 +4,8 @@
 #   bash deploy/build-kit.sh            (from the repository root, or from anywhere: paths are resolved)
 #
 # The kit is what deploy/windows/Deploy-CrystalPalace.ps1 uploads and what deploy.sh installs:
-#   deploy.sh  rollback.sh  tools/  resources/crystal_palace  resources/crystal_palace_world  SHA256SUMS
+#   deploy.sh  rollback.sh  tools/  resources/crystal_palace  resources/crystal_palace_world
+#   resources/crystal_palace_casino  resources/crystal_palace_games  SHA256SUMS
 # deploy.sh refuses a kit whose files do not match SHA256SUMS. After building, copy dist/cp-kit.tgz and
 # dist/cp-kit.tgz.sha256 next to the Windows runners (deploy/windows/) and run the .bat you want.
 set -Eeuo pipefail
@@ -19,7 +20,9 @@ say() { printf '[build-kit] %s\n' "$*"; }
 for need in "$ROOT/deploy/deploy.sh" "$ROOT/deploy/rollback.sh" "$ROOT/deploy/tools" \
             "$ROOT/resources/crystal_palace/open77.lua" "$ROOT/resources/crystal_palace_world/open77.lua" \
             "$ROOT/resources/crystal_palace_world/dist/crystal-palace-world.zip" \
-            "$ROOT/resources/crystal_palace_casino/open77.lua" "$ROOT/resources/crystal_palace_casino/dist/crystal-palace-casino.zip"; do
+            "$ROOT/resources/crystal_palace_casino/open77.lua" "$ROOT/resources/crystal_palace_casino/dist/crystal-palace-casino.zip" \
+            "$ROOT/resources/crystal_palace_games/open77.lua" "$ROOT/resources/crystal_palace_games/shared/tables.lua" \
+            "$ROOT/resources/crystal_palace_games/web/index.html"; do
   [ -e "$need" ] || { say "missing: $need"; exit 1; }
 done
 
@@ -45,10 +48,12 @@ bash -n "$ROOT/deploy/deploy.sh" && bash -n "$ROOT/deploy/rollback.sh"
 cp "$ROOT/deploy/deploy.sh" "$ROOT/deploy/rollback.sh" "$STAGE/"
 mkdir -p "$STAGE/tools" "$STAGE/resources"
 cp "$ROOT"/deploy/tools/*.py "$ROOT"/deploy/tools/*.sh "$STAGE/tools/"
-cp -R "$ROOT/resources/crystal_palace" "$ROOT/resources/crystal_palace_world" "$ROOT/resources/crystal_palace_casino" "$STAGE/resources/"
+cp -R "$ROOT/resources/crystal_palace" "$ROOT/resources/crystal_palace_world" "$ROOT/resources/crystal_palace_casino" \
+      "$ROOT/resources/crystal_palace_games" "$STAGE/resources/"
 find "$STAGE" -name '__pycache__' -prune -exec rm -rf {} +
 # a resource's data/ (its Open77.kvp store, e.g. from a local server) is the server's own: never shipped
-rm -rf "${STAGE:?}/resources/crystal_palace/data" "${STAGE:?}/resources/crystal_palace_world/data" "${STAGE:?}/resources/crystal_palace_casino/data"
+rm -rf "${STAGE:?}/resources/crystal_palace/data" "${STAGE:?}/resources/crystal_palace_world/data" "${STAGE:?}/resources/crystal_palace_casino/data" \
+       "${STAGE:?}/resources/crystal_palace_games/data"
 chmod 755 "$STAGE/deploy.sh" "$STAGE/rollback.sh"
 (cd "$STAGE" && find . -type f ! -name SHA256SUMS -print0 | LC_ALL=C sort -z | xargs -0 sha256sum > SHA256SUMS)
 
@@ -58,5 +63,6 @@ tar --owner=0 --group=0 -czf "$OUT/cp-kit.tgz" -C "$STAGE" .
 version="$(sed -n 's/^version "\(.*\)"/\1/p' "$ROOT/resources/crystal_palace/open77.lua")"
 world="$(sed -n 's/^version "\(.*\)"/\1/p' "$ROOT/resources/crystal_palace_world/open77.lua")"
 casino="$(sed -n 's/^version "\(.*\)"/\1/p' "$ROOT/resources/crystal_palace_casino/open77.lua")"
-say "crystal_palace $version + crystal_palace_world $world + crystal_palace_casino $casino: $(wc -l < "$STAGE/SHA256SUMS") files"
+games="$(sed -n 's/^version "\(.*\)"/\1/p' "$ROOT/resources/crystal_palace_games/open77.lua")"
+say "crystal_palace $version + crystal_palace_world $world + crystal_palace_casino $casino + crystal_palace_games $games: $(wc -l < "$STAGE/SHA256SUMS") files"
 say "$OUT/cp-kit.tgz  sha256 $(cut -d' ' -f1 "$OUT/cp-kit.tgz.sha256")"

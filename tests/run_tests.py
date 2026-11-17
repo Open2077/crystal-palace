@@ -8,6 +8,7 @@ usage: run_tests.py <resource dir> <layout.json> [--echo]
            restarts, stale hashes, refusals, /cp_lifts (lifts_e2e.py against elevators_fake.lua)
   world:   the generated world project next to the layout: station cut-out, real water, furnishing, seats, backdrop,
            the lift area, holo fish, red runners, art (world_checks.py)
+  games:   crystal_palace_games (r21): the table games' server, client and screen (games_*_test.*)
 """
 import json
 import math
@@ -79,7 +80,9 @@ for s in L["sectors"]:
         if s["id"] == "T2":          # the dome's middle is the server room (T2S) now: a point on the dome's floor
             p = (s["x"] + 15.0, s["y"], s["z0"] + 1.05)
     else:
-        th = math.radians({"LX": 195.0, "UX": -155.0}.get(s["id"], (s["a0"] + s["a1"]) / 2))   # unbuilt stretches (r20: LX past the crew quarters)
+        if s["id"] == "LX":     # r21: Cloud Nine (CN) built ring L's last stretch: LX is the fallback, with no space of its own
+            continue
+        th = math.radians({"UX": -155.0}.get(s["id"], (s["a0"] + s["a1"]) / 2))   # unbuilt stretches (r20: LX past the crew quarters)
         r = (s["r0"] + s["r1"]) / 2
         p = (cx + r * math.cos(th), cy + r * math.sin(th), s["z0"] + 3.5)
     got = sector_at(p[0] + sx, p[1] + sy, p[2] + sz)
@@ -204,6 +207,43 @@ sys.stdout.write(r.stdout)
 if r.returncode != 0:
     failures += max(1, sum(1 for line in r.stdout.splitlines() if line.startswith("  FAIL")))
     sys.stdout.write(r.stderr[-3000:])
+# ---------------------------------------------------------------------------------------------- the table games (r21)
+# crystal_palace_games next to crystal_palace: the server's games with rigged decks and dice and three simulated hours of
+# bots (games_server_test.lua), the game side fed the server's own views (games_client_test.lua, games_states.json made
+# by games_states.py), the table's screen in a real browser (games_screen_test.py, when Playwright is installed)
+games = os.path.join(os.path.dirname(os.path.abspath(res)), "crystal_palace_games")
+if os.path.isdir(games):
+    for title, test, scripts in (("games server (r21: blackjack, baccarat, roulette, craps, poker, the wallet)", "games_server_test.lua",
+                                  ("server/main.lua", "server/wallet.lua", "server/blackjack.lua", "server/baccarat.lua", "server/roulette.lua",
+                                   "server/craps.lua", "server/poker.lua")),
+                                 ("games client (r21: prompts, seats, cameras, the props on the felt)", "games_client_test.lua",
+                                  ("client/main.lua", "client/camera.lua", "client/props.lua"))):
+        lua = runtime()
+        for f in ("shared/tables.lua", "shared/rules.lua", "shared/config.lua"):
+            load(lua, os.path.join(games, f), f)
+        T = load(lua, os.path.join(here, test), test)
+        if "client" in test:
+            lua.globals().STATES = lua.table_from(json.load(open(os.path.join(here, "games_states.json"))), recursive=True)
+        for s_ in scripts:
+            load(lua, os.path.join(games, s_), s_)
+        report(title, T.run())
+        logs = lua.eval("H.logs")
+        logname = ("games-server" if "server" in test else "games-client") + "-test.log"
+        with open(os.path.join(here, logname), "w") as f:
+            f.write("\n".join(logs[i] for i in range(1, len(logs) + 1)) + "\n")
+        print("  (%d log lines in %s)" % (len(logs), logname))
+    try:
+        import playwright  # noqa: F401
+        r = subprocess.run([sys.executable, os.path.join(here, "games_screen_test.py"), games, here], capture_output=True, text=True)
+        print("== games screen (r21: the table's screen in Chromium)")
+        sys.stdout.write(r.stdout)
+        if r.returncode != 0:
+            failures += max(1, sum(1 for line in r.stdout.splitlines() if line.startswith("  FAIL")))
+            sys.stdout.write(r.stderr[-3000:])
+    except ImportError:
+        print("== games screen: Playwright is not installed here, skipped")
+else:
+    print("== games: %s not found, skipped" % games)
 # ---------------------------------------------------------------------------------------------- world project
 world = os.path.join(os.path.dirname(os.path.abspath(layout_path)), "crystal_palace.ncwe")
 if os.path.exists(world):
