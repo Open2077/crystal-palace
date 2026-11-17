@@ -122,7 +122,9 @@ CrystalPalace.config = {
     },
 
     -- Who may stay where. A player is allowed when Open77.acl.isAllowed() answers true for ANY of the permissions.
-    -- action "eject": moved back to the Sky Deck; "warn": a notice and a log line, nothing else.
+    -- action "eject": moved back to the Sky Deck; "out": walked back out of the room it guards (the sector's own "out"
+    -- point, outside its door: r22); "warn": a notice and a log line, nothing else. doorText: what a locked door of
+    -- that guard says (default "staff only"); who: who it lets in, for the log (default "<guard> staff").
     guards = {
         dome = { label = "The Head Admin Dome", action = "eject",
                  permissions = { "crystal_palace.staff", "crystal_palace.admin", "command.cp_go" } },
@@ -140,6 +142,12 @@ CrystalPalace.config = {
         -- r20: the crew quarters on ring L past the Palace Core (sector CQ): the staff's cabins
         crew = { label = "The crew quarters", action = "eject",
                  permissions = { "crystal_palace.staff", "crystal_palace.admin", "command.cp_go" } },
+        -- r22: the Galleria Casino's VIP rooms (sectors VP the Platinum Room, VH High Limit, VS the Private Salon): their
+        -- glass doors open for VIP members only, and a player without the permission who gets in anyway is walked back
+        -- out to the aisle. Give it with the ACL: crystal_palace.vip (staff and admins get in too).
+        vip = { label = "The VIP rooms", action = "out", doorText = "VIP members only", who = "a VIP member",
+                message = "VIP members only. Back to the casino floor.",
+                permissions = { "crystal_palace.vip", "crystal_palace.staff", "crystal_palace.admin", "command.cp_go" } },
     },
 
     -- r20: the Medbay (sector MB, ring L past the Food Hall) is a working one: a player who stands in it for afterMs has

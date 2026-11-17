@@ -62,6 +62,7 @@ local REASONS = {
     too_big = "That is over the table maximum.", no_chips = "You do not have enough chips.", bad_request = "That made no sense.",
     rate = "Slow down.", closed = "This table is closed for a moment.", cannot = "You cannot do that now.",
     no_bet = "Place a bet first.", buyin = "Choose a buy-in between the table's minimum and maximum.",
+    vip_only = "This table is for VIP members.",
 }
 C.REASONS = REASONS
 
@@ -486,6 +487,12 @@ function C.sit(pid, id, n, args)
     if d > cfg.reach.sitServer or math.abs(pos.z - def.z) > 3.0 then
         return false, "too_far", ("(%.1f m away)"):format(d)
     end
+    -- r22: the VIP rooms' tables (the Platinum Room, High Limit, the Private Salon) seat VIP members only
+    if def.vip then
+        local yes, perm = C.permitted(pid, cfg.vip)
+        if not yes then return false, "vip_only", "(" .. def.room .. ")" end
+        P.vipBy = perm
+    end
     local T = C.table(id)
     if not T then return false, "no_table" end
     if T.seats[n] then return false, "seat_taken" end
@@ -901,9 +908,10 @@ end)
 -- this one): the tables, the seats, the cashier's windows and the games that can be played. The deploy kit reads it; a
 -- game whose script failed to load is named as MISSING (its tables stay closed: nobody can sit down at them).
 CreateThread(function()
-    local seats, games, missing, seen = 0, {}, {}, {}
+    local seats, games, missing, seen, vip = 0, {}, {}, {}, 0
     for _, t in ipairs(D.tables) do
         seats = seats + #t.seats
+        if t.vip then vip = vip + 1 end
         if not seen[t.game] then
             seen[t.game] = true
             if C.engines[t.game] then games[#games + 1] = t.game else missing[#missing + 1] = t.game end
@@ -911,7 +919,7 @@ CreateThread(function()
     end
     table.sort(games)
     table.sort(missing)
-    log("crystal_palace_games %s (tables %s): %d tables, %d seats, %d cashier windows; games: %s%s", VERSION,
-        tostring(D.build), #D.tables, seats, #D.cashier, #games > 0 and table.concat(games, ", ") or "none",
+    log("crystal_palace_games %s (tables %s): %d tables (%d for VIP members), %d seats, %d cashier windows; games: %s%s",
+        VERSION, tostring(D.build), #D.tables, vip, seats, #D.cashier, #games > 0 and table.concat(games, ", ") or "none",
         #missing > 0 and ("; MISSING (their tables stay closed): " .. table.concat(missing, ", ")) or "")
 end)

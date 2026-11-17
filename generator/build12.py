@@ -259,7 +259,7 @@ for (y0_, y1_) in ((CY - DOME_IN_R, HY0), (HY1, CY + DOME_IN_R)):
     for j in range(4):
         ya, yb = y0_ + (y1_ - y0_) * j / 4.0, y0_ + (y1_ - y0_) * (j + 1) / 4.0
         ym = (ya + yb) / 2.0
-        hw = _m.sqrt(max(DOME_IN_R ** 2 - (ym - CY) ** 2, 0.0)) + 0.1
+        hw = dome_strip_hw(ya, yb)          # r22: as wide as the strip it lies under
         xy_put(A["AR_FLOOR"], CX, ym, ADMIN_Z - 0.03, scale=(2 * hw / 6.0, (yb - ya) / 6.0 + 0.01, 1), app="matte",
                anchor=(-3, -3, 0.003), pitch=180, name="dome landing floor underside")
         _und += 1
@@ -300,39 +300,92 @@ _ul += underside_run(XU0 - 0.4, XU1 + 0.4, Y_JOG, Y_EDGE_N, SPOKE_U_Z, "North wa
 _log("walkway ends closed at %d levels; %d underside tiles inside the column" % (len(SOUTH_WALKS), _ul))
 
 # ---- A7. a new entrance at every landing ---------------------------------------------------------------------------
-PORTAL_HALF = 3.4                  # the portal's columns stand this far either side of the door's centre
+# r22 (the owner, 2026-11-17: "fix the elevators buttons outside the elevators getting covered on almost every floor"):
+# r20 centred the portal on the real door (3.4 m either side) and its left column came to stand right on the lift's
+# call panel (NCWE puts it 3.12 m left of the lift's middle), at all 13 stops of both lifts; on the walkways and bridges
+# (8 m between their glass, the lifts 1.3 m off their middle) the right column stood in the glass. Now the panel side's
+# column stands just outside the panel's window and its frame, the other one mirrors it where the room has space for it
+# and stands against the room's side (its glass or wall) where it has not; the lintel, its light and the mat span the
+# two. The glowing door posts are gone from these two lifts: r20's architrave and light line frame the doors.
 PORTAL_W, PORTAL_D = 0.6, 0.45     # a column's width and depth
+PORTAL_PANEL_GAP = 0.04            # the panel side's column stands this far outside the panel window's frame
+PANEL_FRAME = 0.10                 # build16_fix's glass posts either side of a panel's window
+PORTAL_ROOM_GAP = 0.02             # a column against the room's side stands this far off it
+PORTAL_ARCH_GAP = 0.25             # ... and never closer than this to the door's architrave (build20_lifts: 0.12 m wide)
 MAT_DEPTH = 3.2                    # the landing mat in front of the doors
 ENTRANCES = []
+import walkable as _wk12
 
 
-def lift_entrance(L, z, label, glow, room_h, where):
+def _room_reach(L, dxy, t, n, z, sgn, limit=6.5, extra=()):
+    """How far from the door's middle along the face (towards sgn) the strip in front of it (out to the columns' depth,
+    from knee to head height) is free of collision boxes other than the lift's own: where the room's glass or wall is."""
+    ends = [(dxy[0] + t[0] * sgn * d_ + n[0] * o_, dxy[1] + t[1] * sgn * d_ + n[1] * o_) for d_ in (0.0, limit) for o_ in (0.0, PORTAL_D)]
+    x0, x1 = min(q[0] for q in ends) - 0.05, max(q[0] for q in ends) + 0.05
+    y0, y1 = min(q[1] for q in ends) - 0.05, max(q[1] for q in ends) + 0.05
+    # by their boxes' extents (a walkway's glass is one long box: its middle can be 200 m off)
+    boxes = [b for b in _wk12.boxes_of(c for c in p.collisions.values() if not (c.get("Name") or "").startswith(L["name"]))
+             if b.hi[2] > z + 0.3 and b.lo[2] < z + 2.6 and b.hi[0] >= x0 and b.lo[0] <= x1 and b.hi[1] >= y0 and b.lo[1] <= y1]
+    boxes += [_wk12.Box(((e_[0] + e_[1]) / 2.0, (e_[2] + e_[3]) / 2.0, (e_[4] + e_[5]) / 2.0), (0.0, 0.0, 0.0, 1.0),
+                        ((e_[1] - e_[0]) / 2.0, (e_[3] - e_[2]) / 2.0, (e_[5] - e_[4]) / 2.0), e_[6]) for e_ in extra]
+    d = 0.0
+    while d < limit:
+        for out in (0.03, 0.22, PORTAL_D):
+            for zz in (z + 0.5, z + 1.4, z + 2.4):
+                pt = (dxy[0] + t[0] * sgn * d + n[0] * out, dxy[1] + t[1] * sgn * d + n[1] * out, zz)
+                for b in boxes:
+                    if b.contains(pt):
+                        return round(d, 3), b.name
+        d += 0.02
+    return limit, None
+
+
+def lift_entrance(L, z, label, glow, room_h, where, extra=()):
+    """extra: (x0, x1, y0, y1, z0, z1, name) boxes of walls built later (r22: the Staff Residences' bridge, build14)."""
     nx, ny = lw({"x": 0.0, "y": 0.0, "yaw": L["yaw"]}, 0.0, -1.0)      # out of the doors
-    tx, ty = -ny, nx                                                   # along the front
+    tx, ty = -ny, nx                                                   # along the front (the lift's local +x)
     dxy = door_point(L)
     yaw_out = _m.degrees(_m.atan2(ny, nx)) - 90.0
     H = min(L["door_h"] + 1.5, room_h - 0.25)                          # the columns' height
     lint0 = z + L["door_h"] + 0.3                                      # the lintel's underside
-    # glowing posts either side of the doors (as before, clear of the call panel)
-    half = L["door_w"] / 2.0 + SHAFT_GAP + POST_OUT
-    for sgn in (-1.0, 1.0):
-        xy_put(ARA_GLOW, dxy[0] + tx * sgn * half + nx * 0.06, dxy[1] + ty * sgn * half + ny * 0.06, z, yaw=yaw_out,
-               scale=(0.06, 0.25, (L["door_h"] + 0.3) / 8.0), anchor=(-1.5, 0.2, 0.0), app="emissive", name=L["name"] + " door post")
+    # where the columns go (along the front, from the door's middle): the call panel's side first
+    side = -1.0 if L["panel_left"] else 1.0
+    u_panel = panel_x(L) - L["door_c"]
+    inner_p = abs(u_panel) + PANEL_WIN_W / 2.0 + PANEL_FRAME + PORTAL_PANEL_GAP
+    reach = {sgn: _room_reach(L, dxy, (tx, ty), (nx, ny), z, sgn, extra=extra) for sgn in (-1.0, 1.0)}
+    cols = {}
+    rp, rp_by = reach[side]
+    assert inner_p + PORTAL_W + PORTAL_ROOM_GAP <= rp, ("%s %.2f: no room for the panel side's column (%.2f m to %s)" %
+                                                       (L["name"], z, rp, rp_by))
+    cols[side] = (inner_p, inner_p + PORTAL_W)
+    ro, ro_by = reach[-side]
+    arch = L["door_w"] / 2.0 + SHAFT_GAP + 0.12 + PORTAL_ARCH_GAP     # the architrave's outer edge, and a gap
+    if inner_p + PORTAL_W + PORTAL_ROOM_GAP <= ro:
+        cols[-side] = (inner_p, inner_p + PORTAL_W)                     # the mirror image: the door in the middle
+    else:
+        outer = ro - PORTAL_ROOM_GAP
+        assert outer - PORTAL_W >= arch, ("%s %.2f: no room for the far column (%.2f m to %s)" % (L["name"], z, ro, ro_by))
+        cols[-side] = (outer - PORTAL_W, outer)                         # against the room's side
     # the portal: two dark columns standing against the shaft, a lintel across with the lift's name
     for sgn in (-1.0, 1.0):
-        cx_, cy_ = dxy[0] + tx * sgn * PORTAL_HALF + nx * PORTAL_D / 2.0, dxy[1] + ty * sgn * PORTAL_HALF + ny * PORTAL_D / 2.0
+        uc = sgn * (cols[sgn][0] + cols[sgn][1]) / 2.0
+        cx_, cy_ = dxy[0] + tx * uc + nx * PORTAL_D / 2.0, dxy[1] + ty * uc + ny * PORTAL_D / 2.0
         xy_put(PILASTER, cx_, cy_, z, yaw=yaw_out, scale=(PORTAL_W / 1.04, PORTAL_D / 2.004, H / 4.001), anchor=(0.0, 0.0, 0.0),
                name=L["name"] + " portal column")
         p.box((cx_, cy_, z + H / 2.0), (PORTAL_W, PORTAL_D, H), yaw=yaw_out, name=L["name"] + " portal column collision")
-    la = (dxy[0] - tx * (PORTAL_HALF + PORTAL_W / 2.0) + nx * PORTAL_D, dxy[1] - ty * (PORTAL_HALF + PORTAL_W / 2.0) + ny * PORTAL_D)
-    lb = (dxy[0] + tx * (PORTAL_HALF + PORTAL_W / 2.0) + nx * PORTAL_D, dxy[1] + ty * (PORTAL_HALF + PORTAL_W / 2.0) + ny * PORTAL_D)
+    u_lo, u_hi = -cols[-1.0][1], cols[1.0][1]                          # the portal's outer edges
+    i_lo, i_hi = -cols[-1.0][0], cols[1.0][0]                          # its columns' inner faces
+    la = (dxy[0] + tx * u_lo + nx * PORTAL_D, dxy[1] + ty * u_lo + ny * PORTAL_D)
+    lb = (dxy[0] + tx * u_hi + nx * PORTAL_D, dxy[1] + ty * u_hi + ny * PORTAL_D)
     chord_wall(la, lb, lint0, [(A["AR_WALL"], z + H - lint0)], (nx, ny), name=L["name"] + " portal lintel", collision=False)
     sign_scale = 1.6                                                   # letters 0.39 m tall (0.244 m at scale 1)
-    plate_text(label, dxy[0] + nx * (PORTAL_D + 0.03), dxy[1] + ny * (PORTAL_D + 0.03),
+    us = (u_lo + u_hi) / 2.0                                           # r22: in the lintel's middle
+    plate_text(label, dxy[0] + tx * us + nx * (PORTAL_D + 0.03), dxy[1] + ty * us + ny * (PORTAL_D + 0.03),
                lint0 + (z + H - lint0 - 0.244 * sign_scale) / 2.0, yaw_out, scale=sign_scale, app=GLOW, name=L["name"] + " portal sign")
-    # a line of light under the lintel, facing down
-    lx_, ly_ = dxy[0] + nx * (PORTAL_D * 0.55), dxy[1] + ny * (PORTAL_D * 0.55)
-    span = 2.0 * PORTAL_HALF - PORTAL_W
+    # a line of light under the lintel, facing down, from column to column
+    um = (i_lo + i_hi) / 2.0
+    lx_, ly_ = dxy[0] + tx * um + nx * (PORTAL_D * 0.55), dxy[1] + ty * um + ny * (PORTAL_D * 0.55)
+    span = i_hi - i_lo
     along_y = abs(ty) > abs(tx)
     sx, sy = ((0.15 / 6.17, span / 6.0) if along_y else (span / 6.17, 0.15 / 6.0))
     xy_put(ORB_LIGHT, lx_, ly_, lint0 - 0.01, scale=(sx, sy, 1), anchor=(3.085, -3.0, -0.061), name=L["name"] + " portal light line")
@@ -340,16 +393,19 @@ def lift_entrance(L, z, label, glow, room_h, where):
         p.light((dxy[0] + nx * 1.4 + tx * sgn * 2.2, dxy[1] + ny * 1.4 + ty * sgn * 2.2, lint0 - 0.25), 650, 7, color=glow,
                 name=L["name"] + " portal light")
     p.light((dxy[0] + nx * 2.2, dxy[1] + ny * 2.2, z + 2.6), 500, 6, temp=3600, name=L["name"] + " landing light")
-    # the landing mat: dark floor, glowing edges along both sides
-    mw = 2.0 * PORTAL_HALF + PORTAL_W
-    mcx, mcy = dxy[0] + nx * MAT_DEPTH / 2.0, dxy[1] + ny * MAT_DEPTH / 2.0
+    # the landing mat: dark floor, glowing edges along both sides, under the portal
+    mw = u_hi - u_lo
+    mu = (u_lo + u_hi) / 2.0
+    mcx, mcy = dxy[0] + tx * mu + nx * MAT_DEPTH / 2.0, dxy[1] + ty * mu + ny * MAT_DEPTH / 2.0
     xy_put(A["AR_FLOOR"], mcx, mcy, z + 0.014, yaw=yaw_out, scale=(mw / 6.0, MAT_DEPTH / 6.0, 1), app="darkgrey_ep1",
            anchor=(-3, -3, 0.003), name=L["name"] + " landing mat")
     for sgn in (-1.0, 1.0):
         sx_, sy_ = mcx + tx * sgn * (mw / 2.0 - 0.12), mcy + ty * sgn * (mw / 2.0 - 0.12)
         strip_xy(sx_, sy_, z + 0.004, along_y=abs(ny) > abs(nx), length=MAT_DEPTH - 0.2, name=L["name"] + " landing mat light")
     ENTRANCES.append({"lift": L["name"], "z": z, "where": where, "door": (round(dxy[0], 3), round(dxy[1], 3)),
-                      "front": (round(nx, 3), round(ny, 3)), "columns_h": round(H, 2)})
+                      "front": (round(nx, 3), round(ny, 3)), "columns_h": round(H, 2),
+                      "columns": [[round(u_lo, 3), round(i_lo, 3)], [round(i_hi, 3), round(u_hi, 3)]],
+                      "panel": round(u_panel, 4), "reach": {"panel side": [rp, rp_by], "far side": [ro, ro_by]}})
 
 
 GL_ROOMS = {D1_Z: ("Palace Cinema bridge", 4.5), SPOKE_L_Z: ("casino ring walkway", 8.8), D2_Z: ("Galleria bridge", 4.5),
@@ -359,8 +415,11 @@ NL_ROOMS = {SPOKE_L_Z: ("north casino walkway", 8.8), SPOKE_U_Z: ("north resort 
             ADMIN_Z: ("Head Admin Dome", 7.9), SR_F1: ("Staff Residences bridge", 4.5)}       # r15: the residences' stop
 for z_ in GLL["stops"]:
     lift_entrance(GLL, z_, "GRAND LIFT", CYAN, GL_ROOMS[z_][1], GL_ROOMS[z_][0])
+# r22: the Staff Residences' bridge (build14) is built after this: its glass (XB0..XB1, like the north walkways') given here
+_SR_BRIDGE = [(XB0 - 0.3, XB0, NLL["y"] - 2.0, NLL["y"] + 40.0, SR_F1, SR_F1 + 4.5, "Staff Residences bridge glass (build14)"),
+              (XB1, XB1 + 0.3, NLL["y"] - 2.0, NLL["y"] + 40.0, SR_F1, SR_F1 + 4.5, "Staff Residences bridge glass (build14)")]
 for z_ in NLL["stops"]:
-    lift_entrance(NLL, z_, "NORTH LIFT", VIOLET, NL_ROOMS[z_][1], NL_ROOMS[z_][0])
+    lift_entrance(NLL, z_, "NORTH LIFT", VIOLET, NL_ROOMS[z_][1], NL_ROOMS[z_][0], extra=_SR_BRIDGE if abs(z_ - SR_F1) < 1e-6 else ())
 assert len(ENTRANCES) == len(GLL["stops"]) + len(NLL["stops"]) == 12, len(ENTRANCES)   # r15: 11 + the residences
 R12_INFO["entrances"] = ENTRANCES
 # the dome's HEAD ADMIN and STAFF ONLY signs hung on the spire (r 8.35): they go up on the Grand Lift's shaft, above

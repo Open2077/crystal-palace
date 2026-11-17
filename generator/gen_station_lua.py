@@ -76,6 +76,10 @@ for s in L["sectors"]:
             num(round(float(v), 3)) for v in (s["a0"], s["a1"], s["r0"], s["r1"], s["z0"] + sz, s["z1"] + sz))]
     if s.get("guard"):
         fields.append("guard = %s" % json.dumps(s["guard"]))
+    if s.get("out"):          # r22: where a guard of action "out" walks a player who may not be here (world)
+        ox, oy, oz = w(s["out"][0], s["out"][1], s["out"][2])
+        fields.append("out = { x = %s, y = %s, z = %s, heading = %s }" % (num(round(ox, 3)), num(round(oy, 3)), num(round(oz, 3)),
+                                                                        num(round(float(s["out"][3]), 3))))
     if s.get("hotel"):
         fields.append("hotel = true")
     emit("        { " + ", ".join(fields) + " },")

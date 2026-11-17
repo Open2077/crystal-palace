@@ -22,8 +22,10 @@
 #   5. restarts the unit and checks: listening, the four resources started, crystal_palace's own start line (version,
 #      build, sectors), its sky report, its hotel line, its lifts line, its staff monitor line, its doors line (as
 #      many doors as the kit's station list has) and, from r19, its Night City doors line; r21: crystal_palace_games'
-#      start line (as many tables as the kit's table list has); no script errors from them, at least as many
-#      resources started as before
+#      start line (as many tables as the kit's table list has); r22: crystal_palace's guards line (every guarded
+#      sector has its guard's settings; the VIP rooms' guard holds as many sectors as the kit's station list gives it)
+#      and as many VIP tables as the kit's table list has; no script errors from them, at least as many resources
+#      started as before
 #   6. anything off -> puts the backup back and restarts (rollback.sh), exit 1
 set -Eeuo pipefail
 
@@ -60,9 +62,12 @@ started_count() { { grep -a -oE '\[resource:[^]]+\] started generation=' || true
 log "Crystal Palace deploy -- kit=$KIT target=$TARGET unit=$UNIT host=$(hostname)"
 KIT_DOORS="$(grep -c '{ id = "D[0-9]' "$KIT/resources/crystal_palace/shared/station.lua" || true)"
 KIT_TABLES="$(grep -cE '^      id = "[GL][0-9]{3}",' "$KIT/resources/crystal_palace_games/shared/tables.lua" || true)"
+# r22: the VIP rooms -- their tables (vip = true in the table list) and their sectors (guard "vip" in the station list)
+KIT_VIP_TABLES="$(grep -cE '^      vip = true,' "$KIT/resources/crystal_palace_games/shared/tables.lua" || true)"
+KIT_VIP_SECTORS="$(grep -E '^ *\{ id = "[A-Z][A-Z0-9]*", name = ' "$KIT/resources/crystal_palace/shared/station.lua" | grep -vE '\{ id = "D[0-9]{3}"' | grep -c 'guard = "vip"' || true)"
 log "kit: casino package $(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(d["sha256"][:16], d["bytes"], "bytes, exported", d["exportedUtc"])' "$KIT/resources/crystal_palace_casino/ncwe-export.json")"
-log "kit: crystal_palace_games $(sed -n 's/^version "\(.*\)"/\1/p' "$KIT/resources/crystal_palace_games/open77.lua") (${KIT_TABLES} tables in its table list)"
-log "kit: crystal_palace $(sed -n 's/^version "\(.*\)"/\1/p' "$KIT/resources/crystal_palace/open77.lua") (${KIT_DOORS} doors in its station list), world package $(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(d["sha256"][:16], d["bytes"], "bytes, exported", d["exportedUtc"])' "$KIT/resources/crystal_palace_world/ncwe-export.json")"
+log "kit: crystal_palace_games $(sed -n 's/^version "\(.*\)"/\1/p' "$KIT/resources/crystal_palace_games/open77.lua") (${KIT_TABLES} tables in its table list, ${KIT_VIP_TABLES} of them for VIP members)"
+log "kit: crystal_palace $(sed -n 's/^version "\(.*\)"/\1/p' "$KIT/resources/crystal_palace/open77.lua") (${KIT_DOORS} doors and ${KIT_VIP_SECTORS} VIP rooms in its station list), world package $(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(d["sha256"][:16], d["bytes"], "bytes, exported", d["exportedUtc"])' "$KIT/resources/crystal_palace_world/ncwe-export.json")"
 
 # ---------------------------------------------------------------- 1. checks
 log "step 1/6: checks"
@@ -251,6 +256,7 @@ landline="$(grep -a -m1 -E '\[crystal_palace\] landing guard: ' <<<"$out" || tru
 ncxline="$(grep -a -m1 -E '\[crystal_palace\] ncx: flights down land at ' <<<"$out" || true)"
 monitorline="$(grep -a -m1 -E '\[crystal_palace\] monitor: /' <<<"$out" || true)"
 ncdoorsline="$(grep -a -m1 -E "\[crystal_palace\] ncdoors: Night City's doors that ask for a skill: " <<<"$out" || true)"
+guardsline="$(grep -a -m1 -E '\[crystal_palace\] guards: ' <<<"$out" || true)"
 AFTER_STARTED="$(started_count <<<"$out")"
 log "listening : ${listening:-<not seen>}"
 log "world     : ${world:-<not seen>}"
@@ -269,6 +275,7 @@ log "ncx       : ${ncxline:-<not seen>}"
 log "monitor   : ${monitorline:-<not seen>}"
 log "doors     : ${doors:-<not seen>}"
 log "nc doors  : ${ncdoorsline:-<not seen>}"
+log "guards    : ${guardsline:-<not seen>}"
 log "games     : ${games:-<not seen>}"
 log "tables    : ${gamesline:-<not seen>}"
 log "resources started: $AFTER_STARTED (before: $BEFORE_STARTED)"
@@ -290,6 +297,11 @@ grep -q 'started' <<<"$games" || put_back "crystal_palace_games did not start"
 RUN_TABLES="$(sed -n 's/.*\[crystal_palace_games\] crystal_palace_games [0-9.]* (tables [^)]*): \([0-9][0-9]*\) tables.*/\1/p' <<<"$gamesline" | head -n 1)"
 [ "${RUN_TABLES:-x}" = "$KIT_TABLES" ] || put_back "crystal_palace_games runs ${RUN_TABLES:-?} tables, the kit's table list has $KIT_TABLES"
 # ...and names the games whose scripts loaded: a game that failed to load is named MISSING (its tables stay closed)
+# r22: ...and how many of them seat VIP members only (the VIP rooms'): another count = another table list
+if [ "${KIT_VIP_TABLES:-0}" -gt 0 ]; then
+  RUN_VIP_TABLES="$(sed -n 's/.* tables (\([0-9][0-9]*\) for VIP members).*/\1/p' <<<"$gamesline" | head -n 1)"
+  [ "${RUN_VIP_TABLES:-x}" = "$KIT_VIP_TABLES" ] || put_back "crystal_palace_games keeps ${RUN_VIP_TABLES:-?} tables for VIP members, the kit's table list has $KIT_VIP_TABLES"
+fi
 case "$gamesline" in *MISSING*) put_back "crystal_palace_games could not load every game: MISSING${gamesline##*MISSING}" ;; esac
 grep -q 'games: baccarat, blackjack, craps, poker, roulette' <<<"$gamesline" \
   || put_back "crystal_palace_games does not name all five games in its start line: ${gamesline##*games: }"
@@ -313,6 +325,14 @@ esac
 [ -n "$doors" ] || put_back "crystal_palace's doors did not log their start line (server/doors.lua failed to load?)"
 RUN_DOORS="$(sed -n 's/.*\[crystal_palace\] doors: \([0-9][0-9]*\) door(s) on the station.*/\1/p' <<<"$doors" | head -n 1)"
 [ "${RUN_DOORS:-x}" = "$KIT_DOORS" ] || put_back "crystal_palace runs ${RUN_DOORS:-?} doors, the kit's station list has $KIT_DOORS"
+# r22: the guards line (crystal_palace's start, from config.guards and the station list): a guarded sector whose guard
+# has no settings would be open to everyone; the VIP rooms' guard must hold the kit's VIP rooms
+if [ "${KIT_VIP_SECTORS:-0}" -gt 0 ]; then
+  [ -n "$guardsline" ] || put_back "crystal_palace did not log its guards line (its start handler failed?)"
+  case "$guardsline" in *"NO SETTINGS"*) put_back "guarded sectors without their guard's settings would be open to everyone: ${guardsline##*open to everyone: }" ;; esac
+  case "$guardsline" in *" vip $KIT_VIP_SECTORS (out)"*) log "VIP rooms: $KIT_VIP_SECTORS, for the crystal_palace.vip permission (staff and admins too); a guest who gets in is walked back out" ;;
+    *) put_back "crystal_palace's guards line does not give the VIP rooms' guard the kit's $KIT_VIP_SECTORS rooms: ${guardsline##*guards: }" ;; esac
+fi
 # Night City's doors that ask for a skill (server/ncdoors.lua, r19) log their settings at start: no line = no module
 if [ -f "$KIT/resources/crystal_palace/server/ncdoors.lua" ]; then
   [ -n "$ncdoorsline" ] || put_back "crystal_palace's Night City doors did not log their start line (server/ncdoors.lua failed to load?)"
@@ -379,6 +399,7 @@ if [ -f "$KIT/resources/crystal_palace/server/ncdoors.lua" ]; then
 fi
 log "in game (staff): /cp_monitor = the live staff monitor (who is in which sector, every 3 s; it also comes on at the operator desks in the Head Admin Dome's monitoring office); the Staff Residences (North Lift) are staff only"
 log "in game (r21): the casino's tables (the Galleria Casino, ring L's halls) -- walk up to a free seat, press E, play blackjack, Texas hold'em, roulette, craps or baccarat with casino chips (10,000 to start; the cashier's window tops a short wallet up once a day; /chips); V changes the table camera, Backspace stands up"
+log "in game (r22): the Galleria Casino's VIP rooms (the Platinum Room, High Limit, the Private Salon) under their cloud roofs: their glass doors and their tables are for VIP members (ACL permission crystal_palace.vip; staff and admins too); a guest who gets in is walked back out to the casino floor"
 log "in game (r21, staff): /cp_tables [status | reset <id> | pose <chair|stool|stand> <fwd> <up> | find]; admins: /cp_chips <id> [set|add|take <n>]; the wallets live in resources/crystal_palace_games/data (kept by every deploy)"
 log "undo: sudo bash $BACKUP/rollback.sh $TARGET $UNIT $BACKUP"
 log "backup: $BACKUP   log: $LOG"

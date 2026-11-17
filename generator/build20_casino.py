@@ -509,16 +509,28 @@ def zone_lounge(a0, a1, z):
     z["lounges"] = CNT.get("lounges", 0)
 
 
+VIP_GLASS_H = C_LIGHTBAR_H - 0.2           # r22: the VIP rooms' glass, up to the light bars (the ducts run above)
+VIP_CLOUD_CEIL = C_F + 7.7                  # r22: their cloud roof hangs from here (the ducts and diffusers above it)
+VIP_DOORWAYS = []                           # r22: their doorways, given doors by build22 (D709..D711, the palace's)
+VIP_ROOMS = []                              # r22: the rooms (glass, opening, clouds) for the sectors and the checks
+
+
 def zone_salon(a0, a1, z, title, kinds, piano=False):
-    """Glass round the outer band (3 m high, from the aisle's edge to the pilasters' faces, a 5 m way in off the
-    aisle), inside: a row of tables, sofas by the wall, a piano, rugs, lit chandeliers."""
+    """Glass round the outer band (from the aisle's edge to the pilasters' faces, a 5 m way in off the aisle),
+    inside: a row of tables, sofas by the wall, a piano, rugs.
+    r22 (the owner, 2026-11-17: "make vip areas in the casinos with the clouds as the roof"): the Platinum Room, High
+    Limit and the Private Salon are VIP rooms -- their glass 6.4 m high (r20: 3 m), a glass door in the way in (VIP
+    only: build22), and Clouds' balloon clouds for a roof (cloud_roof) where r20 hung chandeliers."""
     m = (a0 + a1) / 2.0
     gap = _mC.degrees(2.5 / C_SALON_R)
     g0, g1 = a0 + 0.1, a1 - 0.1              # the end glass meets the pilasters on the zone's ends (their faces)
-    c_glass_run(g0, m - gap, C_SALON_R, 3.0, True, "galleria casino salon glass")
-    c_glass_run(m + gap, g1, C_SALON_R, 3.0, True, "galleria casino salon glass")
-    c_glass_radial(g0, C_SALON_R, C_RO - 1.04, 3.0, +1, "galleria casino salon glass")      # to the pilaster's face
-    c_glass_radial(g1, C_SALON_R, C_RO - 1.04, 3.0, -1, "galleria casino salon glass")
+    c_glass_run(g0, m - gap, C_SALON_R, VIP_GLASS_H, True, "galleria casino salon glass")
+    c_glass_run(m + gap, g1, C_SALON_R, VIP_GLASS_H, True, "galleria casino salon glass")
+    c_glass_radial(g0, C_SALON_R, C_RO - 1.04, VIP_GLASS_H, +1, "galleria casino salon glass")      # to the pilaster's face
+    c_glass_radial(g1, C_SALON_R, C_RO - 1.04, VIP_GLASS_H, -1, "galleria casino salon glass")
+    _o = outw(m)
+    VIP_DOORWAYS.append({"src": "vip", "name": title.lower() + " door", "pa": P(m - gap, C_SALON_R), "pb": P(m + gap, C_SALON_R),
+                         "z0": C_F, "h": VIP_GLASS_H, "face": (-_o[0], -_o[1]), "ids": [], "room": title})
     n = max(3, int((g1 - g0) / 2.6))
     ths = [g0 + (g1 - g0) * (j + 0.5) / n for j in range(n)]
     for j, th in enumerate(ths):
@@ -532,14 +544,26 @@ def zone_salon(a0, a1, z, title, kinds, piano=False):
             put(RUG, th_l, 290.0, C_F + 0.004, scale=(1.6, 1.6, 1.0), app="Purple", name="galleria casino piano rug")
         else:
             lounge_set(th_l, 289.8, "galleria casino salon lounge")
-    for j in range(max(2, n // 2)):
-        c_chandelier(g0 + (g1 - g0) * (j + 0.5) / max(2, n // 2), 287.4, C_CHAND, lit=True)
+    # the cloud roof (r22): inside the glass (its inner face 0.45 m in) and clear of the duct along the outer wall
+    _rv = _rndC.Random(int(round(a0 * 10.0)) + 2201)
+    _cl, _tri = cloud_roof(g0 + 0.12, g1 - 0.12, C_SALON_R + 0.5, C_RO - 1.04 - 0.1, VIP_CLOUD_CEIL, _rv,
+                           "galleria casino vip cloud")      # inside the glass (0.45 m thick) and the pilasters' faces
+    _c("vip clouds", len(_cl))
+    _lk = 0
+    th = g0 + 1.2
+    while th < g1 - 1.0:
+        for r_ in (284.0, 289.0):
+            c_light(th, r_, C_F + 5.6, 900, 8, color=(GOLD, ROSE, CLOUD_LILAC)[_lk % 3], name="galleria casino vip cloud light")
+            _lk += 1
+        th += _mC.degrees(6.0 / 286.5)
     c_light(m, 287.4, C_F + 3.4, 800, 9, color=GOLD, name="galleria casino salon glow")
     glass_side(a0, a1, every=4.5, lounges=True)
     for th in (g0 + 1.0, g1 - 1.0):
         c_painting(th, 5.4, 1.3, "Galleria Casino")
     z["salon"] = {"glass": [round(g0, 3), round(g1, 3), round(C_SALON_R, 3)], "opening": [round(m - gap, 3), round(m + gap, 3)],
-                  "tables": n}
+                  "tables": n, "glass_h": VIP_GLASS_H, "clouds": len(_cl), "cloud_triangles": _tri, "cloud_lights": _lk}
+    VIP_ROOMS.append({"title": title, "kind": z["kind"], "a0": a0, "a1": a1, "glass": [g0, g1, C_SALON_R, C_RO - 1.04],
+                      "opening": [m - gap, m + gap], "m": m, "clouds": len(_cl), "cloud_triangles": _tri})
 
 
 def zone_sports(a0, a1, z):

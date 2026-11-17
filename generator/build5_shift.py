@@ -50,5 +50,5 @@ with open(os.path.join(out_dir, os.path.splitext(os.path.basename(dst))[0] + ".l
                 "penthouses": globals().get("PH_LAYOUT"), "r15": globals().get("R15_LAYOUT"),
                 "r16": globals().get("R16_LAYOUT"), "r17": globals().get("R17_LAYOUT"),
                 "r18": globals().get("R18_LAYOUT"), "r20": globals().get("R20_LAYOUT"),
-                "r21": globals().get("R21_LAYOUT")},
+                "r21": globals().get("R21_LAYOUT"), "r22": globals().get("R22_LAYOUT")},
                f_, indent=1)

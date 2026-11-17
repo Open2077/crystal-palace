@@ -112,7 +112,11 @@ end
 -- boot
 TriggerEvent("onResourceStart", "crystal_palace")
 H.run(H.now + 10)
-check("starts and logs the layout", H.find("started 0%.14%.0: build") ~= nil, H.logs[1])
+check("starts and logs the layout", H.find("started 0%.15%.0: build") ~= nil, H.logs[1])
+-- r22: the guards and the sectors each holds (the deploy kit checks the VIP rooms' guard and that none is unset)
+check("logs its guards: the VIP rooms' guard holds the three VIP rooms, every guarded sector has settings",
+    H.find("guards: crew 1 %(eject%), dome 3 %(eject%), maintenance 1 %(eject%), residences 11 %(eject%), staff 2 %(warn%), vip 3 %(out%)$") ~= nil
+    and H.find("NO SETTINGS") == nil, H.logs[2])
 check("server sky absent is logged once", H.count("not set by the server") == 1)
 
 -- 1. cp_go from NCX
@@ -1081,6 +1085,56 @@ H.run(H.now + 2500)
 check("r18: staff are welcome on the maintenance level", H.find("guard: player 144 entered MT Maintenance level: allowed %(crystal_palace.staff%)", r0) ~= nil and
     sectorId(144) == "MT", sectorId(144))
 for _, id_ in ipairs({ 141, 142, 143, 144 }) do
+    P[id_] = nil
+    for _, fn in ipairs(H.handlers["playerDropped"] or {}) do source = id_ fn() end
+end
+H.run(H.now + 500)
+
+-- r22: the Galleria Casino's VIP rooms (VP the Platinum Room, VH High Limit, VS the Private Salon; guard "vip", action
+-- "out"): a guest who gets in is walked back out to the aisle in front of the room's door -- not to the Sky Deck; VIP
+-- members, staff and admins stay
+check("r22: the vip guard walks guests out, VIP members, staff and admins pass", cfg.guards.vip and cfg.guards.vip.action == "out"
+    and cfg.guards.vip.permissions[1] == "crystal_palace.vip" and cfg.guards.vip.doorText == "VIP members only")
+local function inRoom(id_)                              -- the middle of a VIP room's floor (world)
+    local s_ = sec(id_)
+    local th_ = math.rad((s_.a0 + s_.a1) / 2.0)
+    local r_ = (s_.r0 + 292.5) / 2.0
+    return { x = L.axis.x + r_ * math.cos(th_), y = L.axis.y + r_ * math.sin(th_), z = s_.z0 + 2.05 }
+end
+local vp22, vh22, vs22, w2c22 = sec("VP"), sec("VH"), sec("VS"), sec("W2C")
+check("r22: the VIP rooms' sectors come before the casino's, each with a point outside its door",
+    vp22 and vh22 and vs22 and w2c22 and vp22.out and vh22.out and vs22.out and (function()
+        local seen = {}
+        for _, s_ in ipairs(L.sectors) do
+            if s_.id == "W2C" then return seen.VP and seen.VH and seen.VS end
+            seen[s_.id] = true
+        end
+    end)())
+at(151, inRoom("VP"), cfg.bucket)
+check("r22: inside the Platinum Room is VP", sectorId(151) == "VP", sectorId(151))
+H.deliver("crystal_palace:sector", 151, { id = "VP" })
+H.run(H.now + 3000)
+check("r22: a guest in the Platinum Room is walked out to the aisle (W2C), by its door", H.find(
+    "guard: player 151 entered VP Platinum Room %(VIP%) at .- WITHOUT permission .-: walking them out to", r0) ~= nil and
+    sectorId(151) == "W2C" and math.abs(P[151].pos.x - vp22.out.x) < 0.5 and math.abs(P[151].pos.y - vp22.out.y) < 0.5, sectorId(151))
+check("r22: ...and told why", noteOf(151):find("Platinum Room %(VIP%): VIP members only") ~= nil, noteOf(151))
+at(152, inRoom("VH"), cfg.bucket)                       -- a game that says nothing
+H.run(H.now + 4500)
+check("r22: a silent guest in High Limit is caught by the sweep and walked out", H.find("guard: player 152 entered VH", r0) ~= nil and
+    sectorId(152) == "W2C" and math.abs(P[152].pos.x - vh22.out.x) < 0.5, sectorId(152))
+allowedPerms[153] = { ["crystal_palace.vip"] = true }
+at(153, inRoom("VS"), cfg.bucket)
+H.deliver("crystal_palace:sector", 153, { id = "VS" })
+H.run(H.now + 2500)
+check("r22: a VIP member is welcome in the Private Salon", H.find("guard: player 153 entered VS Private Salon %(VIP%): allowed %(crystal_palace%.vip%)", r0) ~= nil
+    and sectorId(153) == "VS", sectorId(153))
+allowedPerms[154] = { ["crystal_palace.staff"] = true }
+at(154, inRoom("VP"), cfg.bucket)
+H.deliver("crystal_palace:sector", 154, { id = "VP" })
+H.run(H.now + 2500)
+check("r22: staff are welcome in the VIP rooms", H.find("guard: player 154 entered VP Platinum Room %(VIP%): allowed %(crystal_palace%.staff%)", r0) ~= nil
+    and sectorId(154) == "VP", sectorId(154))
+for _, id_ in ipairs({ 151, 152, 153, 154 }) do
     P[id_] = nil
     for _, fn in ipairs(H.handlers["playerDropped"] or {}) do source = id_ fn() end
 end

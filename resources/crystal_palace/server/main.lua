@@ -11,7 +11,7 @@
 local cfg = CrystalPalace.config
 local layout = CrystalPalace.layout
 local RESOURCE = GetCurrentResourceName()
-local VERSION = "0.14.0"
+local VERSION = "0.15.0"
 
 local function log(fmt, ...)
     print(("[crystal_palace] " .. fmt):format(...))
@@ -387,7 +387,18 @@ local function guardCheck(playerId, pos, sector)
         log("guard: player %d entered %s %s: allowed (%s)", playerId, sector.id, sector.name, why)
         return
     end
-    if spec.action == "eject" then
+    if spec.action == "out" and type(sector.out) == "table" then
+        -- r22: walked back out of the room (the VIP rooms): to the sector's own point outside its door
+        local o = sector.out
+        log("guard: player %d entered %s %s at %s WITHOUT permission (%s): walking them out to %s", playerId,
+            sector.id, sector.name, fmtPos(pos), why, fmtPos(o))
+        notify(playerId, "warning", sector.name .. ": " .. (spec.message or (spec.label .. " is restricted.")))
+        travel(playerId, { pos = { x = o.x, y = o.y, z = o.z, heading = o.heading }, bucket = cfg.bucket,
+                           label = "outside " .. sector.name }, "guard " .. sector.id, function(placed, reason)
+            guardState[playerId] = nil
+            if not placed then log("guard: walking player %d out of %s failed: %s", playerId, sector.id, tostring(reason)) end
+        end, { fade = true, settleMs = 8000 })
+    elseif spec.action == "eject" or spec.action == "out" then
         log("guard: player %d entered %s %s at %s WITHOUT permission (%s): moving them to the Sky Deck", playerId,
             sector.id, sector.name, fmtPos(pos), why)
         notify(playerId, "warning", spec.label .. " is restricted. Taking you back to the Sky Deck.")
@@ -594,6 +605,22 @@ AddEventHandler("onResourceStart", function(name)
     log("started %s: build %s, station centre %s (radius %.0f), %d sectors, bucket %d, Sky Port %s, NCX %s", VERSION,
         layout.build, fmtPos(layout.center), layout.radius, #layout.sectors, cfg.bucket, fmtPos(cfg.station.arrival),
         fmtPos(cfg.ncx.arrival))
+    -- r22: the guards and how many sectors each holds (the deploy kit reads this line). A sector whose guard has no
+    -- settings in config.guards would let everyone in: it is named.
+    local held, order, unset = {}, {}, {}
+    for _, s in ipairs(layout.sectors) do
+        if s.guard and cfg.guards[s.guard] then
+            if not held[s.guard] then held[s.guard] = 0 order[#order + 1] = s.guard end
+            held[s.guard] = held[s.guard] + 1
+        elseif s.guard then
+            unset[#unset + 1] = ("%s (%s)"):format(s.id, tostring(s.guard))
+        end
+    end
+    table.sort(order)
+    local guards = {}
+    for _, g in ipairs(order) do guards[#guards + 1] = ("%s %d (%s)"):format(g, held[g], cfg.guards[g].action or "warn") end
+    log("guards: %s%s", #guards > 0 and table.concat(guards, ", ") or "none",
+        #unset > 0 and ("; NO SETTINGS, open to everyone: " .. table.concat(unset, ", ")) or "")
     local spots = { ("%s %s"):format(cfg.ncx.arrival.name or "arrival", fmtPos(cfg.ncx.arrival)) }
     for _, p in ipairs(cfg.ncx.boardPoints or {}) do spots[#spots + 1] = ("%s %s"):format(p.name, fmtPos(p)) end
     log("ncx: flights down land at %s %s heading %.1f; /shuttle flies up within %.0f m of: %s", cfg.ncx.arrival.name or

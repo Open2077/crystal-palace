@@ -380,12 +380,21 @@ for k in range(int(360 / DOME_SEG)):
 # r6c: the landings between the lift doors and the round floor (inside the spire, r < DOME_IN_R): r6b left them out, so
 # the Grand Lift's top stop opened over the Sky Deck's glass roof. One strip south of the Grand Lift's door line, one
 # north of the North Lift's; the shafts stay open between them.
+def dome_strip_hw(ya, yb):
+    """r22: a landing strip's half width -- the round floor's inner edge at the strip's side nearest the axis (r21 and
+    before took it at the strip's middle: each strip's inner corners stopped short of the circle, holes of up to
+    0.8 x 0.4 m where it met the round floor). The round floor's tiles are chords: their inner corners reach 7.03 m."""
+    d_ = 0.0 if ya <= CY <= yb else min(abs(ya - CY), abs(yb - CY))
+    return math.sqrt(max((DOME_IN_R + 0.06) ** 2 - d_ ** 2, 0.0)) + 0.1
+
+
 for (y0_, y1_) in ((CY - DOME_IN_R, HY0), (HY1, CY + DOME_IN_R)):
     for j in range(4):
         ya, yb = y0_ + (y1_ - y0_) * j / 4.0, y0_ + (y1_ - y0_) * (j + 1) / 4.0
         ym = (ya + yb) / 2.0
-        hw = math.sqrt(max(DOME_IN_R ** 2 - (ym - CY) ** 2, 0.0)) + 0.1
-        xy_put(A["AR_FLOOR"], CX, ym, ADMIN_Z + 0.003 * (j % 2), scale=(2 * hw / 6.0, (yb - ya) / 6.0 + 0.01, 1),
+        hw = dome_strip_hw(ya, yb)
+        # r22: 2 and 4 mm under the round floor's tiles (0 and 6 mm up), which now overlap them more
+        xy_put(A["AR_FLOOR"], CX, ym, ADMIN_Z - 0.002 - 0.002 * (j % 2), scale=(2 * hw / 6.0, (yb - ya) / 6.0 + 0.01, 1),
                app="mikoshi_white", anchor=(-3, -3, 0.003), name="dome landing floor")
         p.box((CX, ym, ADMIN_Z - 0.5), (2 * hw, yb - ya, 1.0), name="dome landing floor collision")
 # the glass: frameless panes on a sphere of radius DOME_R centred on the floor at the axis, six bands; the pane

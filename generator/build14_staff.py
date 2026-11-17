@@ -26,6 +26,7 @@ SR_NSEG = 8                                     # 5 deg segments
 SR_DOOR_W, SR_DOOR_H = 3.0, 2.45                # r17: a real door's opening (r15, r16: 3.2 x 4.2, a light curtain)
 assert abs(SR_HOMES[-1][2] - (SR_LOBBY[0] + 360.0)) < 1e-9
 SR_COUNT = {"pools": 0, "cars": 0, "beds": 0, "treads": 0, "screens": 0}
+SR_STAIRS = []            # r22: each staircase's top (build13's stair_balustrade and lwall build the glass)
 
 
 def _norm(a):
@@ -243,15 +244,18 @@ def residence(k, a, b):
             polar_tile(s0, s1, r0x, r1x, TOP + 1.06, "floor", "darkgrey_ep1", "staff residences roof")
         mm_, ln_ = (s0 + s1) / 2.0, chord(SR_MO + 0.25, s1 - s0) + 0.05
         box_polar(mm_, (SR_PO - 0.1 + 72.0) / 2.0, F1 - 1.0, F1, ln_, 72.0 - SR_PO + 0.1, sid + " floor collision")
-        run = None
-        for j in range(5):
-            solid = j < 4 and not void(i, j)
-            if solid and run is None:
-                run = SR_BANDS[j] - (0.1 if j == 0 else 0.0)
-            if not solid and run is not None:
-                hi_ = SR_BANDS[j] + (0.25 if j == 4 else 0.0)
-                box_polar(mm_, (run + hi_) / 2.0, F2 - PH_SLAB, F2, ln_, hi_ - run, sid + " upper floor collision")
-                run = None
+        # r22: a box a band, as long as the band's outer edge (one box a run, as long as the glass's, stood up to 0.9 m
+        # into the open cells beside it: an invisible ledge beside the stairs); next to an open cell the band is cut in
+        # four, so a box reaches at most 0.14 m past the line between the two
+        for j in range(4):
+            if void(i, j):
+                continue
+            lo_ = SR_BANDS[j] - (0.1 if j == 0 else 0.0)
+            hi_ = SR_BANDS[j + 1] + (0.25 if j == 3 else 0.0)
+            nsub = 4 if ((i > 0 and void(i - 1, j)) or (i < SR_NSEG - 1 and void(i + 1, j))) else 1
+            for q_ in range(nsub):
+                a_, b_ = lo_ + (hi_ - lo_) * q_ / nsub, lo_ + (hi_ - lo_) * (q_ + 1) / nsub
+                box_polar(mm_, (a_ + b_) / 2.0, F2 - PH_SLAB, F2, chord(b_, s1 - s0) + 0.05, b_ - a_, sid + " upper floor collision")
         box_polar(mm_, (SR_PO + SR_MO) / 2.0, TOP, TOP + 1.0, ln_, SR_MO - SR_PO + 0.3, sid + " lid collision")
     # the band along the glass: floor round the pool, the pool
     for lo, hi in ((a, pa0), (pa1, b)):
@@ -284,13 +288,17 @@ def residence(k, a, b):
     chord_wall(P(edges[6], 62.0), P(edges[6], 72.0), F2, [(GLASS_RAIL, RAIL_H)], (t2[0], t2[1]), name=sid + " gallery railing",
                coll_top=F2 + RAIL_H + 0.1)
     arc_wall(edges[6], edges[7], 62.0, F2, [(GLASS_RAIL, RAIL_H)], True, name=sid + " gallery railing", coll_top=F2 + RAIL_H + 0.1)
-    t3 = tang(edges[7])
-    chord_wall(P(edges[7], 52.0), P(edges[7], 62.0), F2, [(GLASS_RAIL, RAIL_H)], (-t3[0], -t3[1]), name=sid + " gallery railing",
-               coll_top=F2 + RAIL_H + 0.1)
-    # the floating staircase: up from the great room towards the front, in the stairwell's cell (u 11.0..14.4)
+    # the floating staircase: up from the great room towards the front, in the stairwell's cell
+    # r22 (the owner, 2026-11-17: "the resident mansions staircase are cutoff at the top leaving players where they can
+    # fall threw the floor"): the landing stopped at v 52 while the upper floor (segment 6's tile and box, square to its
+    # middle, 12.5 deg off the frame's) ends at v 50.2..51.0: a hole of 1.0-1.8 m between the top step and the floor; the
+    # cell narrows towards the front, so the stair (u 11.0..14.4) stuck out of it at the top, through the glass on its
+    # CCW side. Now the stair stands in the cell at the top (u 10.2..13.6), the landing runs on 0.3 m under the floor's
+    # edge (2 mm under the floor), glass stands on every edge where the upper floor meets the stairwell, and down both of
+    # the stair's open sides (stepped panels).
     NST = 25
     rise = (F2 - F1) / NST
-    U0_ST, U1_ST = 11.0, 14.4
+    U0_ST, U1_ST = 10.2, 13.6
     v_bot, v_top = 61.5, 53.5
     run_ = (v_bot - v_top) / (NST - 1)
     uc = (U0_ST + U1_ST) / 2.0
@@ -301,9 +309,34 @@ def residence(k, a, b):
              anchor=(-3, -3, 0.003), name=sid + " stair tread")
         lbox(m, uc, vc, z_s - 0.3, z_s, U1_ST - U0_ST, run_ + 0.02, sid + " stair collision")
         SR_COUNT["treads"] += 1
-    lput(A["AR_FLOOR"], m, uc, (52.0 + v_top) / 2.0, F2, scale=((U1_ST - U0_ST + 0.6) / 6.0, (v_top - 52.0 + 0.1) / 6.0, 1),
-         app=th["floor"], anchor=(-3, -3, 0.003), name=sid + " stair landing")
-    lbox(m, uc, (52.0 + v_top) / 2.0, F2 - PH_SLAB, F2, U1_ST - U0_ST + 0.6, v_top - 52.0 + 0.1, sid + " stair landing collision")
+    seg6 = (edges[6] + edges[7]) / 2.0                 # segment 6's middle: its band-0 tile and box are square to it
+    _k6 = _m14.radians(seg6 - m)
+    edge_v = lambda u_: (SR_BANDS[1] - u_ * _m14.sin(_k6)) / _m14.cos(_k6)     # the upper floor's edge (band 0 | 1) at u
+    _t7 = _m14.tan(_m14.radians(edges[7] - m))         # edges[7]'s line: u = v * _t7
+    U_LAND = U1_ST + 1.0                               # the landing reaches past edges[7]'s line, over segment 7's floor
+    assert U_LAND > v_top * _t7 + 0.2, (U_LAND, v_top * _t7)
+    v_land = edge_v(U_LAND) - 0.3
+    lput(A["AR_FLOOR"], m, (U0_ST + U_LAND) / 2.0, (v_land + v_top) / 2.0, F2 - 0.002,
+         scale=((U_LAND - U0_ST) / 6.0, (v_top - v_land) / 6.0, 1), app=th["floor"], anchor=(-3, -3, 0.003), name=sid + " stair landing")
+    lbox(m, (U0_ST - 0.02 + U_LAND) / 2.0, (v_land + v_top) / 2.0, F2 - PH_SLAB, F2, U_LAND - (U0_ST - 0.02), v_top - v_land,
+         sid + " stair landing collision")
+    _ga = (52.0 * _m14.sin(_m14.radians(edges[6] - m)), 52.0 * _m14.cos(_m14.radians(edges[6] - m)))   # the gallery's corner
+    _ea = (U0_ST - 0.02, edge_v(U0_ST - 0.02))
+    lwall(m, _ga[0], _ga[1], _ea[0], _ea[1], F2, RAIL_H, (0.0, -1.0), a=GLASS_RAIL, name=sid + " gallery railing", target=RAIL_H,
+          coll_top=F2 + RAIL_H + 0.1)
+    lwall(m, _ea[0], _ea[1], _ea[0], v_top, F2, RAIL_H, (1.0, 0.0), a=GLASS_RAIL, name=sid + " stair railing", target=RAIL_H,
+          coll_top=F2 + RAIL_H + 0.1)
+    _u7 = v_top * _t7                                  # the landing's back edge meets edges[7]'s line here
+    lwall(m, U1_ST + 0.02, v_top + 0.02, _u7, v_top + 0.02, F2, RAIL_H, (0.0, -1.0), a=GLASS_RAIL, name=sid + " stair railing",
+          target=RAIL_H, coll_top=F2 + RAIL_H + 0.1)
+    _r7 = _m14.hypot(_u7, v_top + 0.02)
+    t3 = tang(edges[7])
+    chord_wall(P(edges[7], _r7), P(edges[7], 62.0), F2, [(GLASS_RAIL, RAIL_H)], (-t3[0], -t3[1]), name=sid + " gallery railing",
+               coll_top=F2 + RAIL_H + 0.1)
+    stair_balustrade(m, U0_ST - 0.02, v_top, v_bot, F1, rise, run_, NST, (1.0, 0.0), sid)
+    stair_balustrade(m, U1_ST + 0.02, v_top, v_bot, F1, rise, run_, NST, (-1.0, 0.0), sid)
+    SR_STAIRS.append({"id": sid, "landing_v": [round(v_land, 3), v_top], "landing_u": [U0_ST, U_LAND],
+                      "edge_v": [round(edge_v(U0_ST), 3), round(edge_v(U_LAND), 3)], "edges7_r": round(_r7, 3)})
     llight(m, uc, 57.5, F2 + 3.5, 900, 9, temp=th["temp"], name=sid + " stair light")
     # ground floor: the hall with a supercar on a dais, the foyer
     lput(A["AR_FLOOR"], m, -9.0, 47.0, F1 + 0.12, scale=(7.0 / 6.0, 5.2 / 6.0, 2.2), app=th["trim"], anchor=(-3, -3, 0.003),
@@ -422,6 +455,7 @@ def residence(k, a, b):
 
 for k, a, b in SR_HOMES:
     residence(k, a, b)
+SR_LAYOUT["stair_tops"] = SR_STAIRS          # r22
 
 # =============================================================================================== 5. a glow over the roof
 p.folder("CP SR Staff Residences", "#B48CFF")

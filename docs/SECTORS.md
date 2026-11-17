@@ -1,4 +1,4 @@
-# Crystal Palace sector map (r21)
+# Crystal Palace sector map (r22)
 
 Every area of the palace has a short sector id. The id shows up in three places:
 
@@ -30,6 +30,9 @@ x +0 y +15500 z +11000. The game and the logs use world coordinates; the build s
 | C5 | Bridge to the Sky Garden | x -15002..-14992, y -5232..-5002, z 4248..4256 |  |
 | W1 | Palace Cinema | angle -105..-75 deg, r 224..271, z 3908..3952 |  |
 | W2 | Galleria | angle -105..-75 deg, r 256..290, z 4114..4137 |  |
+| VP | Platinum Room (VIP) | angle -6..12 deg, r 281..295, z 4114..4126 |  |
+| VH | High Limit (VIP) | angle 149..166 deg, r 281..295, z 4114..4126 |  |
+| VS | Private Salon (VIP) | angle 197..211 deg, r 281..295, z 4114..4126 |  |
 | W2C | Galleria Casino | angle -75..255 deg, r 264..295, z 4114..4126 |  |
 | W3 | Sky Garden | angle -105..-75 deg, r 230..263, z 4248..4278 |  |
 | L4 | Nightclub | angle -150..-129 deg, r 410..438, z 4040..4066 |  |

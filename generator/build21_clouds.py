@@ -6,8 +6,8 @@
 # Ring L's last unbuilt stretch, 186..210 deg: between the crew quarters' end wall (186, build20_ringl) and the
 # nightclub's end wall (210 = -150, build5). Probed in NCWE Studio on r20h (2026-11-17): no hull inside it above the
 # floor (the hull's bottom slopes 11..2 m under it), so no cut. Cloud Nine is the nightclub's VIP lounge:
-#   the way in   a door (D708) in the club's end wall, by the glass beside the DJ stage (r 412.15..413.95: the stage
-#                fills 414..435 and the outer side has pilasters)
+#   the way in   a door (D708) in the club's end wall, between the glass and the DJ stage (r22: r 414.1..415.9, 2.1 m
+#                from each: build5's CLUB_CN_DOOR; r21 squeezed it against the glass)
 #   the roof     Clouds' own VIP roof (Japantown, q105_clouds_roof): its balloon clouds a..e, hundreds of them in drifts
 #                under a dark ceiling 7 m up, lit from below in rose, lilac and blue
 #   inside       a host desk at the door, an island bar in the middle, plush lounges on rugs, view lounges along the
@@ -19,13 +19,8 @@ import random as _rnd21c
 
 CN_A0, CN_A1 = 186.0, 210.0
 CN_H = 7.0
-CN_DOOR = (412.15, 413.95, 2.8)          # (r_a, r_b, height): the club's end wall's doorway
-CLOUDS = "base\\environment\\decoration\\unique\\quest\\q105\\q105_clouds_roof\\clouds_roof_ballons_%s.mesh"
-# the balloons' own looks (asset_info): a default/var1/dollhouse_blue_light/combat, b default/dollhouse_pink_light,
-# c default/var1/dollhouse_pink_light/combat, d default/combat, e default/dollhouse_pink_lighter
-CLOUD_APPS = {"a": ("default", "var1", "dollhouse_blue_light"), "b": ("default", "dollhouse_pink_light"),
-              "c": ("default", "var1", "dollhouse_pink_light"), "d": ("default",), "e": ("default", "dollhouse_pink_lighter")}
-CLOUD_SIZE = {"a": (0.909, 1.07), "b": (0.814, 0.881), "c": (0.379, 0.373), "d": (0.223, 0.222), "e": (0.298, 0.3)}
+CN_DOOR = CLUB_CN_DOOR                   # (r_a, r_b, height): the club's end wall's doorway (build5)
+# the balloons (CLOUDS, CLOUD_APPS, CLOUD_SIZE) and cloud_roof(): build22_clouds_lib.py (r22)
 LILAC, ROSE21, SKY21 = (0.78, 0.55, 1.0), (1.0, 0.42, 0.66), (0.42, 0.66, 1.0)
 CN = R21_LAYOUT.setdefault("clouds", {})
 CN.update({"a0": CN_A0, "a1": CN_A1, "floor": FL, "height": CN_H, "door": list(CN_DOOR)})
@@ -46,7 +41,7 @@ assert sorted(map(str, _cn_door["sectors"])) == ["CN", "L4"], (_cn_door["id"], _
 CN["door_id"] = _cn_door["id"]
 CN["door_rec"] = {k_: _cn_door[k_] for k_ in ("id", "name", "kind", "fitting", "glass", "x", "y", "z", "w", "h", "sectors")}
 # a neon sign over the door on the club's side: CLOUD NINE (the club's end wall faces +1: its letters face the club)
-_sx21, _sy21 = P(CN_A1 + _m21c.degrees(0.26 / 413.0), (CN_DOOR[0] + CN_DOOR[1]) / 2.0)     # in front of the wall's face
+_sx21, _sy21 = P(CN_A1 + _m21c.degrees(0.26 / 415.0), (CN_DOOR[0] + CN_DOOR[1]) / 2.0)     # in front of the wall's face
 plate_text("CLOUD NINE", _sx21, _sy21, FL + CN_DOOR[2] + 0.25, CN_A1, scale=0.32, app=GLOW, name="cloud nine door sign")
 # the monitoring wall is full (100 screens): the nightclub's screen shows Cloud Nine too
 _mo21 = R15_LAYOUT["monitoring"]
@@ -84,42 +79,14 @@ radial_wall(CN_A1, FL, CN_H, -1, door=CN_DOOR, name="cloud nine entrance wall")
 del DOORWAYS[_DW0:]                     # the doorway's door is the club's record (D708): not a second one here
 _k21("shell segments", int(round((CN_A1 - CN_A0) / DT)))
 
-# ---- the roof: drifts of balloon clouds hanging from the ceiling
-# a jittered grid (2.4 m), each cell a big cloud (a or b, 1.4..2.2x) and one or two small ones round it; each hangs
-# from just under the ceiling, a little lower or higher (about 2.8 M triangles in all: the balloons have no LODs)
+# ---- the roof: balloon clouds hanging from the ceiling (r22: cloud_roof -- a 2.0 m grid of big clouds 2.0..2.8x that
+# reach into each other, small ones in the gaps and under them, none cut by a wall or the glass; r21's 2.4 m drifts
+# of 1.4..2.2x left sky between them)
 _ceil = FL + CN_H - 0.012
-_cells = []
-_th_step = _m21c.degrees(2.4 / 424.5)
-_th = CN_A0 + 0.45
-while _th < CN_A1 - 0.45:
-    _r = R_IN + 0.9
-    while _r < R_OUT - 0.9:
-        _cells.append((_th + _rCN.uniform(-0.3, 0.3) * _th_step, _r + _rCN.uniform(-0.45, 0.45)))
-        _r += 2.4
-    _th += _th_step
-_clouds = []
-for _th, _r in _cells:
-    _big = "a" if _rCN.random() < 0.4 else "b"
-    _sc = _rCN.uniform(1.4, 2.2)
-    _app = _rCN.choice(CLOUD_APPS[_big])
-    _drop = _rCN.uniform(0.0, 0.35)
-    put({"path": CLOUDS % _big}, _th, _r, _ceil - _drop, yaw_local=_rCN.uniform(0, 360), scale=_sc, app=_app,
-        name="cloud nine cloud")
-    _clouds.append((_big, _th, _r, _sc))
-    for _j in range(_rCN.choice((1, 2, 2))):
-        _sm = _rCN.choice("ccdee")
-        _ang = _rCN.uniform(0, 2 * _m21c.pi)
-        _d = _rCN.uniform(0.6, 1.0) * _sc
-        _lx, _ly = _d * _m21c.cos(_ang), _d * _m21c.sin(_ang)
-        _rr = _r - _ly
-        if not (R_IN + 0.25 < _rr < R_OUT - 0.25):
-            continue
-        put({"path": CLOUDS % _sm}, _th, _r, _ceil - _rCN.uniform(0.0, 0.5), yaw_local=_rCN.uniform(0, 360),
-            scale=_rCN.uniform(1.0, 1.8), app=_rCN.choice(CLOUD_APPS[_sm]), lx=_lx, ly=_ly, name="cloud nine cloud")
-        _clouds.append((_sm, _th, _rr, 1.0))
+_clouds, _tris = cloud_roof(CN_A0 + 0.05, CN_A1 - 0.05, R_IN + 0.45, R_OUT - 1.15, _ceil, _rCN, "cloud nine cloud")
 _k21("clouds", len(_clouds))
-CN["clouds"] = {"count": len(_clouds), "big": sum(1 for c_ in _clouds if c_[0] in "ab"), "cells": len(_cells),
-                "ceiling": _ceil}
+CN["clouds"] = {"count": len(_clouds), "big": sum(1 for c_ in _clouds if c_[0] in "ab"), "triangles": _tris,
+                "ceiling": _ceil, "spacing": 2.0}
 # the light under them: rose, lilac and sky in turn, every 6 m in three rows
 _lk = 0
 _th = CN_A0 + 0.5
@@ -201,5 +168,5 @@ CN["objects"] = {"meshes": len(p.added) - _cn0["meshes"], "elements": len(p.elem
 CAS20["objects"] = {"meshes": len(p.added), "elements": len(p.elements), "collisions": len(p.collisions),
                     "lights": p.count["lights"]}
 p = _MAIN_P
-_log21("Cloud Nine (ring L %.0f..%.0f, %.0f m high): %d clouds (%d big) in %d drifts, %d lights, door %s from the club; %s" % (
-    CN_A0, CN_A1, CN_H, len(_clouds), CN["clouds"]["big"], len(_cells), _lk, CN["door_id"], dict(CNT21)))
+_log21("Cloud Nine (ring L %.0f..%.0f, %.0f m high): %d clouds (%d big, %.1f M triangles), %d lights, door %s from the club; %s" % (
+    CN_A0, CN_A1, CN_H, len(_clouds), CN["clouds"]["big"], _tris / 1e6, _lk, CN["door_id"], dict(CNT21)))

@@ -164,3 +164,114 @@ def audit_landing(boxes, door_xy, normal, z0, door_half, cell=0.10, half_w=9.0, 
                        "touching": len(edge & g)})
     groups.sort(key=lambda r: (-r["cells"], r["x"][0], r["y"][0]))
     return {"reachable": len(seen), "edges": groups, "start": start}
+
+
+class BoxIndex:
+    """r22: boxes bucketed on a horizontal grid, for many point tests over one area."""
+
+    def __init__(self, boxes, cell=1.0):
+        self.cell, self.b = cell, {}
+        for bx in boxes:
+            for i in range(int(math.floor(bx.lo[0] / cell)), int(math.floor(bx.hi[0] / cell)) + 1):
+                for j in range(int(math.floor(bx.lo[1] / cell)), int(math.floor(bx.hi[1] / cell)) + 1):
+                    self.b.setdefault((i, j), []).append(bx)
+
+    def at(self, x, y):
+        return self.b.get((int(math.floor(x / self.cell)), int(math.floor(y / self.cell))), ())
+
+
+def audit_floor(boxes, start, z0, corners, cell=0.10, reach=0.2):
+    """r22: the floor at z0 reachable from `start` (x, y) inside the polygon `corners` [(x, y)...] (convex, any turn),
+    and the void cells (nothing within 1 m below) next to it: drops a player could walk off. Cells within `reach` of a
+    wall (a box from 0.3 m to 1.6 m up) are walls; a floor cell has a box just under z0; a step one within 1 m below.
+    Returns {"start": kind, "reachable": n, "edges": [groups as in audit_landing]}."""
+    xs, ys = [q[0] for q in corners], [q[1] for q in corners]
+    x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys)
+    near = [b for b in boxes if b.hi[0] >= x0 - 0.5 and b.lo[0] <= x1 + 0.5 and b.hi[1] >= y0 - 0.5 and b.lo[1] <= y1 + 0.5
+            and b.hi[2] >= z0 - 1.2 and b.lo[2] <= z0 + 1.8]
+    idx = BoxIndex(near, 1.0)
+    n = len(corners)
+
+    def inside_poly(x, y):
+        sgn = 0
+        for k in range(n):
+            ax, ay = corners[k]
+            bx, by = corners[(k + 1) % n]
+            c = (bx - ax) * (y - ay) - (by - ay) * (x - ax)
+            if abs(c) < 1e-12:
+                continue
+            s = 1 if c > 0 else -1
+            if sgn == 0:
+                sgn = s
+            elif s != sgn:
+                return False
+        return True
+
+    nx, ny = int(math.ceil((x1 - x0) / cell)), int(math.ceil((y1 - y0) / cell))
+
+    def pt(i, j):
+        return (x0 + (i + 0.5) * cell, y0 + (j + 0.5) * cell)
+
+    cache = {}
+
+    def kind(i, j):
+        k = cache.get((i, j))
+        if k is not None:
+            return k
+        x, y = pt(i, j)
+        if not inside_poly(x, y):
+            k = "out"
+        else:
+            cand = set()
+            for dx in (-reach, 0.0, reach):
+                for dy in (-reach, 0.0, reach):
+                    cand.update(idx.at(x + dx, y + dy))
+            if any(b.contains((x, y, z), pad=reach) for b in cand for z in (z0 + 0.3, z0 + 0.9, z0 + 1.6)):
+                k = "wall"
+            elif any(b.contains((x, y, z0 - 0.04), pad=0.02) for b in cand):
+                k = "floor"
+            elif any(b.contains((x, y, z)) for b in cand for z in (z0 - 0.35, z0 - 0.7, z0 - 1.0)):
+                k = "step"
+            else:
+                k = "void"
+        cache[(i, j)] = k
+        return k
+
+    si, sj = int((start[0] - x0) / cell), int((start[1] - y0) / cell)
+    st = kind(si, sj)
+    if st != "floor":
+        return {"start": st, "reachable": 0, "edges": []}
+    seen = {(si, sj)}
+    dq = deque([(si, sj)])
+    edge = set()
+    while dq:
+        i, j = dq.popleft()
+        for di, dj in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            m = (i + di, j + dj)
+            if not (0 <= m[0] < nx and 0 <= m[1] < ny):
+                continue
+            k = kind(*m)
+            if k == "floor" and m not in seen:
+                seen.add(m)
+                dq.append(m)
+            elif k == "void":
+                edge.add(m)
+    groups = []
+    todo = set(edge)
+    while todo:
+        seed = todo.pop()
+        g, q = {seed}, deque([seed])
+        while q:
+            i, j = q.popleft()
+            for di, dj in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                m = (i + di, j + dj)
+                if m in edge and m not in g:
+                    g.add(m)
+                    q.append(m)
+                    todo.discard(m)
+        gx = [pt(i, j)[0] for i, j in g]
+        gy = [pt(i, j)[1] for i, j in g]
+        groups.append({"x": [round(min(gx), 2), round(max(gx), 2)], "y": [round(min(gy), 2), round(max(gy), 2)],
+                       "cells": len(g)})
+    groups.sort(key=lambda r: -r["cells"])
+    return {"start": st, "reachable": len(seen), "edges": groups}

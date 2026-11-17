@@ -166,8 +166,8 @@ local function house() return C.ledger.settled - C.ledger.returned end
 
 -- ============================================================================================ start
 H.run(H.now + 50)
-check("the start line counts every table and seat and the cashier's windows",
-    H.find("crystal_palace_games 1%.0%.0 %(tables r21%): 253 tables, 1113 seats, 20 cashier windows; games: baccarat, "
+check("the start line counts every table (and the VIP rooms') and seat and the cashier's windows",
+    H.find("crystal_palace_games 1%.1%.0 %(tables r22%): 253 tables %(17 for VIP members%), 1113 seats, 20 cashier windows; games: baccarat, "
         .. "blackjack, craps, poker, roulette$") ~= nil, H.logs[#H.logs])
 check("every game has its engine", C.engines.blackjack and C.engines.baccarat and C.engines.roulette and C.engines.craps
     and C.engines.poker and true)
@@ -198,6 +198,42 @@ run(20)
 mark = #H.sent
 sit(b, BJ, 1)
 check("a taken seat is refused", (lastRefusal(b, mark) or {}).reason == "seat_taken")
+-- r22: the VIP rooms' tables (the Platinum Room, High Limit, the Private Salon) seat VIP members, staff and admins only
+local VIPT, nvip = nil, 0
+for _, t in ipairs(D.tables) do
+    if t.vip then
+        nvip = nvip + 1
+        if not VIPT and t.game == "roulette" then VIPT = t end
+    end
+end
+local vipZones = true
+for _, t in ipairs(D.tables) do
+    if (t.vip == true) ~= (t.zone == "vip" or t.zone == "highlimit" or t.zone == "salon") then vipZones = false end
+end
+check("r22: 17 VIP tables, exactly the VIP rooms' (Platinum Room, High Limit, Private Salon)", nvip == 17 and vipZones and VIPT ~= nil, nvip)
+local g1 = newPlayer("Guest", VIPT, 1)
+run(20)
+mark = #H.sent
+sit(g1, VIPT, 1)
+local rf = lastRefusal(g1, mark) or {}
+check("r22: a guest at a VIP table is refused: for VIP members", rf.reason == "vip_only" and C.players[g1].table == nil and
+    tostring(rf.text):find("This table is for VIP members%. %(") ~= nil and H.find("sit: player " .. g1 .. " %(Guest%) at " .. VIPT.id ..
+    " seat 1 refused: vip_only") ~= nil, rf)
+local v1 = newPlayer("Vera", VIPT, 2)
+staff[v1] = { ["crystal_palace.vip"] = true }
+run(20)
+mark = #H.sent
+sit(v1, VIPT, 2)
+check("r22: a VIP member sits down at it", C.players[v1].table == VIPT.id and #sentTo(v1, "cp_games:seated", mark) == 1)
+local s1 = newPlayer("Sam", VIPT, 3)
+staff[s1] = { ["crystal_palace.staff"] = true }
+run(20)
+sit(s1, VIPT, 3)
+check("r22: so does staff", C.players[s1].table == VIPT.id)
+H.deliver("cp_games:leave", v1, { why = "test" })
+H.deliver("cp_games:leave", s1, { why = "test" })
+run(50)
+check("r22: they stand up again", C.players[v1].table == nil and C.players[s1].table == nil)
 sit(b, BJ, 2)
 check("the next seat is free", C.players[b].table == BJ.id and C.players[b].seat == 2)
 mark = #H.sent
@@ -310,7 +346,7 @@ waitPhase(BJ, "settle", 10000)
 waitPhase(BJ, "betting", 12000)
 check("after the settle Bob's seat is free again", live(BJ).seats[2] == nil)
 check("no chip made or lost so far (wallets + tables + the house's take = what was handed out)",
-    wallets() + onTables() + house() == 20000, { wallets(), onTables(), house() })
+    wallets() + onTables() + house() == 20000 + 3 * cfg.wallet.start, { wallets(), onTables(), house() })   -- r22: + the VIP test's three
 
 -- ============================================================================================ baccarat
 local BA = byGame.baccarat[1]
@@ -693,7 +729,7 @@ local function pickTables(game, n)
     local out = {}
     for i = 2, #byGame[game] do
         if #out >= n then break end
-        out[#out + 1] = byGame[game][i]
+        if not byGame[game][i].vip then out[#out + 1] = byGame[game][i] end      -- r22: the VIP rooms' tables have their own test
     end
     return out
 end

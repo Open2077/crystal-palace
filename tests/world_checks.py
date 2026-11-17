@@ -963,7 +963,7 @@ _uniq = []
 for s in L["sectors"]:
     if s["id"] not in _uniq:
         _uniq.append(s["id"])
-_scr_want = [u_ for u_ in _uniq if u_ not in ("LX", "CN")]   # r20: the wall is full; LX gave its screen to W2C (r21: CN shares L4's)
+_scr_want = [u_ for u_ in _uniq if u_ not in ("LX", "CN", "VP", "VH", "VS")]   # r20: the wall is full; LX gave its screen to W2C (r21: CN shares L4's; r22: the VIP rooms W2C's)
 ok("the video wall: one lit screen per sector (%d), but ring L's unbuilt stretch LX (r20: its screen is the Galleria "
    "Casino's)" % len(_scr_want), cnt("monitoring screen") == len(_scr_want) == len(MO.get("screens", [])) and "W2C" in _scr_want,
    (cnt("monitoring screen"), len(_scr_want)))
@@ -1225,8 +1225,9 @@ DR = R17.get("doors") or []
 FT = R17.get("fittings") or {}
 FR = FT.get("frame") or {}
 _door_els = {oid: e for oid, e in elements.items() if e["Properties"].get("Kind") == 5}
-ok("708 doors in the layout, 708 door elements in the world (r18: the maintenance level's 5; r20: the Galleria's end walls "
-   "onto the casino, D706 and D707; r21: the club's end wall onto Cloud Nine, D708)", len(DR) == 708 and len(_door_els) == 708,
+ok("711 doors in the layout, 711 door elements in the world (r18: the maintenance level's 5; r20: the Galleria's end walls "
+   "onto the casino, D706 and D707; r21: the club's end wall onto Cloud Nine, D708; r22: the VIP rooms', D709..D711)",
+   len(DR) == 711 and len(_door_els) == 711,
    (len(DR), len(_door_els)))
 _kinds17 = {}
 for dd in DR:
@@ -1234,9 +1235,9 @@ for dd in DR:
 ok("by kind: 500 hotel rooms, 4 back offices, 11 suites, 9 staff rooms (r18: 4 on the maintenance level), 2 server rooms, 48 homes (40 Penthouses, 8 Staff "
    "Residences), 96 bedrooms, 3 saunas, 2 cinema doors, 18 gates (14 between the ring's sections, the Sky Port's, r20: the "
    "casino's two, r21: Cloud Nine's), 15 passages "
-   "(7 bridge and spoke openings, 8 bridge mouths)",
+   "(7 bridge and spoke openings, 8 bridge mouths), 3 VIP doors (r22)",
    _kinds17 == {"hotel room": 500, "office": 4, "suite": 11, "staff room": 9, "server room": 2, "home": 48, "bedroom": 96,
-                "sauna": 3, "cinema": 2, "gate": 18, "passage": 15}, _kinds17)
+                "sauna": 3, "cinema": 2, "gate": 18, "passage": 15, "vip": 3}, _kinds17)
 _bad_el = []
 for dd in DR:
     e = elements.get(dd["element"])
@@ -1324,7 +1325,7 @@ for n_ in range(1, 501):
 ok("the Grand Hotel: every room 1..500 has its door, named by its number, at its doorway", not _bad_rooms, _bad_rooms[:5])
 # staff doors: the guarded side's guard, and only those
 _GUARD_OF = {s["id"]: s.get("guard") for s in L["sectors"]}
-_ORDER = ("admin", "dome", "residences", "maintenance", "staff")
+_ORDER = ("admin", "dome", "residences", "maintenance", "staff", "vip")
 _bad_guard = []
 for dd in DR:
     gs = []
@@ -1336,7 +1337,7 @@ for dd in DR:
     if want != dd.get("guard"):
         _bad_guard.append((dd["id"], dd["name"], dd.get("guard"), want))
 ok("staff doors (%d): exactly the doors into a guarded sector, with the stricter guard" % sum(1 for dd in DR if dd.get("guard")),
-   not _bad_guard and sum(1 for dd in DR if dd.get("guard")) == 41, _bad_guard[:3])
+   not _bad_guard and sum(1 for dd in DR if dd.get("guard")) == 44, _bad_guard[:3])
 ok("the server room's door is the dome staff's; the casino back office's and the staff area's the staff's; the Staff "
    "Residences' the residences'; the maintenance level's five the maintenance level's",
    all(dd.get("guard") == ("maintenance" if dd["name"].startswith("maintenance ") else "dome") for dd in DR if dd["kind"] == "server room") and
@@ -2068,7 +2069,8 @@ ok("slots halls, table games, bars, a lounge, a sportsbook, a poker room, the ca
        "foyer")), _kinds)
 _ids = [s_["id"] for s_ in L["sectors"]]
 _w2c = next((s_ for s_ in L["sectors"] if s_["id"] == "W2C"), None)
-ok("the sector W2C (Galleria Casino) right after W2, over the whole hall", _w2c is not None and _ids.index("W2C") == _ids.index("W2") + 1
+ok("the sector W2C (Galleria Casino) right after W2 and the VIP rooms' VP, VH, VS (r22), over the whole hall", _w2c is not None
+   and _ids[_ids.index("W2") + 1:_ids.index("W2C")] == ["VP", "VH", "VS"]
    and _w2c["a0"] == CA0 and _w2c["a1"] == CA1 and _w2c["r0"] <= CRI - 1.0 and _w2c["r1"] >= CRO + 0.5 and _w2c["z0"] <= CF - 1.0
    and _w2c["z1"] >= CF + CH, _w2c)
 
@@ -2102,9 +2104,20 @@ def sector_at(x, y, z):
     return None
 
 
+_VIPS = [s_ for s_ in L["sectors"] if s_.get("guard") == "vip"]
+
+
+def _hall_sector(th, r):
+    """r22: the VIP rooms' own sectors inside their glass, W2C everywhere else in the hall."""
+    for s_ in _VIPS:
+        if s_["a0"] <= th <= s_["a1"] and s_["r0"] <= r <= s_["r1"]:
+            return s_["id"]
+    return "W2C"
+
+
 _wrong = [(round(th, 1), r) for th in [CA0 + 0.3 + 2.0 * k for k in range(165)] for r in (c_rin(th) + 0.4, 278.0, CRO - 0.4)
-          if sector_at(*(P(th, r) + (CF + 1.0,))) != "W2C"]
-ok("everywhere in the hall is sector W2C (first match)", not _wrong, _wrong[:3])
+          if sector_at(*(P(th, r) + (CF + 1.0,))) != _hall_sector(th, r)]
+ok("everywhere in the hall is sector W2C, but the VIP rooms (r22) (first match)", not _wrong, _wrong[:3])
 _STRUCT = ("floor collision", "ceiling collision")
 
 
@@ -2158,7 +2171,7 @@ for tw, sg in ((CA0, -1), (CA1, 1)):
 ok("both end walls solid but for the doorway (r %.0f..%.0f, %.0f m high) on the aisle, a lintel over it" % tuple(CAS["door"]), not _ew, _ew[:3])
 ok("the end walls' doorways open (no collision of the casino's in them)", not _ewgap, _ewgap[:3])
 # the doors: the Galleria's end-wall doors (the palace's project) stand in the casino's doorways
-_cdr = [dd for dd in DR if "W2C" in (dd.get("sectors") or [])]
+_cdr = [dd for dd in DR if "W2C" in (dd.get("sectors") or []) and dd["kind"] != "vip"]      # r22: the VIP doors below
 _bad_cd = []
 for dd in _cdr:
     tt, rr = cth(dd["cx"], dd["cy"])
@@ -2418,9 +2431,10 @@ for z_ in _sal:
                 _sb.append((z_["title"], "no glass", t_))
 ok("the Platinum Room, High Limit and the Private Salon behind glass from the aisle to the pilasters, a 5 m way in off the aisle",
    len(_sal) == 3 and not _sb, _sb[:3])
-ok("the LX screen on the monitoring wall relabelled W2C GALLERIA CASINO (its old letters gone)",
+ok("the LX screen on the monitoring wall relabelled W2C (its old letters gone); r22: W2C VIP, CASINO AND VIP ROOMS",
    (CAS.get("monitoring") or {}).get("labels_replaced", 0) >= 3 and
-   any(s_["id"] == "W2C" and s_["label"] == "GALLERIA CASINO" for s_ in MO.get("screens", [])), CAS.get("monitoring"))
+   any(s_["id"] == "W2C" and s_["label"] == "CASINO AND VIP ROOMS" and s_.get("ids") == ["W2C", "VP", "VH", "VS"]
+       for s_ in MO.get("screens", [])), CAS.get("monitoring"))
 
 
 # ------------------------------------------------------------------------------------------------ r21
@@ -2564,9 +2578,9 @@ _clbad = []
 for o in _cl:
     x_, y_, z_ = design(o["Transform"]["Position"])
     th_, r_ = math.degrees(math.atan2(y_ - CY, x_ - CX)) % 360.0, math.hypot(x_ - CX, y_ - CY)
-    if not (o["Mesh"]["Path"].startswith(_CPATH) and 186.0 <= th_ <= 210.0 and 411.0 <= r_ <= 438.0 and _ceil21 - 0.51 <= z_ <= _ceil21 + 0.001):
+    if not (o["Mesh"]["Path"].startswith(_CPATH) and 186.0 <= th_ <= 210.0 and 411.0 <= r_ <= 438.0 and _ceil21 - 0.71 <= z_ <= _ceil21 + 0.001):
         _clbad.append((round(th_, 1), round(r_, 1), round(z_ - FL, 2), o["Mesh"]["Path"][-14:]))
-ok("%d balloon clouds of Clouds' own VIP roof (q105, a..e; %d big) hang in drifts under the ceiling, all inside Cloud Nine" % (
+ok("%d balloon clouds of Clouds' own VIP roof (q105, a..e; %d big) hang under the ceiling (r22: a close 2 m grid), all inside Cloud Nine" % (
     len(_cl), (CNL.get("clouds") or {}).get("big", 0)), len(_cl) == (CNL.get("clouds") or {}).get("count") >= 1000 and not _clbad,
    (len(_cl), _clbad[:3]))
 _cnl = [e for e in c_elements.values() if e["Name"].startswith("cloud nine") and e["Properties"].get("Kind") == 0]
@@ -2606,6 +2620,336 @@ ok("inside: the host's desk, an island bar, %d tall tables, %d lounges on rugs, 
    % (_cnc.get("tall tables", 0), _cnc.get("lounges", 0), _cnc.get("view lounges", 0)),
    _cnc.get("bars") == 1 and _cnc.get("tall tables") == 8 and _cnc.get("lounges") == 8 and _cnc.get("view lounges") == 6
    and _cnc.get("stage") == 1 and sum(1 for o in c_added.values() if o["Name"] == "cloud nine piano") == 1, _cnc)
+
+# ============================================================================================== r22
+# The owner (2026-11-17): the lifts' call buttons covered on almost every floor, the admin dome's floor cut off, the
+# mansions' stairs cut off at the top (a fall through the floor), Cloud Nine's door against the glass, closer clouds,
+# VIP rooms with a cloud roof -- "ensure quality control everywhere". Each fix checked on the exported world.
+R22 = L.get("r22") or {}
+# meshes of known size: the asset table, and two measured in NCWE Studio (asset_info, r22)
+_AB22 = dict(_AB)
+_AB22.update({
+    "base\\environment\\architecture\\common\\int\\int_mlt_jp_arasaka_a\\int_mlt_jp_arasaka_a_column_a_h400_l100_w200.mesh": [[-0.52, -1.001, 0.0], [0.52, 1.003, 4.001]],
+    "base\\environment\\architecture\\common\\int\\int_mlt_orbital_station_a\\int_mlt_orbital_station_a_ceiling_light_l600_w600.mesh": [[0.0, -6.0, -0.061], [6.171, 0.0, 0.259]],
+})
+
+
+def _q22(t):
+    r_ = t["Rotation"]
+    return (0.0, 0.0, 0.0, 1.0) if r_.get("IsIdentity") else (r_["X"], r_["Y"], r_["Z"], r_["W"])
+
+
+def _mesh_has(o, pt, pad=0.0):
+    """Does mesh o (by its asset's box, turned and scaled as placed) hold the design point pt?"""
+    b_ = _AB22.get((o.get("Mesh") or {}).get("Path"))
+    if b_ is None:
+        return False
+    t = o["Transform"]
+    q = _q22(t)
+    px, py, pz = design(t["Position"])
+    v = q_rotate((-q[0], -q[1], -q[2], q[3]), (pt[0] - px, pt[1] - py, pt[2] - pz))
+    s_ = t["Scale"]
+    lv = (v[0] / (s_["X"] or 1e-9), v[1] / (s_["Y"] or 1e-9), v[2] / (s_["Z"] or 1e-9))
+    return all(b_[0][i] - pad <= lv[i] <= b_[1][i] + pad for i in range(3))
+
+
+_MGRID = {}
+for _tbl in (added, c_added):
+    for o in _tbl.values():
+        if (o.get("Mesh") or {}).get("Path") in _AB22:
+            px, py, _pz = design(o["Transform"]["Position"])
+            _MGRID.setdefault((int(px // 10), int(py // 10)), []).append(o)
+
+
+def _meshes_at(pt, rad=1):
+    gx, gy = int(pt[0] // 10), int(pt[1] // 10)
+    return [o for i in range(gx - rad, gx + rad + 1) for j in range(gy - rad, gy + rad + 1) for o in _MGRID.get((i, j), [])
+            if _mesh_has(o, pt)]
+
+
+print("== r22: the lifts' call panels")
+_PANEL_SIDE, _PANEL_Z = 0.30, 1.475
+_panels = []
+for e in ch["Elevators"].values():
+    t_, pos_ = e["TypeInfo"], e["Position"]
+    px_ = t_["DoorCenter"] + (t_["DoorWidth"] / 2.0 + _PANEL_SIDE) * (-1.0 if e.get("PanelOnLeft", True) else 1.0)
+    a_ = math.radians(e["Yaw"])
+    c_, s_ = math.cos(a_), math.sin(a_)
+    for f in e["Floors"]:
+        _panels.append({"lift": e["Name"], "floor": f["Name"], "x": pos_["X"] - SX + px_ * c_ - t_["WallY"] * s_,
+                        "y": pos_["Y"] - SY + px_ * s_ + t_["WallY"] * c_, "z": pos_["Z"] - SZ + f["Height"] + _PANEL_Z,
+                        "fl": pos_["Z"] - SZ + f["Height"], "out": (s_, -c_), "along": (c_, s_)})
+_cover = []
+for pn in _panels:
+    for a_ in (-0.15, -0.05, 0.05, 0.15):              # the panel (0.24 x 0.46 m) and a hand's reach in front of it
+        for u_ in (0.03, 0.15, 0.35, 0.6, 0.9):
+            for dz in (-0.22, 0.0, 0.22):
+                pt = (pn["x"] + pn["along"][0] * a_ + pn["out"][0] * u_, pn["y"] + pn["along"][1] * a_ + pn["out"][1] * u_,
+                      pn["z"] + dz)
+                hit_ = [o["Name"] for o in _meshes_at(pt)] + [c["Name"] for c in hits(pt) + hits_c(pt)]
+                if hit_:
+                    _cover.append((pn["lift"], pn["floor"], hit_[0]))
+_cover = sorted(set(_cover))
+ok("every one of the lifts' %d call panels clear: nothing in front of it within 0.9 m (r21: a portal column or a door "
+   "post at 19 of them)" % len(_panels), len(_panels) == 23 and not _cover, _cover[:4])
+_POR = R22.get("portals") or []
+_pbad = []
+for e in _POR:
+    (lo_, ilo_), (ihi_, hi_) = e["columns"]
+    if not (ilo_ - lo_ > 0.59 and hi_ - ihi_ > 0.59 and -ilo_ >= -e["panel"] + 0.2 + 0.1 + 0.04 - 1e-3):
+        _pbad.append((e["lift"], e["z"], e["columns"]))
+ok("the Grand Lift's and the North Lift's portals (%d): the panel side's column outside the panel's window and its frame"
+   % len(_POR), len(_POR) == 13 and not _pbad, _pbad[:3])
+# the columns themselves: on a floor, clear of every other box and mesh (r20's stood in the walkways' glass)
+_colbad = []
+for o in added.values():
+    if not o["Name"].endswith(" portal column"):
+        continue
+    x0_, y0_, z0_ = design(o["Transform"]["Position"])
+    for dx_ in (-0.25, 0.0, 0.25):
+        for dy_ in (-0.18, 0.0, 0.18):
+            for dz_ in (0.4, 1.6, 2.8):
+                pt = (x0_ + dx_, y0_ + dy_, z0_ + dz_)
+                oth = [c["Name"] for c in hits(pt) if not c["Name"].endswith("portal column collision")]
+                oth += [m["Name"] for m in _meshes_at(pt) if not m["Name"].endswith((" portal column", " portal lintel",
+                                                                                      " shaft corner light"))
+                        and not m["Name"].endswith("landing glass post")]
+                if oth:
+                    _colbad.append((o["Name"], round(z0_, 1), oth[0]))
+            if not hits((x0_ + dx_, y0_ + dy_, z0_ - 0.05), lambda n_: "collision" in n_ and "portal" not in n_):
+                _colbad.append((o["Name"], round(z0_, 1), "no floor"))
+_colbad = sorted(set(_colbad))
+ok("every portal column on a floor and clear of glass, walls and everything else (26)",
+   sum(1 for o in added.values() if o["Name"].endswith(" portal column")) == 26 and not _colbad, _colbad[:4])
+_bins_near = []
+for o in added.values():
+    if o["Name"] != "trash can":
+        continue
+    bx_, by_, bz_ = design(o["Transform"]["Position"])
+    for pn in _panels:
+        if abs(bz_ - pn["fl"]) < 0.5:
+            al_ = (bx_ - pn["x"]) * pn["along"][0] + (by_ - pn["y"]) * pn["along"][1]
+            ou_ = (bx_ - pn["x"]) * pn["out"][0] + (by_ - pn["y"]) * pn["out"][1]
+            if abs(al_) < 0.95 and -0.2 < ou_ < 2.0:
+                _bins_near.append((pn["lift"], pn["floor"], round(al_, 2), round(ou_, 2)))
+ok("no trash can in front of a call panel (r21: 7)", not _bins_near, _bins_near[:3])
+
+print("== r22: floors")
+_FT = "int_mlt_jp_arasaka_a_floor_a_l600.mesh"
+
+
+def _tile_quad22(o):
+    t = o["Transform"]
+    q = _q22(t)
+    s_ = t["Scale"]
+    px, py, pz = design(t["Position"])
+    return [(px + v[0], py + v[1]) for v in (q_rotate(q, (cx_ * s_["X"], cy_ * s_["Y"], 0.0))
+                                             for cx_, cy_ in ((-6.0, -6.0), (0.0, -6.0), (0.0, 0.0), (-6.0, 0.0)))]
+
+
+def _tile_z22(o):
+    t = o["Transform"]
+    q = _q22(t)
+    s_ = t["Scale"]
+    zs = [design(t["Position"])[2] + q_rotate(q, (0.0, 0.0, cz * s_["Z"]))[2] for cz in (-0.1, 0.003)]
+    return min(zs), max(zs), q_rotate(q, (0.0, 0.0, 1.0))[2]
+
+
+def _quads_meet(a, b):
+    for P_, Q_ in ((a, b), (b, a)):
+        for i in range(4):
+            ex, ey = P_[(i + 1) % 4][0] - P_[i][0], P_[(i + 1) % 4][1] - P_[i][1]
+            pa = [x * -ey + y * ex for x, y in P_]
+            pb = [x * -ey + y * ex for x, y in Q_]
+            if max(pa) <= min(pb) + 1e-6 or max(pb) <= min(pa) + 1e-6:
+                return False
+    return True
+
+
+_ups, _dns = [], []
+for _tbl in (added, c_added):
+    for o in _tbl.values():
+        if (o.get("Mesh") or {}).get("Path", "").endswith(_FT):
+            lo_, hi_, up_ = _tile_z22(o)
+            (_ups if up_ > 0.9 else _dns).append((o, lo_, hi_, _tile_quad22(o)))
+_UG = {}
+for e_ in _ups:
+    xs_ = [q_[0] for q_ in e_[3]]
+    ys_ = [q_[1] for q_ in e_[3]]
+    for i in range(int(min(xs_) // 5), int(max(xs_) // 5) + 1):
+        for j in range(int(min(ys_) // 5), int(max(ys_) // 5) + 1):
+            _UG.setdefault((i, j), []).append(e_)
+_poke = []
+for o, lo_, hi_, qd in _dns:
+    xs_ = [q_[0] for q_ in qd]
+    ys_ = [q_[1] for q_ in qd]
+    seen_ = set()
+    for i in range(int(min(xs_) // 5), int(max(xs_) // 5) + 1):
+        for j in range(int(min(ys_) // 5), int(max(ys_) // 5) + 1):
+            for u_ in _UG.get((i, j), []):
+                if id(u_[0]) in seen_:
+                    continue
+                seen_.add(id(u_[0]))
+                if lo_ - 0.001 < u_[2] < hi_ - 0.002 and _quads_meet(qd, u_[3]):
+                    _poke.append((o["Name"], round(hi_ - u_[2], 3)))
+ok("no turned-over tile (an underside, a ceiling: %d) stands up through a floor (r21: 186, as dark ridges 5-8 cm high "
+   "across the dome, the walkways, the bridges, the mansions' top steps)" % len(_dns), len(_dns) > 1500 and not _poke, _poke[:4])
+ok("every turned-over tile 1.5 cm thin, its face where it was (%d + %d)" % ((R22.get("thinned") or {}).get("palace", 0),
+                                                                          (R22.get("thinned") or {}).get("casino", 0)),
+   all(abs(o["Transform"]["Scale"]["Z"] - 0.15) < 1e-9 or o["Transform"]["Scale"]["Z"] < 0.15 for o, _l, _h, _q in _dns))
+# the Head Admin Dome's floor, every 0.1 m: a tile face up and a floor box under every point but the two shafts
+_SH22 = []
+for e in ch["Elevators"].values():
+    if e["Name"] in ("Grand Lift", "North Lift"):
+        t_ = e["TypeInfo"]
+        a_ = math.radians(e["Yaw"])
+        _SH22.append((design(e["Position"])[:2], math.cos(a_), math.sin(a_), t_["Min"]["X"] - 0.42, t_["Max"]["X"] + 0.42,
+                      t_["WallY"] - 0.10, t_["Max"]["Y"] + 0.42))
+
+
+def _in_shaft22(x, y):
+    for (ex_, ey_), c_, s_, xl_, xr_, yf_, yb_ in _SH22:
+        lx_, ly_ = (x - ex_) * c_ + (y - ey_) * s_, -(x - ex_) * s_ + (y - ey_) * c_
+        if xl_ <= lx_ <= xr_ and yf_ <= ly_ <= yb_:
+            return True
+    return False
+
+
+_AZ = L["dome"][2]
+_dome_up = [e_ for e_ in _ups if abs(e_[2] - _AZ) < 0.03 and math.hypot(sum(q_[0] for q_ in e_[3]) / 4 - CX,
+                                                                          sum(q_[1] for q_ in e_[3]) / 4 - CY) < 20.0]
+
+
+def _in_quad22(qd, x, y):
+    sg = 0
+    for i in range(4):
+        ax, ay = qd[i]
+        bx, by = qd[(i + 1) % 4]
+        c_ = (bx - ax) * (y - ay) - (by - ay) * (x - ax)
+        s2 = 1 if c_ > 0 else -1
+        if sg == 0:
+            sg = s2
+        elif s2 != sg:
+            return False
+    return True
+
+
+_dn_t, _dn_c, _npts = 0, 0, 0
+for i in range(-182, 183):
+    for j in range(-182, 183):
+        x_, y_ = CX + i * 0.1, CY + j * 0.1
+        if i * i + j * j > 182 * 182 or _in_shaft22(x_, y_):
+            continue
+        if any(c["Name"].endswith(("shaft front collision", "shaft side collision", "shaft back collision")) or
+               "column" in c["Name"] for c in hits((x_, y_, _AZ + 0.5))):
+            continue
+        _npts += 1
+        if not any(_in_quad22(e_[3], x_, y_) for e_ in _dome_up):
+            _dn_t += 1
+        if not hits((x_, y_, _AZ - 0.03), lambda n_: n_.endswith("collision")):
+            _dn_c += 1
+ok("the Head Admin Dome's floor whole (%d points every 0.1 m): a tile and a floor box under every one but the lifts' "
+   "shafts (r21: 0.83 m2 of holes where the landing strips met the round floor)" % _npts, _npts > 90000 and _dn_t == 0 and _dn_c == 0,
+   (_dn_t, _dn_c))
+
+print("== r22: the mansions' stairs")
+_wboxes = _wk.boxes_of(collisions.values(), (SX, SY, SZ))
+
+
+def _lxy22(m, u, v):
+    t = math.radians(m)
+    return (CX + v * math.cos(t) - u * math.sin(t), CY + v * math.sin(t) + u * math.cos(t))
+
+
+_stair_bad = []
+_PHL = L["penthouses"]
+for m_ in _PHL["mansions"]:
+    mm = (m_["a0"] + m_["a1"]) / 2.0
+    res_ = _wk.audit_floor(_wboxes, _lxy22(mm, 15.2, 240.8), _PHL["levels"][1],
+                           [_lxy22(mm, u_, v_) for u_, v_ in ((8.0, 236.0), (17.8, 236.0), (17.8, 251.0), (8.0, 251.0))])
+    if res_["start"] != "floor" or res_["edges"] or res_["reachable"] < 3000:
+        _stair_bad.append((m_["id"], res_["start"], res_["reachable"], res_["edges"][:1]))
+_SRL = L["r15"]["residences"]
+for h_ in _SRL["homes"]:
+    mm = (h_["a0"] + h_["a1"]) / 2.0
+    res_ = _wk.audit_floor(_wboxes, _lxy22(mm, 12.0, 52.5), _SRL["levels"][1],
+                           [_lxy22(mm, u_, v_) for u_, v_ in ((6.0, 47.0), (17.0, 47.0), (17.0, 63.0), (6.0, 63.0))])
+    if res_["start"] != "floor" or res_["edges"] or res_["reachable"] < 3000:
+        _stair_bad.append((h_["id"], res_["start"], res_["reachable"], res_["edges"][:1]))
+ok("all 48 mansions (40 Penthouses, 8 Staff Residences): from the top of the stairs the landing runs onto the upper "
+   "floor, and nowhere round the stairwell can you walk off an edge (r21: a 0.2-1.8 m hole at the top of every one)",
+   len(_PHL["mansions"]) == 40 and len(_SRL["homes"]) == 8 and not _stair_bad, _stair_bad[:3])
+_st_tops = R22.get("stair_tops") or {}
+_nbal = sum(1 for o in added.values() if o["Name"].endswith(" stair balustrade"))
+ok("glass down the stairs' open sides: %d balustrade panels (a Penthouse's one side, a Residence's both)" % _nbal,
+   _nbal >= 40 * 8 + 8 * 16 and _st_tops == {"penthouses": 40, "residences": 8}, (_nbal, _st_tops))
+_ledge = []
+for h_ in _SRL["homes"]:
+    mm = (h_["a0"] + h_["a1"]) / 2.0
+    for v_ in (55.0, 57.0, 59.0, 61.0):
+        for u_ in [10.4 + 0.1 * k for k in range(32)]:
+            x_, y_ = _lxy22(mm, u_, v_)
+            th_ = math.degrees(math.atan2(y_ - CY, x_ - CX)) - mm
+            th_ = (th_ + 180.0) % 360.0 - 180.0
+            if 10.3 < th_ < 14.7 and math.hypot(u_, v_) < 61.85 and \
+                    hits((x_, y_, _SRL["levels"][1] - 0.03), lambda n_: n_.endswith("upper floor collision")):
+                _ledge.append((h_["id"], round(u_, 1), v_))
+ok("no invisible floor over the Staff Residences' stairwells (r21: the upper floor's boxes reached 0.9 m into it)", not _ledge,
+   _ledge[:3])
+
+print("== r22: Cloud Nine and the VIP rooms")
+_d708b = next((dd for dd in DR if dd["id"] == "D708"), None)
+_cnd = (R22.get("cloud_nine") or {}).get("door") or []
+_r708 = math.hypot(_d708b["cx"] - CX, _d708b["cy"] - CY) if _d708b else 0.0       # (the layout's doors: design frame)
+ok("Cloud Nine's door (D708) between the glass and the club's stage, 2 m clear of each (r21: 0.15 m from the glass)",
+   _d708b is not None and _cnd[:2] == [414.1, 415.9] and 414.8 <= _r708 <= 415.2 and
+   not any(c["Name"] == "stage collision" and in_obb(c, P(-150.0 + 1.5, 416.5) + (FL + 0.6,)) for c in collisions.values()),
+   (_cnd, round(_r708, 2)))
+_big = [design(o["Transform"]["Position"]) for o in c_added.values() if o["Name"] == "cloud nine cloud"
+        and o["Mesh"]["Path"].endswith(("ballons_a.mesh", "ballons_b.mesh"))]
+_nn = []
+for i_, a_ in enumerate(_big):
+    best = min(math.hypot(a_[0] - b_[0], a_[1] - b_[1]) for j_, b_ in enumerate(_big) if j_ != i_)
+    _nn.append(best)
+_nn.sort()
+ok("Cloud Nine's roof close: %d big clouds 2.0..2.8x, their nearest neighbours %.2f m away on the middle (r21: 740, 1.4..2.2x, "
+   "2.4 m)" % (len(_big), _nn[len(_nn) // 2] if _nn else 0), len(_big) >= 900 and _nn and _nn[len(_nn) // 2] <= 2.2)
+_VR = (R22.get("vip") or {})
+_vsec = _VR.get("sectors") or []
+_vbad = []
+for s_ in _vsec:
+    o_ = s_["out"]
+    if sector_at(o_[0], o_[1], o_[2] + 1.0) != "W2C" or not hits_c((o_[0], o_[1], o_[2] - 0.1), lambda n_: n_.endswith("floor collision")):
+        _vbad.append((s_["id"], "out point", o_))
+    mth = (s_["a0"] + s_["a1"]) / 2.0
+    if sector_at(*(P(mth, 287.0) + (CF + 1.0,))) != s_["id"]:
+        _vbad.append((s_["id"], "inside"))
+ok("the Platinum Room, High Limit and the Private Salon: sectors VP, VH, VS (guard vip), each with a point outside its "
+   "door on the aisle to walk a guest back to", [s_["id"] for s_ in _vsec] == ["VP", "VH", "VS"] and
+   all(s_["guard"] == "vip" for s_ in _vsec) and not _vbad, _vbad[:3])
+_vd = [dd for dd in DR if dd["kind"] == "vip"]
+ok("their glass doors D709..D711 (the casino on one side, the room on the other) open for VIP only",
+   [dd["id"] for dd in _vd] == ["D709", "D710", "D711"] and all(dd["guard"] == "vip" and dd["glass"] for dd in _vd)
+   and sorted(tuple(sorted(dd["sectors"])) for dd in _vd) == sorted([("VP", "W2C"), ("VH", "W2C"), ("VS", "W2C")]),
+   [(dd["id"], dd["sectors"], dd["guard"]) for dd in _vd])
+_vg = [c for c in c_collisions.values() if c["Name"] == "galleria casino salon glass collision"]
+ok("their glass %.1f m high (r20: 3 m), with collision to the top" % _VR.get("glass_h", 0),
+   len(_vg) >= 30 and all(abs(box_parts(c)[2] + box_parts(c)[5] - (CF + _VR.get("glass_h", 0))) < 0.05 for c in _vg))
+_vc_bad, _vc_n = [], {}
+for o in c_added.values():
+    if o["Name"] != "galleria casino vip cloud":
+        continue
+    x_, y_, z_ = design(o["Transform"]["Position"])
+    th_, r_ = cth(x_, y_)
+    room = next((s_ for s_ in _vsec if s_["a0"] <= th_ <= s_["a1"]), None)
+    if room is None or not (room["r0"] - 0.45 < r_ < CRO - 1.04) or not (CF + _VR.get("glass_h", 0) - 0.6 < z_ <= _VR["cloud_ceiling"] + 0.01):
+        _vc_bad.append((round(th_, 2), round(r_, 2), round(z_ - CF, 2)))
+    else:
+        _vc_n[room["id"]] = _vc_n.get(room["id"], 0) + 1
+ok("a roof of balloon clouds over each (%s), inside its glass, down to the glass's top" % _vc_n,
+   set(_vc_n) == {"VP", "VH", "VS"} and min(_vc_n.values()) >= 300 and not _vc_bad, _vc_bad[:3])
+_vch = [z_["title"] for z_ in CZ if z_["kind"] in ("vip", "highlimit", "salon") and z_["furniture"].get("chandeliers")]
+ok("no chandelier in the VIP rooms: the clouds are their roof", not _vch, _vch)
 
 print("== r17: the project's size")
 _size = os.path.getsize(world_path)

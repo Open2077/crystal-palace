@@ -553,18 +553,30 @@ p.folder("CP L3 Nightclub", "#DE6FB4")
 DANCE = (-145.5, -136.5, 420.5, 428.5)
 shell(FL, -150, -129, lambda m, r: "mikoshi_red" if in_box(m, r, [DANCE]) else "matte", ceiling="dark", height=12.0,
       name="club")
-radial_wall(-150.0, FL, 12.0, +1, door=(412.15, 413.95, 2.8), name="club end wall")   # r21: the way into Cloud Nine (build21_clouds)
+# r21: the way into Cloud Nine (build21_clouds). r22 (the owner, 2026-11-17: "fix cloud nine door and door way being right
+# againts the window it doesnt look right"): it stood 0.15 m from the glass (r 412.15..413.95, the DJ stage filling
+# 414..435); the stage now starts at 418 and the doorway stands between the glass and the stage, 2.1 m from each.
+CLUB_CN_DOOR = (414.1, 415.9, 2.8)
+STAGE_R0, STAGE_R1 = 418.0, 435.0
+radial_wall(-150.0, FL, 12.0, +1, door=CLUB_CN_DOOR, name="club end wall")
 partition(-129.0, FL, 12.0, 12.0, door=(420.5, 428.5, 6.0), name="club entrance wall")
 pilasters(FL, -150, -129, 12.0, skip=[sign_skip("PALACE", -139.0, 5)], name="club pilaster", light_every=4, temp=2200)
-for i in range(3):  # DJ stage against the end wall
-    put(A["AR_FLOOR"], -148.5, 414.0 + 7.0 * i + 3.5, FL + 1.2, scale=(chord(437, 3.0) / 6.0, 7.0 / 6.0, 1), app="mikoshi_red",
-        anchor=(-3, -3, 0.003), name="stage floor")
-box_polar(-148.5, 424.5, FL, FL + 1.2, chord(437, 3.0), 21.0, "stage collision")
-chord_wall(P(-147.0, 414.0), P(-147.0, 435.0), FL, [(A["AR_WALL2"], 1.2)], tang(-147.0), name="stage front", collision=False)
-put(A["MARBLE_TABLE"], -148.6, 424.5, FL + 1.2, yaw_local=90, name="dj desk")
+_stage_n = 3
+_stage_l = (STAGE_R1 - STAGE_R0) / _stage_n
+_stage_m = (STAGE_R0 + STAGE_R1) / 2.0
+for i in range(_stage_n):  # DJ stage against the end wall
+    put(A["AR_FLOOR"], -148.5, STAGE_R0 + _stage_l * (i + 0.5), FL + 1.2, scale=(chord(437, 3.0) / 6.0, _stage_l / 6.0, 1),
+        app="mikoshi_red", anchor=(-3, -3, 0.003), name="stage floor")
+box_polar(-148.5, _stage_m, FL, FL + 1.2, chord(437, 3.0), STAGE_R1 - STAGE_R0, "stage collision")
+chord_wall(P(-147.0, STAGE_R0), P(-147.0, STAGE_R1), FL, [(A["AR_WALL2"], 1.2)], tang(-147.0), name="stage front", collision=False)
+for _r_s, _f_s in ((STAGE_R0, -1.0), (STAGE_R1, 1.0)):        # r22: the stage's two ends closed (the floor slab showed its edge)
+    _o_s = outw(-148.5)
+    chord_wall(P(-150.0, _r_s), P(-147.0, _r_s), FL, [(A["AR_WALL2"], 1.2)], (_o_s[0] * _f_s, _o_s[1] * _f_s), name="stage side",
+               collision=False)
+put(A["MARBLE_TABLE"], -148.6, _stage_m, FL + 1.2, yaw_local=90, name="dj desk")
 for lx in (-1.6, 1.6):
-    put(A["DJ"], -148.6, 424.5, FL + 1.2 + 0.914, yaw_local=90, ly=lx, app="black", name="dj set")
-put(SCREEN, -149.92, 424.5, FL + 3.0, yaw_local=-90, scale=(16.0 / 1.5, 1, 7.0), anchor=(-0.75, 0.05, 0), name="dj screen")
+    put(A["DJ"], -148.6, _stage_m, FL + 1.2 + 0.914, yaw_local=90, ly=lx, app="black", name="dj set")
+put(SCREEN, -149.92, _stage_m, FL + 3.0, yaw_local=-90, scale=(16.0 / 1.5, 1, 7.0), anchor=(-0.75, 0.05, 0), name="dj screen")
 bar_run(-141.5, -136.5, 434.6, FL, app="purple", name="club bar")
 for th in (-146.0, -141.0, -136.0, -131.5):
     lounge_view(th, 416.5, FL, "vip booth")
@@ -732,9 +744,11 @@ exec(open("build16.py").read())        # r16 (kit r16): the owner's fix list -- 
 exec(open("build17.py").read())        # r17 (kit r17): real doors in every doorway, the Snow Realm's glass roof
 exec(open("build18.py").read())        # r18 (kit r18): the maintenance level under the cinema level, the Grand Lift's 8th stop
 exec(open("build20.py").read())        # r20 (kit r20): the owner's r20 list -- signs onto walls, the Resort & Spa, hotel rooms, holograms, Medbay, crew quarters, the Core, lift domes
+exec(open("build22_clouds_lib.py").read())  # r22: cloud_roof() -- Cloud Nine's and the VIP rooms' cloud roofs
 exec(open("build20_casino.py").read())  # r20 (2026-11-17): the Galleria Casino round the D2 rim -- a project of its own (Studio's 64 MiB)
 exec(open("build21_games.py").read())   # r21: the table games' tables, seats, felts, spots and the cashier's showcase
 exec(open("build21_clouds.py").read())  # r21: Cloud Nine, the nightclub's cloud-roofed VIP lounge in ring L's last unbuilt stretch
+exec(open("build22.py").read())         # r22: the VIP rooms' doors and sectors, the undersides' rims, the build's checks
 exec(open("build5_shift.py").read())
 p.save(dst)
 CASINO_P.save(_casino_path)

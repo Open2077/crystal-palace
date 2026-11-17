@@ -1,7 +1,7 @@
 -- Crystal Palace table games (r21): settings both sides read. Times are milliseconds, distances metres, money is
 -- casino chips (the casino's own play chips: kept per player by the server, never the server's money).
 CasinoConfig = {
-    version = "1.0.0",
+    version = "1.1.0",
 
     -- the chips wallet (server/wallet.lua): a new player starts with `start`; once a day (UTC) the cashier tops a
     -- wallet that is under `daily` back up to `daily`
@@ -65,6 +65,8 @@ CasinoConfig = {
 
     -- staff: /cp_tables (status, reset, pose); admins: /cp_chips (look at and change a wallet)
     staff = { "crystal_palace.staff", "crystal_palace.admin", "command.cp_tables" },
+    -- r22: who may sit at the VIP rooms' tables (any of these; crystal_palace's own "vip" guard keeps the same list)
+    vip = { "crystal_palace.vip", "crystal_palace.staff", "crystal_palace.admin", "command.cp_go" },
     admin = { "crystal_palace.admin", "command.cp_chips" },
 
     log = { summaryMs = 300000 },

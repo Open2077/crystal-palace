@@ -25,6 +25,8 @@ PANEL_Z, PANEL_SIDE = 1.475, 0.30
 PANEL_WIN_W, PANEL_WIN_H = 0.40, 0.62    # the window round a panel (the panel itself 0.241 x 0.461)
 NICHE_BACK = 0.005                       # the niche's back stands this far behind the panel's back (the wall plane)
 POST_OUT = 0.50                          # door posts: centred this far beyond the door opening's edge (+0.08)
+POST_HALF_W, POST_PANEL_GAP = 0.09, 0.03  # r22: a post's half width (ARA_GLOW at 0.06), and its gap to a panel's window
+POSTS_R22 = []                           # r22: (lift, the posts' distance from the door's middle, the panel's)
 
 
 # r20: where the landing door really stands. NCWE puts a lift's landing door at its type's LandingDoorPivot turned by
@@ -170,6 +172,13 @@ def landing_dress(L, label, glow_col=CYAN):
     dxy = door_point(L)
     yaw_out = math.degrees(math.atan2(ny, nx)) - 90.0
     half = L["door_w"] / 2.0 + SHAFT_GAP + POST_OUT
+    # r22: the posts stand clear of the call panel's window. r20 put them round the real door: on the common lifts
+    # (their door 5.8 cm off the type's DoorCenter, the panel by the type's) the panel side's post came onto the window
+    # and the panel's edge. A post that would touch the window goes past it, to the window's far side.
+    u_panel = abs(panel_x(L) - L["door_c"])
+    if half - POST_HALF_W < u_panel + PANEL_WIN_W / 2.0 + POST_PANEL_GAP and half + POST_HALF_W > u_panel - PANEL_WIN_W / 2.0 - POST_PANEL_GAP:
+        half = u_panel + PANEL_WIN_W / 2.0 + POST_HALF_W + POST_PANEL_GAP
+    POSTS_R22.append((L["name"], round(half, 4), round(u_panel, 4)))
     for z in L["stops"]:
         for sgn in (-1.0, 1.0):
             x = dxy[0] + tx * sgn * half + nx * 0.06

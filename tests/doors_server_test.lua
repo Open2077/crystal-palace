@@ -47,7 +47,7 @@ local function check(name, cond, detail)
     results[#results + 1] = { name = name, ok = cond and true or false, detail = detail }
 end
 local cfg = CrystalPalace.config
-local NDOORS = 708          -- r18: 700 + the maintenance level's 5; r20: the Galleria Casino's two (D706, D707); r21: Cloud Nine's (D708)
+local NDOORS = 711          -- r18: 700 + the maintenance level's 5; r20: the Galleria Casino's two (D706, D707); r21: Cloud Nine's (D708); r22: the VIP rooms' three (D709..D711)
 local BUILD = L.build:gsub("%p", "%%%0")
 
 local function firstDoor(pred)
@@ -59,6 +59,7 @@ local GATE = firstDoor(function(d) return d.kind == "gate" end)
 local SRV = firstDoor(function(d) return d.kind == "server room" end)
 local STAFF = firstDoor(function(d) return d.guard == "staff" end)
 local HOME = firstDoor(function(d) return d.kind == "home" and d.guard == "residences" end)
+local VIPD = firstDoor(function(d) return d.kind == "vip" and d.guard == "vip" end)       -- r22: the VIP rooms' doors
 
 local function at(id, pt, bucket) P[id] = { pos = { x = pt.x, y = pt.y, z = pt.z }, bucket = bucket or cfg.bucket } end
 local function near(d, dx, dy) return { x = d.cx + (dx or 0), y = d.cy + (dy or 0), z = d.z + 0.05 } end
@@ -89,6 +90,8 @@ check("r17: every door has an id, a name, a kind, a place, an opening's middle a
 check("r17: staff doors: the staff area and back office (staff), the Staff Residences, the server room (dome), r18: the maintenance level's five (maintenance)",
     (guards.staff or 0) == 10 and (guards.residences or 0) == 25 and (guards.dome or 0) == 1 and (guards.maintenance or 0) == 5,
     ("%s %s %s %s"):format(guards.staff, guards.residences, guards.dome, guards.maintenance))
+check("r22: the VIP rooms' three glass doors (D709..D711) are the vip guard's", (guards.vip or 0) == 3 and (kinds.vip or 0) == 3 and
+    VIPD and VIPD.id == "D709", ("%s %s"):format(guards.vip, kinds.vip))
 check("r17: the doors it uses below exist", ROOM and ROOM2 and GATE and SRV and STAFF and HOME)
 
 -- boot
@@ -290,13 +293,13 @@ check("r17: a summary line once a minute", H.find("doors: " .. NDOORS .. " door%
 
 -- (r20) a game's door scan summary: logged once per session, with the doors that matched none
 local d0 = #H.logs
-local diag = { version = "0.14.0", scans = 40, around = 6, matched = 2, loose = 1, unmatched = 4, found = 3,
+local diag = { version = "0.15.0", scans = 40, around = 6, matched = 2, loose = 1, unmatched = 4, found = 3,
                sample = { { id = "0x00000000DEADBEEF", name = "Door", class = "Door", at = "-14997.10 10481.40 15416.00",
                             lift = true, nearest = "D028", across = 3.41, dz = 0 } } }
 H.deliver("crystal_palace:doors:diag", 1, diag)
 H.deliver("crystal_palace:doors:diag", 1, diag)
 H.run(H.now + 10)
-check("r20: a game's door scan summary logged once, with the counts", H.count("doors: player 1's game %(client 0%.14%.0%): 40 scan%(s%) "
+check("r20: a game's door scan summary logged once, with the counts", H.count("doors: player 1's game %(client 0%.15%.0%): 40 scan%(s%) "
     .. "on the station, up to 6 game door%(s%) around, up to 2 matched to station doors %(1 loosely%), up to 4 matching none; "
     .. "3 station door%(s%) found") == 1)
 check("r20: ...and the doors that matched none, with the nearest station door", H.find("doors:   game door 0x00000000DEADBEEF "
@@ -313,6 +316,22 @@ H.deliver("crystal_palace:doors:report", 1, { door = ROOM.id, open = true, how =
 H.run(H.now + 100)
 check("r20: F at a shut door opens it for everyone, logged as the key", H.find("doors: " .. ROOM.id .. " " .. ROOM.name ..
     " OPEN in bucket %d+ %(player 1 pressed F at it %(it stayed shut in their game%), %d%.%d m away%)", k0) ~= nil)
+
+-- r22: a guest at a VIP room's door is refused and told it is for VIP members; a VIP member opens it (at the end: the
+-- hotel's sweep above runs on the test's clock)
+local s22, l22 = #H.sent, #H.logs
+at(61, near(VIPD, 0.5, 0))
+local n61 = #(notes[61] or {})
+H.deliver("crystal_palace:doors:report", 61, { door = VIPD.id, open = true })
+H.run(H.now + 100)
+check("r22: a guest at the Platinum Room's door: refused, told it is for VIP members only", says(61, s22, VIPD.id, false) and
+    H.find("doors: REFUSED player 61 .- on " .. VIPD.id .. " platinum room door %[vip%]: not a VIP member %(none of crystal_palace%.vip, ", l22) ~= nil and
+    #(notes[61] or {}) == n61 + 1 and notes[61][#notes[61]]:find("The VIP rooms: VIP members only") ~= nil, notes[61] and notes[61][#notes[61]])
+allowedPerms[62] = { ["crystal_palace.vip"] = true }
+at(62, near(VIPD, 0.5, 0))
+H.deliver("crystal_palace:doors:report", 62, { door = VIPD.id, open = true })
+H.run(H.now + 100)
+check("r22: a VIP member opens it", says(62, s22, VIPD.id, true))
 
 -- 11. leaving
 P[9] = nil

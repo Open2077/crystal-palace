@@ -187,8 +187,9 @@ local function onReport(playerId, id, wantOpen, why)
     if d.guard then
         local ok, yes, perm = pcall(CrystalPalace.allowed, playerId, d.guard)
         if not (ok and yes) then
-            notify(playerId, "warning", ((cfg.guards[d.guard] or {}).label or "Staff area") .. ": staff only.", 4000)
-            return refuse(playerId, d, "not " .. d.guard .. " staff (" .. tostring(ok and perm or yes) .. ")", pos)
+            local spec = cfg.guards[d.guard] or {}
+            notify(playerId, "warning", (spec.label or "Staff area") .. ": " .. (spec.doorText or "staff only") .. ".", 4000)
+            return refuse(playerId, d, "not " .. (spec.who or (d.guard .. " staff")) .. " (" .. tostring(ok and perm or yes) .. ")", pos)
         end
     end
     if wantOpen then

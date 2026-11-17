@@ -244,16 +244,32 @@ for (_bx, _by, _bz), _byaw, _bn in _benches:
         if place_bin(_x, _y, _bz, _byaw, "bench: " + _bn):
             break
 _n_bench = len(BINS16)
-# at every lift landing: beside the portal, out of the way of the door
+# at every lift landing: beside the portal, out of the way of the door -- r22: and of the call panels (r16..r21 stood
+# one under the Grand Lift's or the North Lift's panel at 7 stops): outside a portal's columns, the panel's far side
+# first, and never within 0.75 m (along the face) of a panel's window
+_BIN_PANEL = 0.75
+_bin_skips = []
 for _F_ in LANDING_FACES:
     for _u, _w, _h, _zs in _F_["doors"]:
         _dxy = (_F_["fl"][0] + _F_["d"][0] * _u, _F_["fl"][1] + _F_["d"][1] * _u)
         for _z0 in _zs:
-            for _along, _out in ((2.65, 0.6), (-2.65, 0.6), (2.65, 0.95), (-2.65, 0.95), (4.4, 0.6), (-4.4, 0.6)):
+            _ent = [e_ for e_ in ENTRANCES if e_["lift"] == _F_["label"] and abs(e_["z"] - _z0) < 1e-6]
+            if _ent:
+                (_lo, _), (_, _hi) = _ent[0]["columns"]
+                _far = 1.0 if _ent[0]["panel"] < 0.0 else -1.0
+                _spots = [((_hi if _far > 0 else _lo) + _far * 0.55, 0.6), ((_hi if _far > 0 else _lo) + _far * 0.55, 0.95),
+                          ((_lo if _far > 0 else _hi) - _far * 0.55, 0.6), ((_lo if _far > 0 else _hi) - _far * 0.55, 0.95)]
+            else:
+                _spots = [(2.65, 0.6), (-2.65, 0.6), (2.65, 0.95), (-2.65, 0.95), (4.4, 0.6), (-4.4, 0.6)]
+            for _along, _out in _spots:
+                if any(abs(_u + _along - _pu) < _BIN_PANEL + _pw / 2.0 for _pu, _pw, _ph, _pzs in _F_["panels"]):
+                    _bin_skips.append((_F_["label"], round(_z0, 2), _along))
+                    continue
                 _x = _dxy[0] + _F_["d"][0] * _along + _F_["n"][0] * _out
                 _y = _dxy[1] + _F_["d"][1] * _along + _F_["n"][1] * _out
                 if place_bin(_x, _y, _z0, _yaw_of(_F_["n"]), "landing: %s %.1f" % (_F_["label"], _z0)):
                     break
+DECOR16["bins_panel_skips"] = _bin_skips
 _n_land = len(BINS16) - _n_bench
 # at every refreshment bar: both ends, past the stools
 for _v in VENDOR16:

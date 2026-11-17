@@ -211,8 +211,8 @@ local m = mapping["crystal_palace.force_door"]
 check("r19 client: the force key is a key mapping, F by default, with a name for the KEY BINDINGS tab",
     m ~= nil and m.key == "F" and m.name == "Force a shut door open (Night City)")
 local hello = serverEvents[1]
-check("r19b client: hello after start: the build (0.14.0), the door backend, the door natives it has, the key",
-    hello and hello.name == "crystal_palace:ncdoors:hello" and hello.payload.version == "0.14.0" and hello.payload.backend == "available"
+check("r19b client: hello after start: the build (0.15.0), the door backend, the door natives it has, the key",
+    hello and hello.name == "crystal_palace:ncdoors:hello" and hello.payload.version == "0.15.0" and hello.payload.backend == "available"
     and hello.payload.natives == "aimedAny unlock open reset setSealed sink" and hello.payload.key == "key F")
 
 -- 2. before the server's settings arrive the key does nothing
