@@ -211,8 +211,8 @@ local m = mapping["crystal_palace.force_door"]
 check("r19 client: the force key is a key mapping, F by default, with a name for the KEY BINDINGS tab",
     m ~= nil and m.key == "F" and m.name == "Force a shut door open (Night City)")
 local hello = serverEvents[1]
-check("r19b client: hello after start: the build (0.12.1), the door backend, the door natives it has, the key",
-    hello and hello.name == "crystal_palace:ncdoors:hello" and hello.payload.version == "0.12.1" and hello.payload.backend == "available"
+check("r19b client: hello after start: the build (0.13.0), the door backend, the door natives it has, the key",
+    hello and hello.name == "crystal_palace:ncdoors:hello" and hello.payload.version == "0.13.0" and hello.payload.backend == "available"
     and hello.payload.natives == "aimedAny unlock open reset setSealed sink" and hello.payload.key == "key F")
 
 -- 2. before the server's settings arrive the key does nothing
@@ -433,15 +433,24 @@ server("crystal_palace:ncdoors:refused", { id = FAR.id, why = "4.5 m away (reach
 H.run(H.now + 10)
 check("r19 client: a refusal logged", H.find("ncdoors: the server did not force 0x0000000000000A04: 4%.5 m away %(reach 3%.0%)", l17) ~= nil)
 
--- 17. on the station: the key is the palace's (client/doors.lua), and a forced door is not touched
+-- 17. on the station: the key is the palace's (client/doors.lua: r20 hands it over), and a forced door is not touched
 player.x, player.y, player.z = -14997.1, 10479.9, 15416.0
 local ST = door("0x0000000000000C01", -14997.1, 10481.4, 15416.0)
 aimedId = ST.id
 local e18 = #serverEvents
 local aimedBefore = #callsOf("aimed")
+local handed = {}
+CrystalPalace.stationDoorKey = function(pos) handed[#handed + 1] = pos end
 press()
 H.run(H.now + 700)
 check("r19 client: on the station the key does nothing here", #requests(e18) == 0 and #callsOf("aimed") == aimedBefore)
+check("r20 client: ...it is handed to the palace's doors (client/doors.lua) with the player's place", #handed == 1 and
+    handed[1].x == player.x and handed[1].z == player.z, #handed)
+CrystalPalace.stationDoorKey = function() error("boom") end
+press()
+H.run(H.now + 50)
+check("r20 client: a failing palace key is logged, not raised", H.find("ncdoors: the station door key failed: .-boom") ~= nil)
+CrystalPalace.stationDoorKey = nil
 local l18 = #H.logs
 server("crystal_palace:ncdoors:open", { doors = { { id = ST.id, x = -14997.1, y = 10481.4, z = 15416.0 } }, by = 3, why = "player 3 forced it" })
 H.run(H.now + 10)

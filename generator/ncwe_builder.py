@@ -200,11 +200,15 @@ class Project:
         return self.mesh(asset["path"], pos, yaw=yaw, scale=scale, **kw)
 
     def save(self, path=None):
-        text = json.dumps(self.d, indent=2, ensure_ascii=False).replace("\n", "\r\n")
-        if len(text) > 60 * 1048576:
-            # NCWE Studio refuses a project file over 64 MiB ("change-set limit"); the same JSON without indentation
-            # (r14, the Penthouses: 80 MiB indented, 45 MiB compact) opens
-            text = json.dumps(self.d, separators=(",", ":"), ensure_ascii=False)
+        # NCWE Studio refuses a project file over 64 MiB ("change-set limit"). r14: compact JSON (80 MiB indented, 45 MiB
+        # compact). r20: also without the properties Studio writes at their default value (ncwe_trim level 2, -12 MiB on
+        # r18: the export of the trimmed project held the same 101 files, SHA-1 for SHA-1).
+        import ncwe_trim
+        self.trimmed = ncwe_trim.trim(self.d, 2)
+        data = ncwe_trim.compact(self.d)
+        self.saved_bytes = len(data)
+        if len(data) >= 64 * 1048576:
+            raise SystemExit("the project is %.2f MiB: over NCWE Studio's 64 MiB, it would not open" % (len(data) / 1048576.0))
         with open(path or self.path, "wb") as f:
-            f.write(text.encode("utf-8"))
+            f.write(data)
         return path or self.path

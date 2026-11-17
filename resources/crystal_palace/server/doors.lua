@@ -215,7 +215,38 @@ end
 RegisterNetEvent("crystal_palace:doors:report", function(report)
     local id = tonumber(source)
     if not id or type(report) ~= "table" or type(report.door) ~= "string" then return end
-    onReport(id, report.door:sub(1, 8), report.open ~= false, report.open ~= false and "opened it" or "shut it")
+    local how = report.open == false and "shut it" or (report.how == "key" and "pressed F at it (it stayed shut in their game)"
+        or "opened it")
+    onReport(id, report.door:sub(1, 8), report.open ~= false, how)
+end)
+
+-- (r20) once per session a game says how its door scan went on the station: how many game doors it saw, how many it
+-- matched to station doors (and how many only loosely, a little off their place), and a few that matched none with
+-- where they are and the nearest station door -- the server's log then tells why doors do or do not move in that game.
+local diagSeen = {}
+RegisterNetEvent("crystal_palace:doors:diag", function(info)
+    local id = tonumber(source)
+    if not id or type(info) ~= "table" or diagSeen[id] then return end
+    diagSeen[id] = true
+    local function num(v) return tonumber(v) or 0 end
+    log("doors: player %d's game (client %s): %d scan(s) on the station, up to %d game door(s) around, up to %d matched to "
+        .. "station doors (%d loosely), up to %d matching none; %d station door(s) found", id, tostring(info.version),
+        num(info.scans), num(info.around), num(info.matched), num(info.loose), num(info.unmatched), num(info.found))
+    if type(info.sample) == "table" then
+        for i = 1, math.min(#info.sample, 8) do
+            local u = info.sample[i]
+            if type(u) == "table" then
+                log("doors:   game door %s '%s' (%s%s) at %s matched none -- nearest station door %s, %s m across, %s m in "
+                    .. "height", tostring(u.id):sub(1, 24), tostring(u.name):sub(1, 40), tostring(u.class):sub(1, 40),
+                    u.lift and ", a lift door" or "", tostring(u.at):sub(1, 40), tostring(u.nearest or "none"),
+                    tostring(u.across or "?"), tostring(u.dz or "?"))
+            end
+        end
+    end
+end)
+AddEventHandler("playerDropped", function()
+    local id = tonumber(source)
+    if id then diagSeen[id] = nil end
 end)
 
 RegisterNetEvent("crystal_palace:doors:hello", function(info)

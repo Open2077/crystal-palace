@@ -11,7 +11,7 @@
 local cfg = CrystalPalace.config
 local layout = CrystalPalace.layout
 local RESOURCE = GetCurrentResourceName()
-local VERSION = "0.12.1"
+local VERSION = "0.13.0"
 
 local function log(fmt, ...)
     print(("[crystal_palace] " .. fmt):format(...))

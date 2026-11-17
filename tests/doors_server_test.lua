@@ -47,7 +47,7 @@ local function check(name, cond, detail)
     results[#results + 1] = { name = name, ok = cond and true or false, detail = detail }
 end
 local cfg = CrystalPalace.config
-local NDOORS = 705          -- r18: 700 + the maintenance level's 5
+local NDOORS = 707          -- r18: 700 + the maintenance level's 5; r20: the Galleria Casino's two (D706, D707)
 local BUILD = L.build:gsub("%p", "%%%0")
 
 local function firstDoor(pred)
@@ -287,6 +287,32 @@ H.run(H.now + 61000)
 check("r17: staff rights granted while playing: a new snapshot with them", #sentTo(4, s9, function(p) return p.snapshot and p.access.dome end) == 1 and
     H.find("doors: player 4's staff rights changed") ~= nil)
 check("r17: a summary line once a minute", H.find("doors: " .. NDOORS .. " door%(s%) on the station; %d+ opened, %d+ closed, %d+ refused, %d+ carried") ~= nil)
+
+-- (r20) a game's door scan summary: logged once per session, with the doors that matched none
+local d0 = #H.logs
+local diag = { version = "0.13.0", scans = 40, around = 6, matched = 2, loose = 1, unmatched = 4, found = 3,
+               sample = { { id = "0x00000000DEADBEEF", name = "Door", class = "Door", at = "-14997.10 10481.40 15416.00",
+                            lift = true, nearest = "D028", across = 3.41, dz = 0 } } }
+H.deliver("crystal_palace:doors:diag", 1, diag)
+H.deliver("crystal_palace:doors:diag", 1, diag)
+H.run(H.now + 10)
+check("r20: a game's door scan summary logged once, with the counts", H.count("doors: player 1's game %(client 0%.13%.0%): 40 scan%(s%) "
+    .. "on the station, up to 6 game door%(s%) around, up to 2 matched to station doors %(1 loosely%), up to 4 matching none; "
+    .. "3 station door%(s%) found") == 1)
+check("r20: ...and the doors that matched none, with the nearest station door", H.find("doors:   game door 0x00000000DEADBEEF "
+    .. "'Door' %(Door, a lift door%) at %-14997%.10 10481%.40 15416%.00 matched none %-%- nearest station door D028, 3%.41 m across", d0) ~= nil)
+H.deliver("crystal_palace:doors:diag", 1, "not a table")
+H.run(H.now + 10)
+check("r20: a malformed summary is ignored", (H.errors or 0) == 0)
+
+-- (r20) F pressed at a door that stayed shut in the player's game: opened for everyone, logged as such
+at(1, near(ROOM, 1.0, 0))
+H.run(H.now + 7000)
+local k0 = #H.logs
+H.deliver("crystal_palace:doors:report", 1, { door = ROOM.id, open = true, how = "key" })
+H.run(H.now + 100)
+check("r20: F at a shut door opens it for everyone, logged as the key", H.find("doors: " .. ROOM.id .. " " .. ROOM.name ..
+    " OPEN in bucket %d+ %(player 1 pressed F at it %(it stayed shut in their game%), %d%.%d m away%)", k0) ~= nil)
 
 -- 11. leaving
 P[9] = nil

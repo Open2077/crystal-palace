@@ -12,9 +12,9 @@
 <p align="center">
   <img alt="Open77" src="https://img.shields.io/badge/Open77-2.50.0%2Bop77.223-0b1220?style=flat-square&labelColor=3ee6ff&color=0b1220">
   <img alt="Cyberpunk 2077" src="https://img.shields.io/badge/Cyberpunk%202077-2.5%20%2B%20Phantom%20Liberty-0b1220?style=flat-square&labelColor=fcee0a&color=0b1220">
-  <img alt="World" src="https://img.shields.io/badge/world-1.0.17%20(r18)-0b1220?style=flat-square&labelColor=ff40be&color=0b1220">
-  <img alt="Resource" src="https://img.shields.io/badge/crystal__palace-0.12.1-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
-  <img alt="Tests" src="https://img.shields.io/badge/tests-979%20passing-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
+  <img alt="World" src="https://img.shields.io/badge/world-1.0.18%20(r20)%20%2B%20casino%201.0.0-0b1220?style=flat-square&labelColor=ff40be&color=0b1220">
+  <img alt="Resource" src="https://img.shields.io/badge/crystal__palace-0.13.0-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-1104%20passing-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
 </p>
 
 ---
@@ -37,12 +37,13 @@ travels. Walk into any area and its name comes up on screen. Every doorway has a
 and it slides open for everyone there. Down in Night City, a door that asks for a skill the players' fresh characters
 don't have opens with F for everyone around.
 
-Two resources make it work:
+Three resources make it work:
 
 | Resource | Version | What it is |
 |---|---|---|
-| `crystal_palace_world` | 1.0.17 | The station itself, an [NCWE](#editing-the-world) world (60,689 placed meshes, 3,384 lights, 330 entities, 705 doors, 22 effects and 15 particle systems, 20,009 collision boxes, 7 elevators), with the station's own hull cut out of every room and walkway, round the lifts and out of the penthouse level, the Snow Realm and the maintenance level, and 17 models and 3 effects made for it (r15: igloos, snowmen, pines, snowy peaks, the ice bar, hot tubs, fire pits, the rotunda's glass vault, red Arasaka server racks; falling snow, steam, fire). The server preloads it as the required mod `crystal_palace_world-assets` (6.6 MB). The Open77 launcher installs it before the game starts. |
-| `crystal_palace` | 0.12.1 | Server and client Lua: the join spawn on the Sky Deck, **area names on screen** as you walk in (`/cp_zones`), shuttle travel with seats, landings that are watched until the player stands, the space sky, 102 debug sectors (the Snow Realm's, the Staff Residences' and the maintenance level's among them), staff-only areas (the dome, its server room and monitoring office, the Staff Residences, the maintenance level), the **live staff monitor** (`/cp_monitor`: who is in which sector, every 3 seconds, in a panel on screen), the Grand Hotel's private rooms, the station's lifts shared by everyone (one lift for all players instead of one per game), **the doors shared by everyone** (a door one player opens opens in every game in the same place; staff doors locked for guests), **Night City's doors that ask for a skill** (r19, r19b: press F at one and it is forced open for everyone near), and detailed logging. |
+| `crystal_palace_world` | 1.0.18 | The station itself, an [NCWE](#editing-the-world) world (72,292 placed meshes, 4,024 lights, 358 entities, 707 doors, 22 effects and 15 particle systems, 21,699 collision boxes, 7 elevators), with the station's own hull cut out of every room and walkway, round the lifts and out of the penthouse level, the Snow Realm and the maintenance level, and 17 models and 3 effects made for it (r15: igloos, snowmen, pines, snowy peaks, the ice bar, hot tubs, fire pits, the rotunda's glass vault, red Arasaka server racks; falling snow, steam, fire). The server preloads it as the required mod `crystal_palace_world-assets` (6.6 MB). The Open77 launcher installs it before the game starts. |
+| `crystal_palace_casino` | 1.0.0 | r20: **the Galleria Casino**, a world package of its own (NCWE Studio opens projects of at most 64 MiB and the station is at 60): 1.5 km of casino all round the Galleria's ring -- 10,808 placed meshes (1,536 slot machines, 209 game tables, three stocked bars, 57 lounges, 184 chandeliers), 402 lights, four prize supercars and the station's hologram in both foyers, 1,957 collision boxes. |
+| `crystal_palace` | 0.13.0 | Server and client Lua: the join spawn on the Sky Deck, **area names on screen** as you walk in (`/cp_zones`), shuttle travel with seats, landings that are watched until the player stands, the space sky, 102 debug sectors (the Snow Realm's, the Staff Residences' and the maintenance level's among them), staff-only areas (the dome, its server room and monitoring office, the Staff Residences, the maintenance level), the **live staff monitor** (`/cp_monitor`: who is in which sector, every 3 seconds, in a panel on screen), the Grand Hotel's private rooms, the station's lifts shared by everyone (one lift for all players instead of one per game), **the doors shared by everyone** (a door one player opens opens in every game in the same place; staff doors locked for guests), **Night City's doors that ask for a skill** (r19, r19b: press F at one and it is forced open for everyone near), and detailed logging. |
 
 ## Contents
 
@@ -334,6 +335,21 @@ by the ACL, the **live staff monitor** (r15: `/cp_monitor`, or sit at an operato
 right of the screen lists every occupied sector and who is in it, refreshed every 3 seconds, with a red ALERT for
 anyone in a staff area without the rights), a log line for every move, sector change, check-in and failure, and a
 deploy kit that backs up, checks and puts the server back by itself if anything goes wrong.
+
+**The Galleria Casino** (r20, `crystal_palace_casino` 1.0.0), from the server owner's list: "a huge high end corporate
+luxury super detailed fully furnished casino all the way around the galleria ring". The Galleria fills 30 degrees of
+the D2 rim; the casino fills the other 330, a hall 1.5 km long, 29 m wide and 8.5 m high (under the hull's inner band),
+standing in the rim's hollow without a cut in the hull. Through glass doors in both of the Galleria's end walls (doors
+D706 and D707, open to everyone) a red carpet runs door to door under chandeliers, between light pylons and light
+strips, through twenty zones: two foyers (the station's hologram, a sculpture, a concierge desk, palms), four slots
+halls (rows of slot-machine banks and a prize supercar on a dais in each), table games in pits (roulette, blackjack,
+craps, the dealers' side to the pit, a carpet under it), a poker room and a baccarat room, the Diamond Bar, the Gold
+Bar and the Champagne Bar (island bars stocked like the palace's), the Starlight Lounge with its piano, the Platinum
+Room, High Limit and a Private Salon behind glass, a sportsbook (three video walls, rows of armchairs, a bar), the
+cashier's cage. Along the glass: lounges and benches facing the view. On the outer wall: pilasters, light bars,
+paintings, neon signs, and the palace's ventilation (r20: a supply main between the pilasters all round, supply and
+return grilles, slot diffusers in the ceiling). Its own sector, `W2C`, with the screen ring L's unbuilt stretch gave
+it on the dome's video wall, and a travel point (`casino`) in the east foyer.
 
 ## Requirements
 
@@ -960,7 +976,7 @@ fractions of a millisecond like the real one:
 ```bash
 python3 -m pip install lupa
 python3 tests/run_tests.py resources/crystal_palace world/crystal_palace.layout.json
-# ... 979 checks, "ALL PASS"
+# ... 1104 checks, "ALL PASS"
 ```
 
 They cover:
@@ -1135,6 +1151,11 @@ forces a locked door 1.4 m away and it opens in its game and the observer's 19 m
 then comes down near the door; a guest's `/cp_ncdoors` is refused by the server, the console's runs; and a fourth
 bot that joins a minute later gets the remembered door as it comes near ("came within 1 m ... opened in their
 game").
+For r20 (0.13.0, world 1.0.18, casino 1.0.0) the copy is brought to where the servers are (r17b, then r19b:
+builder off), r20 goes on over r19b with the update's exact command (Staging): the three resources start, the casino's
+package is preloaded as the required mod `crystal_palace_casino-assets` ("Required mods: 2 declared"), the doors'
+line counts 707; three undos take it back to r16 (the casino's folder moved out, its `resources.load` entry gone) with
+the builder on, and the copy's `server.jsonc` and ACL are as they were.
 For r19b (0.12.1) the copy is brought to where the servers are now (r17b, then r19: builder off, the palace r19),
 r19b goes on over r19 (Staging), is undone (back to r19), goes on Staging then Live, and four undos take it back to
 r16 with the builder on. The bots send what `client/ncdoors.lua` 0.12.1 sends, its reports included: the forcer's
@@ -1150,12 +1171,15 @@ notice; the late bot gets the remembered doors with the step that worked, never 
 ```text
 crystal-palace/
 ├─ resources/
-│  ├─ crystal_palace/            Lua resource 0.12.1 (server: main, spawn, shuttle, hotel, lifts, monitor, doors,
+│  ├─ crystal_palace/            Lua resource 0.13.0 (server: main, spawn, shuttle, hotel, lifts, monitor, doors,
 │  │                             ncdoors; client: sky + sectors, lifts, monitor, zones, doors, ncdoors; ui/: the staff
 │  │                             monitor's panel, the area name)
-│  └─ crystal_palace_world/      NCWE world 1.0.17: open77.lua, ncwe-export.json, dist/crystal-palace-world.zip
+│  ├─ crystal_palace_world/      NCWE world 1.0.18: open77.lua, ncwe-export.json, dist/crystal-palace-world.zip
+│  └─ crystal_palace_casino/     NCWE world 1.0.0 (r20, the Galleria Casino): open77.lua, ncwe-export.json,
+│                                dist/crystal-palace-casino.zip
 ├─ world/
 │  ├─ crystal_palace.ncwe        the NCWE Studio project (open this in Studio)
+│  ├─ crystal_palace_casino.ncwe the Galleria Casino's project (r20; built with the station, the same shift)
 │  └─ crystal_palace.layout.json sectors, points, lifts, hotel rooms (input for station.lua)
 ├─ generator/                    Python that builds the world from base-station.ncwe, and station.lua from the layout;
 │                                models/ (the r15 models, ids.json, asset_bounds.json) and vfx/ (the r15 effects)
@@ -1174,6 +1198,15 @@ crystal-palace/
 ```
 
 ## Known limits and what still needs an in-game check
+
+- **New in r20, to check in game.** The Galleria Casino is a second world package (`crystal_palace_casino`): players
+  restart the game through the launcher once after the update (both packages are new). Seen only in NCWE Studio:
+  the casino's light (Studio draws no glow: the light pylons, light bars and slot machines' screens look dark there),
+  how the station's hull looks through the casino's glass, the prize cars on their daises. The glass doors are now
+  the plain glass double door (r17's came from the Cynosure bunker and asked for Body to open); whether every door
+  the game draws matches the station's list is logged by each game (`doors: scan`), not yet read back from a session.
+  The lifts' landings: the surround is fitted to each lift's real door (measured in Studio), not yet seen in game.
+- **The lift lobbies' glass domes** asked for in r20 are not in r20: they come in r21.
 
 - **Screenshots come from NCWE Studio's editor.** Its night preview has no eye adaptation (the gallery lifts the
   shadows of those shots a little), draws no glow and leaves the paintings' canvases plain, so the game itself is
@@ -1281,6 +1314,7 @@ crystal-palace/
 
 | Kit | World | Resource | Highlights |
 |---|---|---|---|
+| r20 | 1.0.18 (r20) + casino 1.0.0 | 0.13.0 | From the server owner's lists. **The Galleria Casino**: 1.5 km of casino all round the Galleria's ring (its own world package, `crystal_palace_casino`): twenty zones from foyer to foyer -- four slots halls with prize supercars, table pits, a poker room, a baccarat room, three stocked bars, a lounge with a piano, the Platinum Room, High Limit, a Private Salon, a sportsbook, the cashier's cage -- 1,536 slot machines, 209 tables, 184 chandeliers, its own sector `W2C`, glass doors D706 and D707 from the Galleria (no door's id changed). **Doors**: the plain glass double door in every glass doorway (r17's needed Body to open). **Lifts**: each landing's surround fitted to its lift's real door. **Ventilation** all through the palace: supply mains between the pilasters of every hall, supply and return grilles, 2,216 ceiling diffusers (one in every hotel room). Also: signs onto their walls, the Resort & Spa (saunas, changing rooms, massage bays, infinity edges), the hotel rooms furnished, the station's hologram in eight lobbies, the Medbay, the crew quarters and the Palace Core on ring L. 1104 tests (world checks 397); sim deploy r17b, r19b, r20 on Staging, undone to r16. |
 | r19b | 1.0.17 (r18) | 0.12.1 | From the server owner's test of r19 ("gave me splash message but nothing happened"; `/forcedoor` works). **F forces the door the way `/forcedoor` does, and checks it**: each game goes step by step (the game's own unlock and open, a reset, the quest force-open, a close-and-open, last the door into the floor), reads the door back after each step and reports; the player is told the outcome only then, and the step that worked goes first in the other games. F again within 20 s at a door the game "opened" that is still shut: forced anyway. A scenery door (no controller) is moved into the floor for the player (`ncDoors.staticDoors`). 979 tests; sim deploy from r19, undo, Staging then Live, undo to r16; bots with reports. |
 | r19 | 1.0.17 (r18) | 0.12.0 | From the server owner's list. **Night City's doors that ask for a skill**: Open77 starts every player as a fresh level-1 character (Body 3) and gives servers no way to raise attributes, so the city's Body/Tech skill-check doors stayed shut; now F at one forces it open for everyone near (the server checks reach, the palace, lift and sealed doors, excluded places, the rate) and remembers it for 10 minutes. `/cp_ncdoors`, `config.ncDoors`. 948 tests; sim deploy from r17 and over r18, bot runs. |
 | r18 | 1.0.17 (r18) | 0.11.0 | From the server owner's list. **The maintenance level**, staff only, built into the station's grey core 10 m under the cinema level: the **Grand Lift's eighth stop** (`Maintenance (staff only)`, its shaft 10 m deeper, the landing glass and panel niche), a lift lobby, a corridor, a **security office** (a 12-screen camera wall, a desk, consoles, security panels, weapon lockers), a **server room** (12 server racks, a console, a fuse wall), a **janitor closet** (mop, brooms, buckets, a sink, supply shelves), a **restroom** (stalls, urinals, washbasins) and **showers** (showers, cabins, lockers, a bench). Five staff doors (705 doors, 41 staff doors), a guest taken back to the Sky Deck, its own sector `MT` (102) and a screen on the dome's video wall. A door refused from another level is logged as the height. 885 tests (world checks 316); sim deploy from where the servers are (r17, builder off), Staging then Live, four rollbacks, and guest, staff and lift-rider bots. |

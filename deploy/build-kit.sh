@@ -18,7 +18,8 @@ say() { printf '[build-kit] %s\n' "$*"; }
 
 for need in "$ROOT/deploy/deploy.sh" "$ROOT/deploy/rollback.sh" "$ROOT/deploy/tools" \
             "$ROOT/resources/crystal_palace/open77.lua" "$ROOT/resources/crystal_palace_world/open77.lua" \
-            "$ROOT/resources/crystal_palace_world/dist/crystal-palace-world.zip"; do
+            "$ROOT/resources/crystal_palace_world/dist/crystal-palace-world.zip" \
+            "$ROOT/resources/crystal_palace_casino/open77.lua" "$ROOT/resources/crystal_palace_casino/dist/crystal-palace-casino.zip"; do
   [ -e "$need" ] || { say "missing: $need"; exit 1; }
 done
 
@@ -26,6 +27,9 @@ done
 want="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["sha256"])' "$ROOT/resources/crystal_palace_world/ncwe-export.json")"
 have="$(sha256sum "$ROOT/resources/crystal_palace_world/dist/crystal-palace-world.zip" | cut -d' ' -f1)"
 [ "$want" = "$have" ] || { say "crystal-palace-world.zip is not the exported package (sha256 $have, ncwe-export.json says $want)"; exit 1; }
+want="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["sha256"])' "$ROOT/resources/crystal_palace_casino/ncwe-export.json")"
+have="$(sha256sum "$ROOT/resources/crystal_palace_casino/dist/crystal-palace-casino.zip" | cut -d' ' -f1)"
+[ "$want" = "$have" ] || { say "crystal-palace-casino.zip is not the exported package (sha256 $have, ncwe-export.json says $want)"; exit 1; }
 
 # Lua syntax check when a Lua compiler is around (luac5.4 / luac), skipped otherwise
 LUAC="$(command -v luac5.4 || command -v luac || true)"
@@ -41,10 +45,10 @@ bash -n "$ROOT/deploy/deploy.sh" && bash -n "$ROOT/deploy/rollback.sh"
 cp "$ROOT/deploy/deploy.sh" "$ROOT/deploy/rollback.sh" "$STAGE/"
 mkdir -p "$STAGE/tools" "$STAGE/resources"
 cp "$ROOT"/deploy/tools/*.py "$ROOT"/deploy/tools/*.sh "$STAGE/tools/"
-cp -R "$ROOT/resources/crystal_palace" "$ROOT/resources/crystal_palace_world" "$STAGE/resources/"
+cp -R "$ROOT/resources/crystal_palace" "$ROOT/resources/crystal_palace_world" "$ROOT/resources/crystal_palace_casino" "$STAGE/resources/"
 find "$STAGE" -name '__pycache__' -prune -exec rm -rf {} +
 # a resource's data/ (its Open77.kvp store, e.g. from a local server) is the server's own: never shipped
-rm -rf "${STAGE:?}/resources/crystal_palace/data" "${STAGE:?}/resources/crystal_palace_world/data"
+rm -rf "${STAGE:?}/resources/crystal_palace/data" "${STAGE:?}/resources/crystal_palace_world/data" "${STAGE:?}/resources/crystal_palace_casino/data"
 chmod 755 "$STAGE/deploy.sh" "$STAGE/rollback.sh"
 (cd "$STAGE" && find . -type f ! -name SHA256SUMS -print0 | LC_ALL=C sort -z | xargs -0 sha256sum > SHA256SUMS)
 
@@ -53,5 +57,6 @@ tar --owner=0 --group=0 -czf "$OUT/cp-kit.tgz" -C "$STAGE" .
 (cd "$OUT" && sha256sum cp-kit.tgz > cp-kit.tgz.sha256)
 version="$(sed -n 's/^version "\(.*\)"/\1/p' "$ROOT/resources/crystal_palace/open77.lua")"
 world="$(sed -n 's/^version "\(.*\)"/\1/p' "$ROOT/resources/crystal_palace_world/open77.lua")"
-say "crystal_palace $version + crystal_palace_world $world: $(wc -l < "$STAGE/SHA256SUMS") files"
+casino="$(sed -n 's/^version "\(.*\)"/\1/p' "$ROOT/resources/crystal_palace_casino/open77.lua")"
+say "crystal_palace $version + crystal_palace_world $world + crystal_palace_casino $casino: $(wc -l < "$STAGE/SHA256SUMS") files"
 say "$OUT/cp-kit.tgz  sha256 $(cut -d' ' -f1 "$OUT/cp-kit.tgz.sha256")"

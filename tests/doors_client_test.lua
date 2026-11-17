@@ -7,6 +7,8 @@ local player = { x = -2380.0, y = 365.0, z = 31.3 }
 local serverEvents = {}
 local calls = { setOpen = 0, setLocked = 0, forced = 0 }
 local natives = {}        -- entity id -> { id, position, open, locked, busy, door }
+local aimedId = nil       -- (r20) the game door under the crosshair
+local notes = {}          -- (r20) what Open77.hud.notify showed
 local byDoor = {}         -- station door id -> native
 
 Open77 = {
@@ -42,7 +44,21 @@ Open77 = {
             n.locked = locked == true
             return true
         end,
+        -- (r20) the door under the crosshair, and a live read of one
+        aimed = function()
+            local n = aimedId and natives[aimedId]
+            if not n then return nil, "nothing" end
+            return { id = n.id, name = "Door", class = "Door", position = { x = n.position.x, y = n.position.y, z = n.position.z },
+                     open = n.open, locked = n.locked, distance = 1.0 }
+        end,
+        state = function(id)
+            local n = natives[id]
+            if not n then return nil, "door_not_streamed" end
+            return { id = n.id, open = n.open, locked = n.locked, sealed = false, busy = false,
+                     position = { x = n.position.x, y = n.position.y, z = n.position.z } }
+        end,
     },
+    hud = { notify = function(text) notes[#notes + 1] = text return true end },
 }
 function TriggerServerEvent(name, payload) table.insert(serverEvents, { name = name, payload = payload, at = H.now }) return true end
 
@@ -84,7 +100,7 @@ end
 -- 1. at NCX: hello at start, nothing else
 H.run(H.now + 2000)
 check("r17 client: hello at start with the door count and the backend", serverEvents[1] and serverEvents[1].name == "crystal_palace:doors:hello" and
-    serverEvents[1].payload.doors == #L.doors and #L.doors == 705 and serverEvents[1].payload.backend == "available")
+    serverEvents[1].payload.doors == #L.doors and #L.doors == 707 and serverEvents[1].payload.backend == "available")
 check("r17 client: off the station nothing is looked at", calls.setOpen == 0 and calls.setLocked == 0)
 
 -- 2. on the station by a hotel room door: hello again, the snapshot, doors found and matched by place
@@ -177,6 +193,110 @@ check("r17 client: a door that refuses to move: asked again every 2 s, not every
     calls.setOpen - c0)
 check("r17 client: ...the failure logged (once a minute)", H.count("doors: Open77.doors.setOpen%(" .. ROOM.id .. "%) failed: busy") == 1)
 Open77.doors.setOpen = orig
+
+-- 10. (r20) a game door a little off its place: matched loosely, logged once; one that matches nothing: logged with
+-- the nearest station door
+local function nearestOther(d)
+    local best = math.huge
+    for _, e in ipairs(L.doors) do
+        if e.id ~= d.id and math.abs(e.z - d.z) <= 2.5 then
+            local dx, dy = e.x - d.x, e.y - d.y
+            best = math.min(best, math.sqrt(dx * dx + dy * dy))
+        end
+    end
+    return best
+end
+local LOOSE = firstDoor(function(d) return d.kind == "suite" and not d.guard and nearestOther(d) > 5.0 end)
+local OPEN_SELF = firstDoor(function(d) return d.kind == "gate" and not d.guard and nearestOther(d) > 5.0 end)
+local SKILL = firstDoor(function(d) return d.kind == "passage" and not d.guard and nearestOther(d) > 5.0 end)
+check("r20 client: test doors picked (a suite, a gate, a passage, each 5 m from any other)", LOOSE and OPEN_SELF and SKILL,
+    { LOOSE and LOOSE.id, OPEN_SELF and OPEN_SELF.id, SKILL and SKILL.id })
+local nl = byDoor[LOOSE.id]
+nl.position.x = LOOSE.x + 1.30              -- 1.3 m off its place (more than MATCH_ACROSS, less than MATCH_LOOSE)
+player.x, player.y, player.z = LOOSE.x + 2.0, LOOSE.y + 0.5, LOOSE.z + 0.05
+local l10 = #H.logs
+H.run(H.now + 1200)
+check("r20 client: a door 1.3 m off its place is matched loosely (logged once, with the offset)",
+    H.count("doors: game door " .. nl.id .. " .- is 1%.30 m across from " .. LOOSE.id) == 1)
+server({ doors = { [LOOSE.id] = true }, why = "player 4 opened it" })
+H.run(H.now + 300)
+check("r20 client: ...and follows the server like any other", nl.open == true)
+server({ doors = { [LOOSE.id] = false }, why = "the doorway is clear" })
+H.run(H.now + 300)
+player.x, player.y, player.z = ROOM.cx + 2.0, ROOM.cy + 0.5, ROOM.z + 0.05
+H.run(H.now + 600)
+check("r20 client: a game door that matches nothing: logged once with the nearest station door",
+    H.count("doors: game door 0xFFFF000000000001 'nil' %(nil%) at .- matches no station door %-%- nearest: ") +
+    H.count("doors: game door 0xFFFF000000000001 '%?' %(%?%) at .- matches no station door %-%- nearest: ") == 1)
+
+-- 11. (r20) F at a shut door that asks for a skill (the game leaves it shut): the server is asked, the answer opens it
+-- with the quest force; at a door the game opens itself: nothing asked; a guest at a staff door: told, nothing asked;
+-- F where there is no station door: logged
+local ns = byDoor[SKILL.id]
+ns.locked = true                              -- what a skill check is to the game: it will not open on its own
+player.x, player.y, player.z = SKILL.cx + 1.2, SKILL.cy + 0.3, SKILL.z + 0.05
+H.run(H.now + 600)
+aimedId = ns.id
+local e11, f11 = #serverEvents, calls.forced
+CrystalPalace.stationDoorKey()
+H.run(H.now + 800)
+local rep11 = sentReports(e11, SKILL.id)
+check("r20 client: F at a shut skill door: the server asked to open it (how = key)", #rep11 == 1 and rep11[1].open == true and
+    rep11[1].how == "key" and H.find("doors: F at " .. SKILL.id .. " .-: still shut .- asked the server to open it for everyone") ~= nil,
+    rep11)
+server({ doors = { [SKILL.id] = true }, why = "player 1 pressed F at it" })
+H.run(H.now + 300)
+check("r20 client: ...the server's yes opens it here with the quest force", ns.open == true and calls.forced > f11)
+server({ doors = { [SKILL.id] = false }, why = "the doorway is clear" })
+H.run(H.now + 300)
+local no = byDoor[OPEN_SELF.id]
+player.x, player.y, player.z = OPEN_SELF.cx + 1.2, OPEN_SELF.cy + 0.3, OPEN_SELF.z + 0.05
+H.run(H.now + 600)
+aimedId = no.id
+local e12 = #serverEvents
+CrystalPalace.stationDoorKey()
+H.run(H.now + 100)
+no.open = true                                -- an ordinary door: the game opens it on F itself
+H.run(H.now + 700)
+check("r20 client: F at a door the game opens itself: nothing asked by the key (the scan reports it as before)",
+    H.find("doors: F at " .. OPEN_SELF.id .. " .-: the game opened it itself") ~= nil and
+    #(function() local o = {} for _, r in ipairs(sentReports(e12, OPEN_SELF.id)) do if r.how == "key" then o[#o + 1] = r end end return o end)() == 0)
+server({ doors = { [OPEN_SELF.id] = true }, why = "player 1 opened it" })
+H.run(H.now + 300)
+server({ doors = { [OPEN_SELF.id] = false }, why = "the doorway is clear" })
+H.run(H.now + 300)
+server({ snapshot = true, bucket = 77, doors = {}, access = { staff = false, dome = false, residences = false, admin = false }, why = "rights" })
+player.x, player.y, player.z = SRV.cx + 1.2, SRV.cy, SRV.z + 0.05
+H.run(H.now + 600)
+aimedId = byDoor[SRV.id].id
+local e13 = #serverEvents
+CrystalPalace.stationDoorKey()
+H.run(H.now + 800)
+check("r20 client: F at a staff door as a guest: told, nothing asked", #sentReports(e13, SRV.id) == 0 and
+    H.find("doors: F at " .. SRV.id .. " server room: dome staff only %-%- not asked") ~= nil and notes[#notes] == "Staff only.")
+aimedId = nil
+player.x, player.y, player.z = LOOSE.x + 30.0, LOOSE.y + 30.0, LOOSE.z + 0.05
+CrystalPalace.stationDoorKey()
+H.run(H.now + 100)
+check("r20 client: F with no station door at the player: logged", H.find("doors: F: no station door at the player") ~= nil)
+
+-- 12. (r20) /cp_door, the minute's summary, and the once-per-session note to the server
+player.x, player.y, player.z = ROOM.cx + 2.0, ROOM.cy + 0.5, ROOM.z + 0.05
+aimedId = byDoor[ROOM.id].id
+H.command("cp_door", 0, {})
+H.run(H.now + 50)
+check("r20 client: /cp_door logs what is aimed at and the nearest station door", H.find("doors: /cp_door at .-: aimed: " ..
+    byDoor[ROOM.id].id .. " 'Door' %(Door%) at .- nearest station door: " .. ROOM.id) ~= nil and notes[#notes]:find("aimed: ", 1, true))
+local e14 = #serverEvents
+H.run(H.now + 61000)
+local diag
+for i = e14 + 1, #serverEvents do if serverEvents[i].name == "crystal_palace:doors:diag" then diag = serverEvents[i].payload end end
+check("r20 client: the summary line on the station", H.find("doors: on the station: %d+ scan%(s%), up to %d+ game door%(s%) around, "
+    .. "up to %d+ matched %(%d+ loosely%), up to %d+ matching none") ~= nil)
+check("r20 client: the server hears the scan's summary once, with the door that matched nothing", diag and diag.scans >= 8 and
+    diag.matched >= 1 and type(diag.sample) == "table" and #diag.sample >= 1 and diag.sample[1].id == "0xFFFF000000000001" and
+    diag.sample[1].at ~= nil, diag)
+aimedId = nil
 
 -- 9. off the station
 player.x, player.y, player.z = -2380.0, 365.0, 31.3

@@ -49,21 +49,28 @@ p.folder("CP Doors", "#C9A86A")
 DOOR_NARROW = {"path": "base\\gameplay\\devices\\doors\\single_door\\single_sliding_door_4.ent", "panel": (-1.493, -0.01),
                "height": 2.606}
 DOOR_SOLID = "base\\gameplay\\devices\\doors\\double_door\\double_door_sliding_n.ent"   # dark leaves, blue trim
-DOOR_GLASS = "base\\gameplay\\devices\\doors\\double_door\\double_door_glass_k.ent"     # glass leaves in a metal frame
+# r20: the glass doorways' door is the plain glass double door. r17..r19 hung double_door_glass_k there -- the keypad
+# model, whose game record asks for Body before it opens (the owner, 2026-11-17: "they are records from the cynosure
+# bunker and they require strength to open ... use a different glass double door simple").
+DOOR_GLASS = "base\\gameplay\\devices\\doors\\double_door\\glass_double_door.ent"       # two glass leaves, no keypad
+GLASS_HEAD = 2.51         # its leaves: 3.007 x 2.504 m, 0.15 m deep, pivot at the middle of their foot
+GLASS_OUT = 0.10          # it hangs this far out of the wall line on the face side: its leaves slide open in front of
+#                           the panels beside them, as a sliding door on its track does, never through them
 FRAME_CLEAR, FRAME_OUTER, FRAME_HEAD = 2.9, 3.1, 2.45    # measured with rays in Studio: leaves |x| < 1.45, frame to 1.55,
 #                                                          clear to 2.40 above the floor, the frame's head 2.40..2.58
 NARROW_MAX, EMBED_MAX = 1.45, 3.05
 DOOR_PROPS = {"Decorative": False, "DoorType": "INTERACTIVE", "InitialState": "CLOSED", "Opening": "SLIDING_HORIZONTALLY",
               "ClosesAutomatically": False, "CloseDelay": 3, "OpeningSpeed": 1, "PlayerCanToggleLock": False}
 R17_LAYOUT["fittings"] = {"narrow": DOOR_NARROW["path"], "solid": DOOR_SOLID, "glass": DOOR_GLASS,
-                          "frame": {"clear": FRAME_CLEAR, "outer": FRAME_OUTER, "head": FRAME_HEAD}}
+                          "frame": {"clear": FRAME_CLEAR, "outer": FRAME_OUTER, "head": FRAME_HEAD},
+                          "glass_head": GLASS_HEAD, "glass_out": GLASS_OUT}
 
 # what the walls around each kind of doorway are made of, and so the door and the panels round it
 GLASS_SRC = ("gate", "mouth", "sauna")      # and "cut" when the wall it was cut in is glass
 GLASS_NAMES = ("arrivals east wall", "arrivals west wall", "club entrance wall", "sky lounge entrance wall",
                "terrarium gate wall", "spa entrance wall", "staff gate wall", "hotel spa wall", "north hall east wall",
                "north hall west wall", "hotel east wing door", "hotel west wing door", "snow realm terrarium wall",
-               "snow realm arms market wall")
+               "snow realm arms market wall", "galleria end wall")      # r20: the Galleria Casino's two doors
 EXCLUDE = ()          # every recorded doorway gets a door (the lifts' own landing doors are not doorways here)
 GUARD_ORDER = ("admin", "dome", "residences", "staff")
 
@@ -234,6 +241,9 @@ def place_door17(d):
         path = DOOR_GLASS if glass else DOOR_SOLID
         pos = (cx, cy, floor)
         head = FRAME_HEAD
+        if glass:
+            pos = (cx + n[0] * GLASS_OUT, cy + n[1] * GLASS_OUT, floor)
+            head = GLASS_HEAD
     nm = d["name"]
     if d["src"] == "arc" and nm == "room front wall":
         n_room = next((k for k, v in HOTEL_ROOMS.items() if _m17.hypot(v[0] - cx, v[1] - cy) < 1.6), None)
@@ -271,8 +281,13 @@ def place_door17(d):
     return R17_LAYOUT["doors"][-1]
 
 
+# r20: the Galleria's end-wall doorways onto the Galleria Casino get their doors from build20_casino, once the casino's
+# sector exists (the doors' sectors either side) -- and after build18's D701..D705, so no door's id changes
+DEFER17 = ("galleria end wall",)
+DEFERRED17 = [d for d in _merged if d["name"] in DEFER17]
 for d in _merged:
-    place_door17(d)
+    if d["name"] not in DEFER17:
+        place_door17(d)
 
 # the Penthouses' and the Staff Residences' light curtains: a door hangs in those doorways now
 _curt = [k for k, o in p.added.items() if (o.get("Name") or "") in ("penthouse door curtain", "staff residence door curtain")]

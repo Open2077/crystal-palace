@@ -27,19 +27,50 @@ NICHE_BACK = 0.005                       # the niche's back stands this far behi
 POST_OUT = 0.50                          # door posts: centred this far beyond the door opening's edge (+0.08)
 
 
+# r20: where the landing door really stands. NCWE puts a lift's landing door at its type's LandingDoorPivot turned by
+# LandingDoorYaw; the type's DoorCenter / DoorWidth are not that door: for the megabuilding lift DoorCenter is -1.32
+# while the door it places is centred at +0.016 (its bounding box from that pivot), so r10..r19 cut every opening of
+# the Grand Lift, the North Lift and both north spoke lifts 1.34 m beside the door, at every floor (the owner,
+# 2026-11-17: "the frame around the elevator doesnt perfectely fit the elevator doors ... for almost all elevators
+# not all"); the common lift's door is 5.8 cm off its DoorCenter. Openings, posts, signs and lights now go by the
+# door itself (LANDING_DOOR_BOX: the templates' boxes, asset_info); the call panel NCWE puts beside the door still goes
+# by DoorCenter (checked in Studio, 2026-11-17: the Studio rebuilds TypeInfo from its own catalogue on load), so its
+# window does too.
+LANDING_DOOR_BOX = {
+    "base\\gameplay\\devices\\doors\\elevator\\megabuilding_elevator_double_door.ent": ((-0.954, -1.508, 0.011), (0.075, 1.389, 2.5)),
+    "base\\gameplay\\devices\\doors\\elevator\\common_lift_door.ent": ((-1.01, -0.046, 0.0), (0.894, 0.04, 2.51)),
+}
+
+
+def landing_rect(t):
+    """The landing door in its lift's frame: (centre x, width, height, outer face y, inner face y)."""
+    (x0, y0, z0), (x1, y1, z1) = LANDING_DOOR_BOX[t["LandingDoor"]]
+    piv = t["LandingDoorPivot"]
+    a = math.radians(t["LandingDoorYaw"])
+    c, s = math.cos(a), math.sin(a)
+    pts = [(piv["X"] + x * c - y * s, piv["Y"] + x * s + y * c) for x in (x0, x1) for y in (y0, y1)]
+    xs, ys = [q[0] for q in pts], [q[1] for q in pts]
+    return (round((min(xs) + max(xs)) / 2.0, 4), round(max(xs) - min(xs), 4), round(z1, 3), round(min(ys), 4),
+            round(max(ys), 4))
+
+
 def lift_info(e):
     t, pos = e["TypeInfo"], e["Position"]
+    door_c, door_w, door_h, face_y, back_y = landing_rect(t)
     return {"name": e["Name"], "x": pos["X"], "y": pos["Y"], "z": pos["Z"], "yaw": float(e["Yaw"]),
             "minx": t["Min"]["X"], "maxx": t["Max"]["X"], "miny": t["Min"]["Y"], "maxy": t["Max"]["Y"],
-            "below": t["Below"], "above": t["Above"], "door_w": t["DoorWidth"], "door_h": t["DoorHeight"],
-            "door_c": t["DoorCenter"], "wall_y": t["WallY"], "panel_left": bool(e.get("PanelOnLeft", True)),
+            "below": t["Below"], "above": t["Above"], "door_w": door_w, "door_h": door_h,
+            "door_c": door_c, "door_face_y": face_y, "door_back_y": back_y,
+            "panel_c": t["DoorCenter"], "panel_w": t["DoorWidth"], "type_door_h": t["DoorHeight"],
+            "wall_y": t["WallY"], "panel_left": bool(e.get("PanelOnLeft", True)),
             "stops": [pos["Z"] + f["Height"] for f in e["Floors"] if f.get("Door", True)],
             "panels": [pos["Z"] + f["Height"] for f in e["Floors"]]}
 
 
 def panel_x(L):
-    """The local x of a lift's call panels (NCWE: DoorCenter + (DoorWidth / 2 + 0.3) towards the PanelOnLeft side)."""
-    return L["door_c"] + (L["door_w"] / 2.0 + PANEL_SIDE) * (-1.0 if L["panel_left"] else 1.0)
+    """The local x of a lift's call panels (NCWE: DoorCenter + (DoorWidth / 2 + 0.3) towards the PanelOnLeft side --
+    the TYPE's DoorCenter and DoorWidth, not the landing door's own place: see landing_rect)."""
+    return L["panel_c"] + (L["panel_w"] / 2.0 + PANEL_SIDE) * (-1.0 if L["panel_left"] else 1.0)
 
 
 def panel_windows(L, pa, pb):

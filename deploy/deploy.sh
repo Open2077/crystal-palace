@@ -14,10 +14,11 @@
 #   3. backup: server.jsonc and any earlier crystal_palace* folders -> <target>/.crystal-palace-backup/<time>/;
 #      reports what the join spawn, the shuttle's seats and the landings did since the server last started (the
 #      restart wipes it)
-#   4. installs resources/crystal_palace_world (the NCWE world package) and resources/crystal_palace (its data/
-#      folder -- the lifts' learned hashes, Open77.kvp -- carried over from the earlier install), lists both in
-#      resources.load (text edit, comments kept), validates with --check-config
-#   5. restarts the unit and checks: listening, both resources started, crystal_palace's own start line (version,
+#   4. installs resources/crystal_palace_world (the NCWE world package), resources/crystal_palace_casino (r20: the
+#      Galleria Casino, an NCWE world package of its own) and resources/crystal_palace (its data/ folder -- the lifts'
+#      learned hashes, Open77.kvp -- carried over from the earlier install), lists them in resources.load (text edit,
+#      comments kept), validates with --check-config
+#   5. restarts the unit and checks: listening, the three resources started, crystal_palace's own start line (version,
 #      build, sectors), its sky report, its hotel line, its lifts line, its staff monitor line, its doors line (as
 #      many doors as the kit's station list has) and, from r19, its Night City doors line, no script errors from them,
 #      at least as many resources started as before
@@ -37,7 +38,7 @@ SYSTEMCTL="${CP_SYSTEMCTL:-systemctl}"
 JOURNALCTL="${CP_JOURNALCTL:-journalctl}"
 DOTNET="${CP_DOTNET:-/opt/dotnet/dotnet}"
 WAIT_SECONDS="${CP_WAIT_SECONDS:-300}"
-RESOURCES=(crystal_palace_world crystal_palace)
+RESOURCES=(crystal_palace_world crystal_palace_casino crystal_palace)
 # Sent to players' games on purpose (client scripts, no dependencies). Everything else must stay server only.
 CLIENT_OK=(crystal_palace)
 
@@ -56,6 +57,7 @@ started_count() { { grep -a -oE '\[resource:[^]]+\] started generation=' || true
 [ "$(id -u)" = 0 ] || fail "run it with sudo"
 log "Crystal Palace deploy -- kit=$KIT target=$TARGET unit=$UNIT host=$(hostname)"
 KIT_DOORS="$(grep -c '{ id = "D[0-9]' "$KIT/resources/crystal_palace/shared/station.lua" || true)"
+log "kit: casino package $(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(d["sha256"][:16], d["bytes"], "bytes, exported", d["exportedUtc"])' "$KIT/resources/crystal_palace_casino/ncwe-export.json")"
 log "kit: crystal_palace $(sed -n 's/^version "\(.*\)"/\1/p' "$KIT/resources/crystal_palace/open77.lua") (${KIT_DOORS} doors in its station list), world package $(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(d["sha256"][:16], d["bytes"], "bytes, exported", d["exportedUtc"])' "$KIT/resources/crystal_palace_world/ncwe-export.json")"
 
 # ---------------------------------------------------------------- 1. checks
@@ -200,20 +202,21 @@ serverlog_mark
 t0="$(date +%s)"
 "$SYSTEMCTL" restart "$UNIT"
 log "restart issued after $(( $(date +%s) - t0 )) s"
-deadline=$(( $(date +%s) + WAIT_SECONDS )); listening=""; world=""; travel=""; station=""; sky=""; hotel=""; lifts=""; doors=""
+deadline=$(( $(date +%s) + WAIT_SECONDS )); listening=""; world=""; casino=""; travel=""; station=""; sky=""; hotel=""; lifts=""; doors=""
 while [ "$(date +%s)" -lt "$deadline" ]; do
   sleep 3
   "$SYSTEMCTL" is-active --quiet "$UNIT" || { sleep 6; "$SYSTEMCTL" is-active --quiet "$UNIT" || put_back "$UNIT is not running after the restart"; }
   out="$(serverlog_since_start)"
   [ -n "$listening" ] || listening="$(grep -a -m1 -E 'listening on UDP' <<<"$out" || true)"
   [ -n "$world" ] || world="$(grep -a -m1 -E '\[resource:crystal_palace_world\] (started|failed)' <<<"$out" || true)"
+  [ -n "$casino" ] || casino="$(grep -a -m1 -E '\[resource:crystal_palace_casino\] (started|failed)' <<<"$out" || true)"
   [ -n "$travel" ] || travel="$(grep -a -m1 -E '\[resource:crystal_palace\] (started|failed)' <<<"$out" || true)"
   [ -n "$station" ] || station="$(grep -a -m1 -E '\[crystal_palace\] started [0-9]' <<<"$out" || true)"
   [ -n "$sky" ] || sky="$(grep -a -m1 -E '\[crystal_palace\] station sky' <<<"$out" || true)"
   [ -n "$hotel" ] || hotel="$(grep -a -m1 -E '\[crystal_palace\] hotel: [0-9]+ rooms' <<<"$out" || true)"
   [ -n "$lifts" ] || lifts="$(grep -a -m1 -E '\[crystal_palace\] lifts: [0-9]+ station lifts' <<<"$out" || true)"
   [ -n "$doors" ] || doors="$(grep -a -m1 -E '\[crystal_palace\] doors: [0-9]+ door\(s\) on the station' <<<"$out" || true)"
-  if [ -n "$listening" ] && [ -n "$world" ] && [ -n "$travel" ] && [ -n "$station" ] && [ -n "$sky" ] && [ -n "$hotel" ] \
+  if [ -n "$listening" ] && [ -n "$world" ] && [ -n "$casino" ] && [ -n "$travel" ] && [ -n "$station" ] && [ -n "$sky" ] && [ -n "$hotel" ] \
      && [ -n "$lifts" ] && [ -n "$doors" ]; then break; fi
   # the server starts resources in resources.load order and STOPS at the first one that fails: no point waiting
   if grep -a -q -E '\[(ERR|FTL)\] Automatic resource start failed' <<<"$out"; then
@@ -224,6 +227,7 @@ sleep 5
 out="$(serverlog_since_start)"
 [ -n "$listening" ] || listening="$(grep -a -m1 -E 'listening on UDP' <<<"$out" || true)"
 [ -n "$world" ] || world="$(grep -a -m1 -E '\[resource:crystal_palace_world\] (started|failed)' <<<"$out" || true)"
+[ -n "$casino" ] || casino="$(grep -a -m1 -E '\[resource:crystal_palace_casino\] (started|failed)' <<<"$out" || true)"
 [ -n "$travel" ] || travel="$(grep -a -m1 -E '\[resource:crystal_palace\] (started|failed)' <<<"$out" || true)"
 [ -n "$station" ] || station="$(grep -a -m1 -E '\[crystal_palace\] started [0-9]' <<<"$out" || true)"
 [ -n "$sky" ] || sky="$(grep -a -m1 -E '\[crystal_palace\] station sky' <<<"$out" || true)"
@@ -241,6 +245,7 @@ ncdoorsline="$(grep -a -m1 -E "\[crystal_palace\] ncdoors: Night City's doors th
 AFTER_STARTED="$(started_count <<<"$out")"
 log "listening : ${listening:-<not seen>}"
 log "world     : ${world:-<not seen>}"
+log "casino    : ${casino:-<not seen>}"
 log "travel    : ${travel:-<not seen>}"
 log "station   : ${station:-<not seen>}"
 log "sky       : ${sky:-<not seen>}"
@@ -265,6 +270,7 @@ if [ -n "$startfail" ]; then
 fi
 [ -n "$listening" ] || put_back "the server did not report listening within ${WAIT_SECONDS}s"
 grep -q 'started' <<<"$world" || put_back "crystal_palace_world did not start"
+grep -q 'started' <<<"$casino" || put_back "crystal_palace_casino did not start"
 grep -q 'started' <<<"$travel" || put_back "crystal_palace did not start"
 # crystal_palace's own start line comes from its onResourceStart handler: no line = the handler failed.
 [ -n "$station" ] || put_back "crystal_palace did not log its own start line (its start handler failed?)"

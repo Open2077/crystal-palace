@@ -258,7 +258,7 @@ def landing_glass16(F_, only=None, out=None):
     for z0 in stops:
         z1 = z0 + band_h
         rec = {"lift": F_["label"], "z": z0, "band": [z0, round(z1, 3)], "zones": [], "slivers": [], "cut": 0,
-               "panes": 0, "posts": 0, "lights": 0}
+               "panes": 0, "posts": 0, "lights": 0, "door_edge_posts": 0}
         for ua, ub in zones:
             hit = []
             for k, o in face_pieces:
@@ -288,9 +288,14 @@ def landing_glass16(F_, only=None, out=None):
             chord_wall(at(ua), at(ub), z0, [(_AR, D_KICK)], nrm, name=F_["label"] + " landing glass kick plate",
                        collision=False)
             rec["panes"] += n_p
-            # the frame: posts at the ends (kept inside the zone) and between the panes, a glowing line down each
+            # the frame: posts at the ends (kept inside the zone) and between the panes, a glowing line down each --
+            # (r20) but not at an end that is a landing door's edge: the door's own surround stands there (build20)
+            door_edges = [v for u_, w_, h_, zs_ in F_["doors"] for v in (u_ - w_ / 2.0 - SHAFT_GAP, u_ + w_ / 2.0 + SHAFT_GAP)]
             for j in range(n_p + 1):
                 u = ua + w_p * j
+                if j in (0, n_p) and any(abs(u - e_) < 0.002 for e_ in door_edges):
+                    rec["door_edge_posts"] += 1          # (the door's jamb, build20, stands where this post stood)
+                    continue
                 if j == 0:
                     u += D_POST_W / 2.0
                 elif j == n_p:

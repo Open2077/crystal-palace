@@ -6,7 +6,7 @@
 --     that only observes: the game's own interaction still happens. Pressed while the crosshair is on a shut door of the
 --     city within reach, this game waits half a second; when the game itself left the door shut (an ordinary door would
 --     be opening by now) it asks the server to force it -- never on the station (the palace's doors are
---     client/doors.lua's), never a lift door or a sealed one;
+--     client/doors.lua's: r20 hands the key to it there), never a lift door or a sealed one;
 --   * pressed again within 20 s at a door the game's records call open (the game "opened it itself" but the player is
 --     still in front of a shut door: seen in game on 2026-11-15, LocKey#2136), it is forced all the same ("stuck");
 --   * pressed at something under the crosshair that has no door controller but is named like a door (a scenery door:
@@ -27,7 +27,7 @@
 -- Everything is logged as [crystal_palace] ncdoors: ... in the game's Open77 log: every press (also when nothing
 -- door-like is under the crosshair: what is), every door looked at and why it was or was not forced, each step with the
 -- door's state read back, the server's answers, every failure (at most once a minute each).
-local VERSION = "0.12.1"
+local VERSION = "0.13.0"
 local KEY_ID = "crystal_palace.force_door"
 local VANILLA_MS = 500            -- the game gets this long to open the door itself
 local ANSWER_MS = 3000            -- one request per door in flight
@@ -141,9 +141,16 @@ end
 -- the key: look at the door under the crosshair, give the game half a second, then ask the server
 local function onPressed()
     stats.pressed = stats.pressed + 1
-    if not settings.enabled or not D then return end
     local pos = here()
-    if not pos or CrystalPalace.onStation(pos) then return end      -- the palace's doors: client/doors.lua
+    if pos and CrystalPalace.onStation(pos) then                     -- the palace's doors: client/doors.lua (r20: F opens
+        if type(CrystalPalace.stationDoorKey) == "function" then     -- a shut one through the server, for everyone)
+            local ok, err = pcall(CrystalPalace.stationDoorKey, pos)
+            if not ok then failed("the station door key", err) end
+        end
+        return
+    end
+    if not settings.enabled or not D then return end
+    if not pos then return end
     local door, other, why = underCrosshair()
     if not door then
         local d = other and type(other.position) == "table" and dist(pos, other.position) or nil

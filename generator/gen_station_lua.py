@@ -48,7 +48,7 @@ pt("cabin", pts["cabin_spot"])
 pt("oldArrival", pts["old_arrival"])
 for key, name in (("dome_entry", "domeEntry"), ("hotel_lobby", "hotelLobby"), ("food_hall", "foodHall"),
                   ("arms_market", "armsMarket"), ("snow_realm", "snowRealm"), ("staff_residences", "staffResidences"),
-                  ("server_room", "serverRoom"), ("monitor_desk", "monitorDesk")):
+                  ("server_room", "serverRoom"), ("monitor_desk", "monitorDesk"), ("casino", "casino")):
     if key in pts:
         pt(name, pts[key])
 emit("    },")

@@ -17,7 +17,13 @@
     "cp_hot_tub": "cp_hot_tub_465130",
     "cp_snowflake_orn": "cp_snowflake_orn_7bb20d",
     "cp_ice_crystals": "cp_ice_crystals_88c5cc",
-    "cp_server_rack": "cp_server_rack_f48187"
+    "cp_server_rack": "cp_server_rack_f48187",
+    "cp_massage_table": "cp_massage_table_8adc65",
+    "cp_sauna_stove": "cp_sauna_stove_f91c34",
+    "cp_sauna_bucket": "cp_sauna_bucket_7d38b0",
+    "cp_sauna_bench": "cp_sauna_bench_7e119c",
+    "cp_duckboard": "cp_duckboard_84c8b9",
+    "cp_wood_panel": "cp_wood_panel_db8b27"
   },
   "effects": {
     "cp_snowfall": "cp_snowfall_39d982",
@@ -26,5 +32,12 @@
   },
   "textures": {
     "cp_snowflake_dot": "ncwe\\vfx\\textures\\cp_snowflake_dot.xbm"
+  },
+  "material_overrides": {
+    "cp_sauna_stove": {
+      "sauna_glow": {
+        "emissive_ev": 6
+      }
+    }
   }
 }

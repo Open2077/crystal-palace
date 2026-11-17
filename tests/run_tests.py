@@ -79,7 +79,7 @@ for s in L["sectors"]:
         if s["id"] == "T2":          # the dome's middle is the server room (T2S) now: a point on the dome's floor
             p = (s["x"] + 15.0, s["y"], s["z0"] + 1.05)
     else:
-        th = math.radians({"LX": 170.0, "UX": -155.0}.get(s["id"], (s["a0"] + s["a1"]) / 2))   # unbuilt stretches
+        th = math.radians({"LX": 195.0, "UX": -155.0}.get(s["id"], (s["a0"] + s["a1"]) / 2))   # unbuilt stretches (r20: LX past the crew quarters)
         r = (s["r0"] + s["r1"]) / 2
         p = (cx + r * math.cos(th), cy + r * math.sin(th), s["z0"] + 3.5)
     got = sector_at(p[0] + sx, p[1] + sy, p[2] + sz)
@@ -177,7 +177,8 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
                              ("server doors (r17)", "doors_server_test.lua", ("shared/config.lua", "server/main.lua", "server/hotel.lua", "server/doors.lua")),
                              ("client doors (r17)", "doors_client_test.lua", ("client/doors.lua",)),
                              ("server ncdoors (r19: Night City's doors that ask for a skill)", "ncdoors_server_test.lua", ("shared/config.lua", "server/main.lua", "server/ncdoors.lua")),
-                             ("client ncdoors (r19)", "ncdoors_client_test.lua", ("client/ncdoors.lua",))):
+                             ("client ncdoors (r19)", "ncdoors_client_test.lua", ("client/ncdoors.lua",)),
+                             ("server medbay (r20: the Medbay patches up whoever walks in)", "medbay_server_test.lua", ("shared/config.lua", "server/main.lua", "server/medbay.lua"))):
     lua = runtime()
     if "no weather authority" in title:
         lua.execute("AUTHORITY = false")
@@ -191,7 +192,7 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
     before = failures
     report(title, T.run())
     logs = lua.eval("H.logs")
-    logname = title.split(" ")[0] + ("-ncdoors" if "ncdoors" in title else "-doors" if "doors" in title else "") + ("-noauth" if "no weather" in title else "") + "-test.log"
+    logname = title.split(" ")[0] + ("-ncdoors" if "ncdoors" in title else "-doors" if "doors" in title else "-medbay" if "medbay" in title else "") + ("-noauth" if "no weather" in title else "") + "-test.log"
     with open(os.path.join(here, logname), "w") as f:
         f.write("\n".join(logs[i] for i in range(1, len(logs) + 1)) + "\n")
     print("  (%d log lines in %s)" % (len(logs), logname))

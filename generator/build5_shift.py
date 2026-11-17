@@ -20,8 +20,17 @@ for table, key in ((p.added, "added"), (p.elements, "elements"), (p.collisions, 
 for lift_ in p.d["Changes"]["Elevators"].values():
     _shift(lift_["Position"])
     moved["elevators"] += 1
+# r20: the Galleria Casino's project (build20_casino) moves with the palace
+casino_moved = {"added": 0, "elements": 0, "collisions": 0}
+_cp = globals().get("CASINO_P")
+if _cp is not None:
+    for table, key in ((_cp.added, "added"), (_cp.elements, "elements"), (_cp.collisions, "collisions")):
+        for obj in table.values():
+            _shift(obj["Transform"]["Position"])
+            casino_moved[key] += 1
+    print("shift: the casino project moved", casino_moved)
 worst = 0.0
-for table in (p.added, p.elements, p.collisions):
+for table in (p.added, p.elements, p.collisions) + ((_cp.added, _cp.elements, _cp.collisions) if _cp is not None else ()):
     for obj in table.values():
         pos = obj["Transform"]["Position"]
         worst = max(worst, abs(pos["X"]), abs(pos["Y"]), abs(pos["Z"]))
@@ -40,5 +49,5 @@ with open(os.path.join(out_dir, os.path.splitext(os.path.basename(dst))[0] + ".l
                 "north_lift": NORTH_INFO["lift"], "hotel": HOTEL_LAYOUT,
                 "penthouses": globals().get("PH_LAYOUT"), "r15": globals().get("R15_LAYOUT"),
                 "r16": globals().get("R16_LAYOUT"), "r17": globals().get("R17_LAYOUT"),
-                "r18": globals().get("R18_LAYOUT")},
+                "r18": globals().get("R18_LAYOUT"), "r20": globals().get("R20_LAYOUT")},
                f_, indent=1)

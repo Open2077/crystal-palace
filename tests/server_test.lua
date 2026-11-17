@@ -112,7 +112,7 @@ end
 -- boot
 TriggerEvent("onResourceStart", "crystal_palace")
 H.run(H.now + 10)
-check("starts and logs the layout", H.find("started 0%.12%.1: build") ~= nil, H.logs[1])
+check("starts and logs the layout", H.find("started 0%.13%.0: build") ~= nil, H.logs[1])
 check("server sky absent is logged once", H.count("not set by the server") == 1)
 
 -- 1. cp_go from NCX

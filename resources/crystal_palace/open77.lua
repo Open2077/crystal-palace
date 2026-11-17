@@ -1,5 +1,5 @@
 resource "crystal_palace"
-version "0.12.1"
+version "0.13.0"
 auto_start true
 
 -- The station's geometry (shared/station.lua, generated with the world build) runs on both sides: the server logs and
@@ -15,6 +15,7 @@ server_script "server/lifts.lua"
 server_script "server/monitor.lua"
 server_script "server/doors.lua"
 server_script "server/ncdoors.lua"
+server_script "server/medbay.lua"
 client_script "client/main.lua"
 client_script "client/lifts.lua"
 client_script "client/monitor.lua"
@@ -32,6 +33,8 @@ files { "ui/monitor.rml", "ui/zone.rml" }
 -- Cyberpunk's own side toast (client/zones.lua). world.doors: each game finds the palace's doors around its player, shows
 -- them open or shut as the server says and locks the staff doors for a guest (client/doors.lua); r19: and forces a shut
 -- Night City door that asks for a skill (client/ncdoors.lua). input.actions: the force key (F, rebindable).
+-- r20: players.stats.apply and players.damage.apply: the Medbay fills a player's health (server/medbay.lua).
 permissions { "players.teleport", "players.life.read", "players.life.falldamage", "players.animations.control",
               "players.screenfx", "world.environment", "network.events", "acl.read", "perspective.policy",
-              "world.elevators", "elevators.read", "ui.vanilla.hud", "world.doors", "input.actions" }
+              "world.elevators", "elevators.read", "ui.vanilla.hud", "world.doors", "input.actions",
+              "players.stats.apply", "players.damage.apply" }

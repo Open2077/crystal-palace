@@ -718,7 +718,12 @@ exec(open("build14.py").read())        # r14 (kit r15): the Snow Realm, the Staf
 exec(open("build16.py").read())        # r16 (kit r16): the owner's fix list -- fixes, landings, decor, collisions
 exec(open("build17.py").read())        # r17 (kit r17): real doors in every doorway, the Snow Realm's glass roof
 exec(open("build18.py").read())        # r18 (kit r18): the maintenance level under the cinema level, the Grand Lift's 8th stop
+exec(open("build20.py").read())        # r20 (kit r20): the owner's r20 list -- signs onto walls, the Resort & Spa, hotel rooms, holograms, Medbay, crew quarters, the Core, lift domes
+exec(open("build20_casino.py").read())  # r20 (2026-11-17): the Galleria Casino round the D2 rim -- a project of its own (Studio's 64 MiB)
 exec(open("build5_shift.py").read())
 p.save(dst)
+CASINO_P.save(_casino_path)
+print("casino project:", dict(CASINO_P.count), "| added", len(CASINO_P.added), "elements", len(CASINO_P.elements),
+      "collisions", len(CASINO_P.collisions), "| %.2f MiB" % (CASINO_P.saved_bytes / 1048576.0))
 print(dict(p.count), "| added", len(p.added), "elements", len(p.elements), "collisions", len(p.collisions),
       "elevators", len(p.d["Changes"]["Elevators"]))

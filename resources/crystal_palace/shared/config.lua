@@ -137,7 +137,16 @@ CrystalPalace.config = {
         -- security office, server room, janitor closet, restroom and showers. Standing in the lift's cabin is the lift.
         maintenance = { label = "The maintenance level", action = "eject",
                         permissions = { "crystal_palace.staff", "crystal_palace.admin", "command.cp_go" } },
+        -- r20: the crew quarters on ring L past the Palace Core (sector CQ): the staff's cabins
+        crew = { label = "The crew quarters", action = "eject",
+                 permissions = { "crystal_palace.staff", "crystal_palace.admin", "command.cp_go" } },
     },
+
+    -- r20: the Medbay (sector MB, ring L past the Food Hall) is a working one: a player who stands in it for afterMs has
+    -- their health filled to their maximum (never revives the dead), at most once every everyMs, and is told so.
+    -- Checked every checkMs from the server's own positions. /cp_medbay [status | on | off] (operators).
+    medbay = { enabled = true, sector = "MB", afterMs = 3000, everyMs = 60000, checkMs = 1000, logEveryMs = 60000,
+               command = "cp_medbay", message = "Medbay: you are patched up." },
 
     -- The live staff monitor (server/monitor.lua, client/monitor.lua): who is in which sector of the palace, for staff,
     -- rebuilt every everyMs and shown in a panel on the right of the screen. /cp_monitor turns it on and off anywhere;

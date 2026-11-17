@@ -281,8 +281,11 @@ p.folder("CP D2 Galleria", "#F28C28")
 GR = [257.5, 268.0, 278.5, 289.0]
 shell(D2_Z, -105, -75, lambda m, r: "mikoshi_red" if 268.0 < r < 278.5 else "mikoshi_white", ceiling="light", height=19.5,
       rows=GR, inner="glass", name="galleria", r_in=257.5, r_out=289.0)
-radial_wall(-105.0, D2_Z, 19.5, +1, r0=257.5, r1=289.0, name="galleria end wall")
-radial_wall(-75.0, D2_Z, 19.5, -1, r0=257.5, r1=289.0, name="galleria end wall")
+# r20: a doorway in each end wall into the Galleria Casino, which runs round the rest of the D2 rim (build20_casino):
+# 8 m wide on the casino's main aisle, 6 m high; build17 hangs a glass double door in it with glass beside and over it
+CASINO_DOOR = (274.0, 282.0, 6.0)
+radial_wall(-105.0, D2_Z, 19.5, +1, r0=257.5, r1=289.0, door=CASINO_DOOR, name="galleria end wall")
+radial_wall(-75.0, D2_Z, 19.5, -1, r0=257.5, r1=289.0, door=CASINO_DOOR, name="galleria end wall")
 sign_polar("GALLERIA", -90.0, 288.5, D2_Z + 11.5, 5, name="galleria sign")
 for k, th in enumerate((-103.5, -100.5, -97.5, -94.5, -85.5, -82.5, -79.5, -76.5)):
     billboard_arc(th, 288.75, D2_Z + 3.0, scale=1.0)
