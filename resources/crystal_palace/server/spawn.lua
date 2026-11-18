@@ -1,8 +1,8 @@
 -- Crystal Palace (server): where everyone starts.
 --
--- config.spawn.onJoin: every player who joins the server is placed at config.spawn.point (the Sky Deck, "Here") once
--- their game is up -- the platform's readiness gate has opened for them -- in the station's bucket when the point is on
--- the station.
+-- config.spawn.onJoin: every player who joins the server is placed at config.spawn.point ("Here": r26b, the NCX ship's
+-- cabin at the Sky Port) once their game is up -- the platform's readiness gate has opened for them -- in the station's
+-- bucket when the point is on the station.
 --
 -- Other resources place joiners too, and the platform only moves a player who is ALIVE (Open77.players.teleport
 -- refuses any other life phase with player_not_alive). A character resource such as opx_infinity puts a returning
@@ -138,7 +138,7 @@ local function finish(j, outcome)
     jlog(j.id, "join: player %d: %s, %.1f s after the gate opened (put back %d time%s)", j.id, outcome, entry.seconds,
         j.replaced, j.replaced == 1 and "" or "s")
     if outcome:find("^FAILED") then
-        notify(j.id, "error", "Could not take you to the Sky Deck (" .. outcome:gsub("^FAILED: ", "") ..
+        notify(j.id, "error", "Could not take you to the Crystal Palace (" .. outcome:gsub("^FAILED: ", "") ..
             "). Staff: /cp_spawn " .. j.id, 12000)
     end
 end

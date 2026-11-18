@@ -283,7 +283,7 @@ def landing(L, f, off=6.0):
     return (L["x"], L["y"] - off, L["floors"][f])
 
 
-SKY = (-14997.08, 10479.86, 15416.0)                   # the join spawn ("Here")
+SKY = (-14997.08, 10479.86, 15416.0)                   # on the Sky Deck by its gate (the join spawn until r26)
 CINEMA_IN = (-14997.5, 10250.0, 14920.0)               # inside the Palace Cinema, 250 m out on the bridge
 CINEMA_BRIDGE = (-14997.5, 10440.0, 14919.0)           # 60 m from the Grand Lift, on the way back
 

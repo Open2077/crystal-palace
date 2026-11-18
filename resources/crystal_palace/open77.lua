@@ -1,5 +1,5 @@
 resource "crystal_palace"
-version "0.18.0"
+version "0.18.1"
 auto_start true
 
 -- The station's geometry (shared/station.lua, generated with the world build) runs on both sides: the server logs and
@@ -28,10 +28,11 @@ client_script "client/doors.lua"
 client_script "client/ncdoors.lua"
 client_script "client/terrarium.lua"
 client_script "client/brendan.lua"
+client_script "client/airlock.lua"
 
 -- the live staff monitor's panel (client/monitor.lua) and the area-name banner (client/zones.lua), drawn with NativeUI;
--- r26: the airlock's sounds (server/airlock.lua plays them to the games: the announcer, Windows' text-to-speech made a
--- PA; the vent, the release and the seal, synthesized)
+-- r26: the airlock's sounds (the announcer, Windows' text-to-speech made a PA; the vent, the release and the seal,
+-- synthesized); r26b: each game plays them on the server's cue (client/airlock.lua)
 files { "ui/monitor.rml", "ui/zone.rml",
         "audio/airlock_vent.mp3", "audio/airlock_release.mp3", "audio/airlock_seal.mp3",
         "audio/airlock_pressure_zira.mp3", "audio/airlock_welcome_zira.mp3", "audio/airlock_departure_zira.mp3",
@@ -55,8 +56,11 @@ web_ui_auto_create false
 -- (Open77.chat), his prompt and speech bubbles (native anchors) and his menu (WebUI, no keepInput) need none of their own.
 -- r26: the Sky Deck's airlock (server/airlock.lua): audio.network (the server plays the announcer and the machine's
 -- sounds to the games around, one timeline), world.effects (the server's steam jets, seen by everyone there); its games
--- turn the airlock door's own opening off with world.doors (client/doors.lua).
+-- turn the airlock door's own opening off with world.doors (client/doors.lua). r26b: audio.play -- each game plays the
+-- airlock's sounds itself on the server's cue (client/airlock.lua: the machine at the door, the announcer as the PA);
+-- audio.network stays for config airlock.audio = "server" (r26's way).
 permissions { "players.teleport", "players.life.read", "players.life.falldamage", "players.animations.control",
               "players.screenfx", "world.environment", "network.events", "acl.read", "perspective.policy",
               "world.elevators", "elevators.read", "ui.vanilla.hud", "world.doors", "input.actions",
-              "players.stats.apply", "players.damage.apply", "world.props", "audio.network", "world.effects" }
+              "players.stats.apply", "players.damage.apply", "world.props", "audio.network", "world.effects",
+              "audio.play" }

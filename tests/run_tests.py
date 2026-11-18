@@ -250,7 +250,13 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
                              ("server airlock (r26: the other voice)", "airlock_server_test.lua",
                               ("shared/config.lua", "server/main.lua", "server/hotel.lua", "server/doors.lua", "server/airlock.lua")),
                              ("server airlock (r26: a server without the sound and effects APIs)", "airlock_server_test.lua",
-                              ("shared/config.lua", "server/main.lua", "server/hotel.lua", "server/doors.lua", "server/airlock.lua"))):
+                              ("shared/config.lua", "server/main.lua", "server/hotel.lua", "server/doors.lua", "server/airlock.lua")),
+                             ("server airlock (r26b: config airlock.audio = server, r26's Play3DSound)", "airlock_server_test.lua",
+                              ("shared/config.lua", "server/main.lua", "server/hotel.lua", "server/doors.lua", "server/airlock.lua")),
+                             ("client airlock (r26b: the airlock's sounds played in the game on the server's cue)", "airlock_client_test.lua",
+                              ("client/airlock.lua",)),
+                             ("client airlock (r26b: a game without the audio API)", "airlock_client_test.lua",
+                              ("client/airlock.lua",))):
     lua = runtime()
     if "no weather authority" in title:
         lua.execute("AUTHORITY = false")
@@ -264,6 +270,10 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
         lua.execute("AIRLOCK_MODE = 'david'")
     if "without the sound and effects" in title:
         lua.execute("AIRLOCK_MODE = 'noapi'")
+    if "r26's Play3DSound" in title:
+        lua.execute("AIRLOCK_MODE = 'serveraudio'")
+    if "without the audio API" in title:
+        lua.execute("AIRLOCK_CLIENT_MODE = 'noapi'")
     load(lua, os.path.join(res, "shared/station.lua"), "shared/station.lua")
     if title.startswith("server"):
         load(lua, os.path.join(res, "shared/config.lua"), "shared/config.lua")
@@ -277,7 +287,8 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
     logname = title.split(" ")[0] + ("-airlock" if "airlock" in title else "-ncdoors" if "ncdoors" in title else "-doors" if "doors" in title else "-medbay" if "medbay" in title else
                                       "-terrarium" if "terrarium" in title else "-brendan" if "brendan" in title else "") + ("-noauth" if "no weather" in title else "") + (
         "-noanswer" if "does not answer" in title else "-noprops" if "without props" in title else "-nopage" if "without WebUI" in title else
-        "-david" if "the other voice" in title else "-noapi" if "without the sound and effects" in title else "") + "-test.log"
+        "-david" if "the other voice" in title else "-noapi" if "without the sound and effects" in title else
+        "-serveraudio" if "r26's Play3DSound" in title else "-noaudio" if "without the audio API" in title else "") + "-test.log"
     with open(os.path.join(here, logname), "w") as f:
         f.write("\n".join(logs[i] for i in range(1, len(logs) + 1)) + "\n")
     print("  (%d log lines in %s)" % (len(logs), logname))

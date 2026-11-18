@@ -378,6 +378,89 @@ server({ doors = { D028 = false }, why = "refused" })
 H.run(H.now + 300)
 aimedId = nil
 
+-- 14. (r26b) a door in transit. After this game's command the game reads the door's old state for a moment (it has not
+-- started to move), then it moves for 6 s (the Cynosure doors: openingTime 6.0). r26 took that first read for the
+-- player's move: "this player shut it" right after the server opened the hatch (the server shut it again), "this player
+-- opened it" right after the server shut the airlock (the server cycled it again), and a second command to the same door.
+local slow, perDoor, slowMode = {}, {}, true
+local origSet, origNear, origState = Open77.doors.setOpen, Open77.doors.near, Open77.doors.state
+local function isSlow(n) return slowMode and n and n.door and (n.door.id == "D712" or n.door.id == "D028") end
+local function settle(n)
+    local s = slow[n.id]
+    if not s then return end
+    if H.now >= s.endAt then
+        n.open, n.busy, n.busyUntil, slow[n.id] = s.to, false, 0, nil
+    elseif H.now >= s.startAt then
+        n.busy, n.busyUntil = true, s.endAt
+    end
+end
+Open77.doors.setOpen = function(id, open, force)
+    local n = natives[id]
+    if isSlow(n) then
+        calls.setOpen = calls.setOpen + 1
+        perDoor[n.door.id] = (perDoor[n.door.id] or 0) + 1
+        slow[id] = { to = open == true, startAt = H.now + 400, endAt = H.now + 6400 }
+        return true
+    end
+    return origSet(id, open, force)
+end
+Open77.doors.near = function(r) for _, n in pairs(natives) do settle(n) end return origNear(r) end
+Open77.doors.state = function(id)
+    local n = natives[id]
+    if n then settle(n) end
+    local st, why = origState(id)
+    if st and isSlow(n) then st.openingTime = 6.0 end
+    return st, why
+end
+local HATCH, nh = nil, byDoor["D712"]
+for _, d in ipairs(L.doors) do if d.id == "D712" then HATCH = d end end
+player.x, player.y, player.z = HATCH.cx + 0.4, HATCH.cy + 2.0, HATCH.z + 0.05       -- 2 m from the hatch
+server({ snapshot = true, bucket = 77, doors = {}, access = { staff = false, dome = false, residences = false, admin = false },
+         airlocks = { D028 = true }, why = "airlocks on" })
+H.run(H.now + 600)
+local e20, l20 = #serverEvents, #H.logs
+server({ doors = { D712 = true }, why = "player 2 pressed F at it" })
+H.run(H.now + 300)
+check("r26b client: the hatch's first look after this game opened it reads it shut, not moving yet -- and nothing is reported",
+    nh.open == false and nh.busy ~= true and #sentReports(e20, "D712") == 0 and
+    H.find("doors: D712 sky port hatch opened %(the server opened it%) %-%- in transit up to 7%.5 s", l20) ~= nil)
+H.run(H.now + 7000)
+check("r26b client: ...through its 6 s swing: no report, no second command (r26: 'this player shut it' 0.1 s after the open)",
+    nh.open == true and #sentReports(e20, "D712") == 0 and perDoor.D712 == 1, { open = nh.open, n = perDoor.D712 })
+nh.open = false                                    -- the player shuts it here (at rest open: it moves again)
+H.run(H.now + 600)
+local r20 = sentReports(e20, "D712")
+check("r26b client: once at rest, the player's own move is theirs again: reported", #r20 == 1 and r20[1].open == false and
+    H.find("doors: D712 sky port hatch: this player shut it here", l20) ~= nil)
+server({ doors = { D712 = false }, why = "player 1 shut it in their game" })
+H.run(H.now + 300)
+-- the airlock: the server opens it at the cycle's end, then shuts it
+local AL2 = nil
+for _, d in ipairs(L.doors) do if d.id == "D028" then AL2 = d end end
+local na2 = byDoor["D028"]
+player.x, player.y, player.z = AL2.cx + 0.3, AL2.cy - 1.8, AL2.z + 0.05            -- on the gangway at the door
+H.run(H.now + 2100)                                -- (a timing per door and way at most every 20 s: section 13's is older)
+local e21, l21 = #serverEvents, #H.logs
+server({ doors = { D028 = true }, why = "the airlock cycled for player 1 (arriving)" })
+H.run(H.now + 7200)
+server({ doors = { D028 = false }, why = "open 14.0 s, the doorway is clear" })
+H.run(H.now + 300)
+check("r26b client: the airlock's first look after this game shut it reads it open, not moving -- not reported (r26: 'this "
+    .. "player opened it', and the server cycled the airlock again)", na2.open == true and #sentReports(e21, "D028") == 0)
+H.run(H.now + 7200)
+local tm21 = {}
+for i = e21 + 1, #serverEvents do
+    if serverEvents[i].name == "crystal_palace:airlock:timing" then tm21[#tm21 + 1] = serverEvents[i].payload end
+end
+check("r26b client: ...the airlock opened and shut once each: one command each way, no report, each timed once (6.4 s)",
+    na2.open == false and #sentReports(e21, "D028") == 0 and perDoor.D028 == 2 and #tm21 == 2 and tm21[1].action == "open" and
+    tm21[2].action == "close" and tm21[1].ms >= 6400 and tm21[1].ms <= 6500 and tm21[2].ms >= 6400 and tm21[2].ms <= 6500,
+    { n = perDoor.D028, t = #tm21, a = tm21[1] and tm21[1].ms, b = tm21[2] and tm21[2].ms })
+check("r26b client: the transit ends when the door is at rest that way, not on the clock (nothing 'past its time')",
+    H.count("following the server again") == 0)
+slowMode = false
+Open77.doors.setOpen, Open77.doors.near, Open77.doors.state = origSet, origNear, origState
+
 -- 9. off the station
 player.x, player.y, player.z = -2380.0, 365.0, 31.3
 H.run(H.now + 600)

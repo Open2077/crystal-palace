@@ -10,7 +10,13 @@
 --   * a game that says hello, or whose player changes bucket, gets the open doors of its bucket and which staff doors
 --     it may open (its game keeps the others locked); a player who changes bucket in a doorway -- a hotel room's
 --     private copy and the corridor -- takes the open door with them;
---   * a report the server refuses is answered with "keep it shut" to that game alone, and logged.
+--   * a report the server refuses is answered with "keep it shut" to that game alone, and logged;
+--   * (r26b) a report against the server's own change of an airlock, while the change still settles in the games (its
+--     measured opening or closing and a margin; other doors: config.doors.settleMs, off by default -- a player may open
+--     a door again the moment it shut), is the door still moving in the reporting game -- it read the old state before
+--     its copy started to move -- not its player (nobody opens an airlock by hand): dropped, logged, and that game told
+--     the server's state again. (r26: two such reports shut doors the server had just opened, and one cycled the Sky
+--     Deck's airlock again; the games no longer send them -- client/doors.lua -- this is the server's own guard.)
 -- Operators: /cp_doors [status | open <id> | close <id> | find <words>].  Doors that open by themselves for a player who
 -- walks up (config.doors.autoOpen, by kind of doorway) are opened by the server the same way.
 -- Every open, close, carry and refusal is logged as "[crystal_palace] doors: ...", with a summary every logEveryMs.
@@ -27,7 +33,8 @@ local bucketOf = {}       -- playerId -> the bucket this file last saw the playe
 local access = {}         -- playerId -> { guard = true/false } as last sent
 local reports = {}        -- playerId -> list of report times (rate limit)
 local holdNoted = {}      -- bucket:id -> true once "held open" was logged for this opening
-local stats = { opened = 0, closed = 0, refused = 0, carried = 0, held = 0, snapshots = 0, auto = 0, since = 0 }
+local changed = {}        -- (r26b) bucket:id -> { open = bool, at = ms }: the server's last change of that door
+local stats = { opened = 0, closed = 0, refused = 0, carried = 0, held = 0, snapshots = 0, auto = 0, settling = 0, since = 0 }
 
 local function nowMs() return GetGameTimer() end
 
@@ -119,6 +126,7 @@ local function setOpen(bucket, d, isOpen, by, why)
         holdNoted[bucket .. ":" .. d.id] = nil
         stats.closed = stats.closed + 1
     end
+    changed[bucket .. ":" .. d.id] = { open = isOpen, at = nowMs() }
     local n = broadcast(bucket, { [d.id] = isOpen }, why)
     log("doors: %s %s in bucket %d (%s) -- sent to %d game(s)", describeDoor(d), isOpen and "OPEN" or "closed", bucket, why, n)
     -- (r26) who else follows the doors: the airlock (server/airlock.lua) plays its release and its seal with them
@@ -146,8 +154,10 @@ local function snapshot(playerId, bucket, why)
     access[playerId] = acc
     -- (r26) the airlocks: their F and interact ask the server for a cycle (server/airlock.lua), the game's own opening off
     local airlocks = type(CrystalPalace.airlockIds) == "function" and CrystalPalace.airlockIds() or {}
+    -- (r26b) and how their sounds are played: each game plays them on the server's cue (the clips to decode ahead)
+    local airlockAudio = type(CrystalPalace.airlockAudio) == "function" and CrystalPalace.airlockAudio() or nil
     send(playerId, { snapshot = true, bucket = bucket, doors = ids, access = acc, closeAfterMs = dcfg.closeAfterMs,
-                     airlocks = airlocks, why = why })
+                     airlocks = airlocks, airlockAudio = airlockAudio, why = why })
     stats.snapshots = stats.snapshots + 1
     local granted = {}
     for g, yes in pairs(acc) do if yes then granted[#granted + 1] = g end end
@@ -198,6 +208,21 @@ local function onReport(playerId, id, wantOpen, why)
             local spec = cfg.guards[d.guard] or {}
             notify(playerId, "warning", (spec.label or "Staff area") .. ": " .. (spec.doorText or "staff only") .. ".", 4000)
             return refuse(playerId, d, "not " .. (spec.who or (d.guard .. " staff")) .. " (" .. tostring(ok and perm or yes) .. ")", pos)
+        end
+    end
+    -- (r26b) against the server's own change, while it settles in the games: the door still moving there, not the player
+    local serverHas = (open[bucket] and open[bucket][d.id]) and true or false
+    local ch = changed[bucket .. ":" .. d.id]
+    if wantOpen ~= serverHas and ch and ch.open == serverHas then
+        local settle = (type(CrystalPalace.doorSettleMs) == "function" and CrystalPalace.doorSettleMs(d.id)) or dcfg.settleMs or 0
+        local age = nowMs() - ch.at
+        if settle > 0 and age < settle then
+            stats.settling = stats.settling + 1
+            log("doors: player %d's report on %s (%s, %.1f m away) dropped: the server %s it %.1f s ago and that settles for "
+                .. "%.1f s -- the door is still moving in their game; told them again", playerId, describeDoor(d), why, across,
+                serverHas and "opened" or "shut", age / 1000, settle / 1000)
+            send(playerId, { doors = { [d.id] = serverHas }, why = "the server's change is still settling" })
+            return
         end
     end
     -- (r26) an airlock opens at the end of its cycle: a game that opened one itself asked for the cycle, and keeps it shut
@@ -384,8 +409,9 @@ CreateThread(function()
             for _, list in pairs(open) do openNow = openNow + count(list) end
             if stats.opened + stats.refused + openNow > stats.since then
                 log("doors: %d door(s) on the station; %d opened, %d closed, %d refused, %d carried through a bucket change, %d held by "
-                    .. "someone in the doorway, %d opened by walking up, %d snapshot(s) sent; %d open now", count(doors),
-                    stats.opened, stats.closed, stats.refused, stats.carried, stats.held, stats.auto, stats.snapshots, openNow)
+                    .. "someone in the doorway, %d opened by walking up, %d snapshot(s) sent, %d report(s) dropped while a "
+                    .. "change settled; %d open now", count(doors), stats.opened, stats.closed, stats.refused, stats.carried,
+                    stats.held, stats.auto, stats.snapshots, stats.settling, openNow)
                 stats.since = stats.opened + stats.refused + openNow
             end
         end
@@ -456,9 +482,9 @@ function CrystalPalace.doorsStatus()
     local parts = {}
     for k, n in pairs(kinds) do parts[#parts + 1] = k .. " " .. n end
     table.sort(parts)
-    log("status: doors %d (%s); %d open; %d opened, %d closed, %d refused, %d carried, %d held, %d auto; close after %d ms",
-        count(doors), table.concat(parts, ", "), openNow, stats.opened, stats.closed, stats.refused, stats.carried, stats.held,
-        stats.auto, dcfg.closeAfterMs)
+    log("status: doors %d (%s); %d open; %d opened, %d closed, %d refused, %d carried, %d held, %d auto, %d dropped while "
+        .. "settling; close after %d ms", count(doors), table.concat(parts, ", "), openNow, stats.opened, stats.closed,
+        stats.refused, stats.carried, stats.held, stats.auto, stats.settling, dcfg.closeAfterMs)
 end
 
 CrystalPalace.doorOpenIn = function(bucket, id) return open[bucket] ~= nil and open[bucket][id] ~= nil end
@@ -485,5 +511,7 @@ function CrystalPalace.doorsResnapshot(why)
 end
 
 log("doors: %d door(s) on the station (%s); a door shuts again %.1f s after it opened once the doorway is clear; reports "
-    .. "count within %.1f m; staff doors: %d", count(doors), layout.build, dcfg.closeAfterMs / 1000, dcfg.reach,
+    .. "count within %.1f m (one against the server's own change of an airlock while it settles is dropped: the door still "
+    .. "moving in that game%s); staff doors: %d", count(doors), layout.build, dcfg.closeAfterMs / 1000, dcfg.reach,
+    (dcfg.settleMs or 0) > 0 and ("; other doors within %.1f s"):format(dcfg.settleMs / 1000) or "",
     (function() local n = 0 for _, d in pairs(doors) do if d.guard then n = n + 1 end end return n end)())

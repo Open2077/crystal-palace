@@ -36,7 +36,9 @@ CrystalPalace.config = {
     -- onJoin = false: no join spawn; a player who quit on the station is only put back into its bucket.
     spawn = {
         onJoin = true,
-        point = { name = "here", label = "Here", x = -14997.08, y = 10479.86, z = 15416.00, heading = 359.3 },
+        -- r26b: in the NCX ship's cabin at the Sky Port (sector SH), at the front by the Orbital Air wall -- the owner's
+        -- point (2026-11-18); out through the ship's hatch (D712) and the Sky Deck's airlock (D028) to the station
+        point = { name = "here", label = "Here", x = -14996.34, y = 10439.77, z = 15416.00, heading = 91.8 },
         settleMs = 1500,               -- alive and standing still this long before the move
         afterGateMs = 2500,            -- ...and never sooner than this after the gate opened
         waitMaxMs = 180000,            -- give up when they are not alive and still within this
@@ -257,6 +259,10 @@ CrystalPalace.config = {
         reach = 4.0,                   -- a game's report counts when its player stands this close to the door
         carryRadius = 3.0,             -- a player who changes bucket this close to an open door takes it along (hotel rooms)
         reportsPerSecond = 6,          -- more reports than this from one game are refused
+        settleMs = 0,                  -- (r26b) a game's report against the server's own change of a door within this is
+                                       -- taken for the door still moving in that game and dropped: off for ordinary doors
+                                       -- (a player may open one again the moment it shut); an airlock always has it (its
+                                       -- measured opening or closing and airlock.settleMarginMs)
         tickMs = 250,
         logEveryMs = 60000,            -- a summary line at most this often, when anything happened
         -- Kinds of doorway whose doors open by themselves for a player who walks up (and stay open while they stand
@@ -274,9 +280,11 @@ CrystalPalace.config = {
     -- everyone with a last burst and "Operation completed. Operation completed. Welcome to the Crystal Palace."
     -- (arrivals, from the gangway) or "... Have a safe flight." (departures); when it shuts again (holdOpenMs, the
     -- doorway clear) the lock bites with a puff. The sounds are the resource's own (audio/*.mp3: the announcer made with
-    -- Windows' text-to-speech, the machine synthesized), played by the server -- one timeline, every game in the bucket
-    -- within hearRadius hears the same moment -- and lined up with the door: the release as it starts to open, the
-    -- seal's clunk as it shuts (the players' games time the door and tell the server: closeAnimMs is only the start).
+    -- Windows' text-to-speech, the machine synthesized), started by the server and lined up with the door: the release
+    -- as it starts to open, the seal's clunk as it shuts (the players' games time the door and tell the server:
+    -- closeAnimMs is only the start). r26b: each game plays them itself on the server's cue (audio = "client"): the
+    -- machine at the door, the announcer as the station's PA -- the same on both sides of the door, in the gangway as on
+    -- the deck (the owner heard no announcer in the gangway with r26's server sounds).
     airlock = {
         enabled = true,
         command = "cp_airlock",        -- operators: /cp_airlock [status | cycle <door> [depart] | on | off] (ACL command.cp_airlock)
@@ -285,6 +293,11 @@ CrystalPalace.config = {
         -- (D712, the same door) can be one too -- D712 = { arrive = "back" } -- arrivals then cycle twice.
         doors = { D028 = { arrive = "back" } },
         voice = "zira",                -- the announcer: "zira" (a woman's voice) or "david" (both ship)
+        audio = "client",              -- (r26b) "client": each game within hearRadius plays the sounds on the server's cue
+                                       -- (client/airlock.lua, logged in the game); "server": r26's Play3DSound (one
+                                       -- timeline on the server; a server without it falls back to the cues)
+        paRadius = 12.0,               -- (r26b) the announcer is the station's PA: full volume within this of the door
+                                       -- (either side), fading to silence at hearRadius
         reach = 4.0,                   -- an ask counts this close to the door (across), on its level
         asksPerSecond = 3,             -- more asks than this from one game are ignored
         busyNoteMs = 2500,             -- "the airlock is cycling" told to a player at most this often
@@ -292,9 +305,14 @@ CrystalPalace.config = {
         releaseDelayMs = 150,          -- the release sound starts this long after the open goes out (the games' doors start
                                        -- to move within ~0.2 s of it)
         voiceAfterOpenMs = 800,        -- the "operation completed" line starts this long after the door opens
-        holdOpenMs = 8500,             -- an airlock shuts this long after it opened, once the doorway is clear (the line
-                                       -- ends ~6.9 s after the door opened; other doors: doors.closeAfterMs)
-        closeAnimMs = 1200,            -- the door's closing in the game until its lock bites, before any game measured it
+        holdOpenMs = 14000,            -- an airlock shuts this long after it opened, once the doorway is clear (r26b: the
+                                       -- door takes ~6.4 s to open in the game: it stands open ~7.5 s; the line ends ~6.9 s
+                                       -- after the open; other doors: doors.closeAfterMs)
+        closeAnimMs = 6400,            -- the door's closing in the game until its lock bites, before any game measured it
+                                       -- (r26b: the games measured 6.3..6.6 s on 2026-11-18; r26 had 1.2)
+        openAnimMs = 6400,             -- (r26b) ...and its opening
+        settleMarginMs = 2500,         -- (r26b) a game's report against the server's change of an airlock is dropped for
+                                       -- the door's opening or closing and this
         hearRadius = 40.0,             -- the sounds reach this far (silent beyond) ...
         fullRadius = 4.0,              -- ... at full volume within this
         logEveryMs = 60000,

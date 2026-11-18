@@ -753,6 +753,7 @@ exec(open("build23.py").read())         # r23: the Terrarium's ponds (as Arasaka
 exec(open("build24.py").read())         # r24: the accent strips (floor edges, counters, stairs, railings) -- a project of their own
 exec(open("build25.py").read())         # r25: the NCX ship at the Sky Port, the Cynosure round doors, Orbital Air, NCX fittings, Brendan
 exec(open("build26.py").read())         # r26: Arasaka, Militech and the European Space Agency on the Sky Deck
+exec(open("build26b.py").read())        # r26b: the round doors' bulkheads sealed round the bore (no see-through at their edges)
 exec(open("build5_shift.py").read())
 p.save(dst)
 CASINO_P.save(_casino_path)

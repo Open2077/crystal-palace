@@ -112,7 +112,7 @@ end
 -- boot
 TriggerEvent("onResourceStart", "crystal_palace")
 H.run(H.now + 10)
-check("starts and logs the layout", H.find("started 0%.18%.0: build") ~= nil, H.logs[1])
+check("starts and logs the layout", H.find("started 0%.18%.1: build") ~= nil, H.logs[1])
 -- r22: the guards and the sectors each holds (the deploy kit checks the VIP rooms' guard and that none is unset)
 check("logs its guards: the VIP rooms' guard holds the three VIP rooms, every guarded sector has settings",
     H.find("guards: crew 1 %(eject%), dome 3 %(eject%), maintenance 1 %(eject%), residences 11 %(eject%), staff 2 %(warn%), vip 3 %(out%)$") ~= nil
@@ -120,8 +120,8 @@ check("logs its guards: the VIP rooms' guard holds the three VIP rooms, every gu
 check("server sky absent is logged once", H.count("not set by the server") == 1)
 -- r26: the airlock module loads with the rest (its own tests: airlock_server_test.lua); this stand-in server has no
 -- package audio and no effects registry, which its start line says
-check("r26: the airlock's start line with the others: D028, and the APIs this server lacks",
-    H.find("airlock: on %-%- 1 door%(s%): D028 sky deck gate %(arrivals from its back, 18 jets%); .-NO Play3DSound .-NO Open77%.effects") ~= nil)
+check("r26: the airlock's start line with the others: D028, the sounds played by the games (r26b), the effects API this server lacks",
+    H.find("airlock: on %-%- 1 door%(s%): D028 sky deck gate %(arrivals from its back, 18 jets%); .-sounds each game's own %(cues .-NO Open77%.effects") ~= nil)
 
 -- 1. cp_go from NCX
 at(1, cfg.ncx.arrival, 0)
@@ -411,7 +411,7 @@ check("hotel: the missing bucket API is said once", H.count("has no Open77.routi
     H.count("has no Open77.routingBuckets.getPlayer"))
 Open77.routingBuckets = savedRB
 
--- 12. the join spawn: every joiner starts at Here on the Sky Deck, in the station's bucket -- once ALIVE
+-- 12. the join spawn: every joiner starts at Here (r26b: in the NCX ship's cabin), in the station's bucket -- once ALIVE
 local SP = cfg.spawn.point
 local function atSpawn(id) return P[id] ~= nil and CrystalPalace.distance(P[id].pos, SP) < 0.5 end
 local function posOf(id) return P[id] and ("%.1f %.1f %.1f b%s"):format(P[id].pos.x, P[id].pos.y, P[id].pos.z, tostring(P[id].bucket)) or "gone" end
@@ -477,7 +477,7 @@ local function mirrored(id, pattern)
     return false
 end
 check("spawn: the start line names the point, bucket, sector and the waits",
-    H.find("join spawn: on %-%- every joiner starts at Here %(%-14997%.1 10479%.9 15416%.0 heading 359%.3%) in bucket 77, T1 Sky Port.-once alive and still 1%.5 s %(not before 2%.5 s after the gate%), up to 8 tries, guard 10 s, placements undone for 10 min, up to 3 put%-backs; lines mirrored to the player's game log: yes") ~= nil)
+    H.find("join spawn: on %-%- every joiner starts at Here %(%-14996%.3 10439%.8 15416%.0 heading 91%.8%) in bucket 77, SH Shuttle cabin; once alive and still 1%.5 s %(not before 2%.5 s after the gate%), up to 8 tries, guard 10 s, placements undone for 10 min, up to 3 put%-backs; lines mirrored to the player's game log: yes") ~= nil)
 check("shuttle: the start line names both commands", H.find("shuttle: /shuttle and /cp_shuttle open to everyone; down from anywhere") ~= nil)
 
 -- a joiner at NCX, nobody else placing them
@@ -488,10 +488,10 @@ check("spawn: not moved before afterGateMs", not atSpawn(30) and CrystalPalace.m
 H.run(H.now + 6000)
 check("spawn: a joiner at NCX is placed at Here", atSpawn(30), posOf(30))
 check("spawn: ... in the station's bucket", P[30].bucket == cfg.bucket, P[30].bucket)
-check("spawn: ... on the Sky Deck (T1)", sectorId(30) == "T1", sectorId(30))
+check("spawn: ... in the ship's cabin (SH)", sectorId(30) == "SH", sectorId(30))
 check("spawn: the join is logged step by step", H.find("join: player 30's gate opened %(no detail%); now at %-3576%.3 383%.4 32%.1 .- life alive") ~= nil and
-    H.find("join: player 30: moving them to Here %(%-14997%.1 10479%.9 15416%.0%) from %-3576%.3 383%.4 32%.1, try 1/8") ~= nil and
-    H.find("join: player 30 placed at Here .-T1 Sky Port") ~= nil)
+    H.find("join: player 30: moving them to Here %(%-14996%.3 10439%.8 15416%.0%) from %-3576%.3 383%.4 32%.1, try 1/8") ~= nil and
+    H.find("join: player 30 placed at Here .-SH Shuttle cabin") ~= nil)
 check("spawn: every join line also goes to the player's own game log", mirrored(30, "gate opened") and mirrored(30, "placed at Here"))
 check("spawn: welcome toast names /shuttle", lastNote(30):find("/shuttle takes you down to NCX Spaceport") ~= nil, lastNote(30))
 check("spawn: the space sky is sent on arrival", (function() for _, m in ipairs(H.sent) do

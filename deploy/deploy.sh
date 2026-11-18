@@ -31,6 +31,8 @@
 #      server that does not start at all is put back with the line it left ("Server startup failed: ...").
 #      r25: crystal_palace's Brendan line (the kit's Brendan machines; his chat listening, else a warning)
 #      r26: crystal_palace's airlock line (the kit's airlocks; a server without package audio or effects: a warning)
+#      r26b: before the restart, what the airlock and the round doors did on this server since it last started (the
+#      cycles, the sounds, the games' door reports and timings); the airlock line says who plays the sounds
 #   6. anything off -> puts the backup back and restarts (rollback.sh), exit 1
 set -Eeuo pipefail
 
@@ -179,6 +181,16 @@ LIFTLINES="$(serverlog_current_run | grep -a -E '\[crystal_palace\] lifts: .*(ad
 if [ -n "$LIFTLINES" ]; then
   log "lifts on this server since its last start (the last 40 lines, before this restart):"
   printf '%s\n' "$LIFTLINES" | sed 's/^/    | /'
+fi
+# r26b: what the Sky Deck's airlock and the two round doors (D028 the gate, D712 the ship's hatch) did since the server
+# last started -- each cycle, its sounds and steam, the games' reports and timings of those doors -- read before the
+# restart wipes the resource's memory (the in-game test of 2026-11-18 is in there when nothing restarted since)
+AIRLOCKLINES="$(serverlog_current_run | grep -a -E '\[crystal_palace\] airlock: |\[crystal_palace\] doors: .*(D028|D712)' | redact | tail -n 80 || true)"
+if [ -n "$AIRLOCKLINES" ]; then
+  log "the airlock and the round doors on this server since its last start (the last 80 lines, before this restart):"
+  printf '%s\n' "$AIRLOCKLINES" | sed 's/^/    | /'
+else
+  log "the airlock and the round doors on this server since its last start: no lines (nobody used them, or an older crystal_palace)"
 fi
 
 PUT_BACK_STARTED=""
@@ -413,6 +425,12 @@ if [ -f "$KIT/resources/crystal_palace/server/airlock.lua" ]; then
     *) put_back "crystal_palace's airlock does not run the kit's $KIT_AIRLOCKS airlock(s): ${airlockline##*airlock: }" ;;
   esac
   case "$airlockline" in *"NO Play3DSound"*) log "WARNING: this server has no package audio (Play3DSound): the airlock cycles without its sounds and announcer" ;; esac
+  # r26b: the games play the sounds on the server's cue (config airlock.audio = "client"), or the server does ("server")
+  case "$airlockline" in
+    *"which this server does not have"*) log "WARNING: config airlock.audio asks for the server's Play3DSound, which this server does not have: each game plays the airlock's sounds instead" ;;
+    *"sounds each game's own"*) log "the airlock's sounds: each game plays them on the server's cue (the announcer as the station's PA, the machine at the door; the games log what they played)" ;;
+    *"sounds the server's Play3DSound"*) log "the airlock's sounds: the server plays them (config airlock.audio = server, r26's way)" ;;
+  esac
   case "$airlockline" in *"NO Open77.effects"*) log "WARNING: this server has no effects registry (Open77.effects): the airlock cycles without its steam" ;; esac
 fi
 # Night City's doors that ask for a skill (server/ncdoors.lua, r19) log their settings at start: no line = no module
@@ -497,7 +515,8 @@ log "in game (r23): the Terrarium (L6): three snakes slither round its gardens (
 log "in game (r25): the NCX ship -- Orbital Air's rocket from NCX Spaceport -- docked at the Sky Port (its cabin with the Space Force One seats inside it), the Cynosure round doors at the ship's hatch and the Sky Deck's gate (press the interact key: they open for everyone near), Orbital Air's signs at the gate and on every third portrait billboard, NCX's departures and arrivals boards and the Moon and Mars holograms on the Sky Deck; players see them after their next game launch"
 log "in game (r25): Brendan talks -- walk up to a Brendan vending machine and press E (a joke, a free drink in your hand, a chat, or type anything), or just say it in the chat next to him; /brendan [joke | drink [name] | <anything>] at the nearest one; operators: /cp_brendan [status | on | off]"
 if [ -f "$KIT/resources/crystal_palace/server/airlock.lua" ]; then
-  log "in game (r26): the Sky Deck's round door is an airlock -- press F (or interact) at it: steam fights at its holes, the announcer says 'Pressure differential detected. Pressure stabilizing. Please wait.', the door opens for everyone with 'Operation completed. Operation completed. Welcome to the Crystal Palace.' (arrivals) or '... Have a safe flight.' (departures), and seals again with a clunk and a puff 8.5 s later; Arasaka, Militech and the EUROPEAN SPACE AGENCY on the Sky Deck; operators: /cp_airlock [status | cycle D028 [depart] | on | off]"
+  log "in game (r26): the Sky Deck's round door is an airlock -- press F (or interact) at it: steam fights at its holes, the announcer says 'Pressure differential detected. Pressure stabilizing. Please wait.', the door opens for everyone with 'Operation completed. Operation completed. Welcome to the Crystal Palace.' (arrivals) or '... Have a safe flight.' (departures), and seals again with a clunk and a puff 14 s later; Arasaka, Militech and the EUROPEAN SPACE AGENCY on the Sky Deck; operators: /cp_airlock [status | cycle D028 [depart] | on | off]"
+  log "in game (r26b): every joiner starts in the NCX ship's cabin at the Sky Port; out through the ship's hatch and the Sky Deck's airlock; each game plays the airlock's sounds itself (the announcer as the station's PA, on both sides of the door; the game's log has an 'airlock:' line for each sound); the round doors' bulkheads are sealed round the bore; players see the world after their next game launch"
 fi
 log "in game (r24): accent strip lights all through the palace -- along the floor edges of its halls, walkways and corridors, under the bars' and counters' lips, on every stair's nosing and along the railings -- each area in its own colour (a subtle glow); players see them after their next game launch (the launcher installs the new package)"
 log "in game (r22): the Galleria Casino's VIP rooms (the Platinum Room, High Limit, the Private Salon) under their cloud roofs: their glass doors and their tables are for VIP members (ACL permission crystal_palace.vip; staff and admins too); a guest who gets in is walked back out to the casino floor"

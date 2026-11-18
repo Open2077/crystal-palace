@@ -212,8 +212,9 @@ for i, s in enumerate((L.get("points") or {}).get("seats") or []):
     marks.append(("shuttle seat %d" % (i + 1), s[0], s[1], 4416.05))
 for k, p in sorted(((L.get("hotel") or {}).get("rooms") or {}).items()):
     marks.append(("hotel room %s" % k, p[0], p[1], p[2]))
-spawn = (-14997.08 - SX, 10479.86 - SY, 15416.0 - SZ)
+spawn = (-14996.34 - SX, 10439.77 - SY, 15416.0 - SZ)              # r26b: in the NCX ship's cabin
 marks.append(("join spawn 'here'", spawn[0], spawn[1], spawn[2]))
+marks.append(("r26's join spawn on the Sky Deck", -14997.08 - SX, 10479.86 - SY, 15416.0 - SZ))
 ok("spawn, travel, seat and hotel points to keep clear: 20 or more", len(marks) >= 20, len(marks))
 blocked = []
 for nm, mx, my, mz in marks:
@@ -3918,6 +3919,168 @@ for corp_, plane_, facing_, top_ in (("Arasaka", -5003.509, -1, LOGOS26.get("Ara
             _hid26.append((corp_, round(b_[1], 3), top_))
 ok("the deck's 8 glass roof beams hide no sign's top (each sign 0.3 m under a beam that runs in front of its face)",
    len(_beams26) == 8 and not _hid26, _hid26)
+
+# ============================================================================================== r26b
+print("== r26b: the round doors' bulkheads sealed round the bore")
+R26B = L.get("r26b") or {}
+SEAL26B = R26B.get("seal") or {}
+ARW26B = "base\\environment\\architecture\\common\\int\\int_mlt_jp_arasaka_a\\int_mlt_jp_arasaka_a_wall_a_l600.mesh"
+
+
+def _face26b(o, xs=(-6.0, 0.0), zs=(0.0, 4.0)):
+    """An Arasaka wall panel's visible face (local y 0.202, facing local +y) as it lies: its four corners (design
+    frame), its normal, and how deep the panel reaches behind its face."""
+    t_ = o["Transform"]
+    q_ = t_["Rotation"]
+    qq = (0.0, 0.0, 0.0, 1.0) if q_.get("IsIdentity") else (q_["X"], q_["Y"], q_["Z"], q_["W"])
+    s_, p_ = t_["Scale"], design(t_["Position"])
+    cs = []
+    for lx, lz in ((xs[0], zs[0]), (xs[1], zs[0]), (xs[1], zs[1]), (xs[0], zs[1])):
+        v = q_rotate(qq, (lx * s_["X"], 0.202 * s_["Y"], lz * s_["Z"]))
+        cs.append((p_[0] + v[0], p_[1] + v[1], p_[2] + v[2]))
+    n_ = q_rotate(qq, (0.0, 1.0, 0.0))
+    return cs, n_, 0.202 * s_["Y"]
+
+
+def _in_face26b(cs, x, z):
+    a, b, _, d_ = cs
+    ux, uz, vx, vz, wx, wz = b[0] - a[0], b[2] - a[2], d_[0] - a[0], d_[2] - a[2], x - a[0], z - a[2]
+    su = (wx * ux + wz * uz) / (ux * ux + uz * uz)
+    sv = (wx * vx + wz * vz) / (vx * vx + vz * vz)
+    return -1e-6 <= su <= 1.000001 and -1e-6 <= sv <= 1.000001
+
+
+def _dist_face26b(cs, x, z):
+    """The distance in the wall's plane from (x, z) to the face's rectangle (0 inside)."""
+    if _in_face26b(cs, x, z):
+        return 0.0
+    best = 1e9
+    for i_ in range(4):
+        a, b = cs[i_], cs[(i_ + 1) % 4]
+        ux, uz = b[0] - a[0], b[2] - a[2]
+        s_ = max(0.0, min(1.0, ((x - a[0]) * ux + (z - a[2]) * uz) / (ux * ux + uz * uz)))
+        best = min(best, math.hypot(a[0] + ux * s_ - x, a[2] + uz * s_ - z))
+    return best
+
+
+_doors26b = R26B.get("doors") or []
+ok("the layout seals both round doors' bulkheads (D028 the Sky Deck's gate, D712 the hatch): a collar of 24 plates a face "
+   "(r %.3f..%.2f) on both faces, 4 corner slabs on the deck's face" % (SEAL26B.get("r_in", 0), SEAL26B.get("r_out", 0)),
+   [d_["id"] for d_ in _doors26b] == ["D028", "D712"] and SEAL26B.get("plates") == 24 and
+   1.075 <= SEAL26B.get("r_in", 0) < 1.09 and SEAL26B.get("r_out", 0) >= 1.25, [d_["id"] for d_ in _doors26b])
+_R25RD = {d_["id"]: d_ for d_ in (R25.get("round_doors") or {}).get("doors", [])}
+_DRB = {dd["id"]: dd for dd in DR if dd["fitting"] == "round"}
+for d_ in _doors26b:
+    did = d_["id"]
+    nm = "%s %s" % (did, _DRB.get(did, {}).get("name", "?"))
+    y0, xc, zc, fl = d_["plane"], d_["x"], d_["zc"], d_["floor"]
+    ok("%s: the seal's frame is the door's: its bulkhead's plane (%.3f), the bore's centre (x %.2f, %.2f m over the floor)"
+       % (did, y0, xc, zc - fl), did in _R25RD and abs(_R25RD[did]["plane"] - y0) < 1e-6 and did in _DRB and
+       abs(_DRB[did]["cy"] - y0) < 0.002 and abs(_DRB[did]["cx"] - xc) < 0.002 and abs(zc - fl - 0.95) < 1e-6 and
+       abs(_DRB[did]["z"] - fl) < 0.002, (did, y0))
+    collar_ = [o for o in added.values() if o["Name"] == nm + " bulkhead collar"]
+    dcorn_ = [o for o in added.values() if o["Name"] == nm + " bulkhead corner (deck face)"]
+    gcorn_ = [o for o in added.values() if o["Name"] == nm + " bulkhead corner"]
+    walls_ = [o for o in added.values() if o["Name"] == nm + " bulkhead wall"]
+    ids_ = sorted(pl["id"] for pl in d_["plates"])
+    ok("%s: its %d collar plates in the project, as the layout lists them, all the Arasaka wall panel at the collar's size "
+       "(%.3f x %.3f m, 1.6 cm deep)" % (did, len(ids_), SEAL26B.get("plate_l", 0), SEAL26B.get("plate_h", 0)),
+       sorted(o["Id"] for o in collar_) == ids_ and len(ids_) >= 36 and
+       all(o["Mesh"]["Path"] == ARW26B and abs(o["Transform"]["Scale"]["X"] * 6.0 - SEAL26B["plate_l"]) < 1e-4 and
+           abs(o["Transform"]["Scale"]["Z"] * 4.0 - SEAL26B["plate_h"]) < 1e-4 and abs(o["Transform"]["Scale"]["Y"] - 0.08) < 1e-6
+           for o in collar_), (len(collar_), len(ids_)))
+    # each plate as it lies: facing straight out of its face of the bulkhead, its face 2.0 or 2.8 cm proud of the wall's
+    # plane, its body (1.6 cm) wholly on its own side
+    side_ = {}
+    bad_ = []
+    for o in collar_:
+        cs, n_, deep = _face26b(o)
+        fy = sum(c[1] for c in cs) / 4.0
+        side = "gangway" if n_[1] < 0 else "deck"
+        side_.setdefault(side, []).append(cs)
+        off = (fy - y0) * (1 if side == "deck" else -1)
+        if abs(abs(n_[1]) - 1.0) > 1e-5 or max(abs(c[1] - fy) for c in cs) > 1e-4 or \
+                min(abs(off - 0.020), abs(off - 0.028)) > 5e-4 or off - deep < 0.002:
+            bad_.append((o["Id"][-6:], side, round(off, 4), [round(v, 4) for v in n_]))
+    ok("%s: every plate faces straight out of its face (21 to the gangway, 21 to the deck), 2.0 or 2.8 cm proud of the wall, "
+       "its body clear of the wall's plane" % did,
+       not bad_ and len(side_.get("gangway", [])) == len(side_.get("deck", [])) == len(collar_) // 2, bad_[:4])
+    # alternate plates differ in depth (no two overlapping plates share a plane)
+    same_ = 0
+    for side, faces_ in side_.items():
+        for i_ in range(len(faces_)):
+            for j_ in range(i_ + 1, len(faces_)):
+                a_, b_ = faces_[i_], faces_[j_]
+                if abs(a_[0][1] - b_[0][1]) < 0.004:
+                    ca = (sum(c[0] for c in a_) / 4, sum(c[2] for c in a_) / 4)
+                    cb = (sum(c[0] for c in b_) / 4, sum(c[2] for c in b_) / 4)
+                    if math.hypot(ca[0] - cb[0], ca[1] - cb[1]) < 0.36 and any(_in_face26b(a_, c[0], c[2]) for c in b_) or \
+                            any(_in_face26b(b_, c[0], c[2]) for c in a_):
+                        same_ += 1
+    ok("%s: no two overlapping plates share a plane (the alternate plates 8 mm apart: no flicker where they overlap)" % did,
+       same_ == 0, same_)
+    # coverage, from the project's own transforms: every point 1.09..1.30 m from the bore's centre, every half degree,
+    # above the floor, inside a plate -- on each face
+    miss_ = {"gangway": [], "deck": []}
+    for side in ("gangway", "deck"):
+        faces_ = side_.get(side, [])
+        for i_ in range(720):
+            th_ = math.radians(i_ * 0.5)
+            for j_ in range(43):
+                r_ = 1.09 + j_ * 0.005
+                x_, z_ = xc + r_ * math.cos(th_), zc + r_ * math.sin(th_)
+                if z_ < fl + 0.01:
+                    continue
+                if not any(_in_face26b(cs, x_, z_) for cs in faces_):
+                    miss_[side].append((i_ * 0.5, round(r_, 3)))
+    ok("%s: the collar covers every point 1.09..1.30 m from the bore's centre on both faces (every 0.5 deg and 5 mm, above "
+       "the floor; the walls' octagon reaches 1.21 m)" % did, not miss_["gangway"] and not miss_["deck"],
+       (miss_["gangway"][:3], miss_["deck"][:3]))
+    # the bore stays as it was: no plate reaches more than 1.1 cm inside the bore's rim (1.09 m)
+    near_ = min([_dist_face26b(_face26b(o, (-6.001, 0.0), (0.0, 4.001))[0], xc, zc) for o in collar_] or [0.0])
+    ok("%s: the bore stays open: the plates come no nearer its centre than %.4f m (the rim 1.09 m, 1.1 cm at most inside it)"
+       % (did, near_), near_ >= 1.079, near_)
+    # the deck's corner slabs: where the gangway's are (the same rectangle in the wall's plane), facing the deck, 1 cm proud
+    gq_ = sorted([_face26b(o)[0] for o in gcorn_], key=lambda cs: (round(sum(c[0] for c in cs), 2), round(sum(c[2] for c in cs), 2)))
+    dq_ = sorted([_face26b(o) for o in dcorn_], key=lambda f_: (round(sum(c[0] for c in f_[0]), 2), round(sum(c[2] for c in f_[0]), 2)))
+    cbad_ = []
+    if len(gq_) == 4 and len(dq_) == 4:
+        for g_, (cs, n_, deep) in zip(gq_, dq_):
+            fy = sum(c[1] for c in cs) / 4.0
+            mid_g = (sum(c[0] for c in g_) / 4, sum(c[2] for c in g_) / 4)
+            mid_d = (sum(c[0] for c in cs) / 4, sum(c[2] for c in cs) / 4)
+            same_rect = math.hypot(mid_g[0] - mid_d[0], mid_g[1] - mid_d[1]) < 0.002 and \
+                all(any(math.hypot(c[0] - e[0], c[2] - e[2]) < 0.002 for e in g_) for c in cs)
+            if not same_rect or n_[1] < 0.99999 or abs(fy - y0 - 0.010) > 5e-4 or fy - deep < y0 + 0.001:
+                cbad_.append((round(mid_d[0], 3), round(mid_d[1], 3), round(fy - y0, 4), same_rect))
+    ok("%s: the deck's face has the 4 slanted corners too (the gangway's rectangles, facing the deck, 1 cm proud, no deeper "
+       "than that)" % did, len(gq_) == 4 and len(dq_) == 4 and not cbad_, (len(gq_), len(dq_), cbad_[:2]))
+    # the bulkhead's face closed outside the bore on both faces: every point of the wall's plane from 2.5 m west to 2.5 m
+    # east of the bore and from the floor to 3.55 m, further than 1.09 m from the bore's centre, lies in a wall panel, a
+    # corner or a collar plate facing that way
+    shut_ = {"gangway": [], "deck": []}
+    for side, want in (("gangway", -1.0), ("deck", 1.0)):
+        faces_ = []
+        for o in walls_ + (gcorn_ if side == "gangway" else dcorn_) + collar_:
+            cs, n_, deep = _face26b(o)
+            fy = sum(c[1] for c in cs) / 4.0
+            if n_[1] * want > 0.99999 and -0.001 <= (fy - y0) * want <= 0.03:
+                faces_.append(cs)
+        for i_ in range(201):
+            x_ = xc - 2.5 + i_ * 0.025
+            for k_ in range(142):
+                z_ = fl + 0.01 + k_ * 0.025
+                if math.hypot(x_ - xc, z_ - zc) <= 1.09:
+                    continue
+                if not any(_in_face26b(cs, x_, z_) for cs in faces_):
+                    shut_[side].append((round(x_ - xc, 3), round(z_ - fl, 3)))
+    ok("%s: the bulkhead is closed outside the bore on both faces: from the gangway and from the deck every point of its "
+       "plane (5 x 3.55 m round the door, 2.5 cm apart) further than 1.09 m from the bore's centre is a wall, a corner or "
+       "the collar" % did, not shut_["gangway"] and not shut_["deck"], (shut_["gangway"][:3], shut_["deck"][:3]))
+_ccol26b = [c_ for c_ in collisions.values() if "bulkhead collar" in (c_["Name"] or "") or "(deck face)" in (c_["Name"] or "")]
+ok("the seal adds no collision (the way through each bore is as it was) and no elements",
+   not _ccol26b and (R26B.get("added") or {}).get("collisions") == 0 and (R26B.get("added") or {}).get("elements") == 0 and
+   (R26B.get("added") or {}).get("meshes") == sum(len(d_["plates"]) + 4 for d_ in _doors26b), (len(_ccol26b), R26B.get("added")))
 
 print("== r17: the project's size")
 _size = os.path.getsize(world_path)

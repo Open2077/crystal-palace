@@ -23,9 +23,15 @@
 --     the cycle's end. This game times the door's opening and closing (from its command to the door at rest) and tells
 --     the server, which lines the seal's clunk up with it.
 --   * (r26) a change the server sends is shown at once (not at the next scan): the door moves with the server's sounds.
+--   * (r26b) a door this game moves is in transit until it is at rest that way (seen moving, or TRANSIT_SETTLE_MS after
+--     the command), at most its opening time and a margin (the Cynosure door takes 6.3..6.6 s): no report and no second
+--     command meanwhile; a door that came to rest that way and then moves again is the player's. r26 took the door's
+--     old state, read in the first scan after its own command (before the door starts to move), for the player's move:
+--     it told the server "this player shut it" right after the server opened it (the server shut it again) and "opened
+--     it" right after it shut an airlock (the server cycled it again), and sent the same command twice.
 -- Everything is logged as [crystal_palace] doors: ... in the game's Open77 log: the first doors found, every change it
 -- makes and why, every report, every failure (at most once a minute each), a summary every minute on the station.
-local VERSION = "0.18.0"
+local VERSION = "0.18.1"
 local SCAN_MS = 250                -- how often the doors around the player are looked at
 local NEAR_RADIUS = 45.0           -- Open77.doors.near's radius
 local MATCH_ACROSS = 0.9           -- a game door within this of a station door's place (across) is that door
@@ -44,6 +50,10 @@ local ASK_GAP_MS = 1200            -- (r26) an airlock: F and the interact of on
 local TIME_POLL_MS = 50            -- (r26) an airlock's door is timed this finely after this game moves it ...
 local TIME_MAX_MS = 12000          -- ... for at most this long
 local TIME_GAP_MS = 20000          -- ... and told to the server at most this often per door and way
+local TRANSIT_MARGIN_MS = 1500     -- (r26b) a door this game moved is in transit for its opening time and this ...
+local TRANSIT_DEFAULT_MS = 3000    -- ... (this long when the game does not say its opening time) ...
+local TRANSIT_MAX_MS = 15000       -- ... at most this long; it ends sooner when the door is at rest that way (seen moving,
+local TRANSIT_SETTLE_MS = 600      -- or this long after the command), or moves again after it came to rest (the player)
 
 local function log(fmt, ...)
     print(("[crystal_palace] " .. fmt):format(...))
@@ -87,7 +97,10 @@ local nativeToId = {}              -- (r26) the game's door id -> station door i
 local askedAt = {}                 -- (r26) station door id -> when this game last asked for its cycle
 local timedAt = {}                 -- (r26) "id:open"/"id:close" -> when this game last told the server a timing
 local fieldsNoted = {}             -- (r26) station door id -> true once its live state's fields were logged
-local stats2 = { asks = 0, timings = 0 }
+local transit = {}                 -- (r26b) station door id -> { open, at, untilMs, sawBusy } while the door this game moved moves
+local moveMs = {}                  -- (r26b) "id:open"/"id:close" -> how long this game measured it (ms)
+local openingTime = {}             -- (r26b) station door id -> the game's openingTime (seconds) of its door
+local stats2 = { asks = 0, timings = 0, transits = 0, transitLate = 0, held = 0 }
 
 local function failed(what, reason)
     local t = nowMs()
@@ -198,6 +211,8 @@ local function timeDoor(d, nid, wantOpen)
                 log("doors: %s %s %s in %d ms in this game (moving %s ms)%s", d.id, d.name, wantOpen and "opened" or "shut",
                     ms, busyAt and tostring(nowMs() - busyAt) or "?", wasBusy and "" or " (never seen busy)")
                 local k = d.id .. ":" .. way
+                moveMs[k] = ms
+                if transit[d.id] and transit[d.id].open == wantOpen then transit[d.id] = nil end   -- (r26b) at rest
                 if not timedAt[k] or nowMs() - timedAt[k] >= TIME_GAP_MS then
                     timedAt[k] = nowMs()
                     stats2.timings = stats2.timings + 1
@@ -212,13 +227,31 @@ local function timeDoor(d, nid, wantOpen)
     end)
 end
 
+--- (r26b) how long door d may take to move here: the longer of what this game measured and the game's own openingTime
+--- (a short measurement may be wrong: r26 timed the airlock at 0.7 s once), and a margin
+local function transitMs(d, nid, wantOpen)
+    if not openingTime[d.id] and nid and type(D.state) == "function" then         -- (read again until the game says it)
+        local ok, st = pcall(D.state, nid)
+        openingTime[d.id] = (ok and type(st) == "table" and tonumber(st.openingTime)) or false
+    end
+    local m = math.max(moveMs[d.id .. ":" .. (wantOpen and "open" or "close")] or 0,
+        (openingTime[d.id] and openingTime[d.id] > 0) and openingTime[d.id] * 1000 or 0)
+    if m <= 0 then return TRANSIT_DEFAULT_MS end
+    return math.max(1000, math.min(TRANSIT_MAX_MS, math.floor(m + TRANSIT_MARGIN_MS)))
+end
+
 local function command(d, nid, wantOpen, why)
     local ok = call(D.setOpen, "Open77.doors.setOpen(" .. d.id .. ")", nid, wantOpen, true)
-    commanded[d.id] = { open = wantOpen, at = nowMs(), failed = not ok }   -- a door that would not move: again in 2 s
+    commanded[d.id] = { open = wantOpen, at = nowMs(), failed = not ok, graceMs = COMMAND_GRACE_MS }   -- (would not move: again in 2 s)
     if ok then
-        lastSeen[d.id] = wantOpen        -- the state this game put it in: a change after this is somebody else's
+        -- (r26b) in transit until it has moved and come to rest that way: the scans neither report it nor command it
+        -- again meanwhile (r26 set lastSeen here and took the old state of the next scan for the player's move)
+        local ms = transitMs(d, nid, wantOpen)
+        transit[d.id] = { open = wantOpen, at = nowMs(), untilMs = nowMs() + ms, sawBusy = false }
+        commanded[d.id].graceMs = math.max(COMMAND_GRACE_MS, ms + 2000)   -- its end is this game's move too
+        stats2.transits = stats2.transits + 1
         applied = applied + 1
-        log("doors: %s %s %s (%s)", d.id, d.name, wantOpen and "opened" or "shut", why)
+        log("doors: %s %s %s (%s) -- in transit up to %.1f s", d.id, d.name, wantOpen and "opened" or "shut", why, ms / 1000)
         if airlocks[d.id] then timeDoor(d, nid, wantOpen) end
     end
 end
@@ -279,6 +312,8 @@ RegisterNetEvent("crystal_palace:doors:set", function(msg)
         local al = {}
         for id in pairs(airlocks) do al[#al + 1] = id end
         table.sort(al)
+        -- (r26b) how the airlocks' sounds are played here (client/airlock.lua: the clips, the doors, the distances)
+        CrystalPalace.airlockAudio = type(msg.airlockAudio) == "table" and msg.airlockAudio or nil
         if #al > 0 or next(before) then log("doors: airlocks (F asks the server for a cycle): %s", #al > 0 and table.concat(al, ", ") or "none") end
         local granted, n = {}, 0
         for g, yes in pairs(accessOk) do if yes then granted[#granted + 1] = g end end
@@ -298,9 +333,10 @@ RegisterNetEvent("crystal_palace:doors:set", function(msg)
                 pending[id] = nil
             end
             -- (r26) shown at once, not at the next scan: the door moves with the server's sounds (the airlock's release
-            -- and seal start with this message)
-            if onStation and D and native[id] and lastSeen[id] ~= (isOpen == true) then
-                command(d, native[id], isOpen == true, isOpen and "the server opened it" or "the server shut it")
+            -- and seal start with this message). (r26b) Not again while it moves there already.
+            local want, tr = isOpen == true, transit[id]
+            if onStation and D and native[id] and not (tr and tr.open == want) and (lastSeen[id] ~= want or tr) then
+                command(d, native[id], want, isOpen and "the server opened it" or "the server shut it")
             end
         end
     end
@@ -315,6 +351,7 @@ local function scan()
             onStation = false
             native, commanded, pending, locked, lastSeen = {}, {}, {}, {}, {}
             policy, nativeToId = {}, {}      -- (r26) the game's door ids change when the station streams in again
+            transit, openingTime = {}, {}    -- (r26b)
             log("doors: off the station -- %d change(s) shown, %d report(s) sent", applied, reported)
         end
         return
@@ -408,7 +445,29 @@ local function scan()
             local isOpen = n.open == true
             local before = lastSeen[d.id]
             lastSeen[d.id] = isOpen
-            if not n.busy then
+            -- (r26b) a door this game moved: in transit until it has moved and is at rest that way, or its time is up
+            local tr = transit[d.id]
+            if tr then
+                if n.busy then tr.sawBusy = true end
+                local atRest = not n.busy and isOpen == tr.open
+                if atRest then tr.reached = true end
+                if atRest and (tr.sawBusy or t - tr.at >= TRANSIT_SETTLE_MS) then
+                    transit[d.id], tr = nil, nil                 -- arrived
+                elseif tr.reached and not n.busy and isOpen ~= tr.open then
+                    transit[d.id], tr = nil, nil                 -- it was at rest that way and moved again: the player's
+                elseif t >= tr.untilMs then
+                    if isOpen ~= tr.open or n.busy then
+                        stats2.transitLate = stats2.transitLate + 1
+                        log("doors: %s %s: %s %.1f s after this game %s it%s -- following the server again", d.id, d.name,
+                            n.busy and "still moving" or (isOpen and "open" or "shut"), (t - tr.at) / 1000,
+                            tr.open and "opened" or "shut", tr.sawBusy and "" or " (never seen moving)")
+                    end
+                    transit[d.id], tr = nil, nil
+                else
+                    stats2.held = stats2.held + 1          -- moving: no report, no second command
+                end
+            end
+            if not tr and not n.busy then
                 local want = serverOpen[d.id] == true
                 local p = pending[d.id]
                 if p and t - p.at > PENDING_MS then
@@ -420,7 +479,7 @@ local function scan()
                 end
                 if isOpen ~= want then
                     local c = commanded[d.id]
-                    local mine = c and c.open == isOpen and t - c.at < COMMAND_GRACE_MS
+                    local mine = c and c.open == isOpen and t - c.at < (c.graceMs or COMMAND_GRACE_MS)
                     local dx, dy = x - d.x, y - d.y
                     local dist = math.sqrt(dx * dx + dy * dy)
                     -- the player's own move: the door changed since the last look, this game did not move it, they stand at it
@@ -445,9 +504,10 @@ local function scan()
         local text = ("doors: on the station: %d scan(s), up to %d game door(s) around, up to %d matched (%d loosely), up "
             .. "to %d matching none; %d station door(s) found so far; %d change(s) shown, %d report(s); F pressed %d time(s): "
             .. "%d opened by the game, %d asked of the server, %d refused, %d at no station door; airlocks: %d ask(s), %d "
-            .. "timing(s)"):format(stats.scans, stats.around, stats.matched, stats.loose, stats.unmatched, found, applied,
+            .. "timing(s); doors this game moved: %d, %d of them past their time, %d look(s) held while moving"):format(
+            stats.scans, stats.around, stats.matched, stats.loose, stats.unmatched, found, applied,
             reported, stats.keys, stats.keyOpened, stats.keyReported, stats.keyRefused, stats.keyNothing, stats2.asks,
-            stats2.timings)
+            stats2.timings, stats2.transits, stats2.transitLate, stats2.held)
         if text ~= lastSummaryText then
             lastSummaryText = text
             log("%s", text)

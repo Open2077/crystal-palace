@@ -11,7 +11,7 @@
 -- the chat works without any of this (the server listens to the chat).
 -- Logged as "[crystal_palace] brendan: ..." in the game's Open77 log: the start line (machines, anchors, key, page), the
 -- menu opening and closing and why, each ask, refusals and failures (at most once a minute each).
-local VERSION = "0.18.0"
+local VERSION = "0.18.1"
 local MACHINES = (CrystalPalace.layout and CrystalPalace.layout.brendans) or {}
 local TALK = 3.2          -- the prompt and E work this close (the server's config.brendan.talkRadius)
 local LEAVE = 5.0         -- the menu closes past this

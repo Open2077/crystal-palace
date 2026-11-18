@@ -1,4 +1,4 @@
--- Crystal Palace (server): the Sky Deck's airlock (r26, 0.18.0).
+-- Crystal Palace (server): the Sky Deck's airlock (r26, 0.18.0; r26b, 0.18.1: the sounds played by each game).
 --
 -- The round vault door at the Sky Deck's gate (config.airlock.doors: D028) is an airlock. It does not simply open: a
 -- player presses F (or the game's interact) at it and their game asks the server (crystal_palace:airlock:request; a door
@@ -8,8 +8,7 @@
 --   * pressure: the lock lets go and steam fights at the seal -- Phantom Liberty's Cynosure steam jets out of the holes
 --     round the door's lock ring and round its bore (Open77.effects.create, one jet per hole, in six groups that start
 --     apart, each expiring with the cycle); the vent's sound and the announcer: "Pressure differential detected.
---     Pressure stabilizing. Please wait." (Play3DSound: the server's timeline, every game in the bucket within
---     hearRadius hears the same moment);
+--     Pressure stabilizing. Please wait.";
 --   * open (the line's last word and a beat later): the door opens for everyone (server/doors.lua), the release sound
 --     with it (the clamps, the rush, the servo), a burst out of every hole, and the announcer: "Operation completed.
 --     Operation completed. Welcome to the Crystal Palace." when the asker came from the arrivals' side (the gangway),
@@ -18,6 +17,15 @@
 --     the seal sound is started so its clunk lands when the door's lock bites -- the players' games time the door's
 --     closing and opening (crystal_palace:airlock:timing) and the server lines the seal up with what they measured
 --     (config closeAnimMs until one has) -- with a puff of steam over the bore at that moment.
+-- The sounds (r26b, config airlock.audio = "client"): the server sends each game in the bucket within hearRadius a cue
+-- (crystal_palace:airlock:cue) at the moment a sound starts, and the game plays it itself (client/airlock.lua): the
+-- machine at the door (3D), the announcer as the station's PA (2D, full volume within paRadius of the door, on either
+-- side of it) -- with r26's server sounds the owner heard no announcer in the gangway between the hatch and the door,
+-- only on the Sky Deck; each game logs what it played and how it went. airlock.audio = "server": r26's way (Play3DSound:
+-- the server's timeline; a server without it falls back to the cues).
+-- The doors' changes settle (r26b): a game's report that contradicts the server's own change of an airlock within its
+-- settle time (the door's measured opening or closing and settleMarginMs) is the door still moving in that game, not a
+-- player: server/doors.lua drops it (CrystalPalace.doorSettleMs) -- r26 took such a report for an ask and cycled again.
 -- An operator's /cp_doors open/close works as before (with the release and the seal). /cp_airlock [status | cycle <door>
 -- [depart] | on | off] (ACL command.cp_airlock). Off: the airlocks are ordinary doors again (every game told).
 -- Everything is logged as "[crystal_palace] airlock: ...": the start line, every ask and what came of it, each phase
@@ -42,8 +50,11 @@ local BUSY_NOTE_MS = tonumber(acfg.busyNoteMs) or 2500
 local OPEN_BEAT_MS = tonumber(acfg.openBeatMs) or 250
 local RELEASE_DELAY_MS = tonumber(acfg.releaseDelayMs) or 150
 local VOICE_AFTER_OPEN_MS = tonumber(acfg.voiceAfterOpenMs) or 800
-local HOLD_OPEN_MS = tonumber(acfg.holdOpenMs) or 8500
-local CLOSE_ANIM_MS = tonumber(acfg.closeAnimMs) or 1200
+local HOLD_OPEN_MS = tonumber(acfg.holdOpenMs) or 14000
+local CLOSE_ANIM_MS = tonumber(acfg.closeAnimMs) or 6400
+local OPEN_ANIM_MS = tonumber(acfg.openAnimMs) or 6400
+local SETTLE_MARGIN_MS = tonumber(acfg.settleMarginMs) or 2500
+local PA_RADIUS = tonumber(acfg.paRadius) or 12.0
 local HEAR = tonumber(acfg.hearRadius) or 40.0
 local FULL = tonumber(acfg.fullRadius) or 4.0
 local LOG_EVERY_MS = tonumber(acfg.logEveryMs) or 60000
@@ -151,7 +162,7 @@ local function who(id) return id and ("player " .. tostring(id)) or "the console
 
 -- ------------------------------------------------------------------ stats and failures
 local stats = { asks = 0, routed = 0, cycles = 0, opened = 0, sealed = 0, busy = 0, alreadyOpen = 0, refused = 0,
-                sounds = 0, soundFailed = 0, jets = 0, jetFailed = 0, timings = 0, since = 0 }
+                sounds = 0, soundFailed = 0, cues = 0, jets = 0, jetFailed = 0, timings = 0, since = 0 }
 local failNote = {}
 local function failed(what, reason)
     local k = what .. ": " .. tostring(reason)
@@ -161,9 +172,16 @@ local function failed(what, reason)
     log("airlock: %s failed: %s", what, tostring(reason))
 end
 
--- ------------------------------------------------------------------ sounds (the server's timeline) and steam
+-- ------------------------------------------------------------------ sounds and steam
 local SOUND_API = type(Play3DSound) == "function"
 local FX_API = type(Open77) == "table" and type(Open77.effects) == "table" and type(Open77.effects.create) == "function"
+-- r26b: "client" (each game plays the sounds on the server's cue) or "server" (r26: Play3DSound, one timeline); a server
+-- without Play3DSound uses the cues whatever config says
+local WANT_AUDIO = tostring(acfg.audio or "client")
+local AUDIO = (WANT_AUDIO == "server" and SOUND_API) and "server" or "client"
+local PA_KINDS = { pressure = true, welcome = true, departure = true }      -- the announcer: the station's PA
+local KINDS = { "vent", "pressure", "release", "welcome", "departure", "seal" }
+local cueSeq = 0
 
 local function soundFile(kind)
     local s = SOUNDS[kind]
@@ -171,10 +189,55 @@ local function soundFile(kind)
     return (s.file:gsub("%%s", VOICE))
 end
 
---- plays clip `kind` at the door's bore for the games in `bucket`; the handle is released once it has played
+--- (r26b) the games in `bucket` within hearRadius of the door's bore: list of { id, dist }, by player id
+local function audience(bucket, a)
+    local out = {}
+    local ok, all = pcall(Open77.players.positions)
+    for id, p in pairs(ok and type(all) == "table" and all or {}) do
+        local pid = tonumber(id)
+        if pid and type(p) == "table" and tonumber(p.bucket) == bucket and type(p.x) == "number" then
+            local dx, dy, dz = p.x - a.centre.x, p.y - a.centre.y, (p.z or a.centre.z) - a.centre.z
+            local dist = math.sqrt(dx * dx + dy * dy + dz * dz)
+            if dist <= HEAR then out[#out + 1] = { id = pid, dist = dist } end
+        end
+    end
+    table.sort(out, function(x, y) return x.id < y.id end)
+    return out
+end
+
+--- (r26b) clip `kind` starts now: a cue to every game around the door, each plays it itself (client/airlock.lua) -- the
+--- machine at the door, the announcer as the PA. Returns the cue's number.
+local function cue(kind, bucket, a, why, file, seconds)
+    cueSeq = cueSeq + 1
+    local payload = { seq = cueSeq, door = a.id, kind = kind, file = file, seconds = seconds,
+        volume = tonumber(SOUNDS[kind].volume) or 1.0, pa = PA_KINDS[kind] == true,
+        at = { x = a.centre.x, y = a.centre.y, z = a.centre.z }, fwd = { x = a.fwd.x, y = a.fwd.y },
+        full = FULL, hear = HEAR, paRadius = PA_RADIUS }
+    local names, sent = {}, 0
+    for _, g in ipairs(audience(bucket, a)) do
+        local ok, res, reason = pcall(TriggerClientEvent, "crystal_palace:airlock:cue", g.id, payload)
+        if ok and res ~= false then
+            sent = sent + 1
+            names[#names + 1] = ("%d (%.1f m)"):format(g.id, g.dist)
+        else
+            stats.soundFailed = stats.soundFailed + 1
+            failed("the cue to player " .. g.id, ok and reason or res)
+        end
+    end
+    stats.sounds = stats.sounds + 1
+    stats.cues = stats.cues + sent
+    log("airlock: %s: cue #%d %s (%s, %.2f s%s) to %d game(s) in bucket %d%s%s", a.id, cueSeq, kind, file, seconds,
+        payload.pa and ", the PA" or "", sent, bucket, sent > 0 and (": player " .. table.concat(names, ", player ")) or
+        (" (nobody within %.0f m)"):format(HEAR), why and (" -- " .. why) or "")
+    return cueSeq
+end
+
+--- plays clip `kind` for the games in `bucket` (r26b: the cue; "server": at the door's bore on the server's timeline, the
+--- handle released once it has played)
 local function playSound(kind, bucket, a, why)
     local file, seconds = soundFile(kind), clipSeconds(kind)
     if not file or not seconds then failed("sound " .. tostring(kind), "not in config.airlock.sounds") return nil end
+    if AUDIO == "client" then return cue(kind, bucket, a, why, file, seconds) end
     if not SOUND_API then
         stats.soundFailed = stats.soundFailed + 1
         failed("sound " .. kind, "this server has no Play3DSound (audio.network)")
@@ -233,10 +296,15 @@ local function median(list)
     return t[math.floor((#t + 1) / 2)]
 end
 
---- how long the door takes to shut in the games (ms): what they measured, else config
+--- how long the door takes to shut in the games (ms): what they measured, else config (r26b: up to 15 s -- the
+--- Cynosure door takes 6.3..6.6 s in the game, r26 cut it to 6 s)
 local function closeAnim(a)
     local m = median(a.timing.close)
-    return math.max(300, math.min(6000, m or CLOSE_ANIM_MS)), m ~= nil
+    return math.max(300, math.min(15000, m or CLOSE_ANIM_MS)), m ~= nil
+end
+local function openAnim(a)
+    local m = median(a.timing.open)
+    return math.max(300, math.min(15000, m or OPEN_ANIM_MS)), m ~= nil
 end
 
 -- ------------------------------------------------------------------ the doors' changes (server/doors.lua)
@@ -285,6 +353,32 @@ function CrystalPalace.airlockIds()
     local out = {}
     if enabled then for _, id in ipairs(airlockIds) do out[id] = true end end
     return out
+end
+
+--- (server/doors.lua, r26b) how long a change the server made to door `id` takes to settle in the games: a game's report
+--- against it within this is the door still moving there, not a player (nil: not an airlock -- doors.settleMs)
+function CrystalPalace.doorSettleMs(id)
+    local a = enabled and AIRLOCKS[id]
+    if not a then return nil end
+    return math.max((closeAnim(a)), (openAnim(a))) + SETTLE_MARGIN_MS
+end
+
+--- (server/doors.lua, r26b) what the games need to play the airlocks' sounds themselves, sent with the doors' snapshot:
+--- the clips (they decode them ahead when they come near an airlock), the distances
+function CrystalPalace.airlockAudio()
+    if not enabled then return { mode = "off" } end
+    if AUDIO ~= "client" then return { mode = AUDIO } end
+    local files = {}
+    for _, kind in ipairs(KINDS) do
+        local f = soundFile(kind)
+        if f then files[#files + 1] = { kind = kind, file = f, seconds = clipSeconds(kind), pa = PA_KINDS[kind] == true } end
+    end
+    local doorsAt = {}
+    for _, id in ipairs(airlockIds) do
+        local a = AIRLOCKS[id]
+        doorsAt[id] = { x = a.centre.x, y = a.centre.y, z = a.centre.z }
+    end
+    return { mode = "client", files = files, doors = doorsAt, hear = HEAR, full = FULL, paRadius = PA_RADIUS }
 end
 
 -- ------------------------------------------------------------------ the cycle
@@ -396,7 +490,7 @@ function CrystalPalace.airlockAsk(playerId, id, how, pos)
         end
         return true
     end
-    local s = (pos.x - a.centre.x) * a.fwd.x + (pos.y - a.centre.y) * a.fwd.y
+    local s = (pos.x - cx) * a.fwd.x + (pos.y - cy) * a.fwd.y          -- (r26b) which side of the wall, not of the pivot
     startCycle(bucket, a, playerId, s < 0 and "back" or "front", ("%s, %.1f m away"):format(tostring(how), across))
     return true
 end
@@ -449,10 +543,11 @@ end)
 -- ------------------------------------------------------------------ operators
 local function statusLines()
     log("airlock: %s -- %d door(s), voice %s, opens %.2f s after the ask, holds open %.1f s; %d ask(s) (%d routed from "
-        .. "door reports), %d cycle(s), %d opened, %d sealed, %d busy, %d open already, %d refused; %d sound(s) (%d failed), "
-        .. "%d jet(s) (%d failed), %d timing(s)", enabled and "on" or "off", #airlockIds, VOICE, OPEN_DELAY_MS / 1000,
+        .. "door reports), %d cycle(s), %d opened, %d sealed, %d busy, %d open already, %d refused; %d sound(s) (%s, %d "
+        .. "failed), %d jet(s) (%d failed), %d timing(s)", enabled and "on" or "off", #airlockIds, VOICE, OPEN_DELAY_MS / 1000,
         HOLD_OPEN_MS / 1000, stats.asks, stats.routed, stats.cycles, stats.opened, stats.sealed, stats.busy, stats.alreadyOpen,
-        stats.refused, stats.sounds, stats.soundFailed, stats.jets, stats.jetFailed, stats.timings)
+        stats.refused, stats.sounds, AUDIO == "client" and (stats.cues .. " cue(s) to the games") or "Play3DSound",
+        stats.soundFailed, stats.jets, stats.jetFailed, stats.timings)
     for _, id in ipairs(airlockIds) do
         local a = AIRLOCKS[id]
         local live = {}
@@ -460,10 +555,12 @@ local function statusLines()
             if c.a == a then live[#live + 1] = ("bucket %d %.1f s"):format(c.bucket, (nowMs() - c.startedAt) / 1000) end
         end
         local anim, measured = closeAnim(a)
-        log("airlock: %s at %s, arrivals from its %s; cycling: %s; the door shuts in %.2f s (%s), opens in %s",
-            describe(a.door), fmtPos(a.centre), a.arrive, #live > 0 and table.concat(live, ", ") or "no", anim / 1000,
-            measured and ("measured, " .. #a.timing.close) or "config", median(a.timing.open) and
-            (("%.2f s (measured, %d)"):format(median(a.timing.open) / 1000, #a.timing.open)) or "? (not measured yet)")
+        local oanim, omeasured = openAnim(a)
+        log("airlock: %s at %s, arrivals from its %s; cycling: %s; the door shuts in %.2f s (%s), opens in %.2f s (%s); "
+            .. "a game's report against the server's change is dropped for %.1f s", describe(a.door), fmtPos(a.centre),
+            a.arrive, #live > 0 and table.concat(live, ", ") or "no", anim / 1000,
+            measured and ("measured, " .. #a.timing.close) or "config", oanim / 1000,
+            omeasured and ("measured, " .. #a.timing.open) or "config", CrystalPalace.doorSettleMs(id) / 1000)
     end
 end
 
@@ -526,12 +623,16 @@ do
         names[#names + 1] = ("%s (arrivals from its %s, %d jets)"):format(describe(a.door), a.arrive, #a.jets)
     end
     local files = {}
-    for _, kind in ipairs({ "vent", "pressure", "release", "welcome", "departure", "seal" }) do files[#files + 1] = soundFile(kind) or "?" end
+    for _, kind in ipairs(KINDS) do files[#files + 1] = soundFile(kind) or "?" end
+    local audioText = AUDIO == "server" and "the server's Play3DSound" or
+        (("each game's own (cues to the games within %.0f m: the machine at the door, the announcer as the station's PA, "
+          .. "full within %.0f m)%s"):format(HEAR, PA_RADIUS, WANT_AUDIO == "server" and
+          " -- config asks for the server's Play3DSound, which this server does not have" or ""))
     log("airlock: %s -- %d door(s): %s; opens %.2f s after the ask, the line %.1f s after it opens, holds open %.1f s; "
-        .. "voice %s; sounds %s (%s); steam %s (%s)", enabled and "on" or "off", #airlockIds,
-        #names > 0 and table.concat(names, ", ") or "none", OPEN_DELAY_MS / 1000, VOICE_AFTER_OPEN_MS / 1000,
-        HOLD_OPEN_MS / 1000, VOICE, SOUND_API and "Play3DSound" or "NO Play3DSound", table.concat(files, ", "),
-        FX_API and "Open77.effects" or "NO Open77.effects", tostring(STEAM.effect))
+        .. "voice %s; sounds %s (%s); steam %s (%s); the door moves in %.1f s (config, until the games time it)",
+        enabled and "on" or "off", #airlockIds, #names > 0 and table.concat(names, ", ") or "none", OPEN_DELAY_MS / 1000,
+        VOICE_AFTER_OPEN_MS / 1000, HOLD_OPEN_MS / 1000, VOICE, audioText, table.concat(files, ", "),
+        FX_API and "Open77.effects" or "NO Open77.effects", tostring(STEAM.effect), CLOSE_ANIM_MS / 1000)
     if #unknown > 0 then
         table.sort(unknown)
         log("airlock: WARNING: config.airlock.doors names door(s) the station does not have: %s", table.concat(unknown, ", "))
