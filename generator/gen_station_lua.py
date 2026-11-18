@@ -172,6 +172,18 @@ if WILD:
         emit("              loop = { %s } }," % ", ".join(loop_xy(i_["points"])))
     emit("        },")
     emit("    },")
+BRENDANS = (L.get("r25") or {}).get("brendans") or []
+if BRENDANS:
+    emit("    -- r25: the Brendan vending machines (server/brendan.lua, client/brendan.lua): x, y, z the machine's foot, heading")
+    emit("    -- the way it was set (world frame), sector where it stands")
+    emit("    brendans = {")
+    for b in BRENDANS:
+        x, y, z = w(b["x"], b["y"], b["z"])
+        emit("        { id = %s, name = %s, x = %s, y = %s, z = %s, heading = %s, sector = %s }," % (
+            json.dumps(b["id"]), json.dumps(b["name"]), num(round(x, 3)), num(round(y, 3)), num(round(z, 3)),
+            num(round(float(b["yaw"]), 2)), json.dumps(b.get("sector") or "")))
+    emit("    },")
+
 emit("}")
 emit("""
 local layout = CrystalPalace.layout

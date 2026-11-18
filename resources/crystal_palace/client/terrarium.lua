@@ -25,7 +25,7 @@
 --     answer comes).
 -- Logged as [crystal_palace] terrarium: ... -- the clock, the animals made and removed, every failure (at most once a
 -- minute each), a summary every SUMMARY_MS in the Terrarium. /cp_terrarium prints the state into the game's log.
-local VERSION = "0.16.0"
+local VERSION = "0.17.0"
 local FRAMES = 12
 local SCAN_MS = 500                -- in or out of the Terrarium: looked at this often
 local NEAR_M = 40.0                -- animals within this of the player move every frame ...

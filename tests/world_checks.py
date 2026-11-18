@@ -198,7 +198,7 @@ ok("snack, souvenir and coffee stands", len(stands) >= 4, len(stands))
 coll_names = set(c["Name"] for c in collisions.values())
 ok("benches, stands and ad stands have collision", all(n in coll_names for n in ("galleria Corpo Plaza bench collision",
                                                                                "pool deck snack stand collision",
-                                                                               "sky deck Corpo Plaza ad stand collision")))
+                                                                               "NCX info board collision")))   # r25: the Sky Deck's two ad stands became NCX boards
 # nothing new on a spawn/landing point or in a lift shaft
 new_pts = [design(e["Transform"]["Position"]) for e in vend + ads] + [design(o["Transform"]["Position"]) for o in benches + stands]
 # r13: the portals' columns and the sculptures' plinths stand on floors people walk too
@@ -435,10 +435,12 @@ posters = [o for o in added.values() if o["Name"].endswith(" poster")]
 sculpt = [o for o in added.values() if o["Name"].endswith(" sculpture")]
 plinths = [o for o in added.values() if o["Name"].endswith(" sculpture plinth")]
 scoll = [c for c in collisions.values() if c["Name"].endswith(" sculpture collision")]
+holo25 = [o for o in added.values() if o["Name"] in ("NCX Moon hologram", "NCX Mars hologram")]   # r25: over two plinths
 ok("framed paintings: %d, each in its frame" % len(paint), len(paint) >= 20 and len(frames) == len(paint))
 ok("frames wear the gold look (metal and default show a dark pane in Studio)", all(o["Mesh"]["Appearance"] == "gold" for o in frames))
 ok("posters in the arms market: %d" % len(posters), len(posters) == 6 and all(o["Name"].startswith("L9 ") for o in posters))
-ok("sculptures: %d, each on a plinth with collision" % len(sculpt), len(sculpt) >= 8 and len(plinths) == len(sculpt) == len(scoll))
+ok("sculptures: %d, each on a plinth with collision (r25: and the Sky Deck's two plinths carry the Moon and Mars holograms)" % len(sculpt),
+   len(sculpt) >= 8 and len(holo25) == 2 and len(plinths) == len(sculpt) + len(holo25) == len(scoll), (len(sculpt), len(holo25), len(plinths), len(scoll)))
 
 
 wrong = []
@@ -1005,9 +1007,10 @@ _old = [o for o in added.values() if o["Name"].startswith("staff only sign ") an
 ok("STAFF ONLY: none left in mid-air at 6.5 m", not _old, len(_old))
 SC = R16.get("shuttle_cut") or {}
 _hull = [o for o in added.values() if "int_shuttle_a" in o["Mesh"]["Path"]]
-_cut = [o for o in _hull if (o.get("MeshEdit") or {}).get("Ops")]
-ok("the shuttle's hull: every piece (%d) carries one cut box over the cabin" % len(_hull), len(_hull) >= 4 and len(_cut) == len(_hull) and
-   all(len(o["MeshEdit"]["Ops"]) == 1 and o["MeshEdit"]["Ops"][0]["op"] == "cut" for o in _cut), (len(_hull), len(_cut)))
+_rocket16 = [o for o in added.values() if o["Mesh"]["Path"].endswith("orbital_air_rocket_ext01_chassis.mesh")]
+ok("the shuttle's hull (r25: replaced by the NCX ship, whose chassis carries the cut boxes over the cabin)",
+   not _hull and len(_rocket16) == 1 and len((_rocket16[0].get("MeshEdit") or {}).get("Ops") or []) == 3 and
+   all(op_["op"] == "cut" for op_ in _rocket16[0]["MeshEdit"]["Ops"]), (len(_hull), len(_rocket16)))
 ok("the cut runs the cabin's length (31.8 m) and height", SC and abs((SC["box"]["x"][1] - SC["box"]["x"][0]) - 31.8) < 0.3 and
    SC["box"]["z"][1] - SC["box"]["z"][0] > 2.8, SC.get("box"))
 
@@ -1228,19 +1231,20 @@ DR = R17.get("doors") or []
 FT = R17.get("fittings") or {}
 FR = FT.get("frame") or {}
 _door_els = {oid: e for oid, e in elements.items() if e["Properties"].get("Kind") == 5}
-ok("711 doors in the layout, 711 door elements in the world (r18: the maintenance level's 5; r20: the Galleria's end walls "
-   "onto the casino, D706 and D707; r21: the club's end wall onto Cloud Nine, D708; r22: the VIP rooms', D709..D711)",
-   len(DR) == 711 and len(_door_els) == 711,
+ok("712 doors in the layout, 712 door elements in the world (r18: the maintenance level's 5; r20: the Galleria's end walls "
+   "onto the casino, D706 and D707; r21: the club's end wall onto Cloud Nine, D708; r22: the VIP rooms', D709..D711; r25: "
+   "the Sky Port's hatch, D712)",
+   len(DR) == 712 and len(_door_els) == 712,
    (len(DR), len(_door_els)))
 _kinds17 = {}
 for dd in DR:
     _kinds17[dd["kind"]] = _kinds17.get(dd["kind"], 0) + 1
 ok("by kind: 500 hotel rooms, 4 back offices, 11 suites, 9 staff rooms (r18: 4 on the maintenance level), 2 server rooms, 48 homes (40 Penthouses, 8 Staff "
-   "Residences), 96 bedrooms, 3 saunas, 2 cinema doors, 18 gates (14 between the ring's sections, the Sky Port's, r20: the "
-   "casino's two, r21: Cloud Nine's), 15 passages "
+   "Residences), 96 bedrooms, 3 saunas, 2 cinema doors, 19 gates (14 between the ring's sections, the Sky Port's, r20: the "
+   "casino's two, r21: Cloud Nine's, r25: the Sky Port's hatch), 15 passages "
    "(7 bridge and spoke openings, 8 bridge mouths), 3 VIP doors (r22)",
    _kinds17 == {"hotel room": 500, "office": 4, "suite": 11, "staff room": 9, "server room": 2, "home": 48, "bedroom": 96,
-                "sauna": 3, "cinema": 2, "gate": 18, "passage": 15, "vip": 3}, _kinds17)
+                "sauna": 3, "cinema": 2, "gate": 19, "passage": 15, "vip": 3}, _kinds17)
 _bad_el = []
 for dd in DR:
     e = elements.get(dd["element"])
@@ -1249,14 +1253,19 @@ for dd in DR:
         continue
     pr, dp = e["Properties"], e["Properties"].get("Door") or {}
     want = FT["narrow"] if dd["fitting"] == "narrow" else (FT["glass"] if dd["glass"] else FT["solid"])
+    opening, lift = "SLIDING_HORIZONTALLY", 0.0
+    if dd["fitting"] == "round":        # r25: the Cynosure round door, its origin the bore's centre over the floor
+        want = (L.get("r25") or {}).get("round_doors", {}).get("template")
+        opening = (L.get("r25") or {}).get("round_doors", {}).get("opening")
+        lift = ((L.get("r25") or {}).get("round_doors", {}).get("dims") or {}).get("centre", 0.0)
     pos = design(e["Transform"]["Position"])
     dyaw = (yaw_of(e) - dd["yaw"] + 180.0) % 360.0 - 180.0
     if pr.get("Resource") != want or pr.get("ResourceExtension") != ".ent":
         _bad_el.append((dd["id"], "resource", pr.get("Resource")))
     elif (dp.get("DoorType"), dp.get("InitialState"), dp.get("Opening"), dp.get("ClosesAutomatically"), dp.get("Decorative")) != \
-            ("INTERACTIVE", "CLOSED", "SLIDING_HORIZONTALLY", False, False):
+            ("INTERACTIVE", "CLOSED", opening, False, False):
         _bad_el.append((dd["id"], "door", dp))
-    elif math.hypot(pos[0] - dd["x"], pos[1] - dd["y"]) > 0.01 or abs(pos[2] - dd["z"]) > 0.01 or abs(dyaw) > 0.05:
+    elif math.hypot(pos[0] - dd["x"], pos[1] - dd["y"]) > 0.01 or abs(pos[2] - lift - dd["z"]) > 0.01 or abs(dyaw) > 0.05:
         _bad_el.append((dd["id"], "place", pos, round(dyaw, 3)))
     elif e["Name"] != "door %s %s" % (dd["id"], dd["name"]):
         _bad_el.append((dd["id"], "name", e["Name"]))
@@ -3527,6 +3536,294 @@ if ld is not None:
            _man24.get("requiredMod") == "crystal_palace_lights-assets", _man24.get("projectId"))
     else:
         print("  (resources/crystal_palace_lights not next to the world: the package is not checked here)")
+
+print("== r25: the NCX ship, the round doors, Orbital Air, NCX Spaceport, Brendan")
+R25 = L.get("r25") or {}
+_SX0, _SY0, _SZ0 = (L.get("shuttle") or [0, 0, 0])[:3]
+XC25, DY025, DECK25 = -14997.5, -5022.0, 4416.0
+DOOR_Y25 = _SY0 + 8.303
+SHIP = R25.get("ship") or {}
+ok("the layout records r25 (ship, round doors, Orbital Air, NCX, Brendans, lights)",
+   all(k_ in R25 for k_ in ("ship", "round_doors", "orbital_air", "ncx", "brendans", "lights")), sorted(R25))
+# -- the ship
+_hull25 = [o for o in added.values() if "\\int_shuttle_a\\" in o["Mesh"]["Path"]]
+_rk25 = {o["Mesh"]["Path"].rsplit("_ext01_", 1)[-1][:-5]: o for o in added.values()
+         if "\\orbital_air_rocket\\entities\\meshes\\" in o["Mesh"]["Path"]}
+ok("the shuttle's hull is gone; the NCX ship is the game's Orbital Air rocket: chassis, boosters, livery",
+   not _hull25 and sorted(_rk25) == ["boosters", "chassis", "chassis_stickers"], (len(_hull25), sorted(_rk25)))
+_tail25 = SHIP.get("tail") or (0, 0, 0)
+_bad25 = []
+for k_, o in _rk25.items():
+    q_ = o["Transform"]["Rotation"]
+    pd_ = design(o["Transform"]["Position"])
+    if any(abs(pd_[i] - _tail25[i]) > 0.001 for i in range(3)) or abs(q_["Y"] + math.sqrt(0.5)) > 1e-5 or \
+            abs(q_["W"] - math.sqrt(0.5)) > 1e-5 or abs(q_["X"]) > 1e-6 or abs(q_["Z"]) > 1e-6 or \
+            any(abs(o["Transform"]["Scale"][a_] - 1.0) > 1e-6 for a_ in "XYZ"):
+        _bad25.append((k_, pd_, q_))
+ok("all three at the rocket's tail (%.1f, %.1f, %.1f), lying down (roll -90: nose west, livery north), full size" % tuple(_tail25),
+   not _bad25 and abs(_tail25[2] - 4423.5) < 1e-6, _bad25[:2])
+
+
+def _ship_l25(x, y, z):
+    return (z - _tail25[2], y - _tail25[1], _tail25[0] - x)
+
+
+_ops25 = ((_rk25.get("chassis") or {}).get("MeshEdit") or {}).get("Ops") or []
+
+
+def _cut_box25(op):
+    c_, h_ = op["Center"], op["HalfSize"]          # the editor's Y-up view: (x, z, -y) of the mesh's own frame
+    cx_, cy_, cz_ = c_["X"], -c_["Z"], c_["Y"]
+    return ((cx_ - h_["X"], cy_ - h_["Z"], cz_ - h_["Y"]), (cx_ + h_["X"], cy_ + h_["Z"], cz_ + h_["Y"]))
+
+
+def _covers25(box, pts):
+    lo_, hi_ = box
+    return all(all(lo_[i] - 1e-6 <= pt[i] <= hi_[i] + 1e-6 for i in range(3)) for pt in pts)
+
+
+_cab25 = SHIP.get("cuts", {}).get("cabin") or (0, 0, 0, 0, 0, 0)
+_pas25 = SHIP.get("cuts", {}).get("passage") or (0, 0, 0, 0, 0, 0)
+_corners25 = lambda b_: [_ship_l25(x_, y_, z_) for x_ in (b_[0], b_[1]) for y_ in (b_[2], b_[3]) for z_ in (b_[4], b_[5])]
+ok("the chassis carries three cut boxes (no jambs, every LOD): the cabin, the airlock passage, the down fin",
+   len(_ops25) == 3 and all(o_["op"] == "cut" and o_["Jambs"] is False for o_ in _ops25) and
+   ((_rk25.get("chassis") or {}).get("MeshEdit") or {}).get("AllLods") is True, len(_ops25))
+_cabin_pts = _corners25((-15001.5, -14969.5, -5063.9, -5056.7, 4416.0, 4419.0))   # the cabin as built (walls, floor, ceiling)
+_pass_pts = _corners25((-14999.5, -14995.5, -5056.7, -5052.05, 4416.0, 4419.0))
+ok("the first box holds the whole cabin (x -15001.5..-14969.5, y -5063.9..-5056.7, z 4416..4419), the second the passage",
+   len(_ops25) == 3 and _covers25(_cut_box25(_ops25[0]), _cabin_pts) and _covers25(_cut_box25(_ops25[1]), _pass_pts),
+   [_cut_box25(o_) for o_ in _ops25[:2]])
+ok("the cabin lies in the rocket's clean core section (its z 100..132: a round hull 8.7..11.8 m in radius, measured)",
+   all(99.9 <= pt[2] <= 132.1 for pt in _cabin_pts) and all(abs(pt[1]) <= 3.75 and -7.6 <= pt[0] <= -4.4 for pt in _cabin_pts))
+_fin25 = _cut_box25(_ops25[2]) if len(_ops25) == 3 else ((0, 0, 0), (0, 0, 0))
+ok("the third box takes off only the fin under the core (rocket x below -12 m, z 102..128)",
+   _fin25[1][0] <= -11.99 and _fin25[0][2] >= 101.9 and _fin25[1][2] <= 128.1 and abs(_fin25[0][1]) <= 2.6, _fin25)
+_ms25 = SHIP.get("measured") or {}
+ok("the measured clearances (rays in NCWE Studio): the booster cluster 1.0 m over the residences' roof, the engine bells 0.9 m "
+   "over the hull, the hull 0.69 m clear of the cabin's floor edges",
+   _ms25.get("booster_over_roof", 0) > 0.5 and _ms25.get("bells_over_hull", 0) > 0.5 and _ms25.get("hull_under_cabin_edges", 0) > 0.5,
+   _ms25)
+_seats25 = [o for o in added.values() if o["Name"] == "shuttle seat"]
+ok("the cabin is the one it was: its 44 Space Force One (NUSA) seats", len(_seats25) == 44, len(_seats25))
+_sl25 = [e for e in elements.values() if (e["Name"] or "").startswith("NCX ship ")]
+ok("the ship's lights: 4 floodlights on the livery, the red bay (2), nav lights (2), a beacon, 3 on its back; the shuttle's 5 gone",
+   len(_sl25) == 12 and not [e for e in elements.values() if e["Name"] == "shuttle hull light"], len(_sl25))
+# -- the round doors
+RD = R25.get("round_doors") or {}
+_rdoors = [dd for dd in DR if dd["fitting"] == "round"]
+_bad25 = []
+for dd in _rdoors:
+    e = elements.get(dd["element"])
+    if not e or e["Properties"].get("Resource") != RD.get("template") or e["Properties"]["Door"].get("Opening") != "HINGED_SIDE_TWO":
+        _bad25.append((dd["id"], "element"))
+        continue
+    pd_ = design(e["Transform"]["Position"])
+    if abs(pd_[2] - dd["z"] - 0.95) > 0.001 or abs(yaw_of(e)) > 0.01:
+        _bad25.append((dd["id"], "place", pd_))
+    walls_ = [o for o in added.values() if o["Name"] == "%s %s bulkhead wall" % (dd["id"], dd["name"])]
+    corners_ = [o for o in added.values() if o["Name"] == "%s %s bulkhead corner" % (dd["id"], dd["name"])]
+    wcols_ = [c for c in collisions.values() if c["Name"] == "%s %s bulkhead wall collision" % (dd["id"], dd["name"])]
+    if len(walls_) != 6 or len(corners_) != 4 or len(wcols_) != 3:
+        _bad25.append((dd["id"], "bulkhead", len(walls_), len(corners_), len(wcols_)))
+ok("two round doors (D028 the Sky Deck's gate, D712 the hatch at the ship): the Cynosure core door (q305), hinged as its record, "
+   "its bore's centre 0.95 m over the floor, each in a bulkhead (6 wall panels with their collision, 4 slanted corners)",
+   [dd["id"] for dd in _rdoors] == ["D028", "D712"] and not _bad25, _bad25[:3])
+_left25 = [o for o in list(added.values()) + list(collisions.values()) if (o.get("Name") or "").startswith(("door side panel", "door transom"))
+           and abs(design(o["Transform"]["Position"])[0] - XC25) < 4.6 and abs(design(o["Transform"]["Position"])[1] - DY025) < 0.8
+           and abs(design(o["Transform"]["Position"])[2] - DECK25) < 4.0]
+ok("nothing of the gate's glass storefront is left (panels, transom, their collision)", not _left25, len(_left25))
+_open25 = []
+for dd in _rdoors:
+    for dx_, dz_ in ((0.0, 0.3), (0.0, 1.0), (0.0, 1.8), (-0.6, 0.6), (0.6, 0.6), (-0.5, 1.5), (0.5, 1.5)):
+        for dy_ in (-0.6, 0.0, 0.6):
+            b_ = [c_["Name"] for c_ in hits((dd["cx"] + dx_, dd["cy"] + dy_, dd["z"] + dz_))
+                  if not c_["Name"].endswith(("floor collision", "ceiling collision"))]
+            if b_:
+                _open25.append((dd["id"], dx_, dz_, dy_, b_[:1]))
+ok("the way through each round door's bore is clear of static collision (its own door closes it)", not _open25, _open25[:3])
+_hx25 = [dd for dd in _rdoors if dd["id"] == "D712"]
+ok("the hatch stands across the gangway 3 m short of the ship, between the gangway and itself (sector T3 both sides)",
+   len(_hx25) == 1 and abs(_hx25[0]["cy"] - (DOOR_Y25 + 3.0)) < 0.01 and _hx25[0]["sectors"] == ["T3", "T3"], _hx25[:1])
+ok("a lintel closes the passage's 3 m mouth up to the gangway's 3.6 m roof",
+   len([o for o in added.values() if o["Name"] == "gangway end lintel"]) == 2 and
+   len([c for c in collisions.values() if c["Name"] == "gangway end lintel collision"]) == 1)
+# -- Orbital Air
+OA = R25.get("orbital_air") or {}
+_sky25 = [o for o in added.values() if o["Name"] == "Orbital Air sign (Sky Port)"]
+_sp25 = OA.get("sky_entrance") or {}
+_letters25 = [o for o in added.values() if o["Name"].startswith("sky port sign ")]
+_ltop25 = max([design(o["Transform"]["Position"])[2] for o in _letters25] or [0]) + 0.62
+_OAL25 = {"x": (-14.935, 14.924), "y": (-0.003, 0.869), "z": (-10.078, 10.105)}     # the sign's box (its letters face +y)
+_hdr25 = [o for o in added.values() if o["Name"] == "sky deck gate header"]
+_hz25 = (design(_hdr25[0]["Transform"]["Position"])[2], design(_hdr25[0]["Transform"]["Position"])[2] +
+         4.0 * _hdr25[0]["Transform"]["Scale"]["Z"]) if len(_hdr25) == 1 else (0, 0)
+ok("the sky entrance: Orbital Air's sign over the SKY PORT letters on the gate's header (3.43 x 2.32 m, facing the deck), "
+   "its top 7 cm under the header's top (the deck's glass roof)",
+   len(_sky25) == 1 and len(_hdr25) == 1 and abs(yaw_of(_sky25[0])) < 0.01 and abs(_hz25[1] - (DECK25 + 7.0)) < 0.01 and
+   design(_sky25[0]["Transform"]["Position"])[2] + _OAL25["z"][0] * _sp25.get("scale", 0) >= _ltop25 + 0.05 and
+   _hz25[1] - 0.1 <= design(_sky25[0]["Transform"]["Position"])[2] + _OAL25["z"][1] * _sp25.get("scale", 0) <= _hz25[1] - 0.05 and
+   abs(design(_sky25[0]["Transform"]["Position"])[1] - (DY025 + 0.05)) < 0.001, (len(_sky25), _ltop25, _hz25))
+# the header's back face: every wall panel has one face; the header now has two, back to back on the gate's line
+_hb25 = [o for o in added.values() if o["Name"] == "sky deck gate header (gangway side)"]
+_hbok25 = len(_hb25) == 1 and abs(abs(yaw_of(_hb25[0])) - 180.0) < 0.01 and _hb25[0]["Mesh"]["Path"] == _hdr25[0]["Mesh"]["Path"] \
+    if len(_hdr25) == 1 else False
+if _hbok25:
+    _hp25 = design(_hb25[0]["Transform"]["Position"])
+    # yaw 180: local x -6..0 runs east of the pivot, the face (local y 0.202) lies 0.202 m south of it
+    _hbok25 = abs(_hp25[0] - (XC25 - 4.0)) < 0.01 and abs(_hp25[1] - 0.202 - DY025) < 0.002 and \
+        abs(_hp25[2] - _hz25[0]) < 0.01 and abs(_hb25[0]["Transform"]["Scale"]["X"] * 6.0 - 8.0) < 0.01 and \
+        abs(_hb25[0]["Transform"]["Scale"]["Z"] * 4.0 - (_hz25[1] - _hz25[0])) < 0.01
+ok("the header's back face (the gangway's side: its letters no longer show through it), on the gate's line, the same "
+   "8 x 3.4 m", _hbok25, _hb25[:1] and design(_hb25[0]["Transform"]["Position"]))
+_arr25 = [o for o in added.values() if o["Name"] == "Orbital Air sign (Sky Port, arrivals)"]
+_ap25 = _sp25.get("arrivals") or {}
+_as25 = _ap25.get("scale", 0)
+_beam25 = [o for o in added.values() if o["Name"] == "sky port gangway roof beam" and
+           abs(design(o["Transform"]["Position"])[1] - DY025) < 0.05]
+_bfoot25 = design(_beam25[0]["Transform"]["Position"])[2] - 0.301 if len(_beam25) == 1 else 0     # its box: +-0.301 m
+_bad25 = []
+for o in _arr25:
+    a_ = design(o["Transform"]["Position"])
+    dx_ = abs(a_[0] - XC25)
+    if abs(abs(yaw_of(o)) - 180.0) > 0.01 or abs(a_[1] - (DY025 - 0.05)) > 0.001 or \
+            dx_ - 14.935 * _as25 < 1.75 or dx_ + 14.935 * _as25 > 4.0 or \
+            a_[2] + _OAL25["z"][0] * _as25 < DECK25 + 1.0 or a_[2] + _OAL25["z"][1] * _as25 > _bfoot25 - 0.1:
+        _bad25.append([round(v, 3) for v in a_])
+ok("and for the arrivals walking up the gangway: the sign either side of the round door on the bulkhead's gangway face "
+   "(2.0 x 1.35 m), clear of the door's lock rings and the gangway's sides, under the gangway's roof beam",
+   len(_arr25) == 2 and len(_beam25) == 1 and abs(_bfoot25 - (DECK25 + 2.749)) < 0.01 and not _bad25 and
+   sorted(round(design(o["Transform"]["Position"])[0] - XC25, 3) for o in _arr25) == [-2.875, 2.875], _bad25)
+_bills25 = OA.get("billboards") or []
+_bd25 = OA.get("billboard_dims") or {}
+_bb25 = []
+_per25 = {}
+for b_ in _bills25:
+    bo_, po_, lo_ = added.get(b_["billboard"]), added.get(b_.get("panel")), added.get(b_.get("logo"))
+    _per25[b_["name"]] = _per25.get(b_["name"], 0) + 1
+    if not bo_ or not po_ or not lo_ or not lo_["Mesh"]["Path"].endswith("corporation_b_orbital_air.mesh") or \
+            not po_["Mesh"]["Path"].endswith("int_mlt_jp_arasaka_a_wall_a_l600.mesh"):
+        _bb25.append((b_["name"], "missing"))
+        continue
+    pb_ = bo_["Transform"]["Position"]
+    yb_ = math.radians(yaw_of(bo_))
+    nx_, ny_ = -math.sin(yb_), math.cos(yb_)
+    s_ = bo_["Transform"]["Scale"]["X"]
+    # the panel: its face's centre (the pivot's corner + half its length + its thickness along its normal)
+    q_ = po_["Transform"]["Rotation"]
+    qx_, qy_, qz_, qw_ = q_["X"], q_["Y"], q_["Z"], q_["W"]
+
+    def rot_(v, qx=qx_, qy=qy_, qz=qz_, qw=qw_):
+        tx, ty, tz = 2 * (qy * v[2] - qz * v[1]), 2 * (qz * v[0] - qx * v[2]), 2 * (qx * v[1] - qy * v[0])
+        return (v[0] + qw * tx + (qy * tz - qz * ty), v[1] + qw * ty + (qz * tx - qx * tz), v[2] + qw * tz + (qx * ty - qy * tx))
+    sc_ = po_["Transform"]["Scale"]
+    L_, H_ = 6.0 * sc_["X"], 4.0 * sc_["Z"]
+    c_ = rot_((-3.0 * sc_["X"], 0.202 * sc_["Y"], 2.0 * sc_["Z"]))
+    pp_ = po_["Transform"]["Position"]
+    fc_ = (pp_["X"] + c_[0], pp_["Y"] + c_[1], pp_["Z"] + c_[2])
+    fn_ = rot_((0.0, 1.0, 0.0))
+    off_ = (fc_[0] - pb_["X"]) * nx_ + (fc_[1] - pb_["Y"]) * ny_
+    side_ = abs((fc_[0] - pb_["X"]) * ny_ - (fc_[1] - pb_["Y"]) * nx_)
+    pl_ = lo_["Transform"]["Position"]
+    loff_ = (pl_["X"] - pb_["X"]) * nx_ + (pl_["Y"] - pb_["Y"]) * ny_
+    lside_ = abs((pl_["X"] - pb_["X"]) * ny_ - (pl_["Y"] - pb_["Y"]) * nx_)
+    ls_ = lo_["Transform"]["Scale"]["X"]
+    if abs(off_ - (0.1 * s_ + 0.015)) > 0.002 or side_ > 0.002 or abs(fc_[2] - pb_["Z"]) > 0.002 or \
+            fn_[0] * nx_ + fn_[1] * ny_ < 0.9999 or abs(L_ - 5.898 * s_) > 0.002 or abs(H_ - 10.42 * s_) > 0.002 or \
+            abs(loff_ - (0.1 * s_ + 0.015 + 0.03 + 0.003 * ls_)) > 0.002 or lside_ > 0.002 or \
+            abs(pl_["Z"] - (pb_["Z"] + 0.9 * s_)) > 0.002 or abs(((yaw_of(lo_) - yaw_of(bo_)) + 180.0) % 360.0 - 180.0) > 0.01 or \
+            abs(ls_ * (_OAL25["x"][1] - _OAL25["x"][0]) - 0.8 * 5.898 * s_) > 0.002 or \
+            pl_["Z"] + _OAL25["z"][1] * ls_ > pb_["Z"] + 5.21 * s_ or pl_["Z"] + _OAL25["z"][0] * ls_ < pb_["Z"] - 5.21 * s_:
+        _bb25.append((b_["name"], round(off_, 3), round(side_, 3), round(loff_, 3)))
+ok("Orbital Air on %d of the %d portrait billboards: a dark panel over each one's whole face (5.9 x 10.42 m at scale 1, "
+   "1.5 cm in front, the same turn), the airline's lit sign on it (4/5 of its width, 3 cm off it, over its middle)" % (
+       len(_bills25), OA.get("billboards_total", 0)),
+   len(_bills25) == 32 and OA.get("billboards_total") == 96 and not _bb25, _bb25[:3])
+_groups25 = {}
+for o in added.values():
+    if o["Mesh"]["Path"].endswith("billboard_frame_a_screen_a.mesh"):
+        _groups25[o["Name"]] = _groups25.get(o["Name"], 0) + 1
+ok("every third billboard of each walkway, bridge and ring in turn (none twice)",
+   all(_per25.get(k_, 0) == v_ // 3 + (1 if v_ % 3 == 2 else 0) for k_, v_ in _groups25.items()) and
+   len(set(b_["billboard"] for b_ in _bills25)) == len(_bills25), {k_: (v_, _per25.get(k_, 0)) for k_, v_ in _groups25.items()})
+_cscr25 = [o for o in added.values() if o["Name"] == "shuttle cabin screen"]
+_cpan25 = [o for o in added.values() if o["Name"] == "shuttle cabin screen (Orbital Air panel)"]
+_clog25 = [o for o in added.values() if o["Name"] == "shuttle cabin screen (Orbital Air)"]
+_cok25 = len(_cscr25) == len(_cpan25) == len(_clog25) == 1
+if _cok25:
+    _cs25, _cl25 = _cscr25[0]["Transform"]["Position"], _clog25[0]["Transform"]["Position"]
+    # the screen (5.6 x 2 m, its pivot at its south-bottom corner, facing east): the sign over its middle, 5 cm in front
+    _cok25 = abs(_cl25["Y"] - (_cs25["Y"] + 2.8)) < 0.01 and abs(_cl25["Z"] - (_cs25["Z"] + 1.0)) < 0.01 and \
+        0.03 < _cl25["X"] - _cs25["X"] < 0.15 and abs(yaw_of(_clog25[0]) + 90.0) < 0.01 and \
+        _clog25[0]["Transform"]["Scale"]["X"] * (_OAL25["z"][1] - _OAL25["z"][0]) < 2.0 and \
+        abs(_cpan25[0]["Transform"]["Scale"]["X"] * 6.0 - 5.6) < 0.01 and abs(_cpan25[0]["Transform"]["Scale"]["Z"] * 4.0 - 2.0) < 0.01
+ok("the cabin: the airline's sign over its screen (on a dark panel the screen's size), its sign on the cabin's wall",
+   _cok25 and len([o for o in added.values() if o["Name"] == "shuttle cabin Orbital Air sign"]) == 1,
+   (len(_cscr25), len(_cpan25), len(_clog25)))
+_dig25 = [o["Name"] for o in added.values() if "\\advertising\\digital\\billboards\\digital_billboard_" in o["Mesh"]["Path"]]
+ok("no digital billboard anywhere (their screens wear the game's placeholder until its ad system dresses them)",
+   not _dig25, _dig25[:3])
+# -- NCX Spaceport on the Sky Deck
+NCX = R25.get("ncx") or {}
+_boards25 = {o["Name"]: o for o in added.values() if o["Name"] in ("NCX departures board", "NCX arrivals board")}
+_bcol25 = [c for c in collisions.values() if c["Name"] == "NCX info board collision"]
+_bases25 = [o for o in added.values() if o["Name"] == "NCX info board base"]
+_dep25, _arv25 = _boards25.get("NCX departures board"), _boards25.get("NCX arrivals board")
+ok("NCX's boards where the two ad stands stood, with collision: the departures timetable upright (board b on its own "
+   "foot), the arrivals board (a, its upright look) on its base",
+   _dep25 is not None and _arv25 is not None and
+   _dep25["Mesh"]["Path"].endswith("spaceport_info_board_b.mesh") and _dep25["Mesh"]["Appearance"] == "departures" and
+   abs(design(_dep25["Transform"]["Position"])[2] - DECK25) < 0.01 and
+   _arv25["Mesh"]["Path"].endswith("spaceport_info_board_a.mesh") and _arv25["Mesh"]["Appearance"] == "arrivals_vertical" and
+   len(_bases25) == 1 and abs(design(_bases25[0]["Transform"]["Position"])[0] - design(_arv25["Transform"]["Position"])[0]) < 0.01 and
+   len(_bcol25) == 2 and [b_.get("board") for b_ in NCX.get("boards", [])] == ["b", "a"] and
+   not [e for e in elements.values() if e["Name"] == "sky deck Corpo Plaza ad stand"], sorted(_boards25))
+_holo25 = {o["Name"]: o for o in added.values() if o["Name"] in ("NCX Moon hologram", "NCX Mars hologram")}
+_pl25 = [o for o in added.values() if o["Name"] == "T1 Sky Deck sculpture plinth"]
+ok("the Moon and Mars holograms float over the Sky Deck's two plinths (the sculptures gone), lit from below",
+   len(_holo25) == 2 and len(_pl25) == 2 and not [o for o in added.values() if o["Name"] == "T1 Sky Deck sculpture"] and
+   all(any(math.hypot(design(h_["Transform"]["Position"])[0] - design(p_["Transform"]["Position"])[0],
+                      design(h_["Transform"]["Position"])[1] - design(p_["Transform"]["Position"])[1]) < 0.01 for p_ in _pl25)
+       for h_ in _holo25.values()) and
+   len([e for e in elements.values() if e["Name"] in ("NCX Moon hologram glow", "NCX Mars hologram glow")]) == 2)
+# -- Brendan
+BR = R25.get("brendans") or []
+_bm25 = {e["Id"]: e for e in elements.values() if (e["Name"] or "").endswith(" Brendan")}
+_bb25 = [b_["id"] for b_ in BR if b_["element"] not in _bm25 or
+         math.hypot(design(_bm25[b_["element"]]["Transform"]["Position"])[0] - b_["x"],
+                    design(_bm25[b_["element"]]["Transform"]["Position"])[1] - b_["y"]) > 0.01]
+ok("Brendan: the layout lists all %d Brendan machines (B01..B16) where they stand, each with its sector" % len(_bm25),
+   len(BR) == 16 == len(_bm25) and [b_["id"] for b_ in BR] == ["B%02d" % (i + 1) for i in range(16)] and not _bb25 and
+   all(b_.get("sector") for b_ in BR), _bb25[:3])
+# -- the strips at the bulkheads (the lights project)
+LT25 = R25.get("lights") or {}
+if ld is not None:
+    _ls25 = [o for o in ld["Changes"]["Added"].values() if o["Name"] == "accent floor line" and
+             abs(design(o["Transform"]["Position"])[0] - XC25) < 4.0 and abs(design(o["Transform"]["Position"])[2] - DECK25) < 0.1 and
+             (abs(design(o["Transform"]["Position"])[1] - DY025) < 0.8 or abs(design(o["Transform"]["Position"])[1] - (DOOR_Y25 + 3.0)) < 0.8)]
+    _at25 = sorted(round(design(o["Transform"]["Position"])[1], 3) for o in _ls25)
+    ok("the accent strips at the bulkheads' feet: 4 at the gate on its two faces (moved from the storefront's glass), 4 at the hatch",
+       len(_ls25) == 8 and _at25 == [round(DOOR_Y25 + 3.0, 3)] * 4 + [round(DY025, 3)] * 4 and LT25.get("moved") == 4, _at25)
+# -- the package: crystal_palace_world, exported by NCWE Studio from this very project (the ship's cuts are in it)
+_res25 = os.path.join(os.path.dirname(os.path.abspath(world_path)), "..", "resources", "crystal_palace_world")
+if os.path.isdir(_res25):
+    _man25 = json.loads(open(os.path.join(_res25, "ncwe-export.json"), "rb").read().decode("utf-8-sig"))
+    _o7725 = open(os.path.join(_res25, "open77.lua")).read()
+    _zip25 = os.path.join(_res25, _man25.get("package") or "dist/crystal-palace-world.zip")
+    _zb25 = open(_zip25, "rb").read() if os.path.exists(_zip25) else b""
+    ok("the resource crystal_palace_world %s: Studio's export of this project (%d added, %d elements), its package as its "
+       "manifest says (%d bytes, sha256 %s...), preloaded as crystal_palace_world-assets" % (
+           _man25.get("version"), _man25["changes"]["Added"], _man25["changes"]["Elements"], len(_zb25),
+           _man25.get("sha256", "")[:12]),
+       _man25.get("projectId") == d.get("Id") and _man25.get("resource") == "crystal_palace_world" and
+       _man25["changes"]["Added"] == len(added) and _man25["changes"]["Elements"] == len(elements) and
+       not _man25["changes"]["Transformed"] and not _man25["changes"]["Deleted"] and
+       hashlib.sha256(_zb25).hexdigest() == _man25.get("sha256") and len(_zb25) == _man25.get("bytes") and
+       "sourceExport" not in _man25 and re.search(r'^resource "crystal_palace_world"$', _o7725, re.M) and
+       re.search(r'^version "%s"$' % re.escape(_man25.get("version", "")), _o7725, re.M) and
+       re.search(r'^preload_mod "%s"$' % re.escape(_man25.get("package", "")), _o7725, re.M) and
+       _man25.get("requiredMod") == "crystal_palace_world-assets", _man25.get("projectId"))
+else:
+    print("  (resources/crystal_palace_world not next to the world: the package is not checked here)")
 
 print("== r17: the project's size")
 _size = os.path.getsize(world_path)

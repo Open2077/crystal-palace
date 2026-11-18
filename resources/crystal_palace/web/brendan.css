@@ -1,0 +1,46 @@
+/* Brendan's menu (1920 x 1080 reference) */
+:root {
+  --ink: #f2f6f8; --muted: #9fb0bd; --gold: #ffc440; --gold-d: #b9831b;
+  --panel: rgba(10, 18, 32, 0.90); --line: rgba(255, 196, 64, 0.40);
+  --font: "Bahnschrift", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; width: 1920px; height: 1080px; overflow: hidden; background: transparent;
+  color: var(--ink); font-family: var(--font); font-size: 22px; user-select: none; -webkit-user-select: none; }
+.hidden { display: none !important; }
+.menu { position: absolute; left: 50%; bottom: 120px; transform: translateX(-50%); width: 860px; padding: 22px 26px 16px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 12px 44px rgba(0,0,0,0.6);
+  backdrop-filter: blur(6px); }
+.head { display: flex; align-items: center; gap: 16px; }
+.face { width: 64px; height: 64px; border-radius: 12px; background: linear-gradient(180deg, #1c2c44, #0e1828);
+  border: 2px solid var(--gold); position: relative; flex: none; }
+.face .eye { position: absolute; top: 20px; width: 10px; height: 14px; border-radius: 5px; background: var(--gold);
+  animation: blink 4s infinite; }
+.face .eye:first-child { left: 16px; } .face .eye:nth-child(2) { right: 16px; }
+.face .mouth { position: absolute; left: 18px; right: 18px; bottom: 14px; height: 8px; border-bottom: 3px solid var(--gold);
+  border-radius: 0 0 14px 14px; }
+.menu.talking .face .mouth { animation: talk 0.25s infinite alternate; }
+@keyframes blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
+@keyframes talk { from { height: 4px; } to { height: 12px; } }
+.who { flex: 1; }
+.name { font-size: 30px; font-weight: 700; letter-spacing: 6px; color: var(--gold); }
+.sub { font-size: 18px; color: var(--muted); margin-top: 2px; }
+.x { background: none; border: 1px solid var(--line); color: var(--ink); width: 40px; height: 40px; border-radius: 10px;
+  font-size: 26px; line-height: 34px; cursor: pointer; }
+.line { margin: 18px 0 16px; min-height: 76px; font-size: 25px; line-height: 1.35; padding: 14px 18px; border-radius: 12px;
+  background: rgba(255,255,255,0.05); border-left: 4px solid var(--gold); }
+.row { display: flex; gap: 12px; margin-bottom: 12px; }
+.row button { flex: 1; padding: 13px 10px; font: inherit; font-size: 20px; color: var(--ink); cursor: pointer;
+  background: rgba(255,196,64,0.10); border: 1px solid var(--line); border-radius: 10px; }
+.row button b { display: inline-block; min-width: 26px; margin-right: 6px; color: #0a1220; background: var(--gold);
+  border-radius: 6px; font-size: 16px; padding: 1px 6px; }
+.row button:hover, .row button:focus { background: rgba(255,196,64,0.25); outline: none; }
+.drinks button { background: rgba(80,190,255,0.10); border-color: rgba(80,190,255,0.45); }
+.drinks button:hover { background: rgba(80,190,255,0.25); }
+.say { display: flex; gap: 10px; margin-top: 4px; }
+.say input { flex: 1; padding: 12px 14px; font: inherit; font-size: 20px; color: var(--ink); border-radius: 10px;
+  background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.18); outline: none; user-select: text; -webkit-user-select: text; }
+.say input:focus { border-color: var(--gold); }
+.say button { padding: 0 22px; font: inherit; font-size: 20px; color: #0a1220; background: var(--gold); border: none;
+  border-radius: 10px; cursor: pointer; }
+.foot { margin-top: 10px; font-size: 15px; color: var(--muted); text-align: right; }

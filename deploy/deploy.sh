@@ -28,7 +28,8 @@
 #      and as many VIP tables as the kit's table list has; r23: crystal_palace's Terrarium line (the kit's snakes and
 #      iguanas); no script errors from them, at least as many resources started as before. r24: reports each world
 #      package the server serves as a required mod (the kit's zip, a warning if not) and its required-mods line; a
-#      server that does not start at all is put back with the line it left ("Server startup failed: ...")
+#      server that does not start at all is put back with the line it left ("Server startup failed: ...").
+#      r25: crystal_palace's Brendan line (the kit's Brendan machines; his chat listening, else a warning)
 #   6. anything off -> puts the backup back and restarts (rollback.sh), exit 1
 set -Eeuo pipefail
 
@@ -71,10 +72,12 @@ KIT_VIP_SECTORS="$(grep -E '^ *\{ id = "[A-Z][A-Z0-9]*", name = ' "$KIT/resource
 # r23: the Terrarium's animals (the station list's wildlife: snakes and iguanas)
 KIT_SNAKES="$(grep -cE '^            \{ id = "S[0-9]+", species = ' "$KIT/resources/crystal_palace/shared/station.lua" || true)"
 KIT_IGUANAS="$(grep -cE '^            \{ id = "I[0-9]+", seed = ' "$KIT/resources/crystal_palace/shared/station.lua" || true)"
+# r25: Brendan's vending machines (the station list's brendans)
+KIT_BRENDANS="$(grep -cE '^        \{ id = "B[0-9]+", name = ' "$KIT/resources/crystal_palace/shared/station.lua" || true)"
 log "kit: casino package $(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(d["sha256"][:16], d["bytes"], "bytes, exported", d["exportedUtc"])' "$KIT/resources/crystal_palace_casino/ncwe-export.json")"
 log "kit: accent lights package (r24) $(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(d["sha256"][:16], d["bytes"], "bytes,", d["changes"]["Added"], "strips,", d["changes"]["Elements"], "glows, exported", d["exportedUtc"])' "$KIT/resources/crystal_palace_lights/ncwe-export.json")"
 log "kit: crystal_palace_games $(sed -n 's/^version "\(.*\)"/\1/p' "$KIT/resources/crystal_palace_games/open77.lua") (${KIT_TABLES} tables in its table list, ${KIT_VIP_TABLES} of them for VIP members)"
-log "kit: crystal_palace $(sed -n 's/^version "\(.*\)"/\1/p' "$KIT/resources/crystal_palace/open77.lua") (${KIT_DOORS} doors, ${KIT_VIP_SECTORS} VIP rooms, ${KIT_SNAKES} snakes and ${KIT_IGUANAS} iguanas in its station list), world package $(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(d["sha256"][:16], d["bytes"], "bytes, exported", d["exportedUtc"])' "$KIT/resources/crystal_palace_world/ncwe-export.json")"
+log "kit: crystal_palace $(sed -n 's/^version "\(.*\)"/\1/p' "$KIT/resources/crystal_palace/open77.lua") (${KIT_DOORS} doors, ${KIT_VIP_SECTORS} VIP rooms, ${KIT_SNAKES} snakes and ${KIT_IGUANAS} iguanas, ${KIT_BRENDANS} Brendan machines in its station list), world package $(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(d["sha256"][:16], d["bytes"], "bytes, exported", d["exportedUtc"])' "$KIT/resources/crystal_palace_world/ncwe-export.json")"
 
 # ---------------------------------------------------------------- 1. checks
 log "step 1/6: checks"
@@ -220,6 +223,8 @@ t0="$(date +%s)"
 log "restart issued after $(( $(date +%s) - t0 )) s"
 deadline=$(( $(date +%s) + WAIT_SECONDS )); listening=""; world=""; casino=""; lights=""; travel=""; station=""; sky=""; hotel=""; lifts=""; doors=""
 games=""; gamesline=""
+# r25: Brendan's line too (kits with server/brendan.lua): on a busy server it can come after the rest
+NEED_BRENDAN=0; [ -f "$KIT/resources/crystal_palace/server/brendan.lua" ] && NEED_BRENDAN=1; brendanline=""
 while [ "$(date +%s)" -lt "$deadline" ]; do
   sleep 3
   # a server that cannot start at all exits with one line (r24, seen on the copy: "Server startup failed: Resource
@@ -240,8 +245,10 @@ while [ "$(date +%s)" -lt "$deadline" ]; do
   [ -n "$doors" ] || doors="$(grep -a -m1 -E '\[crystal_palace\] doors: [0-9]+ door\(s\) on the station' <<<"$out" || true)"
   [ -n "$games" ] || games="$(grep -a -m1 -E '\[resource:crystal_palace_games\] (started|failed)' <<<"$out" || true)"
   [ -n "$gamesline" ] || gamesline="$(grep -a -m1 -E '\[crystal_palace_games\] crystal_palace_games [0-9.]+ \(tables ' <<<"$out" || true)"
+  [ -n "$brendanline" ] || brendanline="$(grep -a -m1 -E '\[crystal_palace\] brendan: (on|off) -- [0-9]+ machines' <<<"$out" || true)"
   if [ -n "$listening" ] && [ -n "$world" ] && [ -n "$casino" ] && [ -n "$lights" ] && [ -n "$travel" ] && [ -n "$station" ] && [ -n "$sky" ] && [ -n "$hotel" ] \
-     && [ -n "$lifts" ] && [ -n "$doors" ] && [ -n "$games" ] && [ -n "$gamesline" ]; then break; fi
+     && [ -n "$lifts" ] && [ -n "$doors" ] && [ -n "$games" ] && [ -n "$gamesline" ] \
+     && { [ "$NEED_BRENDAN" = 0 ] || [ -n "$brendanline" ]; }; then break; fi
   # the server starts resources in resources.load order and STOPS at the first one that fails: no point waiting
   if grep -a -q -E '\[(ERR|FTL)\] Automatic resource start failed' <<<"$out"; then
     log "the server reported a resource that failed to start -- not waiting any longer"; break
@@ -271,6 +278,7 @@ monitorline="$(grep -a -m1 -E '\[crystal_palace\] monitor: /' <<<"$out" || true)
 ncdoorsline="$(grep -a -m1 -E "\[crystal_palace\] ncdoors: Night City's doors that ask for a skill: " <<<"$out" || true)"
 guardsline="$(grep -a -m1 -E '\[crystal_palace\] guards: ' <<<"$out" || true)"
 terrariumline="$(grep -a -m1 -E "\[crystal_palace\] terrarium: [0-9.]+: the animals' clock answers the games" <<<"$out" || true)"
+brendanline="$(grep -a -m1 -E '\[crystal_palace\] brendan: (on|off) -- [0-9]+ machines' <<<"$out" || true)"
 AFTER_STARTED="$(started_count <<<"$out")"
 log "listening : ${listening:-<not seen>}"
 log "world     : ${world:-<not seen>}"
@@ -292,6 +300,7 @@ log "doors     : ${doors:-<not seen>}"
 log "nc doors  : ${ncdoorsline:-<not seen>}"
 log "guards    : ${guardsline:-<not seen>}"
 log "terrarium : ${terrariumline:-<not seen>}"
+log "brendan   : ${brendanline:-<not seen>}"
 log "games     : ${games:-<not seen>}"
 log "tables    : ${gamesline:-<not seen>}"
 log "resources started: $AFTER_STARTED (before: $BEFORE_STARTED)"
@@ -302,6 +311,11 @@ if [ -n "$startfail" ]; then
   printf '%s\n' "$startfail" | tail -n 10 | sed 's/^/    | /'
   put_back "the server could not start a resource (lines above), so only $AFTER_STARTED of $BEFORE_STARTED resources run"
 fi
+# Lua errors are logged as "[INF] [resource:<name>] script error: ..." (and load/reload failures as [ERR]) -- any
+# from the station's resources undo the deploy. Checked before the modules' own start lines (r25): a module that
+# failed to load shows its error here, not only its missing line below.
+errs="$(grep -a -E '\[resource:crystal_palace(_world|_casino|_lights|_games)?\] script error|\[(ERR|FTL)\] \[resource:crystal_palace(_world|_casino|_lights|_games)?\]' <<<"$out" | redact || true)"
+[ -z "$errs" ] || { printf '%s\n' "$errs" | tail -n 20 | sed 's/^/    | /'; put_back "the station's resources logged errors (lines above)"; }
 [ -n "$listening" ] || put_back "the server did not report listening within ${WAIT_SECONDS}s"
 grep -q 'started' <<<"$world" || put_back "crystal_palace_world did not start"
 grep -q 'started' <<<"$casino" || put_back "crystal_palace_casino did not start"
@@ -360,6 +374,22 @@ if [ -f "$KIT/resources/crystal_palace/server/terrarium.lua" ]; then
   esac
   case "$terrariumline" in *"no iguana model"*) log "WARNING: no iguana model in this build: the iguanas stay in" ;; esac
 fi
+# r25: Brendan (server/brendan.lua) logs his machines as he loads (waited for above, like the others): no line = no
+# module (its last lines are shown); another count = another station list than the kit's; his chat not listening = he
+# still answers the menu and /brendan (a warning)
+if [ -f "$KIT/resources/crystal_palace/server/brendan.lua" ]; then
+  if [ -z "$brendanline" ]; then
+    log "crystal_palace's last lines since the start:"
+    { grep -a -E '\[resource:crystal_palace\]' <<<"$out" || true; } | redact | tail -n 12 | sed 's/^/    | /'
+    put_back "crystal_palace's Brendan did not log his start line within ${WAIT_SECONDS}s (server/brendan.lua failed to load?)"
+  fi
+  case "$brendanline" in
+    *"brendan: on -- $KIT_BRENDANS machines,"*) log "Brendan: $KIT_BRENDANS machines talk (the menu, the chat, a free drink)" ;;
+    *"brendan: off -- $KIT_BRENDANS machines,"*) log "WARNING: Brendan is OFF in this config (config.brendan.enabled): ${brendanline}" ;;
+    *) put_back "crystal_palace's Brendan does not run the kit's $KIT_BRENDANS machines: ${brendanline##*brendan: }" ;;
+  esac
+  case "$brendanline" in *"chat listening "*) ;; *) log "WARNING: Brendan does not hear the chat (${brendanline##*chat }): he answers his menu and /brendan only" ;; esac
+fi
 # Night City's doors that ask for a skill (server/ncdoors.lua, r19) log their settings at start: no line = no module
 if [ -f "$KIT/resources/crystal_palace/server/ncdoors.lua" ]; then
   [ -n "$ncdoorsline" ] || put_back "crystal_palace's Night City doors did not log their start line (server/ncdoors.lua failed to load?)"
@@ -386,10 +416,6 @@ for r in "${RESOURCES[@]}"; do
 done
 reqline="$(grep -a -E 'Required mods: [0-9]+ declared' <<<"$out" | tail -n 1 || true)"
 log "required  : ${reqline:-<not seen>}"
-# Lua errors are logged as "[INF] [resource:<name>] script error: ..." (and load/reload failures as [ERR]) -- any
-# from the station's resources undo the deploy.
-errs="$(grep -a -E '\[resource:crystal_palace(_world|_casino|_lights|_games)?\] script error|\[(ERR|FTL)\] \[resource:crystal_palace(_world|_casino|_lights|_games)?\]' <<<"$out" | redact || true)"
-[ -z "$errs" ] || { printf '%s\n' "$errs" | tail -n 20 | sed 's/^/    | /'; put_back "the station's resources logged errors (lines above)"; }
 warns="$(grep -a -E '\[WRN\] \[resource:crystal_palace(_world|_casino|_lights|_games)?\]' <<<"$out" | redact || true)"
 [ -z "$warns" ] || { log "warnings from the station's resources (kept, worth a look):"; printf '%s\n' "$warns" | tail -n 10 | sed 's/^/    | /'; }
 # The players' games hold the space sky themselves (crystal_palace's client script). A server-side sky for the
@@ -443,6 +469,8 @@ fi
 log "in game (staff): /cp_monitor = the live staff monitor (who is in which sector, every 3 s; it also comes on at the operator desks in the Head Admin Dome's monitoring office); the Staff Residences (North Lift) are staff only"
 log "in game (r21): the casino's tables (the Galleria Casino, ring L's halls) -- walk up to a free seat, press E, play blackjack, Texas hold'em, roulette, craps or baccarat with casino chips (10,000 to start; the cashier's window tops a short wallet up once a day; /chips); V changes the table camera, Backspace stands up"
 log "in game (r23): the Terrarium (L6): three snakes slither round its gardens (a python by the walk, two boas) and four iguanas dart about and bask -- every player sees each one in the same place; /cp_terrarium writes where they are into the game's log"
+log "in game (r25): the NCX ship -- Orbital Air's rocket from NCX Spaceport -- docked at the Sky Port (its cabin with the Space Force One seats inside it), the Cynosure round doors at the ship's hatch and the Sky Deck's gate (press the interact key: they open for everyone near), Orbital Air's signs at the gate and on every third portrait billboard, NCX's departures and arrivals boards and the Moon and Mars holograms on the Sky Deck; players see them after their next game launch"
+log "in game (r25): Brendan talks -- walk up to a Brendan vending machine and press E (a joke, a free drink in your hand, a chat, or type anything), or just say it in the chat next to him; /brendan [joke | drink [name] | <anything>] at the nearest one; operators: /cp_brendan [status | on | off]"
 log "in game (r24): accent strip lights all through the palace -- along the floor edges of its halls, walkways and corridors, under the bars' and counters' lips, on every stair's nosing and along the railings -- each area in its own colour (a subtle glow); players see them after their next game launch (the launcher installs the new package)"
 log "in game (r22): the Galleria Casino's VIP rooms (the Platinum Room, High Limit, the Private Salon) under their cloud roofs: their glass doors and their tables are for VIP members (ACL permission crystal_palace.vip; staff and admins too); a guest who gets in is walked back out to the casino floor"
 log "in game (r21, staff): /cp_tables [status | reset <id> | pose <chair|stool|stand> <fwd> <up> | find]; admins: /cp_chips <id> [set|add|take <n>]; the wallets live in resources/crystal_palace_games/data (kept by every deploy)"

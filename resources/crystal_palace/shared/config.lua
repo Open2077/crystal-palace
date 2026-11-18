@@ -267,6 +267,29 @@ CrystalPalace.config = {
         autoRadius = 2.5,
     },
 
+    -- r25 (0.17.0): Brendan talks. The palace's Brendan vending machines (station.lua's brendans) answer: walk up and
+    -- press E (client/brendan.lua) for his menu -- a joke, a free drink, a chat, or type anything -- or talk to him in
+    -- the chat next to him. A drink is a can or a bottle in the hand with the drinking pose, one per drinkCooldownMs.
+    brendan = {
+        enabled = true,
+        command = "brendan",           -- players: /brendan [joke | drink [name] | chat | <anything>] (the nearest within reach)
+        adminCommand = "cp_brendan",   -- operators: /cp_brendan [status | on | off]
+        talkRadius = 3.2,              -- the menu (E) works this close to a machine
+        hearRadius = 5.0,              -- he hears chat said this close ...
+        talkingMs = 90000,             -- ... and answers it when it names Brendan, when the speaker is alone with him, or
+                                       -- within this long of talking with him
+        tellRadius = 14.0,             -- his answers go to the chat of the players this close to him
+        bubbleRadius = 30.0,           -- games this close show his speech bubble ...
+        bubbleMs = 7000,               -- ... this long
+        replyGapMs = 1200,             -- at most one chat answer per player per this
+        asksPerSecond = 4,             -- more menu asks than this from one game are ignored
+        drinkCooldownMs = 90000,       -- one free drink per player per this
+        chat = true,                   -- false: no chat answers (the menu still works)
+        author = "Brendan",
+        color = { 255, 196, 64 },      -- his chat lines' colour (r, g, b)
+        logEveryMs = 60000,
+    },
+
     -- r19 (0.12.0): Night City's doors that ask for a skill. Open77 starts every player as a fresh level-1 character
     -- (every attribute at its minimum: Body 3) and gives server resources no way to raise it; its client unlocks the
     -- city's doors, but a door that asks for a skill check (Force Open: Body 6 and up; Technical Ability) still offers

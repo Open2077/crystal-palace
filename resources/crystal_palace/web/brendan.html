@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1920, height=1080">
+<title>Brendan</title>
+<link rel="stylesheet" href="brendan.css">
+</head>
+<body>
+<!-- Brendan's menu: shown while the player talks to a Brendan machine (client/brendan.lua) -->
+<div id="menu" class="menu hidden" role="dialog" aria-label="Brendan">
+  <div class="head">
+    <div class="face" aria-hidden="true"><span class="eye"></span><span class="eye"></span><span class="mouth"></span></div>
+    <div class="who">
+      <div class="name">BRENDAN</div>
+      <div class="sub" id="place">Refreshment unit</div>
+    </div>
+    <button class="x" id="close" title="Close (Esc)">&times;</button>
+  </div>
+  <div class="line" id="line">...</div>
+  <div class="row" id="main">
+    <button data-act="joke"><b>1</b> Tell me a joke</button>
+    <button data-act="drink"><b>2</b> A drink, please</button>
+    <button data-act="chat"><b>3</b> Let's chat</button>
+    <button data-act="bye"><b>4</b> Bye</button>
+  </div>
+  <div class="row drinks hidden" id="drinks"></div>
+  <form class="say" id="say" autocomplete="off">
+    <input id="text" maxlength="200" placeholder="Say something to Brendan..." spellcheck="false">
+    <button type="submit">Say</button>
+  </form>
+  <div class="foot">Esc closes &middot; you can also talk to him in the chat next to him</div>
+</div>
+<script src="brendan.js"></script>
+</body>
+</html>

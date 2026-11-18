@@ -44,18 +44,18 @@ H.run(H.now + 1000)
 local nIg = 0
 for _, ig in ipairs(CrystalPalace.layout.wildlife.iguanas) do if ig.model then nIg = nIg + 1 end end
 check("r23 server: the clock is up at start, with the Terrarium's animals (logged)",
-    H.find("terrarium: 0%.16%.0: the animals' clock answers the games %(crystal_palace:terrarium:clock%); the Terrarium's animals: "
+    H.find("terrarium: 0%.17%.0: the animals' clock answers the games %(crystal_palace:terrarium:clock%); the Terrarium's animals: "
         .. "3 snakes, 4 iguanas" .. (nIg == 0 and " %(no iguana model in this build" or "$")) ~= nil, H.logs[1])
 
 -- 1. a game asks: the server's wall clock comes back with the game's own time and number
 local before = #H.sent
-ask(3, { t = 12.25, n = 1, v = "0.16.0" })
+ask(3, { t = 12.25, n = 1, v = "0.17.0" })
 local a = answers(3, before)
 check("r23 server: a game's question is answered with the server's clock, its time and its number",
     #a == 1 and math.abs(a[1].payload.unix - (UNIX0 + a[1].at / 1000)) < 1e-6 and a[1].payload.t == 12.25 and a[1].payload.n == 1,
     a[1] and a[1].payload)
 check("r23 server: the player's first question is logged with the game's version",
-    H.find("terrarium: player 3's game %(terrarium 0%.16%.0%) asked for the clock: answered 1794900%d+%.%d+") ~= nil)
+    H.find("terrarium: player 3's game %(terrarium 0%.17%.0%) asked for the clock: answered 1794900%d+%.%d+") ~= nil)
 
 -- 2. at most one answer a second per player
 before = #H.sent
@@ -70,8 +70,8 @@ check("r23 server: only the first question of a player is logged", H.count("terr
 
 -- 3. other players are answered on their own
 before = #H.sent
-ask(4, { t = 2.0, n = 1, v = "0.16.0" })
-ask(5, { t = 7.0, n = 1, v = "0.16.0" })
+ask(4, { t = 2.0, n = 1, v = "0.17.0" })
+ask(5, { t = 7.0, n = 1, v = "0.17.0" })
 check("r23 server: other players are answered on their own", #answers(4, before) == 1 and #answers(5, before) == 1)
 
 -- 4. malformed questions are dropped
@@ -91,7 +91,7 @@ check("r23 server: an answer the platform refuses is logged with its reason",
 -- 6. a player who leaves is forgotten: back at once, they are answered and logged again
 for _, fn in ipairs(H.handlers["playerDropped"] or {}) do source = 3 fn() end
 before = #H.sent
-ask(3, { t = 20.0, n = 1, v = "0.16.0" })
+ask(3, { t = 20.0, n = 1, v = "0.17.0" })
 check("r23 server: a player who left and came back is answered at once and logged again",
     #answers(3, before) == 1 and H.count("terrarium: player 3's game") == 2)
 check("r23 server: no Lua errors", (H.errors or 0) == 0, H.errors)

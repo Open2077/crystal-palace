@@ -61,5 +61,6 @@ with open(os.path.join(out_dir, os.path.splitext(os.path.basename(dst))[0] + ".l
                 "r16": globals().get("R16_LAYOUT"), "r17": globals().get("R17_LAYOUT"),
                 "r18": globals().get("R18_LAYOUT"), "r20": globals().get("R20_LAYOUT"),
                 "r21": globals().get("R21_LAYOUT"), "r22": globals().get("R22_LAYOUT"),
-                "r23": globals().get("R23_LAYOUT"), "r24": globals().get("R24_LAYOUT")},
+                "r23": globals().get("R23_LAYOUT"), "r24": globals().get("R24_LAYOUT"),
+                "r25": globals().get("R25_LAYOUT")},
                f_, indent=1)

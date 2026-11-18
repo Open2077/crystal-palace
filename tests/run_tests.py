@@ -174,9 +174,9 @@ ok("every lift landing gets the lift's state from one of its points (the Grand L
 report("sectors (%d)" % len(L["sectors"]), {i + 1: r for i, r in enumerate(results)})
 
 # ---------------------------------------------------------------------------------------------- server, client
-for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua", "server/main.lua", "server/spawn.lua", "server/shuttle.lua", "server/hotel.lua", "server/lifts.lua", "server/monitor.lua", "server/doors.lua", "server/ncdoors.lua", "server/terrarium.lua")),
-                             ("client (server runs an opx-style weather authority)", "client_test.lua", ("client/main.lua", "client/lifts.lua", "client/monitor.lua", "client/zones.lua", "client/doors.lua", "client/ncdoors.lua", "client/terrarium.lua")),
-                             ("client (no weather authority)", "client_test.lua", ("client/main.lua", "client/lifts.lua", "client/monitor.lua", "client/zones.lua", "client/doors.lua", "client/ncdoors.lua", "client/terrarium.lua")),
+for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua", "server/main.lua", "server/spawn.lua", "server/shuttle.lua", "server/hotel.lua", "server/lifts.lua", "server/monitor.lua", "server/doors.lua", "server/ncdoors.lua", "server/terrarium.lua", "server/brendan_lines.lua", "server/brendan.lua")),
+                             ("client (server runs an opx-style weather authority)", "client_test.lua", ("client/main.lua", "client/lifts.lua", "client/monitor.lua", "client/zones.lua", "client/doors.lua", "client/ncdoors.lua", "client/terrarium.lua", "client/brendan.lua")),
+                             ("client (no weather authority)", "client_test.lua", ("client/main.lua", "client/lifts.lua", "client/monitor.lua", "client/zones.lua", "client/doors.lua", "client/ncdoors.lua", "client/terrarium.lua", "client/brendan.lua")),
                              ("server doors (r17)", "doors_server_test.lua", ("shared/config.lua", "server/main.lua", "server/hotel.lua", "server/doors.lua")),
                              ("client doors (r17)", "doors_client_test.lua", ("client/doors.lua",)),
                              ("server ncdoors (r19: Night City's doors that ask for a skill)", "ncdoors_server_test.lua", ("shared/config.lua", "server/main.lua", "server/ncdoors.lua")),
@@ -185,7 +185,11 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
                              ("server terrarium (r23: the animals' clock)", "terrarium_server_test.lua", ("shared/config.lua", "server/main.lua", "server/terrarium.lua")),
                              ("client terrarium (r23: the snakes and iguanas in a player's game)", "terrarium_client_test.lua", ("client/terrarium.lua",)),
                              ("client terrarium (r23: the server does not answer at first)", "terrarium_client_test.lua", ("client/terrarium.lua",)),
-                             ("client terrarium (r23: a game without props)", "terrarium_client_test.lua", ("client/terrarium.lua",))):
+                             ("client terrarium (r23: a game without props)", "terrarium_client_test.lua", ("client/terrarium.lua",)),
+                             ("server brendan (r25: Brendan talks: the menu, the chat, the drinks)", "brendan_server_test.lua",
+                              ("shared/config.lua", "server/main.lua", "server/brendan_lines.lua", "server/brendan.lua")),
+                             ("client brendan (r25: his prompt, menu and speech bubbles)", "brendan_client_test.lua", ("client/brendan.lua",)),
+                             ("client brendan (r25: a game without WebUI)", "brendan_client_test.lua", ("client/brendan.lua",))):
     lua = runtime()
     if "no weather authority" in title:
         lua.execute("AUTHORITY = false")
@@ -193,6 +197,8 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
         lua.execute("TERRARIUM_MODE = 'noanswer'")
     if "without props" in title:
         lua.execute("TERRARIUM_MODE = 'noprops'")
+    if "without WebUI" in title:
+        lua.execute("BRENDAN_MODE = 'nopage'")
     load(lua, os.path.join(res, "shared/station.lua"), "shared/station.lua")
     if title.startswith("server"):
         load(lua, os.path.join(res, "shared/config.lua"), "shared/config.lua")
@@ -204,8 +210,8 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
     report(title, T.run())
     logs = lua.eval("H.logs")
     logname = title.split(" ")[0] + ("-ncdoors" if "ncdoors" in title else "-doors" if "doors" in title else "-medbay" if "medbay" in title else
-                                      "-terrarium" if "terrarium" in title else "") + ("-noauth" if "no weather" in title else "") + (
-        "-noanswer" if "does not answer" in title else "-noprops" if "without props" in title else "") + "-test.log"
+                                      "-terrarium" if "terrarium" in title else "-brendan" if "brendan" in title else "") + ("-noauth" if "no weather" in title else "") + (
+        "-noanswer" if "does not answer" in title else "-noprops" if "without props" in title else "-nopage" if "without WebUI" in title else "") + "-test.log"
     with open(os.path.join(here, logname), "w") as f:
         f.write("\n".join(logs[i] for i in range(1, len(logs) + 1)) + "\n")
     print("  (%d log lines in %s)" % (len(logs), logname))
