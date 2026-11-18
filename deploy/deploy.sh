@@ -30,6 +30,7 @@
 #      package the server serves as a required mod (the kit's zip, a warning if not) and its required-mods line; a
 #      server that does not start at all is put back with the line it left ("Server startup failed: ...").
 #      r25: crystal_palace's Brendan line (the kit's Brendan machines; his chat listening, else a warning)
+#      r26: crystal_palace's airlock line (the kit's airlocks; a server without package audio or effects: a warning)
 #   6. anything off -> puts the backup back and restarts (rollback.sh), exit 1
 set -Eeuo pipefail
 
@@ -74,10 +75,12 @@ KIT_SNAKES="$(grep -cE '^            \{ id = "S[0-9]+", species = ' "$KIT/resour
 KIT_IGUANAS="$(grep -cE '^            \{ id = "I[0-9]+", seed = ' "$KIT/resources/crystal_palace/shared/station.lua" || true)"
 # r25: Brendan's vending machines (the station list's brendans)
 KIT_BRENDANS="$(grep -cE '^        \{ id = "B[0-9]+", name = ' "$KIT/resources/crystal_palace/shared/station.lua" || true)"
+# r26: the airlocks (config.airlock.doors: door id = { arrive = ... }, comments left out)
+KIT_AIRLOCKS="$({ grep -vE '^[[:space:]]*--' "$KIT/resources/crystal_palace/shared/config.lua" || true; } | { grep -oE 'D[0-9]{3} = \{ arrive = "(back|front)" \}' || true; } | wc -l)"
 log "kit: casino package $(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(d["sha256"][:16], d["bytes"], "bytes, exported", d["exportedUtc"])' "$KIT/resources/crystal_palace_casino/ncwe-export.json")"
 log "kit: accent lights package (r24) $(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(d["sha256"][:16], d["bytes"], "bytes,", d["changes"]["Added"], "strips,", d["changes"]["Elements"], "glows, exported", d["exportedUtc"])' "$KIT/resources/crystal_palace_lights/ncwe-export.json")"
 log "kit: crystal_palace_games $(sed -n 's/^version "\(.*\)"/\1/p' "$KIT/resources/crystal_palace_games/open77.lua") (${KIT_TABLES} tables in its table list, ${KIT_VIP_TABLES} of them for VIP members)"
-log "kit: crystal_palace $(sed -n 's/^version "\(.*\)"/\1/p' "$KIT/resources/crystal_palace/open77.lua") (${KIT_DOORS} doors, ${KIT_VIP_SECTORS} VIP rooms, ${KIT_SNAKES} snakes and ${KIT_IGUANAS} iguanas, ${KIT_BRENDANS} Brendan machines in its station list), world package $(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(d["sha256"][:16], d["bytes"], "bytes, exported", d["exportedUtc"])' "$KIT/resources/crystal_palace_world/ncwe-export.json")"
+log "kit: crystal_palace $(sed -n 's/^version "\(.*\)"/\1/p' "$KIT/resources/crystal_palace/open77.lua") (${KIT_DOORS} doors, ${KIT_VIP_SECTORS} VIP rooms, ${KIT_SNAKES} snakes and ${KIT_IGUANAS} iguanas, ${KIT_BRENDANS} Brendan machines in its station list, ${KIT_AIRLOCKS} airlock(s) in its config), world package $(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(d["sha256"][:16], d["bytes"], "bytes, exported", d["exportedUtc"])' "$KIT/resources/crystal_palace_world/ncwe-export.json")"
 
 # ---------------------------------------------------------------- 1. checks
 log "step 1/6: checks"
@@ -225,6 +228,8 @@ deadline=$(( $(date +%s) + WAIT_SECONDS )); listening=""; world=""; casino=""; l
 games=""; gamesline=""
 # r25: Brendan's line too (kits with server/brendan.lua): on a busy server it can come after the rest
 NEED_BRENDAN=0; [ -f "$KIT/resources/crystal_palace/server/brendan.lua" ] && NEED_BRENDAN=1; brendanline=""
+# r26: and the airlock's (kits with server/airlock.lua)
+NEED_AIRLOCK=0; [ -f "$KIT/resources/crystal_palace/server/airlock.lua" ] && NEED_AIRLOCK=1; airlockline=""
 while [ "$(date +%s)" -lt "$deadline" ]; do
   sleep 3
   # a server that cannot start at all exits with one line (r24, seen on the copy: "Server startup failed: Resource
@@ -246,9 +251,10 @@ while [ "$(date +%s)" -lt "$deadline" ]; do
   [ -n "$games" ] || games="$(grep -a -m1 -E '\[resource:crystal_palace_games\] (started|failed)' <<<"$out" || true)"
   [ -n "$gamesline" ] || gamesline="$(grep -a -m1 -E '\[crystal_palace_games\] crystal_palace_games [0-9.]+ \(tables ' <<<"$out" || true)"
   [ -n "$brendanline" ] || brendanline="$(grep -a -m1 -E '\[crystal_palace\] brendan: (on|off) -- [0-9]+ machines' <<<"$out" || true)"
+  [ -n "$airlockline" ] || airlockline="$(grep -a -m1 -E '\[crystal_palace\] airlock: (on|off) -- [0-9]+ door\(s\)' <<<"$out" || true)"
   if [ -n "$listening" ] && [ -n "$world" ] && [ -n "$casino" ] && [ -n "$lights" ] && [ -n "$travel" ] && [ -n "$station" ] && [ -n "$sky" ] && [ -n "$hotel" ] \
      && [ -n "$lifts" ] && [ -n "$doors" ] && [ -n "$games" ] && [ -n "$gamesline" ] \
-     && { [ "$NEED_BRENDAN" = 0 ] || [ -n "$brendanline" ]; }; then break; fi
+     && { [ "$NEED_BRENDAN" = 0 ] || [ -n "$brendanline" ]; } && { [ "$NEED_AIRLOCK" = 0 ] || [ -n "$airlockline" ]; }; then break; fi
   # the server starts resources in resources.load order and STOPS at the first one that fails: no point waiting
   if grep -a -q -E '\[(ERR|FTL)\] Automatic resource start failed' <<<"$out"; then
     log "the server reported a resource that failed to start -- not waiting any longer"; break
@@ -279,6 +285,7 @@ ncdoorsline="$(grep -a -m1 -E "\[crystal_palace\] ncdoors: Night City's doors th
 guardsline="$(grep -a -m1 -E '\[crystal_palace\] guards: ' <<<"$out" || true)"
 terrariumline="$(grep -a -m1 -E "\[crystal_palace\] terrarium: [0-9.]+: the animals' clock answers the games" <<<"$out" || true)"
 brendanline="$(grep -a -m1 -E '\[crystal_palace\] brendan: (on|off) -- [0-9]+ machines' <<<"$out" || true)"
+airlockline="$(grep -a -m1 -E '\[crystal_palace\] airlock: (on|off) -- [0-9]+ door\(s\)' <<<"$out" || true)"
 AFTER_STARTED="$(started_count <<<"$out")"
 log "listening : ${listening:-<not seen>}"
 log "world     : ${world:-<not seen>}"
@@ -301,6 +308,7 @@ log "nc doors  : ${ncdoorsline:-<not seen>}"
 log "guards    : ${guardsline:-<not seen>}"
 log "terrarium : ${terrariumline:-<not seen>}"
 log "brendan   : ${brendanline:-<not seen>}"
+log "airlock   : ${airlockline:-<not seen>}"
 log "games     : ${games:-<not seen>}"
 log "tables    : ${gamesline:-<not seen>}"
 log "resources started: $AFTER_STARTED (before: $BEFORE_STARTED)"
@@ -390,6 +398,23 @@ if [ -f "$KIT/resources/crystal_palace/server/brendan.lua" ]; then
   esac
   case "$brendanline" in *"chat listening "*) ;; *) log "WARNING: Brendan does not hear the chat (${brendanline##*chat }): he answers his menu and /brendan only" ;; esac
 fi
+# r26: the Sky Deck's airlock (server/airlock.lua) logs its doors as it loads (waited for above): no line = no module
+# (crystal_palace's last lines are shown); another count = another config than the kit's; a server without package
+# audio or without the effects registry still cycles the door, silently or without steam (a warning each)
+if [ -f "$KIT/resources/crystal_palace/server/airlock.lua" ]; then
+  if [ -z "$airlockline" ]; then
+    log "crystal_palace's last lines since the start:"
+    { grep -a -E '\[resource:crystal_palace\]' <<<"$out" || true; } | redact | tail -n 12 | sed 's/^/    | /'
+    put_back "crystal_palace's airlock did not log its start line within ${WAIT_SECONDS}s (server/airlock.lua failed to load?)"
+  fi
+  case "$airlockline" in
+    *"airlock: on -- $KIT_AIRLOCKS door(s):"*) log "the airlock: $KIT_AIRLOCKS door(s) cycle with steam and the announcer (${airlockline##*door(s): })" ;;
+    *"airlock: off -- $KIT_AIRLOCKS door(s):"*) log "WARNING: the airlock is OFF in this config (config.airlock.enabled): ${airlockline}" ;;
+    *) put_back "crystal_palace's airlock does not run the kit's $KIT_AIRLOCKS airlock(s): ${airlockline##*airlock: }" ;;
+  esac
+  case "$airlockline" in *"NO Play3DSound"*) log "WARNING: this server has no package audio (Play3DSound): the airlock cycles without its sounds and announcer" ;; esac
+  case "$airlockline" in *"NO Open77.effects"*) log "WARNING: this server has no effects registry (Open77.effects): the airlock cycles without its steam" ;; esac
+fi
 # Night City's doors that ask for a skill (server/ncdoors.lua, r19) log their settings at start: no line = no module
 if [ -f "$KIT/resources/crystal_palace/server/ncdoors.lua" ]; then
   [ -n "$ncdoorsline" ] || put_back "crystal_palace's Night City doors did not log their start line (server/ncdoors.lua failed to load?)"
@@ -471,6 +496,9 @@ log "in game (r21): the casino's tables (the Galleria Casino, ring L's halls) --
 log "in game (r23): the Terrarium (L6): three snakes slither round its gardens (a python by the walk, two boas) and four iguanas dart about and bask -- every player sees each one in the same place; /cp_terrarium writes where they are into the game's log"
 log "in game (r25): the NCX ship -- Orbital Air's rocket from NCX Spaceport -- docked at the Sky Port (its cabin with the Space Force One seats inside it), the Cynosure round doors at the ship's hatch and the Sky Deck's gate (press the interact key: they open for everyone near), Orbital Air's signs at the gate and on every third portrait billboard, NCX's departures and arrivals boards and the Moon and Mars holograms on the Sky Deck; players see them after their next game launch"
 log "in game (r25): Brendan talks -- walk up to a Brendan vending machine and press E (a joke, a free drink in your hand, a chat, or type anything), or just say it in the chat next to him; /brendan [joke | drink [name] | <anything>] at the nearest one; operators: /cp_brendan [status | on | off]"
+if [ -f "$KIT/resources/crystal_palace/server/airlock.lua" ]; then
+  log "in game (r26): the Sky Deck's round door is an airlock -- press F (or interact) at it: steam fights at its holes, the announcer says 'Pressure differential detected. Pressure stabilizing. Please wait.', the door opens for everyone with 'Operation completed. Operation completed. Welcome to the Crystal Palace.' (arrivals) or '... Have a safe flight.' (departures), and seals again with a clunk and a puff 8.5 s later; Arasaka, Militech and the EUROPEAN SPACE AGENCY on the Sky Deck; operators: /cp_airlock [status | cycle D028 [depart] | on | off]"
+fi
 log "in game (r24): accent strip lights all through the palace -- along the floor edges of its halls, walkways and corridors, under the bars' and counters' lips, on every stair's nosing and along the railings -- each area in its own colour (a subtle glow); players see them after their next game launch (the launcher installs the new package)"
 log "in game (r22): the Galleria Casino's VIP rooms (the Platinum Room, High Limit, the Private Salon) under their cloud roofs: their glass doors and their tables are for VIP members (ACL permission crystal_palace.vip; staff and admins too); a guest who gets in is walked back out to the casino floor"
 log "in game (r21, staff): /cp_tables [status | reset <id> | pose <chair|stool|stand> <fwd> <up> | find]; admins: /cp_chips <id> [set|add|take <n>]; the wallets live in resources/crystal_palace_games/data (kept by every deploy)"

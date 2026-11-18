@@ -173,8 +173,63 @@ ok("every lift landing gets the lift's state from one of its points (the Grand L
    "keeps riders to both ends (the Grand Lift: the cinema to the Dome)", not reach, reach)
 report("sectors (%d)" % len(L["sectors"]), {i + 1: r for i, r in enumerate(results)})
 
+# ---------------------------------------------------------------------------------------------- the airlock's sounds (r26)
+# the clips config.airlock.sounds names: there, declared in the manifest's files, mono 44.1 kHz mp3s within the platform's
+# limits, as long as config says (the server's timeline); and the timings that keep them in step with the door: the vent
+# covers the pressure phase, the door holds open until the line is said, the seal's clunk inside its clip
+import re
+import shutil
+import subprocess
+results = []
+lua = runtime()
+load(lua, os.path.join(res, "shared/station.lua"), "shared/station.lua")
+load(lua, os.path.join(res, "shared/config.lua"), "shared/config.lua")
+AC = lua.eval("CrystalPalace.config.airlock")
+manifest = open(os.path.join(res, "open77.lua")).read()
+declared = set(re.findall(r'"(audio/[^"]+)"', manifest))
+on_disk = {"audio/" + f for f in os.listdir(os.path.join(res, "audio"))} if os.path.isdir(os.path.join(res, "audio")) else set()
+voices = ("zira", "david")
+clips = {}
+for kind in ("vent", "release", "seal", "pressure", "welcome", "departure"):
+    c = AC["sounds"][kind]
+    for v in voices:
+        f = c["file"].replace("%s", v)
+        sec = c["seconds"][v] if lua.eval("type")(c["seconds"]) == "table" else c["seconds"]
+        ends = (c["speechEnds"][v] if c["speechEnds"] is not None else None)
+        clips[f] = (kind, v, sec, ends)
+ok("r26: the airlock's %d clips are in the resource and declared in its manifest's files, and nothing else is" % len(clips),
+   set(clips) == declared == on_disk, (sorted(set(clips) ^ declared), sorted(declared ^ on_disk)))
+probe = shutil.which("ffprobe")
+if probe:
+    bad = []
+    for f, (kind, v, sec, ends) in sorted(clips.items()):
+        path = os.path.join(res, f)
+        info = json.loads(subprocess.run([probe, "-v", "error", "-show_entries", "stream=codec_name,channels,sample_rate:format=duration",
+                                          "-of", "json", path], capture_output=True, text=True).stdout or "{}")
+        st = (info.get("streams") or [{}])[0]
+        dur = float(info.get("format", {}).get("duration", 0))
+        size = os.path.getsize(path)
+        if not (st.get("codec_name") == "mp3" and st.get("channels") == 1 and st.get("sample_rate") == "44100" and size < 16 * 2 ** 20
+                and 0 < dur <= 600 and abs(dur - sec) <= 0.05 and (ends is None or ends < sec)):
+            bad.append((f, st, round(dur, 3), sec, ends, size))
+    ok("r26: every clip a mono 44.1 kHz mp3 under 16 MiB, as long as config says (the server's timeline; within 50 ms), the words ending inside it",
+       not bad, bad)
+else:
+    ok("r26: ffprobe is here to measure the clips", False, "install ffmpeg")
+open_ms = {v: AC["sounds"]["pressure"]["speechEnds"][v] * 1000 + AC["openBeatMs"] for v in voices}
+ok("r26: the vent hisses through the whole pressure phase (it outlasts the door's opening for either voice)",
+   all(AC["sounds"]["vent"]["seconds"] * 1000 >= open_ms[v] for v in voices), (AC["sounds"]["vent"]["seconds"], open_ms))
+need = max(AC["voiceAfterOpenMs"] + AC["sounds"][k]["speechEnds"][v] * 1000 + 500 for k in ("welcome", "departure") for v in voices)
+ok("r26: the airlock holds open until the welcome or the safe-flight line has been said (and half a second): the seal never cuts it",
+   AC["holdOpenMs"] >= need, (AC["holdOpenMs"], need))
+ok("r26: the seal's clunk is inside its clip, the release starts within 0.3 s of the open", 0 < AC["sounds"]["seal"]["clunkAt"] < AC["sounds"]["seal"]["seconds"]
+   and 0 <= AC["releaseDelayMs"] <= 300)
+ok("r26: the airlock door is D028 (the Sky Deck's gate), arrivals from its back (the gangway)",
+   AC["doors"]["D028"] is not None and AC["doors"]["D028"]["arrive"] == "back" and AC["voice"] == "zira")
+report("airlock sounds (r26)", {i + 1: r for i, r in enumerate(results)})
+
 # ---------------------------------------------------------------------------------------------- server, client
-for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua", "server/main.lua", "server/spawn.lua", "server/shuttle.lua", "server/hotel.lua", "server/lifts.lua", "server/monitor.lua", "server/doors.lua", "server/ncdoors.lua", "server/terrarium.lua", "server/brendan_lines.lua", "server/brendan.lua")),
+for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua", "server/main.lua", "server/spawn.lua", "server/shuttle.lua", "server/hotel.lua", "server/lifts.lua", "server/monitor.lua", "server/doors.lua", "server/ncdoors.lua", "server/terrarium.lua", "server/brendan_lines.lua", "server/brendan.lua", "server/airlock.lua")),
                              ("client (server runs an opx-style weather authority)", "client_test.lua", ("client/main.lua", "client/lifts.lua", "client/monitor.lua", "client/zones.lua", "client/doors.lua", "client/ncdoors.lua", "client/terrarium.lua", "client/brendan.lua")),
                              ("client (no weather authority)", "client_test.lua", ("client/main.lua", "client/lifts.lua", "client/monitor.lua", "client/zones.lua", "client/doors.lua", "client/ncdoors.lua", "client/terrarium.lua", "client/brendan.lua")),
                              ("server doors (r17)", "doors_server_test.lua", ("shared/config.lua", "server/main.lua", "server/hotel.lua", "server/doors.lua")),
@@ -189,7 +244,13 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
                              ("server brendan (r25: Brendan talks: the menu, the chat, the drinks)", "brendan_server_test.lua",
                               ("shared/config.lua", "server/main.lua", "server/brendan_lines.lua", "server/brendan.lua")),
                              ("client brendan (r25: his prompt, menu and speech bubbles)", "brendan_client_test.lua", ("client/brendan.lua",)),
-                             ("client brendan (r25: a game without WebUI)", "brendan_client_test.lua", ("client/brendan.lua",))):
+                             ("client brendan (r25: a game without WebUI)", "brendan_client_test.lua", ("client/brendan.lua",)),
+                             ("server airlock (r26: the Sky Deck's airlock: the cycle, the sounds, the steam, the timings)", "airlock_server_test.lua",
+                              ("shared/config.lua", "server/main.lua", "server/hotel.lua", "server/doors.lua", "server/airlock.lua")),
+                             ("server airlock (r26: the other voice)", "airlock_server_test.lua",
+                              ("shared/config.lua", "server/main.lua", "server/hotel.lua", "server/doors.lua", "server/airlock.lua")),
+                             ("server airlock (r26: a server without the sound and effects APIs)", "airlock_server_test.lua",
+                              ("shared/config.lua", "server/main.lua", "server/hotel.lua", "server/doors.lua", "server/airlock.lua"))):
     lua = runtime()
     if "no weather authority" in title:
         lua.execute("AUTHORITY = false")
@@ -199,6 +260,10 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
         lua.execute("TERRARIUM_MODE = 'noprops'")
     if "without WebUI" in title:
         lua.execute("BRENDAN_MODE = 'nopage'")
+    if "the other voice" in title:
+        lua.execute("AIRLOCK_MODE = 'david'")
+    if "without the sound and effects" in title:
+        lua.execute("AIRLOCK_MODE = 'noapi'")
     load(lua, os.path.join(res, "shared/station.lua"), "shared/station.lua")
     if title.startswith("server"):
         load(lua, os.path.join(res, "shared/config.lua"), "shared/config.lua")
@@ -209,9 +274,10 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
     before = failures
     report(title, T.run())
     logs = lua.eval("H.logs")
-    logname = title.split(" ")[0] + ("-ncdoors" if "ncdoors" in title else "-doors" if "doors" in title else "-medbay" if "medbay" in title else
+    logname = title.split(" ")[0] + ("-airlock" if "airlock" in title else "-ncdoors" if "ncdoors" in title else "-doors" if "doors" in title else "-medbay" if "medbay" in title else
                                       "-terrarium" if "terrarium" in title else "-brendan" if "brendan" in title else "") + ("-noauth" if "no weather" in title else "") + (
-        "-noanswer" if "does not answer" in title else "-noprops" if "without props" in title else "-nopage" if "without WebUI" in title else "") + "-test.log"
+        "-noanswer" if "does not answer" in title else "-noprops" if "without props" in title else "-nopage" if "without WebUI" in title else
+        "-david" if "the other voice" in title else "-noapi" if "without the sound and effects" in title else "") + "-test.log"
     with open(os.path.join(here, logname), "w") as f:
         f.write("\n".join(logs[i] for i in range(1, len(logs) + 1)) + "\n")
     print("  (%d log lines in %s)" % (len(logs), logname))

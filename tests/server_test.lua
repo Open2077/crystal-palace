@@ -112,12 +112,16 @@ end
 -- boot
 TriggerEvent("onResourceStart", "crystal_palace")
 H.run(H.now + 10)
-check("starts and logs the layout", H.find("started 0%.17%.0: build") ~= nil, H.logs[1])
+check("starts and logs the layout", H.find("started 0%.18%.0: build") ~= nil, H.logs[1])
 -- r22: the guards and the sectors each holds (the deploy kit checks the VIP rooms' guard and that none is unset)
 check("logs its guards: the VIP rooms' guard holds the three VIP rooms, every guarded sector has settings",
     H.find("guards: crew 1 %(eject%), dome 3 %(eject%), maintenance 1 %(eject%), residences 11 %(eject%), staff 2 %(warn%), vip 3 %(out%)$") ~= nil
     and H.find("NO SETTINGS") == nil, H.logs[2])
 check("server sky absent is logged once", H.count("not set by the server") == 1)
+-- r26: the airlock module loads with the rest (its own tests: airlock_server_test.lua); this stand-in server has no
+-- package audio and no effects registry, which its start line says
+check("r26: the airlock's start line with the others: D028, and the APIs this server lacks",
+    H.find("airlock: on %-%- 1 door%(s%): D028 sky deck gate %(arrivals from its back, 18 jets%); .-NO Play3DSound .-NO Open77%.effects") ~= nil)
 
 -- 1. cp_go from NCX
 at(1, cfg.ncx.arrival, 0)

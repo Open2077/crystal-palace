@@ -121,6 +121,11 @@ local function setOpen(bucket, d, isOpen, by, why)
     end
     local n = broadcast(bucket, { [d.id] = isOpen }, why)
     log("doors: %s %s in bucket %d (%s) -- sent to %d game(s)", describeDoor(d), isOpen and "OPEN" or "closed", bucket, why, n)
+    -- (r26) who else follows the doors: the airlock (server/airlock.lua) plays its release and its seal with them
+    for _, fn in ipairs(CrystalPalace.doorListeners or {}) do
+        local ok, err = pcall(fn, bucket, d, isOpen, by, why)
+        if not ok then log("doors: a listener failed on %s: %s", d.id, tostring(err)) end
+    end
     return true
 end
 
@@ -139,7 +144,10 @@ local function snapshot(playerId, bucket, why)
     for id in pairs((bucket and open[bucket]) or {}) do ids[id] = true end
     local acc = accessOf(playerId)
     access[playerId] = acc
-    send(playerId, { snapshot = true, bucket = bucket, doors = ids, access = acc, closeAfterMs = dcfg.closeAfterMs, why = why })
+    -- (r26) the airlocks: their F and interact ask the server for a cycle (server/airlock.lua), the game's own opening off
+    local airlocks = type(CrystalPalace.airlockIds) == "function" and CrystalPalace.airlockIds() or {}
+    send(playerId, { snapshot = true, bucket = bucket, doors = ids, access = acc, closeAfterMs = dcfg.closeAfterMs,
+                     airlocks = airlocks, why = why })
     stats.snapshots = stats.snapshots + 1
     local granted = {}
     for g, yes in pairs(acc) do if yes then granted[#granted + 1] = g end end
@@ -191,6 +199,12 @@ local function onReport(playerId, id, wantOpen, why)
             notify(playerId, "warning", (spec.label or "Staff area") .. ": " .. (spec.doorText or "staff only") .. ".", 4000)
             return refuse(playerId, d, "not " .. (spec.who or (d.guard .. " staff")) .. " (" .. tostring(ok and perm or yes) .. ")", pos)
         end
+    end
+    -- (r26) an airlock opens at the end of its cycle: a game that opened one itself asked for the cycle, and keeps it shut
+    if wantOpen and not (open[bucket] and open[bucket][d.id]) and type(CrystalPalace.airlockAsk) == "function"
+        and CrystalPalace.airlockAsk(playerId, d.id, "report: " .. why, pos) then
+        send(playerId, { doors = { [d.id] = false }, why = "an airlock: it opens when its cycle ends" })
+        return
     end
     if wantOpen then
         setOpen(bucket, d, true, playerId, ("player %d %s, %.1f m away"):format(playerId, why, across))
@@ -320,7 +334,8 @@ CreateThread(function()
         for bucket, list in pairs(open) do
             local here = nil
             for id, o in pairs(list) do
-                if t - o.at >= dcfg.closeAfterMs then
+                local after = (type(CrystalPalace.doorHoldMs) == "function" and CrystalPalace.doorHoldMs(id)) or dcfg.closeAfterMs
+                if t - o.at >= after then
                     here = here or playersIn(bucket)
                     local d = doors[id]
                     local blocker = nil
@@ -447,6 +462,27 @@ function CrystalPalace.doorsStatus()
 end
 
 CrystalPalace.doorOpenIn = function(bucket, id) return open[bucket] ~= nil and open[bucket][id] ~= nil end
+
+-- (r26) for server/airlock.lua: the palace's buckets, opening or shutting a door for everyone in a bucket, and every
+-- game on the station told the doors again (the airlocks switched on or off)
+CrystalPalace.doorsPalaceBucket = palaceBucket
+function CrystalPalace.doorsOpen(bucket, id, isOpen, by, why)
+    local d = doors[id]
+    if not d then return false end
+    return setOpen(bucket, d, isOpen, by, why)
+end
+function CrystalPalace.doorsResnapshot(why)
+    local n = 0
+    for idRaw, pos in pairs(Open77.players.positions() or {}) do
+        local id, b = tonumber(idRaw), tonumber(pos.bucket)
+        if id and palaceBucket(b) then
+            snapshot(id, b, why)
+            n = n + 1
+        end
+    end
+    log("doors: the doors sent again to %d game(s) on the station (%s)", n, tostring(why))
+    return n
+end
 
 log("doors: %d door(s) on the station (%s); a door shuts again %.1f s after it opened once the doorway is clear; reports "
     .. "count within %.1f m; staff doors: %d", count(doors), layout.build, dcfg.closeAfterMs / 1000, dcfg.reach,

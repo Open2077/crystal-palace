@@ -1,5 +1,5 @@
 resource "crystal_palace"
-version "0.17.0"
+version "0.18.0"
 auto_start true
 
 -- The station's geometry (shared/station.lua, generated with the world build) runs on both sides: the server logs and
@@ -14,6 +14,7 @@ server_script "server/hotel.lua"
 server_script "server/lifts.lua"
 server_script "server/monitor.lua"
 server_script "server/doors.lua"
+server_script "server/airlock.lua"
 server_script "server/ncdoors.lua"
 server_script "server/medbay.lua"
 server_script "server/terrarium.lua"
@@ -28,8 +29,13 @@ client_script "client/ncdoors.lua"
 client_script "client/terrarium.lua"
 client_script "client/brendan.lua"
 
--- the live staff monitor's panel (client/monitor.lua) and the area-name banner (client/zones.lua), drawn with NativeUI
-files { "ui/monitor.rml", "ui/zone.rml" }
+-- the live staff monitor's panel (client/monitor.lua) and the area-name banner (client/zones.lua), drawn with NativeUI;
+-- r26: the airlock's sounds (server/airlock.lua plays them to the games: the announcer, Windows' text-to-speech made a
+-- PA; the vent, the release and the seal, synthesized)
+files { "ui/monitor.rml", "ui/zone.rml",
+        "audio/airlock_vent.mp3", "audio/airlock_release.mp3", "audio/airlock_seal.mp3",
+        "audio/airlock_pressure_zira.mp3", "audio/airlock_welcome_zira.mp3", "audio/airlock_departure_zira.mp3",
+        "audio/airlock_pressure_david.mp3", "audio/airlock_welcome_david.mp3", "audio/airlock_departure_david.mp3" }
 
 -- r25: Brendan's menu (client/brendan.lua makes the page itself: a transparent layer that hides its own content)
 web_files { "web/brendan.html", "web/brendan.css", "web/brendan.js" }
@@ -47,7 +53,10 @@ web_ui_auto_create false
 -- r25: Brendan (server/brendan.lua) hands a player his free drink with players.animations.control (the hold and sip
 -- sequence) and world.props (its Items.* can or bottle); input.actions: the talk key (E, rebindable). His chat lines
 -- (Open77.chat), his prompt and speech bubbles (native anchors) and his menu (WebUI, no keepInput) need none of their own.
+-- r26: the Sky Deck's airlock (server/airlock.lua): audio.network (the server plays the announcer and the machine's
+-- sounds to the games around, one timeline), world.effects (the server's steam jets, seen by everyone there); its games
+-- turn the airlock door's own opening off with world.doors (client/doors.lua).
 permissions { "players.teleport", "players.life.read", "players.life.falldamage", "players.animations.control",
               "players.screenfx", "world.environment", "network.events", "acl.read", "perspective.policy",
               "world.elevators", "elevators.read", "ui.vanilla.hud", "world.doors", "input.actions",
-              "players.stats.apply", "players.damage.apply", "world.props" }
+              "players.stats.apply", "players.damage.apply", "world.props", "audio.network", "world.effects" }

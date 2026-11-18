@@ -267,6 +267,68 @@ CrystalPalace.config = {
         autoRadius = 2.5,
     },
 
+    -- r26 (0.18.0): the Sky Deck's airlock. The round vault door at the deck's gate does not simply open: F (or the
+    -- game's interact) at it starts a cycle (server/airlock.lua) for everyone in the bucket -- steam fights at the holes
+    -- round the door's lock ring and its bore (Phantom Liberty's Cynosure steam jets), the vent hisses and the
+    -- announcer says "Pressure differential detected. Pressure stabilizing. Please wait."; then the door opens for
+    -- everyone with a last burst and "Operation completed. Operation completed. Welcome to the Crystal Palace."
+    -- (arrivals, from the gangway) or "... Have a safe flight." (departures); when it shuts again (holdOpenMs, the
+    -- doorway clear) the lock bites with a puff. The sounds are the resource's own (audio/*.mp3: the announcer made with
+    -- Windows' text-to-speech, the machine synthesized), played by the server -- one timeline, every game in the bucket
+    -- within hearRadius hears the same moment -- and lined up with the door: the release as it starts to open, the
+    -- seal's clunk as it shuts (the players' games time the door and tell the server: closeAnimMs is only the start).
+    airlock = {
+        enabled = true,
+        command = "cp_airlock",        -- operators: /cp_airlock [status | cycle <door> [depart] | on | off] (ACL command.cp_airlock)
+        -- the airlocks: station door id -> the side arrivals come from, "back" (the door's -forward side: the lock rings)
+        -- or "front". D028: the Sky Deck's gate, arrivals come up the gangway from the ship. The hatch by the ship
+        -- (D712, the same door) can be one too -- D712 = { arrive = "back" } -- arrivals then cycle twice.
+        doors = { D028 = { arrive = "back" } },
+        voice = "zira",                -- the announcer: "zira" (a woman's voice) or "david" (both ship)
+        reach = 4.0,                   -- an ask counts this close to the door (across), on its level
+        asksPerSecond = 3,             -- more asks than this from one game are ignored
+        busyNoteMs = 2500,             -- "the airlock is cycling" told to a player at most this often
+        openBeatMs = 250,              -- the door opens this long after the pressure line's last word
+        releaseDelayMs = 150,          -- the release sound starts this long after the open goes out (the games' doors start
+                                       -- to move within ~0.2 s of it)
+        voiceAfterOpenMs = 800,        -- the "operation completed" line starts this long after the door opens
+        holdOpenMs = 8500,             -- an airlock shuts this long after it opened, once the doorway is clear (the line
+                                       -- ends ~6.9 s after the door opened; other doors: doors.closeAfterMs)
+        closeAnimMs = 1200,            -- the door's closing in the game until its lock bites, before any game measured it
+        hearRadius = 40.0,             -- the sounds reach this far (silent beyond) ...
+        fullRadius = 4.0,              -- ... at full volume within this
+        logEveryMs = 60000,
+        -- the clips: their length (seconds, the server's timeline), where the words end, the volume; %s = the voice
+        sounds = {
+            vent      = { file = "audio/airlock_vent.mp3", seconds = 6.87, volume = 0.75 },
+            release   = { file = "audio/airlock_release.mp3", seconds = 3.47, volume = 0.9 },
+            seal      = { file = "audio/airlock_seal.mp3", seconds = 2.93, volume = 0.85, clunkAt = 0.84 },
+            pressure  = { file = "audio/airlock_pressure_%s.mp3", seconds = { zira = 6.56, david = 6.43 },
+                          speechEnds = { zira = 5.43, david = 5.28 }, volume = 1.0 },
+            welcome   = { file = "audio/airlock_welcome_%s.mp3", seconds = { zira = 7.08, david = 7.24 },
+                          speechEnds = { zira = 6.05, david = 6.2 }, volume = 1.0 },
+            departure = { file = "audio/airlock_departure_%s.mp3", seconds = { zira = 6.61, david = 6.61 },
+                          speechEnds = { zira = 5.5, david = 5.49 }, volume = 1.0 },
+        },
+        -- the steam: one jet per hole, in the door's own frame (metres from its pivot, the bore's middle: across the
+        -- door, forward = the deck's side, up), pointing out of the face and a little outwards. The Cynosure door's lock
+        -- ring (its back face) has its holes on a ring 1.25 m round the bore; on its front the bore's rim (1.12 m) vents.
+        steam = {
+            effect = "ep1\\fx\\quest\\q305\\cerberus\\q305_cerberus_steam_jet.effect",   -- Cynosure's (10 s of bursts)
+            boreUp = 0.95,             -- the bore's middle above the door's floor
+            angles = { -30, 0, 30, 60, 90, 120, 150, 180, 210 },   -- round the bore (0 = across, 90 = up): none in the floor
+            back = { forward = -0.45, radius = 1.25, out = 1.0, spread = 0.55 },
+            front = { forward = 0.93, radius = 1.12, out = 1.0, spread = 0.45 },
+            groups = 6,                -- the jets start in six groups ...
+            staggerMs = 125,           -- ... this far apart: they fight, they do not pulse together
+            afterOpenMs = 900,         -- the pressure jets vent on this long after the door opens
+            releaseMs = 3200,          -- the burst as the door opens: every hole again, this long
+            sealMs = 1600,             -- the puff as the lock bites: the holes over the bore, this long
+            sealAngles = { 60, 90, 120 },
+            streamingRadius = 60.0,
+        },
+    },
+
     -- r25 (0.17.0): Brendan talks. The palace's Brendan vending machines (station.lua's brendans) answer: walk up and
     -- press E (client/brendan.lua) for his menu -- a joke, a free drink, a chat, or type anything -- or talk to him in
     -- the chat next to him. A drink is a can or a bottle in the hand with the drinking pose, one per drinkCooldownMs.

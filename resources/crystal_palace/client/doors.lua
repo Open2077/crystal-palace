@@ -17,9 +17,15 @@
 --     to any other) is that door too: on 2026-11-15 four doors around the Sky Deck matched none (the log said only
 --     that); every game door that matches nothing is now logged once with where it is and the nearest station door, and
 --     a summary goes to the server (crystal_palace:doors:diag) so its log tells why as well.
+--   * (r26) the airlocks (the server names them in its snapshot: the Sky Deck's round door): the game's own opening is
+--     off on them (Open77.doors.setInteractionAllowed); F or the game's interact at one asks the server for a cycle
+--     (crystal_palace:airlock:request) -- the server vents it, the announcer speaks and the door opens for everyone at
+--     the cycle's end. This game times the door's opening and closing (from its command to the door at rest) and tells
+--     the server, which lines the seal's clunk up with it.
+--   * (r26) a change the server sends is shown at once (not at the next scan): the door moves with the server's sounds.
 -- Everything is logged as [crystal_palace] doors: ... in the game's Open77 log: the first doors found, every change it
 -- makes and why, every report, every failure (at most once a minute each), a summary every minute on the station.
-local VERSION = "0.17.0"
+local VERSION = "0.18.0"
 local SCAN_MS = 250                -- how often the doors around the player are looked at
 local NEAR_RADIUS = 45.0           -- Open77.doors.near's radius
 local MATCH_ACROSS = 0.9           -- a game door within this of a station door's place (across) is that door
@@ -34,6 +40,10 @@ local DIAG_LINES = 40              -- (r20) game doors that match no station doo
 local SUMMARY_MS = 60000           -- (r20) a summary line this often on the station (when anything changed)
 local PENDING_MS = 2000            -- a reported door waits this long for the server's answer, then follows the server
 local COMMAND_GRACE_MS = 5000      -- a door this game moved itself is not "the player's" for this long
+local ASK_GAP_MS = 1200            -- (r26) an airlock: F and the interact of one press are one ask
+local TIME_POLL_MS = 50            -- (r26) an airlock's door is timed this finely after this game moves it ...
+local TIME_MAX_MS = 12000          -- ... for at most this long
+local TIME_GAP_MS = 20000          -- ... and told to the server at most this often per door and way
 
 local function log(fmt, ...)
     print(("[crystal_palace] " .. fmt):format(...))
@@ -71,6 +81,13 @@ local stats = { scans = 0, around = 0, matched = 0, loose = 0, unmatched = 0, ke
                 keyNothing = 0, keyRefused = 0 }
 local lastSummary, lastSummaryText, diagSent = 0, "", false
 local unmatchedSeen = {}           -- game door id -> { name, class, at, nearest, across, dz } (for the server summary)
+local airlocks = {}                -- (r26) station door id -> true: the server's airlocks
+local policy = {}                  -- (r26) station door id -> the game's door id whose own opening this game turned off
+local nativeToId = {}              -- (r26) the game's door id -> station door id
+local askedAt = {}                 -- (r26) station door id -> when this game last asked for its cycle
+local timedAt = {}                 -- (r26) "id:open"/"id:close" -> when this game last told the server a timing
+local fieldsNoted = {}             -- (r26) station door id -> true once its live state's fields were logged
+local stats2 = { asks = 0, timings = 0 }
 
 local function failed(what, reason)
     local t = nowMs()
@@ -139,6 +156,62 @@ local function call(fn, what, ...)
     return true
 end
 
+--- (r26) the live door's fields that say how it moves (logged once per airlock, sent with a timing)
+local function moveFields(st)
+    local out = {}
+    if type(st) ~= "table" then return out end
+    for k, v in pairs(st) do
+        if type(k) == "string" and (type(v) == "number" or type(v) == "boolean" or type(v) == "string") then
+            local lk = k:lower()
+            if lk:find("speed", 1, true) or lk:find("time", 1, true) or lk:find("type", 1, true) or lk:find("side", 1, true)
+                or lk:find("auto", 1, true) or lk == "busy" then
+                out[k] = v
+            end
+        end
+    end
+    return out
+end
+
+local function fieldsText(f)
+    local parts = {}
+    for k, v in pairs(f) do parts[#parts + 1] = k .. "=" .. tostring(v) end
+    table.sort(parts)
+    return table.concat(parts, ", ")
+end
+
+--- (r26) after this game moves an airlock's door: how long until it is at rest the way it was sent (from the command;
+--- `moving` from when it was first seen busy), to the server (it lines the seal up with the closing)
+local function timeDoor(d, nid, wantOpen)
+    if type(D.state) ~= "function" then return end
+    CreateThread(function()
+        local t0, busyAt, wasBusy = nowMs(), nil, false
+        while nowMs() - t0 < TIME_MAX_MS do
+            Wait(TIME_POLL_MS)
+            local ok, st = pcall(D.state, nid)
+            if not ok or type(st) ~= "table" then return end
+            if st.busy == true then
+                wasBusy = true
+                busyAt = busyAt or nowMs()
+            elseif (st.open == true) == wantOpen and (wasBusy or nowMs() - t0 >= 400) then
+                local ms = nowMs() - t0
+                local way = wantOpen and "open" or "close"
+                log("doors: %s %s %s in %d ms in this game (moving %s ms)%s", d.id, d.name, wantOpen and "opened" or "shut",
+                    ms, busyAt and tostring(nowMs() - busyAt) or "?", wasBusy and "" or " (never seen busy)")
+                local k = d.id .. ":" .. way
+                if not timedAt[k] or nowMs() - timedAt[k] >= TIME_GAP_MS then
+                    timedAt[k] = nowMs()
+                    stats2.timings = stats2.timings + 1
+                    TriggerServerEvent("crystal_palace:airlock:timing", { door = d.id, action = way, ms = ms,
+                        moving = busyAt and (nowMs() - busyAt) or nil, fields = moveFields(st) })
+                end
+                return
+            end
+        end
+        log("doors: %s %s: not at rest %s after %.1f s in this game", d.id, d.name, wantOpen and "open" or "shut",
+            TIME_MAX_MS / 1000)
+    end)
+end
+
 local function command(d, nid, wantOpen, why)
     local ok = call(D.setOpen, "Open77.doors.setOpen(" .. d.id .. ")", nid, wantOpen, true)
     commanded[d.id] = { open = wantOpen, at = nowMs(), failed = not ok }   -- a door that would not move: again in 2 s
@@ -146,8 +219,21 @@ local function command(d, nid, wantOpen, why)
         lastSeen[d.id] = wantOpen        -- the state this game put it in: a change after this is somebody else's
         applied = applied + 1
         log("doors: %s %s %s (%s)", d.id, d.name, wantOpen and "opened" or "shut", why)
+        if airlocks[d.id] then timeDoor(d, nid, wantOpen) end
     end
 end
+
+--- (r26) ask the server to cycle airlock d (F, the game's interact, a /cp_door test): one ask per press
+local function askAirlock(d, how, dist)
+    local t = nowMs()
+    if askedAt[d.id] and t - askedAt[d.id] < ASK_GAP_MS then return end
+    askedAt[d.id] = t
+    stats2.asks = stats2.asks + 1
+    local ok = TriggerServerEvent("crystal_palace:airlock:request", { door = d.id, how = how })
+    log("doors: %s at %s %s (%.1f m): an airlock -- asked the server to cycle it%s", how, d.id, d.name, dist or -1,
+        ok == false and " (SEND FAILED)" or "")
+end
+CrystalPalace.askAirlock = askAirlock
 
 local function report(d, isOpen, dist)
     if pending[d.id] and pending[d.id].open == isOpen then return end
@@ -176,6 +262,24 @@ RegisterNetEvent("crystal_palace:doors:set", function(msg)
         accessOk = type(msg.access) == "table" and msg.access or {}
         haveSnapshot = true
         locked = {}                 -- look at every staff door again with the new rights
+        -- (r26) the airlocks: a door that is no longer one gets the game's own opening back
+        local before = airlocks
+        airlocks = {}
+        for id, yes in pairs(type(msg.airlocks) == "table" and msg.airlocks or {}) do
+            if yes and byId[id] then airlocks[id] = true end
+        end
+        for id, nid in pairs(policy) do
+            if not airlocks[id] then
+                policy[id] = nil
+                if call(D.setInteractionAllowed, "Open77.doors.setInteractionAllowed(" .. id .. ")", nid, true) then
+                    log("doors: %s %s is an ordinary door again: the game's own opening is back", id, byId[id].name)
+                end
+            end
+        end
+        local al = {}
+        for id in pairs(airlocks) do al[#al + 1] = id end
+        table.sort(al)
+        if #al > 0 or next(before) then log("doors: airlocks (F asks the server for a cycle): %s", #al > 0 and table.concat(al, ", ") or "none") end
         local granted, n = {}, 0
         for g, yes in pairs(accessOk) do if yes then granted[#granted + 1] = g end end
         for _ in pairs(serverOpen) do n = n + 1 end
@@ -193,6 +297,11 @@ RegisterNetEvent("crystal_palace:doors:set", function(msg)
                     tostring(msg.why))
                 pending[id] = nil
             end
+            -- (r26) shown at once, not at the next scan: the door moves with the server's sounds (the airlock's release
+            -- and seal start with this message)
+            if onStation and D and native[id] and lastSeen[id] ~= (isOpen == true) then
+                command(d, native[id], isOpen == true, isOpen and "the server opened it" or "the server shut it")
+            end
         end
     end
 end)
@@ -205,6 +314,7 @@ local function scan()
         if onStation then
             onStation = false
             native, commanded, pending, locked, lastSeen = {}, {}, {}, {}, {}
+            policy, nativeToId = {}, {}      -- (r26) the game's door ids change when the station streams in again
             log("doors: off the station -- %d change(s) shown, %d report(s) sent", applied, reported)
         end
         return
@@ -258,6 +368,20 @@ local function scan()
             end
         else
             matchedNow = matchedNow + 1
+            nativeToId[tostring(n.id)] = d.id
+            -- (r26) an airlock: the game's own opening off (F and the interact ask the server for a cycle)
+            if airlocks[d.id] and policy[d.id] ~= n.id then
+                if call(D.setInteractionAllowed, "Open77.doors.setInteractionAllowed(" .. d.id .. ")", n.id, false) then
+                    policy[d.id] = n.id
+                    log("doors: %s %s (%s) is an airlock: the game's own opening is off -- F or interact asks the server "
+                        .. "to cycle it", d.id, d.name, tostring(n.id))
+                end
+                if not fieldsNoted[d.id] then
+                    fieldsNoted[d.id] = true
+                    local okS, st = pcall(D.state, n.id)
+                    log("doors: %s %s: how it moves here: %s", d.id, d.name, fieldsText(moveFields(okS and st or n)))
+                end
+            end
             if native[d.id] ~= n.id then
                 native[d.id] = n.id
                 found = found + 1
@@ -320,9 +444,10 @@ local function scan()
         lastSummary = t
         local text = ("doors: on the station: %d scan(s), up to %d game door(s) around, up to %d matched (%d loosely), up "
             .. "to %d matching none; %d station door(s) found so far; %d change(s) shown, %d report(s); F pressed %d time(s): "
-            .. "%d opened by the game, %d asked of the server, %d refused, %d at no station door"):format(stats.scans,
-            stats.around, stats.matched, stats.loose, stats.unmatched, found, applied, reported, stats.keys, stats.keyOpened,
-            stats.keyReported, stats.keyRefused, stats.keyNothing)
+            .. "%d opened by the game, %d asked of the server, %d refused, %d at no station door; airlocks: %d ask(s), %d "
+            .. "timing(s)"):format(stats.scans, stats.around, stats.matched, stats.loose, stats.unmatched, found, applied,
+            reported, stats.keys, stats.keyOpened, stats.keyReported, stats.keyRefused, stats.keyNothing, stats2.asks,
+            stats2.timings)
         if text ~= lastSummaryText then
             lastSummaryText = text
             log("%s", text)
@@ -406,6 +531,10 @@ function CrystalPalace.stationDoorKey(pos)
     end
     local dx, dy = pos.x - d.x, pos.y - d.y
     local dist = math.sqrt(dx * dx + dy * dy)
+    if airlocks[d.id] then                      -- (r26) an airlock: the server cycles it, then opens it for everyone
+        askAirlock(d, "F", dist)
+        return
+    end
     log("doors: F at %s %s (%s, %.1f m): waiting %.1f s for the game to open it", d.id, d.name, how, dist, KEY_WAIT_MS / 1000)
     CreateThread(function()
         Wait(KEY_WAIT_MS)
@@ -424,6 +553,18 @@ function CrystalPalace.stationDoorKey(pos)
             " (this game has not found its copy yet)", ok == false and " (SEND FAILED)" or "")
     end)
 end
+
+-- (r26) the game's interact on a door: on an airlock (its own opening off) it is an ask for the cycle
+AddEventHandler("open77:doorInteract", function(door, activator, allowed)
+    local id = nativeToId[tostring(door)]
+    if not id or not airlocks[id] then return end
+    local d = byId[id]
+    local x, y = Open77.character.position()
+    if type(x) ~= "number" then return end
+    local dist = math.sqrt((x - d.x) ^ 2 + (y - d.y) ^ 2)
+    if dist > KEY_REACH + 1.0 then return end   -- not this player's interact (somebody else's, far off)
+    askAirlock(d, "interact (allowed " .. tostring(allowed) .. ")", dist)
+end)
 
 -- (r20) /cp_door: what is under the crosshair and the station doors around, in the log and on screen
 RegisterCommand("cp_door", function()

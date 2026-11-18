@@ -5,7 +5,8 @@
 local L = CrystalPalace.layout
 local player = { x = -2380.0, y = 365.0, z = 31.3 }
 local serverEvents = {}
-local calls = { setOpen = 0, setLocked = 0, forced = 0 }
+local calls = { setOpen = 0, setLocked = 0, forced = 0, policy = 0 }
+local policyOf = {}       -- (r26) game door id -> what setInteractionAllowed was last told
 local natives = {}        -- entity id -> { id, position, open, locked, busy, door }
 local aimedId = nil       -- (r20) the game door under the crosshair
 local notes = {}          -- (r20) what Open77.hud.notify showed
@@ -35,6 +36,14 @@ Open77 = {
             if n.locked and not force then return false, "locked" end
             if n.locked and force then calls.forced = calls.forced + 1 end
             n.open = open == true
+            if n.door and n.door.id == "D028" then n.busyUntil = H.now + 900 end   -- (r26) the round door swings 0.9 s
+            return true
+        end,
+        -- (r26) the game's own opening on a door (vanilla interaction), allowed or not
+        setInteractionAllowed = function(id, allowed)
+            if not natives[id] then return false, "unknown_door" end
+            calls.policy = calls.policy + 1
+            policyOf[id] = allowed
             return true
         end,
         setLocked = function(id, locked)
@@ -54,7 +63,8 @@ Open77 = {
         state = function(id)
             local n = natives[id]
             if not n then return nil, "door_not_streamed" end
-            return { id = n.id, open = n.open, locked = n.locked, sealed = false, busy = false,
+            return { id = n.id, open = n.open, locked = n.locked, sealed = false, busy = (n.busyUntil or 0) > H.now,
+                     openingSpeed = 1, doorType = "HINGED_SIDE_TWO",
                      position = { x = n.position.x, y = n.position.y, z = n.position.z } }
         end,
     },
@@ -117,9 +127,11 @@ check("r17 client: a game door that is not the palace's is left alone (logged on
 
 -- 3. the server opens and shuts a door: the game follows
 server({ doors = { [ROOM.id] = true }, why = "player 2 opened it" })
+H.run(H.now)
+check("r26 client: the server's change is shown at once (not at the next scan): the door moves with the server's sounds",
+    byDoor[ROOM.id].open == true and H.find("doors: " .. ROOM.id .. " " .. ROOM.name .. " opened %(the server opened it%)") ~= nil)
 H.run(H.now + 300)
-check("r17 client: the server opens a door -> it opens here", byDoor[ROOM.id].open == true and
-    H.find("doors: " .. ROOM.id .. " " .. ROOM.name .. " opened %(the server has it open%)") ~= nil)
+check("r17 client: the server opens a door -> it opens here", byDoor[ROOM.id].open == true)
 server({ doors = { [ROOM.id] = false }, why = "the doorway is clear" })
 H.run(H.now + 300)
 check("r17 client: ...and shuts it again", byDoor[ROOM.id].open == false)
@@ -296,6 +308,74 @@ check("r20 client: the summary line on the station", H.find("doors: on the stati
 check("r20 client: the server hears the scan's summary once, with the door that matched nothing", diag and diag.scans >= 8 and
     diag.matched >= 1 and type(diag.sample) == "table" and #diag.sample >= 1 and diag.sample[1].id == "0xFFFF000000000001" and
     diag.sample[1].at ~= nil, diag)
+aimedId = nil
+
+-- 13. (r26) the airlock: the server names D028 an airlock -- its own opening is off here; F and the game's interact ask
+-- the server for a cycle (one ask per press); the server's open and shut are shown at once and timed for the server
+local AL
+for _, d in ipairs(L.doors) do if d.id == "D028" then AL = d end end
+local na = byDoor["D028"]
+local function events(from, name)
+    local out = {}
+    for i = from + 1, #serverEvents do if serverEvents[i].name == name then out[#out + 1] = serverEvents[i] end end
+    return out
+end
+player.x, player.y, player.z = AL.cx, AL.cy - 2.0, AL.z + 0.05      -- on the gangway, 2 m off
+local l13 = #H.logs
+server({ snapshot = true, bucket = 77, doors = {}, access = { staff = false, dome = false, residences = false, admin = false },
+         airlocks = { D028 = true }, why = "hello" })
+H.run(H.now + 600)
+check("r26 client: the snapshot's airlock: its own opening off in this game (once), logged with how it moves",
+    policyOf[na.id] == false and H.count("doors: D028 sky deck gate %(" .. na.id .. "%) is an airlock: the game's own opening is off") == 1 and
+    H.find("doors: D028 sky deck gate: how it moves here: busy=false, doorType=HINGED_SIDE_TWO, openingSpeed=1", l13) ~= nil and
+    H.find("doors: airlocks %(F asks the server for a cycle%): D028", l13) ~= nil)
+aimedId = na.id
+local e15, t15 = #serverEvents, H.now
+CrystalPalace.stationDoorKey()
+H.run(H.now)
+local asks = events(e15, "crystal_palace:airlock:request")
+check("r26 client: F at the airlock asks the server for a cycle at once (no wait for the game, no door report)",
+    #asks == 1 and asks[1].payload.door == "D028" and asks[1].payload.how == "F" and asks[1].at == t15 and
+    #events(e15, "crystal_palace:doors:report") == 0 and na.open == false)
+TriggerEvent("open77:doorInteract", na.id, "1", "false")
+H.run(H.now + 10)
+check("r26 client: the game's interact of the same press is the same ask (one request)", #events(e15, "crystal_palace:airlock:request") == 1)
+H.run(H.now + 1300)
+TriggerEvent("open77:doorInteract", na.id, "1", "false")
+H.run(H.now + 10)
+local asks2 = events(e15, "crystal_palace:airlock:request")
+check("r26 client: interact again later: asked again", #asks2 == 2 and asks2[2].payload.how:find("^interact") ~= nil)
+TriggerEvent("open77:doorInteract", "0xNOTOURS", "1", "true")
+H.run(H.now + 10)
+check("r26 client: interact at another door: nothing asked", #events(e15, "crystal_palace:airlock:request") == 2)
+local e16, t16 = #serverEvents, H.now
+server({ doors = { D028 = true }, why = "the airlock cycled for player 1 (arriving)" })
+H.run(H.now)
+check("r26 client: the cycle's open is shown at once", na.open == true and H.find("doors: D028 sky deck gate opened %(the server opened it%)") ~= nil)
+H.run(H.now + 1500)
+local tm = events(e16, "crystal_palace:airlock:timing")
+check("r26 client: the door's opening timed (0.9 s swing, 50 ms steps) and told the server with its fields",
+    #tm == 1 and tm[1].payload.door == "D028" and tm[1].payload.action == "open" and tm[1].payload.ms >= 900 and tm[1].payload.ms <= 1000 and
+    tm[1].payload.fields and tm[1].payload.fields.openingSpeed == 1 and #events(e16, "crystal_palace:doors:report") == 0, tm[1] and tm[1].payload.ms)
+local e17 = #serverEvents
+server({ doors = { D028 = false }, why = "open 8.5 s, the doorway is clear" })
+H.run(H.now + 1500)
+local tm2 = events(e17, "crystal_palace:airlock:timing")
+check("r26 client: ...and its closing (the seal lines up with it on the server)", #tm2 == 1 and tm2[1].payload.action == "close" and
+    na.open == false and H.find("doors: D028 sky deck gate shut in %d+ ms in this game %(moving %d+ ms%)") ~= nil)
+local l18 = #H.logs
+server({ snapshot = true, bucket = 77, doors = {}, access = { staff = false, dome = false, residences = false, admin = false },
+         airlocks = {}, why = "airlocks off" })
+H.run(H.now + 600)
+check("r26 client: the airlocks off: the game's own opening back", policyOf[na.id] == true and
+    H.find("doors: D028 sky deck gate is an ordinary door again: the game's own opening is back", l18) ~= nil)
+local e19 = #serverEvents
+CrystalPalace.stationDoorKey()
+H.run(H.now + 800)
+check("r26 client: ...and F there is the ordinary door's again (the server is asked to open it, no cycle)",
+    #events(e19, "crystal_palace:airlock:request") == 0 and #sentReports(e19, "D028") == 1)
+server({ doors = { D028 = false }, why = "refused" })
+H.run(H.now + 300)
 aimedId = nil
 
 -- 9. off the station

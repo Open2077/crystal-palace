@@ -70,7 +70,7 @@ stand(SKY, 30, 0)
 H.run(H.now + 500)
 if BRENDAN_MODE == "nopage" then
     check("r25 (no WebUI): the start line says the menu could not be made",
-        H.find("brendan: 0%.17%.0 %-%- 16 machines, anchors available, key E, menu NOT made: no WebUI in this client") ~= nil)
+        H.find("brendan: 0%.18%.0 %-%- 16 machines, anchors available, key E, menu NOT made: no WebUI in this client") ~= nil)
     stand(SKY, 1.0, 0.5)
     H.run(H.now + 400)
     keyFn()
@@ -81,7 +81,7 @@ if BRENDAN_MODE == "nopage" then
     return results
 end
 check("r25: the start line: 16 machines, the anchors, the E key, the menu made",
-    H.find("brendan: 0%.17%.0 %-%- 16 machines, anchors available, key E, menu made") ~= nil)
+    H.find("brendan: 0%.18%.0 %-%- 16 machines, anchors available, key E, menu made") ~= nil)
 check("r25: the page is a transparent full-screen layer (the menu draws itself)", page and page.opts.entry == "web/brendan.html"
     and page.opts.transparent == true and page.opts.layer == "menu")
 -- 0. before the page says it is ready: E only says hello (a menu that may not draw never takes the keyboard)

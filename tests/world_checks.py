@@ -3825,6 +3825,100 @@ if os.path.isdir(_res25):
 else:
     print("  (resources/crystal_palace_world not next to the world: the package is not checked here)")
 
+# ============================================================================================== r26
+print("== r26: the corporations on the Sky Deck")
+R26 = L.get("r26") or {}
+LOGOS26 = {l_["corp"]: l_ for l_ in (R26.get("logos") or [])}
+DECK26 = 4416.0
+COLLAR26 = R26.get("collar", 4422.98)
+
+
+def _yaw26(o):
+    q_ = o["Transform"]["Rotation"]
+    return math.degrees(2.0 * math.atan2(q_.get("Z", 0.0), q_.get("W", 1.0)))
+
+
+def _yaw_is26(o, want):
+    return abs(((_yaw26(o) - want + 180.0) % 360.0) - 180.0) < 0.01
+
+
+ok("the layout lists three corporations round the Sky Deck's lift core, one face each: Arasaka (the Grand Lift's south face, "
+   "over its portal, facing the gate), the European Space Agency (its east face), Militech (its north face)",
+   sorted(LOGOS26) == ["Arasaka", "European Space Agency", "Militech"] and
+   [LOGOS26[c_]["face"] for c_ in ("Arasaka", "European Space Agency", "Militech")] == ["Grand Lift south", "Grand Lift east", "Grand Lift north"],
+   sorted(LOGOS26))
+_ar26 = [o for o in added.values() if o["Name"] == "Arasaka sign (Sky Deck)"]
+_lint26 = [o for o in added.values() if o["Name"] == "Grand Lift portal lintel" and abs(design(o["Transform"]["Position"])[1] - (-5003.758)) < 0.01
+           and abs(design(o["Transform"]["Position"])[2] - (DECK26 + 2.8)) < 0.05]       # the Sky Deck's (one per landing)
+if len(_ar26) == 1 and "Arasaka" in LOGOS26:
+    a_ = _ar26[0]
+    pa_ = design(a_["Transform"]["Position"])
+    s_ = a_["Transform"]["Scale"]["X"]
+    back_ = pa_[1] + 0.007 * s_                      # yaw 180: its back (local y -0.007) towards +y
+    ok("Arasaka: the corporation's own sign (the emblem over the name), lit red, %.2f x %.2f m, on the Grand Lift's south face "
+       "(its back %.1f mm off the panel), centred over the portal, between the lintel and the roof collar" % (
+           78.886 * s_, 41.183 * s_, (-5003.509 - back_) * 1000),
+       a_["Mesh"]["Path"].endswith("corporation_d_arasaka.mesh") and a_["Mesh"]["Appearance"] == "emissive_red" and _yaw_is26(a_, 180.0) and
+       0.0 < -5003.509 - back_ <= 0.005 and abs(pa_[0] - (-14996.5)) < 0.01 and len(_lint26) == 1 and
+       pa_[2] - 20.592 * s_ >= design(_lint26[0]["Transform"]["Position"])[2] + 1.2 + 0.25 and pa_[2] + 20.592 * s_ <= COLLAR26 - 0.4 and
+       -15000.01 + 0.2 <= pa_[0] - 39.443 * s_ and pa_[0] + 39.443 * s_ <= -14992.99 - 0.2, (pa_, s_))
+else:
+    ok("Arasaka: its sign in the project, once", False, len(_ar26))
+_ml26 = [o for o in added.values() if o["Name"] == "Militech sign (Sky Deck)"]
+if len(_ml26) == 1:
+    m_ = _ml26[0]
+    pm_ = design(m_["Transform"]["Position"])
+    s_ = m_["Transform"]["Scale"]["X"]
+    back_ = pm_[1] - 0.04 * s_                       # yaw 0: its back (local y -0.04) towards -y
+    ok("Militech: its emblem and name (%.2f x %.2f m) on the Grand Lift's north face (its back %.1f mm off the panel), its foot "
+       "%.2f m over the deck, under the roof collar" % (1.94 * s_, 2.0 * s_, (back_ + 4997.281) * 1000, pm_[2] - s_ - DECK26),
+       m_["Mesh"]["Path"].endswith("q000_vr_tutorial_logo_militech.mesh") and _yaw_is26(m_, 0.0) and 0.0 < back_ + 4997.281 <= 0.005 and
+       pm_[2] - s_ >= DECK26 + 1.9 and pm_[2] + s_ <= COLLAR26 - 0.4 and
+       -15000.01 + 0.2 <= pm_[0] - 0.97 * s_ and pm_[0] + 0.97 * s_ <= -14992.99 - 0.2, (pm_, s_))
+else:
+    ok("Militech: its sign in the project, once", False, len(_ml26))
+_esa26 = sorted((o for o in added.values() if o["Name"].startswith("ESA sign ")), key=lambda o: design(o["Transform"]["Position"])[1])
+_eun26 = sorted((o for o in added.values() if o["Name"].startswith("European Space Agency sign ")),
+                key=lambda o: design(o["Transform"]["Position"])[1])
+_word26 = "".join(o["Name"][-1] for o in _esa26)
+_name26 = "".join(o["Name"][-1] for o in _eun26)
+_letters26 = _esa26 + _eun26
+ok("the European Space Agency: \"%s\" (1.71 m letters) over \"%s\" in the station's Konpeki letters, neon blue, reading left to "
+   "right for the deck's east half, each letter's back 5 mm off the Grand Lift's east face" % (_word26, _name26),
+   _word26 == "ESA" and _name26 == "EUROPEANSPACEAGENCY" and
+   all("konpeki_letters_" in o["Mesh"]["Path"] and o["Mesh"]["Appearance"] == "neon_blue" and _yaw_is26(o, -90.0) and
+       abs(design(o["Transform"]["Position"])[0] - (-14992.986)) < 0.001 for o in _letters26) and
+   all(abs(o["Transform"]["Scale"]["X"] - 7.0) < 1e-6 and abs(design(o["Transform"]["Position"])[2] - (DECK26 + 2.95)) < 0.001 for o in _esa26) and
+   all(abs(o["Transform"]["Scale"]["X"] - 1.15) < 1e-6 and abs(design(o["Transform"]["Position"])[2] - (DECK26 + 2.35)) < 0.001 for o in _eun26) and
+   design(_eun26[0]["Transform"]["Position"])[1] - 0.15 >= -5003.51 + 0.2 and design(_eun26[-1]["Transform"]["Position"])[1] + 0.15 <= -4997.28 - 0.2,
+   (_word26, _name26))
+_lights26 = [e for e in elements.values() if e["Name"] in ("Arasaka sign light", "Militech sign light", "ESA sign light")]
+ok("a light in front of each sign", sorted(e["Name"] for e in _lights26) == ["Arasaka sign light", "ESA sign light", "Militech sign light"])
+# nothing else stands in the signs' way: no other added mesh within 0.6 m in front of a sign's face, over its width and height
+_near26 = []
+for o in added.values():
+    if o in _ar26 or o in _ml26 or o in _letters26:
+        continue
+    x_, y_, z_ = design(o["Transform"]["Position"])
+    if -14998.7 <= x_ <= -14994.3 and -5004.1 <= y_ < -5003.52 and 4420.3 <= z_ <= 4422.6:
+        _near26.append(o["Name"])
+    if -14998.8 <= x_ <= -14994.2 and -4997.27 < y_ <= -4996.6 and 4417.9 <= z_ <= 4422.5:
+        _near26.append(o["Name"])
+    if -14992.98 < x_ <= -14992.3 and -5003.3 <= y_ <= -4997.5 and 4418.3 <= z_ <= 4420.7:
+        _near26.append(o["Name"])
+ok("nothing else stands in front of a sign (within 0.6 m of its face, over its width and height)", not _near26, _near26[:6])
+# the deck's glass roof beams (along x, 0.6 m deep in z, 0.36 m in y): one runs 0.25 m in front of the Grand Lift's north
+# face -- in NCWE Studio it hid Militech's top at first: a sign's top keeps 0.3 m under any beam within a metre in front
+_beams26 = [design(o["Transform"]["Position"]) for o in added.values() if o["Name"] == "sky deck glass roof beam"]
+_hid26 = []
+for corp_, plane_, facing_, top_ in (("Arasaka", -5003.509, -1, LOGOS26.get("Arasaka", {}).get("top")),
+                                     ("Militech", -4997.281, 1, LOGOS26.get("Militech", {}).get("top"))):
+    for b_ in _beams26:
+        if -0.2 < (b_[1] - plane_) * facing_ < 1.0 and (top_ is None or top_ > b_[2] - 0.30 - 0.3):
+            _hid26.append((corp_, round(b_[1], 3), top_))
+ok("the deck's 8 glass roof beams hide no sign's top (each sign 0.3 m under a beam that runs in front of its face)",
+   len(_beams26) == 8 and not _hid26, _hid26)
+
 print("== r17: the project's size")
 _size = os.path.getsize(world_path)
 ok("the project under NCWE Studio's 64 MiB (%d bytes, %.2f MiB)" % (_size, _size / 1048576.0), _size < 64 * 1048576)

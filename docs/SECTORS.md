@@ -1,4 +1,4 @@
-# Crystal Palace sector map (r25)
+# Crystal Palace sector map (r26)
 
 Every area of the palace has a short sector id. The id shows up in three places:
 
