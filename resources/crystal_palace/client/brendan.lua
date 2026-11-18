@@ -11,7 +11,13 @@
 -- the chat works without any of this (the server listens to the chat).
 -- Logged as "[crystal_palace] brendan: ..." in the game's Open77 log: the start line (machines, anchors, key, page), the
 -- menu opening and closing and why, each ask, refusals and failures (at most once a minute each).
-local VERSION = "0.18.1"
+-- r26c (0.18.2): he SPEAKS. A bubble from the server carries the line's clip (voice = { id, file, seconds, at, full,
+-- hear, volume }); this game plays it at the machine (Play3DSound: full within `full`, silent at `hear`), so every game
+-- near hears him say exactly what the bubble shows; a new line at the same machine cuts the one he is still saying.
+-- Logged: every line (which, how far, how loud, the handle), its decoder state 0.4 s in (playing, cached, or its error),
+-- a line that has not ended when it should, a line cut short, one too far off to play, and a summary every minute after
+-- anything happened.
+local VERSION = "0.18.2"
 local MACHINES = (CrystalPalace.layout and CrystalPalace.layout.brendans) or {}
 local TALK = 3.2          -- the prompt and E work this close (the server's config.brendan.talkRadius)
 local LEAVE = 5.0         -- the menu closes past this
@@ -238,11 +244,134 @@ RegisterNetEvent("crystal_palace:brendan:reply", function(r)
     send("line", r)
 end)
 
+-- ------------------------------------------------------------------ r26c: his voice
+local VOICE_LOOK_MS = 400          -- a line's state is looked at this long after it started ...
+local VOICE_END_MARGIN_MS = 800    -- ... and again this long after it should have ended, then it is released
+local VOICE_SUMMARY_MS = 60000
+local vstats = { lines = 0, played = 0, failed = 0, far = 0, errors = 0, late = 0, cut = 0, bad = 0 }
+local speaking = {}                -- machine id -> { handle, id } while he says a line there
+
+local function vstate(h)
+    if type(GetSoundState) ~= "function" then return nil, "this game has no GetSoundState" end
+    local ok, st, why = pcall(GetSoundState, h)
+    if not ok then return nil, st end
+    if type(st) ~= "table" then return nil, why or "no state" end
+    return st
+end
+
+--- "playing, cached=true, duration=4.21, position=0.38": the status first, then every other plain field
+local function vstateText(st)
+    if type(st) ~= "table" then return tostring(st) end
+    local parts = {}
+    for k, v in pairs(st) do
+        if k ~= "status" and (type(v) == "number" or type(v) == "boolean" or type(v) == "string") then
+            parts[#parts + 1] = ("%s=%s"):format(tostring(k), type(v) == "number" and ("%.2f"):format(v) or tostring(v))
+        end
+    end
+    table.sort(parts)
+    table.insert(parts, 1, tostring(st.status or "?"))
+    return table.concat(parts, ", ")
+end
+
+local function vrelease(h)
+    if type(DestroySound) == "function" then pcall(DestroySound, h) end
+end
+
+local function speak(m, v)
+    if type(v) ~= "table" then return end
+    if type(v.file) ~= "string" or not v.file:match("^audio/brendan/[%w_]+%.mp3$") then
+        vstats.bad = vstats.bad + 1
+        logOnce("badvoice", "brendan: a line's clip is not one of his (%s): not played", tostring(v.file))
+        return
+    end
+    vstats.lines = vstats.lines + 1
+    local tag = ("%s says %s"):format(m.id, tostring(v.id))
+    local at = (type(v.at) == "table" and type(v.at.x) == "number") and v.at or { x = m.x, y = m.y, z = m.z + 1.45 }
+    local hear, full = tonumber(v.hear) or 16.0, tonumber(v.full) or 2.5
+    local p = myPos()
+    local dist = p and math.sqrt((p.x - at.x) ^ 2 + (p.y - at.y) ^ 2 + ((p.z or at.z) - at.z) ^ 2) or nil
+    if dist and dist > hear then
+        vstats.far = vstats.far + 1
+        log("brendan: %s: %.1f m from the machine, beyond %.0f m -- not played", tag, dist, hear)
+        return
+    end
+    if type(Play3DSound) ~= "function" then
+        vstats.failed = vstats.failed + 1
+        logOnce("novoice", "brendan: his voice cannot play here: this game has no Play3DSound (audio.play)")
+        return
+    end
+    -- a new line cuts the one he is still saying at this machine
+    local prev = speaking[m.id]
+    if prev then
+        local st = vstate(prev.handle)
+        if st and (st.status == "playing" or st.status == "loading" or st.status == "paused") then
+            vstats.cut = vstats.cut + 1
+            log("brendan: %s: %s cut short by the next line (%s)", m.id, tostring(prev.id), vstateText(st))
+        end
+        vrelease(prev.handle)
+        speaking[m.id] = nil
+    end
+    local vol = math.max(0, math.min(1, tonumber(v.volume) or 1.0))
+    local ok, h, why = pcall(Play3DSound, v.file, { x = at.x, y = at.y, z = at.z },
+        { volume = vol, minDistance = full, maxDistance = hear })
+    if not ok or not h then
+        vstats.failed = vstats.failed + 1
+        log("brendan: %s (%s): could not play it: %s", tag, v.file, tostring(ok and why or h))
+        return
+    end
+    vstats.played = vstats.played + 1
+    local cur = { handle = h, id = v.id }
+    speaking[m.id] = cur
+    log("brendan: %s (%s, %.2f s) at the machine (3D: full within %.1f m, silent at %.0f m) at volume %.2f, %s away -- "
+        .. "handle %s", tag, v.file, tonumber(v.seconds) or -1, full, hear, vol, dist and ("%.1f m"):format(dist) or "? m",
+        tostring(h))
+    CreateThread(function()
+        Wait(VOICE_LOOK_MS)
+        if speaking[m.id] ~= cur then return end
+        local st, why2 = vstate(h)
+        log("brendan: %s %.1f s in: %s", tag, VOICE_LOOK_MS / 1000, st and vstateText(st) or ("no state (" .. tostring(why2) .. ")"))
+        if st and st.status == "error" then
+            -- the decoder failed on it: nothing will play; let it go now
+            vstats.errors = vstats.errors + 1
+            vrelease(h)
+            speaking[m.id] = nil
+            return
+        end
+        Wait(math.max(0, math.floor((tonumber(v.seconds) or 5) * 1000) - VOICE_LOOK_MS + VOICE_END_MARGIN_MS))
+        if speaking[m.id] ~= cur then return end
+        local st2 = vstate(h)
+        if st2 and st2.status ~= "ended" then
+            vstats.late = vstats.late + 1
+            log("brendan: %s: %s %.1f s after it should have ended -- released", tag, vstateText(st2), VOICE_END_MARGIN_MS / 1000)
+        end
+        vrelease(h)
+        speaking[m.id] = nil
+    end)
+end
+
+local vsummary = { at = 0, text = "" }
+local function voiceSummary()
+    local t = nowMs()
+    if t - vsummary.at < VOICE_SUMMARY_MS then return end
+    vsummary.at = t
+    local text = ("brendan: %d line(s) from the server with his voice: %d played, %d could not be played, %d too far off, "
+        .. "%d decoder error(s), %d not ended in time, %d cut short by the next"):format(vstats.lines, vstats.played,
+        vstats.failed, vstats.far, vstats.errors, vstats.late, vstats.cut)
+    if vstats.lines > 0 and text ~= vsummary.text then
+        vsummary.text = text
+        log("%s", text)
+    end
+end
+
 RegisterNetEvent("crystal_palace:brendan:say", function(s)
     if type(s) ~= "table" then return end
     local m = byId[tostring(s.machine or "")]
     if not m or type(s.text) ~= "string" then return end
     showBubble(m, s.text, tonumber(s.ms) or 7000)
+    if s.voice ~= nil then
+        local ok, err = pcall(speak, m, s.voice)
+        if not ok then logOnce("speak", "brendan: playing his line failed: %s", tostring(err)) end
+    end
 end)
 
 -- ------------------------------------------------------------------ E
@@ -266,8 +395,10 @@ CreateThread(function()
         return
     end
     createPage()
-    log("brendan: %s -- %d machines, anchors %s, %s, menu %s", VERSION, #MACHINES, anchorsState, keyState,
-        page and "made" or ("NOT made: " .. tostring(pageWhy)))
+    log("brendan: %s -- %d machines, anchors %s, %s, menu %s, voice %s", VERSION, #MACHINES, anchorsState, keyState,
+        page and "made" or ("NOT made: " .. tostring(pageWhy)),
+        type(Play3DSound) == "function" and "plays his lines at the machine (Play3DSound)"
+            or "NOT played: no Play3DSound in this game (audio.play)")
     while true do
         Wait(SCAN_MS)
         local t = nowMs()
@@ -291,5 +422,6 @@ CreateThread(function()
                 bubbles[id] = nil
             end
         end
+        voiceSummary()
     end
 end)

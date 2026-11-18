@@ -86,7 +86,7 @@ local function lit(text) return (text:gsub("[%^%$%(%)%%%.%[%]%*%+%-%?]", "%%%0")
 -- 1. the start line; nothing done off the station or before the server said how the sounds play
 H.run(H.now + 3100)
 check("r26b client: the start line says the sounds play in this game on the server's cue, decoded ahead within 60 m",
-    H.find("airlock: 0%.18%.1: the airlock's sounds play in this game on the server's cue %(the announcer as the PA, the machine "
+    H.find("airlock: 0%.18%.2: the airlock's sounds play in this game on the server's cue %(the announcer as the PA, the machine "
         .. "at the door%); its clips are decoded ahead within 60 m of an airlock") ~= nil)
 CrystalPalace.airlockAudio = { mode = "client", hear = 40.0, full = 4.0, paRadius = 12.0, doors = { D028 = { x = BORE.x, y = BORE.y, z = BORE.z } },
     files = { { kind = "vent", file = "audio/airlock_vent.mp3", seconds = 6.87, pa = false },

@@ -368,6 +368,13 @@ CrystalPalace.config = {
         author = "Brendan",
         color = { 255, 196, 64 },      -- his chat lines' colour (r, g, b)
         logEveryMs = 60000,
+        -- r26c (0.18.2): he speaks every line (server/brendan_voice.lua: each line's clip in audio/brendan/). Each game
+        -- that shows his bubble plays the line at the machine, so everyone there hears him.
+        voice = true,                  -- false: bubbles and chat only, as in r25..r26b
+        voiceRadius = 16.0,            -- the games this close to the machine play the line, fading to silence here ...
+        voiceFull = 2.5,               -- ... from full volume this close
+        voiceVolume = 1.0,
+        voiceHeight = 1.45,            -- from his screen: this high over the machine's foot
     },
 
     -- r19 (0.12.0): Night City's doors that ask for a skill. Open77 starts every player as a fresh level-1 character

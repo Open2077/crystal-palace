@@ -1,7 +1,8 @@
--- crystal_palace client: Brendan's prompt, menu and speech bubbles (client/brendan.lua, r25). Run by run_tests.py after
--- harness.lua and shared/station.lua, with client/brendan.lua. The player's position, the anchors (the prompt and the
--- bubbles), the WebUI page and the E key are stand-ins; what the game asks the server is recorded.
--- BRENDAN_MODE = "nopage": a game without WebUI.
+-- crystal_palace client: Brendan's prompt, menu and speech bubbles (client/brendan.lua, r25), and his voice (r26c). Run by
+-- run_tests.py after harness.lua and shared/station.lua, with client/brendan.lua. The player's position, the anchors (the
+-- prompt and the bubbles), the WebUI page, the E key and the game's sound (Play3DSound, GetSoundState, DestroySound) are
+-- stand-ins; what the game asks the server and every sound it plays are recorded.
+-- BRENDAN_MODE = "nopage": a game without WebUI; "noaudio": a game without the audio API.
 local L = CrystalPalace.layout
 local me = { x = 0, y = 0, z = 0 }
 local anchors = {}       -- handle -> { opts, live, updates }
@@ -40,6 +41,25 @@ Open77 = {
     time = { monotonic = function() return H.now / 1000 end },
 }
 function RegisterKeyMapping(id, desc, key, fn) keyFn = fn return true, key end
+-- the game's sound (r26c): each clip "plays" for its length (fakeLen[file], else 3 s) from when it started
+local sounds, nSounds, refuseNext, fakeLen = {}, 0, nil, {}
+if BRENDAN_MODE ~= "noaudio" then
+    function Play3DSound(file, at, opts)
+        if refuseNext then local r = refuseNext refuseNext = nil return nil, r end
+        nSounds = nSounds + 1
+        sounds[nSounds] = { file = file, at = at, opts = opts, started = H.now, len = fakeLen[file] or 3.0 }
+        return nSounds
+    end
+    function GetSoundState(h)
+        local s = sounds[h]
+        if not s or s.destroyed then return nil, "unknown_handle" end
+        if s.force then return { status = s.force, error = s.forceError or "", cached = false } end
+        local el = (H.now - s.started) / 1000
+        return { status = el >= s.len and "ended" or "playing", cached = true, duration = s.len, position = math.min(el, s.len),
+                 volume = s.opts and s.opts.volume, spatial = true, error = "" }
+    end
+    function DestroySound(h) if sounds[h] then sounds[h].destroyed = true end return true end
+end
 function TriggerServerEvent(name, payload) asks[#asks + 1] = { name = name, payload = payload } return true end
 
 local T = {}
@@ -70,7 +90,7 @@ stand(SKY, 30, 0)
 H.run(H.now + 500)
 if BRENDAN_MODE == "nopage" then
     check("r25 (no WebUI): the start line says the menu could not be made",
-        H.find("brendan: 0%.18%.1 %-%- 16 machines, anchors available, key E, menu NOT made: no WebUI in this client") ~= nil)
+        H.find("brendan: 0%.18%.2 %-%- 16 machines, anchors available, key E, menu NOT made: no WebUI in this client") ~= nil)
     stand(SKY, 1.0, 0.5)
     H.run(H.now + 400)
     keyFn()
@@ -80,8 +100,26 @@ if BRENDAN_MODE == "nopage" then
     check("r25 (no WebUI): no errors", (H.errors or 0) == 0, H.errors)
     return results
 end
-check("r25: the start line: 16 machines, the anchors, the E key, the menu made",
-    H.find("brendan: 0%.18%.1 %-%- 16 machines, anchors available, key E, menu made") ~= nil)
+if BRENDAN_MODE == "noaudio" then
+    check("r26c (no audio API): the start line says his lines cannot be played",
+        H.find("brendan: 0%.18%.2 %-%- 16 machines, anchors available, key E, menu made, voice NOT played: no Play3DSound in this "
+            .. "game %(audio%.play%)$") ~= nil)
+    stand(SKY, 1.5, 0.0)
+    H.run(H.now + 400)
+    H.deliver("crystal_palace:brendan:say", nil, { machine = SKY.id, text = "Hello there!", ms = 7000,
+        voice = { id = "greet_01", file = "audio/brendan/greet_01.mp3", seconds = 4.2, at = { x = SKY.x, y = SKY.y, z = SKY.z + 1.45 },
+                  hear = 16.0, full = 2.5, volume = 1.0 } })
+    H.run(H.now + 200)
+    local bub = live(function(a) return a.opts.tag == "brendan-" .. SKY.id end)
+    check("r26c (no audio API): the bubble still shows his line, and the log says why he is not heard (once)",
+        #bub == 1 and bub[1].opts.presentation.sublabel == "Hello there!"
+        and H.find("brendan: his voice cannot play here: this game has no Play3DSound %(audio%.play%)") ~= nil)
+    check("r26c (no audio API): no errors", (H.errors or 0) == 0, H.errors)
+    return results
+end
+check("r25: the start line: 16 machines, the anchors, the E key, the menu made (r26c: and his voice played at the machine)",
+    H.find("brendan: 0%.18%.2 %-%- 16 machines, anchors available, key E, menu made, voice plays his lines at the machine "
+        .. "%(Play3DSound%)$") ~= nil)
 check("r25: the page is a transparent full-screen layer (the menu draws itself)", page and page.opts.entry == "web/brendan.html"
     and page.opts.transparent == true and page.opts.layer == "menu")
 -- 0. before the page says it is ready: E only says hello (a menu that may not draw never takes the keyboard)
@@ -187,6 +225,87 @@ check("r25: a choice keeps the menu open", #pageSent("close") == 3)
 H.run(H.now + 11000)
 check("r25: 60 s with no choice: the menu closes and gives the mouse and keyboard back",
     #pageSent("close") == 4 and page.focus[#page.focus] == false and H.find("closed: nothing chosen for 60 s") ~= nil)
+
+-- 7. r26c: his voice. A bubble from the server carries the line's clip; this game plays it at the machine.
+local function voiced(id, seconds, extra)
+    local v = { id = id, file = "audio/brendan/" .. id .. ".mp3", seconds = seconds, at = { x = SKY.x, y = SKY.y, z = SKY.z + 1.45 },
+                hear = 16.0, full = 2.5, volume = 1.0 }
+    for k, x in pairs(extra or {}) do v[k] = x end
+    return { machine = SKY.id, text = "line " .. id, ms = math.max(7000, math.floor(seconds * 1000) + 1500), voice = v }
+end
+stand(SKY, 1.5, 0.0)
+H.run(H.now + 400)
+fakeLen["audio/brendan/greet_03.mp3"] = 4.2
+H.deliver("crystal_palace:brendan:say", nil, voiced("greet_03", 4.2))
+H.run(H.now + 50)
+local s1 = sounds[nSounds]
+check("r26c: his line is played at the machine's screen: the clip, 1.45 m over the machine, full within 2.5 m, silent at 16 m, "
+    .. "volume 1", s1 and s1.file == "audio/brendan/greet_03.mp3" and s1.at.x == SKY.x and math.abs(s1.at.z - (SKY.z + 1.45)) < 1e-6
+    and s1.opts.minDistance == 2.5 and s1.opts.maxDistance == 16.0 and s1.opts.volume == 1.0, s1)
+check("r26c: ... and logged: which line, the file, its length, how far, the handle",
+    H.find("brendan: " .. SKY.id .. " says greet_03 %(audio/brendan/greet_03%.mp3, 4%.20 s%) at the machine %(3D: full within 2%.5 m, "
+        .. "silent at 16 m%) at volume 1%.00, 2%.1 m away %-%- handle " .. nSounds) ~= nil)   -- 1.5 m off, his screen 1.45 m up
+local bub7 = live(function(a) return a.opts.tag == "brendan-" .. SKY.id end)
+check("r26c: the bubble shows the same words", #bub7 == 1 and bub7[1].opts.presentation.sublabel == "line greet_03")
+H.run(H.now + 400)
+check("r26c: 0.4 s in, the decoder's state is logged (playing, cached, the position)",
+    H.find("brendan: " .. SKY.id .. " says greet_03 0%.4 s in: playing, cached=true, duration=4%.20, error=, position=0%.4") ~= nil)
+H.run(H.now + 4700)
+check("r26c: when it has ended it is released, and nothing is reported", s1.destroyed == true
+    and H.find("says greet_03: .- after it should have ended") == nil)
+-- a new line while he still speaks: the old one is cut, the new one plays
+fakeLen["audio/brendan/joke_05.mp3"] = 6.0
+H.deliver("crystal_palace:brendan:say", nil, voiced("joke_05", 6.0))
+H.run(H.now + 1000)
+local s2 = sounds[nSounds]
+H.deliver("crystal_palace:brendan:say", nil, voiced("joke_06", 3.0))
+H.run(H.now + 50)
+local s3 = sounds[nSounds]
+check("r26c: a new line at the same machine cuts the one he is still saying (released, logged)", s2.destroyed == true and s3 ~= s2
+    and s3.file == "audio/brendan/joke_06.mp3" and H.find("brendan: " .. SKY.id .. ": joke_05 cut short by the next line %(playing") ~= nil)
+H.run(H.now + 4000)
+check("r26c: the cut line's own check does not release the new one", s3.destroyed == true and H.find("says joke_05: .- after it should have ended") == nil)
+-- too far off: not played (the bubble still shows within 30 m)
+stand(SKY, 25.0, 0.0)
+H.run(H.now + 400)
+local nBefore = nSounds
+H.deliver("crystal_palace:brendan:say", nil, voiced("chat_02", 5.0))
+H.run(H.now + 100)
+check("r26c: 25 m off: not played (beyond 16 m), logged; the bubble still shows", nSounds == nBefore
+    and H.find("brendan: " .. SKY.id .. " says chat_02: 25%.%d m from the machine, beyond 16 m %-%- not played") ~= nil
+    and #live(function(a) return a.opts.tag == "brendan-" .. SKY.id end) == 1)
+stand(SKY, 2.0, 0.0)
+H.run(H.now + 400)
+-- a clip that is not one of his: refused
+nBefore = nSounds
+H.deliver("crystal_palace:brendan:say", nil, voiced("x", 2.0, { file = "../../secret.mp3" }))
+H.run(H.now + 100)
+check("r26c: a clip outside audio/brendan/ is not played (logged)", nSounds == nBefore
+    and H.find("brendan: a line's clip is not one of his %(%.%./%.%./secret%.mp3%): not played") ~= nil)
+-- the game refuses the clip; a clip the decoder fails on; a clip that runs on past its length
+refuseNext = "file_not_found"
+H.deliver("crystal_palace:brendan:say", nil, voiced("help_02", 3.0))
+H.run(H.now + 100)
+check("r26c: the game refuses to play it: logged with the game's reason",
+    H.find("brendan: " .. SKY.id .. " says help_02 %(audio/brendan/help_02%.mp3%): could not play it: file_not_found") ~= nil)
+H.deliver("crystal_palace:brendan:say", nil, voiced("help_03", 3.0))
+H.run(H.now + 50)
+sounds[nSounds].force, sounds[nSounds].forceError = "error", "decoder_failed"
+H.run(H.now + 500)
+check("r26c: a clip the decoder fails on: its state is logged with the error, and it is released at once",
+    H.find("brendan: " .. SKY.id .. " says help_03 0%.4 s in: error, cached=false, error=decoder_failed") ~= nil
+    and sounds[nSounds].destroyed == true)
+H.run(H.now + 3500)
+fakeLen["audio/brendan/time_01.mp3"] = 9.0
+H.deliver("crystal_palace:brendan:say", nil, voiced("time_01", 3.0))
+H.run(H.now + 4000)
+check("r26c: a clip still playing after its length (+0.8 s): logged and released",
+    H.find("brendan: " .. SKY.id .. " says time_01: playing, .- 0%.8 s after it should have ended %-%- released") ~= nil
+    and sounds[nSounds].destroyed == true)
+H.run(H.now + 61000)
+check("r26c: a summary once a minute: the lines, played, refused, too far, decoder errors, not ended, cut",
+    H.find("brendan: 7 line%(s%) from the server with his voice: 5 played, 1 could not be played, 1 too far off, 1 decoder "
+        .. "error%(s%), 1 not ended in time, 1 cut short by the next") ~= nil)
 check("r25: no errors", (H.errors or 0) == 0, H.errors)
 return results
 end

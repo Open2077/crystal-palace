@@ -21,6 +21,7 @@ for need in "$ROOT/deploy/deploy.sh" "$ROOT/deploy/rollback.sh" "$ROOT/deploy/to
             "$ROOT/resources/crystal_palace/open77.lua" "$ROOT/resources/crystal_palace/web/brendan.html" \
             "$ROOT/resources/crystal_palace/audio/airlock_pressure_zira.mp3" "$ROOT/resources/crystal_palace/server/airlock.lua" \
             "$ROOT/resources/crystal_palace/client/airlock.lua" \
+            "$ROOT/resources/crystal_palace/server/brendan_voice.lua" "$ROOT/resources/crystal_palace/audio/brendan/greet_01.mp3" \
             "$ROOT/resources/crystal_palace_world/open77.lua" \
             "$ROOT/resources/crystal_palace_world/dist/crystal-palace-world.zip" \
             "$ROOT/resources/crystal_palace_casino/open77.lua" "$ROOT/resources/crystal_palace_casino/dist/crystal-palace-casino.zip" \

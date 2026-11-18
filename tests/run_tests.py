@@ -186,8 +186,9 @@ load(lua, os.path.join(res, "shared/station.lua"), "shared/station.lua")
 load(lua, os.path.join(res, "shared/config.lua"), "shared/config.lua")
 AC = lua.eval("CrystalPalace.config.airlock")
 manifest = open(os.path.join(res, "open77.lua")).read()
-declared = set(re.findall(r'"(audio/[^"]+)"', manifest))
-on_disk = {"audio/" + f for f in os.listdir(os.path.join(res, "audio"))} if os.path.isdir(os.path.join(res, "audio")) else set()
+declared = set(f for f in re.findall(r'"(audio/[^"]+)"', manifest) if not f.startswith("audio/brendan/"))    # (r26c: his own folder)
+on_disk = {"audio/" + f for f in os.listdir(os.path.join(res, "audio")) if os.path.isfile(os.path.join(res, "audio", f))} \
+    if os.path.isdir(os.path.join(res, "audio")) else set()
 voices = ("zira", "david")
 clips = {}
 for kind in ("vent", "release", "seal", "pressure", "welcome", "departure"):
@@ -228,8 +229,78 @@ ok("r26: the airlock door is D028 (the Sky Deck's gate), arrivals from its back 
    AC["doors"]["D028"] is not None and AC["doors"]["D028"]["arrive"] == "back" and AC["voice"] == "zira")
 report("airlock sounds (r26)", {i + 1: r for i, r in enumerate(results)})
 
+# ---------------------------------------------------------------------------------------------- Brendan's voice (r26c)
+# every line in server/brendan_lines.lua has its clip in server/brendan_voice.lua (generated with the clips): the clip
+# is there, declared by the manifest (audio/brendan/*.mp3), a mono 24 kHz mp3 as long as the table says, spoken from
+# the very text of its line (the hash), no clip left over; the voice is the owner's recording, not the provisional one
+import hashlib
+results = []
+lua = runtime()
+lua.execute("CrystalPalace = CrystalPalace or {}")
+load(lua, os.path.join(res, "server/brendan_lines.lua"), "server/brendan_lines.lua")
+load(lua, os.path.join(res, "server/brendan_voice.lua"), "server/brendan_voice.lua")
+BL, BV = lua.eval("CrystalPalace.brendanLines"), lua.eval("CrystalPalace.brendanVoice")
+want = {}
+for topic in BL.keys():
+    lst = BL[topic]
+    for i in range(1, len(lst) + 1):
+        want["%s_%02d" % (topic.lower(), i)] = (topic, i, lst[i])
+have = {k: BV["lines"][k] for k in BV["lines"].keys()}
+ok("r26c: every one of his %d lines has its clip in server/brendan_voice.lua, and no clip is left over" % len(want),
+   set(want) == set(have) and BV["count"] == len(want), (sorted(set(want) - set(have))[:5], sorted(set(have) - set(want))[:5]))
+stale = [k for k, (topic, i, text) in want.items() if k in have and (have[k]["text"] != hashlib.sha1(text.encode()).hexdigest()[:10]
+                                                                       or have[k]["topic"] != topic or have[k]["n"] != i)]
+ok("r26c: each clip was spoken from its line as it is now (the SHA-1 of the text): a line changed without a new clip fails here",
+   not stale, stale[:5])
+bdir = os.path.join(res, "audio", "brendan")
+files = set(os.listdir(bdir)) if os.path.isdir(bdir) else set()
+ok("r26c: the clips are in audio/brendan/, one per line and nothing else; the manifest declares audio/brendan/*.mp3",
+   files == {k + ".mp3" for k in want} and '"audio/brendan/*.mp3"' in manifest, (len(files), sorted(files - {k + ".mp3" for k in want})[:3]))
+if probe:
+    bad, total, nbytes = [], 0.0, 0
+    for k in sorted(have):
+        path = os.path.join(res, have[k]["file"])
+        if not os.path.exists(path):
+            bad.append((k, "missing"))
+            continue
+        info = json.loads(subprocess.run([probe, "-v", "error", "-show_entries", "stream=codec_name,channels,sample_rate:format=duration",
+                                          "-of", "json", path], capture_output=True, text=True).stdout or "{}")
+        st = (info.get("streams") or [{}])[0]
+        dur = float(info.get("format", {}).get("duration", 0))
+        total += dur
+        nbytes += os.path.getsize(path)
+        if not (st.get("codec_name") == "mp3" and st.get("channels") == 1 and st.get("sample_rate") == "24000"
+                and abs(dur - have[k]["seconds"]) <= 0.05 and 0.6 <= dur <= 12):
+            bad.append((k, st, round(dur, 3), have[k]["seconds"]))
+    ok("r26c: every clip a mono 24 kHz mp3 of 0.6..12 s, as long as the table says (within 50 ms)", not bad, bad[:4])
+    ok("r26c: all of them %.1f min, %.2f MB (the table says %.1f min, %.2f MB)" % (total / 60, nbytes / 1e6, BV["seconds"] / 60, BV["bytes"] / 1e6),
+       abs(total - BV["seconds"]) < 2 and nbytes == BV["bytes"] and nbytes < 12e6, (total, nbytes))
+ok("r26c: the voice is the owner's recording (%s), not the provisional one" % BV["voice"], "provisional" not in str(BV["voice"]))
+# the recording page (generator/brendan_voice.py page): every line in it by id, as the text-to-speech is given it (the
+# line with the spellings it says better), and the .bat that opens it in Edge (CRLF)
+import tempfile
+with tempfile.TemporaryDirectory() as tmp:
+    gen = subprocess.run([sys.executable, os.path.join(here, "..", "generator", "brendan_voice.py"), "page", tmp],
+                         capture_output=True, text=True)
+    page = open(os.path.join(tmp, "Brendan-Voice-Edge.html"), encoding="utf-8").read() if gen.returncode == 0 else ""
+    bat = open(os.path.join(tmp, "Record-Brendan-Voice-in-Edge.bat"), "rb").read() if gen.returncode == 0 else b""
+m = re.search(r"const LINES = (\[.*?\]\]);", page)
+plines = json.loads(m.group(1)) if m else []
+spelled = {"NCX": "N C X", "Broseph": "Bro-seph"}
+def said(text):
+    for a, b in spelled.items():
+        text = re.sub(r"\b%s\b" % a, b, text)
+    return text
+pbad = [(k, t) for k, t in plines if k not in want or t != said(want[k][2])]
+ok("r26c: the recording page (generator/brendan_voice.py page) holds every one of his %d lines by id, as the "
+   "text-to-speech is given it, and its .bat opens it in Edge" % len(want),
+   gen.returncode == 0 and sorted(k for k, _ in plines) == sorted(want) and not pbad and "__LINES__" not in page
+   and b'start "" msedge "%~dp0Brendan-Voice-Edge.html"\r\n' in bat,
+   (gen.returncode, gen.stderr[-200:], len(plines), pbad[:3]))
+report("Brendan's voice (r26c)", {i + 1: r for i, r in enumerate(results)})
+
 # ---------------------------------------------------------------------------------------------- server, client
-for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua", "server/main.lua", "server/spawn.lua", "server/shuttle.lua", "server/hotel.lua", "server/lifts.lua", "server/monitor.lua", "server/doors.lua", "server/ncdoors.lua", "server/terrarium.lua", "server/brendan_lines.lua", "server/brendan.lua", "server/airlock.lua")),
+for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua", "server/main.lua", "server/spawn.lua", "server/shuttle.lua", "server/hotel.lua", "server/lifts.lua", "server/monitor.lua", "server/doors.lua", "server/ncdoors.lua", "server/terrarium.lua", "server/brendan_lines.lua", "server/brendan_voice.lua", "server/brendan.lua", "server/airlock.lua")),
                              ("client (server runs an opx-style weather authority)", "client_test.lua", ("client/main.lua", "client/lifts.lua", "client/monitor.lua", "client/zones.lua", "client/doors.lua", "client/ncdoors.lua", "client/terrarium.lua", "client/brendan.lua")),
                              ("client (no weather authority)", "client_test.lua", ("client/main.lua", "client/lifts.lua", "client/monitor.lua", "client/zones.lua", "client/doors.lua", "client/ncdoors.lua", "client/terrarium.lua", "client/brendan.lua")),
                              ("server doors (r17)", "doors_server_test.lua", ("shared/config.lua", "server/main.lua", "server/hotel.lua", "server/doors.lua")),
@@ -241,10 +312,15 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
                              ("client terrarium (r23: the snakes and iguanas in a player's game)", "terrarium_client_test.lua", ("client/terrarium.lua",)),
                              ("client terrarium (r23: the server does not answer at first)", "terrarium_client_test.lua", ("client/terrarium.lua",)),
                              ("client terrarium (r23: a game without props)", "terrarium_client_test.lua", ("client/terrarium.lua",)),
-                             ("server brendan (r25: Brendan talks: the menu, the chat, the drinks)", "brendan_server_test.lua",
+                             ("server brendan (r25: Brendan talks: the menu, the chat, the drinks; r26c: he speaks every line)", "brendan_server_test.lua",
+                              ("shared/config.lua", "server/main.lua", "server/brendan_lines.lua", "server/brendan_voice.lua", "server/brendan.lua")),
+                             ("server brendan (r26c: config brendan.voice = false)", "brendan_server_test.lua",
+                              ("shared/config.lua", "server/main.lua", "server/brendan_lines.lua", "server/brendan_voice.lua", "server/brendan.lua")),
+                             ("server brendan (r26c: a server without his voice file)", "brendan_server_test.lua",
                               ("shared/config.lua", "server/main.lua", "server/brendan_lines.lua", "server/brendan.lua")),
                              ("client brendan (r25: his prompt, menu and speech bubbles)", "brendan_client_test.lua", ("client/brendan.lua",)),
                              ("client brendan (r25: a game without WebUI)", "brendan_client_test.lua", ("client/brendan.lua",)),
+                             ("client brendan (r26c: a game without the audio API, Brendan's lines unspoken)", "brendan_client_test.lua", ("client/brendan.lua",)),
                              ("server airlock (r26: the Sky Deck's airlock: the cycle, the sounds, the steam, the timings)", "airlock_server_test.lua",
                               ("shared/config.lua", "server/main.lua", "server/hotel.lua", "server/doors.lua", "server/airlock.lua")),
                              ("server airlock (r26: the other voice)", "airlock_server_test.lua",
@@ -266,6 +342,12 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
         lua.execute("TERRARIUM_MODE = 'noprops'")
     if "without WebUI" in title:
         lua.execute("BRENDAN_MODE = 'nopage'")
+    if "brendan.voice = false" in title:
+        lua.execute("BRENDAN_SERVER_MODE = 'novoice'")
+    if "without his voice file" in title:
+        lua.execute("BRENDAN_SERVER_MODE = 'noclips'")
+    if "without the audio API, Brendan" in title:
+        lua.execute("BRENDAN_MODE = 'noaudio'")
     if "the other voice" in title:
         lua.execute("AIRLOCK_MODE = 'david'")
     if "without the sound and effects" in title:
@@ -287,6 +369,8 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
     logname = title.split(" ")[0] + ("-airlock" if "airlock" in title else "-ncdoors" if "ncdoors" in title else "-doors" if "doors" in title else "-medbay" if "medbay" in title else
                                       "-terrarium" if "terrarium" in title else "-brendan" if "brendan" in title else "") + ("-noauth" if "no weather" in title else "") + (
         "-noanswer" if "does not answer" in title else "-noprops" if "without props" in title else "-nopage" if "without WebUI" in title else
+        "-novoice" if "brendan.voice = false" in title else "-noclips" if "without his voice file" in title else
+        "-noaudio" if "without the audio API, Brendan" in title else
         "-david" if "the other voice" in title else "-noapi" if "without the sound and effects" in title else
         "-serveraudio" if "r26's Play3DSound" in title else "-noaudio" if "without the audio API" in title else "") + "-test.log"
     with open(os.path.join(here, logname), "w") as f:

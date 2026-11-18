@@ -1,5 +1,6 @@
--- crystal_palace server: Brendan talks (server/brendan.lua, r25). Run by run_tests.py after harness.lua,
--- shared/station.lua and shared/config.lua, with server/main.lua, server/brendan_lines.lua and server/brendan.lua.
+-- crystal_palace server: Brendan talks (server/brendan.lua, r25) and speaks (r26c). Run by run_tests.py after harness.lua,
+-- shared/station.lua and shared/config.lua, with server/main.lua, server/brendan_lines.lua, server/brendan_voice.lua (not
+-- in BRENDAN_SERVER_MODE "noclips") and server/brendan.lua. BRENDAN_SERVER_MODE "novoice": config brendan.voice = false.
 -- Players are fake positions; the chat (Open77.chat.send / onMessage), the drink animations
 -- (Open77.animations.sequence, which can refuse) and every event to the games are recorded.
 local cfg = CrystalPalace.config
@@ -14,6 +15,8 @@ local chatHandler = nil
 
 local shipped = {}
 for k, v in pairs(cfg.brendan or {}) do shipped[k] = v end
+local MODE = BRENDAN_SERVER_MODE or "voice"
+if MODE == "novoice" then cfg.brendan.voice = false end
 
 Open77 = {
     ready = { isReady = function(id) return P[id] ~= nil end },
@@ -99,21 +102,61 @@ check("r25: the station list has 16 Brendan machines with ids B01..B16, each wit
     { #M, SKY and SKY.id, SKY and SKY.sector })
 -- the lines
 local LN = CrystalPalace.brendanLines
-local nlines, short, long = 0, {}, {}
+local nlines, short, long, filled = 0, {}, {}, {}
 for topic, list in pairs(LN) do
     nlines = nlines + #list
-    for _, line in ipairs(list) do if #line > 180 then long[#long + 1] = topic .. ": " .. line end end
+    for _, line in ipairs(list) do
+        if #line > 180 then long[#long + 1] = topic .. ": " .. line end
+        if line:find("{", 1, true) then filled[#filled + 1] = topic .. ": " .. line end
+    end
 end
 for _, t in ipairs(CrystalPalace.brendanTopics) do      -- (a drink is answered by the drink's own lines)
     if t.topic ~= "drink" and (not LN[t.topic] or #LN[t.topic] < 5) then short[#short + 1] = t.topic end
 end
-for _, k in ipairs({ "drinkMenu", "drinkGiven", "drinkWait", "drinkFailed", "drinkUnknown" }) do
+for _, k in ipairs({ "drinkMenu", "drinkWait", "drinkFailed", "drinkUnknown" }) do
     if not LN[k] or #LN[k] < 3 then short[#short + 1] = k end
 end
-check("r25: his lines: 300 or more, every topic with 5 or more (the drink's with 3 or more), none over 180 bytes",
-    nlines >= 300 and #short == 0 and #long == 0, nlines .. " lines; short: " .. table.concat(short, ", ") .. "; long: " .. tostring(long[1]))
-check("r25: 50 or more jokes, 30 or more small-talk lines, 20 or more lines for what he does not catch",
-    #LN.joke >= 50 and #LN.chat >= 30 and #LN.unknown >= 20, { #LN.joke, #LN.chat, #LN.unknown })
+for _, d in ipairs(CrystalPalace.brendanDrinks) do      -- r26c: each drink's own lines (they name it)
+    local list = LN["drinkGiven_" .. d.id]
+    if not list or #list < 3 then short[#short + 1] = "drinkGiven_" .. d.id
+    else for _, line in ipairs(list) do if not line:find(d.name, 1, true) then short[#short + 1] = "drinkGiven_" .. d.id .. " (no name)" end end end
+end
+check("r26c: his lines: 150 or more, every topic with 5 or more (the drinks' with 3 or more, each drink's naming it), none over "
+    .. "180 bytes, none with a {gap} to fill (each is spoken as it is: no player name, no number)",
+    nlines >= 150 and #short == 0 and #long == 0 and #filled == 0 and LN.drinkGiven == nil and LN.busy == nil,
+    nlines .. " lines; short: " .. table.concat(short, ", ") .. "; long: " .. tostring(long[1]) .. "; filled: " .. tostring(filled[1]))
+check("r26c: 12 or more jokes, 12 or more of his musings, 8 or more lines for what he does not catch",
+    #LN.joke >= 12 and #LN.chat >= 12 and #LN.unknown >= 8, { #LN.joke, #LN.chat, #LN.unknown })
+-- r26c: his voice -- every line has its clip
+local VO = CrystalPalace.brendanVoice
+local CL = VO and VO.lines or {}
+local nclips, missingClip, badClip = 0, {}, {}
+for topic, list in pairs(LN) do
+    for i = 1, #list do
+        local id = ("%s_%02d"):format(topic:lower(), i)
+        local c = CL[id]
+        if not c then missingClip[#missingClip + 1] = id
+        else
+            nclips = nclips + 1
+            if c.file ~= "audio/brendan/" .. id .. ".mp3" or type(c.seconds) ~= "number" or c.seconds < 0.6 or c.seconds > 12
+                or c.topic ~= topic or c.n ~= i or type(c.text) ~= "string" or #c.text ~= 10 then badClip[#badClip + 1] = id end
+        end
+    end
+end
+local extra = {}
+for id in pairs(CL) do
+    local topic, n = id:match("^(.+)_(%d%d)$")
+    local found = false
+    for t2, list in pairs(LN) do if t2:lower() == topic and list[tonumber(n)] then found = true end end
+    if not found then extra[#extra + 1] = id end
+end
+if MODE == "noclips" then
+    check("r26c (no voice file): no clips are loaded", VO == nil, VO)
+else
+    check("r26c: every line has its clip (audio/brendan/<topic>_<nn>.mp3, 0.6..12 s, the hash of its text), and no clip is "
+        .. "left over", nclips == nlines and #missingClip == 0 and #badClip == 0 and #extra == 0 and VO.count == nlines,
+        { nclips, nlines, missingClip[1], badClip[1], extra[1] })
+end
 local D = CrystalPalace.brendanDrinks
 check("r25: four drinks: three cans (drink_walk) and a bottle of ale (bottle_walk, the game's beer bottle)",
     #D == 4 and D[1].item == "Items.crowd_soda_can_a" and D[1].sip == "drink_walk" and D[4].item == "Items.crowd_bottle_i_beer"
@@ -123,6 +166,9 @@ check("r25: the shipped settings: on, /brendan, /cp_brendan, the menu within 3.2
     shipped.enabled == true and shipped.command == "brendan" and shipped.adminCommand == "cp_brendan" and shipped.talkRadius == 3.2
     and shipped.hearRadius == 5.0 and shipped.tellRadius == 14.0 and shipped.drinkCooldownMs == 90000 and shipped.chat == true
     and type(shipped.color) == "table" and #shipped.color == 3)
+check("r26c: the shipped voice settings: on, played within 16 m of the machine, full within 2.5 m, volume 1, from 1.45 m up",
+    shipped.voice == true and shipped.voiceRadius == 16.0 and shipped.voiceFull == 2.5 and shipped.voiceVolume == 1.0
+    and shipped.voiceHeight == 1.45, { shipped.voice, shipped.voiceRadius, shipped.voiceFull })
 
 -- what the player said, by topic
 local topicOf = CrystalPalace.brendanTopicOf
@@ -152,6 +198,15 @@ check("r25: the start line: on, 16 machines, the lines, 4 drinks, the menu's rea
     H.find("brendan: on %-%- 16 machines, %d+ lines in %d+ topics, 4 drinks %(one per 90 s%), the menu within 3%.2 m, chat "
         .. "listening %(heard within 5%.0 m, told within 14%.0 m%), bubbles within 30 m") ~= nil)
 check("r25: the machines are listed in the log", H.find("brendan: machines: B01 ") ~= nil)
+if MODE == "voice" then
+    check("r26c: the start line says how many lines he speaks, in which voice, and where the games play them",
+        H.find(("bubbles within 30 m; voice: %d of %d lines spoken %%(%s, %%d+%%.%%d min%%), played at the machine by each game "
+            .. "within 16 m of the machine %%(full within 2%%.5 m%%)$"):format(nlines, nlines, (VO.voice:gsub("%p", "%%%0")))) ~= nil)
+elseif MODE == "novoice" then
+    check("r26c (config voice = false): the start line says the voice is off", H.find("bubbles within 30 m; voice OFF in the config") ~= nil)
+else
+    check("r26c (no voice file): the start line says there are no clips", H.find("bubbles within 30 m; voice: NO clips") ~= nil)
+end
 check("r25: the chat listener is registered", type(chatHandler) == "function")
 
 -- players: 1 at the Sky Deck's machine, 2 next to it, 3 far across the deck, 6 in another bucket at the machine
@@ -177,7 +232,38 @@ check("r25: the speech bubble goes to the games near the machine (30 m), not to 
 local c1, c2, c3, c6 = chatsTo(1, c0 + 1), chatsTo(2, c0 + 1), chatsTo(3, c0 + 1), chatsTo(6, c0 + 1)
 check("r25: his line goes into the chat of the players within 14 m (author Brendan, his colour), not the far one's",
     #c1 == 1 and #c2 == 1 and #c3 == 0 and #c6 == 0 and c1[1].author == "Brendan" and c1[1].color[1] == 255, { #c1, #c2, #c3, #c6 })
-check("r25: the greeting names the player where it has {name}, and no braces are left", not (r.text or ""):find("{", 1, true))
+check("r26c: the greeting is said as it is (no name to fill in, no braces)", not (r.text or ""):find("{", 1, true))
+-- r26c: the voice in the bubble
+local bubble = sentTo("crystal_palace:brendan:say", 1, s0 + 1)[1]
+local bp = bubble and bubble.payload or {}
+local gi = nil
+for i, l in ipairs(LN.greet) do if l == bp.text then gi = i end end
+local gid = gi and ("greet_%02d"):format(gi)
+if MODE == "voice" then
+    local c = gid and CL[gid]
+    check("r26c: the bubble carries the line's clip -- its id (greet_<nn> of that very line), the file, its length -- at "
+        .. "the machine's screen (1.45 m up), played within 16 m, full within 2.5 m",
+        c ~= nil and type(bp.voice) == "table" and bp.voice.id == gid and bp.voice.file == c.file and bp.voice.seconds == c.seconds
+        and bp.voice.hear == 16.0 and bp.voice.full == 2.5 and bp.voice.volume == 1.0 and bp.voice.at.x == SKY.x
+        and bp.voice.at.y == SKY.y and math.abs(bp.voice.at.z - (SKY.z + 1.45)) < 1e-6, bp.voice)
+    check("r26c: the bubble stays up while he speaks (7 s, or the line and 1.5 s more)",
+        c ~= nil and bp.ms == math.max(7000, math.floor(c.seconds * 1000) + 1500), { bp.ms, c and c.seconds })
+    check("r26c: every game near gets the same clip (player 2 beside him, player 3 20 m off: each game plays it or finds it "
+        .. "too far)", b2[1] and b2[1].payload.voice and b2[1].payload.voice.id == gid and b3[1] and b3[1].payload.voice
+        and b3[1].payload.voice.id == gid)
+    check("r26c: the exchange is logged with its clip",
+        H.find("brendan: " .. SKY.id .. " %(sky deck vending%) to player 1 %(menu, greet%): hello %-> \".-\" %[voice "
+            .. tostring(gid) .. ", %d+%.%d s%]") ~= nil)
+else
+    check("r26c (" .. MODE .. "): the bubble carries no clip and stays 7 s, as before r26c", gi ~= nil and bp.voice == nil and bp.ms == 7000, bp)
+    check("r26c (" .. MODE .. "): the exchange is logged as unspoken", H.find("to player 1 %(menu, greet%): hello %-> \".-\" %[no voice%]") ~= nil)
+    if MODE == "noclips" then
+        check("r26c (no voice file): a line without a clip is logged", H.find("brendan: line " .. tostring(gid)
+            .. " has no clip in server/brendan_voice.lua: said in the bubble and the chat only") ~= nil)
+    else
+        check("r26c (config voice = false): nothing is logged about clips", H.find("has no clip in server/brendan_voice.lua") == nil)
+    end
+end
 
 -- 2. jokes: never the same twice in a row
 local jokes = {}
@@ -218,11 +304,23 @@ check("r25: every step lasts 1 s or more where it is timed (the platform's minim
 check("r25: he says so (the drink's name in the line), and it is logged with the playback",
     r and r.act == "drink" and r.given == "nicola" and (r.text or ""):find("Nicola", 1, true) ~= nil
     and H.find("brendan: " .. SKY.id .. " %(sky deck vending%) handed player 1 a Nicola %(Items.crowd_soda_can_a; playback pb%-") ~= nil, r)
+do
+    local all1 = sentTo("crystal_palace:brendan:say", 1)
+    local v = all1[#all1].payload.voice
+    local ni = nil
+    for i, l in ipairs(LN.drinkGiven_nicola) do if l == r.text then ni = i end end
+    if MODE == "voice" then
+        check("r26c: a Nicola is said in one of the Nicola's own lines, spoken with its clip (drinkgiven_nicola_<nn>)",
+            ni ~= nil and v and v.id == ("drinkgiven_nicola_%02d"):format(ni) and v.file == "audio/brendan/" .. v.id .. ".mp3", { ni, v })
+    else
+        check("r26c (" .. MODE .. "): a Nicola is said in one of the Nicola's own lines, unspoken", ni ~= nil and v == nil, { ni, v })
+    end
+end
 H.deliver("crystal_palace:brendan:ask", 1, { machine = SKY.id, act = "drink", drink = "broseph" })
 H.run(H.now + 300)
 r = lastReply(1)
-check("r25: another drink at once: not yet (the seconds to wait in his line), no new animation",
-    #seqs == q0 + 1 and r and r.act == "drink" and (r.wait or 0) > 80 and (r.text or ""):find(tostring(r.wait), 1, true) ~= nil, r)
+check("r26c: another drink at once: not yet (the seconds to wait go to the menu; his spoken line names no number), no new "
+    .. "animation", #seqs == q0 + 1 and r and r.act == "drink" and (r.wait or 0) > 80 and not (r.text or ""):find("%d"), r)
 check("r25: the wait is logged", H.find("brendan: " .. SKY.id .. " %(sky deck vending%) to player 1: no Broseph Ale yet, %d+ s to wait") ~= nil)
 H.run(H.now + 91000)
 H.deliver("crystal_palace:brendan:ask", 1, { machine = SKY.id, act = "drink", drink = "broseph" })
@@ -331,7 +429,8 @@ H.deliver("crystal_palace:brendan:ask", 1, { machine = SKY.id, act = "hello" })
 H.run(H.now + 300)
 local all = sentTo("crystal_palace:brendan:say", 1)
 local last = all[#all].payload.text
-check("r25: a very long player name: the line is cut to 190 bytes with an ellipsis", #last <= 190, #last)
+check("r26c: a very long player name: his line names no one, so nothing changes (and it fits the bubble)", #last <= 190
+    and not last:find("QQQ", 1, true), #last)
 check("r25: fill() keeps whole characters (UTF-8)", #CrystalPalace.brendanFill(string.rep("\u{00e9}", 150), {}) <= 190
     and utf8.len(CrystalPalace.brendanFill(string.rep("\u{00e9}", 150), {})) ~= nil)
 
@@ -350,8 +449,9 @@ check("r25: /cp_brendan on: he talks again", #sentTo("crystal_palace:brendan:rep
 check("r25: the switch and the status are logged", H.find("brendan: turned off by the console") ~= nil
     and H.find("brendan: status: Brendan on: 16 machines, chat listening") ~= nil)
 H.run(H.now + 61000)
-check("r25: a summary line once a minute", H.find("brendan: last minute: %d+ menu asks, %d+ chat answers, %d+ commands, %d+ lines said, "
-    .. "%d+ drinks, %d+ refused drinks, %d+ refused asks") ~= nil)
+check("r25: a summary line once a minute (r26c: the lines spoken and those without a clip)", H.find("brendan: last minute: %d+ menu "
+    .. "asks, %d+ chat answers, %d+ commands, %d+ lines said %(%d+ spoken, %d+ without a clip%), %d+ drinks, %d+ refused drinks, "
+    .. "%d+ refused asks") ~= nil)
 
 -- 10. a player who leaves: forgotten (a new drink is fine at once)
 source = 1

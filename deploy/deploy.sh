@@ -33,6 +33,8 @@
 #      r26: crystal_palace's airlock line (the kit's airlocks; a server without package audio or effects: a warning)
 #      r26b: before the restart, what the airlock and the round doors did on this server since it last started (the
 #      cycles, the sounds, the games' door reports and timings); the airlock line says who plays the sounds
+#      r26c: Brendan speaks -- his line says how many of his lines have their clip: every one of the kit's (the kit's
+#      audio/brendan/ clips), else the server is put back; his voice off in the config: a warning
 #   6. anything off -> puts the backup back and restarts (rollback.sh), exit 1
 set -Eeuo pipefail
 
@@ -77,12 +79,15 @@ KIT_SNAKES="$(grep -cE '^            \{ id = "S[0-9]+", species = ' "$KIT/resour
 KIT_IGUANAS="$(grep -cE '^            \{ id = "I[0-9]+", seed = ' "$KIT/resources/crystal_palace/shared/station.lua" || true)"
 # r25: Brendan's vending machines (the station list's brendans)
 KIT_BRENDANS="$(grep -cE '^        \{ id = "B[0-9]+", name = ' "$KIT/resources/crystal_palace/shared/station.lua" || true)"
+# r26c: his voice -- one clip per line (audio/brendan/*.mp3)
+KIT_BRENDAN_CLIPS=0
+[ -d "$KIT/resources/crystal_palace/audio/brendan" ] && KIT_BRENDAN_CLIPS="$(find "$KIT/resources/crystal_palace/audio/brendan" -maxdepth 1 -type f -name '*.mp3' | wc -l)"
 # r26: the airlocks (config.airlock.doors: door id = { arrive = ... }, comments left out)
 KIT_AIRLOCKS="$({ grep -vE '^[[:space:]]*--' "$KIT/resources/crystal_palace/shared/config.lua" || true; } | { grep -oE 'D[0-9]{3} = \{ arrive = "(back|front)" \}' || true; } | wc -l)"
 log "kit: casino package $(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(d["sha256"][:16], d["bytes"], "bytes, exported", d["exportedUtc"])' "$KIT/resources/crystal_palace_casino/ncwe-export.json")"
 log "kit: accent lights package (r24) $(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(d["sha256"][:16], d["bytes"], "bytes,", d["changes"]["Added"], "strips,", d["changes"]["Elements"], "glows, exported", d["exportedUtc"])' "$KIT/resources/crystal_palace_lights/ncwe-export.json")"
 log "kit: crystal_palace_games $(sed -n 's/^version "\(.*\)"/\1/p' "$KIT/resources/crystal_palace_games/open77.lua") (${KIT_TABLES} tables in its table list, ${KIT_VIP_TABLES} of them for VIP members)"
-log "kit: crystal_palace $(sed -n 's/^version "\(.*\)"/\1/p' "$KIT/resources/crystal_palace/open77.lua") (${KIT_DOORS} doors, ${KIT_VIP_SECTORS} VIP rooms, ${KIT_SNAKES} snakes and ${KIT_IGUANAS} iguanas, ${KIT_BRENDANS} Brendan machines in its station list, ${KIT_AIRLOCKS} airlock(s) in its config), world package $(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(d["sha256"][:16], d["bytes"], "bytes, exported", d["exportedUtc"])' "$KIT/resources/crystal_palace_world/ncwe-export.json")"
+log "kit: crystal_palace $(sed -n 's/^version "\(.*\)"/\1/p' "$KIT/resources/crystal_palace/open77.lua") (${KIT_DOORS} doors, ${KIT_VIP_SECTORS} VIP rooms, ${KIT_SNAKES} snakes and ${KIT_IGUANAS} iguanas, ${KIT_BRENDANS} Brendan machines in its station list and ${KIT_BRENDAN_CLIPS} clips of his voice, ${KIT_AIRLOCKS} airlock(s) in its config), world package $(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(d["sha256"][:16], d["bytes"], "bytes, exported", d["exportedUtc"])' "$KIT/resources/crystal_palace_world/ncwe-export.json")"
 
 # ---------------------------------------------------------------- 1. checks
 log "step 1/6: checks"
@@ -409,6 +414,18 @@ if [ -f "$KIT/resources/crystal_palace/server/brendan.lua" ]; then
     *) put_back "crystal_palace's Brendan does not run the kit's $KIT_BRENDANS machines: ${brendanline##*brendan: }" ;;
   esac
   case "$brendanline" in *"chat listening "*) ;; *) log "WARNING: Brendan does not hear the chat (${brendanline##*chat }): he answers his menu and /brendan only" ;; esac
+  # r26c: his voice -- every line with its clip, as many as the kit carries
+  if [ "$KIT_BRENDAN_CLIPS" -gt 0 ]; then
+    case "$brendanline" in
+      *"voice: $KIT_BRENDAN_CLIPS of $KIT_BRENDAN_CLIPS lines spoken ("*)
+        case "$brendanline" in
+          *"NO clip for"*) put_back "Brendan has lines without a clip: ${brendanline##*NO clip for }" ;;
+          *) log "Brendan speaks: all $KIT_BRENDAN_CLIPS of his lines -- ${brendanline##*bubbles within * m; }" ;;
+        esac ;;
+      *"voice OFF in the config"*) log "WARNING: Brendan's voice is OFF in this config (config.brendan.voice): bubbles and chat only" ;;
+      *) put_back "crystal_palace's Brendan does not speak the kit's $KIT_BRENDAN_CLIPS clips: ${brendanline##*bubbles within * m; }" ;;
+    esac
+  fi
 fi
 # r26: the Sky Deck's airlock (server/airlock.lua) logs its doors as it loads (waited for above): no line = no module
 # (crystal_palace's last lines are shown); another count = another config than the kit's; a server without package
@@ -517,6 +534,9 @@ log "in game (r25): Brendan talks -- walk up to a Brendan vending machine and pr
 if [ -f "$KIT/resources/crystal_palace/server/airlock.lua" ]; then
   log "in game (r26): the Sky Deck's round door is an airlock -- press F (or interact) at it: steam fights at its holes, the announcer says 'Pressure differential detected. Pressure stabilizing. Please wait.', the door opens for everyone with 'Operation completed. Operation completed. Welcome to the Crystal Palace.' (arrivals) or '... Have a safe flight.' (departures), and seals again with a clunk and a puff 14 s later; Arasaka, Militech and the EUROPEAN SPACE AGENCY on the Sky Deck; operators: /cp_airlock [status | cycle D028 [depart] | on | off]"
   log "in game (r26b): every joiner starts in the NCX ship's cabin at the Sky Port; out through the ship's hatch and the Sky Deck's airlock; each game plays the airlock's sounds itself (the announcer as the station's PA, on both sides of the door; the game's log has an 'airlock:' line for each sound); the round doors' bulkheads are sealed round the bore; players see the world after their next game launch"
+fi
+if [ "$KIT_BRENDAN_CLIPS" -gt 0 ]; then
+  log "in game (r26c): Brendan speaks -- every line he says is heard at his machine by everyone near (within 16 m), the same words as his bubble and the chat, in the manner of the game's own Brendan; the game's log has a 'brendan: B.. says' line for each"
 fi
 log "in game (r24): accent strip lights all through the palace -- along the floor edges of its halls, walkways and corridors, under the bars' and counters' lips, on every stair's nosing and along the railings -- each area in its own colour (a subtle glow); players see them after their next game launch (the launcher installs the new package)"
 log "in game (r22): the Galleria Casino's VIP rooms (the Platinum Room, High Limit, the Private Salon) under their cloud roofs: their glass doors and their tables are for VIP members (ACL permission crystal_palace.vip; staff and admins too); a guest who gets in is walked back out to the casino floor"

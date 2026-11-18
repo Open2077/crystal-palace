@@ -1,4 +1,14 @@
--- Crystal Palace (server): Brendan talks (r25, 0.17.0).
+-- Crystal Palace (server): Brendan talks (r25, 0.17.0) -- and speaks (r26c, 0.18.2).
+--
+-- r26c (the owner: "breden is supposed to speak i cant hear him he is only responding in text ... he needs to be as
+-- similar to base game bredan as possible"): every line is spoken. Each line has its clip (server/brendan_voice.lua,
+-- generated with the clips: <topic>_<nn> -> audio/brendan/<id>.mp3, its length, the hash of the text it was spoken
+-- from), and every speech bubble carries it: each game near the machine plays it at the machine (client/brendan.lua),
+-- so everyone there hears him, and the bubble stays up while he speaks. The lines are rewritten in the manner of the
+-- game's own Brendan (polite, earnest, curious, a drink first) and say no player name and no number: the voice is made
+-- once, ahead: a stock natural voice (one of Microsoft Edge's, recorded by the owner on his PC: Windows' own voices sounded
+-- robotic to him), cleaned and levelled -- it imitates no one; the game's own Brendan voice cannot be used (the game's
+-- recorded audio: not ours to copy, and Open77 cannot play the game's dialogue lines).
 --
 -- The palace's Brendan vending machines (CrystalPalace.layout.brendans, 16 of them) answer the players near them:
 --   * the menu: a player who walks up and presses E (client/brendan.lua) gets his menu -- a joke, a free drink, a chat,
@@ -13,8 +23,9 @@
 -- game near (bubbleRadius). A drink is a can or a bottle in the player's hand with the drinking pose
 -- (Open77.animations.sequence: the item is the animation's own, gone when it ends), one per drinkCooldownMs per player;
 -- a refused animation is logged with the game's reason and the player is told.
--- Everything is logged as "[crystal_palace] brendan: ...": the start line, every exchange (who, which machine, the topic,
--- the answer's start), every drink and refusal with its reason, a summary every logEveryMs when anything happened.
+-- Everything is logged as "[crystal_palace] brendan: ...": the start line (with the voice: how many lines have their
+-- clip), every exchange (who, which machine, the topic, the answer's start, the clip it is spoken with), every drink and
+-- refusal with its reason, a line without a clip (once a minute), a summary every logEveryMs when anything happened.
 local cfg = CrystalPalace.config
 local bcfg = cfg.brendan or {}
 local log, notify, fmtPos = CrystalPalace.log, CrystalPalace.notify, CrystalPalace.fmtPos
@@ -39,13 +50,22 @@ local CHAT = bcfg.chat ~= false
 local AUTHOR = bcfg.author or "Brendan"
 local COLOR = bcfg.color or { 255, 196, 64 }
 local MAX_BYTES = 190
+-- r26c: his voice
+local VOICE = CrystalPalace.brendanVoice or {}
+local CLIPS = type(VOICE.lines) == "table" and VOICE.lines or {}
+local VOICE_ON = bcfg.voice ~= false
+local VOICE_HEAR = tonumber(bcfg.voiceRadius) or 16.0     -- the games this close to the machine play his line ...
+local VOICE_FULL = tonumber(bcfg.voiceFull) or 2.5        -- ... at full volume this close, fading to silence at voiceRadius
+local VOICE_VOLUME = tonumber(bcfg.voiceVolume) or 1.0
+local VOICE_Z = tonumber(bcfg.voiceHeight) or 1.45        -- from his screen, over the machine's foot
+local BUBBLE_AFTER_MS = 1500                              -- the bubble stays this long after he stops speaking
 
 local byId = {}
 for _, m in ipairs(MACHINES) do byId[m.id] = m end
 local drinkById = {}
 for _, d in ipairs(DRINKS) do drinkById[d.id] = d end
 
-local stats = { asks = 0, chats = 0, commands = 0, said = 0, drinks = 0, drinkRefused = 0, refused = 0 }
+local stats = { asks = 0, chats = 0, commands = 0, said = 0, drinks = 0, drinkRefused = 0, refused = 0, voiced = 0, unvoiced = 0 }
 local reasons = {}
 local bags = {}        -- playerId -> topic -> { order, i }
 local lastAt = {}      -- playerId -> GetGameTimer() of the last answer to them
@@ -84,7 +104,8 @@ local function fill(line, vars)
 end
 CrystalPalace.brendanFill = fill       -- for the tests
 
---- A line of `topic` for player `pid`, never the same twice in a row (a shuffled bag per player and topic).
+--- A line of `topic` for player `pid`, never the same twice in a row (a shuffled bag per player and topic); also its
+--- place in the topic and the topic it came from (a topic with no lines answers with "unknown"'s): the clip's id.
 local function pick(pid, topic)
     local list = LINES[topic]
     if type(list) ~= "table" or #list == 0 then list, topic = LINES.unknown or { "..." }, "unknown" end
@@ -102,11 +123,40 @@ local function pick(pid, topic)
         bag = { order = order, i = 1 }
         bags[pid][topic] = bag
     end
-    local line = list[bag.order[bag.i]]
+    local n = bag.order[bag.i]
     bag.i = bag.i + 1
-    return line
+    return list[n], n, topic
 end
 CrystalPalace.brendanPick = pick
+
+local unvoicedNote = {}
+--- The clip line n of `topic` is spoken with: { id, file, seconds }, or nil (logged once a minute per line).
+local function voiceOf(topic, n)
+    if not VOICE_ON or not topic or not n then return nil end
+    local id = ("%s_%02d"):format(tostring(topic):lower(), tonumber(n) or 0)
+    local c = CLIPS[id]
+    if type(c) ~= "table" or type(c.file) ~= "string" then
+        stats.unvoiced = stats.unvoiced + 1
+        local t = nowMs()
+        if not unvoicedNote[id] or t - unvoicedNote[id] >= 60000 then
+            unvoicedNote[id] = t
+            log("brendan: line %s has no clip in server/brendan_voice.lua: said in the bubble and the chat only", id)
+        end
+        return nil
+    end
+    return { id = id, file = c.file, seconds = tonumber(c.seconds) or 0 }
+end
+CrystalPalace.brendanVoiceOf = voiceOf
+
+--- The line of `topic` for pid, filled, with its clip: text, voice
+local function lineFor(pid, topic, vars)
+    local text, n, from = pick(pid, topic)
+    return fill(text, vars), voiceOf(from, n)
+end
+
+local function vtag(v)
+    return v and (" [voice %s, %.1f s]"):format(v.id, v.seconds) or " [no voice]"
+end
 
 --- The text as words: lower case, letters, digits and apostrophes, one space between, a space at both ends.
 local function words(text)
@@ -204,11 +254,20 @@ local function near(m, radius, bucket)
 end
 
 --- He says `text` at machine m: a bubble in the games near, a chat line to the players near, a reply to `to`'s menu.
-local function say(m, text, to, bucket, extra)
+--- r26c: with `voice` (voiceOf's { id, file, seconds }) each of those games plays the line at the machine too, and the
+--- bubble stays up while he speaks.
+local function say(m, text, to, bucket, extra, voice)
     stats.said = stats.said + 1
     local bubbleTo = near(m, BUBBLE, bucket)
     if to then bubbleTo[to] = bubbleTo[to] or true end
-    local payload = { machine = m.id, text = text, ms = BUBBLE_MS, to = to }
+    local ms = BUBBLE_MS
+    local payload = { machine = m.id, text = text, ms = ms, to = to }
+    if voice then
+        stats.voiced = stats.voiced + 1
+        payload.ms = math.max(BUBBLE_MS, math.floor(voice.seconds * 1000) + BUBBLE_AFTER_MS)
+        payload.voice = { id = voice.id, file = voice.file, seconds = voice.seconds, volume = VOICE_VOLUME,
+                          full = VOICE_FULL, hear = VOICE_HEAR, at = { x = m.x, y = m.y, z = m.z + VOICE_Z } }
+    end
     local sent, failed = 0, 0
     for pid in pairs(bubbleTo) do
         local ok, res = pcall(TriggerClientEvent, "crystal_palace:brendan:say", pid, payload)
@@ -238,9 +297,9 @@ local function giveDrink(pid, m, d, bucket, via)
     local name = playerName(pid)
     if drinkAt[pid] and t - drinkAt[pid] < DRINK_MS then
         local wait = math.ceil((DRINK_MS - (t - drinkAt[pid])) / 1000)
-        local line = fill(pick(pid, "drinkWait"), { name = name, wait = wait, place = m.name })
-        log("brendan: %s (%s) to player %d: no %s yet, %d s to wait (%s)", m.id, m.name, pid, d.name, wait, via)
-        say(m, line, pid, bucket, { act = "drink", wait = wait })
+        local text, voice = lineFor(pid, "drinkWait", { name = name, wait = wait, place = m.name })
+        log("brendan: %s (%s) to player %d: no %s yet, %d s to wait (%s)%s", m.id, m.name, pid, d.name, wait, via, vtag(voice))
+        say(m, text, pid, bucket, { act = "drink", wait = wait }, voice)
         return false, "cooldown"
     end
     local steps = {
@@ -264,17 +323,20 @@ local function giveDrink(pid, m, d, bucket, via)
         stats.drinkRefused = stats.drinkRefused + 1
         why("drink", reason)
         drinkAt[pid] = t - DRINK_MS + 10000       -- a refusal would only repeat: not again for 10 s
-        log("brendan: %s (%s) could NOT hand player %d a %s: %s (%s)", m.id, m.name, pid, d.name, tostring(reason), via)
-        say(m, fill(pick(pid, "drinkFailed"), { name = name, drink = d.name, place = m.name }), pid, bucket,
-            { act = "drink", failed = tostring(reason) })
+        local text, voice = lineFor(pid, "drinkFailed", { name = name, drink = d.name, place = m.name })
+        log("brendan: %s (%s) could NOT hand player %d a %s: %s (%s)%s", m.id, m.name, pid, d.name, tostring(reason), via,
+            vtag(voice))
+        say(m, text, pid, bucket, { act = "drink", failed = tostring(reason) }, voice)
         return false, reason
     end
     drinkAt[pid] = t
     stats.drinks = stats.drinks + 1
-    log("brendan: %s (%s) handed player %d a %s (%s; playback %s) (%s)", m.id, m.name, pid, d.name, d.item,
-        tostring(type(action) == "table" and action.playbackId or action), via)
-    say(m, fill(pick(pid, "drinkGiven"), { name = name, drink = d.name, place = m.name }), pid, bucket,
-        { act = "drink", given = d.id })
+    -- r26c: each drink has its own lines (they name it: the voice cannot fill a name in)
+    local given = LINES["drinkGiven_" .. tostring(d.id)] and ("drinkGiven_" .. tostring(d.id)) or "drinkGiven"
+    local text, voice = lineFor(pid, given, { name = name, drink = d.name, place = m.name })
+    log("brendan: %s (%s) handed player %d a %s (%s; playback %s) (%s)%s", m.id, m.name, pid, d.name, d.item,
+        tostring(type(action) == "table" and action.playbackId or action), via, vtag(voice))
+    say(m, text, pid, bucket, { act = "drink", given = d.id }, voice)
     return true
 end
 CrystalPalace.brendanGiveDrink = giveDrink
@@ -288,16 +350,19 @@ local function answer(pid, m, topic, text, w, bucket, via)
     if topic == "drink" then
         local d = (w and drinkIn(w)) or nil
         if not d and via == "menu" then
-            say(m, fill(pick(pid, "drinkMenu"), { name = name, place = m.name }), pid, bucket, { act = "drinkMenu" })
+            local said, voice = lineFor(pid, "drinkMenu", { name = name, place = m.name })
+            log("brendan: %s (%s) to player %d (%s, drinkMenu) -> %q%s", m.id, m.name, pid, via, short(said, 70), vtag(voice))
+            say(m, said, pid, bucket, { act = "drinkMenu" }, voice)
             return "drinkMenu"
         end
         d = d or DRINKS[math.random(#DRINKS)]
         giveDrink(pid, m, d, bucket, via)
         return "drink"
     end
-    local line = fill(pick(pid, topic), { name = name, place = m.name })
-    log("brendan: %s (%s) to player %d (%s, %s): %s -> %q", m.id, m.name, pid, via, topic, short(text, 50), short(line, 70))
-    say(m, line, pid, bucket, { act = topic })
+    local said, voice = lineFor(pid, topic, { name = name, place = m.name })
+    log("brendan: %s (%s) to player %d (%s, %s): %s -> %q%s", m.id, m.name, pid, via, topic, short(text, 50), short(said, 70),
+        vtag(voice))
+    say(m, said, pid, bucket, { act = topic }, voice)
     return topic
 end
 
@@ -339,7 +404,10 @@ local function onAsk(pid, msg)
     if act == "drink" then
         local dk = drinkById[tostring(msg.drink or "")]
         if msg.drink ~= nil and not dk then
-            say(m, fill(pick(pid, "drinkUnknown"), { name = playerName(pid), place = m.name }), pid, pos.bucket, { act = "drinkMenu" })
+            local said, voice = lineFor(pid, "drinkUnknown", { name = playerName(pid), place = m.name })
+            log("brendan: %s (%s) to player %d (menu, drinkUnknown: %s) -> %q%s", m.id, m.name, pid, short(msg.drink, 30),
+                short(said, 70), vtag(voice))
+            say(m, said, pid, pos.bucket, { act = "drinkMenu" }, voice)
             return true, "drinkUnknown"
         end
         talkingTo[pid] = { id = m.id, at = nowMs() }
@@ -456,8 +524,10 @@ RegisterCommand(bcfg.adminCommand or "cp_brendan", function(src, args)
         enabled = sub == "on"
         log("brendan: turned %s by %s", sub, src == 0 and "the console" or ("player " .. tostring(src)))
     end
-    local text = ("Brendan %s: %d machines, chat %s; since start %d menu asks, %d chat answers, %d drinks (%d refused)"):format(
-        enabled and "on" or "off", #MACHINES, chatState, stats.asks, stats.chats, stats.drinks, stats.drinkRefused)
+    local text = ("Brendan %s: %d machines, chat %s, voice %s; since start %d menu asks, %d chat answers, %d lines said "
+        .. "(%d spoken), %d drinks (%d refused)"):format(
+        enabled and "on" or "off", #MACHINES, chatState, VOICE_ON and "on" or "off", stats.asks, stats.chats, stats.said,
+        stats.voiced, stats.drinks, stats.drinkRefused)
     log("brendan: status: %s", text)
     if src ~= 0 then notify(src, "info", text, 7000) end
 end, true)
@@ -466,18 +536,40 @@ end, true)
 -- from a thread: on a busy server's start a thread's first wake-up can come seconds late (seen on a live server: the
 -- deploy kit's check came first and put the server back).
 do
-    local nlines, ntopics = 0, 0
-    for _, list in pairs(LINES) do ntopics = ntopics + 1 nlines = nlines + (type(list) == "table" and #list or 0) end
+    local nlines, ntopics, voiced, missing = 0, 0, 0, {}
+    for topic, list in pairs(LINES) do
+        ntopics = ntopics + 1
+        for i = 1, (type(list) == "table" and #list or 0) do
+            nlines = nlines + 1
+            local id = ("%s_%02d"):format(tostring(topic):lower(), i)
+            if type(CLIPS[id]) == "table" then voiced = voiced + 1 else missing[#missing + 1] = id end
+        end
+    end
+    table.sort(missing)
     local where = {}
     for _, m in ipairs(MACHINES) do where[#where + 1] = tostring(m.id) .. " " .. tostring(m.name) end
+    local voiceText
+    if not VOICE_ON then
+        voiceText = "voice OFF in the config (config.brendan.voice): bubbles and chat only"
+    elseif voiced == 0 then
+        voiceText = "voice: NO clips (server/brendan_voice.lua missing or empty): bubbles and chat only"
+    else
+        voiceText = ("voice: %d of %d lines spoken (%s, %.1f min), played at the machine by each game within "
+            .. "%.0f m of the machine (full within %.1f m)%s"):format(voiced, nlines, tostring(VOICE.voice or "?"),
+            (tonumber(VOICE.seconds) or 0) / 60, VOICE_HEAR, VOICE_FULL,
+            #missing > 0 and (" -- NO clip for " .. table.concat(missing, ", ", 1, math.min(#missing, 8))
+                .. (#missing > 8 and (" and %d more"):format(#missing - 8) or "")) or "")
+    end
     log("brendan: %s -- %d machines, %d lines in %d topics, %d drinks (one per %.0f s), the menu within %.1f m, chat %s "
-        .. "(heard within %.1f m, told within %.1f m), bubbles within %.0f m",
-        enabled and "on" or "off", #MACHINES, nlines, ntopics, #DRINKS, DRINK_MS / 1000, TALK, chatState, HEAR, TELL, BUBBLE)
+        .. "(heard within %.1f m, told within %.1f m), bubbles within %.0f m; %s",
+        enabled and "on" or "off", #MACHINES, nlines, ntopics, #DRINKS, DRINK_MS / 1000, TALK, chatState, HEAR, TELL, BUBBLE,
+        voiceText)
     log("brendan: machines: %s", table.concat(where, ", "))
 end
 
 CreateThread(function()
-    local lastLog, last = nowMs(), { asks = 0, chats = 0, commands = 0, said = 0, drinks = 0, drinkRefused = 0, refused = 0 }
+    local lastLog, last = nowMs(), { asks = 0, chats = 0, commands = 0, said = 0, drinks = 0, drinkRefused = 0, refused = 0,
+                                     voiced = 0, unvoiced = 0 }
     while true do
         Wait(5000)
         local t = nowMs()
@@ -490,8 +582,9 @@ CreateThread(function()
                 local rs = {}
                 for k, v in pairs(reasons) do rs[#rs + 1] = ("%s x%d"):format(k, v) end
                 table.sort(rs)
-                log("brendan: last minute: %d menu asks, %d chat answers, %d commands, %d lines said, %d drinks, %d refused drinks, "
-                    .. "%d refused asks%s; %d player(s) talking", d.asks, d.chats, d.commands, d.said, d.drinks, d.drinkRefused,
+                log("brendan: last minute: %d menu asks, %d chat answers, %d commands, %d lines said (%d spoken, %d without a "
+                    .. "clip), %d drinks, %d refused drinks, %d refused asks%s; %d player(s) talking", d.asks, d.chats,
+                    d.commands, d.said, d.voiced, d.unvoiced, d.drinks, d.drinkRefused,
                     d.refused, #rs > 0 and (" (" .. table.concat(rs, ", ") .. ")") or "", count(talkingTo))
                 reasons = {}
                 for k, v in pairs(stats) do last[k] = v end

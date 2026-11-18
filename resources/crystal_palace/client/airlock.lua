@@ -14,7 +14,7 @@
 -- every cue -- what, how far from the door and on which side, how loud, the handle -- how it plays 0.4 s in (the
 -- decoder's state: playing, cached, or its error), a clip that has not ended when it should, and a summary every minute
 -- after anything happened.
-local VERSION = "0.18.1"
+local VERSION = "0.18.2"
 local PRELOAD_M = 60.0          -- the clips are decoded ahead within this of an airlock
 local LOOK_MS = 400             -- a clip's state is looked at this long after it started ...
 local END_MARGIN_MS = 800       -- ... and again this long after it should have ended, then it is released

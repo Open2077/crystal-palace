@@ -1,5 +1,5 @@
 resource "crystal_palace"
-version "0.18.1"
+version "0.18.2"
 auto_start true
 
 -- The station's geometry (shared/station.lua, generated with the world build) runs on both sides: the server logs and
@@ -19,6 +19,7 @@ server_script "server/ncdoors.lua"
 server_script "server/medbay.lua"
 server_script "server/terrarium.lua"
 server_script "server/brendan_lines.lua"
+server_script "server/brendan_voice.lua"
 server_script "server/brendan.lua"
 client_script "client/main.lua"
 client_script "client/lifts.lua"
@@ -32,8 +33,9 @@ client_script "client/airlock.lua"
 
 -- the live staff monitor's panel (client/monitor.lua) and the area-name banner (client/zones.lua), drawn with NativeUI;
 -- r26: the airlock's sounds (the announcer, Windows' text-to-speech made a PA; the vent, the release and the seal,
--- synthesized); r26b: each game plays them on the server's cue (client/airlock.lua)
-files { "ui/monitor.rml", "ui/zone.rml",
+-- synthesized); r26b: each game plays them on the server's cue (client/airlock.lua); r26c: Brendan's voice -- every line he
+-- says has its clip (server/brendan_voice.lua), played at the machine by each game near (client/brendan.lua)
+files { "ui/monitor.rml", "ui/zone.rml", "audio/brendan/*.mp3",
         "audio/airlock_vent.mp3", "audio/airlock_release.mp3", "audio/airlock_seal.mp3",
         "audio/airlock_pressure_zira.mp3", "audio/airlock_welcome_zira.mp3", "audio/airlock_departure_zira.mp3",
         "audio/airlock_pressure_david.mp3", "audio/airlock_welcome_david.mp3", "audio/airlock_departure_david.mp3" }
@@ -58,7 +60,8 @@ web_ui_auto_create false
 -- sounds to the games around, one timeline), world.effects (the server's steam jets, seen by everyone there); its games
 -- turn the airlock door's own opening off with world.doors (client/doors.lua). r26b: audio.play -- each game plays the
 -- airlock's sounds itself on the server's cue (client/airlock.lua: the machine at the door, the announcer as the PA);
--- audio.network stays for config airlock.audio = "server" (r26's way).
+-- audio.network stays for config airlock.audio = "server" (r26's way). r26c: audio.play also plays Brendan's lines at his
+-- machines (client/brendan.lua).
 permissions { "players.teleport", "players.life.read", "players.life.falldamage", "players.animations.control",
               "players.screenfx", "world.environment", "network.events", "acl.read", "perspective.policy",
               "world.elevators", "elevators.read", "ui.vanilla.hud", "world.doors", "input.actions",

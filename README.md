@@ -12,10 +12,10 @@
 <p align="center">
   <img alt="Open77" src="https://img.shields.io/badge/Open77-2.50.0%2Bop77.223-0b1220?style=flat-square&labelColor=3ee6ff&color=0b1220">
   <img alt="Cyberpunk 2077" src="https://img.shields.io/badge/Cyberpunk%202077-2.5%20%2B%20Phantom%20Liberty-0b1220?style=flat-square&labelColor=fcee0a&color=0b1220">
-  <img alt="World" src="https://img.shields.io/badge/world-1.0.24%20%2B%20casino%201.0.2%20%2B%20lights%201.0.1%20(r26b)-0b1220?style=flat-square&labelColor=ff40be&color=0b1220">
-  <img alt="Resource" src="https://img.shields.io/badge/crystal__palace-0.18.1-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
+  <img alt="World" src="https://img.shields.io/badge/world-1.0.24%20%2B%20casino%201.0.2%20%2B%20lights%201.0.1%20(r26c)-0b1220?style=flat-square&labelColor=ff40be&color=0b1220">
+  <img alt="Resource" src="https://img.shields.io/badge/crystal__palace-0.18.2-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
   <img alt="Games" src="https://img.shields.io/badge/crystal__palace__games-1.1.0-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
-  <img alt="Tests" src="https://img.shields.io/badge/tests-1811%20passing-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-1954%20passing-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
 </p>
 
 ---
@@ -45,11 +45,12 @@ own colour: along the foot of the halls' walls and glass, under the lips of the 
 nosing and along the railings. At the Sky Port lies the NCX ship -- Orbital Air's rocket from the NCX Spaceport, full
 size, with the shuttle cabin's Space Force One seats inside it -- and arrivals walk out through Cynosure's round vault
 doors under Orbital Air's signs, past NCX's departures board and the spaceport's Moon and Mars holograms. And Brendan
-talks back: press E at a Brendan machine for a joke, a free drink in your hand or a chat, or just talk to him in the
-chat. The Sky Deck's round door is an airlock: press F at it and steam fights its way out of its holes while the
-announcer says the pressure is stabilizing, then it opens for everyone -- "Operation completed. Operation completed.
-Welcome to the Crystal Palace." -- and seals again behind you. Arasaka, Militech and the European Space Agency, the
-corporations that built the palace, have their names on the Sky Deck's lift core.
+talks back -- out loud: press E at a Brendan machine for a joke, a free drink in your hand or a chat, or just talk to
+him in the chat, and everyone near hears him say it. The Sky Deck's round door is an airlock: press F at it and steam
+fights its way out of its holes while the announcer says the pressure is stabilizing, then it opens for everyone --
+"Operation completed. Operation completed. Welcome to the Crystal Palace." -- and seals again behind you. Arasaka,
+Militech and the European Space Agency, the corporations that built the palace, have their names on the Sky Deck's
+lift core.
 
 Five resources make it work:
 
@@ -59,7 +60,7 @@ Five resources make it work:
 | `crystal_palace_casino` | 1.0.2 | r20: **the Galleria Casino**, a world package of its own (NCWE Studio opens projects of at most 64 MiB and the station is at 60): 1.5 km of casino all round the Galleria's ring -- 1,536 slot machines, 209 game tables, three stocked bars, 57 lounges, 184 chandeliers, four prize supercars and the station's hologram in both foyers. r21: the roulette layouts and baccarat felts on the tables, the cashier's showcase (every chip, card, die and puck the games use: this package carries the 98 models made for them) and **Cloud Nine**. r22: **the VIP rooms** -- the Platinum Room, High Limit and the Private Salon -- with glass 6.4 m high, a roof of balloon clouds over each (1,636 in all) and a glass double door each that opens for VIP members. 15,289 placed meshes, 566 lights, 2,071 collision boxes; preloaded as the required mod `crystal_palace_casino-assets` (3.5 MB). |
 | `crystal_palace_lights` | 1.0.1 | r24: **the accent strip lights**, a world package of its own (the station's project is at 61.4 of NCWE Studio's 64 MiB): 6,020 strips (r25: the Sky Deck gate's moved to its round door, four at the ship's hatch), 34 km of the game's own thin neon line (the Orbitron sign font's, stretched to length), along the foot of the walls and glass of the halls, walkways, bridges, promenades and corridors, under the lips of the bars and counters, on every stair's nosing and along the railings, each area in its own colour in the font's dim and mid looks (a subtle glow), and 108 small glows at the counters' feet. Planned from the world as built ([how](#the-accent-lights)). Preloaded as the required mod `crystal_palace_lights-assets` (0.2 MB). |
 | `crystal_palace_games` | 1.1.0 | r21: **the table games**, server and client Lua with a table screen: blackjack, Texas hold'em, roulette, craps and baccarat at all 253 tables (209 in the Galleria Casino, 44 standing tables in ring L's halls), dealt and settled by the server, played with **casino chips** (a wallet per player in the resource's own store: 10,000 to start, a daily top-up at the cashier's window; the server's money is never touched). E at a free seat sits you down: the table camera frames the felt, the cards, chips, wheel, ball and dice are drawn on the table, and the screen has a button and a key for every bet and decision. r22: the VIP rooms' 17 tables seat VIP members only. |
-| `crystal_palace` | 0.18.1 | Server and client Lua: the join spawn (r26b: in the NCX ship's cabin), **area names on screen** as you walk in (`/cp_zones`), shuttle travel with seats, landings that are watched until the player stands, the space sky, 110 debug sectors (the Snow Realm's, the Staff Residences', the maintenance level's, Cloud Nine's and the VIP rooms' among them), staff-only areas (the dome, its server room and monitoring office, the Staff Residences, the maintenance level), **the VIP rooms** (r22: their doors open for VIP members, and a guest who gets in is walked back out to the casino floor), the **live staff monitor** (`/cp_monitor`: who is in which sector, every 3 seconds, in a panel on screen), the Grand Hotel's private rooms, the station's lifts shared by everyone (one lift for all players instead of one per game), **the doors shared by everyone** (a door one player opens opens in every game in the same place; staff doors locked for guests), **Night City's doors that ask for a skill** (r19, r19b: press F at one and it is forced open for everyone near), **the Terrarium's animals** (r23: three snakes and four iguanas that every game makes and moves by the server's clock, so every player sees them in the same place; `/cp_terrarium`), **Brendan talks** (r25: E at any of the 16 Brendan machines opens his menu -- a joke, a free drink in your hand, a chat, or type anything -- and he answers what is said in the chat next to him, in the chat and in a speech bubble over the machine; `/brendan`, [how](#brendan)), **the Sky Deck's airlock** (r26: F at its round door cycles it for everyone in the place -- steam out of its holes, the announcer, then the door opens with "Operation completed. Operation completed. Welcome to the Crystal Palace." and seals again, the sounds in step with the door, r26b: each game playing them itself, the announcer as the station's PA on both sides of the door; `/cp_airlock`, [how](#the-sky-decks-airlock-and-the-corporations)), and detailed logging. |
+| `crystal_palace` | 0.18.2 | Server and client Lua: the join spawn (r26b: in the NCX ship's cabin), **area names on screen** as you walk in (`/cp_zones`), shuttle travel with seats, landings that are watched until the player stands, the space sky, 110 debug sectors (the Snow Realm's, the Staff Residences', the maintenance level's, Cloud Nine's and the VIP rooms' among them), staff-only areas (the dome, its server room and monitoring office, the Staff Residences, the maintenance level), **the VIP rooms** (r22: their doors open for VIP members, and a guest who gets in is walked back out to the casino floor), the **live staff monitor** (`/cp_monitor`: who is in which sector, every 3 seconds, in a panel on screen), the Grand Hotel's private rooms, the station's lifts shared by everyone (one lift for all players instead of one per game), **the doors shared by everyone** (a door one player opens opens in every game in the same place; staff doors locked for guests), **Night City's doors that ask for a skill** (r19, r19b: press F at one and it is forced open for everyone near), **the Terrarium's animals** (r23: three snakes and four iguanas that every game makes and moves by the server's clock, so every player sees them in the same place; `/cp_terrarium`), **Brendan talks** (r25: E at any of the 16 Brendan machines opens his menu -- a joke, a free drink in your hand, a chat, or type anything -- and he answers what is said in the chat next to him, in the chat and in a speech bubble over the machine; r26c: **out loud**, every line heard at his machine by everyone near; `/brendan`, [how](#brendan)), **the Sky Deck's airlock** (r26: F at its round door cycles it for everyone in the place -- steam out of its holes, the announcer, then the door opens with "Operation completed. Operation completed. Welcome to the Crystal Palace." and seals again, the sounds in step with the door, r26b: each game playing them itself, the announcer as the station's PA on both sides of the door; `/cp_airlock`, [how](#the-sky-decks-airlock-and-the-corporations)), and detailed logging. |
 
 ## Contents
 
@@ -468,9 +469,24 @@ respond for jokes and drinks etc and casual chat". At any of the 16 Brendan mach
   him, he answers -- greetings, jokes, how he is, who he is, the palace, space, Night City, Orbital Air, money, food,
   love, insults and compliments, the time, a drink.
 - He answers in the chat of the players near him (as "Brendan") and in a speech bubble over the machine that everyone
-  within 30 m sees; the menu shows his line too. 313 lines written for the palace, never the same one twice in a row
-  for a player.
+  within 30 m sees; the menu shows his line too -- and since r26c he **says it out loud** (below). 181 lines written
+  for the palace, never the same one twice in a row for a player.
 - `/brendan [joke | drink [name] | <anything>]` talks to the nearest one; operators have `/cp_brendan`.
+
+**Brendan speaks** (r26c, `crystal_palace` 0.18.2), from the server owner: "breden is supposed to speak i cant hear him
+he is only responding in text fix ... he needs to be as similar to base game bredan as possible", and after hearing
+Windows' own voice: "he sound like a robot the voice needs to be smooth".
+- **Every line he says is spoken**: the game of everyone within 16 m of the machine plays it from his screen (full
+  within 2.5 m, fading out by 16 m), the same words as his bubble and the chat; the bubble stays up while he speaks.
+- **His voice**: Andrew Multilingual, a Microsoft Edge natural voice, at speed 0.90 -- the owner's pick, smooth,
+  recorded on his PC (`Brendan-Voice-Edge.html`, made by `generator/brendan_voice.py page`: 181 lines, 15.2 minutes,
+  7.3 MB of clips in the resource; a stock voice -- it imitates no one). The game's own Brendan voice is the game's
+  recorded audio: it cannot be copied into the server's files, Open77 has no way to play the game's dialogue lines,
+  and his voice actor is not imitated.
+- **As close to the game's Brendan as possible**: the machines are the game's own Brendan vending machine, and his
+  lines are rewritten in his manner -- polite, earnest and curious, a drink first, a vending machine who loves a
+  conversation and wonders about being a machine -- all written for the palace (none is the game's dialogue). They
+  name no player and no number (the voice is made once, ahead); each drink has its own lines.
 
 **The Sky Deck's airlock and the corporations** (r26, `crystal_palace` 0.18.0, world 1.0.23), from the server owner:
 "add esa logos for european space agency and arasaka and militech logos around the skydeck to show the corp part of
@@ -634,7 +650,7 @@ What `deploy.sh` does. Every step goes to `/var/log/crystal-palace/deploy-<time>
    `resources.load` as a text edit, so comments and formatting stay. Then it validates the new configuration with
    the server's own `--check-config`.
 5. **Restart and verify.** The server must be listening. All five resources must start, with the station's start line
-   (`started 0.18.1: build r26b ... 110 sectors`), the hotel line (`500 rooms ... bucket read yes, bucket move yes`),
+   (`started 0.18.2: build r26b ... 110 sectors`), the hotel line (`500 rooms ... bucket read yes, bucket move yes`),
    the lifts line (`lifts: 7 station lifts, network elevators on ...`), the sky line, the join spawn line
    (`join spawn: on -- every joiner starts at Here ...`), the shuttle line
    (`shuttle: /shuttle and /cp_shuttle open to everyone ...`) and the staff monitor's line
@@ -701,8 +717,8 @@ These lines appear in the server log after a good start (`journalctl -u <unit>` 
 [INF] [resource:crystal_palace] [crystal_palace] lifts: North Lift (5 floors) point 1/1 mid-shaft z 15240.5: Food Hall - Arms Market in within 127 m, Grand Hotel in within 220 m, Staff Residences (staff only) in within 164 m, ...
 [INF] [resource:crystal_palace] [crystal_palace] doors: 712 door(s) on the station (r26b); a door shuts again 5.0 s after it opened once the doorway is clear; reports count within 4.0 m (one against the server's own change of an airlock while it settles is dropped: the door still moving in that game); staff doors: 44
 [INF] [resource:crystal_palace] [crystal_palace] ncdoors: Night City's doors that ask for a skill: on -- a player at a shut door the game leaves shut presses F to force it open, for every game in the same bucket within 80 m (remembered 10 min); reach 3.0 m; locked doors: forced too; scenery doors: moved aside for the player; 20 request(s) a minute; excluded: 0 place(s), 0 door(s); who: everyone; /cp_ncdoors
-[INF] [resource:crystal_palace] [crystal_palace] terrarium: 0.18.1: the animals' clock answers the games (crystal_palace:terrarium:clock); the Terrarium's animals: 3 snakes, 4 iguanas
-[INF] [resource:crystal_palace] [crystal_palace] brendan: on -- 16 machines, 313 lines in 27 topics, 4 drinks (one per 90 s), the menu within 3.2 m, chat listening (heard within 5.0 m, told within 14.0 m), bubbles within 30 m
+[INF] [resource:crystal_palace] [crystal_palace] terrarium: 0.18.2: the animals' clock answers the games (crystal_palace:terrarium:clock); the Terrarium's animals: 3 snakes, 4 iguanas
+[INF] [resource:crystal_palace] [crystal_palace] brendan: on -- 16 machines, 181 lines in 29 topics, 4 drinks (one per 90 s), the menu within 3.2 m, chat listening (heard within 5.0 m, told within 14.0 m), bubbles within 30 m; voice: 181 of 181 lines spoken (Andrew Multilingual, a Microsoft Edge natural voice, at speed 0.90, 15.2 min), played at the machine by each game within 16 m of the machine (full within 2.5 m)
 [INF] [resource:crystal_palace] [crystal_palace] brendan: machines: B01 cinema vending, B02 arrivals vending, B03 food hall vending, B04 north hall vending, B05 C1 rest stop, ...
 [INF] [resource:crystal_palace] [crystal_palace] airlock: on -- 1 door(s): D028 sky deck gate (arrivals from its back, 18 jets); opens 5.68 s after the ask, the line 0.8 s after it opens, holds open 14.0 s; voice zira; sounds each game's own (cues to the games within 40 m: the machine at the door, the announcer as the station's PA, full within 12 m) (audio/airlock_vent.mp3, audio/airlock_pressure_zira.mp3, audio/airlock_release.mp3, audio/airlock_welcome_zira.mp3, audio/airlock_departure_zira.mp3, audio/airlock_seal.mp3); steam Open77.effects (ep1\fx\quest\q305\cerberus\q305_cerberus_steam_jet.effect); the door moves in 6.4 s (config, until the games time it)
 [INF] [resource:crystal_palace] started generation=1
@@ -716,7 +732,7 @@ These lines appear in the server log after a good start (`journalctl -u <unit>` 
 [INF] [resource:crystal_palace] [crystal_palace] shuttle: /shuttle and /cp_shuttle open to everyone; down from anywhere on the station; cabin radius 12 m, cancelled after 2 looks outside; a failed landing is tried 1 more time
 [INF] [resource:crystal_palace] [crystal_palace] shuttle: seats on -- 44 seats, the chair posture 0.40 m in front of each seat's pivot and 0.05 m above the floor, third person while seated
 [INF] [resource:crystal_palace] [crystal_palace] join spawn: on -- every joiner starts at Here (-14996.3 10439.8 15416.0 heading 91.8) in bucket 77, SH Shuttle cabin; once alive and still 1.5 s (not before 2.5 s after the gate), up to 8 tries, guard 10 s, placements undone for 10 min, up to 3 put-backs; lines mirrored to the player's game log: yes; 0 player(s) already on the server left alone
-[INF] [resource:crystal_palace] [crystal_palace] started 0.18.1: build r26b, station centre -15000.0 10500.0 14840.0 (radius 2600), 110 sectors, bucket 77, Sky Port -14997.5 10484.0 15416.0, NCX -3576.3 383.4 32.1
+[INF] [resource:crystal_palace] [crystal_palace] started 0.18.2: build r26b, station centre -15000.0 10500.0 14840.0 (radius 2600), 110 sectors, bucket 77, Sky Port -14997.5 10484.0 15416.0, NCX -3576.3 383.4 32.1
 [INF] [resource:crystal_palace] [crystal_palace] guards: crew 1 (eject), dome 3 (eject), maintenance 1 (eject), residences 11 (eject), staff 2 (warn), vip 3 (out)
 [INF] [resource:crystal_palace] [crystal_palace] ncx: flights down land at NCX terminal -3576.3 383.4 32.1 heading 89.8; /shuttle flies up within 120 m of: NCX terminal -3576.3 383.4 32.1, NCX gate -2380.0 365.0 31.3, NCX pad -3847.2 383.6 27.3
 [INF] [resource:crystal_palace] [crystal_palace] landing guard: on -- after a move across the map a player who sinks more than 3 m below the mark is put back on it for 12 s (up to 3 times), fall damage off meanwhile: yes
@@ -927,6 +943,7 @@ Everything you are likely to change is in `resources/crystal_palace/shared/confi
 | `brendan.tellRadius`, `brendan.bubbleRadius`, `brendan.bubbleMs` | 14 m, 30 m, 7000 | His lines go into the chat of the players this close; the bubble over the machine is shown to the games this close, for this long. |
 | `brendan.talkingMs`, `brendan.replyGapMs` | 90000, 1200 | After he answers a player, they are talking with him this long (he answers what they say without his name); at most one chat answer to a player this often. |
 | `brendan.drinkCooldownMs`, `brendan.asksPerSecond` | 90000, 4 | One free drink per player this often; menu asks a second from one player (more are refused). |
+| `brendan.voice`, `brendan.voiceRadius`, `brendan.voiceFull`, `brendan.voiceVolume`, `brendan.voiceHeight` | `true`, 16 m, 2.5 m, 1.0, 1.45 m | r26c: he speaks every line: the games within `voiceRadius` of the machine play it (full volume within `voiceFull`), from `voiceHeight` over the machine's foot (his screen); `voice = false`: bubbles and chat only. |
 | `brendan.command`, `brendan.adminCommand`, `brendan.author`, `brendan.color`, `brendan.logEveryMs` | `brendan`, `cp_brendan`, `Brendan`, gold, 60000 | The commands; how his chat lines are signed and coloured; a summary line at most this often (only when something happened). His lines are in `server/brendan_lines.lua` (topics, the drinks and the words that pick a topic). |
 | `airlock.enabled`, `airlock.doors` | `true`, `{ D028 = { arrive = "back" } }` | r26: the airlocks: a station door and the side arrivals come from (`back`: the door's lock-ring side, the gangway; an ask from the other side is a departure). `false`: the round door is an ordinary door again. The ship's hatch D712 can be one too (`D712 = { arrive = "back" }`: arrivals then cycle twice). |
 | `airlock.voice` | `zira` | The announcer: `zira` (a woman's voice) or `david` (a man's); both ship. |
@@ -1302,8 +1319,9 @@ r25 (`crystal_palace_world` 1.0.22, `generator/build25.py`).
 
 ### Brendan
 
-r25 (`server/brendan.lua`, `server/brendan_lines.lua`, `client/brendan.lua`, `web/brendan.*`). The machines are the
-16 Brendan vending machines of the world (r12), listed in the station list (`brendans`, B01 to B16).
+r25 (`server/brendan.lua`, `server/brendan_lines.lua`, `client/brendan.lua`, `web/brendan.*`); r26c: his voice
+(`server/brendan_voice.lua`, `audio/brendan/`, `generator/brendan_voice.py`). The machines are the 16 Brendan vending
+machines of the world (r12), listed in the station list (`brendans`, B01 to B16).
 
 1. **The prompt**: within 3.2 m of a machine the game shows a native card over it ("Talk to Brendan", E;
    `Open77.anchors`). **E** (a rebindable key mapping) opens the menu: a transparent WebUI page that takes the mouse
@@ -1311,8 +1329,8 @@ r25 (`server/brendan.lua`, `server/brendan_lines.lua`, `client/brendan.lua`, `we
    takes the keyboard), and closes on Esc, Bye, walking 5 m away or a minute with no choice.
 2. **Every choice only asks the server** (`crystal_palace:brendan:ask`). The server checks the player is within reach
    of that machine (4.7 m, as its own position snapshots say), at most 4 asks a second, and answers: a line picked from
-   the topic (`brendan_lines.lua`: 27 topics, 313 lines with the player's name and the place filled in, a shuffled bag
-   per player and topic so a line never comes twice in a row).
+   the topic (`brendan_lines.lua`: 181 lines, r26c: in the manner of the game's own Brendan, no name or number to fill
+   in; a shuffled bag per player and topic so a line never comes twice in a row).
 3. **The chat**: `Open77.chat.onMessage` hears every accepted chat line. A line said within 5 m of a machine is
    answered when it names Brendan, when the speaker is alone with him, or while the speaker is talking with him (the
    menu open, or an answer in the last 90 s); its words pick the topic (first match in `brendanTopics`). One answer a
@@ -1324,6 +1342,20 @@ r25 (`server/brendan.lua`, `server/brendan_lines.lua`, `client/brendan.lua`, `we
    (`Items.crowd_bottle_i_beer`) held, sipped three times over about 20 s (`drink_walk` / `bottle_walk` between
    `hold_item_walk`), the item the animation's own (gone when it ends). One per player every 90 s; a refusal is logged
    with the platform's reason and the player is told.
+6. **His voice** (r26c): every line has its clip (`server/brendan_voice.lua`, generated with the clips: the line's id
+   `<topic>_<nn>`, `audio/brendan/<id>.mp3`, its length and the SHA-1 of the text it was spoken from -- the tests fail
+   a line changed without a new clip). The speech bubble carries it to every game within 30 m; each game within 16 m
+   plays it at the machine (`Play3DSound` at his screen, 1.45 m up: full within 2.5 m, silent at 16 m), a new line at
+   the same machine cutting the one he is still saying, and logs it
+   (`brendan: B16 says greet_03 (audio/brendan/..., 4.21 s) ... -- handle 7`, its decoder state 0.4 s in, a line that
+   has not ended in time, one too far off, a minute's summary). The clips are declared with
+   `files { "audio/brendan/*.mp3" }`: the server expands the glob into the signed resource set, so a joining game has
+   them before its scripts start. The voice: the owner's PC records the lines with one of Microsoft Edge's natural
+   voices (`generator/brendan_voice.py page` makes `Brendan-Voice-Edge.html` with every line in it and
+   `Record-Brendan-Voice-in-Edge.bat`, which opens it in Edge: Edge's own speech, the PC's sound shared with the page,
+   one zip of the takes), `generator/brendan_voice.py process` trims each take's silence, cuts the rumble, adds a
+   touch of presence and gentle levelling (no robot effect), -17 LUFS, mono mp3 64 kb/s at 24 kHz; `table` writes the
+   voice file.
 
 ### The Sky Deck's airlock and the corporations
 
@@ -1458,6 +1490,8 @@ table's lines start with its id and game (`G001 blackjack: round 3: ...`), a wal
 | No prompt at a game table, or E does nothing | `[crystal_palace_games]` lines in the player's Open77 log; `sit: player N ... refused: <reason>` in the server log | The player's game did not get `crystal_palace_games` (restart the game from the launcher), or the reason says why: `too_far` (the server sees the player more than 4 m from the seat), `seat_taken`, `no_chips` (a poker buy-in over the wallet), `no_identity` (the server could not read the player's account). |
 | A player says chips went missing | `chips: player N (name) ...` lines: every change with its reason and the balance after it | Every bet, payout, buy-in, cash-out, refund, top-up and admin change is there. `/cp_tables` lists what is on each table; the 5-minute `summary:` line has the house's totals. |
 | Brendan does not answer | `brendan:` lines in the server log; `[crystal_palace] brendan:` in the player's game log | The start line says `on -- 16 machines` and `chat listening`; `off`: `brendan.enabled` or `/cp_brendan off`. A menu ask far from him is logged `too far, ignored` with where the server saw the player. In the chat he answers within 5 m only, when named, when the player is alone with him or already talking with him. `menu NOT made: ...` in the game log: that game has no WebUI (E then says hello in the chat). |
+| Brendan is silent (his bubble shows) | `[crystal_palace] brendan: B.. says ...` lines in the player's game log; the server's start line (`voice: 181 of 181 lines spoken`) | r26c: each line the game plays is logged with its decoder state 0.4 s in (`playing, cached=...` or `error=...`); `beyond 16 m -- not played`: the player was too far; `no Play3DSound`: the game has no package audio; `voice OFF in the config`: `brendan.voice`. |
+| The deploy kit stops at `Brendan does not speak the kit's N clips` | The deploy output: Brendan's start line (`voice: ... lines spoken`) | r26c: his voice file names more (or fewer) clips than the kit carries in `audio/brendan/` (a clip left out of the kit): the server was put back by itself. Build the kit again with `generator/brendan_voice.py table`. |
 | The deploy kit stops at `Brendan did not log his start line` | The deploy output above it: `crystal_palace's last lines since the start` and any `script error` lines | Brendan logs his start line as he loads (since r25's fix); no line means `server/brendan.lua` or `server/brendan_lines.lua` did not load: the error line names the file and the line. The server was put back by itself. |
 | The round door does not cycle, or opens without steam or the announcer | `airlock:` lines in the server log; `[crystal_palace] doors:` in the player's game log | The start line: `on -- 1 door(s): D028 ...`; `off`: `airlock.enabled` or `/cp_airlock off`. `sounds NO Play3DSound`: the server has no package audio (the door cycles silently); `steam NO Open77.effects`: no effects registry (no steam). An ask from too far is logged `REFUSED ... away (reach 4.0)`. No `asked the server to cycle it` line in the game log: the game has no snapshot yet (it arrived on the station a moment ago) or an older `crystal_palace`; restart the game from the launcher. A sound that would not start is logged `sound ... failed:` with the platform's reason. r26b: each sound is a cue in the server log (`airlock: D028: cue #12 pressure (...) to 3 game(s) in bucket 77: player 1 (1.9 m), ...` -- a game not named was not within 40 m or in another bucket) and a line in that player's game log (`airlock: cue #12: D028 pressure (...) as the PA (2D) at volume 1.00, ...`, then `0.4 s in: playing` or the decoder's error; `could not play it:` with the game's reason). |
 | The doors shut again or the airlock cycles by itself right after it moved | `doors:` lines in the server log | r26b: `report on D028 ... dropped: the server shut it 0.8 s ago and that settles for 8.9 s` is the server's guard at work (a game read the door's old state). In a game's log a door it moved shows `in transit up to ...`; `still moving ... after this game opened it -- following the server again` means it took longer than its opening time. |
@@ -1548,7 +1582,7 @@ fractions of a millisecond like the real one:
 ```bash
 python3 -m pip install lupa
 python3 tests/run_tests.py resources/crystal_palace world/crystal_palace.layout.json
-# ... 1811 checks, "ALL PASS" (the table's screen is checked in Chromium when Playwright is installed)
+# ... 1954 checks, "ALL PASS" (the table's screen is checked in Chromium when Playwright is installed)
 ```
 
 They cover:
@@ -1646,6 +1680,23 @@ They cover:
   within 3.2 m only, E opening the menu (only once the page is ready), its buttons only asking the server, his reply
   in the menu and his bubble over the machine (updated whole, gone after its time), Bye, Esc, walking away and a
   minute without a choice closing it and giving the keyboard back; and a game without WebUI (E says hello).
+- Brendan's voice (r26c, the same tests and `run_tests.py`): every line spoken as it is (no name or number to fill in,
+  each drink its own lines naming it); every line's clip in the voice file (its id, file, 0.6..12 s, the SHA-1 of its
+  text matching the line as it is now), each a mono 24 kHz mp3 as long as the file says, all of them in
+  `audio/brendan/` and declared by the manifest's glob, nothing left over, and the owner's recording (not the
+  provisional one); the recording page made from the lines, each in it as the text-to-speech is given it; the start
+  line naming the clips, the voice and where they play; each bubble carrying its line's clip (the very line's id, the
+  machine's screen, 16 m, 2.5 m) to every game near, staying up while he speaks, a drink's own line and clip, the
+  exchange logged with its clip; with the voice off in the config and without the voice file (bubbles and chat as
+  before, the missing clip logged). In the game: the line played at the machine with the server's distances and logged
+  with its handle, its state 0.4 s in, released when it has ended, cut by the next line at the same machine (the cut
+  one's check leaves the new one alone), too far off (not played, the bubble still shown), a clip outside
+  `audio/brendan/` refused, the game refusing it (its reason logged), a decoder error (released at once), one still
+  playing past its length, the minute's summary; and a game without the audio API (the bubble, one log line). The
+  recording page (`Brendan-Voice-Edge.html`, also as `generator/brendan_voice.py page` makes it) in Chromium with
+  stand-ins for Edge's voices and the shared sound: the natural English voices listed (male first, Andrew picked), the
+  test take played back, all lines recorded, silent takes tried again, a line silent three times pausing the run until
+  Resume, the zip of every line's WebM and its log, each WebM decoding with sound in it.
 - The airlock (r26, [`tests/airlock_server_test.lua`](tests/airlock_server_test.lua), the airlock's part of
   [`tests/doors_client_test.lua`](tests/doors_client_test.lua), the clips in `run_tests.py`): the nine clips in the
   resource and its manifest, each a mono mp3 as long as the config says (within 50 ms), the words inside it, the vent
@@ -1978,6 +2029,25 @@ failed, no script errors. r26b again over r26b (the update printed the cues of t
 starts r26 again (its server sounds) and every undo back to r16 with the builder on leaves the copy's
 `server.jsonc`, ACL and `resources/` as they were. The final kit went through r26 -> r26b, the bots and the undo once
 more.
+
+For r26c (crystal_palace 0.18.2; world 1.0.24, lights 1.0.1, casino 1.0.2 and games 1.1.0 unchanged) the copy is
+brought to where the servers are now (r17b to r26, then r26b's kit). A deliberately broken r26c (one of Brendan's
+clips, `joke_07.mp3`, left out of the kit) is put back by itself: his start line names 181 clips and the kit carries
+180 (exit 1, r26b running again). r26c goes on over r26b (Staging): Brendan's start line reads `voice: 181 of 181
+lines spoken (Andrew Multilingual, a Microsoft Edge natural voice, at speed 0.90, 15.2 min), played at the machine by
+each game within 16 m of the machine (full within 2.5 m)` and the update says `Brendan speaks: all 181 of his lines`;
+the launcher's packages are r26b's (no new world package), and a joining game's download (the server's resource set
+and crystal_palace's signed package) holds all 181 clips, 8.4 MB. Three bots join. One at the Sky Deck's Brendan (B16)
+opens his menu and says hello, then asks for a joke, a Nicola, "where is the casino?", a chat (`/brendan chat`), a
+Broseph too soon and says goodbye: seven lines, each bubble with its clip (its id, file and length, the machine's
+place, heard within 16 m, full within 2.5 m) and up for the clip's length plus 1.5 s, the server's log naming each
+clip (`[voice greet_08, 7.8 s]`). The bot 6 m off gets the same seven bubbles with their clips and its own ask is
+refused (beyond the menu's 3.2 m); the bot 438 m off gets none, its ask is ignored and its `/cp_brendan status`
+denied (no permission). The minute's summary: `7 lines said (7 spoken, 0 without a clip)`. r26c again over r26c; the
+undo to r26b starts r26b again (its 313 lines, no voice) and every undo back to r16 with the builder on leaves the
+copy's `server.jsonc`, ACL and `resources/` as they were. The same run went first with a stand-in voice (Windows'
+David), then with the owner's recording.
+
 For r19b (0.12.1) the copy is brought to where the servers are now (r17b, then r19: builder off, the palace r19),
 r19b goes on over r19 (Staging), is undone (back to r19), goes on Staging then Live, and four undos take it back to
 r16 with the builder on. The bots send what `client/ncdoors.lua` 0.12.1 sends, its reports included: the forcer's
@@ -1993,10 +2063,12 @@ notice; the late bot gets the remembered doors with the step that worked, never 
 ```text
 crystal-palace/
 ├─ resources/
-│  ├─ crystal_palace/            Lua resource 0.18.1 (server: main, spawn, shuttle, hotel, lifts, monitor, doors,
-│  │                             ncdoors, medbay, terrarium, brendan + brendan_lines, airlock; client: sky + sectors,
-│  │                             lifts, monitor, zones, doors, ncdoors, terrarium, brendan, airlock; ui/: the staff monitor's
-│  │                             panel, the area name; web/: Brendan's menu; audio/: the airlock's sounds, r26)
+│  ├─ crystal_palace/            Lua resource 0.18.2 (server: main, spawn, shuttle, hotel, lifts, monitor, doors,
+│  │                             ncdoors, medbay, terrarium, brendan + brendan_lines + brendan_voice, airlock;
+│  │                             client: sky + sectors, lifts, monitor, zones, doors, ncdoors, terrarium, brendan,
+│  │                             airlock; ui/: the staff monitor's
+│  │                             panel, the area name; web/: Brendan's menu; audio/: the airlock's sounds, r26;
+│  │                             audio/brendan/: his voice, a clip per line, r26c)
 │  ├─ crystal_palace_games/      Lua resource 1.1.0 (r21, the table games: server: main, wallet, blackjack, baccarat,
 │  │                             roulette, craps, poker; client: main, camera, props; shared: tables (generated),
 │  │                             rules, config; web/: the table's screen and the card faces)
@@ -2018,7 +2090,9 @@ crystal-palace/
 │                                terrarium_routes.json (the animals' map and routes); r24: build24.py and
 │                                lights24.py (the accent strips, planned from the world); r25: build25.py (the NCX
 │                                ship, the round doors, Orbital Air, NCX, Brendan's machines); r26: build26.py (the
-│                                corporations on the Sky Deck); r26b: build26b.py (the round doors' bulkheads sealed)
+│                                corporations on the Sky Deck); r26b: build26b.py (the round doors' bulkheads sealed);
+│                                r26c: brendan_voice.py and voice/ (Brendan's voice: the recording page, the takes made
+│                                into his clips, the voice file)
 ├─ deploy/
 │  ├─ deploy.sh, rollback.sh     the server side of the kit (backup, guard, install, verify, put back)
 │  ├─ tools/                     jsonc load-rule editor, config check, query/log helpers
@@ -2099,6 +2173,12 @@ crystal-palace/
   asks the server). Each game logs its asks and timings (`[crystal_palace] doors:`), the server everything else
   (`airlock:`). Players restart the game through the launcher once (a new world package; the sounds come with the
   resource).
+- **New in r26c, to check in game.** Brendan's voice: in the copy of the server every bubble carries its clip and a
+  joining game's download holds all 181 of them; the game side is tested with stand-ins. Not heard in the game yet:
+  how loud he is next to the hall's own sound (`brendan.voiceVolume`, `voiceFull`, `voiceRadius`) and his voice
+  through the game's 3D sound (the owner chose the voice by ear on the recording page). The game's log has a
+  `brendan: B.. says` line for every line it plays, with its state. The recording page was tested in Chromium with
+  stand-ins for Edge's natural voices and the shared sound.
 - **New in r26b, to check in game.** The announcer in the gangway: each game now plays the airlock's sounds on the
   server's cue, the announcer as the station's PA (the server side and the cues ran on the copy of the real server
   with bots; the game side against stand-ins for Open77's package audio). Why r26's server sounds were not heard in
@@ -2217,6 +2297,7 @@ crystal-palace/
 
 | Kit | World | Resource | Highlights |
 |---|---|---|---|
+| r26c | 1.0.24 (r26b) + casino 1.0.2 + lights 1.0.1 | 0.18.2 + games 1.1.0 | From the server owner: "breden is supposed to speak ... he needs to be as similar to base game bredan as possible" and "the voice needs to be smooth". Brendan speaks every line, heard at his machine by everyone near (Andrew Multilingual, a Microsoft Edge natural voice, at speed 0.90, recorded on the owner's PC: 181 clips, 15.2 min); his lines rewritten in the manner of the game's own Brendan; the deploy checks his voice against the kit's clips. 1954 tests (world checks 528); sim deploy from r26b (a broken r26c put back), Brendan's bots hearing his clips, undone to r26b and r16. |
 | r26b | 1.0.24 (r26b) + casino 1.0.2 + lights 1.0.1 | 0.18.1 + games 1.1.0 | From the server owner, after walking r26 in game: "fix the air lock doors edges where the wall connects to it they arent connecting and you can see through to the other side", the join spawn at a point of his own in the NCX ship's cabin, "when i walk through the second airlock door from the shuttle i cant hear the voice from inside the airlock walkway chamber i can only hear it when i step through airlock door to the skydeck", "fix all do all properly". **The round doors' bulkheads sealed**: a collar of 24 plates on each face of both bulkheads closes the ring between the door's bore and the wall's octagon (3 to 12 cm, where the other side showed), and the deck's faces have the slanted corners the gangways' had. **The join spawn** in the NCX ship's cabin. **The airlock's sounds played by each game** on the server's cue, the announcer as the station's PA on both sides of the door, every sound logged in the game. **The doors' transit**: a game no longer takes a door's old state, read just after its own command, for its player's move (r26 shut doors the server had just opened and cycled the airlock again); the server drops such a report against an airlock's change while it settles. The airlock holds open 14 s and its seal follows the door's real 6.3..6.6 s. The update prints the airlock's server lines from before it. |
 | r26 | 1.0.23 (r26) + casino 1.0.2 + lights 1.0.1 | 0.18.0 + games 1.1.0 | From the server owner: "add esa logos for european space agency and arasaka and militech logos around the skydeck to show the corp part of making the palace also make sure the circle airlock door at the sky deck works with a real circle door and when its activated pressure releases and steam flows from the circle holes fighting to stabilize the pressure also make a voice like the cynosure bunker that says pressure stabilizing wait a second etc ... operation completed operation completed welcome to the crystal palace", then "make the voice sound less robotic and like a women" and "make sure the audio is synced for arrival and the doors opening closing properly". **The Sky Deck's airlock**: F at the round door (D028) cycles it for everyone there -- Cynosure's steam jets fight out of its 18 holes, the vent hisses, the announcer (a woman's voice, Windows text-to-speech made into a public address) says "Pressure differential detected. Pressure stabilizing. Please wait."; the door opens for everyone with the release and a burst, "Operation completed. Operation completed. Welcome to the Crystal Palace." (arrivals) or "... Have a safe flight." (departures), and seals 8.5 s later with a clunk and a puff, the sounds on the server's timeline and lined up with the door as the players' games time it; `/cp_airlock`, `config.airlock`. **The corporations**: Arasaka over the GRAND LIFT, "ESA / EUROPEAN SPACE AGENCY" and Militech on the Sky Deck's lift core, each lit. 1700 tests (world checks 510); sim deploy from r25 with bots at the airlock. |
 | r25 | 1.0.22 (r25) + casino 1.0.2 + lights 1.0.1 | 0.17.0 + games 1.1.0 | From the server owner: "add more orbital air signs and add one to the sky entrance add some ncx spaceport assets there ... the cynosure bunkers sealed circle doorlock doors to the sky port entrance where arrivals will go through ... the one from the ncx spaceport ... model the interior of one with the nusa chairs ... make the ai vending machine brenden talk and respond for jokes and drinks etc and casual chat". **The NCX ship**: the game's own Orbital Air rocket from the NCX Spaceport, full size, docked along the Sky Port in place of the space shuttle, the cabin with its 44 Space Force One seats inside its clean core section (three NCWE cuts: the cabin, the passage, the fin that pointed at the residences' roof), its lights. **Cynosure's round vault doors** at the ship's hatch (D712, new: 712 doors) and the Sky Deck's gate (D028, the storefront before), each in a bulkhead round an octagonal opening, synced like every door. **Orbital Air**: its lit sign over SKY PORT, either side of the round door for the arrivals, on the cabin's screen and wall and on 32 of the 96 portrait billboards (the airline's digital billboards show a placeholder as plain meshes: not used); the gate's header got its back face (its letters showed through mirrored). **NCX** on the Sky Deck: the departures board (the upright timetable), the arrivals board, the Moon and Mars holograms. **Brendan talks** at all 16 machines: a prompt, E for his menu (a joke, a free drink in the hand -- the platform's drink animation with the game's can or bottle, one per 90 s --, a chat, or type anything), the chat within 5 m, his answers in the chat and in a speech bubble; 313 lines; `/brendan`, `/cp_brendan`. The deploy kit also checks Brendan's line, logged as he loads (the first deploy on a staging server was put back when it came a second after the start, behind a busy server's checks; the kit now waits for it and shows a failed module's error first). 1576 tests (world checks 503); sim deploy r23 -> a broken r25 (put back) -> r25, Brendan and door bots, r25 again, undone to r23; r24 -> r25 -> undone to r24; undone to r16. |

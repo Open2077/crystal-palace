@@ -213,8 +213,8 @@ at(3, spot(-3.0, -6.0))                      -- further down the gangway
 at(10, spot(0.0, 45.0))                      -- (r26b) on the deck, 45 m off: beyond the sounds
 at(11, spot(0.5, -1.0), 0)                   -- (r26b) at the door in another bucket (Night City's)
 local s0 = #H.sent
-H.deliver("crystal_palace:doors:hello", 1, { version = "0.18.1", doors = #L.doors, backend = "available" })
-H.deliver("crystal_palace:doors:hello", 2, { version = "0.18.1", doors = #L.doors, backend = "available" })
+H.deliver("crystal_palace:doors:hello", 1, { version = "0.18.2", doors = #L.doors, backend = "available" })
+H.deliver("crystal_palace:doors:hello", 2, { version = "0.18.2", doors = #L.doors, backend = "available" })
 H.run(H.now + 300)
 local snap
 for i = s0 + 1, #H.sent do if H.sent[i].to == 1 and H.sent[i].payload.snapshot then snap = H.sent[i].payload end end
@@ -526,7 +526,7 @@ H.run(H.now + 6000)
 H.command("cp_airlock", 0, { "on" })
 H.run(H.now + 10)
 local s18 = #H.sent
-H.deliver("crystal_palace:doors:hello", 1, { version = "0.18.1", doors = #L.doors, backend = "available" })
+H.deliver("crystal_palace:doors:hello", 1, { version = "0.18.2", doors = #L.doors, backend = "available" })
 H.run(H.now + 50)
 local snapOn
 for i = s18 + 1, #H.sent do if H.sent[i].to == 1 and H.sent[i].payload.snapshot then snapOn = H.sent[i].payload end end
