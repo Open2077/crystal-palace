@@ -3234,6 +3234,300 @@ ok("the layout records the ponds and the waterfall (r23.ponds, r23.waterfall)",
    _wfl.get("theta") == _WF.THW and sorted(_wfl.get("effects", [])) == sorted(x_.split("\\")[-1] for x_ in (_WF.FALL, _WF.FOAM, _WF.SURFACE)),
    (_pdl, _wfl))
 
+# ============================================================================================== r24
+# The owner (2026-11-18): "add some accent and strip lights throughout the palace" -- per-area colours, on the floor
+# edges and on the bars, counters and stairs (with the railings), a subtle glow. The strips are a project of their own
+# (world/crystal_palace_lights.ncwe, the resource crystal_palace_lights), planned by generator/lights24.py from the
+# palace's and the casino's walls, collision boxes, counters and treads.
+print("== r24: the accent strips")
+import re  # noqa: E402
+import hashlib  # noqa: E402
+import lights24 as _L24  # noqa: E402
+_R24 = L.get("r24") or {}
+_LP24 = os.path.join(os.path.dirname(os.path.abspath(world_path)), _R24.get("file") or "crystal_palace_lights.ncwe")
+ld = json.loads(open(_LP24, "rb").read().decode("utf-8-sig")) if os.path.exists(_LP24) else None
+ok("the layout records the strips (r24) and their project is there (%s)" % _R24.get("file"),
+   bool(_R24) and ld is not None and _R24.get("mesh") == _L24.STRIP and _R24.get("looks") == _L24.LOOK, _LP24)
+if ld is not None:
+    l_added, l_elements = ld["Changes"]["Added"], ld["Changes"]["Elements"]
+    _size24 = os.path.getsize(_LP24)
+    ok("the project: \"Crystal Palace - Accent Lights\", %d strips and %d glows as the layout says, no collision, "
+       "%.2f MiB" % (len(l_added), len(l_elements), _size24 / 1048576.0),
+       ld.get("Name") == "Crystal Palace - Accent Lights" and ld.get("Id") == "5b1c0f6e-24a1-4c7d-9e3b-1d2f3a4b5c24" and
+       len(l_added) == _R24.get("strips") and len(l_elements) == _R24.get("lights") and not ld["Changes"]["Collisions"]
+       and _size24 < 64 * 1048576 and not ld["Changes"]["Modified"],
+       (len(l_added), len(l_elements), _R24.get("strips"), _R24.get("lights")))
+
+    def _strip24(v):
+        """(position, tangent, normal: the strip's face, length) of a strip: its pivot at the back, local X along it."""
+        t_ = v["Transform"]
+        q_ = t_["Rotation"]
+        a_ = 2.0 * math.atan2(q_.get("Z", 0.0), q_.get("W", 1.0))
+        p_ = (t_["Position"]["X"], t_["Position"]["Y"], t_["Position"]["Z"])
+        return p_, (math.cos(a_), math.sin(a_)), (-math.sin(a_), math.cos(a_)), t_["Scale"]["X"] * _L24.STRIP_L
+
+    _KIND24 = {"accent floor line": "floor edges", "accent counter line": "counters", "accent step line": "stairs",
+               "accent rail line": "railings"}
+    _bad24, _kinds24 = [], {}
+    for v in l_added.values():
+        t_ = v["Transform"]
+        q_, s_ = t_["Rotation"], t_["Scale"]
+        _, _, _, len_ = _strip24(v)
+        _kinds24[_KIND24.get(v.get("Name"))] = _kinds24.get(_KIND24.get(v.get("Name")), 0) + 1
+        if (v.get("Mesh") or {}).get("Path") != _L24.STRIP or v["Mesh"].get("Appearance") not in _L24.LOOK.values() or \
+                abs(q_.get("X", 0.0)) > 1e-6 or abs(q_.get("Y", 0.0)) > 1e-6 or s_["Y"] != 1.0 or s_["Z"] != 1.0 or \
+                not (0.45 <= len_ <= _L24.MAX_PIECE + 0.01) or v.get("Name") not in _KIND24:
+            _bad24.append((v.get("Name"), v["Mesh"].get("Appearance"), round(len_, 3)))
+    ok("every strip is the Orbitron font's thin neon line in one of the ten subdued looks, upright, stretched along its "
+       "length only (0.45..12 m): floor lines %d, counter lines %d, step lines %d, rail lines %d" % tuple(
+           _kinds24.get(k_, 0) for k_ in ("floor edges", "counters", "stairs", "railings")),
+       not _bad24 and _kinds24 == {k_: v_ for k_, v_ in (_R24.get("by_kind") or {}).items() if v_}, _bad24[:4] or _kinds24)
+
+    # colours: each strip in its area's folder, in that area's colour (the casinos' bars magenta, the mansions' themes)
+    _fold24 = {f_["Id"]: f_["Name"] for f_ in ld["Changes"]["Outliner"]["Folders"].values()}
+    _ent24 = ld["Changes"]["Outliner"]["Entries"]
+    _col_of_look = {v_: k_ for k_, v_ in _L24.LOOK.items()}
+    _badc = []
+    _areas24 = set()
+    for oid, v in list(l_added.items()) + list(l_elements.items()):
+        fn_ = _fold24.get((_ent24.get(oid) or {}).get("Folder"), "")
+        m_ = re.match(r"^CP (\S+) (.*) - accent lights \(r24\)$", fn_)
+        if not m_:
+            _badc.append((v.get("Name"), fn_))
+            continue
+        sid_ = m_.group(1)
+        _areas24.add(sid_)
+        tm_ = re.search(r"\(([^)]+)\)$", m_.group(2))
+        want_ = _L24.AREA.get(sid_) or (_L24.THEME.get(tm_.group(1)) if tm_ and re.match(r"^(PH|SR)\d+$", sid_) else None)
+        if v.get("Name") == "accent counter line" and sid_ in _L24.GOLD_AREAS or \
+                v.get("Name") == "accent counter glow" and sid_ in _L24.GOLD_AREAS:
+            want_ = "magenta"
+        if "Mesh" in v:
+            got_ = _col_of_look.get(v["Mesh"].get("Appearance"))
+        else:
+            c_ = v["Properties"]["Color"]
+            got_ = next((k_ for k_, rgb_ in _L24.RGB.items() if max(abs(c_["X"] - rgb_[0]), abs(c_["Y"] - rgb_[1]),
+                                                                     abs(c_["Z"] - rgb_[2])) < 1e-6), None)
+        if want_ is None or got_ != want_:
+            _badc.append((v.get("Name"), sid_, want_, got_))
+    ok("every strip and glow in its area's folder and colour (%d areas: walkways cyan, casinos gold with magenta bars, "
+       "club magenta, lounges violet, Terrarium and Sky Garden green, Snow Realm ice blue, Arms Market and Core red, "
+       "Food Hall and hotel warm, resort and Medbay teal, staff blue, mansions their theme)" % len(_areas24),
+       not _badc and len(_areas24) == len(ld["Changes"]["Outliner"]["Folders"]), _badc[:4])
+
+    # what the strips stand on and against: the palace's and the casino's walls, floors, counters, treads and railings
+    _boxes24 = []
+    for c in list(collisions.values()) + list(c_collisions.values()):
+        b_ = _L24.box_of(c)
+        if b_ is not None:
+            _boxes24.append(b_)
+    _gb24 = _L24.Grid(8.0)
+    for b_ in _boxes24:
+        _gb24.add(b_, b_.aabb())
+
+    def _boxes_at24(x, y, z, pred, pad=0.0):
+        return [b_ for b_ in _gb24.near(x - 0.05, y - 0.05, x + 0.05, y + 0.05) if pred(b_) and b_.contains(x, y, z, pad)]
+
+    def _meshes24(paths, name_re=None):
+        out_ = []
+        for v in list(added.values()) + list(c_added.values()):
+            m_ = v.get("Mesh")
+            if not m_ or m_["Path"] not in paths or (name_re is not None and not name_re.search(v.get("Name") or "")):
+                continue
+            t_ = v["Transform"]
+            q_, s_ = t_["Rotation"], t_["Scale"]
+            out_.append((v.get("Name") or "", m_["Path"], (t_["Position"]["X"], t_["Position"]["Y"], t_["Position"]["Z"]),
+                         (q_.get("X", 0.0), q_.get("Y", 0.0), q_.get("Z", 0.0), q_.get("W", 1.0)),
+                         (s_["X"], s_["Y"], s_["Z"])))
+        return out_
+
+    # the walls' and glass walls' bodies (WALL_ASSETS: the panel at its front plane, the glass's frame its whole depth)
+    _gw24 = _L24.Grid(8.0)
+    for name_, path_, pos_, q_, sc_ in _meshes24(_L24.WALL_ASSETS):
+        yaw_ = _L24.yaw_of(q_)
+        if yaw_ is None:
+            continue
+        mn_, mx_, yf_, yb_ = _L24.WALL_ASSETS[path_]
+        y0_, y1_ = min(yf_, yb_) * sc_[1], max(yf_, yb_) * sc_[1]
+        cl_, cw_ = (mn_[0] + mx_[0]) / 2.0 * sc_[0], (y0_ + y1_) / 2.0
+        c_ = _L24.rot(cl_, cw_, yaw_)
+        body_ = _L24.Box(name_, (pos_[0] + c_[0], pos_[1] + c_[1], pos_[2] + (mn_[2] + mx_[2]) / 2.0 * sc_[2]), yaw_,
+                         ((mx_[0] - mn_[0]) / 2.0 * sc_[0], max(0.01, (y1_ - y0_) / 2.0), (mx_[2] - mn_[2]) / 2.0 * sc_[2]))
+        _gw24.add(body_, body_.aabb())
+
+    def _in_wall24(x, y, z):
+        return any(b_.contains(x, y, z, 0.012) for b_ in _gw24.near(x - 0.05, y - 0.05, x + 0.05, y + 0.05))
+
+    # the counters as lit: their measured meshes, and the collision boxes of counters of other meshes
+    _cm24 = []
+    for name_, path_, pos_, q_, sc_ in _meshes24(_L24.COUNTER_ASSETS, _L24.COUNTER_MESH_RE):
+        if _L24.COUNTER_MESH_NOT.search(name_) or _L24.yaw_of(q_) is None:
+            continue
+        (x0_, y0_, z0_), (x1_, y1_, z1_) = _L24.COUNTER_ASSETS[path_]
+        yaw_ = _L24.yaw_of(q_)
+        c_ = _L24.rot((x0_ + x1_) / 2.0 * sc_[0], (y0_ + y1_) / 2.0 * sc_[1], yaw_)
+        _cm24.append(_L24.Box(name_, (pos_[0] + c_[0], pos_[1] + c_[1], pos_[2] + (z0_ + z1_) / 2.0 * sc_[2]), yaw_,
+                              ((x1_ - x0_) / 2.0 * sc_[0], (y1_ - y0_) / 2.0 * sc_[1], (z1_ - z0_) / 2.0 * sc_[2])))
+    _cb24 = [b_ for b_ in _boxes24 if _L24.COUNTER_RE.search(b_.name) and not _L24.COUNTER_NOT.search(b_.name)
+             and b_.hz >= 0.3 and not any(_L24.boxes_touch(b_, m_) for m_ in _cm24 if abs(m_.cx - b_.cx) < 40 and
+                                          abs(m_.cy - b_.cy) < 40)]
+    _gc24 = _L24.Grid(4.0)
+    for b_ in _cm24 + _cb24:
+        _gc24.add(b_, b_.aabb())
+    _tr24 = []
+    for name_, path_, pos_, q_, sc_ in _meshes24(_L24.TREAD_ASSETS, _L24.TREAD_RE):
+        yaw_ = _L24.yaw_of(q_)
+        if yaw_ is None:
+            continue
+        (x0_, y0_), (x1_, y1_), zt_ = _L24.TREAD_ASSETS[path_]
+        c_ = _L24.rot((x0_ + x1_) / 2.0 * sc_[0], (y0_ + y1_) / 2.0 * sc_[1], yaw_)
+        _tr24.append(_L24.Box(name_, (pos_[0] + c_[0], pos_[1] + c_[1], pos_[2] + zt_ * sc_[2] - 0.05), yaw_,
+                              (abs(x1_ - x0_) * sc_[0] / 2.0, abs(y1_ - y0_) * sc_[1] / 2.0, 0.05)))
+    _gt24 = _L24.Grid(4.0)
+    for b_ in _tr24:
+        _gt24.add(b_, b_.aabb())
+
+    _place24 = {"floor edges": [], "counters": [], "stairs": [], "railings": []}
+    _strips24 = []
+    for oid, v in l_added.items():
+        p_, t_, n_, len_ = _strip24(v)
+        kind_ = _KIND24[v["Name"]]
+        _strips24.append((oid, kind_, p_, t_, n_, len_, v["Mesh"]["Appearance"]))
+        bx_, by_ = p_[0] - n_[0] * 0.01, p_[1] - n_[1] * 0.01          # 1 cm behind the strip's back, mid-length
+        if kind_ == "floor edges":
+            fx_, fy_ = p_[0] + n_[0] * 0.1, p_[1] + n_[1] * 0.1
+            on_floor_ = any(abs(b_.z1 - (p_[2] - _L24.STRIP_H / 2.0 - 0.003)) < 0.006
+                            for b_ in _boxes_at24(fx_, fy_, p_[2] - 0.05, lambda b_: _L24.FLOOR_RE.search(b_.name), 0.02))
+            ends_ = all(_in_wall24(bx_ + t_[0] * f_ * (len_ / 2.0 - 0.05), by_ + t_[1] * f_ * (len_ / 2.0 - 0.05), p_[2] + 0.3)
+                        for f_ in (-1.0, 0.0, 1.0))
+            if not (on_floor_ and ends_):
+                _place24[kind_].append((oid, "floor" if not on_floor_ else "wall"))
+        elif kind_ == "counters":
+            hit_ = [b_ for b_ in _gc24.near(bx_ - 0.05, by_ - 0.05, bx_ + 0.05, by_ + 0.05)
+                    if b_.contains(bx_, by_, p_[2], 0.002) and abs(b_.z1 - 0.045 - p_[2]) < 0.002]
+            if not hit_:
+                _place24[kind_].append(oid)
+        elif kind_ == "stairs":
+            sx_, sy_ = p_[0] - n_[0] * 0.03, p_[1] - n_[1] * 0.03
+            hit_ = [b_ for b_ in _gt24.near(sx_ - 0.05, sy_ - 0.05, sx_ + 0.05, sy_ + 0.05)
+                    if b_.contains2d(sx_, sy_, 0.002) and abs(b_.z1 - _L24.STRIP_H / 2.0 - 0.002 - p_[2]) < 0.002]
+            if not hit_:
+                _place24[kind_].append(oid)
+        else:
+            mx_, my_ = p_[0] + n_[0] * _L24.STRIP_D / 2.0, p_[1] + n_[1] * _L24.STRIP_D / 2.0
+            hit_ = [b_ for b_ in _boxes_at24(mx_, my_, p_[2] - _L24.STRIP_H / 2.0 - 0.01, lambda b_: _L24.RAIL_RE.search(b_.name))
+                    if abs(b_.z1 + _L24.STRIP_H / 2.0 - p_[2]) < 0.002]
+            if not hit_:
+                _place24[kind_].append(oid)
+    ok("every floor line lies on a floor, its back against a wall or glass wall's face along its whole length",
+       not _place24["floor edges"], _place24["floor edges"][:4])
+    ok("every counter line runs under a counter's top (4.5 cm down), against its face", not _place24["counters"],
+       _place24["counters"][:4])
+    ok("every step line sits at a tread's nosing, its top 2 mm under the tread's", not _place24["stairs"], _place24["stairs"][:4])
+    ok("every rail line lies on a railing's top", not _place24["railings"], _place24["railings"][:4])
+
+    # nothing stands in a strip (its middle and its ends, half its depth out from its back): the game's floors and ceilings,
+    # the walls' and glass walls' own boxes (thicker than their panels), counters' and desks' boxes (rougher than their
+    # meshes) and the railings and treads the strips sit on aside
+    def _exempt24(b_):
+        return bool(_L24.NOT_OBSTACLE_RE.search(b_.name) or _L24.WALLISH_RE.search(b_.name) or
+                    _L24.COUNTERISH_RE.search(b_.name) or _L24.RAIL_RE.search(b_.name) or
+                    re.search(r"(stair|step|tread)", b_.name))
+    _inside24 = []
+    for oid, kind_, p_, t_, n_, len_, look_ in _strips24:
+        for f_ in (-1.0, 0.0, 1.0):
+            x_ = p_[0] + t_[0] * f_ * (len_ / 2.0 - 0.05) + n_[0] * 0.015
+            y_ = p_[1] + t_[1] * f_ * (len_ / 2.0 - 0.05) + n_[1] * 0.015
+            z_ = p_[2] - _L24.STRIP_H / 2.0 + 0.01 if kind_ == "floor edges" else p_[2]
+            hit_ = _boxes_at24(x_, y_, z_, lambda b_: not _exempt24(b_))
+            if kind_ == "floor edges":
+                hit_ = [b_ for b_ in hit_ if b_.z1 > z_ + 0.005]
+            if hit_:
+                _inside24.append((kind_, hit_[0].name))
+                break
+    ok("nothing stands in a strip (no furniture, column, machine or partition through a line)", not _inside24,
+       sorted(set(_inside24))[:6])
+
+    # none inside a private room: the hotel's rooms and suites, the crew's cabins (only their corridors are lit), and no
+    # floor line in the mansions (their stairs, home bars and galleries' railings are lit)
+    _priv24 = {k_: tuple(v_) for k_, v_ in (_R24.get("private_corridors") or {}).items()}
+    _badp = []
+    for oid, kind_, p_, t_, n_, len_, look_ in _strips24:
+        if kind_ != "floor edges":
+            continue
+        x_, y_, z_ = design({"X": p_[0] + n_[0] * 0.5, "Y": p_[1] + n_[1] * 0.5, "Z": p_[2] + 0.5})
+        sid_ = first_sector(x_, y_, z_)
+        r_ = math.hypot(x_ - CX, y_ - CY)
+        if sid_ and (re.match(r"^(PH|SR)\d+$", sid_) or sid_ in _priv24 and not (_priv24[sid_][0] <= r_ <= _priv24[sid_][1])):
+            _badp.append((sid_, round(r_, 2)))
+    ok("no floor line inside a private room (hotel rooms and suites, the crew's cabins, the mansions): %s" % (
+        ", ".join("%s r %.0f..%.0f" % (k_, v_[0], v_[1]) for k_, v_ in sorted(_priv24.items()))),
+       not _badp and {"HE", "HW", "U4", "CQ"} <= set(_priv24), _badp[:4])
+
+    # no two strips on one another
+    _gs24 = {}
+    for i_, (oid, kind_, p_, t_, n_, len_, look_) in enumerate(_strips24):
+        _gs24.setdefault((int(p_[0] // 4), int(p_[1] // 4)), []).append(i_)
+    _dup24 = []
+    for i_, (oid, kind_, p_, t_, n_, len_, look_) in enumerate(_strips24):
+        for gx_ in (-1, 0, 1):
+            for gy_ in (-1, 0, 1):
+                for j_ in _gs24.get((int(p_[0] // 4) + gx_, int(p_[1] // 4) + gy_), ()):
+                    if j_ <= i_:
+                        continue
+                    _, _, q_, u_, m_, lq_, _ = _strips24[j_]
+                    if m_[0] * n_[0] + m_[1] * n_[1] < 0.9999 or abs(q_[2] - p_[2]) > 0.03:
+                        continue          # (back to back on the two faces of one thin panel is two lines, one a side)
+                    dx_, dy_ = q_[0] - p_[0], q_[1] - p_[1]
+                    if abs(dx_ * n_[0] + dy_ * n_[1]) > 0.03:
+                        continue
+                    along_ = abs(dx_ * t_[0] + dy_ * t_[1])
+                    if along_ < (len_ + lq_) / 2.0 - 0.05:
+                        _dup24.append((kind_, round(p_[0], 2), round(p_[1], 2), round(p_[2], 2)))
+    ok("no two strips on one another (one line along each face, facing one way)", not _dup24, _dup24[:4])
+
+    # the glows: each 0.3 m in front of a counter line's middle stretch, low by the counter's foot, in its colour
+    _cl24 = [s_ for s_ in _strips24 if s_[1] == "counters"]
+    _badg = []
+    for e in l_elements.values():
+        pp_ = e["Transform"]["Position"]
+        pr_ = e["Properties"]
+        near_ = False
+        for oid, kind_, p_, t_, n_, len_, look_ in _cl24:
+            dx_, dy_ = pp_["X"] - p_[0], pp_["Y"] - p_[1]
+            if abs(dx_ * n_[0] + dy_ * n_[1] - 0.3) < 0.01 and abs(dx_ * t_[0] + dy_ * t_[1]) <= len_ / 2.0 + 0.07 \
+                    and 0.0 < p_[2] - pp_["Z"] < 3.2 and _L24.RGB[_col_of_look[look_]] == (pr_["Color"]["X"], pr_["Color"]["Y"],
+                                                                                            pr_["Color"]["Z"]):
+                near_ = True
+                break
+        if not near_ or e.get("Name") != "accent counter glow" or pr_.get("Intensity") != 90.0 or pr_.get("Radius") != 2.2 \
+                or pr_.get("Kind") != 0 or pr_.get("Shadows"):
+            _badg.append((e.get("Name"), round(pp_["X"], 2), round(pp_["Y"], 2)))
+    ok("every glow (%d) is a small light (90, 2.2 m, no shadows) 0.3 m in front of a counter line, in its colour, at the "
+       "counter's foot (the back-bars' lines are on their shelves' tops)" % len(l_elements), not _badg, _badg[:4])
+
+    # the package: crystal_palace_lights, exported by NCWE Studio from this very project
+    _res24 = os.path.join(os.path.dirname(os.path.abspath(world_path)), "..", "resources", "crystal_palace_lights")
+    if os.path.isdir(_res24):
+        _man24 = json.loads(open(os.path.join(_res24, "ncwe-export.json"), "rb").read().decode("utf-8-sig"))
+        _o77 = open(os.path.join(_res24, "open77.lua")).read()
+        _zip24 = os.path.join(_res24, _man24.get("package") or "dist/crystal-palace-lights.zip")
+        _zb = open(_zip24, "rb").read() if os.path.exists(_zip24) else b""
+        ok("the resource crystal_palace_lights %s: Studio's export of this project (%d added, %d elements), its package "
+           "as its manifest says (%d bytes, sha256 %s...), preloaded as crystal_palace_lights-assets" % (
+               _man24.get("version"), _man24["changes"]["Added"], _man24["changes"]["Elements"], len(_zb),
+               _man24.get("sha256", "")[:12]),
+           _man24.get("projectId") == ld.get("Id") and _man24.get("resource") == "crystal_palace_lights" and
+           _man24["changes"]["Added"] == len(l_added) and _man24["changes"]["Elements"] == len(l_elements) and
+           not _man24["changes"]["Transformed"] and not _man24["changes"]["Deleted"] and
+           hashlib.sha256(_zb).hexdigest() == _man24.get("sha256") and len(_zb) == _man24.get("bytes") and
+           "sourceExport" not in _man24 and re.search(r'^resource "crystal_palace_lights"$', _o77, re.M) and
+           re.search(r'^version "%s"$' % re.escape(_man24.get("version", "")), _o77, re.M) and
+           re.search(r'^preload_mod "%s"$' % re.escape(_man24.get("package", "")), _o77, re.M) and
+           _man24.get("requiredMod") == "crystal_palace_lights-assets", _man24.get("projectId"))
+    else:
+        print("  (resources/crystal_palace_lights not next to the world: the package is not checked here)")
+
 print("== r17: the project's size")
 _size = os.path.getsize(world_path)
 ok("the project under NCWE Studio's 64 MiB (%d bytes, %.2f MiB)" % (_size, _size / 1048576.0), _size < 64 * 1048576)

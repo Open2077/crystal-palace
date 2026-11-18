@@ -13,7 +13,7 @@
   You type the password yourself (upload, login, sudo); nothing is stored.
   deploy.sh refuses while players are connected, backs up server.jsonc and any earlier Crystal Palace
   folders, installs crystal_palace_world (the NCWE station package), crystal_palace_casino (r20: the Galleria
-  Casino's package) and crystal_palace (shuttle, Sky Port,
+  Casino's package), crystal_palace_lights (r24: the accent strip lights' package) and crystal_palace (shuttle, Sky Port,
   space sky, sectors, Grand Hotel), validates with --check-config, restarts the server and checks both
   started with no errors. Anything off puts that server back by itself.
   Full log on the server: /var/log/crystal-palace/   Local log: deploy-<where>-<time>.log next to this file.

@@ -15,17 +15,20 @@
 #      reports what the join spawn, the shuttle's seats and the landings did since the server last started (the
 #      restart wipes it)
 #   4. installs resources/crystal_palace_world (the NCWE world package), resources/crystal_palace_casino (r20: the
-#      Galleria Casino, an NCWE world package of its own), resources/crystal_palace (its data/ folder -- the lifts'
-#      learned hashes, Open77.kvp -- carried over from the earlier install) and resources/crystal_palace_games (r21:
-#      the table games; its data/ folder -- every player's casino chips -- carried over the same way), lists them in
+#      Galleria Casino, an NCWE world package of its own), resources/crystal_palace_lights (r24: the accent strip
+#      lights, an NCWE world package of its own), resources/crystal_palace (its data/ folder -- the lifts' learned
+#      hashes, Open77.kvp -- carried over from the earlier install) and resources/crystal_palace_games (r21: the table
+#      games; its data/ folder -- every player's casino chips -- carried over the same way), lists them in
 #      resources.load (text edit, comments kept), validates with --check-config
-#   5. restarts the unit and checks: listening, the four resources started, crystal_palace's own start line (version,
+#   5. restarts the unit and checks: listening, the five resources started, crystal_palace's own start line (version,
 #      build, sectors), its sky report, its hotel line, its lifts line, its staff monitor line, its doors line (as
 #      many doors as the kit's station list has) and, from r19, its Night City doors line; r21: crystal_palace_games'
 #      start line (as many tables as the kit's table list has); r22: crystal_palace's guards line (every guarded
 #      sector has its guard's settings; the VIP rooms' guard holds as many sectors as the kit's station list gives it)
 #      and as many VIP tables as the kit's table list has; r23: crystal_palace's Terrarium line (the kit's snakes and
-#      iguanas); no script errors from them, at least as many resources started as before
+#      iguanas); no script errors from them, at least as many resources started as before. r24: reports each world
+#      package the server serves as a required mod (the kit's zip, a warning if not) and its required-mods line; a
+#      server that does not start at all is put back with the line it left ("Server startup failed: ...")
 #   6. anything off -> puts the backup back and restarts (rollback.sh), exit 1
 set -Eeuo pipefail
 
@@ -42,7 +45,7 @@ SYSTEMCTL="${CP_SYSTEMCTL:-systemctl}"
 JOURNALCTL="${CP_JOURNALCTL:-journalctl}"
 DOTNET="${CP_DOTNET:-/opt/dotnet/dotnet}"
 WAIT_SECONDS="${CP_WAIT_SECONDS:-300}"
-RESOURCES=(crystal_palace_world crystal_palace_casino crystal_palace crystal_palace_games)
+RESOURCES=(crystal_palace_world crystal_palace_casino crystal_palace_lights crystal_palace crystal_palace_games)
 # Sent to players' games on purpose (client scripts, no dependencies). Everything else must stay server only.
 CLIENT_OK=(crystal_palace crystal_palace_games)
 
@@ -69,6 +72,7 @@ KIT_VIP_SECTORS="$(grep -E '^ *\{ id = "[A-Z][A-Z0-9]*", name = ' "$KIT/resource
 KIT_SNAKES="$(grep -cE '^            \{ id = "S[0-9]+", species = ' "$KIT/resources/crystal_palace/shared/station.lua" || true)"
 KIT_IGUANAS="$(grep -cE '^            \{ id = "I[0-9]+", seed = ' "$KIT/resources/crystal_palace/shared/station.lua" || true)"
 log "kit: casino package $(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(d["sha256"][:16], d["bytes"], "bytes, exported", d["exportedUtc"])' "$KIT/resources/crystal_palace_casino/ncwe-export.json")"
+log "kit: accent lights package (r24) $(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(d["sha256"][:16], d["bytes"], "bytes,", d["changes"]["Added"], "strips,", d["changes"]["Elements"], "glows, exported", d["exportedUtc"])' "$KIT/resources/crystal_palace_lights/ncwe-export.json")"
 log "kit: crystal_palace_games $(sed -n 's/^version "\(.*\)"/\1/p' "$KIT/resources/crystal_palace_games/open77.lua") (${KIT_TABLES} tables in its table list, ${KIT_VIP_TABLES} of them for VIP members)"
 log "kit: crystal_palace $(sed -n 's/^version "\(.*\)"/\1/p' "$KIT/resources/crystal_palace/open77.lua") (${KIT_DOORS} doors, ${KIT_VIP_SECTORS} VIP rooms, ${KIT_SNAKES} snakes and ${KIT_IGUANAS} iguanas in its station list), world package $(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(d["sha256"][:16], d["bytes"], "bytes, exported", d["exportedUtc"])' "$KIT/resources/crystal_palace_world/ncwe-export.json")"
 
@@ -214,15 +218,20 @@ serverlog_mark
 t0="$(date +%s)"
 "$SYSTEMCTL" restart "$UNIT"
 log "restart issued after $(( $(date +%s) - t0 )) s"
-deadline=$(( $(date +%s) + WAIT_SECONDS )); listening=""; world=""; casino=""; travel=""; station=""; sky=""; hotel=""; lifts=""; doors=""
+deadline=$(( $(date +%s) + WAIT_SECONDS )); listening=""; world=""; casino=""; lights=""; travel=""; station=""; sky=""; hotel=""; lifts=""; doors=""
 games=""; gamesline=""
 while [ "$(date +%s)" -lt "$deadline" ]; do
   sleep 3
-  "$SYSTEMCTL" is-active --quiet "$UNIT" || { sleep 6; "$SYSTEMCTL" is-active --quiet "$UNIT" || put_back "$UNIT is not running after the restart"; }
+  # a server that cannot start at all exits with one line (r24, seen on the copy: "Server startup failed: Resource
+  # pattern 'server/x.lua' matched no files."): show it with the put-back
+  "$SYSTEMCTL" is-active --quiet "$UNIT" || { sleep 6; "$SYSTEMCTL" is-active --quiet "$UNIT" || {
+    { serverlog_raw | grep -a -E 'startup failed|Unhandled exception|\[(ERR|FTL)\]' || true; } | redact | tail -n 8 | sed 's/^/    | /'
+    put_back "$UNIT is not running after the restart (the server's lines above say why)"; }; }
   out="$(serverlog_since_start)"
   [ -n "$listening" ] || listening="$(grep -a -m1 -E 'listening on UDP' <<<"$out" || true)"
   [ -n "$world" ] || world="$(grep -a -m1 -E '\[resource:crystal_palace_world\] (started|failed)' <<<"$out" || true)"
   [ -n "$casino" ] || casino="$(grep -a -m1 -E '\[resource:crystal_palace_casino\] (started|failed)' <<<"$out" || true)"
+  [ -n "$lights" ] || lights="$(grep -a -m1 -E '\[resource:crystal_palace_lights\] (started|failed)' <<<"$out" || true)"
   [ -n "$travel" ] || travel="$(grep -a -m1 -E '\[resource:crystal_palace\] (started|failed)' <<<"$out" || true)"
   [ -n "$station" ] || station="$(grep -a -m1 -E '\[crystal_palace\] started [0-9]' <<<"$out" || true)"
   [ -n "$sky" ] || sky="$(grep -a -m1 -E '\[crystal_palace\] station sky' <<<"$out" || true)"
@@ -231,7 +240,7 @@ while [ "$(date +%s)" -lt "$deadline" ]; do
   [ -n "$doors" ] || doors="$(grep -a -m1 -E '\[crystal_palace\] doors: [0-9]+ door\(s\) on the station' <<<"$out" || true)"
   [ -n "$games" ] || games="$(grep -a -m1 -E '\[resource:crystal_palace_games\] (started|failed)' <<<"$out" || true)"
   [ -n "$gamesline" ] || gamesline="$(grep -a -m1 -E '\[crystal_palace_games\] crystal_palace_games [0-9.]+ \(tables ' <<<"$out" || true)"
-  if [ -n "$listening" ] && [ -n "$world" ] && [ -n "$casino" ] && [ -n "$travel" ] && [ -n "$station" ] && [ -n "$sky" ] && [ -n "$hotel" ] \
+  if [ -n "$listening" ] && [ -n "$world" ] && [ -n "$casino" ] && [ -n "$lights" ] && [ -n "$travel" ] && [ -n "$station" ] && [ -n "$sky" ] && [ -n "$hotel" ] \
      && [ -n "$lifts" ] && [ -n "$doors" ] && [ -n "$games" ] && [ -n "$gamesline" ]; then break; fi
   # the server starts resources in resources.load order and STOPS at the first one that fails: no point waiting
   if grep -a -q -E '\[(ERR|FTL)\] Automatic resource start failed' <<<"$out"; then
@@ -243,6 +252,7 @@ out="$(serverlog_since_start)"
 [ -n "$listening" ] || listening="$(grep -a -m1 -E 'listening on UDP' <<<"$out" || true)"
 [ -n "$world" ] || world="$(grep -a -m1 -E '\[resource:crystal_palace_world\] (started|failed)' <<<"$out" || true)"
 [ -n "$casino" ] || casino="$(grep -a -m1 -E '\[resource:crystal_palace_casino\] (started|failed)' <<<"$out" || true)"
+[ -n "$lights" ] || lights="$(grep -a -m1 -E '\[resource:crystal_palace_lights\] (started|failed)' <<<"$out" || true)"
 [ -n "$travel" ] || travel="$(grep -a -m1 -E '\[resource:crystal_palace\] (started|failed)' <<<"$out" || true)"
 [ -n "$station" ] || station="$(grep -a -m1 -E '\[crystal_palace\] started [0-9]' <<<"$out" || true)"
 [ -n "$sky" ] || sky="$(grep -a -m1 -E '\[crystal_palace\] station sky' <<<"$out" || true)"
@@ -265,6 +275,7 @@ AFTER_STARTED="$(started_count <<<"$out")"
 log "listening : ${listening:-<not seen>}"
 log "world     : ${world:-<not seen>}"
 log "casino    : ${casino:-<not seen>}"
+log "lights    : ${lights:-<not seen>}"
 log "travel    : ${travel:-<not seen>}"
 log "station   : ${station:-<not seen>}"
 log "sky       : ${sky:-<not seen>}"
@@ -294,6 +305,7 @@ fi
 [ -n "$listening" ] || put_back "the server did not report listening within ${WAIT_SECONDS}s"
 grep -q 'started' <<<"$world" || put_back "crystal_palace_world did not start"
 grep -q 'started' <<<"$casino" || put_back "crystal_palace_casino did not start"
+grep -q 'started' <<<"$lights" || put_back "crystal_palace_lights did not start"
 grep -q 'started' <<<"$travel" || put_back "crystal_palace did not start"
 grep -q 'started' <<<"$games" || put_back "crystal_palace_games did not start"
 # the table games' start line names how many tables they run: no line = it failed to load; another count = another
@@ -358,11 +370,27 @@ if [ -f "$KIT/resources/crystal_palace/server/ncdoors.lua" ]; then
 fi
 # seats need the platform's chair posture (Open77.animations.playAt): without it flights still run, standing
 case "$seatline" in *"seats on"*) ;; *) log "WARNING: the shuttle's seats are not on (${seatline:-no seats line}): flights run standing" ;; esac
+# r24: the world packages the launcher installs before the game starts -- the server names each one it serves as a
+# required mod ("Resource '<r>' preloads '<zip>' as required mod '<r>-assets' (<n> bytes, sha256=<h>)"): it should
+# be the kit's zip. Reported (a warning if not), not undone: the packages' own resources started (checked above).
+for r in "${RESOURCES[@]}"; do
+  z="$(sed -n 's/^preload_mod "\(.*\)"$/\1/p' "$KIT/resources/$r/open77.lua" | head -n 1)"
+  [ -n "$z" ] || continue
+  want="$(sha256sum "$KIT/resources/$r/$z" | cut -d' ' -f1)"
+  pl="$(grep -a -m1 -F "Resource '$r' preloads '$z' as required mod" <<<"$out" || true)"
+  case "$pl" in
+    *"sha256=$want)"*) log "package   : $r: ${pl##*as required mod }" ;;
+    "") log "WARNING: the server did not report serving $r's package ($z) as a required mod: players may not get it" ;;
+    *) log "WARNING: the server serves another $r package than the kit's ($z, sha256 ${want:0:16}...): ${pl##*as required mod }" ;;
+  esac
+done
+reqline="$(grep -a -E 'Required mods: [0-9]+ declared' <<<"$out" | tail -n 1 || true)"
+log "required  : ${reqline:-<not seen>}"
 # Lua errors are logged as "[INF] [resource:<name>] script error: ..." (and load/reload failures as [ERR]) -- any
 # from the station's resources undo the deploy.
-errs="$(grep -a -E '\[resource:crystal_palace(_world|_casino|_games)?\] script error|\[(ERR|FTL)\] \[resource:crystal_palace(_world|_casino|_games)?\]' <<<"$out" | redact || true)"
+errs="$(grep -a -E '\[resource:crystal_palace(_world|_casino|_lights|_games)?\] script error|\[(ERR|FTL)\] \[resource:crystal_palace(_world|_casino|_lights|_games)?\]' <<<"$out" | redact || true)"
 [ -z "$errs" ] || { printf '%s\n' "$errs" | tail -n 20 | sed 's/^/    | /'; put_back "the station's resources logged errors (lines above)"; }
-warns="$(grep -a -E '\[WRN\] \[resource:crystal_palace(_world|_casino|_games)?\]' <<<"$out" | redact || true)"
+warns="$(grep -a -E '\[WRN\] \[resource:crystal_palace(_world|_casino|_lights|_games)?\]' <<<"$out" | redact || true)"
 [ -z "$warns" ] || { log "warnings from the station's resources (kept, worth a look):"; printf '%s\n' "$warns" | tail -n 10 | sed 's/^/    | /'; }
 # The players' games hold the space sky themselves (crystal_palace's client script). A server-side sky for the
 # station's bucket is a bonus on servers with a weather API; without it nothing else changes.
@@ -415,6 +443,7 @@ fi
 log "in game (staff): /cp_monitor = the live staff monitor (who is in which sector, every 3 s; it also comes on at the operator desks in the Head Admin Dome's monitoring office); the Staff Residences (North Lift) are staff only"
 log "in game (r21): the casino's tables (the Galleria Casino, ring L's halls) -- walk up to a free seat, press E, play blackjack, Texas hold'em, roulette, craps or baccarat with casino chips (10,000 to start; the cashier's window tops a short wallet up once a day; /chips); V changes the table camera, Backspace stands up"
 log "in game (r23): the Terrarium (L6): three snakes slither round its gardens (a python by the walk, two boas) and four iguanas dart about and bask -- every player sees each one in the same place; /cp_terrarium writes where they are into the game's log"
+log "in game (r24): accent strip lights all through the palace -- along the floor edges of its halls, walkways and corridors, under the bars' and counters' lips, on every stair's nosing and along the railings -- each area in its own colour (a subtle glow); players see them after their next game launch (the launcher installs the new package)"
 log "in game (r22): the Galleria Casino's VIP rooms (the Platinum Room, High Limit, the Private Salon) under their cloud roofs: their glass doors and their tables are for VIP members (ACL permission crystal_palace.vip; staff and admins too); a guest who gets in is walked back out to the casino floor"
 log "in game (r21, staff): /cp_tables [status | reset <id> | pose <chair|stool|stand> <fwd> <up> | find]; admins: /cp_chips <id> [set|add|take <n>]; the wallets live in resources/crystal_palace_games/data (kept by every deploy)"
 log "undo: sudo bash $BACKUP/rollback.sh $TARGET $UNIT $BACKUP"

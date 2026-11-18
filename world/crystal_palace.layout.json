@@ -64149,5 +64149,543 @@
     ]
    }
   }
+ },
+ "r24": {
+  "file": "crystal_palace_lights.ncwe",
+  "mesh": "base\\environment\\decoration\\advertising\\signage\\city_deco_font\\city_deco_font_orbitron_mesh_line_thin_c.mesh",
+  "looks": {
+   "cyan": "dim",
+   "ice": "blue_dim",
+   "blue": "blue_mid",
+   "gold": "orange_mid",
+   "warm": "yellow_dim",
+   "magenta": "pink_mid",
+   "violet": "empathy_mid",
+   "teal": "empathy_green_mid",
+   "green": "dark_green",
+   "red": "red_low"
+  },
+  "areas": {
+   "C1": "cyan",
+   "C2": "cyan",
+   "C3": "cyan",
+   "C4": "cyan",
+   "C5": "cyan",
+   "C7": "cyan",
+   "C8": "cyan",
+   "C9": "cyan",
+   "CE": "cyan",
+   "CW": "cyan",
+   "CD": "cyan",
+   "T1": "cyan",
+   "T3": "cyan",
+   "L1": "cyan",
+   "L7": "cyan",
+   "L2": "gold",
+   "L3": "gold",
+   "W2": "gold",
+   "W2C": "gold",
+   "VP": "gold",
+   "VH": "gold",
+   "VS": "gold",
+   "PL": "gold",
+   "PP": "gold",
+   "L4": "magenta",
+   "CN": "violet",
+   "L5": "violet",
+   "L6": "green",
+   "W3": "green",
+   "L10": "ice",
+   "L9": "red",
+   "RC": "red",
+   "W1": "red",
+   "L8": "warm",
+   "U4": "warm",
+   "U6": "warm",
+   "HE": "warm",
+   "HW": "warm",
+   "U1": "teal",
+   "U2": "teal",
+   "U3": "teal",
+   "MB": "teal",
+   "U5": "blue",
+   "CQ": "blue",
+   "LB": "blue",
+   "T2": "blue",
+   "T2S": "blue",
+   "T2M": "blue",
+   "SL": "blue",
+   "SP": "blue",
+   "SR": "blue",
+   "MT": "blue"
+  },
+  "themes": {
+   "Arasaka Noir": "red",
+   "Konpeki White": "cyan",
+   "Gold Empire": "gold",
+   "Jade Garden": "green",
+   "Midnight Violet": "violet"
+  },
+  "strips": 6016,
+  "lights": 108,
+  "metres": 34103.7,
+  "by_kind": {
+   "floor edges": 3601,
+   "counters": 515,
+   "stairs": 1322,
+   "railings": 578
+  },
+  "by_colour": {
+   "blue": 469,
+   "cyan": 1073,
+   "gold": 1647,
+   "green": 510,
+   "ice": 94,
+   "magenta": 189,
+   "red": 649,
+   "teal": 212,
+   "violet": 494,
+   "warm": 679
+  },
+  "by_area": {
+   "C1": {
+    "floor edges": 82,
+    "railings": 4
+   },
+   "C2": {
+    "floor edges": 76
+   },
+   "C3": {
+    "floor edges": 50
+   },
+   "C4": {
+    "floor edges": 51
+   },
+   "C5": {
+    "floor edges": 45
+   },
+   "C7": {
+    "floor edges": 70
+   },
+   "C8": {
+    "floor edges": 72
+   },
+   "C9": {
+    "floor edges": 40
+   },
+   "CD": {
+    "floor edges": 14
+   },
+   "CE": {
+    "floor edges": 40
+   },
+   "CN": {
+    "counters": 13,
+    "floor edges": 37
+   },
+   "CW": {
+    "floor edges": 40
+   },
+   "HE": {
+    "floor edges": 237
+   },
+   "HW": {
+    "floor edges": 265
+   },
+   "L1": {
+    "counters": 8,
+    "floor edges": 35
+   },
+   "L10": {
+    "counters": 14,
+    "floor edges": 80
+   },
+   "L2": {
+    "counters": 40,
+    "floor edges": 48
+   },
+   "L3": {
+    "counters": 44,
+    "floor edges": 52
+   },
+   "L4": {
+    "counters": 10,
+    "floor edges": 35
+   },
+   "L5": {
+    "counters": 10,
+    "floor edges": 36
+   },
+   "L6": {
+    "floor edges": 41,
+    "railings": 13
+   },
+   "L7": {
+    "floor edges": 50,
+    "railings": 5
+   },
+   "L8": {
+    "counters": 18,
+    "floor edges": 51
+   },
+   "L9": {
+    "counters": 34,
+    "floor edges": 52
+   },
+   "LB": {
+    "counters": 4,
+    "floor edges": 6
+   },
+   "MB": {
+    "counters": 4,
+    "floor edges": 28
+   },
+   "MT": {
+    "floor edges": 49
+   },
+   "PH01": {
+    "counters": 4,
+    "railings": 9,
+    "stairs": 24
+   },
+   "PH02": {
+    "counters": 4,
+    "railings": 9,
+    "stairs": 24
+   },
+   "PH03": {
+    "counters": 4,
+    "railings": 9,
+    "stairs": 24
+   },
+   "PH04": {
+    "counters": 4,
+    "railings": 9,
+    "stairs": 24
+   },
+   "PH05": {
+    "counters": 4,
+    "railings": 9,
+    "stairs": 24
+   },
+   "PH06": {
+    "counters": 4,
+    "railings": 9,
+    "stairs": 24
+   },
+   "PH07": {
+    "counters": 4,
+    "railings": 9,
+    "stairs": 24
+   },
+   "PH08": {
+    "counters": 4,
+    "railings": 9,
+    "stairs": 24
+   },
+   "PH09": {
+    "counters": 4,
+    "railings": 9,
+    "stairs": 24
+   },
+   "PH10": {
+    "counters": 4,
+    "railings": 9,
+    "stairs": 24
+   },
+   "PH11": {
+    "counters": 4,
+    "railings": 9,
+    "stairs": 24
+   },
+   "PH12": {
+    "counters": 4,
+    "railings": 9,
+    "stairs": 24
+   },
+   "PH13": {
+    "counters": 4,
+    "railings": 9,
+    "stairs": 24
+   },
+   "PH14": {
+    "counters": 4,
+    "railings": 9,
+    "stairs": 24
+   },
+   "PH15": {
+    "counters": 4,
+    "railings": 9,
+    "stairs": 24
+   },
+   "PH16": {
+    "counters": 4,
+    "railings": 9,
+    "stairs": 24
+   },
+   "PH17": {
+    "counters": 4,
+    "railings": 9,
+    "stairs": 24
+   },
+   "PH18": {
+    "counters": 4,
+    "railings": 9,
+    "stairs": 24
+   },
+   "PH19": {
+    "counters": 4,
+    "railings": 9,
+    "stairs": 24
+   },
+   "PH20": {
+    "counters": 4,
+    "railings": 9,
+    "stairs": 24
+   },
+   "PH21": {
+    "counters": 4,
+    "railings": 9,
+    "stairs": 24
+   },
+   "PH22": {
+    "counters": 4,
+    "railings": 9,
+    "stairs": 24
+   },
+   "PH23": {
+    "counters": 4,
+    "railings": 9,
+    "stairs": 24
+   },
+   "PH24": {
+    "counters": 4,
+    "railings": 9,
+    "stairs": 24
+   },
+   "PH25": {
+    "counters": 4,
+    "railings": 9,
+    "stairs": 24
+   },
+   "PH26": {
+    "counters": 4,
+    "railings": 9,
+    "stairs": 24
+   },
+   "PH27": {
+    "counters": 4,
+    "railings": 9,
+    "stairs": 24
+   },
+   "PH28": {
+    "counters": 4,
+    "railings": 9,
+    "stairs": 24
+   },
+   "PH29": {
+    "counters": 4,
+    "railings": 9,
+    "stairs": 24
+   },
+   "PH30": {
+    "counters": 4,
+    "railings": 9,
+    "stairs": 24
+   },
+   "PH31": {
+    "counters": 4,
+    "railings": 9,
+    "stairs": 24
+   },
+   "PH32": {
+    "counters": 4,
+    "railings": 9,
+    "stairs": 24
+   },
+   "PH33": {
+    "counters": 4,
+    "railings": 9,
+    "stairs": 24
+   },
+   "PH34": {
+    "counters": 4,
+    "railings": 9,
+    "stairs": 24
+   },
+   "PH35": {
+    "counters": 4,
+    "railings": 9,
+    "stairs": 24
+   },
+   "PH36": {
+    "counters": 4,
+    "railings": 9,
+    "stairs": 24
+   },
+   "PH37": {
+    "counters": 4,
+    "railings": 9,
+    "stairs": 24
+   },
+   "PH38": {
+    "counters": 4,
+    "railings": 9,
+    "stairs": 24
+   },
+   "PH39": {
+    "counters": 4,
+    "railings": 9,
+    "stairs": 24
+   },
+   "PH40": {
+    "counters": 4,
+    "railings": 9,
+    "stairs": 24
+   },
+   "PL": {
+    "counters": 8,
+    "floor edges": 15
+   },
+   "PP": {
+    "floor edges": 531
+   },
+   "RC": {
+    "floor edges": 76
+   },
+   "SL": {
+    "floor edges": 16
+   },
+   "SP": {
+    "floor edges": 143
+   },
+   "SR": {
+    "floor edges": 10
+   },
+   "SR1": {
+    "counters": 3,
+    "railings": 24,
+    "stairs": 24
+   },
+   "SR2": {
+    "counters": 3,
+    "railings": 24,
+    "stairs": 24
+   },
+   "SR3": {
+    "counters": 3,
+    "railings": 24,
+    "stairs": 24
+   },
+   "SR4": {
+    "counters": 3,
+    "railings": 24,
+    "stairs": 24
+   },
+   "SR5": {
+    "counters": 3,
+    "railings": 24,
+    "stairs": 24
+   },
+   "SR6": {
+    "counters": 3,
+    "railings": 24,
+    "stairs": 24
+   },
+   "SR7": {
+    "counters": 3,
+    "railings": 24,
+    "stairs": 24
+   },
+   "SR8": {
+    "counters": 3,
+    "railings": 24,
+    "stairs": 24
+   },
+   "T1": {
+    "counters": 8,
+    "floor edges": 26
+   },
+   "T2": {
+    "floor edges": 8,
+    "railings": 4,
+    "stairs": 40
+   },
+   "T2M": {
+    "floor edges": 46
+   },
+   "T2S": {
+    "floor edges": 34
+   },
+   "T3": {
+    "floor edges": 10
+   },
+   "U1": {
+    "counters": 8,
+    "floor edges": 20
+   },
+   "U2": {
+    "counters": 28,
+    "floor edges": 53,
+    "stairs": 24
+   },
+   "U3": {
+    "floor edges": 31,
+    "stairs": 16
+   },
+   "U4": {
+    "floor edges": 80
+   },
+   "U5": {
+    "floor edges": 109
+   },
+   "U6": {
+    "counters": 8,
+    "floor edges": 20
+   },
+   "VH": {
+    "floor edges": 28
+   },
+   "VP": {
+    "floor edges": 28
+   },
+   "VS": {
+    "floor edges": 24
+   },
+   "W1": {
+    "floor edges": 50,
+    "stairs": 90
+   },
+   "W2": {
+    "counters": 8,
+    "floor edges": 49
+   },
+   "W2C": {
+    "counters": 52,
+    "floor edges": 466
+   },
+   "W3": {
+    "counters": 12,
+    "floor edges": 46
+   }
+  },
+  "private_corridors": {
+   "HE": [
+    421.0,
+    425.0
+   ],
+   "HW": [
+    421.0,
+    425.0
+   ],
+   "U4": [
+    427.0,
+    438.5
+   ],
+   "CQ": [
+    421.0,
+    425.0
+   ]
+  }
  }
 }

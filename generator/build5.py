@@ -750,10 +750,14 @@ exec(open("build21_games.py").read())   # r21: the table games' tables, seats, f
 exec(open("build21_clouds.py").read())  # r21: Cloud Nine, the nightclub's cloud-roofed VIP lounge in ring L's last unbuilt stretch
 exec(open("build22.py").read())         # r22: the VIP rooms' doors and sectors, the undersides' rims, the build's checks
 exec(open("build23.py").read())         # r23: the Terrarium's ponds (as Arasaka Tower's), its waterfall and its animals
+exec(open("build24.py").read())         # r24: the accent strips (floor edges, counters, stairs, railings) -- a project of their own
 exec(open("build5_shift.py").read())
 p.save(dst)
 CASINO_P.save(_casino_path)
 print("casino project:", dict(CASINO_P.count), "| added", len(CASINO_P.added), "elements", len(CASINO_P.elements),
       "collisions", len(CASINO_P.collisions), "| %.2f MiB" % (CASINO_P.saved_bytes / 1048576.0))
+LIGHTS_P.save(_lights_path)
+print("lights project:", dict(LIGHTS_P.count), "| added", len(LIGHTS_P.added), "elements", len(LIGHTS_P.elements),
+      "collisions", len(LIGHTS_P.collisions), "| %.2f MiB" % (LIGHTS_P.saved_bytes / 1048576.0))
 print(dict(p.count), "| added", len(p.added), "elements", len(p.elements), "collisions", len(p.collisions),
       "elevators", len(p.d["Changes"]["Elevators"]))
