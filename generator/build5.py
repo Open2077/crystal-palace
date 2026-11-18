@@ -749,6 +749,7 @@ exec(open("build20_casino.py").read())  # r20 (2026-11-17): the Galleria Casino 
 exec(open("build21_games.py").read())   # r21: the table games' tables, seats, felts, spots and the cashier's showcase
 exec(open("build21_clouds.py").read())  # r21: Cloud Nine, the nightclub's cloud-roofed VIP lounge in ring L's last unbuilt stretch
 exec(open("build22.py").read())         # r22: the VIP rooms' doors and sectors, the undersides' rims, the build's checks
+exec(open("build23.py").read())         # r23: the Terrarium's ponds (as Arasaka Tower's), its waterfall and its animals
 exec(open("build5_shift.py").read())
 p.save(dst)
 CASINO_P.save(_casino_path)

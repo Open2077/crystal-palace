@@ -96,7 +96,7 @@ check("r19: the start line: on, the key, the radius, the reach, locked doors, th
 -- 1. a game says hello: it gets the settings
 at(1, DOOR.x + 1.5, DOOR.y, DOOR.z + 0.05)
 local s0 = #H.sent
-H.deliver("crystal_palace:ncdoors:hello", 1, { version = "0.15.0", backend = "available", key = "key F",
+H.deliver("crystal_palace:ncdoors:hello", 1, { version = "0.16.0", backend = "available", key = "key F",
     natives = "aimedAny unlock open reset setSealed sink" })
 H.run(H.now + 100)
 local cfgSent
@@ -104,7 +104,7 @@ for i = s0 + 1, #H.sent do if H.sent[i].name == "crystal_palace:ncdoors:config" 
 check("r19: hello: the game gets on, the reach, the key and the locked-doors rule", cfgSent and cfgSent.enabled == true
     and cfgSent.reach == 3.0 and cfgSent.key == "F" and cfgSent.locked == true)
 check("r19: hello: logged with the client's build, its door backend (r19b: and the door natives it has) and its key",
-    H.find("ncdoors: player 1's game: client 0%.15%.0, door backend available %(aimedAny unlock open reset setSealed sink%), "
+    H.find("ncdoors: player 1's game: client 0%.16%.0, door backend available %(aimedAny unlock open reset setSealed sink%), "
         .. "force key key F %-%- told: on") ~= nil)
 
 -- 2. a forced door opens in every game of that bucket within 80 m, the requester's included

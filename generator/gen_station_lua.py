@@ -122,6 +122,56 @@ if DOORS:
             num(round(z, 3)), num(round(mx, 3)), num(round(my, 3)), num(round(float(d["yaw"]), 2)), num(round(float(d["w"]), 2)),
             num(round(float(d["h"]), 2)), guard))
     emit("    },")
+WILD = (L.get("r23") or {}).get("wildlife")
+if WILD:
+    ax, ay = w(cx, cy)[:2]
+
+    def loop_xy(points):
+        out = []
+        for th_, r_ in points:
+            t_ = math.radians(th_)
+            out.append("%s, %s" % (num(round(ax + r_ * math.cos(t_), 3)), num(round(ay + r_ * math.sin(t_), 3))))
+        return out
+
+    def rng(v):
+        return "{ %s, %s }" % (num(float(v[0])), num(float(v[1])))
+    Z = WILD["zone"]
+    emit("    -- r23: the Terrarium's animals (client/terrarium.lua), world coordinates. A snake's loop: x, y pairs every 0.5 m")
+    emit("    -- along the way its head goes; frames: its flipbook (the body in the k-th phase of its wave); chord: head tip")
+    emit("    -- to tail tip, straight; lam: the wave's length; speed m/s, still for rest s of every cycle s. An iguana's")
+    emit("    -- loop: the corners of its polygon; dart m/s, hop m, pause and bask s (from, to), baskEvery, turn s.")
+    emit("    wildlife = {")
+    emit("        floor = %s, soilDz = %s, parkDz = %s," % (num(round(WILD["floor"] + sz, 3)), num(float(WILD["soil_dz"])),
+                                                         num(float(WILD["park_dz"]))))
+    emit("        walk = { r0 = %s, r1 = %s, dz = %s }," % (num(float(WILD["walk"]["r0"])), num(float(WILD["walk"]["r1"])),
+                                                         num(float(WILD["walk"]["dz"]))))
+    emit("        zone = { a0 = %s, a1 = %s, r0 = %s, r1 = %s, z0 = %s, z1 = %s, near = { %s }, far = { %s } }," % (
+        num(float(Z["a0"])), num(float(Z["a1"])), num(float(Z["r0"])), num(float(Z["r1"])), num(round(Z["z0"] + sz, 3)),
+        num(round(Z["z1"] + sz, 3)), ", ".join(num(float(v)) for v in Z["near"]), ", ".join(num(float(v)) for v in Z["far"])))
+    emit("        snakes = {")
+    for s_ in WILD["snakes"]:
+        emit("            { id = %s, species = %s, name = %s, length = %s, chord = %s, lam = %s, speed = %s, cycle = %s, rest = %s, seed = %d," % (
+            json.dumps(s_["id"]), json.dumps(s_["species"]), json.dumps(s_["name"]), num(float(s_["length"])),
+            num(float(s_["chord"])), num(float(s_["lam"])), num(float(s_["speed"])), num(float(s_["cycle"])),
+            num(float(s_["rest"])), s_["seed"]))
+        emit("              frames = { %s }," % ", ".join(json.dumps(f_) for f_ in s_["frames"]))
+        xy_ = loop_xy(s_["points"])
+        emit("              loop = {   -- %d points, %.1f m" % (len(xy_), s_["loop"]))
+        for k_ in range(0, len(xy_), 6):
+            emit("                  " + ", ".join(xy_[k_:k_ + 6]) + ",")
+        emit("              } },")
+    emit("        },")
+    emit("        iguanas = {")
+    for i_ in WILD["iguanas"]:
+        model = (", model = %s, appearance = %s" % (json.dumps(i_["model"]), json.dumps(i_.get("appearance") or ""))) if i_.get("model") else ""
+        if i_.get("model") and i_.get("yaw_offset"):
+            model += ", yawOffset = %s" % num(float(i_["yaw_offset"]))
+        emit("            { id = %s, seed = %d, dart = %s, hop = %s, pause = %s, bask = %s, baskEvery = %d, turn = %s%s," % (
+            json.dumps(i_["id"]), i_["seed"], num(float(i_["dart"])), rng(i_["hop"]), rng(i_["pause"]), rng(i_["bask"]),
+            i_["bask_every"], num(float(i_["turn"])), model))
+        emit("              loop = { %s } }," % ", ".join(loop_xy(i_["points"])))
+    emit("        },")
+    emit("    },")
 emit("}")
 emit("""
 local layout = CrystalPalace.layout

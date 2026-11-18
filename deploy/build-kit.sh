@@ -34,11 +34,12 @@ want="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["sha256"]
 have="$(sha256sum "$ROOT/resources/crystal_palace_casino/dist/crystal-palace-casino.zip" | cut -d' ' -f1)"
 [ "$want" = "$have" ] || { say "crystal-palace-casino.zip is not the exported package (sha256 $have, ncwe-export.json says $want)"; exit 1; }
 
-# Lua syntax check when a Lua compiler is around (luac5.4 / luac), skipped otherwise
+# Lua syntax check when a Lua compiler is around (luac5.4 / luac), skipped otherwise. Not the manifests: open77.lua
+# is Open77's manifest language (auto_start true ...), which is not plain Lua.
 LUAC="$(command -v luac5.4 || command -v luac || true)"
 if [ -n "$LUAC" ]; then
   while IFS= read -r -d '' f; do "$LUAC" -p "$f" || { say "Lua syntax error: $f"; exit 1; }; done \
-    < <(find "$ROOT/resources" -name '*.lua' -print0)
+    < <(find "$ROOT/resources" -name '*.lua' ! -name 'open77.lua' -print0)
   say "Lua syntax ok ($LUAC)"
 else
   say "no luac found: Lua syntax not checked (the tests in tests/ load every file)"

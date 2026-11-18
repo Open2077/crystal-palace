@@ -1,5 +1,5 @@
 resource "crystal_palace"
-version "0.15.0"
+version "0.16.0"
 auto_start true
 
 -- The station's geometry (shared/station.lua, generated with the world build) runs on both sides: the server logs and
@@ -16,12 +16,14 @@ server_script "server/monitor.lua"
 server_script "server/doors.lua"
 server_script "server/ncdoors.lua"
 server_script "server/medbay.lua"
+server_script "server/terrarium.lua"
 client_script "client/main.lua"
 client_script "client/lifts.lua"
 client_script "client/monitor.lua"
 client_script "client/zones.lua"
 client_script "client/doors.lua"
 client_script "client/ncdoors.lua"
+client_script "client/terrarium.lua"
 
 -- the live staff monitor's panel (client/monitor.lua) and the area-name banner (client/zones.lua), drawn with NativeUI
 files { "ui/monitor.rml", "ui/zone.rml" }
@@ -34,7 +36,8 @@ files { "ui/monitor.rml", "ui/zone.rml" }
 -- them open or shut as the server says and locks the staff doors for a guest (client/doors.lua); r19: and forces a shut
 -- Night City door that asks for a skill (client/ncdoors.lua). input.actions: the force key (F, rebindable).
 -- r20: players.stats.apply and players.damage.apply: the Medbay fills a player's health (server/medbay.lua).
+-- r23: world.props: each game makes the Terrarium's snakes and iguanas as its own local props (client/terrarium.lua).
 permissions { "players.teleport", "players.life.read", "players.life.falldamage", "players.animations.control",
               "players.screenfx", "world.environment", "network.events", "acl.read", "perspective.policy",
               "world.elevators", "elevators.read", "ui.vanilla.hud", "world.doors", "input.actions",
-              "players.stats.apply", "players.damage.apply" }
+              "players.stats.apply", "players.damage.apply", "world.props" }

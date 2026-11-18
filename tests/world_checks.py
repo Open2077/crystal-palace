@@ -163,13 +163,16 @@ t0 = patches[0]["Template"] if patches else {}
 ok("one template node for all", all(o["Template"] == t0 for o in patches))
 ok("the template's sector is a project source", str((t0.get("Sector") or {}).get("Hash")) in (d.get("Sources") or {}))
 ok("the template guards are set", t0.get("ExpectedNodes", 0) > 0 and t0.get("NodeIndex", -1) >= 0 and t0.get("PlacementIndex", -1) >= 0)
-ok("patches are flat and level", all(abs(o["Transform"]["Scale"]["Z"] - 1) < 1e-6 and abs(o["Transform"]["Rotation"]["X"]) < 1e-6
-                                     and abs(o["Transform"]["Rotation"]["Y"]) < 1e-6 for o in patches))
+ok("patches are flat and level (r23: the Terrarium's ponds as flat as the game's own jungle pond, scale z 0.1)",
+   all(abs(o["Transform"]["Scale"]["Z"] - (0.1 if o["Name"] == "terrarium pond water" else 1.0)) < 1e-6 and
+       abs(o["Transform"]["Rotation"]["X"]) < 1e-6 and abs(o["Transform"]["Rotation"]["Y"]) < 1e-6 for o in patches))
 R20 = L.get("r20") or {}
 _INF20 = {i_["pool"] + " water": i_["water"] for i_ in (R20.get("spa") or {}).get("infinity", [])}
-ok("water 0.1 m under the pool decks (r20: the infinity pools to the brim)", all(abs(design(o["Transform"]["Position"])[2] - (FU - 0.1)) < 0.02 or
+ok("water 0.1 m under the pool decks (r20: the infinity pools to the brim; r23: the Terrarium's ponds 0.05 m)",
+   all((o["Name"] == "terrarium pond water" and abs(design(o["Transform"]["Position"])[2] - (FL - 0.05)) < 0.002) or
+                                           abs(design(o["Transform"]["Position"])[2] - (FU - 0.1)) < 0.02 or
                                            (o["Name"] in _INF20 and abs(design(o["Transform"]["Position"])[2] - _INF20[o["Name"]]) < 0.005) or
-                                           abs(design(o["Transform"]["Position"])[2] - (FL - 0.1)) < 0.02 or
+                                           (o["Name"] != "terrarium pond water" and abs(design(o["Transform"]["Position"])[2] - (FL - 0.1)) < 0.02) or
                                            (o in _ph_patches and abs(design(o["Transform"]["Position"])[2] - (3918.0 - 0.1)) < 0.02) or
                                            (o["Name"].startswith("SR") and abs(design(o["Transform"]["Position"])[2] - (4395.0 - 0.1)) < 0.02) or
                                            (o["Name"] == "snow realm hot tub water" and abs(design(o["Transform"]["Position"])[2] - (FL + 0.83)) < 0.02)
@@ -2950,6 +2953,286 @@ ok("a roof of balloon clouds over each (%s), inside its glass, down to the glass
    set(_vc_n) == {"VP", "VH", "VS"} and min(_vc_n.values()) >= 300 and not _vc_bad, _vc_bad[:3])
 _vch = [z_["title"] for z_ in CZ if z_["kind"] in ("vip", "highlimit", "salon") and z_["furniture"].get("chandeliers")]
 ok("no chandelier in the VIP rooms: the clouds are their roof", not _vch, _vch)
+
+# ============================================================================================== r23
+# The owner (2026-11-17): "add snakes and iguanas to the terrarium that move  around add real pond water and waterfall".
+print("== r23: the Terrarium's animals")
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "generator"))
+import terrarium_lib as _TL  # noqa: E402
+_WL = (L.get("r23") or {}).get("wildlife") or {}
+_sn23, _ig23 = _WL.get("snakes") or [], _WL.get("iguanas") or []
+ok("the layout has the Terrarium's animals: S1 a python, S2 and S3 boas, iguanas I1..I4",
+   [(s_["id"], s_["species"]) for s_ in _sn23] == [("S1", "python"), ("S2", "boa"), ("S3", "boa")] and
+   [i_["id"] for i_ in _ig23] == ["I1", "I2", "I3", "I4"], ([s_["id"] for s_ in _sn23], [i_["id"] for i_ in _ig23]))
+# the map the build read: every obstacle the world's Terrarium has (by its collision's name), no stale one
+_TA0, _TA1 = -30.0, -3.0
+_FL23 = _WL.get("floor", 0.0)
+_wobst = []
+for c in collisions.values():
+    rad_ = _TL.obstacle_radius(c.get("Name"), c["Shapes"][0]["HalfExtents"] if c.get("Shapes") else None)
+    if rad_ is None:
+        continue
+    x_, y_, z_ = design(c["Transform"]["Position"])
+    th_, r_ = math.degrees(math.atan2(y_ - CY, x_ - CX)), math.hypot(x_ - CX, y_ - CY)
+    if _TA0 - 1.5 <= th_ <= _TA1 + 1.5 and 412.0 - 1.5 <= r_ <= 437.0 + 1.5 and _FL23 - 2.0 <= z_ <= _FL23 + 12.0:
+        _wobst.append((round(th_, 3), round(r_, 2), c["Name"], rad_))
+for o in added.values():
+    if o.get("Name") in _TL.LAMPS:
+        x_, y_, z_ = design(o["Transform"]["Position"])
+        th_, r_ = math.degrees(math.atan2(y_ - CY, x_ - CX)), math.hypot(x_ - CX, y_ - CY)
+        if _TA0 - 1.5 <= th_ <= _TA1 + 1.5 and 412.0 - 1.5 <= r_ <= 437.0 + 1.5 and _FL23 - 2.0 <= z_ <= _FL23 + 12.0:
+            _wobst.append((round(th_, 3), round(r_, 2), o["Name"], _TL.LAMP_RADIUS))
+_mobst = [(o_[0], o_[1], o_[3], o_[2]) for o_ in (_WL.get("map") or {}).get("obstacles", [])]
+_unmatched = list(_mobst)
+_missing = []
+for w_ in _wobst:
+    m_ = next((m_ for m_ in _unmatched if m_[2] == w_[2] and abs(m_[0] - w_[0]) < 0.01 and abs(m_[1] - w_[1]) < 0.02 and
+               abs(m_[3] - w_[3]) < 0.002), None)
+    if m_ is None:
+        _missing.append(w_)
+    else:
+        _unmatched.remove(m_)
+ok("the animals' map holds every obstacle standing in the Terrarium (%d: trunks, palms, bins, poles, the banks' rocks, the "
+   "stones, the waterfall's cliff, the lounge, lamps), and nothing else" % len(_wobst), not _missing and not _unmatched and len(_wobst) >= 200,
+   (len(_wobst), len(_mobst), _missing[:2], _unmatched[:2]))
+_rt23 = {}
+for s_ in _sn23:
+    _rt23[s_["id"]] = {"kind": "snake", "points": s_["points"], "body": s_["body"], "walk": s_.get("walk", False)}
+for i_ in _ig23:
+    _rt23[i_["id"]] = {"kind": "iguana", "points": i_["points"], "walk": i_.get("walk", False)}
+_chk23 = _TL.check_all(_TL.Map(_WL["map"]), _rt23) if _WL.get("map") else {}
+_bad23 = {n_: v_[2][:2] for n_, v_ in _chk23.items() if v_[2]}
+ok("every route clear: snakes' heads and bodies off the ponds, the palms, the trunks, the lamps (and the walk but S3), "
+   "their bodies close to their curves; iguanas' legs clear; the snakes %.1f m apart, iguanas %.1f m off their loops"
+   % (_TL.SNAKE_APART, _TL.IGUANA_APART), len(_chk23) == 7 and not _bad23, _bad23)
+_sp_sep = []
+for s_ in _sn23:
+    pts_ = [_TL.xy(th_, r_) for th_, r_ in s_["points"]]
+    segs_ = [math.hypot(pts_[i][0] - pts_[i - 1][0], pts_[i][1] - pts_[i - 1][1]) for i in range(len(pts_))]
+    _sp_sep.append((s_["id"], round(min(segs_), 3), round(max(segs_), 3), len(pts_)))
+ok("the snakes' loops every 0.5 m (%s)" % ", ".join("%s %d points" % (a_, n_) for a_, _, _, n_ in _sp_sep),
+   all(0.45 <= lo_ and hi_ <= 0.55 and n_ >= 40 for _, lo_, hi_, n_ in _sp_sep), _sp_sep)
+ok("only S3 crosses the walk; the iguanas keep off it", [s_["id"] for s_ in _sn23 if s_.get("walk")] == ["S3"] and
+   not any(i_.get("walk") for i_ in _ig23))
+# the frames: 12 per species from the custom library, placed once out of sight under the far garden
+_snk_ids = {k_: v_ for k_, v_ in ids15["meshes"].items() if k_.startswith("cp_snake_")}
+_frame_paths = {}
+for sp_ in ("python", "boa"):
+    _frame_paths[sp_] = ["ncwe\\custom\\%s\\%s.mesh" % ((_snk_ids.get("cp_snake_%s_%d" % (sp_, k_)),) * 2) for k_ in range(12)]
+ok("models/ids.json has the 24 snake frames (cp_snake_python_0..11, cp_snake_boa_0..11)", len(_snk_ids) == 24 and
+   all(("cp_snake_%s_%d" % (sp_, k_)) in _snk_ids for sp_ in ("python", "boa") for k_ in range(12)), sorted(_snk_ids)[:5])
+ok("each snake's frames in the layout are its species' 12 frames, in order",
+   all(s_["frames"] == _frame_paths[s_["species"]] for s_ in _sn23), [s_["id"] for s_ in _sn23 if s_["frames"] != _frame_paths[s_["species"]]])
+_hid = [o for o in added.values() if o.get("Name", "").startswith("terrarium snake frame")]
+_hid_paths = sorted(o["Mesh"]["Path"] for o in _hid)
+_hid_bad = []
+for o in _hid:
+    x_, y_, z_ = design(o["Transform"]["Position"])
+    th_ = math.degrees(math.atan2(y_ - CY, x_ - CX))
+    if abs(z_ - (_FL23 - 3.0)) > 0.01 or not (-6.0 <= th_ <= -4.0):
+        _hid_bad.append((round(th_, 2), round(z_ - _FL23, 2)))
+ok("the 24 frames placed once each, 3 m under the far garden (out of sight: the package carries what the project places)",
+   _hid_paths == sorted(_frame_paths["python"] + _frame_paths["boa"]) and not _hid_bad, (len(_hid), _hid_bad[:3]))
+_zone = _WL.get("zone") or {}
+_l6 = next((s_ for s_ in L["sectors"] if s_["id"] == "L6"), {})
+ok("they come out within 3 deg / 6 m / 4 m of the Terrarium (sector L6) and go beyond 5 deg / 10 m / 6 m",
+   all(_zone.get(k_) == _l6.get(k_) for k_ in ("a0", "a1", "r0", "r1", "z0", "z1")) and _zone.get("near") == [3.0, 6.0, 4.0] and
+   _zone.get("far") == [5.0, 10.0, 6.0], _zone)
+ok("the snakes' pace: 0.15..0.4 m/s, still for a third of each cycle at most; chords from the frames (python 2.23 m, boa 1.58 m)",
+   all(0.15 <= s_["speed"] <= 0.4 and 0 < s_["rest"] <= s_["cycle"] / 2.5 for s_ in _sn23) and
+   all(abs(s_["chord"] - (2.234 if s_["species"] == "python" else 1.582)) < 0.01 and abs(s_["body"] - s_["chord"]) <= 0.05 for s_ in _sn23),
+   [(s_["id"], s_["speed"], s_["rest"], s_["cycle"], s_["chord"], s_["body"]) for s_ in _sn23])
+ok("the iguanas: darts of 0.5..2.4 m at 1.5..2.5 m/s, pauses of 1..7 s, a bask of 10..35 s every 6..8 darts",
+   all(0.5 <= i_["hop"][0] < i_["hop"][1] <= 2.4 and 1.5 <= i_["dart"] <= 2.5 and 1.0 <= i_["pause"][0] < i_["pause"][1] <= 7.0 and
+       10.0 <= i_["bask"][0] < i_["bask"][1] <= 35.0 and 6 <= i_["bask_every"] <= 8 for i_ in _ig23),
+   [(i_["id"], i_["hop"], i_["dart"], i_["pause"], i_["bask"], i_["bask_every"]) for i_ in _ig23])
+ok("the iguanas have their model: the game's iguana (.ent), checked in NCWE Studio",
+   all(isinstance(i_.get("model"), str) and i_["model"].endswith(".ent") for i_ in _ig23), [i_.get("model") for i_ in _ig23])
+
+print("== r23: the Terrarium's ponds and waterfall")
+import waterfall_cliff as _WF  # noqa: E402
+_W23 = FL - 0.05
+_PONDS23 = (_WL.get("map") or {}).get("ponds", [])
+
+
+def _pol23(x, y):
+    return math.degrees(math.atan2(y - CY, x - CX)), math.hypot(x - CX, y - CY)
+
+
+def _inp23(th, r, m=0.0):
+    return any(a_ - m <= th <= b_ + m and c_ - m <= r <= d_ + m for a_, b_, c_, d_ in _PONDS23)
+
+
+def _terr23(o, top=24.0):
+    x_, y_, z_ = design(o["Transform"]["Position"])
+    th_, r_ = _pol23(x_, y_)
+    return -31.5 <= th_ <= -1.5 and 410.5 <= r_ <= 438.5 and FL - 3.5 <= z_ <= FL + top
+
+
+def _qq23(o):
+    q = o["Transform"]["Rotation"]
+    return (0.0, 0.0, 0.0, 1.0) if q.get("IsIdentity") else (q["X"], q["Y"], q["Z"], q["W"])
+
+
+def _yaw23(o):
+    q = _qq23(o)
+    return math.degrees(2.0 * math.atan2(q[2], q[3]))
+
+
+_AR_FLOOR = "base\\environment\\architecture\\common\\int\\int_mlt_jp_arasaka_a\\int_mlt_jp_arasaka_a_floor_a_l600.mesh"
+_tm23 = [o for o in added.values() if _terr23(o)]
+_beds23 = [o for o in _tm23 if o["Name"] == "terrarium pond bed"]
+_banks23 = [o for o in _tm23 if o["Name"] == "terrarium pond side"]
+ok("31 dark pond beds and 64 dark banks (the garden's own matte floor): no tiled pool bed or wall left in the Terrarium",
+   len(_beds23) == 31 and len(_banks23) == 64 and
+   all(o["Mesh"]["Path"] == _AR_FLOOR and o["Mesh"]["Appearance"] == "matte" for o in _beds23 + _banks23) and
+   not any("\\pool\\pool_a_" in o["Mesh"]["Path"] for o in _tm23), (len(_beds23), len(_banks23)))
+_bed_bad = []
+for o in _beds23:
+    S_ = o["Transform"]["Scale"]
+    x0_, y0_, z0_ = design(o["Transform"]["Position"])
+    c_ = q_rotate(_qq23(o), (-3.0 * S_["X"], -3.0 * S_["Y"], 0.0))
+    if not _inp23(*_pol23(x0_ + c_[0], y0_ + c_[1])) or abs(z0_ + 0.003 - (FL - 0.55)) > 0.002:
+        _bed_bad.append((round(z0_ - FL, 3),) + tuple(round(v_, 2) for v_ in _pol23(x0_ + c_[0], y0_ + c_[1])))
+ok("each bed lies in its pond cell, 0.55 m under the garden", not _bed_bad, _bed_bad[:3])
+_bank_bad = []
+for o in _banks23:
+    S_ = o["Transform"]["Scale"]
+    x0_, y0_, z0_ = design(o["Transform"]["Position"])
+    q_ = _qq23(o)
+    c_ = q_rotate(q_, (-3.0 * S_["X"], -3.0 * S_["Y"], 0.0))
+    n_ = q_rotate(q_, (0.0, 0.0, 1.0))
+    cx_, cy_ = x0_ + c_[0], y0_ + c_[1]
+    fr_ = _pol23(cx_ + 0.3 * n_[0], cy_ + 0.3 * n_[1])
+    bk_ = _pol23(cx_ - 0.3 * n_[0], cy_ - 0.3 * n_[1])
+    if abs(n_[2]) > 1e-3 or not _inp23(*fr_) or _inp23(*bk_) or abs(z0_ - (FL - 0.55)) > 0.01 or abs(z0_ + 6.0 * S_["X"] - FL) > 0.01:
+        _bank_bad.append((round(n_[2], 3), [round(v_, 2) for v_ in fr_], [round(v_, 2) for v_ in bk_], round(z0_ - FL, 3)))
+ok("every bank stands on edge from the pond's bed up to the garden's floor, its face to the water", not _bank_bad, _bank_bad[:3])
+_pl23 = []
+for e in elements.values():
+    if e["Properties"].get("Kind") == 0 and _terr23(e):
+        x_, y_, z_ = design(e["Transform"]["Position"])
+        if z_ < FL - 0.05 and _inp23(*_pol23(x_, y_)):
+            _pl23.append(e["Name"])
+ok("no light under the ponds' water (r6's teal pool lights are gone)",
+   not _pl23 and not any(e["Name"] == "terrarium pond light" for e in elements.values()), _pl23[:3])
+_ROCKS23 = [o for o in _tm23 if o["Mesh"]["Path"].startswith("base\\environment\\terrain\\desert_rocks_set_a\\")]
+_er23 = [o for o in _ROCKS23 if o["Name"] == "pond edge rock"]
+_st23 = [o for o in _ROCKS23 if o["Name"] == "pond stone"]
+_cl23 = [o for o in _ROCKS23 if o["Name"].startswith("waterfall")]
+ok("the game's jungle rocks (desert_rocks_set_a, look 'jungle'): %d along the banks, %d stones out in the water, %d in the "
+   "waterfall's cliff" % (len(_er23), len(_st23), len(_cl23)),
+   len(_er23) >= 80 and len(_st23) >= 8 and len(_cl23) >= 50 and len(_ROCKS23) == len(_er23) + len(_st23) + len(_cl23) and
+   all(o["Mesh"]["Appearance"] == "jungle" for o in _ROCKS23), (len(_er23), len(_st23), len(_cl23)))
+
+
+def _rkind23(o):
+    return o["Mesh"]["Path"].split("\\")[-1][len("desert_rocks_set_a_"):-5]
+
+
+_half23 = []
+for o in _er23 + _st23:
+    z_ = design(o["Transform"]["Position"])[2]
+    top_ = z_ + _WF.LB[_rkind23(o)][1][2] * o["Transform"]["Scale"]["X"] * 0.9
+    if not (z_ < _W23 < top_):
+        _half23.append((o["Name"], round(z_ - _W23, 2), round(top_ - _W23, 2)))
+ok("the banks' rocks and the stones stand half in the water", not _half23, _half23[:3])
+_rc23 = [c for c in collisions.values() if c["Name"] in ("pond edge rock collision", "pond stone collision") and _terr23(c)]
+ok("a collision for each of them (players bump into them; the animals keep off them by it)",
+   len(_rc23) == len(_er23) + len(_st23), (len(_rc23), len(_er23) + len(_st23)))
+_glass23 = []
+for o in _er23:
+    x_, y_, _ = design(o["Transform"]["Position"])
+    th_, r_ = _pol23(x_, y_)
+    (lx0_, ly0_, _), (lx1_, ly1_, _) = _WF.LB[_rkind23(o)]
+    reach_ = math.hypot(lx1_ - lx0_, ly1_ - ly0_) * o["Transform"]["Scale"]["X"] / 2.0
+    if r_ < 415.0 and r_ - reach_ < 411.98:
+        _glass23.append((round(th_, 2), round(r_, 2), round(reach_, 2)))
+ok("no rock reaches through the glass (those by it lie wholly in the water)", not _glass23, _glass23[:3])
+_pp23 = [o for o in _tm23 if o["Name"] == "pond bank plant"]
+_ppbad = []
+for o in _pp23:
+    th_, r_ = _pol23(*design(o["Transform"]["Position"])[:2])
+    if _inp23(th_, r_) or 421.0 <= r_ <= 428.0:
+        _ppbad.append((round(th_, 2), round(r_, 2)))
+ok("%d plants on the banks' garden side leaning over the water, none in it or on the walk" % len(_pp23),
+   len(_pp23) >= 30 and not _ppbad, _ppbad[:3])
+_fish23 = [e for e in elements.values() if e["Name"] == "pond fish"]
+ok("5 rings of the game's aquarium fish just under the ponds' water",
+   len(_fish23) == 5 and all(e["Properties"].get("Resource", "").endswith("fish_in_tank_color_medium.ent") and
+                             _inp23(*_pol23(*design(e["Transform"]["Position"])[:2])) and
+                             abs(design(e["Transform"]["Position"])[2] - (FL - 0.555)) < 0.002 for e in _fish23), len(_fish23))
+_oldwf23 = [o["Name"] for o in _tm23 if "int_combat_tower_waterfall" in o["Mesh"]["Path"] or o["Name"] == "waterfall rock"]
+ok("the old waterfall is gone (the scaled-down combat zone sheet and its three rocks)",
+   not _oldwf23 and not any(c["Name"] == "waterfall rock collision" for c in collisions.values()), _oldwf23)
+_fx23 = {}
+for e in elements.values():
+    res_ = e["Properties"].get("Resource") or ""
+    if e["Properties"].get("Kind") == 1 and "\\q113\\waterfall\\" in res_:
+        _fx23.setdefault(res_, []).append(e)
+ok("the game's Arasaka Tower jungle waterfall: the fall, its foam and the surface it lands on (once each)",
+   sorted(_fx23) == sorted([_WF.FALL, _WF.FOAM, _WF.SURFACE]) and all(len(v_) == 1 for v_ in _fx23.values()), sorted(_fx23))
+if sorted(_fx23) == sorted([_WF.FALL, _WF.FOAM, _WF.SURFACE]):
+    _top, _foam, _surf = (_fx23[k_][0] for k_ in (_WF.FALL, _WF.FOAM, _WF.SURFACE))
+    t_, f_, s_ = (design(e["Transform"]["Position"]) for e in (_top, _foam, _surf))
+    ty_ = math.radians(_yaw23(_top))
+    X_ = (math.cos(ty_), math.sin(ty_))
+    Y_ = (-X_[1], X_[0])
+    dx_, dy_, dz_ = s_[0] - t_[0], s_[1] - t_[1], s_[2] - t_[2]
+    lx_, ly_ = dx_ * X_[0] + dy_ * X_[1], dx_ * Y_[0] + dy_ * Y_[1]
+    turn_ = (_yaw23(_surf) - _yaw23(_top) + 180.0) % 360.0 - 180.0
+    ok("...set as in the tower: the fall and its foam together on the lip, 18.75 m over the water; the surface on the water "
+       "6.51 m along the fall's -X and 1.14 m along its -Y, turned 15.76 deg",
+       max(abs(a_ - b_) for a_, b_ in zip(t_, f_)) < 1e-3 and abs(_yaw23(_top) - _yaw23(_foam)) < 0.01 and
+       abs(t_[2] - (_W23 + 18.75)) < 0.005 and abs(s_[2] - _W23) < 0.005 and abs(lx_ + 6.51) < 0.01 and abs(ly_ + 1.14) < 0.01
+       and abs(dz_ + 18.75) < 0.005 and abs(turn_ - 15.76) < 0.02, (round(lx_, 3), round(ly_, 3), round(dz_, 3), round(turn_, 2)))
+    _in_ = (-math.cos(math.radians(_WF.THW)), -math.sin(math.radians(_WF.THW)))
+    _lip = _pol23(t_[0], t_[1])
+    _land = _pol23(s_[0], s_[1])
+    ok("the fall pours away from the outer wall (its lip %.2f m off it) and lands in the rock pool (r %.2f), %.1f m clear of the "
+       "walk" % (437.0 - _lip[1], _land[1], _land[1] - 427.5),
+       -(X_[0] * _in_[0] + X_[1] * _in_[1]) > 0.999 and 0.5 <= 437.0 - _lip[1] <= 1.5 and abs(_lip[0] - _WF.THW) < 0.01 and
+       _inp23(*_land) and _land[1] - 427.5 >= 1.5 and -9.0 < _land[0] < -6.0, (_lip, _land))
+_cc23 = [c for c in collisions.values() if c["Name"] == "waterfall cliff rock collision"]
+_ccbad = []
+for c in _cc23:
+    cx_, cy_, cz_ = design(c["Transform"]["Position"])
+    h_ = c["Shapes"][0]["HalfExtents"]
+    cy0_ = math.radians(_yaw23(c))
+    for sx_ in (-1, 1):
+        for sy_ in (-1, 1):
+            px_ = cx_ + sx_ * h_["X"] * math.cos(cy0_) - sy_ * h_["Y"] * math.sin(cy0_)
+            py_ = cy_ + sx_ * h_["X"] * math.sin(cy0_) + sy_ * h_["Y"] * math.cos(cy0_)
+            th_, r_ = _pol23(px_, py_)
+            if not (-9.0 <= th_ <= -6.0 and 427.5 <= r_ <= 437.3):
+                _ccbad.append((round(th_, 2), round(r_, 2)))
+    if cz_ - h_["Z"] < FL - 0.7 or cz_ + h_["Z"] > FL + 22.0:
+        _ccbad.append(("z", round(cz_ - h_["Z"] - FL, 2), round(cz_ + h_["Z"] - FL, 2)))
+ok("the cliff's collision: %d boxes inside it, all within the rock pool's cells, floor to ceiling" % len(_cc23),
+   len(_cc23) >= 20 and not _ccbad, _ccbad[:4])
+_clbad = []
+for o in _cl23:
+    x_, y_, z_ = design(o["Transform"]["Position"])
+    th_, r_ = _pol23(x_, y_)
+    mn_, mx_ = world_aabb(o, *_WF.LB[_rkind23(o)])
+    if not (-9.3 <= th_ <= -5.7 and 426.5 <= r_ <= 437.0) or mx_[2] > FL + 22.6 or z_ < FL - 3.0:
+        _clbad.append((o["Name"], round(th_, 2), round(r_, 2), round(mx_[2] - FL, 2)))
+ok("the cliff's rocks stand over the rock pool against the wall, none above the ceiling", not _clbad, _clbad[:3])
+_snd23 = [e for e in elements.values() if e["Properties"].get("Kind") == 3 and _terr23(e)]
+_ev23 = sorted(e["Properties"].get("SoundEvent") for e in _snd23)
+_want23 = sorted(["amb_g_fx_water_deco_waterfall_03_slurry_dark_close", "amb_g_fx_water_deco_waterfall_02_slurry_bright_close"] +
+                 ["amb_q113_arasaka_tower_jungle_bird_rnd_01"] * 3)
+ok("sound: the game's waterfall emitters at the fall's foot (its roar 30 m, the splash 15 m), the tower jungle's birds over the "
+   "canopy (3, 50 m): copies of the game's nodes, their sectors project sources",
+   _ev23 == _want23 and all((e.get("Template") or {}).get("NodeType") == "worldStaticSoundEmitterNode" and
+                            str(e["Template"]["Sector"]["Hash"]) in (d.get("Sources") or {}) and e["Template"]["ExpectedNodes"] > 0
+                            for e in _snd23), _ev23)
+_wfl = (L.get("r23") or {}).get("waterfall") or {}
+_pdl = (L.get("r23") or {}).get("ponds") or {}
+ok("the layout records the ponds and the waterfall (r23.ponds, r23.waterfall)",
+   _pdl.get("water") == 31 and abs(_pdl.get("water_z", 0) - _W23) < 1e-6 and _pdl.get("water_scale_z") == 0.1 and
+   _wfl.get("theta") == _WF.THW and sorted(_wfl.get("effects", [])) == sorted(x_.split("\\")[-1] for x_ in (_WF.FALL, _WF.FOAM, _WF.SURFACE)),
+   (_pdl, _wfl))
 
 print("== r17: the project's size")
 _size = os.path.getsize(world_path)

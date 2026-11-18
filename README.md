@@ -12,10 +12,10 @@
 <p align="center">
   <img alt="Open77" src="https://img.shields.io/badge/Open77-2.50.0%2Bop77.223-0b1220?style=flat-square&labelColor=3ee6ff&color=0b1220">
   <img alt="Cyberpunk 2077" src="https://img.shields.io/badge/Cyberpunk%202077-2.5%20%2B%20Phantom%20Liberty-0b1220?style=flat-square&labelColor=fcee0a&color=0b1220">
-  <img alt="World" src="https://img.shields.io/badge/world-1.0.20%20(r22)%20%2B%20casino%201.0.2-0b1220?style=flat-square&labelColor=ff40be&color=0b1220">
-  <img alt="Resource" src="https://img.shields.io/badge/crystal__palace-0.15.0-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
+  <img alt="World" src="https://img.shields.io/badge/world-1.0.21%20(r23)%20%2B%20casino%201.0.2-0b1220?style=flat-square&labelColor=ff40be&color=0b1220">
+  <img alt="Resource" src="https://img.shields.io/badge/crystal__palace-0.16.0-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
   <img alt="Games" src="https://img.shields.io/badge/crystal__palace__games-1.1.0-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
-  <img alt="Tests" src="https://img.shields.io/badge/tests-1365%20passing-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-1460%20passing-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
 </p>
 
 ---
@@ -23,7 +23,7 @@
 The Crystal Palace is Cyberpunk 2077's orbital luxury station, built out as a full multiplayer destination for
 [Open77](https://github.com/Open2077) servers. The station hangs in space about 24 km from Night City, with the Earth
 filling the windows. Inside its two habitat rings are casinos with bars on every floor, a nightclub, a spa, a pool
-deck with pool bars, a rainforest terrarium with ponds and bridges, a food hall, a Phantom Liberty-style arms market
+deck with pool bars, a rainforest terrarium with snakes, iguanas, rock-banked ponds and a waterfall, a food hall, a Phantom Liberty-style arms market
 with a shooting range, a Snow Realm alpine resort under a glass roof, with falling snow, igloos, an ice bar and hot tubs, the 500-room
 Grand Hotel, a 150 ft cinema, forty two-floor penthouse mansions round the cinema's level, eight staff residences
 round the spire under the Sky Deck, staff offices, and a glass-domed Head Admin office at the very top, with an
@@ -46,10 +46,10 @@ Four resources make it work:
 
 | Resource | Version | What it is |
 |---|---|---|
-| `crystal_palace_world` | 1.0.20 | The station itself, an [NCWE](#editing-the-world) world (72,831 placed meshes, 4,024 lights, 358 entities, 711 doors, 22 effects and 15 particle systems, 22,551 collision boxes, 7 elevators), with the station's own hull cut out of every room and walkway, round the lifts and out of the penthouse level, the Snow Realm and the maintenance level, and 17 models and 3 effects made for it (r15: igloos, snowmen, pines, snowy peaks, the ice bar, hot tubs, fire pits, the rotunda's glass vault, red Arasaka server racks; falling snow, steam, fire). The server preloads it as the required mod `crystal_palace_world-assets` (7.9 MB). The Open77 launcher installs it before the game starts. |
+| `crystal_palace_world` | 1.0.21 | The station itself, an [NCWE](#editing-the-world) world (73,038 placed meshes, 4,008 lights, 363 entities, 711 doors, 22 effects and 18 particle systems, 5 sound emitters, 22,697 collision boxes, 7 elevators), with the station's own hull cut out of every room and walkway, round the lifts and out of the penthouse level, the Snow Realm and the maintenance level, and 17 models and 3 effects made for it (r15: igloos, snowmen, pines, snowy peaks, the ice bar, hot tubs, fire pits, the rotunda's glass vault, red Arasaka server racks; falling snow, steam, fire). The server preloads it as the required mod `crystal_palace_world-assets` (9.7 MB). The Open77 launcher installs it before the game starts. |
 | `crystal_palace_casino` | 1.0.2 | r20: **the Galleria Casino**, a world package of its own (NCWE Studio opens projects of at most 64 MiB and the station is at 60): 1.5 km of casino all round the Galleria's ring -- 1,536 slot machines, 209 game tables, three stocked bars, 57 lounges, 184 chandeliers, four prize supercars and the station's hologram in both foyers. r21: the roulette layouts and baccarat felts on the tables, the cashier's showcase (every chip, card, die and puck the games use: this package carries the 98 models made for them) and **Cloud Nine**. r22: **the VIP rooms** -- the Platinum Room, High Limit and the Private Salon -- with glass 6.4 m high, a roof of balloon clouds over each (1,636 in all) and a glass double door each that opens for VIP members. 15,289 placed meshes, 566 lights, 2,071 collision boxes; preloaded as the required mod `crystal_palace_casino-assets` (3.5 MB). |
 | `crystal_palace_games` | 1.1.0 | r21: **the table games**, server and client Lua with a table screen: blackjack, Texas hold'em, roulette, craps and baccarat at all 253 tables (209 in the Galleria Casino, 44 standing tables in ring L's halls), dealt and settled by the server, played with **casino chips** (a wallet per player in the resource's own store: 10,000 to start, a daily top-up at the cashier's window; the server's money is never touched). E at a free seat sits you down: the table camera frames the felt, the cards, chips, wheel, ball and dice are drawn on the table, and the screen has a button and a key for every bet and decision. r22: the VIP rooms' 17 tables seat VIP members only. |
-| `crystal_palace` | 0.15.0 | Server and client Lua: the join spawn on the Sky Deck, **area names on screen** as you walk in (`/cp_zones`), shuttle travel with seats, landings that are watched until the player stands, the space sky, 110 debug sectors (the Snow Realm's, the Staff Residences', the maintenance level's, Cloud Nine's and the VIP rooms' among them), staff-only areas (the dome, its server room and monitoring office, the Staff Residences, the maintenance level), **the VIP rooms** (r22: their doors open for VIP members, and a guest who gets in is walked back out to the casino floor), the **live staff monitor** (`/cp_monitor`: who is in which sector, every 3 seconds, in a panel on screen), the Grand Hotel's private rooms, the station's lifts shared by everyone (one lift for all players instead of one per game), **the doors shared by everyone** (a door one player opens opens in every game in the same place; staff doors locked for guests), **Night City's doors that ask for a skill** (r19, r19b: press F at one and it is forced open for everyone near), and detailed logging. |
+| `crystal_palace` | 0.16.0 | Server and client Lua: the join spawn on the Sky Deck, **area names on screen** as you walk in (`/cp_zones`), shuttle travel with seats, landings that are watched until the player stands, the space sky, 110 debug sectors (the Snow Realm's, the Staff Residences', the maintenance level's, Cloud Nine's and the VIP rooms' among them), staff-only areas (the dome, its server room and monitoring office, the Staff Residences, the maintenance level), **the VIP rooms** (r22: their doors open for VIP members, and a guest who gets in is walked back out to the casino floor), the **live staff monitor** (`/cp_monitor`: who is in which sector, every 3 seconds, in a panel on screen), the Grand Hotel's private rooms, the station's lifts shared by everyone (one lift for all players instead of one per game), **the doors shared by everyone** (a door one player opens opens in every game in the same place; staff doors locked for guests), **Night City's doors that ask for a skill** (r19, r19b: press F at one and it is forced open for everyone near), **the Terrarium's animals** (r23: three snakes and four iguanas that every game makes and moves by the server's clock, so every player sees them in the same place; `/cp_terrarium`), and detailed logging. |
 
 ## Contents
 
@@ -94,7 +94,7 @@ full-size Earth as a grey ball.
 | <img src="docs/images/gallery/shuttle-cabin.jpg" width="280"><br>Shuttle cabin (Space Force One seats) | <img src="docs/images/gallery/arrivals-hall.jpg" width="280"><br>Arrivals hall, the west casino beyond | <img src="docs/images/gallery/north-lift.jpg" width="280"><br>The North Lift's entrance on the Sky Deck |
 | <img src="docs/images/gallery/lift-lobby.jpg" width="280"><br>A Grand Lift entrance on the casino walkway, call panel by the door | <img src="docs/images/gallery/lift-atrium.jpg" width="280"><br>The lift atrium: the slim shafts rising out of the glass rotunda on the cinema level | <img src="docs/images/gallery/airlock-gate.jpg" width="280"><br>The airlock gate on the cinema bridge: the glass rotunda and the Grand Lift beyond |
 | <img src="docs/images/gallery/casino-floor.jpg" width="280"><br>West casino floor | <img src="docs/images/gallery/casino-bar.jpg" width="280"><br>A casino glass bar by the window | <img src="docs/images/gallery/casino-glass-bar.jpg" width="280"><br>A casino glass bar, stocked |
-| <img src="docs/images/gallery/holo-fish.jpg" width="280"><br>Giant holo fish round the rings, seen from an east casino window | <img src="docs/images/gallery/holo-fish-rings.jpg" width="280"><br>A holo fish swimming between the rings and the hub | <img src="docs/images/gallery/terrarium.jpg" width="280"><br>Terrarium |
+| <img src="docs/images/gallery/holo-fish.jpg" width="280"><br>Giant holo fish round the rings, seen from an east casino window | <img src="docs/images/gallery/holo-fish-rings.jpg" width="280"><br>A holo fish swimming between the rings and the hub | <img src="docs/images/gallery/terrarium.jpg" width="280"><br>The Terrarium (r23): the waterfall's rock cliff over the rock pool; the falling water shows only in game |
 | <img src="docs/images/gallery/sky-lounge.jpg" width="280"><br>Sky Lounge | <img src="docs/images/gallery/food-hall.jpg" width="280"><br>Food Hall | <img src="docs/images/gallery/arms-market.jpg" width="280"><br>Arms Market |
 | <img src="docs/images/gallery/red-carpet.jpg" width="280"><br>A red carpet down the resort walkway | <img src="docs/images/gallery/walkway-rest-stop.jpg" width="280"><br>A walkway rest stop: vending on the red carpet | <img src="docs/images/gallery/sky-deck-vending.jpg" width="280"><br>Vending on the Sky Deck, Brendan in the middle |
 | <img src="docs/images/gallery/resort-lobby.jpg" width="280"><br>Resort lobby: the ring elevator and the way to the spa | <img src="docs/images/gallery/pool-water.jpg" width="280"><br>Real water in the infinity pool | <img src="docs/images/gallery/pool-bar.jpg" width="280"><br>Pool bar on the resort deck |
@@ -153,7 +153,10 @@ full-size Earth as a grey ball.
 
 **Ring L (lower)**: the nightclub; the **west and east casinos**, with island bars and glass bars (6 more bars per
 casino floor in r9) and a staff-only **back office** (MANAGER, SECURITY, CASH, STAFF); the **arrivals hall**; the
-**Sky Lounge**; the **Terrarium**, an Arasaka Tower-style rainforest with ponds of real water and slatted bridges;
+**Sky Lounge**; the **Terrarium**, an Arasaka Tower-style rainforest with ponds of real water and slatted bridges,
+where (r23) a Burmese python and two emerald tree boas slither round the gardens and four iguanas dart about and bask,
+the ponds have rocky banks with plants leaning over the water and fish in it, and a waterfall pours down a rock cliff
+into the rock pool by the outer wall;
 the **North Hall**; the **Food Hall** (sushi, ramen, tacos, steakhouse, noodles, cafe); and the **Arms Market**,
 with Dogtown weapon stalls, Kurtz tents, black-market neon and a shooting range. Every bar on the station is
 stocked: bottles on the back-bar shelves, tumblers on the top shelves, glasses on the counters.
@@ -498,7 +501,7 @@ What `deploy.sh` does. Every step goes to `/var/log/crystal-palace/deploy-<time>
    `resources.load` as a text edit, so comments and formatting stay. Then it validates the new configuration with
    the server's own `--check-config`.
 5. **Restart and verify.** The server must be listening. All four resources must start, with the station's start line
-   (`started 0.15.0: build r22 ... 110 sectors`), the hotel line (`500 rooms ... bucket read yes, bucket move yes`),
+   (`started 0.16.0: build r23 ... 110 sectors`), the hotel line (`500 rooms ... bucket read yes, bucket move yes`),
    the lifts line (`lifts: 7 station lifts, network elevators on ...`), the sky line, the join spawn line
    (`join spawn: on -- every joiner starts at Here ...`), the shuttle line
    (`shuttle: /shuttle and /cp_shuttle open to everyone ...`) and the staff monitor's line
@@ -565,7 +568,7 @@ These lines appear in the server log after a good start (`journalctl -u <unit>` 
 [INF] [resource:crystal_palace] [crystal_palace] lifts: 2 of 7 lifts adopted at start (nobody on the station: each at its start floor); the rest wait for a game on the station to see them
 [INF] [resource:crystal_palace] [crystal_palace] lifts: North Lift (5 floors) point 1/1 mid-shaft z 15240.5: Food Hall - Arms Market in within 127 m, Grand Hotel in within 220 m, Staff Residences (staff only) in within 164 m, ...
 [INF] [resource:crystal_palace] [crystal_palace] monitor: /cp_monitor for staff (crystal_palace.staff, crystal_palace.admin, command.cp_go); the list every 3.0 s; on at 4 operator desk(s) within 2.5 m: 1 -15010.6 10508.6 15426.0; ...
-[INF] [resource:crystal_palace] [crystal_palace] started 0.15.0: build r22, station centre -15000.0 10500.0 14840.0 (radius 2600), 110 sectors, bucket 77, Sky Port -14997.5 10484.0 15416.0, NCX -3576.3 383.4 32.1
+[INF] [resource:crystal_palace] [crystal_palace] started 0.16.0: build r23, station centre -15000.0 10500.0 14840.0 (radius 2600), 110 sectors, bucket 77, Sky Port -14997.5 10484.0 15416.0, NCX -3576.3 383.4 32.1
 [INF] [resource:crystal_palace] [crystal_palace] guards: crew 1 (eject), dome 3 (eject), maintenance 1 (eject), residences 11 (eject), staff 2 (warn), vip 3 (out)
 [INF] [resource:crystal_palace] [crystal_palace] ncx: flights down land at NCX terminal -3576.3 383.4 32.1 heading 89.8; /shuttle flies up within 120 m of: NCX terminal -3576.3 383.4 32.1, NCX gate -2380.0 365.0 31.3, NCX pad -3847.2 383.6 27.3
 [INF] [resource:crystal_palace] [crystal_palace] landing guard: on -- after a move across the map a player who sinks more than 3 m below the mark is put back on it for 12 s (up to 3 times), fall damage off meanwhile: yes
@@ -989,6 +992,70 @@ character fails every one of them.
    (also at nothing door-like: what was under the crosshair), each step with the door's state read back, the
    outcome, and every failure.
 
+### The Terrarium's animals
+
+r23 (`crystal_palace` 0.16.0, `client/terrarium.lua`, `server/terrarium.lua`). Three snakes and four iguanas live in the
+Terrarium (sector L6): a Burmese python slithering along the outer garden beside the walk, an emerald tree boa round
+its own patch of the inner garden, another crossing the walk round the big ramon tree, and iguanas by the gate, between
+the east pond and the glass, and in the far garden. They are not in the world package: every player's game makes them
+itself, as Open77 local props (permission `world.props`; nobody else's game sees them), while its player is within 3
+degrees, 6 m (and 4 m in height) of the Terrarium, and takes them away again beyond 5 degrees / 10 m. Where each
+animal is follows from the server's clock alone, so every player sees every animal in the same place at the same
+moment:
+
+1. **The clock.** A game near the Terrarium asks the server for its clock (`crystal_palace:terrarium:clock`, at most
+   one answer a second per player) with its own time, keeps the answer with the shortest round trip and asks again
+   every 5 minutes while its player stays. The animals come out with the first answer, or after 4 s on the game's own
+   clock (logged), and move to the server's when its answer comes.
+2. **A snake** is 12 props: the frames of its flipbook (`generator/models/m_snake.py`: the body lying in each of 12
+   phases of the wave it slithers with; the python 2.4 m, the boas 1.7 m, custom models in the world package). Its head
+   moves round a closed loop at its speed (0.22 to 0.30 m/s) and lies still for a third of every cycle (90 to 120 s), at
+   a moment drawn from the snake's seed and the cycle's number, so it stops somewhere else each time. The frame for the
+   distance d its head has travelled, `round(12 d / wavelength) mod 12`, lies at the head, turned from its tail to its
+   head: the wave stands still on the ground while the snake moves through it, the way a real snake's body follows its
+   head. The other frames wait 2.5 m under the floor where they were last shown.
+3. **An iguana** is one prop, the game's iguana: darts of 0.5 to 2.4 m at about 2 m/s round its own polygon (a quick
+   turn first), a pause of a few seconds after each and a long bask every few darts. Its whole round is drawn once from
+   its seed, so it repeats and every game agrees where it is.
+4. **The routes** were made for the Terrarium as it stands (`generator/plan_terrarium_routes.py`, from the map the build
+   reads off it: tree trunks, palms, bins, poles, rocks, the lounge, the lamps, the ponds and the walk) and every build
+   checks them again (`generator/build23.py` with `generator/terrarium_lib.py`): every point of a snake's loop and of its
+   body clear of all of them, its body never far from its curve, the snakes 1.6 m apart, the iguanas 1 m off every
+   snake's loop and only one snake (S3) on the walk. A build whose Terrarium changed under a route stops and says which.
+
+![The Terrarium's animals: their routes at true scale](docs/images/terrarium-animals.png)
+
+Each game logs `[crystal_palace] terrarium: ...`: the clock, the animals made and removed, every failure (once a minute
+at most), and a summary with where every animal is every two minutes in the Terrarium; `/cp_terrarium` writes it into
+the game's log at once. The server logs each player's first question and a summary every 10 minutes. Animals farther
+than 40 m from the player move ten times a second, the nearer ones every frame.
+
+### The Terrarium's ponds and waterfall
+
+r23 (`crystal_palace_world` 1.0.21, `generator/build23.py`, `generator/waterfall_cliff.py`), made after the jungle pond and
+waterfall in Arasaka Tower (the game's own, measured in NCWE Studio):
+
+1. **The ponds.** The water was already the game's (r12: copies of a city pool's water patch, the look Arasaka Tower's
+   own jungle pond wears); what made the 31 pond cells read as swimming pools was round it. Now the water is to the
+   brim (5 cm under the garden) and as flat as the tower's pond (its scale z 0.1); the beds and the banks are the
+   garden's own dark matte floor (no tiles); the teal lights under the water are gone; the game's jungle rocks
+   (`desert_rocks_set_a`, look `jungle`) lie along every bank half in the water, fewer along the glass (none reach
+   through it), with the jungle plants of the tower's pond (philodendrons, xate, malva, grass) leaning over the water,
+   stones out in the water and five rings of the game's aquarium fish just under it. Every rock has a collision box,
+   and the animals keep off them.
+2. **The waterfall.** The old one (a combat zone waterfall sheet scaled down from the ceiling) is gone. A cliff of the
+   game's jungle rocks stands against the outer wall over the rock pool, from the pool's floor to the ceiling: big
+   flat-faced blocks either side, between them a notch whose back steps out as it goes down, staying 1.6 m behind the
+   falling water, boulders round the foot, ferns and philodendrons on the ledges (57 rocks, 20 plants, 45 collision
+   boxes). The water is the game's own Arasaka Tower jungle waterfall: its fall and foam (`q113_waterfall_big`,
+   `q113_waterfall_big_foam`) on a stone lip 18.75 m over the pool and the surface where it lands
+   (`q113_waterfall_surface`) 6.51 m out, set exactly as they are in the tower. Its sound is the game's waterfall
+   emitters at the fall's foot (a dark roar, 30 m; the splash, 15 m), and the tower jungle's birds call over the canopy
+   (three emitters, 50 m), all copies of the game's own sound nodes.
+
+NCWE Studio draws neither particles nor the water's surface: the cliff, the banks and the rocks were checked there, the
+falling water and the sound only show in the game.
+
 ### The table games
 
 `crystal_palace_games` (r21, 1.0.0) is a resource of its own, sent to the players' games (client scripts, no
@@ -1136,7 +1203,7 @@ fractions of a millisecond like the real one:
 ```bash
 python3 -m pip install lupa
 python3 tests/run_tests.py resources/crystal_palace world/crystal_palace.layout.json
-# ... 1365 checks, "ALL PASS" (the table's screen is checked in Chromium when Playwright is installed)
+# ... 1460 checks, "ALL PASS" (the table's screen is checked in Chromium when Playwright is installed)
 ```
 
 They cover:
@@ -1212,6 +1279,16 @@ They cover:
   the drawn pocket, the dice in the landing area), the props within the budget at the busiest tables. The screen in a
   real browser (Chromium): every button and key, every roulette bet read from where it is clicked, the craps layout,
   the poker buy-in and raise, the second press asked before standing up with chips at risk.
+- The Terrarium's animals (r23, [`tests/terrarium_server_test.lua`](tests/terrarium_server_test.lua),
+  [`tests/terrarium_client_test.lua`](tests/terrarium_client_test.lua)): the server's start line; a game's question
+  answered with the server's clock, the game's time and its number, at most one answer a second per player, other
+  players on their own, malformed questions dropped, an answer the platform refuses logged, a player who left and came
+  back answered at once. In the game: nothing made far from the Terrarium, the clock asked at its gate, the animals out
+  on the game's own clock after 4 s when no answer comes and moved to the server's when it does, every snake where the
+  server's clock puts it, 36 snake frames and 4 iguanas made without collision, the boa that crosses the walk lying on
+  its boards, the snakes' rests, the iguanas' rounds as drawn, every prop taken away on leaving and when the resource
+  stops, a refused prop logged once a minute, a snake missing frames still showing one, the clock asked again every
+  5 minutes, the summary every two minutes; and a server without props (one log line, nothing made).
 - Rejoins on the station.
 - The hotel: check-in, private copies, invites, visits, the corridor, suites, check-out, disconnects, all 500
   room doors, and servers without a bucket API or without `setPlayer`.
@@ -1301,9 +1378,21 @@ can you walk off an edge, glass down the open sides (448 panels), no invisible f
 Cloud Nine's door 2 m clear of the glass and the stage, its clouds close (1,056 big ones, nearest neighbours 1.44 m
 apart); the VIP rooms' sectors with a point outside each door, their doors D709 to D711 for VIP only, their glass
 6.4 m high with collision to the top, a roof of clouds inside each one's glass, no chandelier under it; both projects
-under NCWE Studio's 64 MiB. 711 doors and 110 sectors in all (world checks: 433). The server side (r22): the VIP rooms'
+under NCWE Studio's 64 MiB. 711 doors and 110 sectors in all. The server side (r22): the VIP rooms'
 guard walks a guest back out to the room's own point and leaves a VIP member alone, their doors refuse a guest and
 open for a VIP member, their tables refuse a guest (`vip_only`) and seat a VIP member, and the guards line.
+And (r23): the Terrarium's animals in the layout (a python, two boas, four iguanas) and the map of everything standing
+in the Terrarium their routes are checked against (244 obstacles: trunks, palms, bins, poles, the banks' rocks, the
+stones, the waterfall's cliff, the lounge, the lamps); every route clear (the snakes' heads and bodies off the ponds,
+the palms, the trunks and the lamps, off the walk but S3's), the snakes 1.6 m apart, the iguanas off their loops and
+the walk; the 24 snake frames in the package, placed once each out of sight; their pace and the iguanas' darts. The
+ponds' 31 dark beds and 64 banks, no light under the water, the banks' rocks and the stones half in the water, each
+with its collision, none through the glass, the plants over the water and none in it, the five fish rings; the old
+waterfall gone; the Arasaka Tower waterfall's fall, foam and surface once each, set as in the tower, pouring away from
+the wall into the rock pool clear of the walk; the cliff's rocks over the pool against the wall, none above the
+ceiling, its collision inside the pool's cells; the five sound emitters as copies of the game's nodes; the project
+under NCWE Studio's 64 MiB (world checks: 463). The server side (r23): the Terrarium's clock (one answer a second per
+player, malformed questions dropped, refusals logged) and its start line.
 
 Before each release, the deploy kit is also run against a copy of the real server (Open77 2.50.0+op77.223): a
 good deploy, a tampered kit (refused), a deliberately broken one (put back in under a minute), the
@@ -1376,6 +1465,18 @@ a seat, is refused the room's table (`vip_only`); the VIP stays in the room (`/c
 and plays; a guest plays roulette on the casino floor as before. The ACL as it was, r22 again over r22 keeps the
 wallets (`data/` carried over); the undo to r21 starts r21 again (708 doors, tables r21); every undo back to r16 with
 the builder on, the copy's `server.jsonc`, ACL and `resources/` as they were.
+For r23 (0.16.0, world 1.0.21, casino 1.0.2, games 1.1.0) the copy is brought to where the servers are (r17b, r19b,
+r20, r21, then r22 on both). A deliberately broken r23 (crystal_palace's manifest without `server/terrarium.lua`, so
+the animals' clock never starts) is put back by itself in 18 s: the Terrarium's line is not seen, and r22 runs again.
+r23 goes on over r22 with the update's exact command (Staging): the kit counts 3 snakes and 4 iguanas in the station
+list, the four resources start, the doors' line counts 711, the games' line 253 tables, and the Terrarium's line reads
+`terrarium: 0.16.0: the animals' clock answers the games (crystal_palace:terrarium:clock); the Terrarium's animals:
+3 snakes, 4 iguanas`. Two bots stand in for the players' games, one on the jungle walk by the gate and one by the
+waterfall's pool (a test teleport; `/cp_where`: `L6 Terrarium`), and ask for the clock as the games do: each is
+answered with the server's clock, its own time and its number, on its own; a second question 0.4 s after the first and
+a malformed one get no answer; the server logs each player's first question. r23 again over r23 keeps the stores
+(`data/` carried over); the undo to r22 starts r22 again (`started 0.15.0: build r22`, no Terrarium clock); every
+undo back to r16 with the builder on, the copy's `server.jsonc`, ACL and `resources/` as they were.
 For r19b (0.12.1) the copy is brought to where the servers are now (r17b, then r19: builder off, the palace r19),
 r19b goes on over r19 (Staging), is undone (back to r19), goes on Staging then Live, and four undos take it back to
 r16 with the builder on. The bots send what `client/ncdoors.lua` 0.12.1 sends, its reports included: the forcer's
@@ -1391,13 +1492,14 @@ notice; the late bot gets the remembered doors with the step that worked, never 
 ```text
 crystal-palace/
 ├─ resources/
-│  ├─ crystal_palace/            Lua resource 0.15.0 (server: main, spawn, shuttle, hotel, lifts, monitor, doors,
-│  │                             ncdoors, medbay; client: sky + sectors, lifts, monitor, zones, doors, ncdoors; ui/:
+│  ├─ crystal_palace/            Lua resource 0.16.0 (server: main, spawn, shuttle, hotel, lifts, monitor, doors,
+│  │                             ncdoors, medbay, terrarium; client: sky + sectors, lifts, monitor, zones, doors,
+│  │                             ncdoors, terrarium; ui/:
 │  │                             the staff monitor's panel, the area name)
 │  ├─ crystal_palace_games/      Lua resource 1.1.0 (r21, the table games: server: main, wallet, blackjack, baccarat,
 │  │                             roulette, craps, poker; client: main, camera, props; shared: tables (generated),
 │  │                             rules, config; web/: the table's screen and the card faces)
-│  ├─ crystal_palace_world/      NCWE world 1.0.20: open77.lua, ncwe-export.json, dist/crystal-palace-world.zip
+│  ├─ crystal_palace_world/      NCWE world 1.0.21: open77.lua, ncwe-export.json, dist/crystal-palace-world.zip
 │  └─ crystal_palace_casino/     NCWE world 1.0.2 (r20, the Galleria Casino; r21: the felts, Cloud Nine, the games'
 │                                models; r22: the VIP rooms): open77.lua, ncwe-export.json, dist/crystal-palace-casino.zip
 ├─ world/
@@ -1407,7 +1509,9 @@ crystal-palace/
 │  └─ crystal_palace.layout.json sectors, points, lifts, hotel rooms (input for station.lua)
 ├─ generator/                    Python that builds the world from base-station.ncwe, station.lua and tables.lua from the
 │                                layout; models/ (the models made for the station and the games, ids.json,
-│                                asset_bounds.json) and vfx/ (the r15 effects)
+│                                asset_bounds.json) and vfx/ (the r15 effects); r23: waterfall_cliff.py (the
+│                                waterfall's cliff), terrarium_lib.py, plan_terrarium_routes.py and
+│                                terrarium_routes.json (the animals' map and routes)
 ├─ deploy/
 │  ├─ deploy.sh, rollback.sh     the server side of the kit (backup, guard, install, verify, put back)
 │  ├─ tools/                     jsonc load-rule editor, config check, query/log helpers
@@ -1416,7 +1520,8 @@ crystal-palace/
 ├─ tests/                        run_tests.py + harness.lua, server_test.lua, client_test.lua, world_checks.py,
 │                                lifts_e2e.py + elevators_fake.lua, doors_server_test.lua, doors_client_test.lua,
 │                                ncdoors_server_test.lua, ncdoors_client_test.lua, medbay_server_test.lua,
-│                                games_server_test.lua, games_client_test.lua, games_screen_test.py (+ games_states.*)
+│                                games_server_test.lua, games_client_test.lua, games_screen_test.py (+ games_states.*),
+│                                terrarium_server_test.lua, terrarium_client_test.lua
 └─ docs/
    ├─ SECTORS.md                 every sector with its bounds
    └─ images/                    hero.jpg, social-preview.jpg (for GitHub's Settings > Social preview),
@@ -1450,7 +1555,14 @@ crystal-palace/
   sees the screen fade and stands in front of the door. Give VIP members `crystal_palace.vip` in Warden (or
   `acl.jsonc`): without it nobody but staff gets in. The fixed call panels, the dome's floor and the mansions' stairs
   are checked by the world checks and seen in Studio, not yet walked in game.
-- **The lift lobbies' glass domes** asked for in r20 are not in r22 either: a later release.
+- **New in r23, to check in game: the Terrarium.** The waterfall's water, foam and spray are the game's Arasaka Tower
+  effects set as in the tower, and its sounds the game's own; NCWE Studio draws neither, so how they look and sound
+  on the new cliff is seen only in game (the cliff and its notch were checked against the water's path in Studio).
+  The pond water is the game's (as since r12) over the new dark beds; the fish rings are the game's aquarium fish.
+  The animals are each game's own props: the snakes' flipbook frames, the iguana model (the game's photo-mode iguana)
+  and their moves are tested against stand-ins for Open77's props; `/cp_terrarium` writes where every animal is into
+  the game's log. Players restart the game through the launcher once (the world package is new).
+- **The lift lobbies' glass domes** asked for in r20 are not in r23 either: a later release.
 
 - **Screenshots come from NCWE Studio's editor.** Its night preview has no eye adaptation (the gallery lifts the
   shadows of those shots a little), draws no glow and leaves the paintings' canvases plain, so the game itself is
@@ -1558,6 +1670,7 @@ crystal-palace/
 
 | Kit | World | Resource | Highlights |
 |---|---|---|---|
+| r23 | 1.0.21 (r23) + casino 1.0.2 | 0.16.0 + games 1.1.0 | From the server owner: "add snakes and iguanas to the terrarium that move around add real pond water and waterfall". **The animals**: a Burmese python and two emerald tree boas (flipbook models made for them, 12 frames each) slither round the Terrarium's gardens, one across the jungle walk, and four of the game's iguanas dart and bask; every game makes them as its own props and moves them by the server's clock (`crystal_palace:terrarium:clock`), so every player sees each animal in the same place; routes planned on a map of the Terrarium and checked on every build; `/cp_terrarium`. **The ponds** made like Arasaka Tower's jungle pond: water to the brim, dark beds and banks, the game's jungle rocks along every bank, plants over the water, stones and fish in it, no pool lights. **The waterfall**: a cliff of the game's jungle rocks to the ceiling with the game's own Arasaka Tower waterfall pouring off its lip into the rock pool, its sound and the tower jungle's birds. The deploy kit also checks the Terrarium's clock line. 1460 tests (world checks 463); sim deploy r22 -> a broken r23 (put back) -> r23, clock bots, r23 again, undone to r16. |
 | r22 | 1.0.20 (r22) + casino 1.0.2 | 0.15.0 + games 1.1.0 | From the server owner's list. **The VIP rooms**: the Galleria Casino's Platinum Room, High Limit and Private Salon under roofs of balloon clouds (1,636), their glass 6.4 m high, a glass double door each (D709 to D711) for VIP members (ACL `crystal_palace.vip`; staff too), their own sectors (`VP`, `VH`, `VS`, guard `vip`: a guest who gets in is walked back out to the casino floor) and their 17 tables for VIP members only. **Cloud Nine**: the clouds close together (2,359: a 2 m grid of big clouds with small ones between), the door off the window (2 m from the glass and the DJ stage). **Fixes**: the lifts' call buttons, covered at 19 of 23 landings by the entrances' columns and the common lifts' door posts (and at 7 by a trash can), are all clear; the Head Admin Dome's floor whole; 186 dark ridges gone from the floors (turned-over floor tiles standing up through them: the dome, the walkways, the bridges, the lift plinth, the mansions' top steps); every mansion's stairs (40 Penthouses, 8 Staff Residences) land on the upper floor with glass along the open sides, where r21 left a gap to fall through. The deploy kit also checks the guards line (a guarded sector without settings is put back) and the VIP tables. 1365 tests (world checks 433); sim deploy r21 -> a broken r22 (put back) -> r22, VIP bots, r22 again, undone to r16. |
 | r21 | 1.0.19 (r21) + casino 1.0.1 | 0.14.0 + games 1.0.0 | From the server owner's list. **The table games** (`crystal_palace_games`): blackjack, Texas hold'em, roulette, craps and baccarat at all 253 tables of the Galleria Casino and ring L's halls, by their real rules, dealt and settled by the server, played with casino chips (10,000 to start, a daily top-up at the cashier's window, `/chips`; the server's money untouched); E at a free seat sits you down, a table camera frames the felt (five views, V), the cards, chips, wheel, ball and dice are drawn on the table, a screen with a button and a key for every bet and decision. 98 models made for the games (cards, chips, dice, ball, pucks, dealer button), a roulette layout and a baccarat felt on their tables, the cashier's showcase. `/cp_tables`, `/cp_chips`. **Cloud Nine**: the nightclub's VIP lounge in ring L's last unbuilt stretch under a roof of Clouds' balloon clouds (1,876), door D708, sector `CN`. 1328 tests (world checks 416); sim deploy r19b -> r21 (and a broken r21, put back), bots at every game, r21 again (wallets kept), r20 -> r21, undone to r16. |
 | r20 | 1.0.18 (r20) + casino 1.0.0 | 0.13.0 | From the server owner's lists. **The Galleria Casino**: 1.5 km of casino all round the Galleria's ring (its own world package, `crystal_palace_casino`): twenty zones from foyer to foyer -- four slots halls with prize supercars, table pits, a poker room, a baccarat room, three stocked bars, a lounge with a piano, the Platinum Room, High Limit, a Private Salon, a sportsbook, the cashier's cage -- 1,536 slot machines, 209 tables, 184 chandeliers, its own sector `W2C`, glass doors D706 and D707 from the Galleria (no door's id changed). **Doors**: the plain glass double door in every glass doorway (r17's needed Body to open). **Lifts**: each landing's surround fitted to its lift's real door. **Ventilation** all through the palace: supply mains between the pilasters of every hall, supply and return grilles, 2,216 ceiling diffusers (one in every hotel room). Also: signs onto their walls, the Resort & Spa (saunas, changing rooms, massage bays, infinity edges), the hotel rooms furnished, the station's hologram in eight lobbies, the Medbay, the crew quarters and the Palace Core on ring L. 1104 tests (world checks 397); sim deploy r17b, r19b, r20 on Staging, undone to r16. |

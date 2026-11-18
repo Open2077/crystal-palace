@@ -24,8 +24,8 @@
 #      many doors as the kit's station list has) and, from r19, its Night City doors line; r21: crystal_palace_games'
 #      start line (as many tables as the kit's table list has); r22: crystal_palace's guards line (every guarded
 #      sector has its guard's settings; the VIP rooms' guard holds as many sectors as the kit's station list gives it)
-#      and as many VIP tables as the kit's table list has; no script errors from them, at least as many resources
-#      started as before
+#      and as many VIP tables as the kit's table list has; r23: crystal_palace's Terrarium line (the kit's snakes and
+#      iguanas); no script errors from them, at least as many resources started as before
 #   6. anything off -> puts the backup back and restarts (rollback.sh), exit 1
 set -Eeuo pipefail
 
@@ -65,9 +65,12 @@ KIT_TABLES="$(grep -cE '^      id = "[GL][0-9]{3}",' "$KIT/resources/crystal_pal
 # r22: the VIP rooms -- their tables (vip = true in the table list) and their sectors (guard "vip" in the station list)
 KIT_VIP_TABLES="$(grep -cE '^      vip = true,' "$KIT/resources/crystal_palace_games/shared/tables.lua" || true)"
 KIT_VIP_SECTORS="$(grep -E '^ *\{ id = "[A-Z][A-Z0-9]*", name = ' "$KIT/resources/crystal_palace/shared/station.lua" | grep -vE '\{ id = "D[0-9]{3}"' | grep -c 'guard = "vip"' || true)"
+# r23: the Terrarium's animals (the station list's wildlife: snakes and iguanas)
+KIT_SNAKES="$(grep -cE '^            \{ id = "S[0-9]+", species = ' "$KIT/resources/crystal_palace/shared/station.lua" || true)"
+KIT_IGUANAS="$(grep -cE '^            \{ id = "I[0-9]+", seed = ' "$KIT/resources/crystal_palace/shared/station.lua" || true)"
 log "kit: casino package $(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(d["sha256"][:16], d["bytes"], "bytes, exported", d["exportedUtc"])' "$KIT/resources/crystal_palace_casino/ncwe-export.json")"
 log "kit: crystal_palace_games $(sed -n 's/^version "\(.*\)"/\1/p' "$KIT/resources/crystal_palace_games/open77.lua") (${KIT_TABLES} tables in its table list, ${KIT_VIP_TABLES} of them for VIP members)"
-log "kit: crystal_palace $(sed -n 's/^version "\(.*\)"/\1/p' "$KIT/resources/crystal_palace/open77.lua") (${KIT_DOORS} doors and ${KIT_VIP_SECTORS} VIP rooms in its station list), world package $(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(d["sha256"][:16], d["bytes"], "bytes, exported", d["exportedUtc"])' "$KIT/resources/crystal_palace_world/ncwe-export.json")"
+log "kit: crystal_palace $(sed -n 's/^version "\(.*\)"/\1/p' "$KIT/resources/crystal_palace/open77.lua") (${KIT_DOORS} doors, ${KIT_VIP_SECTORS} VIP rooms, ${KIT_SNAKES} snakes and ${KIT_IGUANAS} iguanas in its station list), world package $(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(d["sha256"][:16], d["bytes"], "bytes, exported", d["exportedUtc"])' "$KIT/resources/crystal_palace_world/ncwe-export.json")"
 
 # ---------------------------------------------------------------- 1. checks
 log "step 1/6: checks"
@@ -257,6 +260,7 @@ ncxline="$(grep -a -m1 -E '\[crystal_palace\] ncx: flights down land at ' <<<"$o
 monitorline="$(grep -a -m1 -E '\[crystal_palace\] monitor: /' <<<"$out" || true)"
 ncdoorsline="$(grep -a -m1 -E "\[crystal_palace\] ncdoors: Night City's doors that ask for a skill: " <<<"$out" || true)"
 guardsline="$(grep -a -m1 -E '\[crystal_palace\] guards: ' <<<"$out" || true)"
+terrariumline="$(grep -a -m1 -E "\[crystal_palace\] terrarium: [0-9.]+: the animals' clock answers the games" <<<"$out" || true)"
 AFTER_STARTED="$(started_count <<<"$out")"
 log "listening : ${listening:-<not seen>}"
 log "world     : ${world:-<not seen>}"
@@ -276,6 +280,7 @@ log "monitor   : ${monitorline:-<not seen>}"
 log "doors     : ${doors:-<not seen>}"
 log "nc doors  : ${ncdoorsline:-<not seen>}"
 log "guards    : ${guardsline:-<not seen>}"
+log "terrarium : ${terrariumline:-<not seen>}"
 log "games     : ${games:-<not seen>}"
 log "tables    : ${gamesline:-<not seen>}"
 log "resources started: $AFTER_STARTED (before: $BEFORE_STARTED)"
@@ -332,6 +337,16 @@ if [ "${KIT_VIP_SECTORS:-0}" -gt 0 ]; then
   case "$guardsline" in *"NO SETTINGS"*) put_back "guarded sectors without their guard's settings would be open to everyone: ${guardsline##*open to everyone: }" ;; esac
   case "$guardsline" in *" vip $KIT_VIP_SECTORS (out)"*) log "VIP rooms: $KIT_VIP_SECTORS, for the crystal_palace.vip permission (staff and admins too); a guest who gets in is walked back out" ;;
     *) put_back "crystal_palace's guards line does not give the VIP rooms' guard the kit's $KIT_VIP_SECTORS rooms: ${guardsline##*guards: }" ;; esac
+fi
+# r23: the Terrarium's clock (server/terrarium.lua) logs the animals it serves: no line = no module; other counts =
+# another station list than the kit's
+if [ -f "$KIT/resources/crystal_palace/server/terrarium.lua" ]; then
+  [ -n "$terrariumline" ] || put_back "crystal_palace's Terrarium clock did not log its start line (server/terrarium.lua failed to load?)"
+  case "$terrariumline" in
+    *"the Terrarium's animals: $KIT_SNAKES snakes, $KIT_IGUANAS iguanas"*) log "the Terrarium: $KIT_SNAKES snakes and $KIT_IGUANAS iguanas, on the server's clock" ;;
+    *) put_back "crystal_palace's Terrarium does not run the kit's $KIT_SNAKES snakes and $KIT_IGUANAS iguanas: ${terrariumline##*animals: }" ;;
+  esac
+  case "$terrariumline" in *"no iguana model"*) log "WARNING: no iguana model in this build: the iguanas stay in" ;; esac
 fi
 # Night City's doors that ask for a skill (server/ncdoors.lua, r19) log their settings at start: no line = no module
 if [ -f "$KIT/resources/crystal_palace/server/ncdoors.lua" ]; then
@@ -399,6 +414,7 @@ if [ -f "$KIT/resources/crystal_palace/server/ncdoors.lua" ]; then
 fi
 log "in game (staff): /cp_monitor = the live staff monitor (who is in which sector, every 3 s; it also comes on at the operator desks in the Head Admin Dome's monitoring office); the Staff Residences (North Lift) are staff only"
 log "in game (r21): the casino's tables (the Galleria Casino, ring L's halls) -- walk up to a free seat, press E, play blackjack, Texas hold'em, roulette, craps or baccarat with casino chips (10,000 to start; the cashier's window tops a short wallet up once a day; /chips); V changes the table camera, Backspace stands up"
+log "in game (r23): the Terrarium (L6): three snakes slither round its gardens (a python by the walk, two boas) and four iguanas dart about and bask -- every player sees each one in the same place; /cp_terrarium writes where they are into the game's log"
 log "in game (r22): the Galleria Casino's VIP rooms (the Platinum Room, High Limit, the Private Salon) under their cloud roofs: their glass doors and their tables are for VIP members (ACL permission crystal_palace.vip; staff and admins too); a guest who gets in is walked back out to the casino floor"
 log "in game (r21, staff): /cp_tables [status | reset <id> | pose <chair|stool|stand> <fwd> <up> | find]; admins: /cp_chips <id> [set|add|take <n>]; the wallets live in resources/crystal_palace_games/data (kept by every deploy)"
 log "undo: sudo bash $BACKUP/rollback.sh $TARGET $UNIT $BACKUP"
