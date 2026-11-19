@@ -227,8 +227,14 @@ ok("r26: the airlock holds open until the welcome or the safe-flight line has be
    AC["holdOpenMs"] >= need, (AC["holdOpenMs"], need))
 ok("r26: the seal's clunk is inside its clip, the release starts within 0.3 s of the open", 0 < AC["sounds"]["seal"]["clunkAt"] < AC["sounds"]["seal"]["seconds"]
    and 0 <= AC["releaseDelayMs"] <= 300)
-ok("r26: the airlock door is D028 (the Sky Deck's gate), arrivals from its back (the gangway)",
-   AC["doors"]["D028"] is not None and AC["doors"]["D028"]["arrive"] == "back" and AC["voice"] == "zira")
+_d28 = next(d for d in L["r17"]["doors"] if d["id"] == "D028")
+_d712 = next(d for d in L["r17"]["doors"] if d["id"] == "D712")
+_fw28 = (-math.sin(math.radians(_d28["yaw"])), math.cos(math.radians(_d28["yaw"])))
+ok("r27: the airlock door is D028 (the Sky Deck's gate), arrivals from its front -- Cynosure's airlock door turned to the "
+   "gangway, its chamber face towards the hatch (D712)",
+   AC["doors"]["D028"] is not None and AC["doors"]["D028"]["arrive"] == "front" and AC["voice"] == "zira" and
+   _d28.get("fitting") == "airlock" and
+   _fw28[0] * (_d712["x"] - _d28["x"]) + _fw28[1] * (_d712["y"] - _d28["y"]) > 0, (_d28.get("yaw"), _d28.get("fitting")))
 report("airlock sounds (r26)", {i + 1: r for i, r in enumerate(results)})
 
 # ---------------------------------------------------------------------------------------------- Brendan's voice (r26c)

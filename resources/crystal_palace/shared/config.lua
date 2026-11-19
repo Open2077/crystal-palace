@@ -273,10 +273,9 @@ CrystalPalace.config = {
         autoRadius = 2.5,
     },
 
-    -- r26 (0.18.0): the Sky Deck's airlock. The round vault door at the deck's gate does not simply open: F (or the
-    -- game's interact) at it starts a cycle (server/airlock.lua) for everyone in the bucket -- steam fights at the holes
-    -- round the door's lock ring and its bore (Phantom Liberty's Cynosure steam jets), the vent hisses and the
-    -- announcer says "Pressure differential detected. Pressure stabilizing. Please wait."; then the door opens for
+    -- r26 (0.18.0): the Sky Deck's airlock. The door at the deck's gate does not simply open: F (or the game's
+    -- interact) at it starts a cycle (server/airlock.lua) for everyone in the bucket -- steam fights at the door's seals
+    -- (Phantom Liberty's Cynosure steam jets), the vent hisses and the announcer says "Pressure differential detected. Pressure stabilizing. Please wait."; then the door opens for
     -- everyone with a last burst and "Operation completed. Operation completed. Welcome to the Crystal Palace."
     -- (arrivals, from the gangway) or "... Have a safe flight." (departures); when it shuts again (holdOpenMs, the
     -- doorway clear) the lock bites with a puff. The sounds are the resource's own (audio/*.mp3: the announcer made with
@@ -284,14 +283,18 @@ CrystalPalace.config = {
     -- as it starts to open, the seal's clunk as it shuts (the players' games time the door and tell the server:
     -- closeAnimMs is only the start). r26b: each game plays them itself on the server's cue (audio = "client"): the
     -- machine at the door, the announcer as the station's PA -- the same on both sides of the door, in the gangway as on
-    -- the deck (the owner heard no announcer in the gangway with r26's server sounds).
+    -- the deck (the owner heard no announcer in the gangway with r26's server sounds). r27 (0.19.0): both Sky Port doors
+    -- are Cynosure's own airlock doors (q305_airlock_doors: the chamber where V sees Songbird's memory), a rectangular
+    -- leaf sliding sideways in a thick industrial bulkhead (world 1.0.25), and the steam comes out of that door's own
+    -- crevices, measured in NCWE Studio.
     airlock = {
         enabled = true,
         command = "cp_airlock",        -- operators: /cp_airlock [status | cycle <door> [depart] | on | off] (ACL command.cp_airlock)
-        -- the airlocks: station door id -> the side arrivals come from, "back" (the door's -forward side: the lock rings)
-        -- or "front". D028: the Sky Deck's gate, arrivals come up the gangway from the ship. The hatch by the ship
-        -- (D712, the same door) can be one too -- D712 = { arrive = "back" } -- arrivals then cycle twice.
-        doors = { D028 = { arrive = "back" } },
+        -- the airlocks: station door id -> the side arrivals come from, "front" (the door's +forward side: r27, its
+        -- chamber face, the gangway's) or "back". D028: the Sky Deck's gate, arrivals come up the gangway from the ship.
+        -- The hatch by the ship (D712, the same door, its chamber face to the gangway too) can be one as well --
+        -- D712 = { arrive = "back" } (arrivals come out of the ship on its back) -- arrivals then cycle twice.
+        doors = { D028 = { arrive = "front" } },
         voice = "zira",                -- the announcer: "zira" (a woman's voice) or "david" (both ship)
         audio = "client",              -- (r26b) "client": each game within hearRadius plays the sounds on the server's cue
                                        -- (client/airlock.lua, logged in the game); "server": r26's Play3DSound (one
@@ -308,9 +311,10 @@ CrystalPalace.config = {
         holdOpenMs = 14000,            -- an airlock shuts this long after it opened, once the doorway is clear (r26b: the
                                        -- door takes ~6.4 s to open in the game: it stands open ~7.5 s; the line ends ~6.9 s
                                        -- after the open; other doors: doors.closeAfterMs)
-        closeAnimMs = 6400,            -- the door's closing in the game until its lock bites, before any game measured it
-                                       -- (r26b: the games measured 6.3..6.6 s on 2026-11-18; r26 had 1.2)
-        openAnimMs = 6400,             -- (r26b) ...and its opening
+        closeAnimMs = 3000,            -- the door's closing in the game until its lock bites, before any game measured it
+                                       -- (r27: Cynosure's sliding airlock door; r26b's round door took 6.3..6.6 s; the
+                                       -- games time every cycle and the seal lines up with what they measured)
+        openAnimMs = 3000,             -- (r26b) ...and its opening
         settleMarginMs = 2500,         -- (r26b) a game's report against the server's change of an airlock is dropped for
                                        -- the door's opening or closing and this
         hearRadius = 40.0,             -- the sounds reach this far (silent beyond) ...
@@ -328,21 +332,30 @@ CrystalPalace.config = {
             departure = { file = "audio/airlock_departure_%s.mp3", seconds = { zira = 6.61, david = 6.61 },
                           speechEnds = { zira = 5.5, david = 5.49 }, volume = 1.0 },
         },
-        -- the steam: one jet per hole, in the door's own frame (metres from its pivot, the bore's middle: across the
-        -- door, forward = the deck's side, up), pointing out of the face and a little outwards. The Cynosure door's lock
-        -- ring (its back face) has its holes on a ring 1.25 m round the bore; on its front the bore's rim (1.12 m) vents.
+        -- r27: the steam comes out of the door's own crevices. Cynosure's airlock door (q305_airlock_doors), measured with
+        -- rays in NCWE Studio (world/crystal_palace.layout.json r27.airlock.door): a 6 cm groove up each side of its
+        -- leaf and a recessed band over and under it, the same on both faces. Each jet sits in its groove (metres in the
+        -- door's own frame: across from its middle, up from its floor, depth = how far the groove's bottom lies from the
+        -- door's plane) and blows straight out of the face, a little towards the leaf (the sides: the jambs stand right
+        -- beside the grooves), down (over the leaf: the header over it) or up (under it: the sill), so the steam rolls
+        -- off the door instead of into its frame. The world checks hold these numbers to the measured ones.
         steam = {
             effect = "ep1\\fx\\quest\\q305\\cerberus\\q305_cerberus_steam_jet.effect",   -- Cynosure's (10 s of bursts)
-            boreUp = 0.95,             -- the bore's middle above the door's floor
-            angles = { -30, 0, 30, 60, 90, 120, 150, 180, 210 },   -- round the bore (0 = across, 90 = up): none in the floor
-            back = { forward = -0.45, radius = 1.25, out = 1.0, spread = 0.55 },
-            front = { forward = 0.93, radius = 1.12, out = 1.0, spread = 0.45 },
+            centreUp = 1.25,           -- the doorway's middle over the door's floor: the machine's sounds play there
+            sides = { across = 0.715, depth = 0.073, from = 0.322, to = 2.322, jets = 4, toward = 0.15, rise = 0.10 },
+            top = { up = 2.492, depth = 0.053, from = -0.33, to = 0.33, jets = 3, rise = -0.15 },
+            bottom = { up = 0.162, depth = 0.053, from = -0.33, to = 0.33, jets = 3, rise = 0.20 },
+            -- Cynosure's own vapour over the doorway (d_freezer_vapour_side: two over door A's outer face, 0.44..0.49 m out
+            -- at the top of the opening), on both faces while the airlock cycles (pressure -> the release)
+            vapour = { effect = "base\\fx\\devices\\freezer\\d_freezer_vapour_side.effect",
+                       points = { { across = -0.348, depth = 0.485, up = 2.472, yaw = -85 },
+                                  { across = 0.216, depth = 0.437, up = 2.472, yaw = -85 } } },
             groups = 6,                -- the jets start in six groups ...
             staggerMs = 125,           -- ... this far apart: they fight, they do not pulse together
             afterOpenMs = 900,         -- the pressure jets vent on this long after the door opens
-            releaseMs = 3200,          -- the burst as the door opens: every hole again, this long
-            sealMs = 1600,             -- the puff as the lock bites: the holes over the bore, this long
-            sealAngles = { 60, 90, 120 },
+            releaseMs = 3200,          -- the burst as the door opens: every jet again, this long
+            sealMs = 1600,             -- the puff as the lock bites: the bands over and under the leaf, this long
+            sealSeams = { "top", "bottom" },
             streamingRadius = 60.0,
         },
     },

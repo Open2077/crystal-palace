@@ -112,7 +112,7 @@ end
 -- boot
 TriggerEvent("onResourceStart", "crystal_palace")
 H.run(H.now + 10)
-check("starts and logs the layout", H.find("started 0%.18%.3: build") ~= nil, H.logs[1])
+check("starts and logs the layout", H.find("started 0%.19%.0: build") ~= nil, H.logs[1])
 -- r22: the guards and the sectors each holds (the deploy kit checks the VIP rooms' guard and that none is unset)
 check("logs its guards: the VIP rooms' guard holds the three VIP rooms, every guarded sector has settings",
     H.find("guards: crew 1 %(eject%), dome 3 %(eject%), maintenance 1 %(eject%), residences 11 %(eject%), staff 2 %(warn%), vip 3 %(out%)$") ~= nil
@@ -120,8 +120,9 @@ check("logs its guards: the VIP rooms' guard holds the three VIP rooms, every gu
 check("server sky absent is logged once", H.count("not set by the server") == 1)
 -- r26: the airlock module loads with the rest (its own tests: airlock_server_test.lua); this stand-in server has no
 -- package audio and no effects registry, which its start line says
-check("r26: the airlock's start line with the others: D028, the sounds played by the games (r26b), the effects API this server lacks",
-    H.find("airlock: on %-%- 1 door%(s%): D028 sky deck gate %(arrivals from its back, 18 jets%); .-sounds each game's own %(cues .-NO Open77%.effects") ~= nil)
+check("r26: the airlock's start line with the others: D028 (r27: its crevices' jets and vapour), the sounds played by the games (r26b), the effects API this server lacks",
+    H.find("airlock: on %-%- 1 door%(s%): D028 sky deck gate %(arrivals from its front, 28 jets: 16 up the sides, 6 over and 6 "
+        .. "under the leaf, both faces; 4 vapour%); .-sounds each game's own %(cues .-NO Open77%.effects") ~= nil)
 
 -- 1. cp_go from NCX
 at(1, cfg.ncx.arrival, 0)

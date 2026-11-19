@@ -1,22 +1,26 @@
--- Crystal Palace (server): the Sky Deck's airlock (r26, 0.18.0; r26b, 0.18.1: the sounds played by each game).
+-- Crystal Palace (server): the Sky Deck's airlock (r26, 0.18.0; r26b, 0.18.1: the sounds played by each game; r27, 0.19.0:
+-- Cynosure's own airlock door, the steam out of its crevices).
 --
--- The round vault door at the Sky Deck's gate (config.airlock.doors: D028) is an airlock. It does not simply open: a
+-- The door at the Sky Deck's gate (config.airlock.doors: D028) is an airlock. r27: it is Cynosure's airlock door
+-- (q305_airlock_doors, the chamber of Songbird's memory: a rectangular leaf sliding sideways in a thick bulkhead; world
+-- 1.0.25), its chamber face (the +forward side) to the gangway. It does not simply open: a
 -- player presses F (or the game's interact) at it and their game asks the server (crystal_palace:airlock:request; a door
 -- that moved in their game anyway is reported by client/doors.lua and comes here as the same ask). The server checks the
 -- ask -- the door is an airlock, the player stands at it (reach, on its level, a palace bucket), not too often, the door
 -- shut and not cycling already -- and cycles it for everyone in that bucket:
---   * pressure: the lock lets go and steam fights at the seal -- Phantom Liberty's Cynosure steam jets out of the holes
---     round the door's lock ring and round its bore (Open77.effects.create, one jet per hole, in six groups that start
---     apart, each expiring with the cycle); the vent's sound and the announcer: "Pressure differential detected.
---     Pressure stabilizing. Please wait.";
+--   * pressure: the lock lets go and steam fights at the seals -- Phantom Liberty's Cynosure steam jets out of the door's
+--     own crevices (r27, config.airlock.steam: up the grooves either side of its leaf and out of the bands over and under
+--     it, on both faces, as measured in NCWE Studio; Open77.effects.create, in six groups that start apart, each expiring
+--     with the cycle) and Cynosure's own vapour pouring over the doorway; the vent's sound and the announcer: "Pressure
+--     differential detected. Pressure stabilizing. Please wait.";
 --   * open (the line's last word and a beat later): the door opens for everyone (server/doors.lua), the release sound
---     with it (the clamps, the rush, the servo), a burst out of every hole, and the announcer: "Operation completed.
+--     with it (the clamps, the rush, the servo), a burst out of every crevice, and the announcer: "Operation completed.
 --     Operation completed. Welcome to the Crystal Palace." when the asker came from the arrivals' side (the gangway),
 --     "... Have a safe flight." when they were leaving;
 --   * sealed: the door stays open holdOpenMs (the line done) and shuts once the doorway is clear (server/doors.lua);
 --     the seal sound is started so its clunk lands when the door's lock bites -- the players' games time the door's
 --     closing and opening (crystal_palace:airlock:timing) and the server lines the seal up with what they measured
---     (config closeAnimMs until one has) -- with a puff of steam over the bore at that moment.
+--     (config closeAnimMs until one has) -- with a puff of steam out of the bands over and under the leaf then.
 -- The sounds (r26b, config airlock.audio = "client"): the server sends each game in the bucket within hearRadius a cue
 -- (crystal_palace:airlock:cue) at the moment a sound starts, and the game plays it itself (client/airlock.lua): the
 -- machine at the door (3D), the announcer as the station's PA (2D, full volume within paRadius of the door, on either
@@ -58,7 +62,7 @@ local PA_RADIUS = tonumber(acfg.paRadius) or 12.0
 local HEAR = tonumber(acfg.hearRadius) or 40.0
 local FULL = tonumber(acfg.fullRadius) or 4.0
 local LOG_EVERY_MS = tonumber(acfg.logEveryMs) or 60000
-local BORE_UP = tonumber(STEAM.boreUp) or 0.95
+local CENTRE_UP = tonumber(STEAM.centreUp) or tonumber(STEAM.boreUp) or 1.25     -- r27: the doorway's middle
 local GROUPS = math.max(1, math.floor(tonumber(STEAM.groups) or 6))
 local STAGGER_MS = tonumber(STEAM.staggerMs) or 125
 local AFTER_OPEN_MS = tonumber(STEAM.afterOpenMs) or 900
@@ -82,7 +86,7 @@ local function speechEnds(kind)
 end
 local OPEN_DELAY_MS = math.floor((speechEnds("pressure") or 5.2) * 1000 + OPEN_BEAT_MS + 0.5)
 
--- ------------------------------------------------------------------ the airlocks and their holes
+-- ------------------------------------------------------------------ the airlocks and their crevices
 local doorById = {}
 for _, d in ipairs(layout.doors or {}) do doorById[d.id] = d end
 local AIRLOCKS, airlockIds, unknown = {}, {}, {}
@@ -104,26 +108,73 @@ local function quatFromZ(v)
 end
 CrystalPalace.airlockQuat = quatFromZ        -- for the tests
 
---- the door's frame: right (across), forward (its +y at yaw 0: the deck's side), the bore's middle
+--- the unit quaternion of a turn by `deg` degrees about +Z (an effect's yaw, as the world's)
+local function quatYaw(deg)
+    local h = math.rad(deg) / 2.0
+    return { x = 0.0, y = 0.0, z = math.sin(h), w = math.cos(h) }
+end
+
+--- the door's frame: right (across), forward (its +y at yaw 0: r27, its chamber face), the doorway's middle
 local function frame(d)
     local yaw = math.rad(tonumber(d.yaw) or 0)
     return { x = math.cos(yaw), y = math.sin(yaw) }, { x = -math.sin(yaw), y = math.cos(yaw) },
-        { x = d.x, y = d.y, z = d.z + BORE_UP }
+        { x = d.x, y = d.y, z = d.z + CENTRE_UP }
 end
 
-local function holes(d, face, angles)
-    local right, fwd, c = frame(d)
-    local f = STEAM[face] or {}
-    local fo, r = tonumber(f.forward) or 0, tonumber(f.radius) or 1.2
-    local out, spread = tonumber(f.out) or 1.0, tonumber(f.spread) or 0.5
-    local sign = fo < 0 and -1 or 1
+local SEAM_NAMES = { "sides", "top", "bottom" }
+local FACE_SIGN = { back = -1, front = 1 }
+
+--- (r27) the jets of seam `name` ("sides", "top", "bottom") on `face` ("back": the door's -forward face, or "front"):
+--- each in its groove, blowing out of the face -- a little towards the leaf on the sides (the jambs stand beside the
+--- grooves), down over it (the header), up under it (the sill)
+local function seam(d, face, name)
+    local right, fwd = frame(d)
+    local sg = FACE_SIGN[face] or 1
+    local c = STEAM[name]
     local list = {}
-    for _, deg in ipairs(angles or STEAM.angles or {}) do
-        local a = math.rad(deg)
-        local ca, sa = math.cos(a), math.sin(a)
-        local p = { x = c.x + right.x * r * ca + fwd.x * fo, y = c.y + right.y * r * ca + fwd.y * fo, z = c.z + r * sa }
-        local dir = { x = fwd.x * sign * out + right.x * ca * spread, y = fwd.y * sign * out + right.y * ca * spread, z = sa * spread }
-        list[#list + 1] = { face = face, angle = deg, position = p, orientation = quatFromZ(dir), dir = norm(dir) }
+    if type(c) ~= "table" then return list end
+    local n = math.max(1, math.floor(tonumber(c.jets) or 1))
+    local depth = (tonumber(c.depth) or 0) * sg
+    local function add(a, up, dir, k)
+        local p = { x = d.x + right.x * a + fwd.x * depth, y = d.y + right.y * a + fwd.y * depth, z = d.z + up }
+        list[#list + 1] = { face = face, seam = name, n = k, across = a, up = up, position = p,
+                            orientation = quatFromZ(dir), dir = norm(dir) }
+    end
+    if name == "sides" then
+        local across, from, to = tonumber(c.across) or 0.7, tonumber(c.from) or 0.3, tonumber(c.to) or 2.3
+        local toward, rise = tonumber(c.toward) or 0, tonumber(c.rise) or 0
+        for _, side in ipairs({ -1, 1 }) do
+            for k = 1, n do
+                local up = from + (to - from) * (k - 0.5) / n
+                add(side * across, up, { x = fwd.x * sg - right.x * side * toward, y = fwd.y * sg - right.y * side * toward,
+                                         z = rise }, k)
+            end
+        end
+    else
+        local up, from, to = tonumber(c.up) or 1.0, tonumber(c.from) or 0, tonumber(c.to) or 0
+        local rise = tonumber(c.rise) or 0
+        for k = 1, n do
+            local a = n > 1 and (from + (to - from) * (k - 1) / (n - 1)) or (from + to) / 2
+            add(a, up, { x = fwd.x * sg, y = fwd.y * sg, z = rise }, k)
+        end
+    end
+    return list
+end
+CrystalPalace.airlockSeam = seam             -- for the tests
+
+--- (r27) Cynosure's door vapour over the doorway, on `face`: its points are the outer ("back") face's, as Cynosure has
+--- them over door A; the front face's are the same turned half round the door (across and depth mirrored, the yaw + 180)
+local function vapours(d, face)
+    local right, fwd = frame(d)
+    local v = STEAM.vapour
+    local list = {}
+    if type(v) ~= "table" or type(v.points) ~= "table" or type(v.effect) ~= "string" then return list end
+    local sg = FACE_SIGN[face] or 1
+    for _, pt in ipairs(v.points) do
+        local a, f = (tonumber(pt.across) or 0) * -sg, (tonumber(pt.depth) or 0) * sg
+        local p = { x = d.x + right.x * a + fwd.x * f, y = d.y + right.y * a + fwd.y * f, z = d.z + (tonumber(pt.up) or 2.4) }
+        local yaw = (tonumber(d.yaw) or 0) + (tonumber(pt.yaw) or 0) + (sg > 0 and 180 or 0)
+        list[#list + 1] = { face = face, effect = v.effect, position = p, orientation = quatYaw(yaw), yaw = yaw }
     end
     return list
 end
@@ -131,22 +182,30 @@ end
 for id, spec in pairs(acfg.doors or {}) do
     local d = doorById[id]
     if d then
-        local a = { id = id, door = d, arrive = (type(spec) == "table" and spec.arrive == "front") and "front" or "back" }
+        local a = { id = id, door = d, arrive = (type(spec) == "table" and spec.arrive == "back") and "back" or "front" }
         a.right, a.fwd, a.centre = frame(d)
-        local back, front = holes(d, "back"), holes(d, "front")
-        a.jets = {}                                  -- the back's holes round the ring, then the front's: dealt out in
-        for _, j in ipairs(back) do a.jets[#a.jets + 1] = j end   -- turn, each group gets holes far apart, on both faces
-        for _, j in ipairs(front) do a.jets[#a.jets + 1] = j end
+        a.jets = {}                                  -- every seam of both faces, dealt out in turn below: each group
+        for _, face in ipairs({ "back", "front" }) do   -- gets jets far apart, on both faces
+            for _, name in ipairs(SEAM_NAMES) do
+                for _, j in ipairs(seam(d, face, name)) do a.jets[#a.jets + 1] = j end
+            end
+        end
         a.groups = {}
         for i, j in ipairs(a.jets) do
             local g = ((i - 1) % GROUPS) + 1
             a.groups[g] = a.groups[g] or {}
             table.insert(a.groups[g], j)
         end
-        local sa = STEAM.sealAngles or { 60, 90, 120 }
         a.sealJets = {}
-        for _, j in ipairs(holes(d, "back", sa)) do a.sealJets[#a.sealJets + 1] = j end
-        for _, j in ipairs(holes(d, "front", sa)) do a.sealJets[#a.sealJets + 1] = j end
+        for _, face in ipairs({ "back", "front" }) do
+            for _, name in ipairs(STEAM.sealSeams or { "top", "bottom" }) do
+                for _, j in ipairs(seam(d, face, name)) do a.sealJets[#a.sealJets + 1] = j end
+            end
+        end
+        a.vapour = {}
+        for _, face in ipairs({ "back", "front" }) do
+            for _, v in ipairs(vapours(d, face)) do a.vapour[#a.vapour + 1] = v end
+        end
         a.timing = { open = {}, close = {} }       -- the games' measurements (ms), newest last
         AIRLOCKS[id] = a
         airlockIds[#airlockIds + 1] = id
@@ -189,7 +248,7 @@ local function soundFile(kind)
     return (s.file:gsub("%%s", VOICE))
 end
 
---- (r26b) the games in `bucket` within hearRadius of the door's bore: list of { id, dist }, by player id
+--- (r26b) the games in `bucket` within hearRadius of the doorway's middle: list of { id, dist }, by player id
 local function audience(bucket, a)
     local out = {}
     local ok, all = pcall(Open77.players.positions)
@@ -232,7 +291,7 @@ local function cue(kind, bucket, a, why, file, seconds)
     return cueSeq
 end
 
---- plays clip `kind` for the games in `bucket` (r26b: the cue; "server": at the door's bore on the server's timeline, the
+--- plays clip `kind` for the games in `bucket` (r26b: the cue; "server": at the doorway's middle on the server's timeline, the
 --- handle released once it has played)
 local function playSound(kind, bucket, a, why)
     local file, seconds = soundFile(kind), clipSeconds(kind)
@@ -267,13 +326,14 @@ local function jet(bucket, j, ttlMs)
         failed("steam", "this server has no Open77.effects (world.effects)")
         return nil
     end
+    local effect = j.effect or STEAM.effect
     local ok, id, reason = pcall(Open77.effects.create, {
-        effect = STEAM.effect, position = { x = j.position.x, y = j.position.y, z = j.position.z },
+        effect = effect, position = { x = j.position.x, y = j.position.y, z = j.position.z },
         orientation = { x = j.orientation.x, y = j.orientation.y, z = j.orientation.z, w = j.orientation.w },
         bucket = bucket, streamingRadius = tonumber(STEAM.streamingRadius) or 60.0, ttlMs = math.max(100, math.floor(ttlMs)) })
     if not ok or not id then
         stats.jetFailed = stats.jetFailed + 1
-        failed("steam jet (" .. tostring(STEAM.effect) .. ")", ok and reason or id)
+        failed((j.effect and "vapour (" or "steam jet (") .. tostring(effect) .. ")", ok and reason or id)
         return nil
     end
     stats.jets = stats.jets + 1
@@ -335,7 +395,7 @@ local function onDoorChange(bucket, d, isOpen, by, why)
             playSound("seal", bucket, a, "the door shuts")
             Wait(math.max(0, anim - startIn))
             local n = vent(bucket, a.sealJets, SEAL_MS)
-            log("airlock: %s SEALED in bucket %d: a puff from %d hole(s)", a.id, bucket, n)
+            log("airlock: %s SEALED in bucket %d: a puff from %d jet(s) over and under the leaf", a.id, bucket, n)
         end)
     end
 end
@@ -394,6 +454,11 @@ local function startCycle(bucket, a, by, side, why)
     playSound("vent", bucket, a, "pressure")
     playSound("pressure", bucket, a, "the announcer")
     if by then notify(by, "info", "Airlock cycling -- stand by.", OPEN_DELAY_MS) end
+    if #a.vapour > 0 then                      -- (r27) Cynosure's vapour over the doorway, through the release
+        local nv = vent(bucket, a.vapour, OPEN_DELAY_MS + RELEASE_MS)
+        log("airlock: %s: Cynosure's vapour over the doorway on both faces in bucket %d: %d of %d (%s)", a.id, bucket, nv,
+            #a.vapour, tostring((STEAM.vapour or {}).effect))
+    end
     CreateThread(function()                    -- the steam: six groups, apart, all until just after the door opens
         local started = 0
         for g = 1, GROUPS do
@@ -401,7 +466,7 @@ local function startCycle(bucket, a, by, side, why)
             started = started + vent(bucket, a.groups[g] or {}, OPEN_DELAY_MS + AFTER_OPEN_MS - (g - 1) * STAGGER_MS)
             if g < GROUPS then Wait(STAGGER_MS) end
         end
-        log("airlock: %s: %d steam jet(s) fighting at the seal in bucket %d (%s)", a.id, started, bucket,
+        log("airlock: %s: %d steam jet(s) fighting at the door's crevices in bucket %d (%s)", a.id, started, bucket,
             tostring(STEAM.effect))
     end)
     CreateThread(function()
@@ -620,7 +685,10 @@ do
     local names = {}
     for _, id in ipairs(airlockIds) do
         local a = AIRLOCKS[id]
-        names[#names + 1] = ("%s (arrivals from its %s, %d jets)"):format(describe(a.door), a.arrive, #a.jets)
+        local per = {}
+        for _, j in ipairs(a.jets) do per[j.seam] = (per[j.seam] or 0) + 1 end
+        names[#names + 1] = ("%s (arrivals from its %s, %d jets: %d up the sides, %d over and %d under the leaf, both faces; "
+            .. "%d vapour)"):format(describe(a.door), a.arrive, #a.jets, per.sides or 0, per.top or 0, per.bottom or 0, #a.vapour)
     end
     local files = {}
     for _, kind in ipairs(KINDS) do files[#files + 1] = soundFile(kind) or "?" end
@@ -629,7 +697,8 @@ do
           .. "full within %.0f m)%s"):format(HEAR, PA_RADIUS, WANT_AUDIO == "server" and
           " -- config asks for the server's Play3DSound, which this server does not have" or ""))
     log("airlock: %s -- %d door(s): %s; opens %.2f s after the ask, the line %.1f s after it opens, holds open %.1f s; "
-        .. "voice %s; sounds %s (%s); steam %s (%s); the door moves in %.1f s (config, until the games time it)",
+        .. "voice %s; sounds %s (%s); steam %s (%s, out of the door's crevices); the door moves in %.1f s (config, until "
+        .. "the games time it)",
         enabled and "on" or "off", #airlockIds, #names > 0 and table.concat(names, ", ") or "none", OPEN_DELAY_MS / 1000,
         VOICE_AFTER_OPEN_MS / 1000, HOLD_OPEN_MS / 1000, VOICE, audioText, table.concat(files, ", "),
         FX_API and "Open77.effects" or "NO Open77.effects", tostring(STEAM.effect), CLOSE_ANIM_MS / 1000)

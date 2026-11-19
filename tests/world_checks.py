@@ -1259,6 +1259,10 @@ for dd in DR:
         want = (L.get("r25") or {}).get("round_doors", {}).get("template")
         opening = (L.get("r25") or {}).get("round_doors", {}).get("opening")
         lift = ((L.get("r25") or {}).get("round_doors", {}).get("dims") or {}).get("centre", 0.0)
+    if dd["fitting"] == "airlock":      # r27: Cynosure's airlock door (q305_airlock_doors), its pivot 0.072 over the floor
+        want = ((L.get("r27") or {}).get("airlock") or {}).get("template")
+        opening = ((L.get("r27") or {}).get("airlock") or {}).get("opening")
+        lift = ((L.get("r27") or {}).get("airlock") or {}).get("lift", 0.0)
     pos = design(e["Transform"]["Position"])
     dyaw = (yaw_of(e) - dd["yaw"] + 180.0) % 360.0 - 180.0
     if pr.get("Resource") != want or pr.get("ResourceExtension") != ".ent":
@@ -1313,7 +1317,10 @@ for dd in DR:
             k_ = sg * (W / 2.0 - 0.3)
             if not _probe(cx + ux * k_, cy + uy * k_, z0 + 1.0, "door side panel"):
                 _bad_side.append((dd["id"], dd["name"], sg))
-    if H > head + 0.03 and not _probe(cx, cy, z0 + (head + H) / 2.0, "door transom"):
+    if dd["fitting"] == "airlock":      # r27: the door's own header is the doorway's; its bulkhead's lintel over it
+        if not _probe(cx, cy, z0 + H + 0.6, "%s %s airlock lintel" % (dd["id"], dd["name"])):
+            _bad_top.append((dd["id"], dd["name"], H))
+    elif H > head + 0.03 and not _probe(cx, cy, z0 + (head + H) / 2.0, "door transom"):
         _bad_top.append((dd["id"], dd["name"], H))
 ok("every opening fits its fitting: the hotel's panel (1.48 m) wider than its 1.3 m doorway, a framed door's frame (3.1 m) "
    "at least as wide as the doorway it is set into, a storefront wider", not _bad_fit, _bad_fit[:3])
@@ -3609,40 +3616,23 @@ ok("the cabin is the one it was: its 44 Space Force One (NUSA) seats", len(_seat
 _sl25 = [e for e in elements.values() if (e["Name"] or "").startswith("NCX ship ")]
 ok("the ship's lights: 4 floodlights on the livery, the red bay (2), nav lights (2), a beacon, 3 on its back; the shuttle's 5 gone",
    len(_sl25) == 12 and not [e for e in elements.values() if e["Name"] == "shuttle hull light"], len(_sl25))
-# -- the round doors
+# -- the round doors (r27: Cynosure's airlock doors stand in their place -- the r27 section checks them)
 RD = R25.get("round_doors") or {}
 _rdoors = [dd for dd in DR if dd["fitting"] == "round"]
-_bad25 = []
-for dd in _rdoors:
-    e = elements.get(dd["element"])
-    if not e or e["Properties"].get("Resource") != RD.get("template") or e["Properties"]["Door"].get("Opening") != "HINGED_SIDE_TWO":
-        _bad25.append((dd["id"], "element"))
-        continue
-    pd_ = design(e["Transform"]["Position"])
-    if abs(pd_[2] - dd["z"] - 0.95) > 0.001 or abs(yaw_of(e)) > 0.01:
-        _bad25.append((dd["id"], "place", pd_))
-    walls_ = [o for o in added.values() if o["Name"] == "%s %s bulkhead wall" % (dd["id"], dd["name"])]
-    corners_ = [o for o in added.values() if o["Name"] == "%s %s bulkhead corner" % (dd["id"], dd["name"])]
-    wcols_ = [c for c in collisions.values() if c["Name"] == "%s %s bulkhead wall collision" % (dd["id"], dd["name"])]
-    if len(walls_) != 6 or len(corners_) != 4 or len(wcols_) != 3:
-        _bad25.append((dd["id"], "bulkhead", len(walls_), len(corners_), len(wcols_)))
-ok("two round doors (D028 the Sky Deck's gate, D712 the hatch at the ship): the Cynosure core door (q305), hinged as its record, "
-   "its bore's centre 0.95 m over the floor, each in a bulkhead (6 wall panels with their collision, 4 slanted corners)",
-   [dd["id"] for dd in _rdoors] == ["D028", "D712"] and not _bad25, _bad25[:3])
+_rep25 = RD.get("replaced_r27") or {}
+_rleft25 = [o.get("Name") for o in list(added.values()) + list(collisions.values()) + list(elements.values())
+            if re.match(r"^(D028 sky deck gate|D712 sky port hatch) (bulkhead (wall|corner|collar)|bulkhead corner \(deck face\)|"
+                        r"airlock light)( collision)?$", o.get("Name") or "")
+            or (o.get("Properties") or {}).get("Resource") == RD.get("template")]
+ok("r25's two round doors (D028 the Sky Deck's gate, D712 the hatch at the ship: the Cynosure core door) are gone with "
+   "their bulkheads, r26b's collars and their lights -- r27 stood Cynosure's airlock doors in their place",
+   not _rdoors and _rep25.get("doors") == ["D028", "D712"] and RD.get("template") == "ep1\\items\\quest\\q305__cynosure_core_door.ent"
+   and not _rleft25, (len(_rdoors), _rep25, _rleft25[:3]))
 _left25 = [o for o in list(added.values()) + list(collisions.values()) if (o.get("Name") or "").startswith(("door side panel", "door transom"))
            and abs(design(o["Transform"]["Position"])[0] - XC25) < 4.6 and abs(design(o["Transform"]["Position"])[1] - DY025) < 0.8
            and abs(design(o["Transform"]["Position"])[2] - DECK25) < 4.0]
 ok("nothing of the gate's glass storefront is left (panels, transom, their collision)", not _left25, len(_left25))
-_open25 = []
-for dd in _rdoors:
-    for dx_, dz_ in ((0.0, 0.3), (0.0, 1.0), (0.0, 1.8), (-0.6, 0.6), (0.6, 0.6), (-0.5, 1.5), (0.5, 1.5)):
-        for dy_ in (-0.6, 0.0, 0.6):
-            b_ = [c_["Name"] for c_ in hits((dd["cx"] + dx_, dd["cy"] + dy_, dd["z"] + dz_))
-                  if not c_["Name"].endswith(("floor collision", "ceiling collision"))]
-            if b_:
-                _open25.append((dd["id"], dx_, dz_, dy_, b_[:1]))
-ok("the way through each round door's bore is clear of static collision (its own door closes it)", not _open25, _open25[:3])
-_hx25 = [dd for dd in _rdoors if dd["id"] == "D712"]
+_hx25 = [dd for dd in DR if dd["id"] == "D712"]
 ok("the hatch stands across the gangway 3 m short of the ship, between the gangway and itself (sector T3 both sides)",
    len(_hx25) == 1 and abs(_hx25[0]["cy"] - (DOOR_Y25 + 3.0)) < 0.01 and _hx25[0]["sectors"] == ["T3", "T3"], _hx25[:1])
 ok("a lintel closes the passage's 3 m mouth up to the gangway's 3.6 m roof",
@@ -3681,18 +3671,21 @@ _ap25 = _sp25.get("arrivals") or {}
 _as25 = _ap25.get("scale", 0)
 _beam25 = [o for o in added.values() if o["Name"] == "sky port gangway roof beam" and
            abs(design(o["Transform"]["Position"])[1] - DY025) < 0.05]
-_bfoot25 = design(_beam25[0]["Transform"]["Position"])[2] - 0.301 if len(_beam25) == 1 else 0     # its box: +-0.301 m
+_A27 = (L.get("r27") or {}).get("airlock") or {}
+_gate27 = next((x_ for x_ in (_A27.get("doors") or []) if x_.get("id") == "D028"), {})
+_cface27 = (_gate27.get("faces") or {}).get("chamber", DY025)
 _bad25 = []
 for o in _arr25:
     a_ = design(o["Transform"]["Position"])
     dx_ = abs(a_[0] - XC25)
-    if abs(abs(yaw_of(o)) - 180.0) > 0.01 or abs(a_[1] - (DY025 - 0.05)) > 0.001 or \
+    if abs(abs(yaw_of(o)) - 180.0) > 0.01 or abs(a_[1] - (_cface27 - 0.05)) > 0.001 or \
             dx_ - 14.935 * _as25 < 1.75 or dx_ + 14.935 * _as25 > 4.0 or \
-            a_[2] + _OAL25["z"][0] * _as25 < DECK25 + 1.0 or a_[2] + _OAL25["z"][1] * _as25 > _bfoot25 - 0.1:
+            a_[2] + _OAL25["z"][0] * _as25 < DECK25 + 1.0 or a_[2] + _OAL25["z"][1] * _as25 > DECK25 + _A27.get("top_limit", 0):
         _bad25.append([round(v, 3) for v in a_])
-ok("and for the arrivals walking up the gangway: the sign either side of the round door on the bulkhead's gangway face "
-   "(2.0 x 1.35 m), clear of the door's lock rings and the gangway's sides, under the gangway's roof beam",
-   len(_arr25) == 2 and len(_beam25) == 1 and abs(_bfoot25 - (DECK25 + 2.749)) < 0.01 and not _bad25 and
+ok("and for the arrivals walking up the gangway: the sign either side of the door on the bulkhead's gangway face (r27: the "
+   "airlock's chamber face, 5 cm off it; 2.0 x 1.35 m), clear of the door's walls and the gangway's sides, under the roof's "
+   "glass (r27: the roof beam at the gate is gone)",
+   len(_arr25) == 2 and not _beam25 and abs(_cface27 - (DY025 - 1.1)) < 0.001 and not _bad25 and
    sorted(round(design(o["Transform"]["Position"])[0] - XC25, 3) for o in _arr25) == [-2.875, 2.875], _bad25)
 _bills25 = OA.get("billboards") or []
 _bd25 = OA.get("billboard_dims") or {}
@@ -3800,10 +3793,13 @@ LT25 = R25.get("lights") or {}
 if ld is not None:
     _ls25 = [o for o in ld["Changes"]["Added"].values() if o["Name"] == "accent floor line" and
              abs(design(o["Transform"]["Position"])[0] - XC25) < 4.0 and abs(design(o["Transform"]["Position"])[2] - DECK25) < 0.1 and
-             (abs(design(o["Transform"]["Position"])[1] - DY025) < 0.8 or abs(design(o["Transform"]["Position"])[1] - (DOOR_Y25 + 3.0)) < 0.8)]
+             (-1.3 < design(o["Transform"]["Position"])[1] - DY025 < 0.1 or abs(design(o["Transform"]["Position"])[1] - (DOOR_Y25 + 3.0)) < 0.8)]
     _at25 = sorted(round(design(o["Transform"]["Position"])[1], 3) for o in _ls25)
-    ok("the accent strips at the bulkheads' feet: 4 at the gate on its two faces (moved from the storefront's glass), 4 at the hatch",
-       len(_ls25) == 8 and _at25 == [round(DOOR_Y25 + 3.0, 3)] * 4 + [round(DY025, 3)] * 4 and LT25.get("moved") == 4, _at25)
+    _want25 = sorted(round(f_, 3) for x_ in (_A27.get("doors") or []) for f_ in (x_["faces"]["chamber"], x_["faces"]["outer"])
+                     for _ in range(2))
+    ok("the accent strips at the bulkheads' feet: 4 at the gate, 4 at the hatch, each on the face it faces (r27: the airlocks' "
+       "two faces, 1.1 m apart)", len(_ls25) == 8 and _at25 == _want25 and len(_want25) == 8 and LT25.get("moved") == 4,
+       (_at25, _want25))
 # -- the package: crystal_palace_world, exported by NCWE Studio from this very project (the ship's cuts are in it)
 _res25 = os.path.join(os.path.dirname(os.path.abspath(world_path)), "..", "resources", "crystal_palace_world")
 if os.path.isdir(_res25):
@@ -3964,123 +3960,265 @@ def _dist_face26b(cs, x, z):
 
 
 _doors26b = R26B.get("doors") or []
-ok("the layout seals both round doors' bulkheads (D028 the Sky Deck's gate, D712 the hatch): a collar of 24 plates a face "
-   "(r %.3f..%.2f) on both faces, 4 corner slabs on the deck's face" % (SEAL26B.get("r_in", 0), SEAL26B.get("r_out", 0)),
-   [d_["id"] for d_ in _doors26b] == ["D028", "D712"] and SEAL26B.get("plates") == 24 and
-   1.075 <= SEAL26B.get("r_in", 0) < 1.09 and SEAL26B.get("r_out", 0) >= 1.25, [d_["id"] for d_ in _doors26b])
-_R25RD = {d_["id"]: d_ for d_ in (R25.get("round_doors") or {}).get("doors", [])}
-_DRB = {dd["id"]: dd for dd in DR if dd["fitting"] == "round"}
-for d_ in _doors26b:
-    did = d_["id"]
-    nm = "%s %s" % (did, _DRB.get(did, {}).get("name", "?"))
-    y0, xc, zc, fl = d_["plane"], d_["x"], d_["zc"], d_["floor"]
-    ok("%s: the seal's frame is the door's: its bulkhead's plane (%.3f), the bore's centre (x %.2f, %.2f m over the floor)"
-       % (did, y0, xc, zc - fl), did in _R25RD and abs(_R25RD[did]["plane"] - y0) < 1e-6 and did in _DRB and
-       abs(_DRB[did]["cy"] - y0) < 0.002 and abs(_DRB[did]["cx"] - xc) < 0.002 and abs(zc - fl - 0.95) < 1e-6 and
-       abs(_DRB[did]["z"] - fl) < 0.002, (did, y0))
-    collar_ = [o for o in added.values() if o["Name"] == nm + " bulkhead collar"]
-    dcorn_ = [o for o in added.values() if o["Name"] == nm + " bulkhead corner (deck face)"]
-    gcorn_ = [o for o in added.values() if o["Name"] == nm + " bulkhead corner"]
-    walls_ = [o for o in added.values() if o["Name"] == nm + " bulkhead wall"]
-    ids_ = sorted(pl["id"] for pl in d_["plates"])
-    ok("%s: its %d collar plates in the project, as the layout lists them, all the Arasaka wall panel at the collar's size "
-       "(%.3f x %.3f m, 1.6 cm deep)" % (did, len(ids_), SEAL26B.get("plate_l", 0), SEAL26B.get("plate_h", 0)),
-       sorted(o["Id"] for o in collar_) == ids_ and len(ids_) >= 36 and
-       all(o["Mesh"]["Path"] == ARW26B and abs(o["Transform"]["Scale"]["X"] * 6.0 - SEAL26B["plate_l"]) < 1e-4 and
-           abs(o["Transform"]["Scale"]["Z"] * 4.0 - SEAL26B["plate_h"]) < 1e-4 and abs(o["Transform"]["Scale"]["Y"] - 0.08) < 1e-6
-           for o in collar_), (len(collar_), len(ids_)))
-    # each plate as it lies: facing straight out of its face of the bulkhead, its face 2.0 or 2.8 cm proud of the wall's
-    # plane, its body (1.6 cm) wholly on its own side
-    side_ = {}
-    bad_ = []
-    for o in collar_:
-        cs, n_, deep = _face26b(o)
-        fy = sum(c[1] for c in cs) / 4.0
-        side = "gangway" if n_[1] < 0 else "deck"
-        side_.setdefault(side, []).append(cs)
-        off = (fy - y0) * (1 if side == "deck" else -1)
-        if abs(abs(n_[1]) - 1.0) > 1e-5 or max(abs(c[1] - fy) for c in cs) > 1e-4 or \
-                min(abs(off - 0.020), abs(off - 0.028)) > 5e-4 or off - deep < 0.002:
-            bad_.append((o["Id"][-6:], side, round(off, 4), [round(v, 4) for v in n_]))
-    ok("%s: every plate faces straight out of its face (21 to the gangway, 21 to the deck), 2.0 or 2.8 cm proud of the wall, "
-       "its body clear of the wall's plane" % did,
-       not bad_ and len(side_.get("gangway", [])) == len(side_.get("deck", [])) == len(collar_) // 2, bad_[:4])
-    # alternate plates differ in depth (no two overlapping plates share a plane)
-    same_ = 0
-    for side, faces_ in side_.items():
-        for i_ in range(len(faces_)):
-            for j_ in range(i_ + 1, len(faces_)):
-                a_, b_ = faces_[i_], faces_[j_]
-                if abs(a_[0][1] - b_[0][1]) < 0.004:
-                    ca = (sum(c[0] for c in a_) / 4, sum(c[2] for c in a_) / 4)
-                    cb = (sum(c[0] for c in b_) / 4, sum(c[2] for c in b_) / 4)
-                    if math.hypot(ca[0] - cb[0], ca[1] - cb[1]) < 0.36 and any(_in_face26b(a_, c[0], c[2]) for c in b_) or \
-                            any(_in_face26b(b_, c[0], c[2]) for c in a_):
-                        same_ += 1
-    ok("%s: no two overlapping plates share a plane (the alternate plates 8 mm apart: no flicker where they overlap)" % did,
-       same_ == 0, same_)
-    # coverage, from the project's own transforms: every point 1.09..1.30 m from the bore's centre, every half degree,
-    # above the floor, inside a plate -- on each face
-    miss_ = {"gangway": [], "deck": []}
-    for side in ("gangway", "deck"):
-        faces_ = side_.get(side, [])
-        for i_ in range(720):
-            th_ = math.radians(i_ * 0.5)
-            for j_ in range(43):
-                r_ = 1.09 + j_ * 0.005
-                x_, z_ = xc + r_ * math.cos(th_), zc + r_ * math.sin(th_)
-                if z_ < fl + 0.01:
-                    continue
-                if not any(_in_face26b(cs, x_, z_) for cs in faces_):
-                    miss_[side].append((i_ * 0.5, round(r_, 3)))
-    ok("%s: the collar covers every point 1.09..1.30 m from the bore's centre on both faces (every 0.5 deg and 5 mm, above "
-       "the floor; the walls' octagon reaches 1.21 m)" % did, not miss_["gangway"] and not miss_["deck"],
-       (miss_["gangway"][:3], miss_["deck"][:3]))
-    # the bore stays as it was: no plate reaches more than 1.1 cm inside the bore's rim (1.09 m)
-    near_ = min([_dist_face26b(_face26b(o, (-6.001, 0.0), (0.0, 4.001))[0], xc, zc) for o in collar_] or [0.0])
-    ok("%s: the bore stays open: the plates come no nearer its centre than %.4f m (the rim 1.09 m, 1.1 cm at most inside it)"
-       % (did, near_), near_ >= 1.079, near_)
-    # the deck's corner slabs: where the gangway's are (the same rectangle in the wall's plane), facing the deck, 1 cm proud
-    gq_ = sorted([_face26b(o)[0] for o in gcorn_], key=lambda cs: (round(sum(c[0] for c in cs), 2), round(sum(c[2] for c in cs), 2)))
-    dq_ = sorted([_face26b(o) for o in dcorn_], key=lambda f_: (round(sum(c[0] for c in f_[0]), 2), round(sum(c[2] for c in f_[0]), 2)))
-    cbad_ = []
-    if len(gq_) == 4 and len(dq_) == 4:
-        for g_, (cs, n_, deep) in zip(gq_, dq_):
-            fy = sum(c[1] for c in cs) / 4.0
-            mid_g = (sum(c[0] for c in g_) / 4, sum(c[2] for c in g_) / 4)
-            mid_d = (sum(c[0] for c in cs) / 4, sum(c[2] for c in cs) / 4)
-            same_rect = math.hypot(mid_g[0] - mid_d[0], mid_g[1] - mid_d[1]) < 0.002 and \
-                all(any(math.hypot(c[0] - e[0], c[2] - e[2]) < 0.002 for e in g_) for c in cs)
-            if not same_rect or n_[1] < 0.99999 or abs(fy - y0 - 0.010) > 5e-4 or fy - deep < y0 + 0.001:
-                cbad_.append((round(mid_d[0], 3), round(mid_d[1], 3), round(fy - y0, 4), same_rect))
-    ok("%s: the deck's face has the 4 slanted corners too (the gangway's rectangles, facing the deck, 1 cm proud, no deeper "
-       "than that)" % did, len(gq_) == 4 and len(dq_) == 4 and not cbad_, (len(gq_), len(dq_), cbad_[:2]))
-    # the bulkhead's face closed outside the bore on both faces: every point of the wall's plane from 2.5 m west to 2.5 m
-    # east of the bore and from the floor to 3.55 m, further than 1.09 m from the bore's centre, lies in a wall panel, a
-    # corner or a collar plate facing that way
-    shut_ = {"gangway": [], "deck": []}
-    for side, want in (("gangway", -1.0), ("deck", 1.0)):
-        faces_ = []
-        for o in walls_ + (gcorn_ if side == "gangway" else dcorn_) + collar_:
-            cs, n_, deep = _face26b(o)
-            fy = sum(c[1] for c in cs) / 4.0
-            if n_[1] * want > 0.99999 and -0.001 <= (fy - y0) * want <= 0.03:
-                faces_.append(cs)
-        for i_ in range(201):
-            x_ = xc - 2.5 + i_ * 0.025
-            for k_ in range(142):
-                z_ = fl + 0.01 + k_ * 0.025
-                if math.hypot(x_ - xc, z_ - zc) <= 1.09:
-                    continue
-                if not any(_in_face26b(cs, x_, z_) for cs in faces_):
-                    shut_[side].append((round(x_ - xc, 3), round(z_ - fl, 3)))
-    ok("%s: the bulkhead is closed outside the bore on both faces: from the gangway and from the deck every point of its "
-       "plane (5 x 3.55 m round the door, 2.5 cm apart) further than 1.09 m from the bore's centre is a wall, a corner or "
-       "the collar" % did, not shut_["gangway"] and not shut_["deck"], (shut_["gangway"][:3], shut_["deck"][:3]))
-_ccol26b = [c_ for c_ in collisions.values() if "bulkhead collar" in (c_["Name"] or "") or "(deck face)" in (c_["Name"] or "")]
-ok("the seal adds no collision (the way through each bore is as it was) and no elements",
-   not _ccol26b and (R26B.get("added") or {}).get("collisions") == 0 and (R26B.get("added") or {}).get("elements") == 0 and
-   (R26B.get("added") or {}).get("meshes") == sum(len(d_["plates"]) + 4 for d_ in _doors26b), (len(_ccol26b), R26B.get("added")))
+_rep26b = R26B.get("replaced_r27") or {}
+_c26b = [o.get("Name") for o in list(added.values()) + list(collisions.values())
+         if re.search(r" bulkhead (collar|corner \(deck face\))$", o.get("Name") or "")]
+ok("r26b's collars and the deck's corner slabs went with the round doors (r27): %d plates and %d slabs the layout records, "
+   "none left in the project" % (_rep26b.get("collars", 0), _rep26b.get("deck_corners", 0)),
+   [d_["id"] for d_ in _doors26b] == ["D028", "D712"] and
+   _rep26b.get("collars") == sum(len(d_["plates"]) for d_ in _doors26b) == 84 and _rep26b.get("deck_corners") == 8 and
+   not _c26b, (_rep26b, _c26b[:3]))
+
+# ============================================================================================== r27
+print("== r27: the Sky Port's two doors are Cynosure's airlock doors (q305_airlock_doors) in a thick bulkhead")
+R27 = L.get("r27") or {}
+A27 = R27.get("airlock") or {}
+D27G = A27.get("door") or {}
+F27 = A27.get("faces") or {}
+LIFT27 = A27.get("lift", 0.0)
+TP27 = "base\\environment\\architecture\\common\\int\\int_common_techpanel_a\\"
+DW27 = TP27 + "int_common_techpanel_a_wall_door_elevator_h400_l300_a.mesh"
+FW27 = TP27 + "int_common_techpanel_a_wall_h400_l200_a.mesh"
+ok("the layout records r27: Cynosure's airlock door (q305_airlock_doors, sliding sideways), its pivot %.3f m over the floor, "
+   "the door measured in NCWE Studio (its leaf, the grooves up its sides, the bands over and under it), the bulkhead's faces "
+   "(%.3f / %.3f m from the door's plane), D028 and D712" % (LIFT27, F27.get("chamber", 0), F27.get("outer", 0)),
+   A27.get("template") == "ep1\\quest\\main_quests\\q305\\entities\\q305_airlock_doors.ent" and
+   A27.get("opening") == "SLIDING_HORIZONTALLY" and abs(LIFT27 - 0.072) < 1e-9 and
+   all(k_ in D27G for k_ in ("leaf", "grooves", "top_band", "bottom_band", "jamb", "header", "plate")) and
+   F27 == {"chamber": 0.585, "outer": -0.515} and [x_["id"] for x_ in (A27.get("doors") or [])] == ["D028", "D712"],
+   sorted(A27))
+_g27 = D27G.get("grooves") or {}
+ok("the door's crevices as measured: the grooves %.3f m either side of its middle (%.0f cm wide, %.3f m from its plane), "
+   "from %.2f to %.2f m over its pivot; the bands over (%.2f m) and under (%.2f m) its leaf, %.3f m deep" % (
+       _g27.get("across", 0), 200 * _g27.get("half_width", 0), _g27.get("depth", 0), _g27.get("from", 0), _g27.get("to", 0),
+       (D27G.get("top_band") or {}).get("up", 0), (D27G.get("bottom_band") or {}).get("up", 0),
+       (D27G.get("top_band") or {}).get("depth", 0)),
+   (D27G.get("leaf") or {}).get("half", 0) < _g27.get("across", 0) - _g27.get("half_width", 0) + 0.001 and
+   _g27.get("across", 0) + _g27.get("half_width", 0) <= (D27G.get("jamb") or {}).get("across", 0) + 0.001 and
+   0 < _g27.get("depth", 0) < (D27G.get("leaf") or {}).get("face", 0) and
+   (D27G.get("leaf") or {}).get("top", 0) <= (D27G.get("top_band") or {}).get("up", 0) - 0.07 and
+   (D27G.get("top_band") or {}).get("up", 0) + 0.08 <= (D27G.get("header") or {}).get("up", 0) + 0.001, D27G)
+
+
+def _yaw27(o):
+    q_ = o["Transform"]["Rotation"]
+    return math.degrees(2.0 * math.atan2(q_.get("Z", 0.0), q_.get("W", 1.0)))
+
+
+def _loc27(dr, p_):
+    """design point -> the door's frame (a, f, h over its pivot)."""
+    yr = math.radians(dr["yaw"])
+    rx, ry_, fx, fy = math.cos(yr), math.sin(yr), -math.sin(yr), math.cos(yr)
+    dx_, dy_ = p_[0] - dr["pivot"][0], p_[1] - dr["pivot"][1]
+    return dx_ * rx + dy_ * ry_, dx_ * fx + dy_ * fy, p_[2] - dr["pivot"][2]
+
+
+def _qa27(o):
+    q_ = o["Transform"]["Rotation"]
+    return (0.0, 0.0, 0.0, 1.0) if q_.get("IsIdentity") else (q_["X"], q_["Y"], q_["Z"], q_["W"])
+
+
+def _face27(o, x0, x1):
+    """A techpanel wall's face (local y 0.2) as it lies: its four corners (design) and its normal."""
+    s_, p_ = o["Transform"]["Scale"], design(o["Transform"]["Position"])
+    q_ = _qa27(o)
+    cs = []
+    for lx, lz in ((x0, 0.0), (x1, 0.0), (x1, 3.8), (x0, 3.8)):
+        v = q_rotate(q_, (lx * s_["X"], 0.2 * s_["Y"], lz * s_["Z"]))
+        cs.append((p_[0] + v[0], p_[1] + v[1], p_[2] + v[2]))
+    return cs, q_rotate(q_, (0.0, 1.0, 0.0))
+
+
+_byid27 = {dd["id"]: dd for dd in DR}
+for dr in (A27.get("doors") or []):
+    did = dr["id"]
+    dd = _byid27.get(did) or {}
+    full = "%s %s" % (did, dd.get("name", "?"))
+    e = elements.get(dd.get("element"))
+    pe = design(e["Transform"]["Position"]) if e else (0, 0, 0)
+    ok("%s: Cynosure's airlock door at the layout's pivot (%.3f, %.3f, its floor %.3f + %.3f), turned %.0f (its chamber face, "
+       "+forward, into the gangway), interactive and shut (the server's airlock opens it)" % (
+           did, dr["pivot"][0], dr["pivot"][1], dr["floor"], LIFT27, dr["yaw"]),
+       e is not None and e["Properties"].get("Resource") == A27.get("template") and
+       e["Properties"]["Door"].get("Opening") == "SLIDING_HORIZONTALLY" and e["Properties"]["Door"].get("DoorType") == "INTERACTIVE"
+       and math.hypot(pe[0] - dr["pivot"][0], pe[1] - dr["pivot"][1]) < 0.001 and abs(pe[2] - dr["floor"] - LIFT27) < 0.001
+       and abs(((_yaw27(e) - dr["yaw"]) + 180.0) % 360.0 - 180.0) < 0.01 and dd.get("fitting") == "airlock" and
+       abs(dd["x"] - dr["pivot"][0]) < 0.001 and abs(dd["y"] - dr["pivot"][1]) < 0.001 and abs(dd["z"] - dr["floor"]) < 0.001 and
+       abs(dd["cy"] - dr["pivot"][1]) < 0.001 and abs(dd["yaw"] - dr["yaw"]) < 0.01 and
+       (dr["chamber"][1] > 0.99 if did == "D712" else dr["chamber"][1] < -0.99), (did, pe, e and _yaw27(e)))
+    if did == "D028":
+        ok("D028: its outer face in the deck's south wall (y %.3f: the deck's walls and the gate's header in that plane), its "
+           "chamber face 1.1 m into the gangway" % DY025,
+           abs(dr["faces"]["outer"] - DY025) < 1e-6 and abs(dr["faces"]["chamber"] - (DY025 - 1.1)) < 1e-6, dr["faces"])
+    else:
+        _end27 = [o for o in added.values() if o["Name"] == "gangway end wall"]
+        _ey27 = max([design(o["Transform"]["Position"])[1] for o in _end27] or [0])
+        ok("D712: on its line 3 m short of the ship (y %.3f), sector T3 both sides, the space before the ship's hatch %.2f m "
+           "deep (its outer face to the gangway's end)" % (dr["pivot"][1], dr["faces"]["outer"] - (DOOR_Y25 + 0.05)),
+           abs(dr["pivot"][1] - (DOOR_Y25 + 3.0)) < 1e-6 and dd.get("sectors") == ["T3", "T3"] and
+           dr["faces"]["outer"] - (DOOR_Y25 + 0.05) >= 2.3, (dr["pivot"], dd.get("sectors")))
+    # the walls: Cynosure's two door walls and the bulkhead's walls out to the glass, on both faces; the end caps; the top
+    dws_ = [o for o in added.values() if o["Name"] == full + " airlock door wall"]
+    fls_ = [o for o in added.values() if o["Name"] == full + " airlock bulkhead"]
+    ends_ = [o for o in added.values() if o["Name"] == full + " airlock bulkhead end"]
+    tops_ = [o for o in added.values() if o["Name"] == full + " airlock bulkhead top"]
+    ok("%s: Cynosure's door walls on both faces (white, %.4f upright: 3.6 m), 4 walls out to the gangway's glass, 2 end caps, "
+       "a top" % (did, A27.get("wall_scale_z", 0)),
+       len(dws_) == 2 and len(fls_) == 4 and len(ends_) == 2 and len(tops_) == 1 and
+       all(o["Mesh"]["Path"] == DW27 and o["Mesh"]["Appearance"] == "white" and
+           abs(o["Transform"]["Scale"]["Z"] - A27.get("wall_scale_z", 0)) < 1e-4 for o in dws_) and
+       all(o["Mesh"]["Path"] == FW27 and o["Mesh"]["Appearance"] == "white" for o in fls_ + ends_),
+       (len(dws_), len(fls_), len(ends_), len(tops_)))
+    # each face closed: every point of its plane across the gangway (|a| <= 3.99) from the floor to 3.6 m lies in a wall's
+    # face facing that way -- the door walls' openings are backed by the door's round plate (radius 2 m round 1.2 m)
+    _plate = D27G.get("plate") or {}
+    _op = D27G.get("wall_opening") or {}
+    _optop = (_op.get("top", 0) + LIFT27) * A27.get("wall_scale_z", 0) - LIFT27
+    ok("%s: the door's plate (r %.1f m round %.1f m over its pivot) backs the walls' opening (+-%.2f m, %.3f m high)" % (
+           did, _plate.get("radius", 0), _plate.get("centre", 0), _op.get("half", 0), _optop),
+       all(math.hypot(a_, h_ - _plate.get("centre", 0)) <= _plate.get("radius", 0) for a_ in (-_op.get("half", 9), _op.get("half", 9))
+           for h_ in (-LIFT27, _optop)), _optop)
+    miss_ = {}
+    for face, sg in (("chamber", 1.0), ("outer", -1.0)):
+        rects_ = []
+        for o in dws_ + fls_:
+            x0, x1 = (-3.02, 0.02) if o["Mesh"]["Path"] == DW27 else (-2.02, 0.02)
+            cs, n_ = _face27(o, x0, x1)
+            nf_ = _loc27(dr, (dr["pivot"][0] + n_[0], dr["pivot"][1] + n_[1], dr["pivot"][2]))
+            if nf_[1] * sg < 0.99999:
+                continue
+            lc = [_loc27(dr, c) for c in cs]
+            if any(abs(c[1] - F27[face]) > 0.001 for c in lc):
+                miss_.setdefault(face, []).append(("off its plane", o["Id"][-6:]))
+                continue
+            rects_.append((min(c[0] for c in lc), max(c[0] for c in lc), min(c[2] for c in lc), max(c[2] for c in lc)))
+        for i_ in range(int(2 * 3.99 / 0.025) + 1):
+            a_ = -3.99 + i_ * 0.025
+            for k_ in range(int(3.6 / 0.025)):
+                h_ = -LIFT27 + 0.01 + k_ * 0.025
+                if not any(r_[0] - 1e-6 <= a_ <= r_[1] + 1e-6 and r_[2] - 1e-6 <= h_ <= r_[3] + 1e-6 for r_ in rects_):
+                    miss_.setdefault(face, []).append((round(a_, 3), round(h_, 3)))
+    ok("%s: the bulkhead closed on both faces (no see-through): every point across the gangway from the floor to 3.6 m, "
+       "2.5 cm apart, in a wall's face in that face's plane" % did, not miss_, {k_: v_[:3] for k_, v_ in miss_.items()})
+    # the ends and the top: from face to face
+    eb_ = []
+    for o in ends_:
+        cs, n_ = _face27(o, -2.02, 0.02)
+        lc = [_loc27(dr, c) for c in cs]
+        if abs(abs(lc[0][0]) - (A27.get("half", 0) - 0.05)) > 0.002 or any(abs(c[0] - lc[0][0]) > 0.001 for c in lc) or \
+                min(c[1] for c in lc) > F27["outer"] + 0.001 or max(c[1] for c in lc) < F27["chamber"] - 0.001 or \
+                min(c[2] for c in lc) > -LIFT27 + 0.001 or max(c[2] for c in lc) < 3.6 - LIFT27 - 0.001:
+            eb_.append([round(v, 3) for v in lc[0]])
+    _tp = design(tops_[0]["Transform"]["Position"]) if tops_ else (0, 0, 0)
+    ok("%s: an end cap at each glass side (its face %.2f m out, from face to face, floor to 3.6 m) and a cap over the top" % (
+           did, A27.get("half", 0) - 0.05), not eb_ and len(ends_) == 2 and len(tops_) == 1 and
+       tops_[0]["Mesh"]["Path"] == ARW26B and abs(_tp[2] - dr["floor"]) < 3.6 + 0.05, eb_)
+    # Cynosure's dressing round the door
+    want_ = {"frame": 2, "hood": 4, "air conditioning unit": 4, "panel": 2, "screen": 2, "lamp": 1, "screw panel": 27}
+    got_ = {k_: len([o for o in added.values() if o["Name"] == "%s airlock %s" % (full, k_)]) for k_ in want_}
+    ok("%s: Cynosure's dressing: %s" % (did, ", ".join("%d %s%s" % (v_, k_, "s" if v_ > 1 else "") for k_, v_ in got_.items())),
+       got_ == want_, got_)
+    top_ = []
+    BOX27 = {"tech_shell_a_w200_l80_h300_ext_as.mesh": ((-2.016, -0.008, 0.0), (0.024, 0.881, 2.001)),
+             "poor_airconditioner_c.mesh": ((-0.456, -0.643, -0.289), (0.0, 0.643, 0.289))}
+    far_ = []
+    for o in added.values():
+        if not o["Name"].startswith(full + " airlock ") or o["Name"].startswith(full + " airlock bulkhead"):
+            continue
+        p_ = design(o["Transform"]["Position"])
+        la = _loc27(dr, p_)
+        if abs(la[0]) > 1.6 or abs(la[1]) > 1.0 or not -0.1 <= la[2] <= 3.6:
+            far_.append((o["Name"], [round(v, 3) for v in la]))
+        b_ = BOX27.get(o["Mesh"]["Path"].rsplit("\\", 1)[-1])
+        if b_:
+            s_, q_ = o["Transform"]["Scale"], _qa27(o)
+            zt = max(q_rotate(q_, (x_ * s_["X"], y_ * s_["Y"], z_ * s_["Z"]))[2] for x_ in (b_[0][0], b_[1][0])
+                     for y_ in (b_[0][1], b_[1][1]) for z_ in (b_[0][2], b_[1][2]))
+            if p_[2] + zt > dr["floor"] + A27.get("top_limit", 0) + 0.002:
+                top_.append((o["Name"], round(p_[2] + zt - dr["floor"], 3)))
+    ok("%s: every piece round the door (within 1.6 m across, 1 m off its plane), the hoods and air conditioners under the roof's "
+       "glass (%.2f m over the floor; its underside 3.58)" % (did, A27.get("top_limit", 0)), not top_ and not far_ and
+       A27.get("top_limit", 0) <= 3.55, (top_[:2], far_[:2]))
+    els_ = {k_: [x_ for x_ in elements.values() if x_["Name"] == "%s airlock %s" % (full, k_)]
+            for k_ in ("warning sign", "caution sign", "ground vapour", "cold smoke", "door light", "face light")}
+    ok("%s: the outer face's CAUTION and warning decals, its ground vapour and the cold smoke from its air conditioners "
+       "(Cynosure's particles); yellow lights over the door on both faces" % did,
+       [len(els_[k_]) for k_ in els_] == [1, 1, 1, 2, 2, 2] and
+       all(x_["Properties"]["Kind"] == 4 and x_["Properties"]["ResourceExtension"] == ".mi"
+           for x_ in els_["warning sign"] + els_["caution sign"]) and
+       all(x_["Properties"]["Kind"] == 1 and x_["Properties"]["ResourceExtension"] == ".particle"
+           for x_ in els_["ground vapour"] + els_["cold smoke"]) and
+       all(_loc27(dr, design(x_["Transform"]["Position"]))[1] < F27["outer"] + 0.05
+           for x_ in els_["warning sign"] + els_["caution sign"] + els_["cold smoke"]), {k_: len(v_) for k_, v_ in els_.items()})
+    # collision: the bulkhead either side of the doorway, the jambs, over the doorway; the way through clear
+    cn_ = {k_: [c for c in collisions.values() if c["Name"] == "%s airlock %s collision" % (full, k_)]
+           for k_ in ("bulkhead wall", "jamb wall", "lintel")}
+    blocked_, open_ = [], []
+    for a_, f_, h_ in ((-2.5, 0.0, 1.0), (2.5, 0.0, 1.0), (-3.9, 0.5, 3.0), (3.9, -0.45, 0.2), (-0.85, 0.0, 1.2),
+                       (0.85, 0.2, 2.0), (0.0, 0.0, 3.0), (0.0, 0.5, 3.3)):
+        yr = math.radians(dr["yaw"])
+        p_ = (dr["pivot"][0] + math.cos(yr) * a_ - math.sin(yr) * f_, dr["pivot"][1] + math.sin(yr) * a_ + math.cos(yr) * f_,
+              dr["pivot"][2] + h_)
+        if not [c_ for c_ in hits(p_) if c_["Name"].startswith(full + " airlock ")]:
+            blocked_.append((a_, f_, h_))
+    for a_ in (-0.6, 0.0, 0.6):
+        for f_ in (-0.6, -0.3, 0.0, 0.3, 0.6):
+            for h_ in (0.3, 1.0, 1.8, 2.3):
+                yr = math.radians(dr["yaw"])
+                p_ = (dr["pivot"][0] + math.cos(yr) * a_ - math.sin(yr) * f_,
+                      dr["pivot"][1] + math.sin(yr) * a_ + math.cos(yr) * f_, dr["floor"] + h_)
+                b_ = [c_["Name"] for c_ in hits(p_) if not c_["Name"].endswith(("floor collision", "ceiling collision"))]
+                if b_:
+                    open_.append((a_, f_, h_, b_[:1]))
+    ok("%s: collision round the doorway -- the bulkhead either side (2), the jambs (2), over the door (1) -- and the way "
+       "through clear of static collision (the door's own closes it)" % did,
+       [len(cn_[k_]) for k_ in cn_] == [2, 2, 1] and not blocked_ and not open_, (blocked_[:3], open_[:3]))
+# the steam: the server's config puts its jets in the door's grooves and bands as measured
+_cfg27 = os.path.join(os.path.dirname(os.path.abspath(world_path)), "..", "resources", "crystal_palace", "shared", "config.lua")
+if os.path.exists(_cfg27):
+    _ct27 = open(_cfg27).read()
+    _st27 = _ct27[_ct27.index("steam = {", _ct27.index("airlock = {")):]
+    _st27 = _st27[:_st27.index("\n        },")]
+
+    def _num27(block, key):
+        m_ = re.search(r"\b%s = \{[^}]*\}" % block, _st27)
+        m2_ = m_ and re.search(r"\b%s = (-?[0-9.]+)" % key, m_.group(0))
+        return float(m2_.group(1)) if m2_ else None
+    _tb, _bb = D27G.get("top_band") or {}, D27G.get("bottom_band") or {}
+    _want27 = {("sides", "across"): _g27.get("across"), ("sides", "depth"): _g27.get("depth"),
+               ("sides", "from"): round(_g27.get("from", 0) + LIFT27 + 0.0, 3), ("sides", "to"): round(_g27.get("to", 0) + LIFT27, 3),
+               ("top", "up"): round(_tb.get("up", 0) + LIFT27, 3), ("top", "depth"): _tb.get("depth"),
+               ("bottom", "up"): round(_bb.get("up", 0) + LIFT27, 3), ("bottom", "depth"): _bb.get("depth")}
+    _bad27 = [(k_, _num27(*k_), v_) for k_, v_ in _want27.items() if _num27(*k_) is None or abs(_num27(*k_) - v_) > 0.0015]
+    _tf, _tt = _num27("top", "from"), _num27("top", "to")
+    ok("the airlock's steam (config.airlock.steam) in the door's crevices as measured: the grooves (%.3f across, %.3f deep, "
+       "%.2f..%.2f m over the floor), the band over the leaf (%.3f m up) and under it (%.3f m), %.3f deep" % (
+           _g27.get("across", 0), _g27.get("depth", 0), _want27[("sides", "from")], _want27[("sides", "to")],
+           _want27[("top", "up")], _want27[("bottom", "up")], _tb.get("depth", 0)),
+       not _bad27 and _tf is not None and _tt is not None and -_tb.get("half", 0) <= _tf < _tt <= _tb.get("half", 0) and
+       'effect = "ep1\\\\fx\\\\quest\\\\q305\\\\cerberus\\\\q305_cerberus_steam_jet.effect"' in _st27 and
+       re.search(r'doors = \{ D028 = \{ arrive = "front" \} \}', _ct27) is not None, _bad27)
+else:
+    print("  (resources/crystal_palace not next to the world: the steam's config is not checked here)")
+# the strips along the gangway's glass end at the bulkheads (none runs into one); the roof beam at the gate gone
+_cross27 = []
+if ld is not None:
+    for v in ld["Changes"]["Added"].values():
+        if v["Name"] != "accent floor line":
+            continue
+        p_, t_, n_, len_ = _strip24(v)
+        pd_ = (p_[0] - SX, p_[1] - SY, p_[2] - SZ)
+        for dr in (A27.get("doors") or []):
+            y0_, y1_ = sorted((dr["faces"]["chamber"], dr["faces"]["outer"]))
+            ys_ = (pd_[1] - t_[1] * len_ / 2.0, pd_[1] + t_[1] * len_ / 2.0)
+            if abs(pd_[0] - XC25) <= 4.01 and abs(pd_[2] - DECK25) < 0.1 and min(ys_) < y1_ - 0.005 and max(ys_) > y0_ + 0.005:
+                _cross27.append((v["Id"][-6:], dr["id"], [round(y_, 3) for y_ in ys_]))
+_ss27 = (A27.get("side_strips") or {})
+ok("no accent strip runs into a bulkhead: %d along the glass cut at their faces (+%d pieces); the roof beam at the gate gone "
+   "(it stood in r25's thin bulkhead)" % (len(_ss27.get("cut") or []), _ss27.get("added", 0)),
+   not _cross27 and len(_ss27.get("cut") or []) == 4 and _ss27.get("added") == 2 and
+   not [o for o in added.values() if o["Name"] == "sky port gangway roof beam" and abs(design(o["Transform"]["Position"])[1] - DY025) < 0.05],
+   _cross27[:3])
 
 print("== r17: the project's size")
 _size = os.path.getsize(world_path)

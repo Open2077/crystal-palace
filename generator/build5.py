@@ -754,6 +754,7 @@ exec(open("build24.py").read())         # r24: the accent strips (floor edges, c
 exec(open("build25.py").read())         # r25: the NCX ship at the Sky Port, the Cynosure round doors, Orbital Air, NCX fittings, Brendan
 exec(open("build26.py").read())         # r26: Arasaka, Militech and the European Space Agency on the Sky Deck
 exec(open("build26b.py").read())        # r26b: the round doors' bulkheads sealed round the bore (no see-through at their edges)
+exec(open("build27.py").read())         # r27: the Sky Port's two doors are Cynosure's airlock doors (q305_airlock_doors) in a thick industrial bulkhead
 exec(open("build5_shift.py").read())
 p.save(dst)
 CASINO_P.save(_casino_path)

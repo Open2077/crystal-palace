@@ -4,7 +4,8 @@
 -- (Play3DSound, the server's timeline); the owner (2026-11-18) heard no announcer in the gangway between the ship's hatch
 -- and the door -- only once through it, on the Sky Deck. Now (config airlock.audio = "client") the server sends this game
 -- a cue (crystal_palace:airlock:cue) the moment a sound starts, and this game plays it itself:
---   * the machine (the vent, the release, the seal) at the door's bore: Play3DSound, full within `full`, silent at `hear`;
+--   * the machine (the vent, the release, the seal) at the door (r27: the doorway's middle, where the server's cue says):
+--     Play3DSound, full within `full`, silent at `hear`;
 --   * the announcer as the station's PA: Play2DSound -- no direction, the same on both sides of the door: full volume
 --     within paRadius of the door, fading to silence at hearRadius.
 -- The clips are decoded ahead when the player first comes within PRELOAD_M of an airlock (each allocated paused and
@@ -18,7 +19,9 @@
 -- as Play2DSound / Play3DSound / GetSoundState / DestroySound; Brendan's page, or a small one of its own), where the game's
 -- sound plays: Open77's package audio plays to Windows' default communications device, which on some PCs is not the
 -- speakers the game uses (the owner heard nothing at the door). Open77's package audio stays the fallback.
-local VERSION = "0.18.3"
+-- r27 (0.19.0): the Sky Port's doors are Cynosure's airlock door; the cues come from its doorway's middle and say its
+-- forward (D028's front, its chamber face, is the gangway's now) -- nothing to change here.
+local VERSION = "0.19.0"
 local PRELOAD_M = 60.0          -- the clips are decoded ahead within this of an airlock
 local LOOK_MS = 400             -- a clip's state is looked at this long after it started ...
 local END_MARGIN_MS = 800       -- ... and again this long after it should have ended, then it is released
@@ -133,7 +136,7 @@ RegisterNetEvent("crystal_palace:airlock:cue", function(c)
         how = ("as the PA (2D) at volume %.2f"):format(vol)
         ok, h, why = pcall(play2D, c.file, { volume = vol })
     else
-        -- the machine: at the door's bore
+        -- the machine: at the door (the cue's place)
         if dist and dist > hear then
             stats.quiet = stats.quiet + 1
             log("airlock: %s: %.1f m from the door, beyond %.0f m -- not played", tag, dist, hear)

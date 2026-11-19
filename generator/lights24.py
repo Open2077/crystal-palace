@@ -74,6 +74,10 @@ WALL_ASSETS = {
         ((-6.001, 0.0, 0.0), (0.0, 0.202, 4.001), 0.202, 0.202),
     "base\\environment\\architecture\\common\\int\\int_mlt_jp_arasaka_a\\int_mlt_jp_arasaka_a_glass_wall_a_h600_l600.mesh":
         ((-3.0, -0.051, 0.0), (0.0, 0.401, 6.0), 0.401, -0.051),
+    # r27: the Sky Port airlocks' bulkheads (Cynosure's techpanel walls, their face at local y 0.2; built after r24's
+    # strips were planned -- r27 moves the strips at the airlocks onto them)
+    "base\\environment\\architecture\\common\\int\\int_common_techpanel_a\\int_common_techpanel_a_wall_h400_l200_a.mesh":
+        ((-2.02, 0.0, 0.0), (0.02, 0.25, 3.8), 0.2, 0.2),
 }
 # walls of private rooms and of odd little rooms get no floor line
 WALL_SKIP = re.compile(r"^(room party wall|PH\d+ |SR\d+ |cabin |suite wall|party wall|changing room|office |range lane|"

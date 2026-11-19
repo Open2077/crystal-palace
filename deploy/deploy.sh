@@ -37,6 +37,8 @@
 #      audio/brendan/ clips), else the server is put back; his voice off in the config: a warning
 #      r26d: (step 1) every file crystal_palace's manifest declares for players' games (files, web_files) is in the
 #      kit -- the palace's sounds play with Web Audio on Brendan's page (web/audio.js) -- else nothing is changed
+#      r27: the Sky Port's two doors are Cynosure's airlock door: the airlock line says its steam comes out of the
+#      door's crevices (its jets and vapour, reported), and the kit's config has those crevices, else a warning
 #   6. anything off -> puts the backup back and restarts (rollback.sh), exit 1
 set -Eeuo pipefail
 
@@ -210,15 +212,15 @@ if [ -n "$LIFTLINES" ]; then
   log "lifts on this server since its last start (the last 40 lines, before this restart):"
   printf '%s\n' "$LIFTLINES" | sed 's/^/    | /'
 fi
-# r26b: what the Sky Deck's airlock and the two round doors (D028 the gate, D712 the ship's hatch) did since the server
-# last started -- each cycle, its sounds and steam, the games' reports and timings of those doors -- read before the
-# restart wipes the resource's memory (the in-game test of 2026-11-18 is in there when nothing restarted since)
+# r26b: what the Sky Deck's airlock and the Sky Port's two doors (D028 the gate, D712 the ship's hatch; r25..r26d the
+# round doors, r27 Cynosure's airlock doors) did since the server last started -- each cycle, its sounds and steam, the
+# games' reports and timings of those doors -- read before the restart wipes the resource's memory
 AIRLOCKLINES="$(serverlog_current_run | grep -a -E '\[crystal_palace\] airlock: |\[crystal_palace\] doors: .*(D028|D712)' | redact | tail -n 80 || true)"
 if [ -n "$AIRLOCKLINES" ]; then
-  log "the airlock and the round doors on this server since its last start (the last 80 lines, before this restart):"
+  log "the airlock and the Sky Port's doors (D028, D712) on this server since its last start (the last 80 lines, before this restart):"
   printf '%s\n' "$AIRLOCKLINES" | sed 's/^/    | /'
 else
-  log "the airlock and the round doors on this server since its last start: no lines (nobody used them, or an older crystal_palace)"
+  log "the airlock and the Sky Port's doors (D028, D712) on this server since its last start: no lines (nobody used them, or an older crystal_palace)"
 fi
 
 PUT_BACK_STARTED=""
@@ -472,6 +474,14 @@ if [ -f "$KIT/resources/crystal_palace/server/airlock.lua" ]; then
     *"sounds the server's Play3DSound"*) log "the airlock's sounds: the server plays them (config airlock.audio = server, r26's way)" ;;
   esac
   case "$airlockline" in *"NO Open77.effects"*) log "WARNING: this server has no effects registry (Open77.effects): the airlock cycles without its steam" ;; esac
+  # r27: Cynosure's airlock door -- the steam comes out of the door's own crevices (config airlock.steam sides/top/bottom)
+  if grep -q -E '^ *sides = \{ across = ' "$KIT/resources/crystal_palace/shared/config.lua"; then
+    case "$airlockline" in
+      *"out of the door's crevices"*)
+        log "the airlock's steam: out of the door's crevices -- $(grep -o -E '[0-9]+ jets: [^;]*; [0-9]+ vapour' <<<"$airlockline" | head -n 1)" ;;
+      *) log "WARNING: the airlock's start line does not say its steam comes out of the door's crevices (an older server/airlock.lua?): ${airlockline##*: }" ;;
+    esac
+  fi
 fi
 # Night City's doors that ask for a skill (server/ncdoors.lua, r19) log their settings at start: no line = no module
 if [ -f "$KIT/resources/crystal_palace/server/ncdoors.lua" ]; then
@@ -552,11 +562,14 @@ fi
 log "in game (staff): /cp_monitor = the live staff monitor (who is in which sector, every 3 s; it also comes on at the operator desks in the Head Admin Dome's monitoring office); the Staff Residences (North Lift) are staff only"
 log "in game (r21): the casino's tables (the Galleria Casino, ring L's halls) -- walk up to a free seat, press E, play blackjack, Texas hold'em, roulette, craps or baccarat with casino chips (10,000 to start; the cashier's window tops a short wallet up once a day; /chips); V changes the table camera, Backspace stands up"
 log "in game (r23): the Terrarium (L6): three snakes slither round its gardens (a python by the walk, two boas) and four iguanas dart about and bask -- every player sees each one in the same place; /cp_terrarium writes where they are into the game's log"
-log "in game (r25): the NCX ship -- Orbital Air's rocket from NCX Spaceport -- docked at the Sky Port (its cabin with the Space Force One seats inside it), the Cynosure round doors at the ship's hatch and the Sky Deck's gate (press the interact key: they open for everyone near), Orbital Air's signs at the gate and on every third portrait billboard, NCX's departures and arrivals boards and the Moon and Mars holograms on the Sky Deck; players see them after their next game launch"
+log "in game (r25): the NCX ship -- Orbital Air's rocket from NCX Spaceport -- docked at the Sky Port (its cabin with the Space Force One seats inside it), Cynosure's doors at the ship's hatch and the Sky Deck's gate (r27: its airlock doors; press the interact key: they open for everyone near), Orbital Air's signs at the gate and on every third portrait billboard, NCX's departures and arrivals boards and the Moon and Mars holograms on the Sky Deck; players see them after their next game launch"
 log "in game (r25): Brendan talks -- walk up to a Brendan vending machine and press E (a joke, a free drink in your hand, a chat, or type anything), or just say it in the chat next to him; /brendan [joke | drink [name] | <anything>] at the nearest one; operators: /cp_brendan [status | on | off]"
 if [ -f "$KIT/resources/crystal_palace/server/airlock.lua" ]; then
-  log "in game (r26): the Sky Deck's round door is an airlock -- press F (or interact) at it: steam fights at its holes, the announcer says 'Pressure differential detected. Pressure stabilizing. Please wait.', the door opens for everyone with 'Operation completed. Operation completed. Welcome to the Crystal Palace.' (arrivals) or '... Have a safe flight.' (departures), and seals again with a clunk and a puff 14 s later; Arasaka, Militech and the EUROPEAN SPACE AGENCY on the Sky Deck; operators: /cp_airlock [status | cycle D028 [depart] | on | off]"
-  log "in game (r26b): every joiner starts in the NCX ship's cabin at the Sky Port; out through the ship's hatch and the Sky Deck's airlock; each game plays the airlock's sounds itself (the announcer as the station's PA, on both sides of the door; the game's log has an 'airlock:' line for each sound); the round doors' bulkheads are sealed round the bore; players see the world after their next game launch"
+  log "in game (r26): the Sky Deck's gate is an airlock -- press F (or interact) at it: steam fights at the door (r27: out of its crevices), the announcer says 'Pressure differential detected. Pressure stabilizing. Please wait.', the door opens for everyone with 'Operation completed. Operation completed. Welcome to the Crystal Palace.' (arrivals) or '... Have a safe flight.' (departures), and seals again with a clunk and a puff 14 s later; Arasaka, Militech and the EUROPEAN SPACE AGENCY on the Sky Deck; operators: /cp_airlock [status | cycle D028 [depart] | on | off]"
+  log "in game (r26b): every joiner starts in the NCX ship's cabin at the Sky Port; out through the ship's hatch and the Sky Deck's airlock; each game plays the airlock's sounds itself (the announcer as the station's PA, on both sides of the door; the game's log has an 'airlock:' line for each sound)"
+fi
+if grep -q -E '^ *sides = \{ across = ' "$KIT/resources/crystal_palace/shared/config.lua"; then
+  log "in game (r27): the Sky Port's two doors -- the Sky Deck's gate and the ship's hatch -- are Cynosure's airlock door (the one in the little airlock chamber where V sees Songbird's memory), each in a thick industrial bulkhead with Cynosure's hoods, air conditioners, screens, screw panels, CAUTION signs and cold smoke; the airlock's steam comes out of the door's own crevices -- up both sides of the leaf, over and under it, on both faces -- with Cynosure's vapour over the doorway; arrivals come up the gangway to the gate's front; players see the world after their next game launch (new world and lights packages)"
 fi
 if [ "$KIT_BRENDAN_CLIPS" -gt 0 ]; then
   log "in game (r26c): Brendan speaks -- every line he says is heard at his machine by everyone near (within 16 m), the same words as his bubble and the chat, in the manner of the game's own Brendan; the game's log has a 'brendan: B.. says' line for each"
