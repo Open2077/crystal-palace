@@ -39,6 +39,8 @@
 #      kit -- the palace's sounds play with Web Audio on Brendan's page (web/audio.js) -- else nothing is changed
 #      r27: the Sky Port's two doors are Cynosure's airlock door: the airlock line says its steam comes out of the
 #      door's crevices (its jets and vapour, reported), and the kit's config has those crevices, else a warning
+#      r27b: the slow doors (the Sky Port's two airlock doors, followed in every game: told again, acknowledged, held
+#      longer) -- their start line is reported, a warning when it is missing or says a door is not on the station
 #   6. anything off -> puts the backup back and restarts (rollback.sh), exit 1
 set -Eeuo pipefail
 
@@ -483,6 +485,15 @@ if [ -f "$KIT/resources/crystal_palace/server/airlock.lua" ]; then
     esac
   fi
 fi
+# r27b: the slow doors (the Sky Port's two Cynosure airlock doors) followed in every game -- their start line says so
+if grep -q -E '^ *slow = \{ ' "$KIT/resources/crystal_palace/shared/config.lua"; then
+  slowline="$(grep -a -m1 -E '\[crystal_palace\] doors: slow doors \(r27b\): ' <<<"$out" || true)"
+  case "$slowline" in
+    "") log "WARNING: crystal_palace did not log its slow doors (r27b): the Sky Port's airlock doors may not be followed in every game" ;;
+    *"WARNING"*) log "WARNING: the slow doors' line: ${slowline##*] doors: }" ;;
+    *) log "the Sky Port's airlock doors in every game (r27b): ${slowline##*] doors: slow doors (r27b): }" ;;
+  esac
+fi
 # Night City's doors that ask for a skill (server/ncdoors.lua, r19) log their settings at start: no line = no module
 if [ -f "$KIT/resources/crystal_palace/server/ncdoors.lua" ]; then
   [ -n "$ncdoorsline" ] || put_back "crystal_palace's Night City doors did not log their start line (server/ncdoors.lua failed to load?)"
@@ -570,6 +581,9 @@ if [ -f "$KIT/resources/crystal_palace/server/airlock.lua" ]; then
 fi
 if grep -q -E '^ *sides = \{ across = ' "$KIT/resources/crystal_palace/shared/config.lua"; then
   log "in game (r27): the Sky Port's two doors -- the Sky Deck's gate and the ship's hatch -- are Cynosure's airlock door (the one in the little airlock chamber where V sees Songbird's memory), each in a thick industrial bulkhead with Cynosure's hoods, air conditioners, screens, screw panels, CAUTION signs and cold smoke; the airlock's steam comes out of the door's own crevices -- up both sides of the leaf, over and under it, on both faces -- with Cynosure's vapour over the doorway; arrivals come up the gangway to the gate's front; players see the world after their next game launch (new world and lights packages)"
+fi
+if grep -q -E '^ *slow = \{ ' "$KIT/resources/crystal_palace/shared/config.lua"; then
+  log "in game (r27b): the Sky Port's airlock doors open and shut in every game near them, not only for the player who pressed F -- each game near is told again until its door is at rest that way, a door that did not move is told again by the game itself, and each game tells the server; the server log has a line per opening and shutting saying in which games it was shown ('doors: D028 ... shown in N of N game(s)'); the ship's hatch stays open 12 s"
 fi
 if [ "$KIT_BRENDAN_CLIPS" -gt 0 ]; then
   log "in game (r26c): Brendan speaks -- every line he says is heard at his machine by everyone near (within 16 m), the same words as his bubble and the chat, in the manner of the game's own Brendan; the game's log has a 'brendan: B.. says' line for each"

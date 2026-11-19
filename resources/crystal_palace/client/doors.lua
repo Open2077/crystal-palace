@@ -29,9 +29,15 @@
 --     old state, read in the first scan after its own command (before the door starts to move), for the player's move:
 --     it told the server "this player shut it" right after the server opened it (the server shut it again) and "opened
 --     it" right after it shut an airlock (the server cycled it again), and sent the same command twice.
+--   * (r27b) the slow doors (the server names them: the Sky Port's two Cynosure airlock doors, 5.4 s to slide): every
+--     change the server sends is shown, whatever this game's last look said (r27 skipped one when its last look already
+--     had it that way -- a door stuck half way read "open" and stayed shut); a change told again (the server repeats it
+--     at 3, 7 and 12 s) is shown when this game does not show it yet; a door not at rest that way well after its
+--     opening time is told again (up to 3 times); and the server hears when it came to rest that way, or why not
+--     (crystal_palace:doors:shown), so its log says in which games each change was shown.
 -- Everything is logged as [crystal_palace] doors: ... in the game's Open77 log: the first doors found, every change it
 -- makes and why, every report, every failure (at most once a minute each), a summary every minute on the station.
-local VERSION = "0.19.0"
+local VERSION = "0.19.1"
 local SCAN_MS = 250                -- how often the doors around the player are looked at
 local NEAR_RADIUS = 45.0           -- Open77.doors.near's radius
 local MATCH_ACROSS = 0.9           -- a game door within this of a station door's place (across) is that door
@@ -54,6 +60,11 @@ local TRANSIT_MARGIN_MS = 1500     -- (r26b) a door this game moved is in transi
 local TRANSIT_DEFAULT_MS = 3000    -- ... (this long when the game does not say its opening time) ...
 local TRANSIT_MAX_MS = 15000       -- ... at most this long; it ends sooner when the door is at rest that way (seen moving,
 local TRANSIT_SETTLE_MS = 600      -- or this long after the command), or moves again after it came to rest (the player)
+local FOLLOW_EXTRA_MS = 4000       -- (r27b) a slow door not at rest the server's way this long past its opening time ...
+local FOLLOW_RETRIES = 3           -- ... is told again, at most this many times; then the server hears it did not move
+local FOLLOW_FIND_MS = 20000       -- ... and one whose copy this game has not found this long after the change (within
+local FOLLOW_RADIUS = 45.0         -- this) is reported as not shown
+local START_MS = 1500              -- (r27b) a slow door that has not started moving this long after a command: shown again
 
 local function log(fmt, ...)
     print(("[crystal_palace] " .. fmt):format(...))
@@ -101,6 +112,10 @@ local transit = {}                 -- (r26b) station door id -> { open, at, unti
 local moveMs = {}                  -- (r26b) "id:open"/"id:close" -> how long this game measured it (ms)
 local openingTime = {}             -- (r26b) station door id -> the game's openingTime (seconds) of its door
 local stats2 = { asks = 0, timings = 0, transits = 0, transitLate = 0, held = 0 }
+local slowDoors = {}               -- (r27b) station door id -> true: the server's slow doors (followed and acknowledged)
+local revOf = {}                   -- (r27b) station door id -> the revision of the server's last change this game has
+local follow = {}                  -- (r27b) station door id -> { rev, open, at, retries, nextAt, why } until at rest that way
+local stats3 = { followed = 0, shown = 0, notShown = 0, retold = 0, again = 0, againShown = 0, stale = 0, notStarted = 0 }
 
 local function failed(what, reason)
     local t = nowMs()
@@ -192,14 +207,26 @@ local function fieldsText(f)
     return table.concat(parts, ", ")
 end
 
+--- the game's own state of door nid: open (bool) and the state table, or nil
+local function readOpen(nid)
+    if not nid or type(D.state) ~= "function" then return nil end
+    local ok, s = pcall(D.state, nid)
+    if ok and type(s) == "table" then return s.open == true, s end
+    return nil
+end
+
 --- (r26) after this game moves an airlock's door: how long until it is at rest the way it was sent (from the command;
 --- `moving` from when it was first seen busy), to the server (it lines the seal up with the closing)
+local timeTok = {}                 -- (r27b) station door id -> the timing under way (a new command ends the old one)
 local function timeDoor(d, nid, wantOpen)
     if type(D.state) ~= "function" then return end
+    local tok = {}
+    timeTok[d.id] = tok
     CreateThread(function()
         local t0, busyAt, wasBusy = nowMs(), nil, false
         while nowMs() - t0 < TIME_MAX_MS do
             Wait(TIME_POLL_MS)
+            if timeTok[d.id] ~= tok then return end     -- (r27b) commanded again: that command is timed instead
             local ok, st = pcall(D.state, nid)
             if not ok or type(st) ~= "table" then return end
             if st.busy == true then
@@ -213,7 +240,7 @@ local function timeDoor(d, nid, wantOpen)
                 local k = d.id .. ":" .. way
                 moveMs[k] = ms
                 if transit[d.id] and transit[d.id].open == wantOpen then transit[d.id] = nil end   -- (r26b) at rest
-                if not timedAt[k] or nowMs() - timedAt[k] >= TIME_GAP_MS then
+                if airlocks[d.id] and (not timedAt[k] or nowMs() - timedAt[k] >= TIME_GAP_MS) then
                     timedAt[k] = nowMs()
                     stats2.timings = stats2.timings + 1
                     TriggerServerEvent("crystal_palace:airlock:timing", { door = d.id, action = way, ms = ms,
@@ -222,6 +249,7 @@ local function timeDoor(d, nid, wantOpen)
                 return
             end
         end
+        if timeTok[d.id] ~= tok then return end
         log("doors: %s %s: not at rest %s after %.1f s in this game", d.id, d.name, wantOpen and "open" or "shut",
             TIME_MAX_MS / 1000)
     end)
@@ -252,7 +280,7 @@ local function command(d, nid, wantOpen, why)
         stats2.transits = stats2.transits + 1
         applied = applied + 1
         log("doors: %s %s %s (%s) -- in transit up to %.1f s", d.id, d.name, wantOpen and "opened" or "shut", why, ms / 1000)
-        if airlocks[d.id] then timeDoor(d, nid, wantOpen) end
+        if airlocks[d.id] or slowDoors[d.id] then timeDoor(d, nid, wantOpen) end
     end
 end
 
@@ -275,6 +303,26 @@ local function report(d, isOpen, dist)
     local ok = TriggerServerEvent("crystal_palace:doors:report", { door = d.id, open = isOpen })
     log("doors: %s %s: this player %s it here (%.1f m away) -- told the server%s", d.id, d.name, isOpen and "opened" or "shut",
         dist, ok == false and " (SEND FAILED)" or "")
+end
+
+--- (r27b) a followed slow door: tell the server it came to rest the server's way here (ok), or that it did not and why
+local function ack(d, f, ok, note)
+    if f.acked then return end
+    f.acked = true
+    local t = nowMs()
+    local way = f.open and "open" or "close"
+    local measuredMs = moveMs[d.id .. ":" .. way]
+    if ok then stats3.shown = stats3.shown + 1 else stats3.notShown = stats3.notShown + 1 end
+    local sent = TriggerServerEvent("crystal_palace:doors:shown", { door = d.id, rev = f.rev, open = f.open, ok = ok,
+        ms = t - f.at, moveMs = ok and measuredMs or nil, retries = f.retries, note = note })
+    if ok then
+        log("doors: %s %s: at rest %s here %.1f s after the server's change (rev %s)%s -- told the server%s", d.id, d.name,
+            f.open and "open" or "shut", (t - f.at) / 1000, tostring(f.rev),
+            f.retries > 0 and (", told again %d time(s)"):format(f.retries) or "", sent == false and " (SEND FAILED)" or "")
+    else
+        log("doors: %s %s: NOT %s here %.1f s after the server's change (rev %s): %s -- told the server%s", d.id, d.name,
+            f.open and "open" or "shut", (t - f.at) / 1000, tostring(f.rev), tostring(note), sent == false and " (SEND FAILED)" or "")
+    end
 end
 
 local function hello(why)
@@ -314,29 +362,87 @@ RegisterNetEvent("crystal_palace:doors:set", function(msg)
         table.sort(al)
         -- (r26b) how the airlocks' sounds are played here (client/airlock.lua: the clips, the doors, the distances)
         CrystalPalace.airlockAudio = type(msg.airlockAudio) == "table" and msg.airlockAudio or nil
+        -- (r27b) the slow doors and the revisions of the bucket's doors
+        slowDoors = {}
+        for id, yes in pairs(type(msg.slow) == "table" and msg.slow or {}) do
+            if yes and byId[id] then slowDoors[id] = true end
+        end
+        for id, r in pairs(type(msg.revs) == "table" and msg.revs or {}) do
+            if byId[id] and tonumber(r) then revOf[id] = tonumber(r) end
+        end
         if #al > 0 or next(before) then log("doors: airlocks (F asks the server for a cycle): %s", #al > 0 and table.concat(al, ", ") or "none") end
         local granted, n = {}, 0
         for g, yes in pairs(accessOk) do if yes then granted[#granted + 1] = g end end
         for _ in pairs(serverOpen) do n = n + 1 end
         table.sort(granted)
-        log("doors: the server's doors (%s): bucket %s, %d open; this player may open staff doors: %s", tostring(msg.why),
-            tostring(msg.bucket), n, #granted > 0 and table.concat(granted, ", ") or "none")
+        local sl = {}
+        for id in pairs(slowDoors) do sl[#sl + 1] = id end
+        table.sort(sl)
+        log("doors: the server's doors (%s): bucket %s, %d open; this player may open staff doors: %s%s", tostring(msg.why),
+            tostring(msg.bucket), n, #granted > 0 and table.concat(granted, ", ") or "none",
+            #sl > 0 and ("; slow doors (followed until at rest, the server told): " .. table.concat(sl, ", ")) or "")
         return
     end
     for id, isOpen in pairs(msg.doors or {}) do
         local d = byId[id]
         if d then
-            serverOpen[id] = isOpen == true or nil
-            if pending[id] then
-                log("doors: %s %s: the server %s (%s)", id, d.name, isOpen and "opened it for everyone" or "keeps it shut",
-                    tostring(msg.why))
-                pending[id] = nil
-            end
-            -- (r26) shown at once, not at the next scan: the door moves with the server's sounds (the airlock's release
-            -- and seal start with this message). (r26b) Not again while it moves there already.
             local want, tr = isOpen == true, transit[id]
-            if onStation and D and native[id] and not (tr and tr.open == want) and (lastSeen[id] ~= want or tr) then
-                command(d, native[id], want, isOpen and "the server opened it" or "the server shut it")
+            local rev = type(msg.revs) == "table" and tonumber(msg.revs[id]) or nil
+            local followed = slowDoors[id] or airlocks[id]
+            if rev and revOf[id] and rev < revOf[id] then
+                -- (r27b) older than a change this game already has (a message overtaken by a newer one): ignored
+                stats3.stale = stats3.stale + 1
+                log("doors: %s %s: the server's change rev %d (%s, %s) is older than rev %d this game has -- ignored", id,
+                    d.name, rev, want and "open" or "shut", tostring(msg.why), revOf[id])
+            else
+                local again = msg.again == true and rev ~= nil and rev == revOf[id]
+                if rev then revOf[id] = rev end
+                serverOpen[id] = want or nil
+                if pending[id] then
+                    log("doors: %s %s: the server %s (%s)", id, d.name, isOpen and "opened it for everyone" or "keeps it shut",
+                        tostring(msg.why))
+                    pending[id] = nil
+                end
+                -- (r27b) a slow door is followed until it is at rest that way here, and the server is told
+                local f = follow[id]
+                if followed and not (again and f and f.rev == rev) then
+                    if f and not f.acked then
+                        log("doors: %s %s: the server changed it again (rev %s) before rev %s came to rest here", id, d.name,
+                            tostring(rev), tostring(f.rev))
+                    end
+                    follow[id] = { rev = rev, open = want, at = nowMs(), retries = 0, why = tostring(msg.why) }
+                    stats3.followed = stats3.followed + 1
+                end
+                if again then
+                    -- (r27b) told again: shown when this game does not show it yet -- not at rest that way, and not seen
+                    -- moving there (a command the game took and did nothing with left this game thinking it was moving)
+                    stats3.again = stats3.again + 1
+                    if onStation and D and native[id] then
+                        local isNow, st = readOpen(native[id])
+                        local atRest = type(st) == "table" and st.busy ~= true and isNow == want
+                        local movingThere = type(st) == "table" and st.busy == true and tr and tr.open == want
+                        if not atRest and not movingThere then
+                            stats3.againShown = stats3.againShown + 1
+                            transit[id] = nil
+                            command(d, native[id], want, ("%s: this game did not show it yet (%s)"):format(tostring(msg.why),
+                                type(st) == "table" and (st.busy == true and "moving" or (isNow and "open" or "shut")) or "no state"))
+                        end
+                    end
+                elseif onStation and D and native[id] and not (tr and tr.open == want)
+                    and (followed or lastSeen[id] ~= want or tr) then
+                    -- (r26) shown at once, not at the next scan: the door moves with the server's sounds (the airlock's
+                    -- release and seal start with this message). (r26b) Not again while it moves there already. (r27b) A
+                    -- slow door whatever this game's last look said: a door stuck half way read "open" and stayed shut.
+                    -- (r27b) A repeat of a change this game never had: the first did not reach it -- said so.
+                    local why = isOpen and "the server opened it" or "the server shut it"
+                    if msg.again == true then why = why .. " -- " .. tostring(msg.why) .. "; the first did not reach this game" end
+                    command(d, native[id], want, why)
+                elseif onStation and followed and not native[id] then
+                    local x, y = Open77.character.position()
+                    local dist = type(x) == "number" and math.sqrt((x - d.x) ^ 2 + (y - d.y) ^ 2) or -1
+                    log("doors: %s %s: the server %s it (rev %s); this game has not found its copy yet (%.0f m away) -- shown when "
+                        .. "it does", id, d.name, want and "opened" or "shut", tostring(rev), dist)
+                end
             end
         end
     end
@@ -352,6 +458,7 @@ local function scan()
             native, commanded, pending, locked, lastSeen = {}, {}, {}, {}, {}
             policy, nativeToId = {}, {}      -- (r26) the game's door ids change when the station streams in again
             transit, openingTime = {}, {}    -- (r26b)
+            follow = {}                      -- (r27b)
             log("doors: off the station -- %d change(s) shown, %d report(s) sent", applied, reported)
         end
         return
@@ -455,6 +562,14 @@ local function scan()
                     transit[d.id], tr = nil, nil                 -- arrived
                 elseif tr.reached and not n.busy and isOpen ~= tr.open then
                     transit[d.id], tr = nil, nil                 -- it was at rest that way and moved again: the player's
+                elseif (slowDoors[d.id] or airlocks[d.id]) and not tr.sawBusy and not n.busy and isOpen ~= tr.open
+                    and t - tr.at >= START_MS then
+                    -- (r27b) a slow door that never started moving: the game took the command and did nothing with it --
+                    -- the server's way is shown again just below (not after the whole transit time)
+                    stats3.notStarted = stats3.notStarted + 1
+                    log("doors: %s %s: did not start moving %.1f s after this game %s it (still %s) -- shown again", d.id,
+                        d.name, (t - tr.at) / 1000, tr.open and "opened" or "shut", isOpen and "open" or "shut")
+                    transit[d.id], tr = nil, nil
                 elseif t >= tr.untilMs then
                     if isOpen ~= tr.open or n.busy then
                         stats2.transitLate = stats2.transitLate + 1
@@ -492,6 +607,52 @@ local function scan()
             end
         end
     end
+    -- (r27b) the followed slow doors: at rest the server's way -> the server is told; not, well past the door's own
+    -- opening time -> told again (FOLLOW_RETRIES), then the server is told it did not move; a copy this game has not found
+    -- near the player FOLLOW_FIND_MS after the change -> the server is told that
+    for id, f in pairs(follow) do
+        local d = byId[id]
+        if d and not f.acked then
+            local nid = native[id]
+            if nid then
+                local isNow, st = readOpen(nid)
+                if type(st) == "table" then
+                    if st.busy ~= true and isNow == f.open then
+                        ack(d, f, true)
+                    else
+                        local limit = ((openingTime[id] and openingTime[id] > 0) and openingTime[id] * 1000 or TRANSIT_DEFAULT_MS)
+                            + FOLLOW_EXTRA_MS
+                        f.nextAt = f.nextAt or (f.at + limit)
+                        if t >= f.nextAt then
+                            local how = st.busy == true and "still moving" or (isNow and "at rest open" or "at rest shut")
+                            if f.retries < FOLLOW_RETRIES then
+                                f.retries = f.retries + 1
+                                stats3.retold = stats3.retold + 1
+                                log("doors: %s %s: %s %.1f s after the server's change (rev %s: %s) -- told again (%d of %d)",
+                                    id, d.name, how, (t - f.at) / 1000, tostring(f.rev), f.open and "open" or "shut",
+                                    f.retries, FOLLOW_RETRIES)
+                                transit[id] = nil
+                                command(d, nid, f.open, ("told again by this game (%d of %d): %s"):format(f.retries,
+                                    FOLLOW_RETRIES, how))
+                                f.nextAt = t + limit
+                            else
+                                ack(d, f, false, ("%s %.1f s after the change, told %d more time(s) (busy %s, open %s)"):format(
+                                    how, (t - f.at) / 1000, f.retries, tostring(st.busy), tostring(isNow)))
+                            end
+                        end
+                    end
+                end
+            elseif t - f.at >= FOLLOW_FIND_MS then
+                local dist = math.sqrt((x - d.x) ^ 2 + (y - d.y) ^ 2)
+                if dist <= FOLLOW_RADIUS then
+                    ack(d, f, false, ("this game has not found its copy of the door (%.0f m away)"):format(dist))
+                else
+                    f.acked = true                    -- far off: not drawn here, nothing to say
+                end
+            end
+        end
+        if f.acked then follow[id] = nil end
+    end
     if unmatched > 0 and not unmatchedNoted then
         unmatchedNoted = true
         log("doors: %d game door(s) near the player match no station door (not the palace's: left alone)", unmatched)
@@ -504,10 +665,13 @@ local function scan()
         local text = ("doors: on the station: %d scan(s), up to %d game door(s) around, up to %d matched (%d loosely), up "
             .. "to %d matching none; %d station door(s) found so far; %d change(s) shown, %d report(s); F pressed %d time(s): "
             .. "%d opened by the game, %d asked of the server, %d refused, %d at no station door; airlocks: %d ask(s), %d "
-            .. "timing(s); doors this game moved: %d, %d of them past their time, %d look(s) held while moving"):format(
+            .. "timing(s); doors this game moved: %d, %d of them past their time, %d look(s) held while moving; slow doors: "
+            .. "%d change(s) followed, %d shown, %d not shown, %d told again by this game, %d repeated by the server (%d shown "
+            .. "then), %d old change(s) ignored, %d that did not start moving shown again"):format(
             stats.scans, stats.around, stats.matched, stats.loose, stats.unmatched, found, applied,
             reported, stats.keys, stats.keyOpened, stats.keyReported, stats.keyRefused, stats.keyNothing, stats2.asks,
-            stats2.timings, stats2.transits, stats2.transitLate, stats2.held)
+            stats2.timings, stats2.transits, stats2.transitLate, stats2.held, stats3.followed, stats3.shown, stats3.notShown,
+            stats3.retold, stats3.again, stats3.againShown, stats3.stale, stats3.notStarted)
         if text ~= lastSummaryText then
             lastSummaryText = text
             log("%s", text)
@@ -537,13 +701,6 @@ local function aimedDoor()
             if ok and type(door) == "table" and door.id then return door end
         end
     end
-    return nil
-end
-
-local function readOpen(nid)
-    if not nid or type(D.state) ~= "function" then return nil end
-    local ok, s = pcall(D.state, nid)
-    if ok and type(s) == "table" then return s.open == true, s end
     return nil
 end
 

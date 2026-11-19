@@ -271,6 +271,19 @@ CrystalPalace.config = {
         -- passage. None by default: every door opens with the interact key.
         autoOpen = {},
         autoRadius = 2.5,
+        -- r27b (0.19.1): the slow doors -- the Sky Port's two Cynosure airlock doors (r27) take 5.4 s to slide in the game
+        -- (measured in the owner's game, 2026-11-19), and there one stuck half way twice and the hatch was shut again 5 s
+        -- after it opened, before it had finished. Each change of one has a revision; the games within resendRadius that
+        -- have not shown it yet are told it again at resendMs; each game says whether its door came to rest that way
+        -- (and if not, why), and the server logs per change in which games it was shown. They stay open slowHoldMs (or
+        -- what the games measured and 4 s) once the doorway is clear, and a game's report against the server's change of
+        -- one settles slowSettleMs (or what the games measured and 2.5 s).
+        slow = { D028 = true, D712 = true },
+        slowHoldMs = 12000,
+        slowSettleMs = 8000,
+        resendMs = { 3000, 7000, 12000 },
+        resendRadius = 80.0,
+        shownSummaryMs = 16000,
     },
 
     -- r26 (0.18.0): the Sky Deck's airlock. The door at the deck's gate does not simply open: F (or the game's

@@ -433,6 +433,24 @@ sys.stdout.write(r.stdout)
 if r.returncode != 0:
     failures += max(1, sum(1 for line in r.stdout.splitlines() if line.startswith("  FAIL")))
     sys.stdout.write(r.stderr[-3000:])
+# ---------------------------------------------------------------------------------------------- slow doors end to end (r27b)
+# the Sky Port's Cynosure airlock doors in step in every game: the server (doors + airlock) and three games, each its own
+# Lua state on one clock, with the faults seen in the owner's game (doors_e2e.py); then each fix taken away in turn must
+# make it fail
+r = subprocess.run([sys.executable, os.path.join(here, "doors_e2e.py"), res], capture_output=True, text=True)
+sys.stdout.write(r.stdout)
+if r.returncode != 0:
+    failures += max(1, sum(1 for line in r.stdout.splitlines() if line.startswith("  FAIL")))
+    sys.stdout.write(r.stderr[-3000:])
+print("== slow doors end to end, each fix taken away in turn (each run must fail)")
+for mut in ("no-resend", "no-retry", "no-first-seen", "no-slow-hold"):
+    r = subprocess.run([sys.executable, os.path.join(here, "doors_e2e.py"), res, "--mutate", mut], capture_output=True, text=True)
+    caught = r.returncode != 0 and "Traceback" not in r.stderr
+    nfail = sum(1 for line in r.stdout.splitlines() if line.startswith("  FAIL"))
+    print("  %s  with the fix taken away (%s): the test fails (%d check(s))" % ("PASS" if caught else "FAIL", mut, nfail))
+    if not caught:
+        failures += 1
+        sys.stdout.write(r.stderr[-2000:])
 # ---------------------------------------------------------------------------------------------- the table games (r21)
 # crystal_palace_games next to crystal_palace: the server's games with rigged decks and dice and three simulated hours of
 # bots (games_server_test.lua), the game side fed the server's own views (games_client_test.lua, games_states.json made

@@ -17,6 +17,14 @@
 --     its copy started to move -- not its player (nobody opens an airlock by hand): dropped, logged, and that game told
 --     the server's state again. (r26: two such reports shut doors the server had just opened, and one cycled the Sky
 --     Deck's airlock again; the games no longer send them -- client/doors.lua -- this is the server's own guard.)
+--   * (r27b) the slow doors (config.doors.slow: the Sky Port's two Cynosure airlock doors, 5.4 s to slide in the owner's
+--     game on 2026-11-19, where one stuck half way twice and the hatch was shut again 5 s after it opened, before it had
+--     finished opening; "when 1 client open one it doesnt visually show for the other"): every change has a revision;
+--     each game in the bucket within resendRadius is told it again at resendMs (a game that missed it, or whose door
+--     did not move, follows then); each game tells the server when its door came to rest that way, or that it did not
+--     (crystal_palace:doors:shown), and the server logs per change in which games it was shown and in which not; they
+--     stay open slowHoldMs (or what the games measured and 4 s) and a game's report against the server's change settles
+--     for slowSettleMs. A game whose hello came before the server knew its bucket gets the doors when it does.
 -- Operators: /cp_doors [status | open <id> | close <id> | find <words>].  Doors that open by themselves for a player who
 -- walks up (config.doors.autoOpen, by kind of doorway) are opened by the server the same way.
 -- Every open, close, carry and refusal is logged as "[crystal_palace] doors: ...", with a summary every logEveryMs.
@@ -34,7 +42,18 @@ local access = {}         -- playerId -> { guard = true/false } as last sent
 local reports = {}        -- playerId -> list of report times (rate limit)
 local holdNoted = {}      -- bucket:id -> true once "held open" was logged for this opening
 local changed = {}        -- (r26b) bucket:id -> { open = bool, at = ms }: the server's last change of that door
-local stats = { opened = 0, closed = 0, refused = 0, carried = 0, held = 0, snapshots = 0, auto = 0, settling = 0, since = 0 }
+local revs = {}           -- (r27b) bucket:id -> the revision of its last change (every game is told it with the change)
+local shownLog = {}       -- (r27b) bucket:id:rev -> { open, at, to = { playerId = true }, shown = {...}, notShown = {...} }
+local measured = {}       -- (r27b) id -> { open = ms, close = ms }: how long a slow door took in the games (their acks)
+local stats = { opened = 0, closed = 0, refused = 0, carried = 0, held = 0, snapshots = 0, auto = 0, settling = 0, since = 0,
+                resent = 0, shown = 0, notShown = 0 }
+local SLOW = {}           -- (r27b) the slow doors (config.doors.slow): re-sent, acknowledged, held longer
+for id, yes in pairs(dcfg.slow or {}) do if yes then SLOW[id] = true end end
+local RESEND_MS = type(dcfg.resendMs) == "table" and dcfg.resendMs or { 3000, 7000, 12000 }
+local RESEND_RADIUS = tonumber(dcfg.resendRadius) or 80.0
+local SLOW_HOLD_MS = tonumber(dcfg.slowHoldMs) or 12000
+local SLOW_SETTLE_MS = tonumber(dcfg.slowSettleMs) or 8000
+local SHOWN_SUMMARY_MS = tonumber(dcfg.shownSummaryMs) or 16000
 
 local function nowMs() return GetGameTimer() end
 
@@ -101,13 +120,96 @@ local function send(playerId, payload)
     end
 end
 
-local function broadcast(bucket, changes, why)
-    local n = 0
+local function broadcast(bucket, changes, why, revMap)
+    local n, ids = 0, {}
     for id in pairs(playersIn(bucket)) do
-        send(id, { doors = changes, why = why })
+        send(id, { doors = changes, revs = revMap, why = why })
         n = n + 1
+        ids[#ids + 1] = id
     end
-    return n
+    table.sort(ids)
+    return n, ids
+end
+
+--- (r27b) the bucket a player is in: their position's, else the one Open77.players.positions() has for them (on
+--- the owner's server on 2026-11-19 a game's hello came with no bucket in Open77.players.position: its snapshot said
+--- "bucket nil")
+local function bucketNow(playerId)
+    local pos = Open77.players.position(playerId)
+    local b = pos and tonumber(pos.bucket)
+    if b == nil then
+        local all = Open77.players.positions() or {}
+        local p2 = all[playerId] or all[tostring(playerId)]
+        b = p2 and tonumber(p2.bucket)
+        pos = pos or p2
+    end
+    return b, pos
+end
+
+--- (r27b) how long a slow door stays open, and how long a game's report against the server's change of one settles
+local function slowHold(id)
+    if not SLOW[id] then return nil end
+    local m = measured[id] and measured[id].open or 0
+    return math.max(tonumber(dcfg.closeAfterMs) or 5000, SLOW_HOLD_MS, m + 4000)
+end
+local function slowSettle(id)
+    if not SLOW[id] then return nil end
+    local m = measured[id] and math.max(measured[id].open or 0, measured[id].close or 0) or 0
+    return math.max(SLOW_SETTLE_MS, m + 2500)
+end
+
+--- (r27b) a slow door's change is followed: told again at RESEND_MS to the games within RESEND_RADIUS that have not
+--- shown it yet (while it is still the door's last change), and after SHOWN_SUMMARY_MS one line says in which games it
+--- was shown, in which it was not (and why, as the game said) and which said nothing
+local function followSlow(bucket, d, isOpen, rev, ids)
+    local key = bucket .. ":" .. d.id
+    local rec = { open = isOpen, rev = rev, at = nowMs(), to = {}, shown = {}, notShown = {} }
+    for _, pid in ipairs(ids) do rec.to[pid] = true end
+    shownLog[key .. ":" .. rev] = rec
+    local way = isOpen and "open" or "shut"
+    CreateThread(function()
+        local t0 = nowMs()
+        for i, ms in ipairs(RESEND_MS) do
+            Wait(math.max(0, t0 + ms - nowMs()))
+            if revs[key] ~= rev then return end         -- changed again since: that change is followed instead
+            local who = {}
+            for pid, p in pairs(playersIn(bucket)) do
+                local dx, dy = p.x - d.cx, p.y - d.cy
+                if math.sqrt(dx * dx + dy * dy) <= RESEND_RADIUS and not rec.shown[pid] then
+                    send(pid, { doors = { [d.id] = isOpen }, revs = { [d.id] = rev }, again = true,
+                                why = ("told again (%d of %d)"):format(i, #RESEND_MS) })
+                    rec.to[pid] = true
+                    who[#who + 1] = pid
+                end
+            end
+            if #who > 0 then
+                stats.resent = stats.resent + #who
+                table.sort(who)
+                log("doors: %s %s (rev %d) told again (%d of %d, %.1f s on) to %d game(s) within %.0f m that have not shown it "
+                    .. "yet: player %s", describeDoor(d), way, rev, i, #RESEND_MS, ms / 1000, #who, RESEND_RADIUS,
+                    table.concat(who, ", "))
+            end
+        end
+    end)
+    CreateThread(function()
+        Wait(SHOWN_SUMMARY_MS)
+        local r = shownLog[key .. ":" .. rev]
+        if not r then return end
+        shownLog[key .. ":" .. rev] = nil
+        local yes, no, silent = {}, {}, {}
+        local pids = {}
+        for pid in pairs(r.to) do pids[#pids + 1] = pid end
+        table.sort(pids)
+        for _, pid in ipairs(pids) do
+            if r.shown[pid] then yes[#yes + 1] = ("player %d: %s"):format(pid, r.shown[pid])
+            elseif r.notShown[pid] then no[#no + 1] = ("player %d: %s"):format(pid, r.notShown[pid])
+            else silent[#silent + 1] = tostring(pid) end
+        end
+        log("doors: %s %s (rev %d), %.0f s on: shown in %d of %d game(s)%s; NOT shown in %d%s; no word from %d%s",
+            describeDoor(d), way, rev, SHOWN_SUMMARY_MS / 1000, #yes, #pids, #yes > 0 and (" (" .. table.concat(yes, "; ") .. ")") or "",
+            #no, #no > 0 and (" (" .. table.concat(no, "; ") .. ")") or "", #silent,
+            #silent > 0 and (" (player " .. table.concat(silent, ", ") .. ": far off, or an older client)") or "")
+    end)
 end
 
 local function setOpen(bucket, d, isOpen, by, why)
@@ -126,9 +228,14 @@ local function setOpen(bucket, d, isOpen, by, why)
         holdNoted[bucket .. ":" .. d.id] = nil
         stats.closed = stats.closed + 1
     end
-    changed[bucket .. ":" .. d.id] = { open = isOpen, at = nowMs() }
-    local n = broadcast(bucket, { [d.id] = isOpen }, why)
-    log("doors: %s %s in bucket %d (%s) -- sent to %d game(s)", describeDoor(d), isOpen and "OPEN" or "closed", bucket, why, n)
+    local key = bucket .. ":" .. d.id
+    changed[key] = { open = isOpen, at = nowMs() }
+    revs[key] = (revs[key] or 0) + 1
+    local rev = revs[key]
+    local n, ids = broadcast(bucket, { [d.id] = isOpen }, why, { [d.id] = rev })
+    log("doors: %s %s in bucket %d (%s) -- sent to %d game(s)%s%s", describeDoor(d), isOpen and "OPEN" or "closed", bucket, why, n,
+        n > 0 and (": player " .. table.concat(ids, ", ")) or "", SLOW[d.id] and (" (rev %d; a slow door: followed)"):format(rev) or "")
+    if SLOW[d.id] then followSlow(bucket, d, isOpen, rev, ids) end
     -- (r26) who else follows the doors: the airlock (server/airlock.lua) plays its release and its seal with them
     for _, fn in ipairs(CrystalPalace.doorListeners or {}) do
         local ok, err = pcall(fn, bucket, d, isOpen, by, why)
@@ -156,8 +263,16 @@ local function snapshot(playerId, bucket, why)
     local airlocks = type(CrystalPalace.airlockIds) == "function" and CrystalPalace.airlockIds() or {}
     -- (r26b) and how their sounds are played: each game plays them on the server's cue (the clips to decode ahead)
     local airlockAudio = type(CrystalPalace.airlockAudio) == "function" and CrystalPalace.airlockAudio() or nil
+    -- (r27b) the revisions of the bucket's doors (a change the game already shows is not shown twice) and the slow doors
+    local rv = {}
+    if bucket then
+        local prefix = bucket .. ":"
+        for key, r in pairs(revs) do
+            if key:sub(1, #prefix) == prefix then rv[key:sub(#prefix + 1)] = r end
+        end
+    end
     send(playerId, { snapshot = true, bucket = bucket, doors = ids, access = acc, closeAfterMs = dcfg.closeAfterMs,
-                     airlocks = airlocks, airlockAudio = airlockAudio, why = why })
+                     airlocks = airlocks, airlockAudio = airlockAudio, revs = rv, slow = SLOW, why = why })
     stats.snapshots = stats.snapshots + 1
     local granted = {}
     for g, yes in pairs(acc) do if yes then granted[#granted + 1] = g end end
@@ -214,7 +329,8 @@ local function onReport(playerId, id, wantOpen, why)
     local serverHas = (open[bucket] and open[bucket][d.id]) and true or false
     local ch = changed[bucket .. ":" .. d.id]
     if wantOpen ~= serverHas and ch and ch.open == serverHas then
-        local settle = (type(CrystalPalace.doorSettleMs) == "function" and CrystalPalace.doorSettleMs(d.id)) or dcfg.settleMs or 0
+        local settle = (type(CrystalPalace.doorSettleMs) == "function" and CrystalPalace.doorSettleMs(d.id)) or slowSettle(d.id)
+            or dcfg.settleMs or 0
         local age = nowMs() - ch.at
         if settle > 0 and age < settle then
             stats.settling = stats.settling + 1
@@ -292,13 +408,54 @@ end)
 RegisterNetEvent("crystal_palace:doors:hello", function(info)
     local id = tonumber(source)
     if not id then return end
-    local pos = Open77.players.position(id)
-    local bucket = pos and tonumber(pos.bucket) or nil
+    local bucket = bucketNow(id)
     bucketOf[id] = bucket
-    log("doors: player %d's game: %s door(s) in its station list, door backend %s, client %s", id,
+    log("doors: player %d's game: %s door(s) in its station list, door backend %s, client %s%s", id,
         type(info) == "table" and tostring(info.doors) or "?", type(info) == "table" and tostring(info.backend) or "?",
-        type(info) == "table" and tostring(info.version) or "?")
+        type(info) == "table" and tostring(info.version) or "?",
+        bucket == nil and " -- its bucket is not known yet: the doors go to it when it is" or "")
     snapshot(id, bucket, "hello")
+end)
+
+-- (r27b) a game says how a slow door's change went there: at rest that way (in how long, told how many times), or not
+-- (why: its copy not found yet, still moving, at rest the other way ...). Logged per game, and counted in the change's
+-- summary line (followSlow).
+local shownRate = {}
+RegisterNetEvent("crystal_palace:doors:shown", function(info)
+    local pid = tonumber(source)
+    if not pid or type(info) ~= "table" or type(info.door) ~= "string" then return end
+    local id = info.door:sub(1, 8)
+    local d = doors[id]
+    if not d or not SLOW[id] then return end
+    local t = nowMs()
+    local list, keep = shownRate[pid] or {}, {}
+    for _, at in ipairs(list) do if t - at < 1000 then keep[#keep + 1] = at end end
+    if #keep >= 8 then shownRate[pid] = keep return end
+    keep[#keep + 1] = t
+    shownRate[pid] = keep
+    local rev = math.floor(tonumber(info.rev) or -1)
+    local b = bucketOf[pid] or bucketNow(pid)
+    local rec = b and shownLog[b .. ":" .. id .. ":" .. rev] or nil
+    local way = info.open == true and "open" or "shut"
+    local ms, moveMs, tries = tonumber(info.ms), tonumber(info.moveMs), math.floor(tonumber(info.retries) or 0)
+    if info.ok == true then
+        stats.shown = stats.shown + 1
+        local text = ("%s in %.1f s%s%s"):format(way, (ms or 0) / 1000,
+            moveMs and (" (moving %.1f s)"):format(moveMs / 1000) or "",
+            tries > 0 and (", told again %d time(s) by itself"):format(tries) or "")
+        if rec then rec.shown[pid] = text rec.notShown[pid] = nil end
+        if moveMs and moveMs >= 300 and moveMs <= 15000 then
+            measured[id] = measured[id] or {}
+            local k = info.open == true and "open" or "close"
+            measured[id][k] = math.max(measured[id][k] or 0, math.floor(moveMs))
+        end
+        log("doors: player %d's game shows %s %s (rev %d): %s", pid, describeDoor(d), way, rev, text)
+    else
+        stats.notShown = stats.notShown + 1
+        local text = tostring(info.note or "not shown"):gsub("[%c]", " "):sub(1, 160)
+        if rec and not rec.shown[pid] then rec.notShown[pid] = text end
+        log("doors: player %d's game does NOT show %s %s (rev %d): %s", pid, describeDoor(d), way, rev, text)
+    end
 end)
 
 AddEventHandler("playerDropped", function()
@@ -333,7 +490,10 @@ CreateThread(function()
                     snapshot(id, b, ("moved from bucket %d"):format(before))
                 end
             elseif before == nil and palaceBucket(b) then
-                bucketOf[id] = b         -- first seen on the station before its game said hello: hello sends the snapshot
+                -- first seen in a palace bucket: before its game said hello (the hello sends the doors then), or after a
+                -- hello that came before the server knew its bucket (r27b: that snapshot had none of the bucket's doors)
+                bucketOf[id] = b
+                snapshot(id, b, "first seen in the palace's bucket")
             end
         end
         -- doors that open by themselves (config.doors.autoOpen) for a permitted player who walks up
@@ -359,7 +519,8 @@ CreateThread(function()
         for bucket, list in pairs(open) do
             local here = nil
             for id, o in pairs(list) do
-                local after = (type(CrystalPalace.doorHoldMs) == "function" and CrystalPalace.doorHoldMs(id)) or dcfg.closeAfterMs
+                local after = (type(CrystalPalace.doorHoldMs) == "function" and CrystalPalace.doorHoldMs(id)) or slowHold(id)
+                    or dcfg.closeAfterMs
                 if t - o.at >= after then
                     here = here or playersIn(bucket)
                     local d = doors[id]
@@ -410,8 +571,9 @@ CreateThread(function()
             if stats.opened + stats.refused + openNow > stats.since then
                 log("doors: %d door(s) on the station; %d opened, %d closed, %d refused, %d carried through a bucket change, %d held by "
                     .. "someone in the doorway, %d opened by walking up, %d snapshot(s) sent, %d report(s) dropped while a "
-                    .. "change settled; %d open now", count(doors), stats.opened, stats.closed, stats.refused, stats.carried,
-                    stats.held, stats.auto, stats.snapshots, stats.settling, openNow)
+                    .. "change settled; slow doors: %d change(s) told again, shown in %d game(s), not shown in %d; %d open now",
+                    count(doors), stats.opened, stats.closed, stats.refused, stats.carried,
+                    stats.held, stats.auto, stats.snapshots, stats.settling, stats.resent, stats.shown, stats.notShown, openNow)
                 stats.since = stats.opened + stats.refused + openNow
             end
         end
@@ -515,3 +677,15 @@ log("doors: %d door(s) on the station (%s); a door shuts again %.1f s after it o
     .. "moving in that game%s); staff doors: %d", count(doors), layout.build, dcfg.closeAfterMs / 1000, dcfg.reach,
     (dcfg.settleMs or 0) > 0 and ("; other doors within %.1f s"):format(dcfg.settleMs / 1000) or "",
     (function() local n = 0 for _, d in pairs(doors) do if d.guard then n = n + 1 end end return n end)())
+do
+    local ids, missing = {}, {}
+    for id in pairs(SLOW) do if doors[id] then ids[#ids + 1] = id else missing[#missing + 1] = id end end
+    table.sort(ids)
+    local resend = {}
+    for _, ms in ipairs(RESEND_MS) do resend[#resend + 1] = ("%g"):format(ms / 1000) end
+    log("doors: slow doors (r27b): %s -- each change told again at %s s to the games within %.0f m that have not shown it, "
+        .. "every game says whether its door came to rest that way, a line per change says where it was shown; held open "
+        .. "%.1f s (or what the games measured and 4 s), a report against the server's change settles %.1f s%s",
+        #ids > 0 and table.concat(ids, ", ") or "none", table.concat(resend, ", "), RESEND_RADIUS, SLOW_HOLD_MS / 1000,
+        SLOW_SETTLE_MS / 1000, #missing > 0 and (" -- WARNING: not on the station: " .. table.concat(missing, ", ")) or "")
+end
