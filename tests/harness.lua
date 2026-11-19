@@ -96,3 +96,63 @@ function H.count(pattern)
     for _, l in ipairs(H.logs) do if l:find(pattern) then n = n + 1 end end
     return n
 end
+
+-- r26d: what web/audio.js does, for the client tests' WebUI page stand-ins (pg.handlers filled by page:on; the stand-in's
+-- send calls pg.onSend(event, payload)): audio:play is decoded in opts.decodeMs (300) the first time, kept after, then
+-- answered "paused" (decoded ahead) or "playing" and "ended" after the clip's length (opts.len[file], else 3 s);
+-- audio:stop answers "stopped"; a file in opts.bad answers "error" with its reason. A.hello() says the page is ready.
+function H.audioPage(pg, opts)
+    opts = opts or {}
+    local len, bad, kept, state = opts.len or {}, opts.bad or {}, {}, {}
+    local A = { plays = {}, updates = {}, stops = {} }
+    local function emit(ev, payload)
+        local fn = pg.handlers[ev]
+        if fn then fn(payload) end
+    end
+    function A.hello(st) emit("audio:hello", { state = st or "running", rate = 48000 }) end
+    function A.context(st) emit("audio:context", { state = st }) end
+    pg.onSend = function(ev, m)
+        if ev == "audio:play" then
+            A.plays[#A.plays + 1] = m
+            local file = (tostring(m.url):gsub("^open77://crystal_palace/", ""))
+            local cached = kept[file] == true
+            local ms = cached and 0 or (opts.decodeMs or 300)
+            state[m.id] = "loading"
+            SetTimeout(ms, function()
+                if state[m.id] ~= "loading" then state[m.id] = nil return end
+                if bad[file] then
+                    state[m.id] = nil
+                    emit("audio:state", { id = m.id, status = "error", error = bad[file] })
+                    return
+                end
+                kept[file] = true
+                local d = len[file] or 3.0
+                if m.preload then
+                    state[m.id] = nil
+                    emit("audio:state", { id = m.id, status = "paused", duration = d, cached = cached, ms = ms, via = "open77" })
+                    return
+                end
+                state[m.id] = "playing"
+                emit("audio:state", { id = m.id, status = "playing", duration = d, cached = cached, ms = ms, via = "open77" })
+                SetTimeout(math.floor(d * 1000), function()
+                    if state[m.id] == "playing" then
+                        state[m.id] = nil
+                        emit("audio:state", { id = m.id, status = "ended", duration = d })
+                    end
+                end)
+            end)
+        elseif ev == "audio:update" then
+            A.updates[#A.updates + 1] = m
+        elseif ev == "audio:stop" then
+            A.stops[#A.stops + 1] = m
+            if state[m.id] == "playing" then
+                state[m.id] = nil
+                emit("audio:state", { id = m.id, status = "stopped" })
+            elseif state[m.id] == "loading" then
+                state[m.id] = "stopped"
+            end
+        end
+    end
+    pg.audio = A
+    return A
+end

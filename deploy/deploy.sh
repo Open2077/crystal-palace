@@ -35,6 +35,8 @@
 #      cycles, the sounds, the games' door reports and timings); the airlock line says who plays the sounds
 #      r26c: Brendan speaks -- his line says how many of his lines have their clip: every one of the kit's (the kit's
 #      audio/brendan/ clips), else the server is put back; his voice off in the config: a warning
+#      r26d: (step 1) every file crystal_palace's manifest declares for players' games (files, web_files) is in the
+#      kit -- the palace's sounds play with Web Audio on Brendan's page (web/audio.js) -- else nothing is changed
 #   6. anything off -> puts the backup back and restarts (rollback.sh), exit 1
 set -Eeuo pipefail
 
@@ -98,6 +100,27 @@ for r in "${CLIENT_OK[@]}"; do
 done
 log "client resources in the kit: ${CLIENT_OK[*]} (no dependencies)"
 ( cd "$KIT" && sha256sum --quiet -c SHA256SUMS ) || fail "kit files do not match SHA256SUMS -- copy the kit again"
+# r26d: every file crystal_palace's manifest declares for players' games (files, web_files) is in the kit: a game that
+# joins downloads them -- web/audio.js plays the palace's sounds (Brendan's voice, the airlock) on Brendan's page
+CP_DECLARED="$(python3 - "$KIT/resources/crystal_palace" <<'PY'
+import glob, os, re, sys
+root = sys.argv[1]
+text = "\n".join(l for l in open(os.path.join(root, "open77.lua")).read().split("\n") if not l.lstrip().startswith("--"))
+names = []
+for block in re.findall(r"^\s*(?:files|web_files)\s*\{(.*?)\}", text, re.S | re.M):
+    names += re.findall(r'"([^"]+)"', block)
+missing = [n for n in names if not glob.glob(os.path.join(root, n))]
+print(len(names), " ".join(missing))
+PY
+)" || fail "cannot read crystal_palace's manifest in the kit -- nothing changed"
+CP_DECLARED_N="${CP_DECLARED%% *}"
+CP_MISSING="${CP_DECLARED#* }"
+[ "$CP_DECLARED" != "$CP_DECLARED_N" ] || CP_MISSING=""
+[ "${CP_DECLARED_N:-0}" -gt 0 ] || fail "crystal_palace's manifest in the kit declares no files for players' games -- nothing changed"
+[ -z "$CP_MISSING" ] || fail "the kit's crystal_palace lacks files its manifest declares for players' games: $CP_MISSING -- nothing changed"
+grep -q '<script src="audio.js"></script>' "$KIT/resources/crystal_palace/web/brendan.html" \
+  || fail "the kit's web/brendan.html does not carry web/audio.js (the palace's sounds) -- nothing changed"
+log "crystal_palace's ${CP_DECLARED_N} declared file patterns for players' games are all in the kit (r26d: the palace's sounds play with Web Audio on Brendan's page)"
 [ -d "$TARGET/resources" ] && [ -f "$TARGET/server.jsonc" ] || fail "$TARGET is not an Open77 server folder"
 UNIT_TEXT="$("$SYSTEMCTL" cat "$UNIT" 2>/dev/null || true)"
 [ -n "$UNIT_TEXT" ] || fail "no systemd unit $UNIT"
@@ -537,6 +560,9 @@ if [ -f "$KIT/resources/crystal_palace/server/airlock.lua" ]; then
 fi
 if [ "$KIT_BRENDAN_CLIPS" -gt 0 ]; then
   log "in game (r26c): Brendan speaks -- every line he says is heard at his machine by everyone near (within 16 m), the same words as his bubble and the chat, in the manner of the game's own Brendan; the game's log has a 'brendan: B.. says' line for each"
+fi
+if [ -f "$KIT/resources/crystal_palace/client/audio.lua" ]; then
+  log "in game (r26d): Brendan's voice and the airlock's sounds play on the speakers the game uses, on every PC (Web Audio on Brendan's page, as the TVs play; no Windows setting); the game's log has 'audio: the palace's page (web/brendan.html) is ready ...' and each line '-- handle w.., the palace's page'; Open77's own sound only as the fallback"
 fi
 log "in game (r24): accent strip lights all through the palace -- along the floor edges of its halls, walkways and corridors, under the bars' and counters' lips, on every stair's nosing and along the railings -- each area in its own colour (a subtle glow); players see them after their next game launch (the launcher installs the new package)"
 log "in game (r22): the Galleria Casino's VIP rooms (the Platinum Room, High Limit, the Private Salon) under their cloud roofs: their glass doors and their tables are for VIP members (ACL permission crystal_palace.vip; staff and admins too); a guest who gets in is walked back out to the casino floor"

@@ -3,7 +3,8 @@
 -- Play3DSound, GetSoundState, DestroySound) decodes a clip in 300 ms the first time and keeps its PCM (cached), plays it
 -- for its length and counts the handles (16 per resource); the server's cues arrive as network events, and the doors'
 -- snapshot's audio info (client/doors.lua puts it in CrystalPalace.airlockAudio) is set as the server would send it.
--- AIRLOCK_CLIENT_MODE: nil, or "noapi" (a game without the audio natives).
+-- AIRLOCK_CLIENT_MODE: nil, "noapi" (a game without the audio natives), or "pageaudio" (r26d, with client/audio.lua and
+-- no Brendan: the palace's own page plays them with Web Audio; H.audioPage answers as web/audio.js does).
 local L = CrystalPalace.layout
 local MODE = AIRLOCK_CLIENT_MODE
 local player = { x = -2380.0, y = 365.0, z = 31.3 }
@@ -20,6 +21,20 @@ Open77 = {
     time = { monotonic = function() return H.now / 1000 end },
     character = { position = function() return player.x, player.y, player.z end },
 }
+local pages = {}
+if MODE == "pageaudio" then
+    Open77.webui = { create = function(opts)
+        local pg = { opts = opts, handlers = {}, sent = {} }
+        function pg.on(self, ev, fn) self.handlers[ev] = fn return 1 end
+        function pg.send(self, ev, payload)
+            self.sent[#self.sent + 1] = { ev = ev, payload = payload }
+            if self.onSend then self.onSend(ev, payload) end
+            return true
+        end
+        pages[#pages + 1] = pg
+        return pg
+    end }
+end
 if MODE ~= "noapi" then
     local function alloc(kind, file, pos, opts)
         if type(file) ~= "string" or not file:match("^audio/[%w_]+%.mp3$") then return nil, "audio_asset_not_declared_or_unsafe" end
@@ -86,8 +101,9 @@ local function lit(text) return (text:gsub("[%^%$%(%)%%%.%[%]%*%+%-%?]", "%%%0")
 -- 1. the start line; nothing done off the station or before the server said how the sounds play
 H.run(H.now + 3100)
 check("r26b client: the start line says the sounds play in this game on the server's cue, decoded ahead within 60 m",
-    H.find("airlock: 0%.18%.2: the airlock's sounds play in this game on the server's cue %(the announcer as the PA, the machine "
-        .. "at the door%); its clips are decoded ahead within 60 m of an airlock") ~= nil)
+    H.find("airlock: 0%.18%.3: the airlock's sounds play in this game on the server's cue %(the announcer as the PA, the machine "
+        .. "at the door%) through " .. lit(MODE == "pageaudio" and "the palace's page once it is made (Open77's package audio until then)"
+            or "Open77's package audio") .. "; its clips are decoded ahead within 60 m of an airlock") ~= nil)
 CrystalPalace.airlockAudio = { mode = "client", hear = 40.0, full = 4.0, paRadius = 12.0, doors = { D028 = { x = BORE.x, y = BORE.y, z = BORE.z } },
     files = { { kind = "vent", file = "audio/airlock_vent.mp3", seconds = 6.87, pa = false },
               { kind = "pressure", file = "audio/airlock_pressure_zira.mp3", seconds = 6.56, pa = true },
@@ -98,6 +114,52 @@ CrystalPalace.airlockAudio = { mode = "client", hear = 40.0, full = 4.0, paRadiu
 H.run(H.now + 5000)
 check("r26b client: far from the airlock (NCX): nothing decoded", #allocs == 0)
 
+if MODE == "pageaudio" then
+    -- r26d: no Brendan page here: after 5 s the palace makes its own (web/audio.html); it says it is ready
+    local pg = pages[1]
+    check("r26d client: the palace's own page made (no Brendan page to share)", #pages == 1 and pg.opts.entry == "web/audio.html")
+    local A = H.audioPage(pg, { len = DUR, bad = { [BROKEN] = "decode_failed: bad audio" } })
+    A.hello()
+    player.x, player.y, player.z = D.cx, D.cy - 50.0, D.z + 0.05
+    local l2 = #H.logs
+    H.run(H.now + 6000)
+    local pre = 0
+    for _, m in ipairs(A.plays) do if m.preload == true and m.gain == 0 then pre = pre + 1 end end
+    check("r26d client: 50 m from the airlock: its six clips decoded ahead ON THE PAGE (none with the package audio), none "
+        .. "stopped", pre == 6 and #A.plays == 6 and #allocs == 0 and #A.stops == 0, { plays = #A.plays, allocs = #allocs })
+    check("r26d client: ...logged as decoded by the palace's page, each clip's length",
+        H.find(lit("airlock: 6 clip(s) decoded ahead in ") .. "%d+" .. lit(" ms (D028 is 50 m away) by the palace's page "
+            .. "(web/audio.html: Web Audio, where the game's sound plays): vent 6.87 s; pressure 6.56 s; release 3.47 s; welcome "
+            .. "7.08 s; departure 6.61 s; seal 2.93 s -- all ready"), l2) ~= nil, (select(2, H.find("decoded ahead", l2))))
+    player.x, player.y, player.z = D.cx + 0.3, D.cy - 2.0, D.z + 0.05
+    local l3 = #H.logs
+    local c1 = cue("vent", "audio/airlock_vent.mp3", 6.87, 0.75, false)
+    local c2 = cue("pressure", "audio/airlock_pressure_zira.mp3", 6.56, 1.0, true)
+    H.run(H.now + 10)
+    local v, pa = A.plays[7], A.plays[8]
+    check("r26d client: the vent goes to the page at its volume (within 4 m of the bore), the announcer as the PA at full volume",
+        v and v.url == "open77://crystal_palace/audio/airlock_vent.mp3" and v.gain == 0.75 and v.preload == false
+        and pa and pa.url == "open77://crystal_palace/audio/airlock_pressure_zira.mp3" and pa.gain == 1.0 and pa.pan == 0
+        and #allocs == 0, { v, pa })
+    check("r26d client: ...logged with the page's handle",
+        H.find(lit(("airlock: cue #%d: D028 pressure (audio/airlock_pressure_zira.mp3, 6.56 s) as the PA (2D) at volume 1.00, "):format(c2))
+            .. "%d%.%d m from the door on its back %-%- handle w8, the palace's page", l3) ~= nil)
+    H.run(H.now + 450)
+    check("r26d client: 0.4 s in: playing on the page, from the clips decoded ahead (cached)",
+        H.find(("airlock: cue #%d: D028 pressure 0%%.4 s in: playing, cached=true, duration=6%%.56, error=, output=page"):format(c2), l3) ~= nil
+        and H.find(("airlock: cue #%d: D028 vent 0%%.4 s in: playing, cached=true"):format(c1), l3) ~= nil)
+    H.run(H.now + 8000)
+    check("r26d client: ...released once they have played, nothing stopped, nothing late", #A.stops == 0 and H.count("should have ended") == 0)
+    local l5 = #H.logs
+    cue("release", BROKEN, 1.0, 0.9, false)
+    H.run(H.now + 3000)
+    check("r26d client: a clip the page cannot decode: started again with Open77's package audio at once",
+        #allocs == 1 and allocs[1].kind == "3D" and allocs[1].file == BROKEN
+        and H.find(lit("audio: audio/airlock_broken.mp3: started again with Open77's package audio (handle 1): the page could not "
+            .. "play it (decode_failed: bad audio)"), l5) ~= nil)
+    check("r26d client (page): no task errors", (H.errors or 0) == 0, H.errors)
+    return results
+end
 if MODE == "noapi" then
     player.x, player.y, player.z = D.cx, D.cy - 2.0, D.z + 0.05
     H.run(H.now + 3000)
@@ -124,8 +186,9 @@ end
 check("r26b client: 50 m from the airlock: its six clips decoded ahead, each allocated paused and silent and released",
     okPre and maxLive == 1 and live == 0, { n = #a2, maxLive = maxLive, live = live })
 check("r26b client: ...logged with how long it took and each clip's length",
-    H.find(lit("airlock: 6 clip(s) decoded ahead in ") .. "%d+" .. lit(" ms (D028 is 50 m away): vent 6.87 s; pressure 6.56 s; release 3.47 s; "
-        .. "welcome 7.08 s; departure 6.61 s; seal 2.93 s -- all ready"), l2) ~= nil, (select(2, H.find("decoded ahead", l2))))
+    H.find(lit("airlock: 6 clip(s) decoded ahead in ") .. "%d+" .. lit(" ms (D028 is 50 m away) by Open77's package audio: vent 6.87 s; "
+        .. "pressure 6.56 s; release 3.47 s; welcome 7.08 s; departure 6.61 s; seal 2.93 s -- all ready"), l2) ~= nil,
+    (select(2, H.find("decoded ahead", l2))))
 H.run(H.now + 6000)
 check("r26b client: ...once (not again while the player stays near)", #allocs == 6)
 

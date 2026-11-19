@@ -1,5 +1,5 @@
 resource "crystal_palace"
-version "0.18.2"
+version "0.18.3"
 auto_start true
 
 -- The station's geometry (shared/station.lua, generated with the world build) runs on both sides: the server logs and
@@ -22,6 +22,8 @@ server_script "server/brendan_lines.lua"
 server_script "server/brendan_voice.lua"
 server_script "server/brendan.lua"
 client_script "client/main.lua"
+-- r26d: the palace's sounds (Brendan, the airlock) with Web Audio on its page: before brendan.lua and airlock.lua use it
+client_script "client/audio.lua"
 client_script "client/lifts.lua"
 client_script "client/monitor.lua"
 client_script "client/zones.lua"
@@ -40,8 +42,10 @@ files { "ui/monitor.rml", "ui/zone.rml", "audio/brendan/*.mp3",
         "audio/airlock_pressure_zira.mp3", "audio/airlock_welcome_zira.mp3", "audio/airlock_departure_zira.mp3",
         "audio/airlock_pressure_david.mp3", "audio/airlock_welcome_david.mp3", "audio/airlock_departure_david.mp3" }
 
--- r25: Brendan's menu (client/brendan.lua makes the page itself: a transparent layer that hides its own content)
-web_files { "web/brendan.html", "web/brendan.css", "web/brendan.js" }
+-- r25: Brendan's menu (client/brendan.lua makes the page itself: a transparent layer that hides its own content);
+-- r26d: web/audio.js plays the palace's sounds on Brendan's page (client/audio.lua; web/audio.html is its own small page
+-- for a game without Brendan's); the clips come from `files` above as open77://crystal_palace/audio/...
+web_files { "web/brendan.html", "web/brendan.css", "web/brendan.js", "web/audio.html", "web/audio.js" }
 web_ui_auto_create false
 
 -- players.animations.control: the shuttle's seats (the chair posture); players.life.falldamage: no fall damage while a
@@ -61,7 +65,8 @@ web_ui_auto_create false
 -- turn the airlock door's own opening off with world.doors (client/doors.lua). r26b: audio.play -- each game plays the
 -- airlock's sounds itself on the server's cue (client/airlock.lua: the machine at the door, the announcer as the PA);
 -- audio.network stays for config airlock.audio = "server" (r26's way). r26c: audio.play also plays Brendan's lines at his
--- machines (client/brendan.lua).
+-- machines (client/brendan.lua). r26d: both play with Web Audio on the palace's page (client/audio.lua, WebUI: no permission
+-- of its own); audio.play stays for its fallback, Open77's package audio.
 permissions { "players.teleport", "players.life.read", "players.life.falldamage", "players.animations.control",
               "players.screenfx", "world.environment", "network.events", "acl.read", "perspective.policy",
               "world.elevators", "elevators.read", "ui.vanilla.hud", "world.doors", "input.actions",

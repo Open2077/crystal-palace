@@ -2,7 +2,8 @@
 -- run_tests.py after harness.lua and shared/station.lua, with client/brendan.lua. The player's position, the anchors (the
 -- prompt and the bubbles), the WebUI page, the E key and the game's sound (Play3DSound, GetSoundState, DestroySound) are
 -- stand-ins; what the game asks the server and every sound it plays are recorded.
--- BRENDAN_MODE = "nopage": a game without WebUI; "noaudio": a game without the audio API.
+-- BRENDAN_MODE = "nopage": a game without WebUI; "noaudio": a game without the audio API; "pageaudio" (r26d, with
+-- client/audio.lua): his voice with Web Audio on his page (H.audioPage answers as web/audio.js does).
 local L = CrystalPalace.layout
 local me = { x = 0, y = 0, z = 0 }
 local anchors = {}       -- handle -> { opts, live, updates }
@@ -14,7 +15,11 @@ local keyFn = nil
 local function makePage()
     local pg = { handlers = {}, sent = {}, focus = {} }
     function pg.on(self, ev, fn) self.handlers[ev] = fn end
-    function pg.send(self, ev, payload) self.sent[#self.sent + 1] = { ev = ev, payload = payload } return true end
+    function pg.send(self, ev, payload)
+        self.sent[#self.sent + 1] = { ev = ev, payload = payload }
+        if self.onSend then self.onSend(ev, payload) end
+        return true
+    end
     function pg.setFocus(self, a, b) self.focus[#self.focus + 1] = a return true end
     return pg
 end
@@ -90,7 +95,7 @@ stand(SKY, 30, 0)
 H.run(H.now + 500)
 if BRENDAN_MODE == "nopage" then
     check("r25 (no WebUI): the start line says the menu could not be made",
-        H.find("brendan: 0%.18%.2 %-%- 16 machines, anchors available, key E, menu NOT made: no WebUI in this client") ~= nil)
+        H.find("brendan: 0%.18%.3 %-%- 16 machines, anchors available, key E, menu NOT made: no WebUI in this client") ~= nil)
     stand(SKY, 1.0, 0.5)
     H.run(H.now + 400)
     keyFn()
@@ -102,7 +107,7 @@ if BRENDAN_MODE == "nopage" then
 end
 if BRENDAN_MODE == "noaudio" then
     check("r26c (no audio API): the start line says his lines cannot be played",
-        H.find("brendan: 0%.18%.2 %-%- 16 machines, anchors available, key E, menu made, voice NOT played: no Play3DSound in this "
+        H.find("brendan: 0%.18%.3 %-%- 16 machines, anchors available, key E, menu made, voice NOT played: no Play3DSound in this "
             .. "game %(audio%.play%)$") ~= nil)
     stand(SKY, 1.5, 0.0)
     H.run(H.now + 400)
@@ -117,9 +122,21 @@ if BRENDAN_MODE == "noaudio" then
     check("r26c (no audio API): no errors", (H.errors or 0) == 0, H.errors)
     return results
 end
-check("r25: the start line: 16 machines, the anchors, the E key, the menu made (r26c: and his voice played at the machine)",
-    H.find("brendan: 0%.18%.2 %-%- 16 machines, anchors available, key E, menu made, voice plays his lines at the machine "
-        .. "%(Play3DSound%)$") ~= nil)
+if BRENDAN_MODE == "pageaudio" then
+    check("r26d: the start line: his voice on his page once it is ready (Open77's package audio until then)",
+        H.find("brendan: 0%.18%.3 %-%- 16 machines, anchors available, key E, menu made, voice plays his lines at the machine "
+            .. "through the palace's page %(web/brendan%.html%) once it is ready %(Open77's package audio until then%)$") ~= nil)
+    local evs = {}
+    for ev in pairs(page.handlers) do evs[#evs + 1] = ev end
+    table.sort(evs)
+    check("r26d: his page carries the palace's sounds (the audio module listens on it; no second page)",
+        table.concat(evs, ",") == "act,audio:context,audio:hello,audio:log,audio:state,close,log,ui:ready", evs)
+else
+    check("r25: the start line: 16 machines, the anchors, the E key, the menu made (r26c: and his voice played at the machine)",
+        H.find("brendan: 0%.18%.3 %-%- 16 machines, anchors available, key E, menu made, voice plays his lines at the machine "
+            .. "%(Play3DSound%)$") ~= nil)
+end
+local A = (BRENDAN_MODE == "pageaudio") and H.audioPage(page, { len = fakeLen, bad = { ["audio/brendan/help_03.mp3"] = "decode_failed: bad audio" } }) or nil
 check("r25: the page is a transparent full-screen layer (the menu draws itself)", page and page.opts.entry == "web/brendan.html"
     and page.opts.transparent == true and page.opts.layer == "menu")
 -- 0. before the page says it is ready: E only says hello (a menu that may not draw never takes the keyboard)
@@ -134,6 +151,7 @@ asks = {}
 stand(SKY, 30, 0)
 H.run(H.now + 400)
 page.handlers["ui:ready"]({})
+if A then A.hello() end
 check("r25: no prompt far from every machine", #prompts() == 0)
 
 -- 1. walking up: the prompt over the machine; walking away: gone
@@ -232,6 +250,71 @@ local function voiced(id, seconds, extra)
                 hear = 16.0, full = 2.5, volume = 1.0 }
     for k, x in pairs(extra or {}) do v[k] = x end
     return { machine = SKY.id, text = "line " .. id, ms = math.max(7000, math.floor(seconds * 1000) + 1500), voice = v }
+end
+if BRENDAN_MODE == "pageaudio" then
+    -- r26d: the same lines with Web Audio on his page (decoded in 0.3 s the first time, then played for the clip's length)
+    local function plays() return A.plays end
+    stand(SKY, 1.5, 0.0)
+    H.run(H.now + 400)
+    fakeLen["audio/brendan/greet_03.mp3"] = 4.2
+    H.deliver("crystal_palace:brendan:say", nil, voiced("greet_03", 4.2))
+    H.run(H.now + 50)
+    local p1 = plays()[1]
+    check("r26d: his line goes to his page: the clip as open77://crystal_palace/..., full gain (2.1 m: within 2.5 m), not a "
+        .. "package sound", p1 and p1.url == "open77://crystal_palace/audio/brendan/greet_03.mp3" and p1.gain == 1
+        and p1.preload == false and nSounds == 0, p1)
+    check("r26d: ... and logged with the page's handle and where it plays",
+        H.find("brendan: " .. SKY.id .. " says greet_03 %(audio/brendan/greet_03%.mp3, 4%.20 s%) at the machine %(3D: full within "
+            .. "2%.5 m, silent at 16 m%) at volume 1%.00, 2%.1 m away %-%- handle w1, the palace's page") ~= nil)
+    H.run(H.now + 400)
+    check("r26d: 0.4 s in, the page's state is logged: playing, output=page (decoded in 0.3 s)",
+        H.find("brendan: " .. SKY.id .. " says greet_03 0%.4 s in: playing, cached=false, duration=4%.20, error=, output=page, "
+            .. "pan=0%.00, position=0%.%d+, spatial=true, startMs=300%.00, via=open77, volume=1%.00") ~= nil,
+        (select(2, H.find("says greet_03 0%.4 s in"))))
+    H.run(H.now + 4700)
+    check("r26d: when it has ended (the page said so) it is released, nothing sent, nothing reported",
+        #A.stops == 0 and H.find("says greet_03: .- after it should have ended") == nil)
+    fakeLen["audio/brendan/joke_05.mp3"] = 6.0
+    H.deliver("crystal_palace:brendan:say", nil, voiced("joke_05", 6.0))
+    H.run(H.now + 1000)
+    H.deliver("crystal_palace:brendan:say", nil, voiced("joke_06", 3.0))
+    H.run(H.now + 50)
+    check("r26d: a new line cuts the one he is still saying: the page is told to stop it, the new one goes to the page",
+        #A.stops == 1 and A.stops[1].id == "w2" and plays()[3] and plays()[3].url:match("joke_06%.mp3$") ~= nil
+        and H.find("brendan: " .. SKY.id .. ": joke_05 cut short by the next line %(playing, .-output=page") ~= nil, A.stops)
+    H.run(H.now + 4000)
+    check("r26d: the cut line's own check does not touch the new one", #A.stops == 1
+        and H.find("says joke_0[56]: .- after it should have ended") == nil)
+    stand(SKY, 25.0, 0.0)
+    H.run(H.now + 400)
+    local nP = #plays()
+    H.deliver("crystal_palace:brendan:say", nil, voiced("chat_02", 5.0))
+    H.run(H.now + 100)
+    check("r26d: 25 m off: not played (his own check), nothing sent to the page", #plays() == nP
+        and H.find("brendan: " .. SKY.id .. " says chat_02: 25%.%d m from the machine, beyond 16 m %-%- not played") ~= nil)
+    stand(SKY, 2.0, 0.0)
+    H.run(H.now + 400)
+    H.deliver("crystal_palace:brendan:say", nil, voiced("help_03", 3.0))
+    H.run(H.now + 500)
+    local s5 = sounds[nSounds]
+    check("r26d: a clip the page cannot decode: started again at once with Open77's package audio (Play3DSound at the machine)",
+        nSounds == 1 and s5.file == "audio/brendan/help_03.mp3" and s5.opts.maxDistance == 16.0
+        and H.find("audio: audio/brendan/help_03%.mp3: started again with Open77's package audio %(handle 1%): the page could not "
+            .. "play it %(decode_failed: bad audio%)") ~= nil)
+    check("r26d: ...and his 0.4 s look sees it playing there",
+        H.find("brendan: " .. SKY.id .. " says help_03 0%.4 s in: playing, .-output=native %(after the page failed%)") ~= nil,
+        (select(2, H.find("says help_03 0%.4 s in"))))
+    H.run(H.now + 4000)
+    check("r26d: ...released when it has ended", s5.destroyed == true)
+    H.run(H.now + 61000)
+    check("r26d: his summary: 5 lines, 4 played, 1 too far off, 1 cut short",
+        H.find("brendan: 5 line%(s%) from the server with his voice: 4 played, 0 could not be played, 1 too far off, 0 decoder "
+            .. "error%(s%), 0 not ended in time, 1 cut short by the next") ~= nil, (select(2, H.find("line%(s%) from the server"))))
+    check("r26d: the audio module's summary: 4 sent to the page, 1 failed there, 1 with the package audio after it",
+        H.find("audio: 4 sound%(s%) sent to the palace's page, 1 failed there; 1 played with Open77's package audio %(1 of them "
+            .. "after the page failed%)") ~= nil, (select(2, H.find("audio: %d+ sound"))))
+    check("r26d: no errors", (H.errors or 0) == 0, H.errors)
+    return results
 end
 stand(SKY, 1.5, 0.0)
 H.run(H.now + 400)

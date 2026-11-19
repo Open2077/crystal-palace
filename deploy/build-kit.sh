@@ -20,7 +20,8 @@ say() { printf '[build-kit] %s\n' "$*"; }
 for need in "$ROOT/deploy/deploy.sh" "$ROOT/deploy/rollback.sh" "$ROOT/deploy/tools" \
             "$ROOT/resources/crystal_palace/open77.lua" "$ROOT/resources/crystal_palace/web/brendan.html" \
             "$ROOT/resources/crystal_palace/audio/airlock_pressure_zira.mp3" "$ROOT/resources/crystal_palace/server/airlock.lua" \
-            "$ROOT/resources/crystal_palace/client/airlock.lua" \
+            "$ROOT/resources/crystal_palace/client/airlock.lua" "$ROOT/resources/crystal_palace/client/audio.lua" \
+            "$ROOT/resources/crystal_palace/web/audio.js" "$ROOT/resources/crystal_palace/web/audio.html" \
             "$ROOT/resources/crystal_palace/server/brendan_voice.lua" "$ROOT/resources/crystal_palace/audio/brendan/greet_01.mp3" \
             "$ROOT/resources/crystal_palace_world/open77.lua" \
             "$ROOT/resources/crystal_palace_world/dist/crystal-palace-world.zip" \

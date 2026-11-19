@@ -17,7 +17,12 @@
 -- Logged: every line (which, how far, how loud, the handle), its decoder state 0.4 s in (playing, cached, or its error),
 -- a line that has not ended when it should, a line cut short, one too far off to play, and a summary every minute after
 -- anything happened.
-local VERSION = "0.18.2"
+-- r26d (0.18.3): his lines play with Web Audio on his own page (client/audio.lua: CrystalPalace.sound, the same calls as
+-- Play3DSound / GetSoundState / DestroySound; this file hands it the page with CrystalPalace.sound.adopt, and
+-- web/brendan.html carries web/audio.js), which plays where the game's sound plays: Open77's package audio plays to
+-- Windows' default communications device, which on some PCs is not the speakers the game uses (the owner heard nothing).
+-- Open77's package audio stays the fallback.
+local VERSION = "0.18.3"
 local MACHINES = (CrystalPalace.layout and CrystalPalace.layout.brendans) or {}
 local TALK = 3.2          -- the prompt and E work this close (the server's config.brendan.talkRadius)
 local LEAVE = 5.0         -- the menu closes past this
@@ -251,7 +256,12 @@ local VOICE_SUMMARY_MS = 60000
 local vstats = { lines = 0, played = 0, failed = 0, far = 0, errors = 0, late = 0, cut = 0, bad = 0 }
 local speaking = {}                -- machine id -> { handle, id } while he says a line there
 
+local function snd()
+    return type(CrystalPalace.sound) == "table" and CrystalPalace.sound or nil
+end
+
 local function vstate(h)
+    if snd() then return snd().state(h) end
     if type(GetSoundState) ~= "function" then return nil, "this game has no GetSoundState" end
     local ok, st, why = pcall(GetSoundState, h)
     if not ok then return nil, st end
@@ -274,6 +284,7 @@ local function vstateText(st)
 end
 
 local function vrelease(h)
+    if snd() then snd().destroy(h) return end
     if type(DestroySound) == "function" then pcall(DestroySound, h) end
 end
 
@@ -295,9 +306,10 @@ local function speak(m, v)
         log("brendan: %s: %.1f m from the machine, beyond %.0f m -- not played", tag, dist, hear)
         return
     end
-    if type(Play3DSound) ~= "function" then
+    local S = snd()
+    if not (S and S.available()) and type(Play3DSound) ~= "function" then
         vstats.failed = vstats.failed + 1
-        logOnce("novoice", "brendan: his voice cannot play here: this game has no Play3DSound (audio.play)")
+        logOnce("novoice", "brendan: his voice cannot play here: %s", S and S.describe() or "this game has no Play3DSound (audio.play)")
         return
     end
     -- a new line cuts the one he is still saying at this machine
@@ -312,8 +324,13 @@ local function speak(m, v)
         speaking[m.id] = nil
     end
     local vol = math.max(0, math.min(1, tonumber(v.volume) or 1.0))
-    local ok, h, why = pcall(Play3DSound, v.file, { x = at.x, y = at.y, z = at.z },
-        { volume = vol, minDistance = full, maxDistance = hear })
+    local ok, h, why
+    if S then
+        ok, h, why = pcall(S.play3D, v.file, { x = at.x, y = at.y, z = at.z }, { volume = vol, minDistance = full, maxDistance = hear })
+    else
+        ok, h, why = pcall(Play3DSound, v.file, { x = at.x, y = at.y, z = at.z },
+            { volume = vol, minDistance = full, maxDistance = hear })
+    end
     if not ok or not h then
         vstats.failed = vstats.failed + 1
         log("brendan: %s (%s): could not play it: %s", tag, v.file, tostring(ok and why or h))
@@ -323,8 +340,8 @@ local function speak(m, v)
     local cur = { handle = h, id = v.id }
     speaking[m.id] = cur
     log("brendan: %s (%s, %.2f s) at the machine (3D: full within %.1f m, silent at %.0f m) at volume %.2f, %s away -- "
-        .. "handle %s", tag, v.file, tonumber(v.seconds) or -1, full, hear, vol, dist and ("%.1f m"):format(dist) or "? m",
-        tostring(h))
+        .. "handle %s, %s", tag, v.file, tonumber(v.seconds) or -1, full, hear, vol, dist and ("%.1f m"):format(dist) or "? m",
+        tostring(h), S and S.output(h) or "Play3DSound")
     CreateThread(function()
         Wait(VOICE_LOOK_MS)
         if speaking[m.id] ~= cur then return end
@@ -395,10 +412,17 @@ CreateThread(function()
         return
     end
     createPage()
+    if page and snd() and type(snd().adopt) == "function" then
+        -- r26d: the palace's sounds (his voice, the airlock's) play on this page: no second page for them
+        local ok, res, why = pcall(snd().adopt, page, "web/brendan.html")
+        if not ok or not res then log("brendan: the palace's sounds cannot use his page: %s", tostring(ok and why or res)) end
+    end
     log("brendan: %s -- %d machines, anchors %s, %s, menu %s, voice %s", VERSION, #MACHINES, anchorsState, keyState,
         page and "made" or ("NOT made: " .. tostring(pageWhy)),
-        type(Play3DSound) == "function" and "plays his lines at the machine (Play3DSound)"
-            or "NOT played: no Play3DSound in this game (audio.play)")
+        snd() and (snd().available() and ("plays his lines at the machine through " .. snd().describe())
+                                       or ("NOT played: " .. snd().describe()))
+            or (type(Play3DSound) == "function" and "plays his lines at the machine (Play3DSound)"
+                or "NOT played: no Play3DSound in this game (audio.play)"))
     while true do
         Wait(SCAN_MS)
         local t = nowMs()

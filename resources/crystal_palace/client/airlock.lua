@@ -14,7 +14,11 @@
 -- every cue -- what, how far from the door and on which side, how loud, the handle -- how it plays 0.4 s in (the
 -- decoder's state: playing, cached, or its error), a clip that has not ended when it should, and a summary every minute
 -- after anything happened.
-local VERSION = "0.18.2"
+-- r26d (0.18.3): the sounds play with Web Audio on the palace's page (client/audio.lua: CrystalPalace.sound, the same calls
+-- as Play2DSound / Play3DSound / GetSoundState / DestroySound; Brendan's page, or a small one of its own), where the game's
+-- sound plays: Open77's package audio plays to Windows' default communications device, which on some PCs is not the
+-- speakers the game uses (the owner heard nothing at the door). Open77's package audio stays the fallback.
+local VERSION = "0.18.3"
 local PRELOAD_M = 60.0          -- the clips are decoded ahead within this of an airlock
 local LOOK_MS = 400             -- a clip's state is looked at this long after it started ...
 local END_MARGIN_MS = 800       -- ... and again this long after it should have ended, then it is released
@@ -47,8 +51,30 @@ local function here()
     return nil
 end
 
+local function snd()
+    return type(CrystalPalace.sound) == "table" and CrystalPalace.sound or nil
+end
+
+local function can2D() return (snd() and snd().available()) or type(Play2DSound) == "function" end
+local function can3D() return (snd() and snd().available()) or type(Play3DSound) == "function" end
+
+local function play2D(file, opts)
+    if snd() then return snd().play2D(file, opts) end
+    return Play2DSound(file, opts)
+end
+
+local function play3D(file, at, opts)
+    if snd() then return snd().play3D(file, at, opts) end
+    return Play3DSound(file, at, opts)
+end
+
+local function output(h)
+    return snd() and snd().output(h) or "Open77's package audio"
+end
+
 --- the decoder's state of handle h (nil, reason when there is none)
 local function state(h)
+    if snd() then return snd().state(h) end
     if type(GetSoundState) ~= "function" then return nil, "this game has no GetSoundState" end
     local ok, st, why = pcall(GetSoundState, h)
     if not ok then return nil, st end
@@ -71,6 +97,7 @@ local function stateText(st)
 end
 
 local function release(h)
+    if snd() then snd().destroy(h) return end
     if type(DestroySound) == "function" then pcall(DestroySound, h) end
 end
 
@@ -98,13 +125,13 @@ RegisterNetEvent("crystal_palace:airlock:cue", function(c)
             log("airlock: %s: %.1f m from the door, too far to hear the PA -- not played", tag, dist or -1)
             return
         end
-        if type(Play2DSound) ~= "function" then
+        if not can2D() then
             stats.failed = stats.failed + 1
-            failed("playing the airlock's announcer", "this game has no Play2DSound (audio.play)")
+            failed("playing the airlock's announcer", snd() and snd().describe() or "this game has no Play2DSound (audio.play)")
             return
         end
         how = ("as the PA (2D) at volume %.2f"):format(vol)
-        ok, h, why = pcall(Play2DSound, c.file, { volume = vol })
+        ok, h, why = pcall(play2D, c.file, { volume = vol })
     else
         -- the machine: at the door's bore
         if dist and dist > hear then
@@ -112,13 +139,13 @@ RegisterNetEvent("crystal_palace:airlock:cue", function(c)
             log("airlock: %s: %.1f m from the door, beyond %.0f m -- not played", tag, dist, hear)
             return
         end
-        if type(Play3DSound) ~= "function" then
+        if not can3D() then
             stats.failed = stats.failed + 1
-            failed("playing the airlock's sounds", "this game has no Play3DSound (audio.play)")
+            failed("playing the airlock's sounds", snd() and snd().describe() or "this game has no Play3DSound (audio.play)")
             return
         end
         how = ("at the door (3D: full within %.0f m, silent at %.0f m) at volume %.2f"):format(full, hear, vol)
-        ok, h, why = pcall(Play3DSound, c.file, { x = at.x, y = at.y, z = at.z },
+        ok, h, why = pcall(play3D, c.file, { x = at.x, y = at.y, z = at.z },
             { volume = vol, minDistance = full, maxDistance = hear })
     end
     if not ok or not h then
@@ -127,8 +154,8 @@ RegisterNetEvent("crystal_palace:airlock:cue", function(c)
         return
     end
     stats.played = stats.played + 1
-    log("airlock: %s (%s, %.2f s) %s, %s from the door on its %s -- handle %s", tag, c.file, tonumber(c.seconds) or -1, how,
-        dist and ("%.1f m"):format(dist) or "? m", side, tostring(h))
+    log("airlock: %s (%s, %.2f s) %s, %s from the door on its %s -- handle %s, %s", tag, c.file, tonumber(c.seconds) or -1,
+        how, dist and ("%.1f m"):format(dist) or "? m", side, tostring(h), output(h))
     CreateThread(function()
         Wait(LOOK_MS)
         local st, why2 = state(h)
@@ -148,14 +175,19 @@ end)
 local decoded = {}        -- clip file -> "ready" or why not (this session; not tried again)
 
 local function decodeAhead(todo, near)
-    if type(Play2DSound) ~= "function" or type(GetSoundState) ~= "function" then
+    if not snd() and (type(Play2DSound) ~= "function" or type(GetSoundState) ~= "function") then
         for _, f in ipairs(todo) do decoded[f.file] = "no audio API" end
         failed("decoding the airlock's clips ahead", "this game has no Play2DSound or GetSoundState (audio.play)")
         return
     end
+    if snd() and not snd().available() then
+        for _, f in ipairs(todo) do decoded[f.file] = "no audio here" end
+        failed("decoding the airlock's clips ahead", snd().describe())
+        return
+    end
     local t0, parts, bad = nowMs(), {}, 0
     for _, f in ipairs(todo) do
-        local ok, h, why = pcall(Play2DSound, f.file, { volume = 0, paused = true })
+        local ok, h, why = pcall(play2D, f.file, { volume = 0, paused = true })
         if not ok or not h then
             bad = bad + 1
             decoded[f.file] = "not allocated: " .. tostring(ok and why or h)
@@ -180,14 +212,16 @@ local function decodeAhead(todo, near)
         end
         if decoded[f.file] ~= "ready" then parts[#parts + 1] = ("%s: %s"):format(tostring(f.kind), decoded[f.file]) end
     end
-    log("airlock: %d clip(s) decoded ahead in %d ms (%s is %.0f m away): %s%s", #todo, nowMs() - t0, near.id, near.dist,
-        table.concat(parts, "; "), bad > 0 and (" -- %d FAILED"):format(bad) or " -- all ready")
+    log("airlock: %d clip(s) decoded ahead in %d ms (%s is %.0f m away) by %s: %s%s", #todo, nowMs() - t0, near.id, near.dist,
+        snd() and snd().describe() or "Open77's package audio", table.concat(parts, "; "),
+        bad > 0 and (" -- %d FAILED"):format(bad) or " -- all ready")
 end
 
 CreateThread(function()
     Wait(3000)
     log("airlock: %s: the airlock's sounds play in this game on the server's cue (the announcer as the PA, the machine at "
-        .. "the door); its clips are decoded ahead within %.0f m of an airlock", VERSION, PRELOAD_M)
+        .. "the door) through %s; its clips are decoded ahead within %.0f m of an airlock", VERSION,
+        snd() and snd().describe() or "Open77's package audio", PRELOAD_M)
     local lastSummary, lastText = 0, ""
     while true do
         local au = CrystalPalace.airlockAudio

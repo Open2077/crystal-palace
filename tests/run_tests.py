@@ -9,6 +9,8 @@ usage: run_tests.py <resource dir> <layout.json> [--echo]
   world:   the generated world project next to the layout: station cut-out, real water, furnishing, seats, backdrop,
            the lift area, holo fish, red runners, art (world_checks.py)
   games:   crystal_palace_games (r21): the table games' server, client and screen (games_*_test.*)
+  audio:   (r26d) the palace's sounds: client/audio.lua (audio_client_test.lua, 8 ways) and with the real page and clips in
+           Chromium (audio_e2e.py)
 """
 import json
 import math
@@ -300,9 +302,13 @@ ok("r26c: the recording page (generator/brendan_voice.py page) holds every one o
 report("Brendan's voice (r26c)", {i + 1: r for i, r in enumerate(results)})
 
 # ---------------------------------------------------------------------------------------------- server, client
+# r26d: the audio module's test modes (AUDIO_MODE), by the words in the variant's title
+AUDIO_MODES = (("no Brendan page", "ownpage"), ("never says it is ready", "neverready"), ("not running until a click", "blocked"),
+               ("refuses what it is sent", "sendfail"), ("refuses it a page", "refused"), ("no WebUI at all", "nowebui"),
+               ("no WebUI or package audio", "nothing"))
 for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua", "server/main.lua", "server/spawn.lua", "server/shuttle.lua", "server/hotel.lua", "server/lifts.lua", "server/monitor.lua", "server/doors.lua", "server/ncdoors.lua", "server/terrarium.lua", "server/brendan_lines.lua", "server/brendan_voice.lua", "server/brendan.lua", "server/airlock.lua")),
-                             ("client (server runs an opx-style weather authority)", "client_test.lua", ("client/main.lua", "client/lifts.lua", "client/monitor.lua", "client/zones.lua", "client/doors.lua", "client/ncdoors.lua", "client/terrarium.lua", "client/brendan.lua")),
-                             ("client (no weather authority)", "client_test.lua", ("client/main.lua", "client/lifts.lua", "client/monitor.lua", "client/zones.lua", "client/doors.lua", "client/ncdoors.lua", "client/terrarium.lua", "client/brendan.lua")),
+                             ("client (server runs an opx-style weather authority)", "client_test.lua", ("client/main.lua", "client/audio.lua", "client/lifts.lua", "client/monitor.lua", "client/zones.lua", "client/doors.lua", "client/ncdoors.lua", "client/terrarium.lua", "client/brendan.lua", "client/airlock.lua")),
+                             ("client (no weather authority)", "client_test.lua", ("client/main.lua", "client/audio.lua", "client/lifts.lua", "client/monitor.lua", "client/zones.lua", "client/doors.lua", "client/ncdoors.lua", "client/terrarium.lua", "client/brendan.lua", "client/airlock.lua")),
                              ("server doors (r17)", "doors_server_test.lua", ("shared/config.lua", "server/main.lua", "server/hotel.lua", "server/doors.lua")),
                              ("client doors (r17)", "doors_client_test.lua", ("client/doors.lua",)),
                              ("server ncdoors (r19: Night City's doors that ask for a skill)", "ncdoors_server_test.lua", ("shared/config.lua", "server/main.lua", "server/ncdoors.lua")),
@@ -332,7 +338,19 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
                              ("client airlock (r26b: the airlock's sounds played in the game on the server's cue)", "airlock_client_test.lua",
                               ("client/airlock.lua",)),
                              ("client airlock (r26b: a game without the audio API)", "airlock_client_test.lua",
-                              ("client/airlock.lua",))):
+                              ("client/airlock.lua",)),
+                             ("client audio (r26d: the palace's sounds with Web Audio on Brendan's page)", "audio_client_test.lua", ("client/audio.lua",)),
+                             ("client audio (r26d: no Brendan page: the palace makes its own)", "audio_client_test.lua", ("client/audio.lua",)),
+                             ("client audio (r26d: a page that never says it is ready)", "audio_client_test.lua", ("client/audio.lua",)),
+                             ("client audio (r26d: the page's Web Audio not running until a click)", "audio_client_test.lua", ("client/audio.lua",)),
+                             ("client audio (r26d: a page that refuses what it is sent)", "audio_client_test.lua", ("client/audio.lua",)),
+                             ("client audio (r26d: the game refuses it a page)", "audio_client_test.lua", ("client/audio.lua",)),
+                             ("client audio (r26d: no WebUI at all)", "audio_client_test.lua", ("client/audio.lua",)),
+                             ("client audio (r26d: no WebUI or package audio)", "audio_client_test.lua", ("client/audio.lua",)),
+                             ("client brendan (r26d: his voice with Web Audio on his page)", "brendan_client_test.lua",
+                              ("client/audio.lua", "client/brendan.lua")),
+                             ("client airlock (r26d: its sounds with Web Audio on the palace's own page)", "airlock_client_test.lua",
+                              ("client/audio.lua", "client/airlock.lua"))):
     lua = runtime()
     if "no weather authority" in title:
         lua.execute("AUTHORITY = false")
@@ -356,6 +374,16 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
         lua.execute("AIRLOCK_MODE = 'serveraudio'")
     if "without the audio API" in title:
         lua.execute("AIRLOCK_CLIENT_MODE = 'noapi'")
+    audio_mode = None
+    if title.startswith("client audio"):
+        for k, v in AUDIO_MODES:
+            if k in title:
+                audio_mode = v
+                lua.execute("AUDIO_MODE = '%s'" % v)
+    if "his voice with Web Audio" in title:
+        lua.execute("BRENDAN_MODE = 'pageaudio'")
+    if "its sounds with Web Audio" in title:
+        lua.execute("AIRLOCK_CLIENT_MODE = 'pageaudio'")
     load(lua, os.path.join(res, "shared/station.lua"), "shared/station.lua")
     if title.startswith("server"):
         load(lua, os.path.join(res, "shared/config.lua"), "shared/config.lua")
@@ -366,16 +394,31 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
     before = failures
     report(title, T.run())
     logs = lua.eval("H.logs")
-    logname = title.split(" ")[0] + ("-airlock" if "airlock" in title else "-ncdoors" if "ncdoors" in title else "-doors" if "doors" in title else "-medbay" if "medbay" in title else
+    logname = title.split(" ")[0] + ("-audio-" + (audio_mode or "brendanpage") if title.startswith("client audio") else
+                                      "-airlock" if "airlock" in title else "-ncdoors" if "ncdoors" in title else "-doors" if "doors" in title else "-medbay" if "medbay" in title else
                                       "-terrarium" if "terrarium" in title else "-brendan" if "brendan" in title else "") + ("-noauth" if "no weather" in title else "") + (
         "-noanswer" if "does not answer" in title else "-noprops" if "without props" in title else "-nopage" if "without WebUI" in title else
         "-novoice" if "brendan.voice = false" in title else "-noclips" if "without his voice file" in title else
         "-noaudio" if "without the audio API, Brendan" in title else
         "-david" if "the other voice" in title else "-noapi" if "without the sound and effects" in title else
-        "-serveraudio" if "r26's Play3DSound" in title else "-noaudio" if "without the audio API" in title else "") + "-test.log"
+        "-serveraudio" if "r26's Play3DSound" in title else "-noaudio" if "without the audio API" in title else
+        "-pageaudio" if "with Web Audio on" in title and not title.startswith("client audio") else "") + "-test.log"
     with open(os.path.join(here, logname), "w") as f:
         f.write("\n".join(logs[i] for i in range(1, len(logs) + 1)) + "\n")
     print("  (%d log lines in %s)" % (len(logs), logname))
+# ---------------------------------------------------------------------------------------------- the palace's sounds end to end (r26d)
+# client/audio.lua (in lupa) driving web/audio.js on the real pages in Chromium with the real clips (audio_e2e.py, when
+# Playwright is installed): ready, 3D lines panned and following the player, 2D, decode ahead, the fallbacks, every clip
+import subprocess
+try:
+    import playwright  # noqa: F401
+    r = subprocess.run([sys.executable, os.path.join(here, "audio_e2e.py"), res, here], capture_output=True, text=True)
+    sys.stdout.write(r.stdout)
+    if r.returncode != 0:
+        failures += max(1, sum(1 for line in r.stdout.splitlines() if line.startswith("  FAIL")))
+        sys.stdout.write(r.stderr[-3000:])
+except ImportError:
+    print("== audio end to end: Playwright is not installed here, skipped")
 # ---------------------------------------------------------------------------------------------- lifts end to end
 # the server's lift adoption against a stand-in for Open77's elevator authority, with players' games (lifts_e2e.py)
 import subprocess
