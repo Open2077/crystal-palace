@@ -45,6 +45,9 @@
 #      r28: crystal_palace_skyport (the round Sky Deck, docks 2 and 3, the checkpoints) started; crystal_palace's
 #      scanners line (as many checkpoints as the kit's station list has docks), the shuttle's three shuttles and the join
 #      spawn's three docks are reported, a warning when one is missing
+#      r28c.1: crystal_palace's left-behind line (a player moved off the station by something else -- an admin's /send,
+#      a respawn -- is put back in Night City's bucket): missing = its start handler failed, the server is put back;
+#      switched off in the config: a warning
 #   6. anything off -> puts the backup back and restarts (rollback.sh), exit 1
 set -Eeuo pipefail
 
@@ -397,6 +400,7 @@ shuttleline="$(grep -a -m1 -E '\[crystal_palace\] shuttle: /' <<<"$out" || true)
 seatline="$(grep -a -m1 -E '\[crystal_palace\] shuttle: seats ' <<<"$out" || true)"
 landline="$(grep -a -m1 -E '\[crystal_palace\] landing guard: ' <<<"$out" || true)"
 ncxline="$(grep -a -m1 -E '\[crystal_palace\] ncx: flights down land at ' <<<"$out" || true)"
+leftline="$(grep -a -m1 -E '\[crystal_palace\] left behind: (on|OFF)' <<<"$out" || true)"
 monitorline="$(grep -a -m1 -E '\[crystal_palace\] monitor: /' <<<"$out" || true)"
 ncdoorsline="$(grep -a -m1 -E "\[crystal_palace\] ncdoors: Night City's doors that ask for a skill: " <<<"$out" || true)"
 guardsline="$(grep -a -m1 -E '\[crystal_palace\] guards: ' <<<"$out" || true)"
@@ -438,6 +442,7 @@ log "shuttle   : ${shuttleline:-<not seen>}"
 log "seats     : ${seatline:-<not seen>}"
 log "landing   : ${landline:-<not seen>}"
 log "ncx       : ${ncxline:-<not seen>}"
+log "left behind: ${leftline:-<not seen>}"
 log "monitor   : ${monitorline:-<not seen>}"
 log "doors     : ${doors:-<not seen>}"
 log "nc doors  : ${ncdoorsline:-<not seen>}"
@@ -501,6 +506,16 @@ esac
 # the join spawn (server/spawn.lua) and the shuttle (server/shuttle.lua) log their settings at start: no line = no module.
 [ -n "$spawnline" ] || put_back "crystal_palace's join spawn did not log its start line (server/spawn.lua failed to load?)"
 [ -n "$shuttleline" ] || put_back "crystal_palace's shuttle did not log its start line (server/shuttle.lua failed to load?)"
+# r28c.1: a player moved off the station by something that is not the palace (an admin's /send keeps the bucket they are
+# in, so does a respawn after a death on the station) is put back in Night City's bucket: its line comes from the start
+# handler (server/main.lua) after the landing guard's -- none = the handler failed there
+if grep -q 'leftBehind' "$KIT/resources/crystal_palace/shared/config.lua"; then
+  [ -n "$leftline" ] || put_back "crystal_palace did not log its left-behind line (r28c.1: its start handler failed after the landing guard's line?)"
+  case "$leftline" in
+    *"left behind: on"*) log "players left behind (r28c.1): ${leftline##*left behind: }" ;;
+    *) log "WARNING: a player moved off the station by something else (an admin's /send, a respawn) keeps the palace's bucket in Night City: config.leftBehind.enabled is false" ;;
+  esac
+fi
 # the live staff monitor (server/monitor.lua) logs its command and operator desks at start: no line = no module.
 [ -n "$monitorline" ] || put_back "crystal_palace's staff monitor did not log its start line (server/monitor.lua failed to load?)"
 # the doors (server/doors.lua, r17) log how many doors the station has: no line = no module; another count = the
@@ -766,6 +781,9 @@ fi
 log "in game (r24): accent strip lights all through the palace -- along the floor edges of its halls, walkways and corridors, under the bars' and counters' lips, on every stair's nosing and along the railings -- each area in its own colour (a subtle glow); players see them after their next game launch (the launcher installs the new package)"
 log "in game (r22): the Galleria Casino's VIP rooms (the Platinum Room, High Limit, the Private Salon) under their cloud roofs: their glass doors and their tables are for VIP members (ACL permission crystal_palace.vip; staff and admins too); a guest who gets in is walked back out to the casino floor"
 log "in game (r21, staff): /cp_tables [status | reset <id> | pose <chair|stool|stand> <fwd> <up> | find]; admins: /cp_chips <id> [set|add|take <n>]; the wallets live in resources/crystal_palace_games/data (kept by every deploy)"
+if grep -q 'leftBehind' "$KIT/resources/crystal_palace/shared/config.lua"; then
+  log "in game (r28c.1, operator): send a player from the station to the city (an admin's /send) -- 2 to 4 s later the server log says 'left behind: player N was off the station ... back into Night City's bucket 0' (the player's own game log too) and Night City answers them again (a ripperdoc's chair); /cp_status counts them"
+fi
 log "undo: sudo bash $BACKUP/rollback.sh $TARGET $UNIT $BACKUP"
 log "backup: $BACKUP   log: $LOG"
 trap - ERR

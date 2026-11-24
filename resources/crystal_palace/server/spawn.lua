@@ -233,6 +233,7 @@ local watchAfter   -- forward
 --- onPlaced(placed, already) runs when they are there.
 local function placeAt(j, why, onPlaced)
     local point, label = j.spot and j.spot.point or point, j.spot and j.spot.label or label   -- r28: this join's dock
+    j.placing = why        -- 0.23.1: until they are placed, the left-behind sweep (server/main.lua) leaves them to it
     CreateThread(function()
         local tries = 0
         while true do
@@ -291,6 +292,7 @@ local function placed(j)
     return function(at, already)
         local label, place = j.spot and j.spot.label or label, j.spot and j.spot.place or place
         j.placedAt = now()
+        j.placing = nil
         if not already then
             jlog(j.id, "join: player %d placed at %s (%s, %s) %.1f s after the gate opened", j.id, label, fmtPos(at),
                 tostring(place), secs(now() - j.started))
@@ -410,6 +412,13 @@ local function startJoin(id, detail, how)
         placeAt(j, "join spawn", placed(j))
     end)
     return j
+end
+
+--- 0.23.1: what the join spawn is doing with this player now ("join spawn", "join spawn (put back)"), or nil: while it
+--- is placing them -- waiting until they are alive and still, or moving them -- the left-behind sweep leaves them alone.
+function CrystalPalace.joinPlacing(playerId)
+    local j = joins[tonumber(playerId) or -1]
+    return j ~= nil and current(j) and j.placing or nil
 end
 
 --- Called by server/main.lua's onPlayerReady. True when the join spawn takes this player (then nothing else runs).

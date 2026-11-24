@@ -539,6 +539,21 @@ CrystalPalace.config = {
         whereEveryMs = 60000,          -- one line per player on the station
         sectorChanges = true,          -- one line each time a player's game reports a new sector
     },
+
+    -- 0.23.1: a player OFF the station in one of the palace's buckets -- the station's, a hotel room's, or their own
+    -- private copy -- moved away by something that is not the palace (an admin's /send: opx_infinity respawns a player
+    -- in the bucket they are in; a respawn after a death on the station, at a hospital in the bucket they died in;
+    -- another resource's teleport) is put back in Night City's bucket where they stand, once `sightings` sweeps in a
+    -- row (every everyMs) have seen them so, alive and not on one of the palace's own moves. Left in the station's
+    -- bucket, nothing of Night City is theirs: on an RP server running opx_infinity the ripperdoc's chair (bucket 0)
+    -- answered "Get closer to the chair." to a player sitting on it (2026-11-24). Every step is logged ("[crystal_palace] left behind: ..."), and
+    -- mirrored to that player's game log; cp_status says how many were put back.
+    leftBehind = {
+        enabled = true,
+        worldBucket = 0,               -- Night City's routing bucket (opx_infinity: ENTRY.BUCKET.WORLD, 0 as shipped)
+        everyMs = 2000,                -- how often the server looks
+        sightings = 2,                 -- how many looks in a row before they are put back (2: 2 to 4 s after the move)
+    },
 }
 
 function CrystalPalace.distance(a, b)

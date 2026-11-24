@@ -11,7 +11,7 @@
 local cfg = CrystalPalace.config
 local layout = CrystalPalace.layout
 local RESOURCE = GetCurrentResourceName()
-local VERSION = "0.23.0"
+local VERSION = "0.23.1"
 
 local function log(fmt, ...)
     print(("[crystal_palace] " .. fmt):format(...))
@@ -502,6 +502,7 @@ RegisterCommand("cp_status", function(source)
     if CrystalPalace.liftsStatus then CrystalPalace.liftsStatus() end
     if CrystalPalace.monitorStatus then CrystalPalace.monitorStatus() end
     if CrystalPalace.doorsStatus then CrystalPalace.doorsStatus() end
+    if CrystalPalace.leftBehindStatus then CrystalPalace.leftBehindStatus() end
     if source and source ~= 0 then
         notify(source, "info", ("%d on the station, %d moves logged (server log)."):format(onStation, #history))
     end
@@ -592,6 +593,211 @@ CreateThread(function()
     end
 end)
 
+-- ------------------------------------------------------------------ the station's buckets, left behind (0.23.1)
+-- A player leaves the station by more than the palace's own moves: an admin's /send (opx_infinity's Server.Place
+-- respawns a player IN THE BUCKET THEY ARE IN), a respawn after a death on the station (a hospital in the bucket they
+-- died in), another resource's teleport. They then stand in Night City in the station's bucket, where nothing of Night
+-- City is theirs: on an RP server running opx_infinity (2026-11-24) a player sent from the station to the city sat on
+-- the ripperdoc's chair (bucket 0) and was told "Get closer to the chair.". So every everyMs (2 s) a player who is off
+-- the station in one of the palace's buckets -- the station's, a hotel room's, or their own private copy (another
+-- player's number there is some other resource's bucket, not the palace's) -- on `sightings` (2) sweeps in a row, alive
+-- by the platform's life record, not on one of the palace's own moves (a flight, the join spawn placing them, a landing
+-- watched) and not watching the CCTV from a camera's spot, is put back in Night City's bucket
+-- (config.leftBehind.worldBucket, 0) where they stand. Every step is logged -- seen, put back (with the bucket read
+-- back after it) or FAILED, or no longer counted and why -- and mirrored to that player's own game log.
+local lbcfg = type(cfg.leftBehind) == "table" and cfg.leftBehind or {}
+local LB_ON = lbcfg.enabled ~= false
+local WORLD_BUCKET = math.floor(tonumber(lbcfg.worldBucket) or 0)
+local LB_EVERY_MS = math.max(500, math.floor(tonumber(lbcfg.everyMs) or 2000))
+local LB_SIGHTINGS = math.max(1, math.floor(tonumber(lbcfg.sightings) or 2))
+local LB_ROOMS = type(layout.hotel) == "table" and type(layout.hotel.rooms) == "table" and #layout.hotel.rooms or 500
+local strayed = {}           -- playerId -> { since, bucket, seen }: off the station in a palace bucket, not yet put back
+local leftBehind = { fixed = 0, failed = 0, dropped = 0, last = nil }
+
+--- What the palace calls bucket b for player pid ("the station's", "room 12's", "their own private copy's"), or nil
+--- when b is not a bucket the palace puts that player in.
+local function leftIn(b, pid)
+    b = tonumber(b)
+    if not b then return nil end
+    if b == cfg.bucket then return "the station's" end
+    local h = type(cfg.hotel) == "table" and cfg.hotel or {}
+    local rooms, private = tonumber(h.roomBucketBase), tonumber(h.privateBucketBase)
+    if rooms and b > rooms and b <= rooms + LB_ROOMS then return ("room %d's"):format(b - rooms) end
+    if private and pid and b == private + pid then return "their own private copy's" end
+    return nil
+end
+CrystalPalace.leftIn = leftIn
+
+--- Alive by the platform's life record (and the phase): true when this server cannot say; false with no record (the
+--- continue screen) or in any other phase -- dead, respawning, recovering: whatever is placing them is not done yet.
+local function lbLife(id)
+    local get = Open77.players.getLifeState
+    if type(get) ~= "function" then return true, "?" end
+    local ok, life = pcall(get, id)
+    if not ok then return true, "?" end
+    if type(life) ~= "table" then return false, "none" end
+    local phase = tostring(life.phase or "alive")
+    return phase == "alive", phase
+end
+
+--- Why the palace itself has this player off the station now, or nil.
+local function lbBusy(id)
+    if travelling[id] then return "on the palace's move to " .. tostring(travelling[id]) end
+    if landing[id] then return "its landing at " .. tostring(landing[id].label) .. " watched" end
+    local placing = CrystalPalace.joinPlacing and CrystalPalace.joinPlacing(id)
+    if placing then return "the " .. tostring(placing) .. " placing them" end
+    if CrystalPalace.cctvAway and CrystalPalace.cctvAway(id) then return "watching the CCTV from a camera's spot" end
+    return nil
+end
+
+--- A left-behind line: the server log and the player's own game log.
+local function lbLog(id, fmt, ...)
+    local line = ("left behind: " .. fmt):format(...)
+    log("%s", line)
+    pcall(TriggerClientEvent, "crystal_palace:joinlog", id, line)
+end
+
+local function lbWhere(pos)
+    return fmtPos(pos) .. " (" .. tostring((CrystalPalace.describe(pos))) .. ")"
+end
+
+--- Put player id (at pos, in bucket b: what) back in Night City's bucket where they stand. True when it is done.
+local function lbBack(id, pos, b, what, s)
+    local rb = Open77.routingBuckets
+    local ok, res, reason, how
+    if type(rb) == "table" and type(rb.setPlayer) == "function" then
+        how = "routingBuckets.setPlayer"
+        ok, res, reason = pcall(rb.setPlayer, id, WORLD_BUCKET)
+    elseif type(Open77.players.teleport) == "function" then
+        -- an older server without the seamless bucket change: a teleport on the spot carries the bucket
+        how = "a teleport on the spot"
+        ok, res, reason = pcall(Open77.players.teleport, id, { x = pos.x, y = pos.y, z = pos.z },
+            { bucket = WORLD_BUCKET, fade = false })
+    else
+        how = "nothing"
+        ok, res, reason = true, false, "this server has neither Open77.routingBuckets.setPlayer nor Open77.players.teleport"
+    end
+    local secs = (GetGameTimer() - s.since) / 1000
+    if not ok or res == false or (res == nil and reason ~= nil) then
+        leftBehind.failed = leftBehind.failed + 1
+        s.fails = (s.fails or 0) + 1
+        -- tried again on every sweep; said the first time and then every 15th (30 s)
+        if s.fails == 1 or s.fails % 15 == 0 then
+            lbLog(id, "player %d off the station at %s in %s bucket %d for %.1f s: back into Night City's bucket %d with "
+                .. "%s FAILED (%d time%s): %s -- tried again on every sweep", id, lbWhere(pos), what, b, secs,
+                WORLD_BUCKET, how, s.fails, s.fails == 1 and "" or "s", tostring(ok and reason or res))
+        end
+        return false
+    end
+    leftBehind.fixed = leftBehind.fixed + 1
+    local okA, after = false, nil
+    if type(rb) == "table" and type(rb.getPlayer) == "function" then okA, after = pcall(rb.getPlayer, id) end
+    leftBehind.last = ("player %d at %s, %s bucket %d -> %d"):format(id, fmtPos(pos), what, b, WORLD_BUCKET)
+    lbLog(id, "player %d was off the station at %s in %s bucket %d for %.1f s (%d sweeps) -- moved there by something "
+        .. "that is not the palace (an admin's /send, a respawn, another resource's teleport): back into Night City's "
+        .. "bucket %d (%s)%s%s", id, lbWhere(pos), what, b, secs, s.seen, WORLD_BUCKET, how,
+        not okA and " -- bucket not read back" or (tonumber(after) == WORLD_BUCKET and ", reads back " .. tostring(after))
+        or (" -- READS BACK " .. tostring(after)),
+        (s.fails or 0) > 0 and (" -- after %d refusal%s"):format(s.fails, s.fails == 1 and "" or "s") or "")
+    return true
+end
+
+--- One sweep: who is off the station in one of the palace's buckets; the sightings-th sweep in a row puts them back.
+local function lbSweep()
+    local seen = {}
+    for id, pos in pairs(Open77.players.positions() or {}) do
+        local pid = tonumber(id)
+        local b = pid and type(pos) == "table" and tonumber(pos.bucket) or nil
+        local what = b and leftIn(b, pid)
+        if what and not CrystalPalace.onStation(pos) then
+            seen[pid] = true
+            local s = strayed[pid]
+            local busy = lbBusy(pid)
+            local alive, phase = lbLife(pid)
+            if busy or not alive then
+                if s then
+                    leftBehind.dropped = leftBehind.dropped + 1
+                    lbLog(pid, "player %d no longer counted: %s -- counted again once that is over", pid,
+                        busy or ("life " .. phase))
+                end
+                strayed[pid] = nil
+            elseif not s or s.bucket ~= b then
+                strayed[pid] = { since = GetGameTimer(), bucket = b, seen = 1 }
+                if LB_SIGHTINGS > 1 then
+                    lbLog(pid, "player %d off the station at %s in %s bucket %d: seen once -- back into Night City's "
+                        .. "bucket %d if still so in %.0f s", pid, lbWhere(pos), what, b, WORLD_BUCKET,
+                        (LB_SIGHTINGS - 1) * LB_EVERY_MS / 1000)
+                elseif lbBack(pid, pos, b, what, strayed[pid]) then
+                    strayed[pid] = nil
+                end
+            else
+                s.seen = s.seen + 1
+                if s.seen >= LB_SIGHTINGS and lbBack(pid, pos, b, what, s) then strayed[pid] = nil end
+            end
+        end
+    end
+    for pid, s in pairs(strayed) do
+        if not seen[pid] then
+            local pos = Open77.players.position(pid)
+            -- positions() leaves out a snapshot older than 2 s: one still left behind by its last position stays counted
+            if not (pos and leftIn(pos.bucket, pid) and not CrystalPalace.onStation(pos)) then
+                strayed[pid] = nil
+                if pos then
+                    leftBehind.dropped = leftBehind.dropped + 1
+                    lbLog(pid, "player %d no longer counted: now at %s in bucket %s, %.1f s after they were seen -- "
+                        .. "nothing to do", pid, lbWhere(pos), tostring(pos.bucket), (GetGameTimer() - s.since) / 1000)
+                end
+            end
+        end
+    end
+end
+CrystalPalace.leftBehindSweep = lbSweep
+
+function CrystalPalace.leftBehindStatus()
+    local counting = {}
+    for pid, s in pairs(strayed) do
+        counting[#counting + 1] = ("player %d (bucket %d, %d sweep%s)"):format(pid, s.bucket, s.seen, s.seen == 1 and "" or "s")
+    end
+    table.sort(counting)
+    log("status: left behind %s, back into bucket %d after %d sweeps of %.0f s: %d put back, %d failed, %d no longer "
+        .. "counted%s%s", LB_ON and "on" or "OFF (config.leftBehind.enabled = false)", WORLD_BUCKET, LB_SIGHTINGS,
+        LB_EVERY_MS / 1000, leftBehind.fixed, leftBehind.failed, leftBehind.dropped,
+        #counting > 0 and ("; counting " .. table.concat(counting, ", ")) or "",
+        leftBehind.last and ("; the last: " .. leftBehind.last) or "")
+end
+
+function CrystalPalace.leftBehindStart()
+    local h = type(cfg.hotel) == "table" and cfg.hotel or {}
+    if not LB_ON then
+        log("left behind: OFF (config.leftBehind.enabled = false) -- a player moved off the station by something else "
+            .. "keeps the palace's bucket")
+        return
+    end
+    log("left behind: on -- every %.0f s, a player off the station in one of the palace's buckets (the station's %d, a "
+        .. "hotel room's %s-%s, their own private copy's %s + their id) on %d sweep%s in a row, alive and not on one of "
+        .. "the palace's own moves, is put back in Night City's bucket %d (%s)", LB_EVERY_MS / 1000, cfg.bucket,
+        tostring(tonumber(h.roomBucketBase) and h.roomBucketBase + 1 or "?"),
+        tostring(tonumber(h.roomBucketBase) and h.roomBucketBase + LB_ROOMS or "?"), tostring(h.privateBucketBase or "?"),
+        LB_SIGHTINGS, LB_SIGHTINGS == 1 and "" or "s", WORLD_BUCKET,
+        (type(Open77.routingBuckets) == "table" and type(Open77.routingBuckets.setPlayer) == "function")
+        and "routingBuckets.setPlayer" or "a teleport on the spot: this server has no routingBuckets.setPlayer")
+end
+
+if LB_ON then
+    CreateThread(function()
+        while true do
+            Wait(LB_EVERY_MS)
+            local ok, err = pcall(lbSweep)
+            if not ok then log("left behind: the sweep FAILED: %s", tostring(err)) end
+        end
+    end)
+end
+
+AddEventHandler("playerDropped", function()
+    local id = tonumber(source)
+    if id then strayed[id] = nil end
+end)
+
 -- ------------------------------------------------------------------ exports for other resources
 exports("travel", function(playerId, where, why) return travel(playerId, where, why) end)
 exports("isOnStation", function(playerId)
@@ -634,6 +840,7 @@ AddEventHandler("onResourceStart", function(name)
         and "on" or "off", tonumber(lcfg.dropM) or 3.0, (tonumber(lcfg.guardMs) or 12000) / 1000, tonumber(lcfg.maxPins) or 3,
         lcfg.fallShield == false and "no" or (type(Open77.players.setFallDamage) == "function" and "yes" or
         "no (no Open77.players.setFallDamage here)"))
+    if CrystalPalace.leftBehindStart then CrystalPalace.leftBehindStart() end
     if ensureSky() then return end
     CreateThread(function()
         for _ = 1, 10 do

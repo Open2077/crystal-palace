@@ -113,7 +113,7 @@ local function stand(x, y, z) me.x, me.y, me.z = x, y, z end
 
 H.run(H.now + 500)
 check("r28b.2 cctv client: the start line names the cameras, the prompt's place, the camera API, the overlay and the keys",
-    H.find("cctv: 0%.23%.0 ready: " .. #CAMS .. " camera%(s%), the prompt at %-15%d+%.%d %d+%.%d 154%d%d%.%d, scripted cameras "
+    H.find("cctv: 0%.23%.1 ready: " .. #CAMS .. " camera%(s%), the prompt at %-15%d+%.%d %d+%.%d 154%d%d%.%d, scripted cameras "
         .. (NOCAM and "NOT available %(no Open77%.camera%.create%)" or "available") .. ", the overlay NativeUI, keys E ok, RIGHT ok, LEFT ok, BACKSPACE ok") ~= nil,
     H.logs[#H.logs])
 check("r28b.2 cctv client: four rebindable keys (watch E, next RIGHT, previous LEFT, leave BACKSPACE)",

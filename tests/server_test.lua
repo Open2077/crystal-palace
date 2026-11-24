@@ -112,7 +112,7 @@ end
 -- boot
 TriggerEvent("onResourceStart", "crystal_palace")
 H.run(H.now + 10)
-check("starts and logs the layout", H.find("started 0%.23%.0: build r28c") ~= nil, H.logs[1])
+check("starts and logs the layout", H.find("started 0%.23%.1: build r28c") ~= nil, H.logs[1])
 -- r22: the guards and the sectors each holds (the deploy kit checks the VIP rooms' guard and that none is unset)
 check("logs its guards: the VIP rooms' guard holds the three VIP rooms, every guarded sector has settings",
     H.find("guards: crew 1 %(eject%), dome 3 %(eject%), maintenance 1 %(eject%), residences 11 %(eject%), staff 2 %(warn%), vip 3 %(out%)$") ~= nil
@@ -1287,6 +1287,194 @@ local s5 = #H.sent
 H.run(H.now + 3100)
 check("r15: a watcher who disconnects is let go (logged), nothing more is sent", H.find("monitor: player 93 disconnected while watching", l4) ~= nil and
     #monitorSent(93, s5) == 0)
+
+-- 16. 0.23.1: the station's buckets, left behind. A player moved off the station by something that is not the palace
+-- keeps the bucket they were in -- an admin's /send (opx_infinity's Server.Place respawns them in it), a respawn at a
+-- hospital after a death on the station -- and in Night City the station's bucket shuts them out of everything there
+-- (2026-11-24: the ripperdoc's chair answered "Get closer to the chair." to a player sitting on it). The sweep puts
+-- them back in Night City's bucket where they stand: 2 looks in a row, 2 s apart.
+local LBL = #H.logs + 1
+local function lbLine(id) return H.find("left behind: player " .. id .. " was off the station", LBL) end
+local function lbSeen(id)    -- run until the sweep has seen player id once (at most 2.5 s)
+    for _ = 1, 25 do
+        if H.find("left behind: player " .. id .. " off the station", LBL) then return true end
+        H.run(H.now + 100)
+    end
+    return H.find("left behind: player " .. id .. " off the station", LBL) ~= nil
+end
+local CITY = { x = -1427.0, y = 1260.0, z = 23.1 }        -- anywhere in Night City (the clinic's chair, in the report)
+local rbSet = Open77.routingBuckets.setPlayer
+local zeroed = {}
+Open77.routingBuckets.setPlayer = function(id, b)
+    if b == 0 then zeroed[id] = (zeroed[id] or 0) + 1 end
+    return rbSet(id, b)
+end
+check("0.23.1: the start line says what the left-behind sweep does",
+    H.find("left behind: on %-%- every 2 s, a player off the station in one of the palace's buckets %(the station's 77, a hotel room's 7701%-8200, their own private copy's 9000 %+ their id%) on 2 sweeps in a row, alive and not on one of the palace's own moves, is put back in Night City's bucket 0 %(routingBuckets%.setPlayer%)") ~= nil)
+
+-- a. an admin's /send from the Sky Deck to the city, the station's bucket kept: bucket 0 within 4 s, where they stand
+at(160, L.points.skyport, cfg.bucket)
+H.run(H.now + 4100)
+check("0.23.1: on the station in its bucket: left alone", P[160].bucket == cfg.bucket and H.find("left behind: player 160", LBL) == nil, posOf(160))
+at(160, CITY, cfg.bucket)
+local t160 = H.now
+H.run(t160 + 1900)
+check("0.23.1: one look is not enough", P[160].bucket == cfg.bucket, posOf(160))
+H.run(t160 + 4100)
+check("0.23.1: an admin's /send that kept the station's bucket: back in bucket 0 within 4 s, where they stand",
+    P[160].bucket == 0 and CrystalPalace.distance(P[160].pos, CITY) < 0.01, posOf(160))
+check("0.23.1: ...seen once (logged), then put back (logged: where, which bucket, how long, how, read back)",
+    H.find("left behind: player 160 off the station at %-1427%.0 1260%.0 23%.1 %(no sector .-%) in the station's bucket 77: seen once %-%- back into Night City's bucket 0 if still so in 2 s", LBL) ~= nil and
+    H.find("left behind: player 160 was off the station at %-1427%.0 1260%.0 23%.1 %(no sector .-%) in the station's bucket 77 for 2%.0 s %(2 sweeps%) %-%- moved there by something that is not the palace %(an admin's /send, a respawn, another resource's teleport%): back into Night City's bucket 0 %(routingBuckets%.setPlayer%), reads back 0$", LBL) ~= nil)
+check("0.23.1: ...both lines in the player's own game log too", mirrored(160, "left behind: player 160 off the station") and
+    mirrored(160, "left behind: player 160 was off the station"))
+H.run(H.now + 6000)
+check("0.23.1: once only", H.count("left behind: player 160 was off the station") == 1 and zeroed[160] == 1, zeroed[160])
+
+-- b. a hotel room's bucket and the player's own private copy, off the station: bucket 0 too
+at(161, CITY, cfg.hotel.roomBucketBase + 12)
+at(162, CITY, cfg.hotel.privateBucketBase + 162)
+H.run(H.now + 4100)
+check("0.23.1: a hotel room's bucket off the station: back in bucket 0",
+    P[161].bucket == 0 and H.find("left behind: player 161 was off the station at .- in room 12's bucket 7712 for", LBL) ~= nil, posOf(161))
+check("0.23.1: their own private copy's bucket off the station: back in bucket 0",
+    P[162].bucket == 0 and H.find("left behind: player 162 was off the station at .- in their own private copy's bucket 9162 for", LBL) ~= nil, posOf(162))
+
+-- c. buckets that are not the palace's: another player's private-copy number (an arena's), a gamemode's, a character
+-- selection bucket (opx_infinity's 77000 + id), Night City's own
+at(163, CITY, 11877)
+at(164, CITY, 4201)
+at(165, CITY, 77165)
+at(166, CITY, 0)
+H.run(H.now + 8100)
+check("0.23.1: buckets that are not the palace's are left alone",
+    P[163].bucket == 11877 and P[164].bucket == 4201 and P[165].bucket == 77165 and P[166].bucket == 0 and
+    H.find("left behind: player 16[3-6]", LBL) == nil, posOf(163) .. " " .. posOf(164) .. " " .. posOf(165))
+
+-- d. the palace's own move: on the way up the bucket is the station's at once while the body is still in the city
+local settle0 = settleMs
+settleMs = 7000
+at(167, cfg.ncx.arrival, 0)
+local okT = CrystalPalace.travel(167, "station", "test: a slow flight up")
+H.run(H.now + 6000)
+check("0.23.1: the palace's own move (bucket 77 at once, the body still in the city for 7 s) is left alone",
+    okT and P[167].bucket == cfg.bucket and CrystalPalace.distance(P[167].pos, cfg.ncx.arrival) < 1 and
+    H.find("left behind: player 167", LBL) == nil, posOf(167))
+H.run(H.now + 4000)
+settleMs = settle0
+check("0.23.1: ...and they land on the station in its bucket", CrystalPalace.onStation(Open77.players.position(167)) and
+    P[167].bucket == cfg.bucket and (zeroed[167] or 0) == 0, posOf(167))
+
+-- e. the life record: dead, respawning, recovering or none (the continue screen) -> not yet; alive -> put back
+local LBLIFE = {}
+Open77.players.getLifeState = function(id)
+    if not P[id] or LBLIFE[id] == "none" then return nil end
+    return { playerId = id, phase = LBLIFE[id] or "alive", revision = 1 }
+end
+LBLIFE[168], LBLIFE[169] = "respawnpending", "none"
+at(168, HOSPITAL, cfg.bucket)       -- a death on the station, the respawn at a hospital in the bucket they died in
+at(169, HOSPITAL, cfg.bucket)
+H.run(H.now + 8100)
+check("0.23.1: not while respawning, nor without a life record (the continue screen)",
+    P[168].bucket == cfg.bucket and P[169].bucket == cfg.bucket and H.find("left behind: player 16[89]", LBL) == nil)
+LBLIFE[168] = "recovering"
+H.run(H.now + 4100)
+check("0.23.1: ...nor while recovering", P[168].bucket == cfg.bucket and lbLine(168) == nil)
+LBLIFE[168], LBLIFE[169] = nil, nil
+H.run(H.now + 4100)
+check("0.23.1: a respawn at a hospital in the station's bucket: back in bucket 0 once alive",
+    P[168].bucket == 0 and P[169].bucket == 0 and lbLine(168) ~= nil and lbLine(169) ~= nil, posOf(168) .. " " .. posOf(169))
+-- seen once, then killed before the second look: no longer counted, counted again once alive
+at(170, CITY, cfg.bucket)
+local seen170 = lbSeen(170)
+LBLIFE[170] = "dead"
+H.run(H.now + 2100)
+check("0.23.1: seen once, then dead before the second look: no longer counted (logged), the bucket left as it is",
+    seen170 and P[170].bucket == cfg.bucket and
+    H.find("left behind: player 170 no longer counted: life dead %-%- counted again once that is over", LBL) ~= nil)
+LBLIFE[170] = nil
+H.run(H.now + 4100)
+check("0.23.1: ...put back once alive again", P[170].bucket == 0 and lbLine(170) ~= nil, posOf(170))
+Open77.players.getLifeState = nil
+
+-- f. seen once, then back on the station before the second look (sent back up): nothing to do (logged)
+at(171, CITY, cfg.bucket)
+local seen171 = lbSeen(171)
+at(171, L.points.skyport, cfg.bucket)
+H.run(H.now + 2100)
+check("0.23.1: seen once, back on the station before the second look: nothing done (logged)",
+    seen171 and P[171].bucket == cfg.bucket and lbLine(171) == nil and
+    H.find("left behind: player 171 no longer counted: now at %-14997%.5 10484%.0 .- in bucket 77, %d+%.%d s after they were seen %-%- nothing to do", LBL) ~= nil)
+
+-- g. the join spawn putting a joiner back (another resource's teleport during its guard, the bucket kept): left to it
+at(172, cfg.ncx.arrival, 0)
+TriggerEvent("onPlayerReady", "172", "")
+H.run(H.now + 7000)
+check("0.23.1: player 172 placed by the join spawn", atSpawn(172) and P[172].bucket == cfg.bucket, posOf(172))
+at(172, WATSON, cfg.bucket)
+for i = 1, 15 do        -- walking about where they were put: the join spawn waits until they stand still (6 s)
+    P[172].pos = { x = WATSON.x + 3 * i, y = WATSON.y, z = WATSON.z }
+    H.run(H.now + 400)
+end
+check("0.23.1: while the join spawn waits to put a joiner back (6 s, off the station in its bucket), the sweep leaves them to it",
+    not atSpawn(172) and P[172].bucket == cfg.bucket and lbLine(172) == nil and (zeroed[172] or 0) == 0, posOf(172))
+H.run(H.now + 8000)
+check("0.23.1: ...back at Here in the station's bucket, never in bucket 0",
+    atSpawn(172) and P[172].bucket == cfg.bucket and lbLine(172) == nil and (zeroed[172] or 0) == 0, posOf(172))
+
+-- h. a refused move: logged with why, tried again on every sweep, put back once the server takes it
+Open77.routingBuckets.setPlayer = function(id, b)
+    if id == 173 then return false, "invalid_bucket" end
+    return rbSet(id, b)
+end
+at(173, CITY, cfg.bucket)
+H.run(H.now + 8100)
+check("0.23.1: a refused bucket move is logged (FAILED, why) once, and tried again on every sweep",
+    P[173].bucket == cfg.bucket and H.count("left behind: player 173 off the station at .- in the station's bucket 77 for %d+%.%d s: back into Night City's bucket 0 with routingBuckets%.setPlayer FAILED %(1 time%): invalid_bucket %-%- tried again on every sweep") == 1 and
+    H.find("left behind: player 173 off the station at .- FAILED %(2 times%)", LBL) == nil)
+Open77.routingBuckets.setPlayer = rbSet
+H.run(H.now + 2100)
+check("0.23.1: ...and put back once the server takes it, the refusals counted",
+    P[173].bucket == 0 and H.find("left behind: player 173 was off the station at .- reads back 0 %-%- after %d refusals", LBL) ~= nil, posOf(173))
+
+-- i. a server without routingBuckets.setPlayer: a teleport on the spot carries the bucket
+Open77.routingBuckets.setPlayer = nil
+at(174, CITY, cfg.bucket)
+H.run(H.now + 4100)
+check("0.23.1: without routingBuckets.setPlayer: a teleport on the spot carries the bucket",
+    P[174].bucket == 0 and H.find("left behind: player 174 was off the station .- back into Night City's bucket 0 %(a teleport on the spot%)", LBL) ~= nil, posOf(174))
+H.run(H.now + 2000)
+check("0.23.1: ...the body where it stood", CrystalPalace.distance(P[174].pos, CITY) < 0.01, posOf(174))
+Open77.routingBuckets.setPlayer = rbSet
+
+-- j. a disconnect between the looks ends it quietly
+at(175, CITY, cfg.bucket)
+local seen175 = lbSeen(175)
+P[175] = nil
+for _, fn in ipairs(H.handlers["playerDropped"] or {}) do source = 175 fn() end
+H.run(H.now + 4100)
+check("0.23.1: a disconnect between the looks ends it quietly", seen175 and lbLine(175) == nil and
+    H.find("left behind: player 175 no longer counted", LBL) == nil)
+
+-- l. a sweep without a fresh position for them (positions() leaves out a snapshot older than 2 s): still counted
+local posAll = Open77.players.positions
+at(176, CITY, cfg.bucket)
+local seen176 = lbSeen(176)
+Open77.players.positions = function() local out = posAll() out[176] = nil return out end
+H.run(H.now + 2000)
+Open77.players.positions = posAll
+H.run(H.now + 2000)
+check("0.23.1: a sweep without a fresh position for them keeps counting them: put back on the next look",
+    seen176 and P[176].bucket == 0 and H.find("left behind: player 176 no longer counted", LBL) == nil and
+    H.find("left behind: player 176 was off the station .- for 4%.0 s %(2 sweeps%)", LBL) ~= nil, posOf(176))
+
+-- k. cp_status: on, how many put back, failed, no longer counted, the last one
+H.command("cp_status", 0)
+H.run(H.now + 100)
+check("0.23.1: cp_status says how many were put back",
+    H.find("status: left behind on, back into bucket 0 after 2 sweeps of 2 s: 9 put back, 3 failed, 2 no longer counted; the last: player 176 at %-1427%.0 1260%.0 23%.1, the station's bucket 77 %-> 0$", LBL) ~= nil,
+    (function() for i = #H.logs, 1, -1 do if H.logs[i]:find("status: left behind") then return H.logs[i] end end end)())
+check("0.23.1: the sweep never failed", H.find("left behind: the sweep FAILED", LBL) == nil)
 
 check("no task errors", (H.errors or 0) == 0, H.errors)
 
