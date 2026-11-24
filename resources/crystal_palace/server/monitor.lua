@@ -33,6 +33,32 @@ local FALLBACK_MS = math.max(3000, tonumber(mc.fallbackMs) or 10000)
 local LOG_EVERY_MS = math.max(10000, tonumber(mc.logEveryMs) or 60000)
 local PERMS = mc.permissions or { "crystal_palace.staff", "crystal_palace.admin", "command.cp_go" }
 local DESKS = layout.monitorDesks or {}
+-- r28: the Sky Port's checkpoint desks (where the staff stand behind each dock's desk), each with its own radius
+local CHECK_DESKS = {}
+if mc.checkpointDesks ~= false and type(layout.skyport) == "table" then
+    for _, d in ipairs(layout.skyport.docks or {}) do
+        local desk = d.desk
+        if type(desk) == "table" and type(desk.staff) == "table" and type(desk.staff.x) == "number" then
+            CHECK_DESKS[#CHECK_DESKS + 1] = { x = desk.staff.x, y = desk.staff.y, z = tonumber(desk.z) or 0,
+                                              r = tonumber(desk.radius) or DESK_R, dock = d.n }
+        end
+    end
+end
+local SCANS_SHOWN = math.max(0, math.tointeger(mc.scansShown) or 6)
+
+--- r28: the checkpoints' latest scans for the panel: { at, name, where, result } (newest first)
+local function scans()
+    if SCANS_SHOWN == 0 or type(CrystalPalace.recentScans) ~= "function" then return {} end
+    local ok, list = pcall(CrystalPalace.recentScans, SCANS_SHOWN)
+    if not ok or type(list) ~= "table" then return {} end
+    local out = {}
+    for i, e in ipairs(list) do
+        out[i] = { at = tostring(e.at or ""), name = tostring(e.name or "?"), where = tostring(e.where or ""),
+                   result = tostring(e.result or "") }
+    end
+    return out
+end
+
 
 local function now() return GetGameTimer() end
 
@@ -150,7 +176,7 @@ local function snapshot()
     end
     stats.snapshots = stats.snapshots + 1
     return { at = clock(), online = onlineCount(positions), aboard = aboard, away = away,
-             occupied = #list + rest, alerts = alerts, rows = rows }
+             occupied = #list + rest, alerts = alerts, rows = rows, scans = scans() }
 end
 
 local function summaryText(snap, limit)
@@ -179,7 +205,8 @@ end
 
 local function payloadFor(id, w, snap)
     local p = { on = true, at = snap.at, online = snap.online, aboard = snap.aboard, occupied = snap.occupied,
-                alerts = snap.alerts, rows = snap.rows, source = w.manual and "COMMAND" or "DESK",
+                alerts = snap.alerts, rows = snap.rows, scans = snap.scans or scans(),
+                source = w.manual and "COMMAND" or (w.checkpoint and "CHECKPOINT" or "DESK"),
                 why = w.manual and "command" or "desk" }
     if w.manual then
         p.foot = ("Every %.0f s  ·  %d in Night City  ·  /%s off to close"):format(EVERY_MS / 1000, snap.away, COMMAND)
@@ -207,7 +234,7 @@ local function push(id, snap)
     send(id, payloadFor(id, w, snap))
 end
 
-local function start(id, how, detail)
+local function start(id, how, detail, dock)
     local w = watchers[id]
     if w then                                           -- already watching: the other way in is noted, nothing else
         if how == "command" then w.manual = true else w.desk = true end
@@ -215,7 +242,7 @@ local function start(id, how, detail)
             "at an operator desk too", tostring(detail))
         return
     end
-    w = { manual = how == "command", desk = how ~= "command", since = now(), sent = 0 }
+    w = { manual = how == "command", desk = how ~= "command", checkpoint = dock, since = now(), sent = 0 }
     watchers[id] = w
     local n = 0
     for _ in pairs(watchers) do n = n + 1 end
@@ -232,12 +259,19 @@ local function stop(id, why)
     send(id, { on = false, why = why })
 end
 
+--- the desk a position is at: its number, how far, and (r28) the checkpoint's dock for a Sky Port checkpoint desk
 local function nearDesk(pos)
     if type(pos) ~= "table" or type(pos.x) ~= "number" then return nil end
     for i, d in ipairs(DESKS) do
         local dx, dy, dz = pos.x - d.x, pos.y - d.y, (pos.z or 0) - d.z
         if dx * dx + dy * dy <= DESK_R * DESK_R and math.abs(dz) <= 2.0 then
             return i, math.sqrt(dx * dx + dy * dy)
+        end
+    end
+    for i, d in ipairs(CHECK_DESKS) do
+        local dx, dy, dz = pos.x - d.x, pos.y - d.y, (pos.z or 0) - d.z
+        if dx * dx + dy * dy <= d.r * d.r and math.abs(dz) <= 2.0 then
+            return #DESKS + i, math.sqrt(dx * dx + dy * dy), d.dock
         end
     end
     return nil
@@ -296,8 +330,8 @@ end)
 
 -- the desks: on at a desk, off when walking away (unless turned on by command)
 CreateThread(function()
-    if #DESKS == 0 then
-        log("monitor: this station has no operator desks (layout.monitorDesks): /%s only", COMMAND)
+    if #DESKS == 0 and #CHECK_DESKS == 0 then
+        log("monitor: this station has no operator desks (layout.monitorDesks) and no checkpoint desks: /%s only", COMMAND)
         return
     end
     while true do
@@ -305,18 +339,20 @@ CreateThread(function()
         local positions = Open77.players.positions() or {}
         for rawId, pos in pairs(positions) do
             local id = tonumber(rawId)
-            local desk, dist = nil, nil
-            if id then desk, dist = nearDesk(pos) end
+            local desk, dist, dock = nil, nil, nil
+            if id then desk, dist, dock = nearDesk(pos) end
             local w = id and watchers[id] or nil
             if desk then
                 if not deskMuted[id] and not (w and w.desk) then
                     local yes, why = permitted(id)
                     if yes then
-                        start(id, "desk", ("operator desk %d, %.1f m; %s"):format(desk, dist, tostring(why)))
+                        start(id, "desk", (dock and "dock %d's checkpoint desk, %.1f m; %s" or "operator desk %d, %.1f m; %s"):format(
+                            dock or desk, dist, tostring(why)), dock)
                     elseif not refusedNote[id] or now() - refusedNote[id] > 60000 then
                         refusedNote[id] = now()
-                        log("monitor: player %d at operator desk %d (%s) without permission (%s): not shown", id, desk,
-                            fmtPos(pos), tostring(why))
+                        log("monitor: player %d at %s (%s) without permission (%s): not shown", id,
+                            dock and ("dock " .. dock .. "'s checkpoint desk") or ("operator desk " .. desk), fmtPos(pos),
+                            tostring(why))
                     end
                 end
             elseif id then
@@ -388,6 +424,10 @@ AddEventHandler("onResourceStart", function(name)
     if name ~= GetCurrentResourceName() then return end
     local d = {}
     for i, p in ipairs(DESKS) do d[#d + 1] = ("%d %s"):format(i, fmtPos(p)) end
-    log("monitor: /%s for staff (%s); the list every %.1f s; on at %d operator desk(s) within %.1f m%s", COMMAND,
-        table.concat(PERMS, ", "), EVERY_MS / 1000, #DESKS, DESK_R, #d > 0 and (": " .. table.concat(d, "; ")) or "")
+    local c = {}
+    for _, p in ipairs(CHECK_DESKS) do c[#c + 1] = ("dock %d %s (%.1f m)"):format(p.dock, fmtPos(p), p.r) end
+    log("monitor: /%s for staff (%s); the list every %.1f s; on at %d operator desk(s) within %.1f m%s; at %d Sky Port " ..
+        "checkpoint desk(s)%s; the latest %d checkpoint scan(s) shown", COMMAND, table.concat(PERMS, ", "), EVERY_MS / 1000,
+        #DESKS, DESK_R, #d > 0 and (": " .. table.concat(d, "; ")) or "", #CHECK_DESKS,
+        #c > 0 and (": " .. table.concat(c, "; ")) or "", SCANS_SHOWN)
 end)

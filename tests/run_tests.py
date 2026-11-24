@@ -77,10 +77,14 @@ cx, cy = L["ring_center_design"]
 for s in L["sectors"]:
     if s["kind"] == "box":
         p = ((s["x0"] + s["x1"]) / 2, (s["y0"] + s["y1"]) / 2, s["z0"] + 1.05)
+    elif s["kind"] == "obox":       # r28: docks 2 and 3's gangways and cabins, turned with their dock
+        p = (s["x"], s["y"], s["z0"] + 1.05)
     elif s["kind"] == "cyl":
         p = (s["x"], s["y"], (s["z0"] + s["z1"]) / 2)
         if s["id"] == "T2":          # the dome's middle is the server room (T2S) now: a point on the dome's floor
             p = (s["x"] + 15.0, s["y"], s["z0"] + 1.05)
+        if s["id"] == "T1":          # r28: the round Sky Deck's middle is the lift core: a point on the deck between it and dock 1
+            p = (s["x"] + 2.5, s["y"] - 15.0, s["z0"] + 1.05)
     else:
         if s["id"] == "LX":     # r21: Cloud Nine (CN) built ring L's last stretch: LX is the fallback, with no space of its own
             continue
@@ -110,6 +114,37 @@ ok("the shuttle's %d configured seats include the world's sampled seats" % len(c
 ok("every seat's posture point and aisle point is in the cabin (SH)",
    all(sector_at(x - SC["forward"], y, SC["floor"] + 0.5) == "SH" and sector_at(x - SC["forward"], SC["aisleY"], SC["floor"] + 0.5) == "SH"
        for x in rows for y in cols.values()))
+# r28: three docks -- dock 1's cabin, seats and aisle turned 120 and 240 degrees about the axis land in SHB and SHC; each
+# dock's checkpoint gates and staff desk stand on the round deck (T1); the gangways between gate and ship are T3, T3B, T3C
+SP = L.get("r28") or {}
+if SP:
+    def turn(x, y, deg, c=(cx, cy)):
+        a = math.radians(deg)
+        dx, dy = x - c[0], y - c[1]
+        return c[0] + dx * math.cos(a) - dy * math.sin(a), c[1] + dx * math.sin(a) + dy * math.cos(a)
+    for k, (rot, cab, gw) in enumerate(((0, "SH", "T3"), (120, "SHB", "T3B"), (240, "SHC", "T3C"))):
+        bad = []
+        for x in rows:
+            for y in list(cols.values()) + [SC["aisleY"]]:
+                tx, ty = turn(x - SC["forward"] - sx, y - sy, rot)
+                if sector_at(tx + sx, ty + sy, SC["floor"] + 0.5) != cab:
+                    bad.append((x, y))
+        ok("dock %d: all 44 seats' posture and aisle points turned %d degrees land in %s" % (k + 1, rot, cab), not bad, bad[:3])
+        p = pts["cabin_spot"]
+        tx, ty = turn(p[0], p[1], rot)
+        got = sector_at(tx + sx, ty + sy, p[2] + sz)
+        ok("dock %d: the cabin spot turned %d degrees lands in %s" % (k + 1, rot, cab), got == cab, got)
+        d = SP["docks"][k]
+        t3 = next(s_ for s_ in L["sectors"] if s_["id"] == "T3")
+        gx, gy = turn((t3["x0"] + t3["x1"]) / 2, (t3["y0"] + t3["y1"]) / 2, rot)
+        got = sector_at(gx + sx, gy + sy, SC["floor"] + 0.5)
+        ok("dock %d: the gangway's middle is %s" % (k + 1, gw), got == gw, got)
+        bad = [g["n"] for g in d["checkpoint"]["gates"] if sector_at(g["x"] + sx, g["y"] + sy, g["z"] + sz + 1.0) != "T1"]
+        ok("dock %d: its checkpoint's 3 scanner gates stand on the round deck (T1)" % (k + 1),
+           not bad and len(d["checkpoint"]["gates"]) == 3, bad)
+        st = d["desk"]["staff"]
+        got = sector_at(st[0] + sx, st[1] + sy, d["desk"]["z"] + sz + 1.0)
+        ok("dock %d: the checkpoint desk's staff point is on the round deck (T1)" % (k + 1), got == "T1", got)
 for name, want in (("hotel_lobby", "U6"), ("food_hall", "L8"), ("arms_market", "L9"), ("dome_entry", "T2")):
     p = pts[name]
     got = sector_at(p[0] + sx, p[1] + sy, p[2] + sz)
@@ -200,8 +235,17 @@ for kind in ("vent", "release", "seal", "pressure", "welcome", "departure"):
         sec = c["seconds"][v] if lua.eval("type")(c["seconds"]) == "table" else c["seconds"]
         ends = (c["speechEnds"][v] if c["speechEnds"] is not None else None)
         clips[f] = (kind, v, sec, ends)
-ok("r26: the airlock's %d clips are in the resource and declared in its manifest's files, and nothing else is" % len(clips),
-   set(clips) == declared == on_disk, (sorted(set(clips) ^ declared), sorted(declared ^ on_disk)))
+# r28: and the checkpoints' scanner (config.scanners.sound), its length as the config says
+SCN = lua.eval("CrystalPalace.config.scanners")
+scan_clip = SCN["sound"]
+ok("r26: the airlock's %d clips (r28: and the checkpoints' scanner, %s) are in the resource and declared in its manifest's "
+   "files, and nothing else is" % (len(clips), scan_clip),
+   set(clips) | {scan_clip} == declared == on_disk, (sorted((set(clips) | {scan_clip}) ^ declared), sorted(declared ^ on_disk)))
+if shutil.which("ffprobe"):
+    _sd = float(subprocess.run([shutil.which("ffprobe"), "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0",
+                                os.path.join(res, scan_clip)], capture_output=True, text=True).stdout.strip() or 0)
+    ok("r28: the scanner's clip lasts what config.scanners.soundSeconds says (%.2f s, the mp3 %.2f s)" % (SCN["soundSeconds"], _sd),
+       abs(_sd - SCN["soundSeconds"]) < 0.1, _sd)
 probe = shutil.which("ffprobe")
 if probe:
     bad = []
@@ -320,6 +364,12 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
                              ("server ncdoors (r19: Night City's doors that ask for a skill)", "ncdoors_server_test.lua", ("shared/config.lua", "server/main.lua", "server/ncdoors.lua")),
                              ("client ncdoors (r19)", "ncdoors_client_test.lua", ("client/ncdoors.lua",)),
                              ("server medbay (r20: the Medbay patches up whoever walks in)", "medbay_server_test.lua", ("shared/config.lua", "server/main.lua", "server/medbay.lua")),
+                             ("server scanners (r28: the Sky Port's checkpoints: scan and log, the checkpoint desks)", "scanners_server_test.lua",
+                              ("shared/config.lua", "server/main.lua", "server/monitor.lua", "server/scanners.lua")),
+                             ("server scanners (r28: a server without the effects API)", "scanners_server_test.lua",
+                              ("shared/config.lua", "server/main.lua", "server/monitor.lua", "server/scanners.lua")),
+                             ("client scanners (r28: the scanner played in the game)", "scanners_client_test.lua", ("client/scanners.lua",)),
+                             ("client scanners (r28: the page refuses the clip)", "scanners_client_test.lua", ("client/scanners.lua",)),
                              ("server terrarium (r23: the animals' clock)", "terrarium_server_test.lua", ("shared/config.lua", "server/main.lua", "server/terrarium.lua")),
                              ("client terrarium (r23: the snakes and iguanas in a player's game)", "terrarium_client_test.lua", ("client/terrarium.lua",)),
                              ("client terrarium (r23: the server does not answer at first)", "terrarium_client_test.lua", ("client/terrarium.lua",)),
@@ -386,6 +436,10 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
             if k in title:
                 audio_mode = v
                 lua.execute("AUDIO_MODE = '%s'" % v)
+    if "scanners" in title and "without the effects API" in title:
+        lua.execute("SCAN_MODE = 'noeffects'")
+    if "scanners" in title and "refuses the clip" in title:
+        lua.execute("SCAN_CLIENT_MODE = 'refused'")
     if "his voice with Web Audio" in title:
         lua.execute("BRENDAN_MODE = 'pageaudio'")
     if "its sounds with Web Audio" in title:
@@ -401,12 +455,13 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
     report(title, T.run())
     logs = lua.eval("H.logs")
     logname = title.split(" ")[0] + ("-audio-" + (audio_mode or "brendanpage") if title.startswith("client audio") else
-                                      "-airlock" if "airlock" in title else "-ncdoors" if "ncdoors" in title else "-doors" if "doors" in title else "-medbay" if "medbay" in title else
+                                      "-scanners" if "scanners" in title else "-airlock" if "airlock" in title else "-ncdoors" if "ncdoors" in title else "-doors" if "doors" in title else "-medbay" if "medbay" in title else
                                       "-terrarium" if "terrarium" in title else "-brendan" if "brendan" in title else "") + ("-noauth" if "no weather" in title else "") + (
         "-noanswer" if "does not answer" in title else "-noprops" if "without props" in title else "-nopage" if "without WebUI" in title else
         "-novoice" if "brendan.voice = false" in title else "-noclips" if "without his voice file" in title else
         "-noaudio" if "without the audio API, Brendan" in title else
         "-david" if "the other voice" in title else "-noapi" if "without the sound and effects" in title else
+        "-noeffects" if "without the effects API" in title else "-refused" if "refuses the clip" in title else
         "-serveraudio" if "r26's Play3DSound" in title else "-noaudio" if "without the audio API" in title else
         "-pageaudio" if "with Web Audio on" in title and not title.startswith("client audio") else "") + "-test.log"
     with open(os.path.join(here, logname), "w") as f:

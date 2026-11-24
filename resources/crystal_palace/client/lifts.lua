@@ -10,7 +10,7 @@
 --     which got its state but cannot show it.
 -- Every change is logged here as [crystal_palace] lifts: ... in the game's Open77 log, and the server's lines about this
 -- game's lifts as [crystal_palace] server: ...
-local VERSION = "0.19.1"
+local VERSION = "0.20.0"
 local EVERY_MS = 2000          -- how often this game looks
 local RESEND_MS = 10000        -- the view is sent again this often even when nothing changed
 local RADIUS = 300.0           -- Open77.elevators.nearby's largest radius

@@ -12,10 +12,10 @@
 <p align="center">
   <img alt="Open77" src="https://img.shields.io/badge/Open77-2.50.0%2Bop77.223-0b1220?style=flat-square&labelColor=3ee6ff&color=0b1220">
   <img alt="Cyberpunk 2077" src="https://img.shields.io/badge/Cyberpunk%202077-2.5%20%2B%20Phantom%20Liberty-0b1220?style=flat-square&labelColor=fcee0a&color=0b1220">
-  <img alt="World" src="https://img.shields.io/badge/world-1.0.25%20%2B%20casino%201.0.2%20%2B%20lights%201.0.2%20(r27)-0b1220?style=flat-square&labelColor=ff40be&color=0b1220">
-  <img alt="Resource" src="https://img.shields.io/badge/crystal__palace-0.19.1-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
+  <img alt="World" src="https://img.shields.io/badge/world-1.0.26%20%2B%20casino%201.0.2%20%2B%20lights%201.0.3%20%2B%20skyport%201.0.0%20(r28)-0b1220?style=flat-square&labelColor=ff40be&color=0b1220">
+  <img alt="Resource" src="https://img.shields.io/badge/crystal__palace-0.20.0-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
   <img alt="Games" src="https://img.shields.io/badge/crystal__palace__games-1.1.0-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
-  <img alt="Tests" src="https://img.shields.io/badge/tests-2177%20passing-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-2280%20passing-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
 </p>
 
 ---
@@ -52,15 +52,16 @@ fights its way out of the door's crevices while the announcer says the pressure 
 Militech and the European Space Agency, the corporations that built the palace, have their names on the Sky Deck's
 lift core.
 
-Five resources make it work:
+Six resources make it work:
 
 | Resource | Version | What it is |
 |---|---|---|
-| `crystal_palace_world` | 1.0.25 | The station itself, an [NCWE](#editing-the-world) world (73,228 placed meshes, 4,031 lights, 361 entities, 712 doors, 31 effects, 24 particle systems and 4 decals, 5 sound emitters, 22,705 collision boxes, 7 elevators), with the station's own hull cut out of every room and walkway, round the lifts and out of the penthouse level, the Snow Realm and the maintenance level, and 17 models and 3 effects made for it (r15: igloos, snowmen, pines, snowy peaks, the ice bar, hot tubs, fire pits, the rotunda's glass vault, red Arasaka server racks; falling snow, steam, fire). r25: **the NCX ship** at the Sky Port (Orbital Air's rocket from the NCX Spaceport, the cabin inside it), **Cynosure's round doors** at its hatch and the Sky Deck's gate, **Orbital Air** at the gate and on 32 billboards, **NCX's boards and holograms** on the Sky Deck ([how](#the-ncx-ship-and-the-round-doors)). r26: **Arasaka, Militech and the European Space Agency** on the Sky Deck's lift core ([how](#the-sky-decks-airlock-and-the-corporations)). r26b: **the round doors' bulkheads sealed** round the door's bore (no see-through at their edges). r27: **Cynosure's airlock doors** at the gate and the ship's hatch instead, each in a thick industrial bulkhead ([how](#the-sky-ports-airlock-doors)). The server preloads it as the required mod `crystal_palace_world-assets` (9.8 MB). The Open77 launcher installs it before the game starts. |
+| `crystal_palace_world` | 1.0.26 | The station itself, an [NCWE](#editing-the-world) world (73,023 placed meshes, 4,015 lights, 361 entities, 712 doors, 31 effects, 24 particle systems and 4 decals, 5 sound emitters, 22,683 collision boxes, 7 elevators), with the station's own hull cut out of every room and walkway, round the lifts and out of the penthouse level, the Snow Realm and the maintenance level, and 17 models and 3 effects made for it (r15: igloos, snowmen, pines, snowy peaks, the ice bar, hot tubs, fire pits, the rotunda's glass vault, red Arasaka server racks; falling snow, steam, fire). r25: **the NCX ship** at the Sky Port (Orbital Air's rocket from the NCX Spaceport, the cabin inside it), **Cynosure's round doors** at its hatch and the Sky Deck's gate, **Orbital Air** at the gate and on 32 billboards, **NCX's boards and holograms** on the Sky Deck ([how](#the-ncx-ship-and-the-round-doors)). r26: **Arasaka, Militech and the European Space Agency** on the Sky Deck's lift core ([how](#the-sky-decks-airlock-and-the-corporations)). r26b: **the round doors' bulkheads sealed** round the door's bore (no see-through at their edges). r27: **Cynosure's airlock doors** at the gate and the ship's hatch instead, each in a thick industrial bulkhead ([how](#the-sky-ports-airlock-doors)). r28: the Sky Deck's square walls and dock 1's gangway left it for `crystal_palace_skyport` (the gate moved 11 m out to the round deck's wall). The server preloads it as the required mod `crystal_palace_world-assets` (9.8 MB). The Open77 launcher installs it before the game starts. |
 | `crystal_palace_casino` | 1.0.2 | r20: **the Galleria Casino**, a world package of its own (NCWE Studio opens projects of at most 64 MiB and the station is at 60): 1.5 km of casino all round the Galleria's ring -- 1,536 slot machines, 209 game tables, three stocked bars, 57 lounges, 184 chandeliers, four prize supercars and the station's hologram in both foyers. r21: the roulette layouts and baccarat felts on the tables, the cashier's showcase (every chip, card, die and puck the games use: this package carries the 98 models made for them) and **Cloud Nine**. r22: **the VIP rooms** -- the Platinum Room, High Limit and the Private Salon -- with glass 6.4 m high, a roof of balloon clouds over each (1,636 in all) and a glass double door each that opens for VIP members. 15,289 placed meshes, 566 lights, 2,071 collision boxes; preloaded as the required mod `crystal_palace_casino-assets` (3.5 MB). |
-| `crystal_palace_lights` | 1.0.2 | r24: **the accent strip lights**, a world package of its own (the station's project is at 61.5 of NCWE Studio's 64 MiB): 6,022 strips (r25: the Sky Deck gate's moved to its round door, four at the ship's hatch; r27: the eight at the two doors on the airlock bulkheads' faces, the gangway's sides cut short of them), 34 km of the game's own thin neon line (the Orbitron sign font's, stretched to length), along the foot of the walls and glass of the halls, walkways, bridges, promenades and corridors, under the lips of the bars and counters, on every stair's nosing and along the railings, each area in its own colour in the font's dim and mid looks (a subtle glow), and 108 small glows at the counters' feet. Planned from the world as built ([how](#the-accent-lights)). Preloaded as the required mod `crystal_palace_lights-assets` (0.2 MB). |
+| `crystal_palace_lights` | 1.0.3 | r24: **the accent strip lights**, a world package of its own (the station's project is at 61.3 of NCWE Studio's 64 MiB): 6,000 strips (r25: the Sky Deck gate's moved to its round door, four at the ship's hatch; r27: the eight at the two doors on the airlock bulkheads' faces, the gangway's sides cut short of them; r28: the square deck's 22 gone with its walls, the gate's four moved out with it), 34 km of the game's own thin neon line (the Orbitron sign font's, stretched to length), along the foot of the walls and glass of the halls, walkways, bridges, promenades and corridors, under the lips of the bars and counters, on every stair's nosing and along the railings, each area in its own colour in the font's dim and mid looks (a subtle glow), and 108 small glows at the counters' feet. Planned from the world as built ([how](#the-accent-lights)). Preloaded as the required mod `crystal_palace_lights-assets` (0.2 MB). |
+| `crystal_palace_skyport` | 1.0.0 | r28: **the round Sky Deck and its three docks**, a world package of its own: the deck a perfect circle of 33 m round the lift core (its glass wall in 54 chords, 16 columns, the floor and a frameless glass roof out to it), dock 1's gangway and gate (moved 11 m out to the circle), **docks 2 and 3** -- dock 1 turned 120 and 240 degrees: each an NCX ship with its shuttle cabin and 44 seats, its gangway and both Cynosure airlock doors -- and at each dock **an NCX-style arrival checkpoint** between the gate and the deck: three of Arasaka's security gates as scanners, lockers between them, queue lanes, a sign band (SECURITY to the arrivals, ARRIVALS / DOCK n to the deck) and **a staff desk** beside it ([how](#the-round-sky-deck-and-its-checkpoints)). 2,056 placed meshes, 135 lights, 528 collision boxes; preloaded as the required mod `crystal_palace_skyport-assets` (0.7 MB). |
 | `crystal_palace_games` | 1.1.0 | r21: **the table games**, server and client Lua with a table screen: blackjack, Texas hold'em, roulette, craps and baccarat at all 253 tables (209 in the Galleria Casino, 44 standing tables in ring L's halls), dealt and settled by the server, played with **casino chips** (a wallet per player in the resource's own store: 10,000 to start, a daily top-up at the cashier's window; the server's money is never touched). E at a free seat sits you down: the table camera frames the felt, the cards, chips, wheel, ball and dice are drawn on the table, and the screen has a button and a key for every bet and decision. r22: the VIP rooms' 17 tables seat VIP members only. |
-| `crystal_palace` | 0.19.1 | Server and client Lua: the join spawn (r26b: in the NCX ship's cabin), **area names on screen** as you walk in (`/cp_zones`), shuttle travel with seats, landings that are watched until the player stands, the space sky, 110 debug sectors (the Snow Realm's, the Staff Residences', the maintenance level's, Cloud Nine's and the VIP rooms' among them), staff-only areas (the dome, its server room and monitoring office, the Staff Residences, the maintenance level), **the VIP rooms** (r22: their doors open for VIP members, and a guest who gets in is walked back out to the casino floor), the **live staff monitor** (`/cp_monitor`: who is in which sector, every 3 seconds, in a panel on screen), the Grand Hotel's private rooms, the station's lifts shared by everyone (one lift for all players instead of one per game), **the doors shared by everyone** (a door one player opens opens in every game in the same place; staff doors locked for guests), **Night City's doors that ask for a skill** (r19, r19b: press F at one and it is forced open for everyone near), **the Terrarium's animals** (r23: three snakes and four iguanas that every game makes and moves by the server's clock, so every player sees them in the same place; `/cp_terrarium`), **Brendan talks** (r25: E at any of the 16 Brendan machines opens his menu -- a joke, a free drink in your hand, a chat, or type anything -- and he answers what is said in the chat next to him, in the chat and in a speech bubble over the machine; r26c: **out loud**, every line heard at his machine by everyone near; r26d: on the speakers the game uses, on every PC; `/brendan`, [how](#brendan)), **the Sky Deck's airlock** (r26: F at its round door cycles it for everyone in the place -- steam out of its holes, the announcer, then the door opens with "Operation completed. Operation completed. Welcome to the Crystal Palace." and seals again, the sounds in step with the door, r26b: each game playing them itself, the announcer as the station's PA on both sides of the door; r26d: on the game's speakers; r27: Cynosure's airlock door, the steam out of its crevices; `/cp_airlock`, [how](#the-sky-decks-airlock-and-the-corporations)), and detailed logging. |
+| `crystal_palace` | 0.20.0 | Server and client Lua: the join spawn (r26b: in the NCX ship's cabin; r28: in turn in the three docks' cabins), **area names on screen** as you walk in (`/cp_zones`), shuttle travel with seats, landings that are watched until the player stands, the space sky, 114 debug sectors (the Snow Realm's, the Staff Residences', the maintenance level's, Cloud Nine's and the VIP rooms' among them), staff-only areas (the dome, its server room and monitoring office, the Staff Residences, the maintenance level), **the VIP rooms** (r22: their doors open for VIP members, and a guest who gets in is walked back out to the casino floor), the **live staff monitor** (`/cp_monitor`: who is in which sector, every 3 seconds, in a panel on screen), the Grand Hotel's private rooms, the station's lifts shared by everyone (one lift for all players instead of one per game), **the doors shared by everyone** (a door one player opens opens in every game in the same place; staff doors locked for guests), **Night City's doors that ask for a skill** (r19, r19b: press F at one and it is forced open for everyone near), **the Terrarium's animals** (r23: three snakes and four iguanas that every game makes and moves by the server's clock, so every player sees them in the same place; `/cp_terrarium`), **Brendan talks** (r25: E at any of the 16 Brendan machines opens his menu -- a joke, a free drink in your hand, a chat, or type anything -- and he answers what is said in the chat next to him, in the chat and in a speech bubble over the machine; r26c: **out loud**, every line heard at his machine by everyone near; r26d: on the speakers the game uses, on every PC; `/brendan`, [how](#brendan)), **the Sky Deck's airlock** (r26: F at its round door cycles it for everyone in the place -- steam out of its holes, the announcer, then the door opens with "Operation completed. Operation completed. Welcome to the Crystal Palace." and seals again, the sounds in step with the door, r26b: each game playing them itself, the announcer as the station's PA on both sides of the door; r26d: on the game's speakers; r27: Cynosure's airlock door, the steam out of its crevices; r28: each dock's gate; `/cp_airlock`, [how](#the-sky-decks-airlock-and-the-corporations)), **the Sky Port's arrival checkpoints** (r28: walk in through a scanner gate and you are scanned -- the gate's light sweeps, the scanner sounds in every game near, SCAN COMPLETE -- and the scan is listed for staff at the checkpoint desks and in `/cp_monitor`; scan and log, nobody is stopped; three shuttles, one at each dock; `/cp_scanners`, [how](#the-round-sky-deck-and-its-checkpoints)), and detailed logging. |
 
 ## Contents
 
@@ -131,6 +132,30 @@ holographic screen plain (both are holograms in game).
 | <img src="docs/images/gallery/sky-deck-arasaka.jpg" width="280"><br>Arasaka over the GRAND LIFT (r26): what arrivals see as the round door opens | <img src="docs/images/gallery/sky-deck-esa.jpg" width="280"><br>The European Space Agency on the lift core's east face (r26) | <img src="docs/images/gallery/sky-deck-militech.jpg" width="280"><br>Militech on the lift core's north face (r26), the North Lift beside it |
 
 ## Features
+
+**The round Sky Deck, three docks and the arrival checkpoints** (r28, world 1.0.26, lights 1.0.3, the new
+`crystal_palace_skyport` 1.0.0, `crystal_palace` 0.20.0), from the server owner: "the sky deck needs arrival entrance and
+desk for staff and checkpoints like ncx spaceport has with scanners that scan the arrival players maybe extend the lobby
+out some also i need 1 or 2 more shuttles and entrances around the lobby skydeck for arrivals same as we got it now maybe
+clone it and extend off what we have make it wrap around in a perfect circle around the skydeck lobby":
+- **The Sky Deck is a perfect circle** of 33 m round the lift core: its glass wall in 54 chords with 16 columns, floor
+  and a frameless glass roof out to it; the square deck's floor and roof stay in its middle. Its benches face space
+  between the docks; the vending machines, Brendan, the snack stand, the planters and the trash cans stand against the
+  new wall.
+- **Three docks, 120 degrees apart** -- dock 1 where it was (its gate moved 11 m out to the circle), docks 2 and 3 its
+  copies turned about the station's axis: each with an NCX ship and its shuttle cabin (44 seats), the gangway, both of
+  Cynosure's airlock doors (the deck's gate is an airlock at every dock) and the signs.
+- **An NCX-style arrival checkpoint at each dock**, between the gate and the deck: three of Arasaka's security gates as
+  scanners, lockers between them, queue lanes of posts and ropes, red hatching at the gates, cameras, a sign band over
+  the gates -- SECURITY to the arrivals, ARRIVALS / DOCK ONE (TWO, THREE) to the deck -- and **a staff desk** beside it
+  (a dark marble counter with two screens, a keyboard and a chair).
+- **The scanners scan the arrivals.** Walking in through a gate from the gangway's side scans you: the gate's scan light
+  sweeps, the scanner sounds in every game near (a sweep and a two-note "clear"), and you get SCAN COMPLETE. Every scan
+  is logged and listed for staff: standing behind a checkpoint desk turns the live staff monitor on, with the latest
+  scans over the sectors (so does `/cp_monitor` anywhere). Scan and log only: nobody is ever stopped. `/cp_scanners`
+  for operators.
+- **Three shuttles**: a flight down boards the cabin of the dock nearest you; flights up take the docks in turn; joiners
+  start in the three docks' cabins in turn.
 
 **Getting there**
 - **Everyone starts on the station.** A player who joins the server is placed on the Sky Deck ("Here", facing the
@@ -862,6 +887,7 @@ Cyberpunk starts. A game that was already running can't load a new world package
 | `/cp_brendan [status \| on \| off]` | operators (`command.cp_brendan`) | r25: Brendan's state in the server log and on screen (machines, chat listening, asks, answers, drinks); `on` / `off` until the restart (`brendan.enabled` is the lasting switch). |
 | **F** (or the interact key) at the Sky Deck's gate (r27: Cynosure's airlock door) | everyone | r26: the airlock cycles for everyone there: steam and the announcer, then the door opens ("Welcome to the Crystal Palace" for arrivals from the gangway, "Have a safe flight" for players leaving) and seals again 14 s later (r26: 8.5 s). Pressed again while it cycles: "The airlock is cycling -- stand by." F is the key of Night City's doors (rebindable: **Pause > Settings > KEY BINDINGS**, "Force a shut door open (Night City)"). |
 | `/cp_airlock [status \| cycle <door> [depart] \| on \| off]` | operators (`command.cp_airlock`) | r26: the airlock's state in the server log (asks, cycles, sounds, jets, the games' timings of the door); `cycle D028` runs an arrival's cycle in your place (from the console: the station's), `cycle D028 depart` a departure's; `off` makes the airlocks ordinary doors until the restart (every game told; `airlock.enabled` is the lasting switch). `/cp_doors open D028` still opens it at once (with the release). |
+| `/cp_scanners [status \| list \| on \| off \| test <dock> [gate] \| effect <path>]` | operators (`command.cp_scanners`) | r28: the Sky Port's checkpoints: their state and counts in the server log, the latest scans (`list`), scanning off or on until the restart, a test scan at a dock's gate (the light, the scanner, the readout), or another effect for the gates' scan light until the restart (`effect ep1\\fx\\...\\x.effect`). |
 | `/cp_ncdoors` | operators | Night City's forced doors in the server log: requests, forced, refused by reason, the games told, the doors remembered. `/cp_ncdoors list` lists the remembered doors (the 20 newest), `/cp_ncdoors on` / `off` turns forcing on or off at once (every game is told), `/cp_ncdoors clear` forgets the remembered doors. |
 
 ## The table games
@@ -1548,6 +1574,50 @@ r27 (`crystal_palace_world` 1.0.25, `crystal_palace_lights` 1.0.2, `generator/bu
    end with the real server and client scripts and three games on one clock with those faults
    (`tests/doors_e2e.py`); each fix taken away in turn makes it fail.
 
+### The round Sky Deck and its checkpoints
+
+r28 (`crystal_palace_skyport` 1.0.0, `crystal_palace_world` 1.0.26, `crystal_palace_lights` 1.0.3,
+`generator/build28.py`; `server/scanners.lua`, `client/scanners.lua`, `server/monitor.lua`, `server/shuttle.lua`,
+`server/spawn.lua`, `shared/config.lua`).
+
+1. **The circle.** The deck's square walls, columns, roof beams, benches and edge lights go (the station's project);
+   the square's floor and glass roof stay. The wall is a circle of r 33 about the station's axis (60 chords from 3
+   degrees, the gates' spans left open, 54 glass-wall pieces of 1.95 m and up); between the square and the circle the
+   floor is laid in strips no more than 0.30 m off the circle (298 of them, with their undersides and collision) and the
+   roof over them is clear glass without frames (the Arasaka glass module's frames read as a pergola over strips that
+   narrow). Every 0.25 m inside the circle is floored (checked as built).
+2. **The docks.** Dock 1's gate (its airlock door, bulkhead, header and signs) moves 11 m out to the circle; its
+   gangway is rebuilt (19 m, gate to ship) in the Sky Port's project, and everything of dock 1 -- the ship with its cuts,
+   the cabin and its 44 seats, both airlock doors with Cynosure's dressing, the gangway, the checkpoint, the desk, the
+   strips, the signs and lights, 437 objects -- is turned 120 and 240 degrees about the axis for docks 2 and 3 (their
+   doors D713/D714 and D715/D716, their sectors SHB/T3B and SHC/T3C, oriented boxes). The ships stand clear of the
+   station: rays in NCWE Studio down every cabin and gangway, and the same profile under each ship as under dock 1's.
+3. **The checkpoint** (dock 1's frame: u out from the axis along the dock, w across it): three
+   `arasaka_security_gate_a` frames (bottom and top) at u 26.6, w -2.95 / 0 / 2.95, their openings 1.1 m wide; two
+   lockers in each gap between them; queue posts with ropes from the gates to u 32 (the lanes); red hatching at the
+   outer gates; a dark floor; glass walls along w +-4 from the gate to u 25.6 (the gangway's glass carried in); the sign
+   band over the gates -- two boards 0.24 m apart, closed under and at the ends, SECURITY on the arrivals' face and
+   ARRIVALS / DOCK n on the deck's, each in Orbitron letters set by their widths -- with two cameras; and the staff desk
+   (Arasaka's marble reception counter) at u 21..24, w 6.2..7.0, its front to the lanes, the staff's place behind it at
+   w 7.75. The layout (`world/crystal_palace.layout.json` r28) carries each dock's gates, its checkpoint's frame and its
+   desk: `shared/station.lua`'s `skyport`.
+4. **Scanning** (`server/scanners.lua`). Every 150 ms the server compares each player's position with the last: a step
+   that crosses a checkpoint's gate plane from the gangway's side, within a gate's opening (and 15 cm of slack), on the
+   deck's floor, is a scan -- one per player and checkpoint per 20 s; a step longer than 8 m is a teleport, not a walk;
+   a crossing between gates is logged, not scanned; a walk out is counted. A scan: the gate's scan light (the prologue's
+   Arasaka security gate scan, `base\fx\quest\q000\q000_sec_gate_scan.effect`, Open77.effects for 2.5 s, turned with the
+   gate; `/cp_scanners effect` tries another), the cue to every game within 28 m (`client/scanners.lua` plays
+   `audio/checkpoint_scan.mp3` at the gate with Web Audio on the palace's page, full within 3 m: a sweep and a two-note
+   chime, synthesized by `generator/sounds/make_scan_sound.py`), the readout, a log line, and the scan kept (40) for the
+   desks and the monitor.
+5. **The desks** (`server/monitor.lua`). The staff's place behind each checkpoint desk (2.6 m) is a desk of the live
+   staff monitor like the dome's operator desks: staff there get the panel, which now lists the checkpoints' six latest
+   scans (time, name, dock and gate, CLEAR) over the sectors.
+6. **Three shuttles, the spawn** (`server/shuttle.lua`, `server/spawn.lua`). Each dock's cabin and seats are dock 1's
+   turned with the dock (132 seats); a flight down boards the cabin of the dock nearest the player, flights up take the
+   docks in turn (the next with a free seat); aboard is any cabin's sector. The join spawn's point turned with each dock
+   gives three spots, which joiners take in turn (`config.spawn.docks`).
+
 ### The table games
 
 `crystal_palace_games` (r21, 1.0.0) is a resource of its own, sent to the players' games (client scripts, no
@@ -2038,6 +2108,8 @@ its decals, vapour, cold smoke and lights; the collision round the doorway and t
 config in the measured crevices; no accent strip running into a bulkhead, the roof beam at the gate gone, r25's round
 doors and r26b's collars gone; the exports world 1.0.25 and lights 1.0.2 (world checks: 534).
 
+r28's world checks take in the Sky Port's own project (`world/crystal_palace_skyport.ncwe`: its collision joins the palace's for every floor, clearance and door check): the project and its export (`crystal_palace_skyport` 1.0.0, the package as its manifest says); the round wall's chords on the circle of 33 m (or at a gate's corner); floor all round the deck (every 4 degrees at four radii); each dock's gate and hatch, the gate's door on the circle's line on the dock's axis; its three scanner gates where the layout has them, turned with the dock; its sign band reading ARRIVALS over DOCK n from the deck and SECURITY from the gangway's side (the letters ordered as a reader facing each face sees them); its staff desk and the desk's collision; the 716 doors (D713..D716 in the Sky Port's project) fitted, floored both sides and closed above like every other; the red runners (3 m wide again: a global from an older build had made the lobby's 66 m), the r16 collision boxes less the square deck's 12 benches; the exports world 1.0.26 and lights 1.0.3 (world checks: 551).
+
 Before each release, the deploy kit is also run against a copy of the real server (Open77 2.50.0+op77.223): a
 good deploy, a tampered kit (refused), a deliberately broken one (put back in under a minute), the
 Staging-then-Live chain, and the rollback. A bot client over the real network protocol then joins, is placed at
@@ -2247,6 +2319,21 @@ is not an airlock, a player on the deck (its back) leaves with "Have a safe flig
 game near got its 14 cues with the doorway's middle and the door's forward. Then r27 again ("Live"), undone to r26d
 (running, its packages served again) and on back to r16 with the builder on, the copy as it was.
 
+For r28 (crystal_palace 0.20.0, world 1.0.26, lights 1.0.3, the new crystal_palace_skyport 1.0.0; casino 1.0.2 and
+games 1.1.0 unchanged) the copy is brought to where the servers are now (r17b to r27, then r27b's kit) and updated to r28
+on Staging: the Sky Port's package is installed and started; the update reports the three checkpoints (scan and log, a
+look every 150 ms, the light Open77.effects, the scanner heard within 28 m), the three shuttles (one at each dock: SH,
+SHB, SHC) and the join spawn over the three docks' cabins, and all three gates as airlocks; the launcher is handed four
+world packages (world, casino, lights, Sky Port), each byte for byte the kit's; a joining game's download holds
+crystal_palace 0.20.0 with the scanner's script and clip and the monitor's panel, and nothing of server/. Three bots then
+join the real server: the join spawn puts them in the three docks' cabins in turn; one walks in through dock 1's gate 2
+from the gangway's side and is scanned (the light up, the scanner cued to the games near, its own game told it was its
+scan), walks out and in again 12 s later and is not scanned twice (logged); one is scanned at dock 2's gate 3 and one at
+dock 3's gate 1 (the checkpoints turned 120 and 240 degrees), and that one's step across dock 1's checkpoint between two
+gates (1.47 m across) is logged, not scanned: three scans in all, no script errors. Then r28 again ("Live"), undone to
+r27b (running 0.19.1 with its one airlock, the Sky Port's package gone, its three packages served again) and on back to
+r16 with the builder on, the copy as it was.
+
 For r19b (0.12.1) the copy is brought to where the servers are now (r17b, then r19: builder off, the palace r19),
 r19b goes on over r19 (Staging), is undone (back to r19), goes on Staging then Live, and four undos take it back to
 r16 with the builder on. The bots send what `client/ncdoors.lua` 0.12.1 sends, its reports included: the forcer's
@@ -2312,6 +2399,14 @@ crystal-palace/
 ```
 
 ## Known limits and what still needs an in-game check
+
+- **New in r28, to check in game: the round Sky Deck, docks 2 and 3, the checkpoints.** Checked in NCWE Studio
+  (screenshots from both sides of every sign band, the desks, the lobby, the docks from above) and the world checks;
+  not yet seen in a game: the gates' scan light (the prologue's security-gate scan, never seen with these gates in the
+  game: `/cp_scanners test 1 2` shows it, `/cp_scanners effect <path>` tries another, e.g. NCX duty free's
+  `ep1\fx\quest\q306\scenes\q306_07_somi_duty_free\q306_07_duty_free_scan.effect`), the scanner's sound level, and
+  docks 2 and 3's ships and cabins in the game. Players restart the game through the launcher once after the update
+  (new world, lights and Sky Port packages).
 
 - **New in r27b, to check in game with two players: the airlock doors in every game.** Each game near a Sky Port door
   now shows its every change and says so to the server; the server log's `doors: D028 ... shown in N of N game(s)`
@@ -2520,6 +2615,7 @@ crystal-palace/
 
 | Kit | World | Resource | Highlights |
 |---|---|---|---|
+| r28 | 1.0.26 + casino 1.0.2 + lights 1.0.3 + skyport 1.0.0 | 0.20.0 + games 1.1.0 | From the server owner: "the sky deck needs arrival entrance and desk for staff and checkpoints like ncx spaceport has with scanners ... 1 or 2 more shuttles and entrances ... make it wrap around in a perfect circle around the skydeck lobby". The Sky Deck a circle of 33 m with three docks 120 degrees apart (dock 1's gate out 11 m; docks 2 and 3 dock 1 turned: ships, cabins, gangways, airlocks), an NCX-style arrival checkpoint at each (three scanner gates, lockers, lanes, the sign band, cameras) with a staff desk; the scanners scan and log the arrivals (light, sound, SCAN COMPLETE; the latest scans at the desks and in `/cp_monitor`; `/cp_scanners`); three shuttles; joiners over the three docks. The Sky Port a world package of its own (`crystal_palace_skyport`). 2280 checks, 551 world checks. |
 | r27b | 1.0.25 + casino 1.0.2 + lights 1.0.2 (r27) | 0.19.1 + games 1.1.0 | From the server owner: "the airlock doors need to sync with clients rn when 1 client open one it doesnt visually show for the other". The Sky Port's two doors are slow doors: each change has a revision and is told again to the games that have not shown it, each game shows every change, tells a door that did not move again and tells the server how it went; the server logs in which games each change was shown; the hatch stays open 12 s; a hello before the bucket is known gets the doors when it is. `tests/doors_e2e.py`: the server and three games with the owner's faults, each fix taken away caught. |
 | r27 | 1.0.25 + casino 1.0.2 + lights 1.0.2 | 0.19.0 + games 1.1.0 | From the server owner: "you didnt pick the right airlock doors from cynosure ... the one where v sees a memory of songbird ... in that little airlock chamber", "the airlock steam isnt properly aligning with door way and crevice", and "do two of those doors ... normal rectangles doors with airlocks and big industrail looking". Both Sky Port doors are Cynosure's airlock door (`q305_airlock_doors`) in its whole industrial assembly, a bulkhead 1.1 m thick sealed to the gangway's glass and roof; the airlock's steam comes out of the door's measured crevices (28 jets: the side grooves and the bands over and under the leaf, both faces) with Cynosure's vapour over the doorway; the seal on the 3 s sliding door. 2148 tests (world checks 534); sim deploy from r26d with the airlock bots, undone to r26d and r16. |
 | r26d | 1.0.24 (r26b) + casino 1.0.2 + lights 1.0.1 | 0.18.3 + games 1.1.0 | From the server owner: "i cant hear brenden talking", and "that isnt a proper fix the voice should play by defualt without users having to set custom windows settings". Brendan's voice and the airlock's sounds play with Web Audio on Brendan's page, on the speakers the game uses, on every PC: Open77's package audio (r26c's way, now the fallback) plays to Windows' default communications device. Distance and side worked out ten times a second; no second page; every step in the game log. The deploy checks that every file the games need is in the kit. 2127 tests (world checks 528; the module eight ways and with the real page and clips in Chromium); sim deploy from r26c (a kit without `web/audio.js` refused with nothing changed), the joining game's download holding the page's files, undone to r26c and r16. |

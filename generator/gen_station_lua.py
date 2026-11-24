@@ -71,6 +71,11 @@ for s in L["sectors"]:
         x, y, z0 = w(s["x"], s["y"], s["z0"])
         z1 = s["z1"] + sz
         fields += ["x = %s, y = %s, r = %s, z0 = %s, z1 = %s" % tuple(num(round(v, 3)) for v in (x, y, s["r"], z0, z1))]
+    elif s["kind"] == "obox":                # r28: an oriented box (docks 2 and 3's gangways and cabins)
+        x, y, z0 = w(s["x"], s["y"], s["z0"])
+        z1 = s["z1"] + sz
+        fields += ["x = %s, y = %s, yaw = %s, hx = %s, hy = %s, z0 = %s, z1 = %s" % tuple(
+            num(round(float(v), 3)) for v in (x, y, s["yaw"], s["hx"], s["hy"], z0, z1))]
     else:
         fields += ["a0 = %s, a1 = %s, r0 = %s, r1 = %s, z0 = %s, z1 = %s" % tuple(
             num(round(float(v), 3)) for v in (s["a0"], s["a1"], s["r0"], s["r1"], s["z0"] + sz, s["z1"] + sz))]
@@ -184,6 +189,44 @@ if BRENDANS:
             num(round(float(b["yaw"]), 2)), json.dumps(b.get("sector") or "")))
     emit("    },")
 
+SKY = L.get("r28")
+if SKY:
+    ax_, ay_ = w(SKY["centre"][0], SKY["centre"][1])[:2]
+    emit("    -- r28: the Sky Port -- the round lobby (r about the axis) and its three docks, 120 degrees apart: each dock's")
+    emit("    -- airlock gate and hatch, its gangway's and cabin's sectors, rot (degrees: dock 1 turned this far about the axis")
+    emit("    -- is this dock), its checkpoint (the scanner gates: x, y their middle, yaw their frame's (its +y towards the")
+    emit("    -- lobby), halfOpen the walkway's half width, halfDepth the frame's; zone: the checkpoint's oriented box) and the")
+    emit("    -- staff desk (staff: where they stand behind it). server/scanners.lua, server/spawn.lua, server/shuttle.lua.")
+    emit("    skyport = {")
+    emit("        centre = { x = %s, y = %s }, radius = %s, floor = %s," % (num(round(ax_, 3)), num(round(ay_, 3)),
+                                                                        num(float(SKY["radius"])), num(round(4416.0 + sz, 3))))
+    emit("        docks = {")
+    for d_ in SKY["docks"]:
+        cp_ = d_["checkpoint"]
+        zx_, zy_, zz0_ = w(cp_["zone"]["x"], cp_["zone"]["y"], cp_["zone"]["z0"])
+        emit("            { n = %d, rot = %s, gate = %s, hatch = %s, gangway = %s, cabin = %s," % (
+            d_["n"], num(float(d_["rot"])), json.dumps(d_["gate"]), json.dumps(d_["hatch"]), json.dumps(d_["gangway"]),
+            json.dumps(d_["cabin"])))
+        emit("              inward = { x = %s, y = %s }," % (num(float(cp_["inward"][0])), num(float(cp_["inward"][1]))))
+        emit("              zone = { x = %s, y = %s, yaw = %s, hx = %s, hy = %s, z0 = %s, z1 = %s }," % tuple(
+            num(round(float(v_), 3)) for v_ in (zx_, zy_, cp_["zone"]["yaw"], cp_["zone"]["hx"], cp_["zone"]["hy"], zz0_,
+                                                 cp_["zone"]["z1"] + sz)))
+        emit("              gates = {")
+        for g_ in cp_["gates"]:
+            gx_, gy_, gz_ = w(g_["x"], g_["y"], g_["z"])
+            emit("                  { n = %d, x = %s, y = %s, z = %s, yaw = %s, halfOpen = %s, halfDepth = %s }," % (
+                g_["n"], num(round(gx_, 3)), num(round(gy_, 3)), num(round(gz_, 3)), num(float(g_["yaw"])),
+                num(float(g_["half_open"])), num(float(g_["half_depth"]))))
+        emit("              },")
+        dk_ = d_["desk"]
+        dx_, dy_, dz_ = w(dk_["x"], dk_["y"], dk_["z"])
+        stx_, sty_ = w(dk_["staff"][0], dk_["staff"][1])[:2]
+        emit("              desk = { x = %s, y = %s, z = %s, staff = { x = %s, y = %s }, radius = %s }," % tuple(
+            num(round(float(v_), 3)) for v_ in (dx_, dy_, dz_, stx_, sty_, dk_["radius"])))
+        emit("            },")
+    emit("        },")
+    emit("    },")
+
 emit("}")
 emit("""
 local layout = CrystalPalace.layout
@@ -205,6 +248,12 @@ local function inside(s, x, y, z, r, th)
     if s.kind == "cyl" then
         local dx, dy = x - s.x, y - s.y
         return dx * dx + dy * dy <= s.r * s.r
+    end
+    if s.kind == "obox" then                       -- r28: an oriented box (yaw: its own x against the world's)
+        local c, sn = math.cos(math.rad(s.yaw)), math.sin(math.rad(s.yaw))
+        local dx, dy = x - s.x, y - s.y
+        local lx, ly = dx * c + dy * sn, -dx * sn + dy * c
+        return math.abs(lx) <= s.hx and math.abs(ly) <= s.hy
     end
     if r < s.r0 or r > s.r1 then return false end
     if th < s.a0 then th = th + 360 end            -- sectors may run past 180 degrees (the hotel's west wing)
@@ -299,7 +348,9 @@ md.append("")
 md.append("| Id | Area | Where (design frame) | Notes |")
 md.append("|---|---|---|---|")
 notes = {"T2": "glass dome, staff only: anyone without staff/admin is moved back to the Sky Deck", "U5": "staff only: a warning, logged",
-         "SH": "inside the docked shuttle; flights start and end here", "T1": "default arrival (`cp_go`)",
+         "SH": "inside dock 1's ship; flights start and end at the docks' cabins", "T1": "default arrival (`cp_go`); the round lobby (r28)",
+         "SHB": "inside dock 2's ship", "SHC": "inside dock 3's ship", "T3B": "dock 2's gangway (its two airlock doors)",
+         "T3C": "dock 3's gangway (its two airlock doors)",
          "C0": "the lift cabin itself", "LX": "parts of ring L nobody has built yet", "UX": "parts of ring U nobody has built yet",
          "L1": "the old arrival hall", "LB": "staff only: a warning, logged", "C6": "the North Lift's cabin",
          "HE": "rooms 1-236 (private copies: see the hotel section)", "HW": "rooms 237-500 (private copies)",
@@ -317,6 +368,9 @@ for s in L["sectors"]:
         where = "x %.0f..%.0f, y %.0f..%.0f, z %.0f..%.0f" % (s["x0"], s["x1"], s["y0"], s["y1"], s["z0"], s["z1"])
     elif s["kind"] == "cyl":
         where = "r < %.0f around (%.1f, %.1f), z %.0f..%.0f" % (s["r"], s["x"], s["y"], s["z0"], s["z1"])
+    elif s["kind"] == "obox":
+        where = "%.0f x %.0f m box round (%.1f, %.1f) turned %.0f deg, z %.0f..%.0f" % (
+            2 * s["hx"], 2 * s["hy"], s["x"], s["y"], s["yaw"], s["z0"], s["z1"])
     else:
         where = "angle %.0f..%.0f deg, r %.0f..%.0f, z %.0f..%.0f" % (s["a0"], s["a1"], s["r0"], s["r1"], s["z0"], s["z1"])
     md.append("| %s | %s | %s | %s |" % (s["id"], s["name"], where, notes.get(s["id"], "")))

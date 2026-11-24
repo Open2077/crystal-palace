@@ -308,7 +308,7 @@ srv.no_bucket(1, False)
 run_until(3000, games, srv)
 L1, SL = g1.logs(), srv.logs()
 ok("start: the server names the slow doors and how they are followed",
-   first(SL, "doors: slow doors (r27b): D028, D712 -- each change told again at 3, 7, 12 s") is not None,
+   first(SL, "doors: slow doors (r27b): D028, D712, D713, D714, D715, D716 -- each change told again at 3, 7, 12 s") is not None,
    next((l for l in SL if "slow doors (r27b)" in l), None))
 ok("hello before the server knew the bucket: said so, and the doors sent when it did (first seen)",
    first(SL, "doors: player 1's game:") is not None and first(SL, "its bucket is not known yet") is not None

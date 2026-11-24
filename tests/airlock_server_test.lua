@@ -156,20 +156,21 @@ check("r27: D028 is Cynosure's airlock door, turned to face the gangway (yaw 180
 -- boot
 TriggerEvent("onResourceStart", "crystal_palace")
 H.run(H.now + 10)
+-- r28: the three docks' gates are airlocks (config.airlock.doors D028, D713, D715), each with the same 28 jets and 4 vapour
+local JETS = "(arrivals from its front, 28 jets: 16 up the sides, 6 over and 6 under the leaf, both faces; 4 vapour)"
+local THREE = "D028 sky deck gate " .. JETS .. ", D713 sky deck gate 2 " .. JETS .. ", D715 sky deck gate 3 " .. JETS
 local FILES = ("audio/airlock_vent.mp3, audio/airlock_pressure_%s.mp3, audio/airlock_release.mp3, audio/airlock_welcome_%s.mp3, "
     .. "audio/airlock_departure_%s.mp3, audio/airlock_seal.mp3"):format(VOICE, VOICE, VOICE)
 if MODE == "noapi" then
     check("r26b (no audio/effects API, config asking for the server's sounds): the start line says the games play them instead",
-        H.find(lit("airlock: on -- 1 door(s): D028 sky deck gate (arrivals from its front, 28 jets: 16 up the sides, 6 over and "
-            .. "6 under the leaf, both faces; 4 vapour); ") .. ".-" ..
+        H.find(lit("airlock: on -- 3 door(s): " .. THREE .. "; ") .. ".-" ..
             lit("sounds each game's own (cues to the games within 40 m: the machine at the door, the announcer as the station's PA, "
                 .. "full within 12 m) -- config asks for the server's Play3DSound, which this server does not have (" .. FILES
                 .. "); steam NO Open77.effects")) ~= nil, (select(2, H.find("airlock: on"))))
 else
-    check("r27: the start line: on, one door, arrivals from its front (the gangway), its 28 jets in the crevices and 4 "
+    check("r28: the start line: on, three doors (r28: each dock's gate), arrivals from their front (the gangway), its 28 jets in the crevices and 4 "
         .. "vapour, the timings, the voice, who plays the sounds, the steam, the door's move (3.0 s: the sliding door)",
-        H.find(lit(("airlock: on -- 1 door(s): D028 sky deck gate (arrivals from its front, 28 jets: 16 up the sides, 6 over "
-            .. "and 6 under the leaf, both faces; 4 vapour); opens %.2f s "
+        H.find(lit(("airlock: on -- 3 door(s): " .. THREE:gsub("%%", "%%%%") .. "; opens %.2f s "
             .. "after the ask, the line 0.8 s after it opens, holds open 14.0 s; voice %s; sounds %s (%s); steam "
             .. "Open77.effects (%s, out of the door's crevices); the door moves in 3.0 s (config, until the games time it)")
             :format(OPEN_MS / 1000, VOICE, CUES and "each game's own (cues to the games within 40 m: the machine at the door, "
@@ -294,13 +295,14 @@ at(3, spot(-3.0, -6.0))                      -- further down the gangway
 at(10, spot(0.0, 45.0))                      -- (r26b) on the deck, 45 m off: beyond the sounds
 at(11, spot(0.5, -1.0), 0)                   -- (r26b) at the door in another bucket (Night City's)
 local s0 = #H.sent
-H.deliver("crystal_palace:doors:hello", 1, { version = "0.19.1", doors = #L.doors, backend = "available" })
-H.deliver("crystal_palace:doors:hello", 2, { version = "0.19.1", doors = #L.doors, backend = "available" })
+H.deliver("crystal_palace:doors:hello", 1, { version = "0.20.0", doors = #L.doors, backend = "available" })
+H.deliver("crystal_palace:doors:hello", 2, { version = "0.20.0", doors = #L.doors, backend = "available" })
 H.run(H.now + 300)
 local snap
 for i = s0 + 1, #H.sent do if H.sent[i].to == 1 and H.sent[i].payload.snapshot then snap = H.sent[i].payload end end
-check("r26: the doors' snapshot names the airlock (D028) and nothing else", snap and snap.airlocks and snap.airlocks.D028 == true and
-    (function() local n = 0 for _ in pairs(snap.airlocks) do n = n + 1 end return n == 1 end)())
+check("r28: the doors' snapshot names the three docks' gates (D028, D713, D715) and nothing else", snap and snap.airlocks and
+    snap.airlocks.D028 == true and snap.airlocks.D713 == true and snap.airlocks.D715 == true and
+    (function() local n = 0 for _ in pairs(snap.airlocks) do n = n + 1 end return n == 3 end)())
 local au = snap and snap.airlockAudio
 if CUES then
     check("r26b: ...and how the games play its sounds: their own, the six clips of this voice to decode ahead, (r27) the "
@@ -605,7 +607,7 @@ local l15 = #H.logs
 H.command("cp_airlock", 0, { "status" })
 H.run(H.now + 10)
 check("r26b: /cp_airlock status: the counts and the door's timings (measured shutting, configured opening) and its settling",
-    H.find("airlock: on %-%- 1 door%(s%), voice " .. VOICE .. ".-" .. (CUES and "%d+ sound%(s%) %(%d+ cue%(s%) to the games, 0 failed%)" or
+    H.find("airlock: on %-%- 3 door%(s%), voice " .. VOICE .. ".-" .. (CUES and "%d+ sound%(s%) %(%d+ cue%(s%) to the games, 0 failed%)" or
         "%d+ sound%(s%) %(Play3DSound, 0 failed%)"), l15) ~= nil and
     H.find("airlock: D028 sky deck gate at .-arrivals from its front; cycling: no; the door shuts in 3%.30 s %(measured, 3%), opens "
         .. "in 3%.00 s %(config%); a game's report against the server's change is dropped for 5%.8 s", l15) ~= nil)
@@ -635,7 +637,7 @@ H.run(H.now + 6000)
 H.command("cp_airlock", 0, { "on" })
 H.run(H.now + 10)
 local s18 = #H.sent
-H.deliver("crystal_palace:doors:hello", 1, { version = "0.19.1", doors = #L.doors, backend = "available" })
+H.deliver("crystal_palace:doors:hello", 1, { version = "0.20.0", doors = #L.doors, backend = "available" })
 H.run(H.now + 50)
 local snapOn
 for i = s18 + 1, #H.sent do if H.sent[i].to == 1 and H.sent[i].payload.snapshot then snapOn = H.sent[i].payload end end

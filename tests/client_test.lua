@@ -108,7 +108,7 @@ end
 
 -- the resource starts with the player at NCX
 H.run(H.now + 2000)
-check("client logs ready with the build", H.find("client 0%.19%.1 ready: build") ~= nil)
+check("client logs ready with the build", H.find("client 0%.20%.0 ready: build") ~= nil)
 local function firstEvent(name) for _, e in ipairs(serverEvents) do if e.name == name then return e end end end
 check("client says hello to the server", firstEvent("crystal_palace:hello") ~= nil)
 check("r17: a client without the door backend says so and still says hello to the doors",
@@ -163,14 +163,14 @@ if AUTHORITY ~= false then
         #ZUI.created == 1 and c1.document == "ui/zone.rml" and c1.layer == "hud" and c1.visible == false and
         type(c1.models) == "table" and type(c1.models.zone) == "table", #ZUI.created)
     check("zones: arriving in the shuttle cabin shows its name and its part of the palace", ZUI.doc and ZUI.doc.shown and
-        ZUI.doc.model.title == "Shuttle cabin" and ZUI.doc.model.sub == "SKY PORT" and ZUI.doc.model.staff == false and
-        zonesShown('SH: "Shuttle cabin" %(SKY PORT%)$') ~= nil, ZUI.doc and ZUI.doc.model.title)
+        ZUI.doc.model.title == "Shuttle cabin" and ZUI.doc.model.sub == "SKY PORT / DOCK 1" and ZUI.doc.model.staff == false and
+        zonesShown('SH: "Shuttle cabin" %(SKY PORT / DOCK 1%)$') ~= nil, ZUI.doc and ZUI.doc.model.title)
     H.run(H.now + 5500)
     check("zones: the name goes after 4.5 s (slid out, then hidden)", ZUI.doc.shown == false and ZUI.calls[#ZUI.calls] == "hide",
         table.concat(ZUI.calls, ","))
 else
-    check("zones: without NativeUI the name is the game's own side toast", ZUI.toasts[1] == "Shuttle cabin  -  SKY PORT" and
-        zonesShown('SH: "Shuttle cabin" %(SKY PORT%) as a side toast %-%- no banner: no NativeUI') ~= nil, ZUI.toasts[1])
+    check("zones: without NativeUI the name is the game's own side toast", ZUI.toasts[1] == "Shuttle cabin  -  SKY PORT / DOCK 1" and
+        zonesShown('SH: "Shuttle cabin" %(SKY PORT / DOCK 1%) as a side toast %-%- no banner: no NativeUI') ~= nil, ZUI.toasts[1])
 end
 
 -- 70 minutes on the station, walking to the deck after the flight; sample the sky every second
@@ -198,7 +198,7 @@ local z0, toasts0 = #H.logs + 1, #ZUI.toasts
 local gw = { x = -14997.5, y = 10465.0, z = 15416.05 }
 player.x, player.y, player.z = gw.x, gw.y, gw.z
 H.run(H.now + 1000)
-check("zones: the gangway named on the way in", zonesShown('T3: "Sky Port gangway" %(SKY PORT%)', z0) ~= nil)
+check("zones: the gangway named on the way in", zonesShown('T3: "Sky Port gangway" %(SKY PORT / DOCK 1%)', z0) ~= nil)
 player.x, player.y, player.z = deck.x, deck.y, deck.z
 H.run(H.now + 1000)
 player.x, player.y, player.z = gw.x, gw.y, gw.z
@@ -330,7 +330,7 @@ if AUTHORITY ~= false then
     check("monitor: the list goes into the model and the panel shows", UI.doc and UI.doc.shown and UI.doc.model and
         UI.doc.model.aboard == 6 and UI.doc.model.alerts == 1 and #UI.doc.model.rows == 3 and UI.doc.model.source == "COMMAND" and
         UI.doc.model.at == "21:04:09 UTC" and UI.calls[1] == "merge mon" and UI.calls[2] == "show", table.concat(UI.calls, ","))
-    check("monitor: logged when it comes on", H.find("monitor: on %(command%): 6 aboard in 3 sector%(s%), 1 alert%(s%)", m0) ~= nil)
+    check("monitor: logged when it comes on", H.find("monitor: on %(command, [%w]*%): 6 aboard in 3 sector%(s%), 1 alert%(s%), %d+ checkpoint scan%(s%) listed", m0) ~= nil)
     LIST.aboard, LIST.rows[3].count = 7, 4
     H.deliver("crystal_palace:monitor", 0, LIST)
     H.run(H.now + 100)

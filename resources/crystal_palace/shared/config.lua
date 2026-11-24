@@ -39,6 +39,10 @@ CrystalPalace.config = {
         -- r26b: in the NCX ship's cabin at the Sky Port (sector SH), at the front by the Orbital Air wall -- the owner's
         -- point (2026-11-18); out through the ship's hatch (D712) and the Sky Deck's airlock (D028) to the station
         point = { name = "here", label = "Here", x = -14996.34, y = 10439.77, z = 15416.00, heading = 91.8 },
+        -- r28 (0.20.0): the Sky Port has three docks, 120 degrees apart round the station's axis, each with its ship and
+        -- cabin (layout.skyport). docks = true: joiners take turns between them -- the point above is dock 1's; dock 2's
+        -- and dock 3's are the same spot in their cabins (the point turned about the axis with the dock). false: dock 1.
+        docks = true,
         settleMs = 1500,               -- alive and standing still this long before the move
         afterGateMs = 2500,            -- ...and never sooner than this after the gate opened
         waitMaxMs = 180000,            -- give up when they are not alive and still within this
@@ -77,9 +81,14 @@ CrystalPalace.config = {
     shuttle = {
         command = "shuttle",           -- open to every player
         aliases = { "cp_shuttle" },    -- the same command under another name (in case another resource owns /shuttle)
-        boardSectors = { T1 = true, T3 = true, SH = true },   -- the Sky Port: where the shuttle hint is shown
+        -- the Sky Port: where the shuttle hint is shown (r28: the three docks' gangways T3, T3B, T3C and cabins SH, SHB, SHC)
+        boardSectors = { T1 = true, T3 = true, SH = true, T3B = true, SHB = true, T3C = true, SHC = true },
         boardAnywhere = true,          -- /shuttle anywhere on the station flies down (false: only in boardSectors)
-        cabinRadius = 12.0,            -- during a flight down, this close to the cabin still counts as aboard
+        cabinRadius = 12.0,            -- during a flight down, this close to the flight's cabin still counts as aboard
+        -- r28: three shuttles, one at each dock (the seats below are dock 1's cabin; docks 2 and 3 have the same seats,
+        -- turned about the axis with their dock). A flight down boards the cabin of the dock nearest the player; a flight
+        -- up the dock with the most free seats (dock 1 first on a tie). docks = false: dock 1's cabin only.
+        docks = true,
         cabinMisses = 2,               -- ...and the flight is cancelled only after this many looks in a row outside
         landRetries = 1,               -- a failed landing is tried again this many times
         cooldownMs = 20000,            -- per player, between two flights
@@ -173,6 +182,38 @@ CrystalPalace.config = {
         maxRows = 24,                  -- sectors listed (the busiest first beyond this; the rest summed up)
         fallbackMs = 10000,            -- the notification fallback: at most this often, and only when the list changed
         logEveryMs = 60000,            -- a summary line in the server log at most this often while anyone watches
+        -- r28: the Sky Port's checkpoint desks (layout.skyport.docks[n].desk: where the staff stand behind each dock's
+        -- desk) turn it on too, and the panel lists the checkpoints' latest scans (config.scanners) over the sectors
+        checkpointDesks = true,
+        scansShown = 6,
+    },
+
+    -- r28 (0.20.0): the Sky Port's arrival checkpoints, NCX Spaceport's way (server/scanners.lua, client/scanners.lua).
+    -- Each dock's checkpoint has three scanner gates (layout.skyport.docks[n].checkpoint). A player who walks through a
+    -- gate from the gangway's side is scanned: the gate's scan light (effect) sweeps, the games near hear the scanner
+    -- (audio/checkpoint_scan.mp3, played by each game: client/scanners.lua), the player gets the readout, and the scan
+    -- is logged and listed for staff -- at the checkpoint's desk and in the live staff monitor. Scan and log: it never
+    -- stops anyone. Watched every tickMs from the server's own positions: a step through a gate's plane between two
+    -- looks is a crossing (a move longer than maxStepM is a teleport, not a walk). One scan per player and checkpoint
+    -- per cooldownMs. /cp_scanners [status | list | on | off | test <dock> [gate] | effect <path>] (operators).
+    scanners = {
+        enabled = true,
+        command = "cp_scanners",
+        tickMs = 150,
+        maxStepM = 8.0,
+        cooldownMs = 20000,
+        keep = 40,                     -- scans kept for the desks and the monitor (and /cp_scanners list)
+        heightM = 2.6,                 -- a crossing counts this far over the checkpoint's floor (and 0.6 m under it)
+        slackM = 0.15,                 -- ... and this far past a gate's opening on either side
+        effect = "base\\fx\\quest\\q000\\q000_sec_gate_scan.effect",   -- the security gate's scan (the prologue's
+                                       -- Arasaka gates, the same arasaka_security_gate the checkpoints use)
+        effectMs = 2500,
+        streamingRadius = 60.0,
+        sound = "audio/checkpoint_scan.mp3", soundSeconds = 1.85, volume = 0.85,
+        hearRadius = 28.0, fullRadius = 3.0,   -- the games this close to the gate play the scanner, full volume within fullRadius
+        readout = "SCAN COMPLETE  ·  Cleared  ·  Welcome to the Crystal Palace",
+        readoutMs = 4500,
+        logEveryMs = 60000,
     },
 
     -- The Grand Hotel (server/hotel.lua): every room is a private copy. A room's owner and their guests share bucket
@@ -278,7 +319,7 @@ CrystalPalace.config = {
         -- (and if not, why), and the server logs per change in which games it was shown. They stay open slowHoldMs (or
         -- what the games measured and 4 s) once the doorway is clear, and a game's report against the server's change of
         -- one settles slowSettleMs (or what the games measured and 2.5 s).
-        slow = { D028 = true, D712 = true },
+        slow = { D028 = true, D712 = true, D713 = true, D714 = true, D715 = true, D716 = true },   -- r28: docks 2 and 3
         slowHoldMs = 12000,
         slowSettleMs = 8000,
         resendMs = { 3000, 7000, 12000 },
@@ -307,7 +348,8 @@ CrystalPalace.config = {
         -- chamber face, the gangway's) or "back". D028: the Sky Deck's gate, arrivals come up the gangway from the ship.
         -- The hatch by the ship (D712, the same door, its chamber face to the gangway too) can be one as well --
         -- D712 = { arrive = "back" } (arrivals come out of the ship on its back) -- arrivals then cycle twice.
-        doors = { D028 = { arrive = "front" } },
+        -- r28: each dock's gate on the round Sky Deck is an airlock: D028 (dock 1), D713 (dock 2), D715 (dock 3)
+        doors = { D028 = { arrive = "front" }, D713 = { arrive = "front" }, D715 = { arrive = "front" } },
         voice = "zira",                -- the announcer: "zira" (a woman's voice) or "david" (both ship)
         audio = "client",              -- (r26b) "client": each game within hearRadius plays the sounds on the server's cue
                                        -- (client/airlock.lua, logged in the game); "server": r26's Play3DSound (one

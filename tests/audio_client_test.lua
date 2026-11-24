@@ -62,7 +62,7 @@ local function lit(text) return (text:gsub("[%^%$%(%)%%%.%[%]%*%+%-%?]", "%%%0")
 local S = CrystalPalace.sound
 local AT = { x = 102.0, y = 200.0, z = 31.45 }          -- 2 m east of the player
 local OPTS = { volume = 1.0, minDistance = 2.5, maxDistance = 16.0 }
-local START = "audio: 0.19.1: the palace's sounds (Brendan, the airlock) play "
+local START = "audio: 0.20.0: the palace's sounds (Brendan, the airlock) play "
 local pg = nil
 local function sent(ev, from)
     local out = {}

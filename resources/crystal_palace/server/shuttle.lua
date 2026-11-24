@@ -11,6 +11,10 @@
 -- stop a flight: it flies without it and lands (down) or docks at the Sky Port (up). A seat that cannot be taken
 -- does not stop it either: the player flies standing in the aisle. A landing that fails is tried again. Every step of
 -- every flight is logged with its id.
+-- r28 (0.20.0): three shuttles, one at each of the Sky Port's docks (layout.skyport.docks, config.shuttle.docks): each
+-- dock's cabin and its 44 seats are dock 1's turned about the station's axis. A flight down boards the cabin of the dock
+-- nearest the player; flights up take the docks in turn (the next with a free seat). Aboard is any of the three cabins'
+-- sectors (SH, SHB, SHC) or within cabinRadius of the flight's own cabin.
 local cfg = CrystalPalace.config
 local scfg = cfg.shuttle
 local log, notify, fmtPos = CrystalPalace.log, CrystalPalace.notify, CrystalPalace.fmtPos
@@ -47,6 +51,31 @@ end
 -- The cabin's seats (config.shuttle.seats): rows from the nose, A/D at the windows, B/C on the aisle. Each has the
 -- point where the chair posture goes (anchor) and the aisle point beside it where boarding puts the player.
 local seatCfg = type(scfg.seats) == "table" and scfg.seats or { enabled = false }
+
+-- r28: the docks -- each with its cabin point (dock 1's, cfg.station.cabin, turned about the axis) and cabin sector
+local DOCKS = {}
+do
+    local sp = type(CrystalPalace.layout.skyport) == "table" and CrystalPalace.layout.skyport or nil
+    local c0 = cfg.station.cabin
+    local centre = sp and sp.centre or { x = c0.x, y = c0.y }
+    for _, d in ipairs(sp and sp.docks or {}) do
+        if scfg.docks ~= false or d.n == 1 then
+            local a = math.rad(tonumber(d.rot) or 0)
+            local ca, sa = math.cos(a), math.sin(a)
+            local function turn(x, y) local dx, dy = x - centre.x, y - centre.y return centre.x + dx * ca - dy * sa, centre.y + dx * sa + dy * ca end
+            local cx, cy = turn(c0.x, c0.y)
+            DOCKS[#DOCKS + 1] = { n = d.n, rot = tonumber(d.rot) or 0, turn = turn, sector = d.cabin or "SH",
+                                  cabin = { x = cx, y = cy, z = c0.z, heading = ((c0.heading or 0) + (tonumber(d.rot) or 0)) % 360 } }
+        end
+    end
+    if #DOCKS == 0 then
+        DOCKS[1] = { n = 1, rot = 0, turn = function(x, y) return x, y end, sector = "SH",
+                     cabin = { x = c0.x, y = c0.y, z = c0.z, heading = c0.heading or 0 } }
+    end
+end
+local CABIN_SECTORS = {}
+for _, d in ipairs(DOCKS) do CABIN_SECTORS[d.sector] = d end
+local nextUpDock = 1     -- flights up take the docks in turn
 local SEATS = {}          -- index -> { name, x, y, anchor = {x,y,z}, aisle = {x,y,z,heading}, yaw, order }
 local seatOf = {}         -- seat index -> flight (or a /cp_seat trial) holding it
 local seatNote = nil      -- why seating is not available (said once per reason)
@@ -59,19 +88,26 @@ local function buildSeats()
     local fwd, up = tonumber(seatCfg.forward) or 0.40, tonumber(seatCfg.up) or 0.05
     local floor = tonumber(seatCfg.floor) or (cfg.station.cabin.z - 0.05)
     local cabin = cfg.station.cabin
-    for r, x in ipairs(seatCfg.rows) do
-        for _, letter in ipairs({ "A", "B", "C", "D" }) do
-            local y = tonumber(seatCfg.cols[letter])
-            if y then
-                local ax, ay = x + fx * fwd, y + fy * fwd
-                local window = letter == "A" or letter == "D"
-                SEATS[#SEATS + 1] = {
-                    name = r .. letter, x = x, y = y, yaw = yaw,
-                    anchor = { x = ax, y = ay, z = floor + up },
-                    aisle = { x = ax, y = tonumber(seatCfg.aisleY) or cabin.y, z = floor + 0.05, heading = yaw },
-                    -- the seats nearest the cabin door's end of the aisle first, the aisle seats before the windows
-                    order = math.abs(x - cabin.x) + (window and 1.5 or 0) + (letter == "C" and 0.01 or 0),
-                }
+    for _, d in ipairs(DOCKS) do                -- r28: dock 1's seats, then each other dock's (the same, turned)
+        local dyaw = (yaw + d.rot) % 360
+        for r, x in ipairs(seatCfg.rows) do
+            for _, letter in ipairs({ "A", "B", "C", "D" }) do
+                local y = tonumber(seatCfg.cols[letter])
+                if y then
+                    local ax, ay = x + fx * fwd, y + fy * fwd
+                    local window = letter == "A" or letter == "D"
+                    local sx, sy = d.turn(x, y)
+                    local px, py = d.turn(ax, ay)
+                    local qx, qy = d.turn(ax, tonumber(seatCfg.aisleY) or cabin.y)
+                    SEATS[#SEATS + 1] = {
+                        name = d.n == 1 and (r .. letter) or (r .. letter .. "/" .. d.n), dock = d.n,
+                        x = sx, y = sy, yaw = dyaw,
+                        anchor = { x = px, y = py, z = floor + up },
+                        aisle = { x = qx, y = qy, z = floor + 0.05, heading = dyaw },
+                        -- the seats nearest the cabin door's end of the aisle first, the aisle seats before the windows
+                        order = math.abs(x - cabin.x) + (window and 1.5 or 0) + (letter == "C" and 0.01 or 0),
+                    }
+                end
             end
         end
     end
@@ -87,14 +123,52 @@ local function seatsReady()
     return true
 end
 
-local function takeSeat(holder)
+--- a free seat for `holder`, in dock `dock`'s cabin when it has one (r28), else the first dock with one
+local function takeSeat(holder, dock)
     local best = nil
-    for i, s in ipairs(SEATS) do
-        if not seatOf[i] and (not best or s.order < SEATS[best].order) then best = i end
+    for _, want in ipairs({ dock or false, false }) do
+        for i, s in ipairs(SEATS) do
+            if not seatOf[i] and (not want or s.dock == want) and (not best or s.order < SEATS[best].order) then best = i end
+        end
+        if best then break end
     end
     if best then seatOf[best] = holder end
     return best
 end
+
+local function freeSeats(dock)
+    local n = 0
+    for i, s in ipairs(SEATS) do if s.dock == dock and not seatOf[i] then n = n + 1 end end
+    return n
+end
+
+local function dockOf(n)
+    for _, d in ipairs(DOCKS) do if d.n == n then return d end end
+    return DOCKS[1]
+end
+
+--- r28: the dock a flight boards at -- down: the dock whose cabin is nearest the player; up: the next in turn with a
+--- free seat (the docks without seats, in turn)
+local function pickDock(dir, pos)
+    if #DOCKS == 1 then return DOCKS[1] end
+    if dir == "down" and type(pos) == "table" and type(pos.x) == "number" then
+        local best, bestD = DOCKS[1], math.huge
+        for _, d in ipairs(DOCKS) do
+            local dd = CrystalPalace.distance(pos, d.cabin)
+            if dd < bestD then best, bestD = d, dd end
+        end
+        return best
+    end
+    for k = 0, #DOCKS - 1 do
+        local d = DOCKS[((nextUpDock - 1 + k) % #DOCKS) + 1]
+        if #SEATS == 0 or freeSeats(d.n) > 0 then
+            nextUpDock = (((nextUpDock - 1 + k) % #DOCKS) + 1) % #DOCKS + 1
+            return d
+        end
+    end
+    return DOCKS[1]
+end
+CrystalPalace.shuttleDocks = DOCKS          -- for the tests and the join spawn
 
 local function seatByName(name)
     for i, s in ipairs(SEATS) do if s.name == name then return i end end
@@ -217,13 +291,15 @@ local function boardingDirection(playerId)
     return nil, ("board at NCX Spaceport (Morro Rock): the terminal is %.0f m from here"):format(away or -1), pos
 end
 
--- Aboard: in the cabin's sector, or (scfg.cabinRadius) close enough to the cabin that a nudge does not count as leaving.
-local function inCabin(playerId)
+-- Aboard: in a cabin's sector (r28: any dock's: SH, SHB, SHC), or (scfg.cabinRadius) close enough to the flight's cabin
+-- that a nudge does not count as leaving.
+local function inCabin(playerId, f)
     local pos = Open77.players.position(playerId)
     if not pos then return false, nil, nil end
     local _, sector = CrystalPalace.describe(pos)
-    local d = CrystalPalace.distance(pos, cfg.station.cabin)
-    return (sector ~= nil and sector.id == "SH") or d <= (tonumber(scfg.cabinRadius) or 0), pos, d
+    local cabin = (f and f.dock and dockOf(f.dock) or DOCKS[1]).cabin
+    local d = CrystalPalace.distance(pos, cabin)
+    return (sector ~= nil and CABIN_SECTORS[sector.id] ~= nil) or d <= (tonumber(scfg.cabinRadius) or 0), pos, d
 end
 
 -- A flight is over: the seat is free again.
@@ -246,7 +322,7 @@ local function fly(f)
             return
         end
         if f.dir == "down" and i > 1 and not step.done and not f.noCabin then
-            local aboard, pos, d = inCabin(f.player)
+            local aboard, pos, d = inCabin(f.player, f)
             if aboard then
                 f.misses = 0
             else
@@ -272,9 +348,9 @@ local function fly(f)
     -- arrival
     local elapsed = function() return (GetGameTimer() - f.started) / 1000 end
     if f.dir == "up" and not f.noCabin then
-        local aboard, pos = inCabin(f.player)
+        local aboard, pos = inCabin(f.player, f)
         standUp(f, "docked")
-        log("shuttle #%d: player %d docked at the Sky Port after %.1f s, %s (%s)", f.id, f.player, elapsed(),
+        log("shuttle #%d: player %d docked at the Sky Port's dock %d after %.1f s, %s (%s)", f.id, f.player, f.dock or 1, elapsed(),
             aboard and "still in the cabin" or "already out of the cabin", tostring((CrystalPalace.describe(pos))))
         lastFlight[f.player] = GetGameTimer()
         over(f, "docked")
@@ -342,23 +418,25 @@ local function board(playerId)
     local f = { id = nextId, player = playerId, dir = dir, started = GetGameTimer(), from = where }
     nextId = nextId + 1
     flights[playerId] = f
+    f.dock = pickDock(dir, pos).n                   -- r28: which dock's shuttle
     -- a seat, when seating works on this server
     local seatsOk, seatsWhy = seatsReady()
     if seatsOk then
-        f.seat = takeSeat(f)
+        f.seat = takeSeat(f, f.dock)
+        if f.seat then f.dock = SEATS[f.seat].dock or f.dock end
         f.seatName = f.seat and SEATS[f.seat].name or nil
     elseif seatNote ~= seatsWhy then
         seatNote = seatsWhy
         log("shuttle: %s: flights run standing", seatsWhy)
     end
-    log("shuttle #%d: player %d boards at %s (%s), flight %s, %s", f.id, playerId, where, fmtPos(pos),
-        dir == "up" and "NCX -> Crystal Palace" or "Crystal Palace -> NCX",
+    log("shuttle #%d: player %d boards at %s (%s), flight %s, dock %d's shuttle, %s", f.id, playerId, where, fmtPos(pos),
+        dir == "up" and "NCX -> Crystal Palace" or "Crystal Palace -> NCX", f.dock,
         f.seat and ("seat " .. f.seatName) or (seatsOk and "no free seat: standing" or "standing"))
     local function start()
         CreateThread(function() fly(f) end)
     end
     -- already in the cabin, close enough to the seat to sit down where they stand
-    local aboard, here = inCabin(playerId)
+    local aboard, here = inCabin(playerId, f)
     if aboard and dir == "down" and (not f.seat or (here and CrystalPalace.distance(here, SEATS[f.seat].anchor) <= 4.5)) then
         log("shuttle #%d: player %d is already in the cabin", f.id, playerId)
         sitDown(f)
@@ -374,7 +452,8 @@ local function board(playerId)
         standUp(f, "no cabin")
         start()
     end
-    local dest = "cabin"
+    local dc = dockOf(f.dock)
+    local dest = f.dock == 1 and "cabin" or { pos = dc.cabin, bucket = cfg.bucket, label = ("the shuttle cabin (dock %d)"):format(f.dock) }
     if f.seat then
         dest = { pos = SEATS[f.seat].aisle, bucket = cfg.bucket, label = "the shuttle cabin (seat " .. f.seatName .. ")" }
     end
@@ -487,6 +566,9 @@ AddEventHandler("onResourceStart", function(name)
         scfg.boardAnywhere and "anywhere on the station" or "the Sky Port only", tonumber(scfg.cabinRadius) or 0,
         tonumber(scfg.cabinMisses) or 1, tonumber(scfg.landRetries) or 0, (tonumber(scfg.landRetries) or 0) == 1 and "" or "s")
     local ok, why = seatsReady()
+    local dl = {}
+    for _, d in ipairs(DOCKS) do dl[#dl + 1] = ("dock %d %s (%s)"):format(d.n, fmtPos(d.cabin), d.sector) end
+    log("shuttle: %d shuttle(s), one at each dock: %s", #DOCKS, table.concat(dl, "; "))
     log("shuttle: seats %s -- %d seats, the %s posture %.2f m in front of each seat's pivot and %.2f m above the floor%s",
         ok and "on" or ("OFF (" .. tostring(why) .. ")"), #SEATS, tostring(seatCfg.profile or "chair"),
         tonumber(seatCfg.forward) or 0.40, tonumber(seatCfg.up) or 0.05,

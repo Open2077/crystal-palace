@@ -16,7 +16,8 @@
 #      restart wipes it)
 #   4. installs resources/crystal_palace_world (the NCWE world package), resources/crystal_palace_casino (r20: the
 #      Galleria Casino, an NCWE world package of its own), resources/crystal_palace_lights (r24: the accent strip
-#      lights, an NCWE world package of its own), resources/crystal_palace (its data/ folder -- the lifts' learned
+#      lights, an NCWE world package of its own), resources/crystal_palace_skyport (r28: the round Sky Deck, its three
+#      docks and their arrival checkpoints, an NCWE world package of its own), resources/crystal_palace (its data/ folder -- the lifts' learned
 #      hashes, Open77.kvp -- carried over from the earlier install) and resources/crystal_palace_games (r21: the table
 #      games; its data/ folder -- every player's casino chips -- carried over the same way), lists them in
 #      resources.load (text edit, comments kept), validates with --check-config
@@ -41,6 +42,9 @@
 #      door's crevices (its jets and vapour, reported), and the kit's config has those crevices, else a warning
 #      r27b: the slow doors (the Sky Port's two airlock doors, followed in every game: told again, acknowledged, held
 #      longer) -- their start line is reported, a warning when it is missing or says a door is not on the station
+#      r28: crystal_palace_skyport (the round Sky Deck, docks 2 and 3, the checkpoints) started; crystal_palace's
+#      scanners line (as many checkpoints as the kit's station list has docks), the shuttle's three shuttles and the join
+#      spawn's three docks are reported, a warning when one is missing
 #   6. anything off -> puts the backup back and restarts (rollback.sh), exit 1
 set -Eeuo pipefail
 
@@ -57,7 +61,7 @@ SYSTEMCTL="${CP_SYSTEMCTL:-systemctl}"
 JOURNALCTL="${CP_JOURNALCTL:-journalctl}"
 DOTNET="${CP_DOTNET:-/opt/dotnet/dotnet}"
 WAIT_SECONDS="${CP_WAIT_SECONDS:-300}"
-RESOURCES=(crystal_palace_world crystal_palace_casino crystal_palace_lights crystal_palace crystal_palace_games)
+RESOURCES=(crystal_palace_world crystal_palace_casino crystal_palace_lights crystal_palace_skyport crystal_palace crystal_palace_games)
 # Sent to players' games on purpose (client scripts, no dependencies). Everything else must stay server only.
 CLIENT_OK=(crystal_palace crystal_palace_games)
 
@@ -92,6 +96,9 @@ KIT_BRENDAN_CLIPS=0
 KIT_AIRLOCKS="$({ grep -vE '^[[:space:]]*--' "$KIT/resources/crystal_palace/shared/config.lua" || true; } | { grep -oE 'D[0-9]{3} = \{ arrive = "(back|front)" \}' || true; } | wc -l)"
 log "kit: casino package $(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(d["sha256"][:16], d["bytes"], "bytes, exported", d["exportedUtc"])' "$KIT/resources/crystal_palace_casino/ncwe-export.json")"
 log "kit: accent lights package (r24) $(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(d["sha256"][:16], d["bytes"], "bytes,", d["changes"]["Added"], "strips,", d["changes"]["Elements"], "glows, exported", d["exportedUtc"])' "$KIT/resources/crystal_palace_lights/ncwe-export.json")"
+log "kit: Sky Port package (r28) $(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(d["sha256"][:16], d["bytes"], "bytes,", d["changes"]["Added"], "meshes,", d["changes"]["Elements"], "elements, exported", d["exportedUtc"])' "$KIT/resources/crystal_palace_skyport/ncwe-export.json")"
+# r28: the Sky Port's docks (the station list's skyport docks: each with its checkpoint)
+KIT_DOCKS="$(grep -cE '^            \{ n = [0-9]+, rot = [0-9.]+, gate = "D[0-9]{3}"' "$KIT/resources/crystal_palace/shared/station.lua" || true)"
 log "kit: crystal_palace_games $(sed -n 's/^version "\(.*\)"/\1/p' "$KIT/resources/crystal_palace_games/open77.lua") (${KIT_TABLES} tables in its table list, ${KIT_VIP_TABLES} of them for VIP members)"
 log "kit: crystal_palace $(sed -n 's/^version "\(.*\)"/\1/p' "$KIT/resources/crystal_palace/open77.lua") (${KIT_DOORS} doors, ${KIT_VIP_SECTORS} VIP rooms, ${KIT_SNAKES} snakes and ${KIT_IGUANAS} iguanas, ${KIT_BRENDANS} Brendan machines in its station list and ${KIT_BRENDAN_CLIPS} clips of his voice, ${KIT_AIRLOCKS} airlock(s) in its config), world package $(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(d["sha256"][:16], d["bytes"], "bytes, exported", d["exportedUtc"])' "$KIT/resources/crystal_palace_world/ncwe-export.json")"
 
@@ -217,7 +224,7 @@ fi
 # r26b: what the Sky Deck's airlock and the Sky Port's two doors (D028 the gate, D712 the ship's hatch; r25..r26d the
 # round doors, r27 Cynosure's airlock doors) did since the server last started -- each cycle, its sounds and steam, the
 # games' reports and timings of those doors -- read before the restart wipes the resource's memory
-AIRLOCKLINES="$(serverlog_current_run | grep -a -E '\[crystal_palace\] airlock: |\[crystal_palace\] doors: .*(D028|D712)' | redact | tail -n 80 || true)"
+AIRLOCKLINES="$(serverlog_current_run | grep -a -E '\[crystal_palace\] airlock: |\[crystal_palace\] doors: .*(D028|D712|D71[3-6])' | redact | tail -n 80 || true)"
 if [ -n "$AIRLOCKLINES" ]; then
   log "the airlock and the Sky Port's doors (D028, D712) on this server since its last start (the last 80 lines, before this restart):"
   printf '%s\n' "$AIRLOCKLINES" | sed 's/^/    | /'
@@ -268,7 +275,7 @@ serverlog_mark
 t0="$(date +%s)"
 "$SYSTEMCTL" restart "$UNIT"
 log "restart issued after $(( $(date +%s) - t0 )) s"
-deadline=$(( $(date +%s) + WAIT_SECONDS )); listening=""; world=""; casino=""; lights=""; travel=""; station=""; sky=""; hotel=""; lifts=""; doors=""
+deadline=$(( $(date +%s) + WAIT_SECONDS )); listening=""; world=""; casino=""; lights=""; skyport=""; travel=""; station=""; sky=""; hotel=""; lifts=""; doors=""
 games=""; gamesline=""
 # r25: Brendan's line too (kits with server/brendan.lua): on a busy server it can come after the rest
 NEED_BRENDAN=0; [ -f "$KIT/resources/crystal_palace/server/brendan.lua" ] && NEED_BRENDAN=1; brendanline=""
@@ -286,6 +293,7 @@ while [ "$(date +%s)" -lt "$deadline" ]; do
   [ -n "$world" ] || world="$(grep -a -m1 -E '\[resource:crystal_palace_world\] (started|failed)' <<<"$out" || true)"
   [ -n "$casino" ] || casino="$(grep -a -m1 -E '\[resource:crystal_palace_casino\] (started|failed)' <<<"$out" || true)"
   [ -n "$lights" ] || lights="$(grep -a -m1 -E '\[resource:crystal_palace_lights\] (started|failed)' <<<"$out" || true)"
+  [ -n "$skyport" ] || skyport="$(grep -a -m1 -E '\[resource:crystal_palace_skyport\] (started|failed)' <<<"$out" || true)"
   [ -n "$travel" ] || travel="$(grep -a -m1 -E '\[resource:crystal_palace\] (started|failed)' <<<"$out" || true)"
   [ -n "$station" ] || station="$(grep -a -m1 -E '\[crystal_palace\] started [0-9]' <<<"$out" || true)"
   [ -n "$sky" ] || sky="$(grep -a -m1 -E '\[crystal_palace\] station sky' <<<"$out" || true)"
@@ -296,7 +304,7 @@ while [ "$(date +%s)" -lt "$deadline" ]; do
   [ -n "$gamesline" ] || gamesline="$(grep -a -m1 -E '\[crystal_palace_games\] crystal_palace_games [0-9.]+ \(tables ' <<<"$out" || true)"
   [ -n "$brendanline" ] || brendanline="$(grep -a -m1 -E '\[crystal_palace\] brendan: (on|off) -- [0-9]+ machines' <<<"$out" || true)"
   [ -n "$airlockline" ] || airlockline="$(grep -a -m1 -E '\[crystal_palace\] airlock: (on|off) -- [0-9]+ door\(s\)' <<<"$out" || true)"
-  if [ -n "$listening" ] && [ -n "$world" ] && [ -n "$casino" ] && [ -n "$lights" ] && [ -n "$travel" ] && [ -n "$station" ] && [ -n "$sky" ] && [ -n "$hotel" ] \
+  if [ -n "$listening" ] && [ -n "$world" ] && [ -n "$casino" ] && [ -n "$lights" ] && [ -n "$skyport" ] && [ -n "$travel" ] && [ -n "$station" ] && [ -n "$sky" ] && [ -n "$hotel" ] \
      && [ -n "$lifts" ] && [ -n "$doors" ] && [ -n "$games" ] && [ -n "$gamesline" ] \
      && { [ "$NEED_BRENDAN" = 0 ] || [ -n "$brendanline" ]; } && { [ "$NEED_AIRLOCK" = 0 ] || [ -n "$airlockline" ]; }; then break; fi
   # the server starts resources in resources.load order and STOPS at the first one that fails: no point waiting
@@ -310,6 +318,7 @@ out="$(serverlog_since_start)"
 [ -n "$world" ] || world="$(grep -a -m1 -E '\[resource:crystal_palace_world\] (started|failed)' <<<"$out" || true)"
 [ -n "$casino" ] || casino="$(grep -a -m1 -E '\[resource:crystal_palace_casino\] (started|failed)' <<<"$out" || true)"
 [ -n "$lights" ] || lights="$(grep -a -m1 -E '\[resource:crystal_palace_lights\] (started|failed)' <<<"$out" || true)"
+[ -n "$skyport" ] || skyport="$(grep -a -m1 -E '\[resource:crystal_palace_skyport\] (started|failed)' <<<"$out" || true)"
 [ -n "$travel" ] || travel="$(grep -a -m1 -E '\[resource:crystal_palace\] (started|failed)' <<<"$out" || true)"
 [ -n "$station" ] || station="$(grep -a -m1 -E '\[crystal_palace\] started [0-9]' <<<"$out" || true)"
 [ -n "$sky" ] || sky="$(grep -a -m1 -E '\[crystal_palace\] station sky' <<<"$out" || true)"
@@ -330,11 +339,15 @@ guardsline="$(grep -a -m1 -E '\[crystal_palace\] guards: ' <<<"$out" || true)"
 terrariumline="$(grep -a -m1 -E "\[crystal_palace\] terrarium: [0-9.]+: the animals' clock answers the games" <<<"$out" || true)"
 brendanline="$(grep -a -m1 -E '\[crystal_palace\] brendan: (on|off) -- [0-9]+ machines' <<<"$out" || true)"
 airlockline="$(grep -a -m1 -E '\[crystal_palace\] airlock: (on|off) -- [0-9]+ door\(s\)' <<<"$out" || true)"
+scannersline="$(grep -a -m1 -E '\[crystal_palace\] scanners: (on|off) -- [0-9]+ checkpoint\(s\)' <<<"$out" || true)"
+shuttlesline="$(grep -a -m1 -E '\[crystal_palace\] shuttle: [0-9]+ shuttle\(s\), one at each dock' <<<"$out" || true)"
+spawndocksline="$(grep -a -m1 -E "\[crystal_palace\] join spawn: joiners take turns between [0-9]+ docks' cabins" <<<"$out" || true)"
 AFTER_STARTED="$(started_count <<<"$out")"
 log "listening : ${listening:-<not seen>}"
 log "world     : ${world:-<not seen>}"
 log "casino    : ${casino:-<not seen>}"
 log "lights    : ${lights:-<not seen>}"
+log "sky port  : ${skyport:-<not seen>}"
 log "travel    : ${travel:-<not seen>}"
 log "station   : ${station:-<not seen>}"
 log "sky       : ${sky:-<not seen>}"
@@ -353,6 +366,9 @@ log "guards    : ${guardsline:-<not seen>}"
 log "terrarium : ${terrariumline:-<not seen>}"
 log "brendan   : ${brendanline:-<not seen>}"
 log "airlock   : ${airlockline:-<not seen>}"
+log "scanners  : ${scannersline:-<not seen>}"
+log "shuttles  : ${shuttlesline:-<not seen>}"
+log "spawn docks: ${spawndocksline:-<not seen>}"
 log "games     : ${games:-<not seen>}"
 log "tables    : ${gamesline:-<not seen>}"
 log "resources started: $AFTER_STARTED (before: $BEFORE_STARTED)"
@@ -366,12 +382,13 @@ fi
 # Lua errors are logged as "[INF] [resource:<name>] script error: ..." (and load/reload failures as [ERR]) -- any
 # from the station's resources undo the deploy. Checked before the modules' own start lines (r25): a module that
 # failed to load shows its error here, not only its missing line below.
-errs="$(grep -a -E '\[resource:crystal_palace(_world|_casino|_lights|_games)?\] script error|\[(ERR|FTL)\] \[resource:crystal_palace(_world|_casino|_lights|_games)?\]' <<<"$out" | redact || true)"
+errs="$(grep -a -E '\[resource:crystal_palace(_world|_casino|_lights|_skyport|_games)?\] script error|\[(ERR|FTL)\] \[resource:crystal_palace(_world|_casino|_lights|_skyport|_games)?\]' <<<"$out" | redact || true)"
 [ -z "$errs" ] || { printf '%s\n' "$errs" | tail -n 20 | sed 's/^/    | /'; put_back "the station's resources logged errors (lines above)"; }
 [ -n "$listening" ] || put_back "the server did not report listening within ${WAIT_SECONDS}s"
 grep -q 'started' <<<"$world" || put_back "crystal_palace_world did not start"
 grep -q 'started' <<<"$casino" || put_back "crystal_palace_casino did not start"
 grep -q 'started' <<<"$lights" || put_back "crystal_palace_lights did not start"
+grep -q 'started' <<<"$skyport" || put_back "crystal_palace_skyport did not start"
 grep -q 'started' <<<"$travel" || put_back "crystal_palace did not start"
 grep -q 'started' <<<"$games" || put_back "crystal_palace_games did not start"
 # the table games' start line names how many tables they run: no line = it failed to load; another count = another
@@ -494,6 +511,26 @@ if grep -q -E '^ *slow = \{ ' "$KIT/resources/crystal_palace/shared/config.lua";
     *) log "the Sky Port's airlock doors in every game (r27b): ${slowline##*] doors: slow doors (r27b): }" ;;
   esac
 fi
+# r28: the Sky Port's arrival checkpoints (server/scanners.lua): one per dock of the kit's station list; the three
+# shuttles; the join spawn taking turns between the docks
+if [ -f "$KIT/resources/crystal_palace/server/scanners.lua" ]; then
+  [ -n "$scannersline" ] || put_back "crystal_palace's checkpoint scanners did not log their start line (server/scanners.lua failed to load?)"
+  RUN_CHECKPOINTS="$(sed -n 's/.*scanners: \(on\|off\) -- \([0-9][0-9]*\) checkpoint(s).*/\2/p' <<<"$scannersline" | head -n 1)"
+  [ "${RUN_CHECKPOINTS:-0}" = "${KIT_DOCKS:-0}" ] || put_back "crystal_palace's scanners run ${RUN_CHECKPOINTS:-no} checkpoint(s), the kit's station list has ${KIT_DOCKS:-0} dock(s)"
+  case "$scannersline" in
+    *"scanners: on"*) log "the Sky Port's checkpoints (r28): $RUN_CHECKPOINTS, scan and log -- ${scannersline##*; a look every }" ;;
+    *) log "WARNING: the Sky Port's checkpoint scanners are OFF in this config (config.scanners.enabled)" ;;
+  esac
+  case "$scannersline" in *"NO Open77.effects"*) log "WARNING: this server has no effects registry (Open77.effects): the scanners scan and log without their light" ;; esac
+  case "$shuttlesline" in
+    "") log "WARNING: crystal_palace did not log its shuttles (r28: one at each dock)" ;;
+    *) log "shuttles (r28): ${shuttlesline##*shuttle: }" ;;
+  esac
+  case "$spawndocksline" in
+    "") log "the join spawn: one dock (config.spawn.docks off, or the spawn point is not at the Sky Port)" ;;
+    *) log "the join spawn (r28): ${spawndocksline##*join spawn: }" ;;
+  esac
+fi
 # Night City's doors that ask for a skill (server/ncdoors.lua, r19) log their settings at start: no line = no module
 if [ -f "$KIT/resources/crystal_palace/server/ncdoors.lua" ]; then
   [ -n "$ncdoorsline" ] || put_back "crystal_palace's Night City doors did not log their start line (server/ncdoors.lua failed to load?)"
@@ -520,7 +557,7 @@ for r in "${RESOURCES[@]}"; do
 done
 reqline="$(grep -a -E 'Required mods: [0-9]+ declared' <<<"$out" | tail -n 1 || true)"
 log "required  : ${reqline:-<not seen>}"
-warns="$(grep -a -E '\[WRN\] \[resource:crystal_palace(_world|_casino|_lights|_games)?\]' <<<"$out" | redact || true)"
+warns="$(grep -a -E '\[WRN\] \[resource:crystal_palace(_world|_casino|_lights|_skyport|_games)?\]' <<<"$out" | redact || true)"
 [ -z "$warns" ] || { log "warnings from the station's resources (kept, worth a look):"; printf '%s\n' "$warns" | tail -n 10 | sed 's/^/    | /'; }
 # The players' games hold the space sky themselves (crystal_palace's client script). A server-side sky for the
 # station's bucket is a bonus on servers with a weather API; without it nothing else changes.
@@ -590,6 +627,10 @@ if [ "$KIT_BRENDAN_CLIPS" -gt 0 ]; then
 fi
 if [ -f "$KIT/resources/crystal_palace/client/audio.lua" ]; then
   log "in game (r26d): Brendan's voice and the airlock's sounds play on the speakers the game uses, on every PC (Web Audio on Brendan's page, as the TVs play; no Windows setting); the game's log has 'audio: the palace's page (web/brendan.html) is ready ...' and each line '-- handle w.., the palace's page'; Open77's own sound only as the fallback"
+fi
+if [ -f "$KIT/resources/crystal_palace/server/scanners.lua" ]; then
+  log "in game (r28): the Sky Deck is a perfect circle round the lift core with three docks 120 degrees apart, an NCX ship and its shuttle cabin at each (dock 1 where it was, docks 2 and 3 new), each dock's gate an airlock; between each gate and the deck an NCX-style arrival checkpoint -- three scanner gates, lockers, queue lanes, SECURITY over the gates and ARRIVALS / DOCK n on the deck's side -- and a staff desk beside it. Walking in through a scanner gate scans you: its light sweeps, the scanner sounds, 'SCAN COMPLETE' (never stops anyone); staff at a checkpoint desk (and in /cp_monitor) see the latest scans; joiners and arriving flights take turns between the three docks; players see the world after their next game launch (new world, lights and Sky Port packages)"
+  log "in game (operator, r28): /cp_scanners [status | list | on | off | test <dock> [gate] | effect <path>]"
 fi
 log "in game (r24): accent strip lights all through the palace -- along the floor edges of its halls, walkways and corridors, under the bars' and counters' lips, on every stair's nosing and along the railings -- each area in its own colour (a subtle glow); players see them after their next game launch (the launcher installs the new package)"
 log "in game (r22): the Galleria Casino's VIP rooms (the Platinum Room, High Limit, the Private Salon) under their cloud roofs: their glass doors and their tables are for VIP members (ACL permission crystal_palace.vip; staff and admins too); a guest who gets in is walked back out to the casino floor"

@@ -29,6 +29,13 @@ SX, SY, SZ = L["shift"]
 CX, CY = L["ring_center_design"]
 ch = d["Changes"]
 added, elements, collisions = ch["Added"], ch["Elements"], ch["Collisions"]
+# r28: the Sky Port (the gangways, docks 2 and 3, the round deck's floor caps, the checkpoints) is a project of its own
+# too (world/crystal_palace_skyport.ncwe): the checks that look at the station as the game shows it take it in
+R28 = L.get("r28") or {}
+SP_PATH = os.path.join(os.path.dirname(os.path.abspath(world_path)), R28["file"]) if R28.get("file") else None
+spd = json.loads(open(SP_PATH, "rb").read().decode("utf-8-sig")) if SP_PATH and os.path.exists(SP_PATH) else None
+s_added, s_elements, s_collisions = ((spd["Changes"]["Added"], spd["Changes"]["Elements"], spd["Changes"]["Collisions"]) if spd
+                                     else ({}, {}, {}))
 fails = 0
 checks = 0
 
@@ -390,12 +397,19 @@ ok("the fish are spread round the station (widest gap %.0f deg, across a spoke)"
 
 # ------------------------------------------------------------------------------------------------ red runners (r13)
 print("== red runners")
-runs = [o for o in added.values() if o["Name"].endswith(" red runner")]
+runs = [o for o in list(added.values()) + list(s_added.values()) if o["Name"].endswith(" red runner")]   # r28: the Sky Port's in its project
 names_ = sorted({o["Name"] for o in runs})
 length = sum(max(o["Transform"]["Scale"]["X"], o["Transform"]["Scale"]["Y"]) * 6.0 for o in runs)
 ok("red runners: %d runs, %.0f m (r16: four more bridges)" % (len(names_), length), len(names_) == 13 and length > 2600.0, names_)
 ok("every runner tile wears the Mikoshi red floor", all(o["Mesh"]["Appearance"] == "mikoshi_red" for o in runs))
 SECT = {s_["id"]: s_ for s_ in L["sectors"]}
+
+
+def in_obox(s_, x, y):
+    """r28: an oriented box (docks 2 and 3's gangways and cabins): x, y its middle, yaw, hx and hy its half sizes."""
+    c_, n_ = math.cos(math.radians(s_["yaw"])), math.sin(math.radians(s_["yaw"]))
+    lx, ly = (x - s_["x"]) * c_ + (y - s_["y"]) * n_, -(x - s_["x"]) * n_ + (y - s_["y"]) * c_
+    return abs(lx) <= s_["hx"] and abs(ly) <= s_["hy"]
 
 
 def in_box(sid, x, y, z):
@@ -409,6 +423,8 @@ def in_sector(sid, x, y, z):
         return in_box(sid, x, y, z)
     if s_["kind"] == "cyl":
         return math.hypot(x - s_["x"], y - s_["y"]) <= s_["r"] and s_["z0"] <= z <= s_["z1"]
+    if s_["kind"] == "obox":
+        return in_obox(s_, x, y) and s_["z0"] <= z <= s_["z1"]
     th = math.degrees(math.atan2(y - CY, x - CX))
     r = math.hypot(x - CX, y - CY)
     return (s_["a0"] <= th <= s_["a1"] or s_["a0"] <= th + 360.0 <= s_["a1"]) and s_["r0"] <= r <= s_["r1"] and s_["z0"] <= z <= s_["z1"]
@@ -561,6 +577,15 @@ for c in c_collisions.values():
     for gx in range(int((x - rr) // 10), int((x + rr) // 10) + 1):
         for gy in range(int((y - rr) // 10), int((y + rr) // 10) + 1):
             CGRID.setdefault((gx, gy), []).append(c)
+
+
+# r28: the Sky Port's collision joins the palace's grid (hits, floor15): the game loads both projects
+for c in s_collisions.values():
+    x, y, z, hx, hy, hz, a = box_parts(c)
+    rr = math.hypot(hx, hy)
+    for gx in range(int((x - rr) // 10), int((x + rr) // 10) + 1):
+        for gy in range(int((y - rr) // 10), int((y + rr) // 10) + 1):
+            GRID.setdefault((gx, gy), []).append(c)
 
 
 def hits_c(pt, name_ok=None):
@@ -923,6 +948,9 @@ def first_sector(x, y, z):
         elif s["kind"] == "cyl":
             if math.hypot(x - s["x"], y - s["y"]) <= s["r"] and s["z0"] <= z <= s["z1"]:
                 return s["id"]
+        elif s["kind"] == "obox":
+            if in_obox(s, x, y) and s["z0"] <= z <= s["z1"]:
+                return s["id"]
         else:
             th = math.degrees(math.atan2(y - CY, x - CX))
             r = math.hypot(x - CX, y - CY)
@@ -969,7 +997,7 @@ _uniq = []
 for s in L["sectors"]:
     if s["id"] not in _uniq:
         _uniq.append(s["id"])
-_scr_want = [u_ for u_ in _uniq if u_ not in ("LX", "CN", "VP", "VH", "VS")]   # r20: the wall is full; LX gave its screen to W2C (r21: CN shares L4's; r22: the VIP rooms W2C's)
+_scr_want = [u_ for u_ in _uniq if u_ not in ("LX", "CN", "VP", "VH", "VS", "T3B", "SHB", "T3C", "SHC")]   # r28: docks 2 and 3 share T3's and SH's   # r20: the wall is full; LX gave its screen to W2C (r21: CN shares L4's; r22: the VIP rooms W2C's)
 ok("the video wall: one lit screen per sector (%d), but ring L's unbuilt stretch LX (r20: its screen is the Galleria "
    "Casino's)" % len(_scr_want), cnt("monitoring screen") == len(_scr_want) == len(MO.get("screens", [])) and "W2C" in _scr_want,
    (cnt("monitoring screen"), len(_scr_want)))
@@ -1216,8 +1244,10 @@ ok("every refreshment bar's sign has a dark board between its two faces, behind 
 CO = R16.get("collide") or {}
 _r16c = sum(1 for c in collisions.values() if c["Name"].endswith(" collision (r16)"))
 _r20b = (R20.get("spa") or {}).get("r16 bench collisions replaced", 0)   # r20: the saunas' old benches went
-ok("collision on the furniture players walked through: %d boxes (r20: %d sauna bench boxes replaced)" % (_r16c, _r20b),
-   _r16c == CO.get("added") - _r20b >= 4000 and CO.get("no_bounds") == 0, (_r16c, CO.get("added"), _r20b))
+_r28b = ((L.get("r28") or {}).get("gone") or {}).get("sky deck bench collision (r16)", 0)   # r28: the square deck's benches
+ok("collision on the furniture players walked through: %d boxes (r20: %d sauna bench boxes replaced; r28: %d of the square "
+   "deck's benches gone)" % (_r16c, _r20b, _r28b),
+   _r16c == CO.get("added") - _r20b - _r28b >= 4000 and CO.get("no_bounds") == 0, (_r16c, CO.get("added"), _r20b, _r28b))
 _beds = [o for o in added.values() if o["Mesh"]["Path"].endswith("neokitsch_double_bed_a.mesh")]
 _soft = [o["Name"] for o in _beds if not hits(design(o["Transform"]["Position"])[:2] + (design(o["Transform"]["Position"])[2] + 0.3,))]
 ok("every bed (%d) is solid" % len(_beds), not _soft, (len(_soft), _soft[:3]))
@@ -1231,24 +1261,24 @@ R17 = L.get("r17") or {}
 DR = R17.get("doors") or []
 FT = R17.get("fittings") or {}
 FR = FT.get("frame") or {}
-_door_els = {oid: e for oid, e in elements.items() if e["Properties"].get("Kind") == 5}
-ok("712 doors in the layout, 712 door elements in the world (r18: the maintenance level's 5; r20: the Galleria's end walls "
+_door_els = {oid: e for oid, e in list(elements.items()) + list(s_elements.items()) if e["Properties"].get("Kind") == 5}
+ok("716 doors in the layout, 716 door elements in the world (r18: the maintenance level's 5; r20: the Galleria's end walls "
    "onto the casino, D706 and D707; r21: the club's end wall onto Cloud Nine, D708; r22: the VIP rooms', D709..D711; r25: "
-   "the Sky Port's hatch, D712)",
-   len(DR) == 712 and len(_door_els) == 712,
+   "the Sky Port's hatch, D712; r28: docks 2 and 3's gates and hatches, D713..D716, in the Sky Port's project)",
+   len(DR) == 716 and len(_door_els) == 716,
    (len(DR), len(_door_els)))
 _kinds17 = {}
 for dd in DR:
     _kinds17[dd["kind"]] = _kinds17.get(dd["kind"], 0) + 1
 ok("by kind: 500 hotel rooms, 4 back offices, 11 suites, 9 staff rooms (r18: 4 on the maintenance level), 2 server rooms, 48 homes (40 Penthouses, 8 Staff "
-   "Residences), 96 bedrooms, 3 saunas, 2 cinema doors, 19 gates (14 between the ring's sections, the Sky Port's, r20: the "
-   "casino's two, r21: Cloud Nine's, r25: the Sky Port's hatch), 15 passages "
+   "Residences), 96 bedrooms, 3 saunas, 2 cinema doors, 23 gates (14 between the ring's sections, the Sky Port's, r20: the "
+   "casino's two, r21: Cloud Nine's, r25: the Sky Port's hatch, r28: docks 2 and 3's gates and hatches), 15 passages "
    "(7 bridge and spoke openings, 8 bridge mouths), 3 VIP doors (r22)",
    _kinds17 == {"hotel room": 500, "office": 4, "suite": 11, "staff room": 9, "server room": 2, "home": 48, "bedroom": 96,
-                "sauna": 3, "cinema": 2, "gate": 19, "passage": 15, "vip": 3}, _kinds17)
+                "sauna": 3, "cinema": 2, "gate": 23, "passage": 15, "vip": 3}, _kinds17)
 _bad_el = []
 for dd in DR:
-    e = elements.get(dd["element"])
+    e = elements.get(dd["element"]) or s_elements.get(dd["element"])    # r28: docks 2 and 3's in the Sky Port's project
     if not e:
         _bad_el.append((dd["id"], "no element"))
         continue
@@ -2116,6 +2146,9 @@ def sector_at(x, y, z):
                 return s_["id"]
         elif s_["kind"] == "cyl":
             if (x - s_["x"]) ** 2 + (y - s_["y"]) ** 2 <= s_["r"] ** 2:
+                return s_["id"]
+        elif s_["kind"] == "obox":
+            if in_obox(s_, x, y):
                 return s_["id"]
         elif s_["r0"] <= r <= s_["r1"]:
             t_ = th0 + 360.0 if th0 < s_["a0"] else th0
@@ -3268,12 +3301,13 @@ ok("the layout records the strips (r24) and their project is there (%s)" % _R24.
 if ld is not None:
     l_added, l_elements = ld["Changes"]["Added"], ld["Changes"]["Elements"]
     _size24 = os.path.getsize(_LP24)
+    _SG28 = sum(((L.get("r28") or {}).get("strips_gone") or {}).values())    # r28: the square deck's and gangway's floor lines
     ok("the project: \"Crystal Palace - Accent Lights\", %d strips and %d glows as the layout says, no collision, "
        "%.2f MiB" % (len(l_added), len(l_elements), _size24 / 1048576.0),
        ld.get("Name") == "Crystal Palace - Accent Lights" and ld.get("Id") == "5b1c0f6e-24a1-4c7d-9e3b-1d2f3a4b5c24" and
-       len(l_added) == _R24.get("strips") and len(l_elements) == _R24.get("lights") and not ld["Changes"]["Collisions"]
+       len(l_added) == _R24.get("strips") - _SG28 and len(l_elements) == _R24.get("lights") and not ld["Changes"]["Collisions"]
        and _size24 < 64 * 1048576 and not ld["Changes"]["Modified"],
-       (len(l_added), len(l_elements), _R24.get("strips"), _R24.get("lights")))
+       (len(l_added), len(l_elements), _R24.get("strips"), _SG28, _R24.get("lights")))
 
     def _strip24(v):
         """(position, tangent, normal: the strip's face, length) of a strip: its pivot at the back, local X along it."""
@@ -3298,7 +3332,8 @@ if ld is not None:
     ok("every strip is the Orbitron font's thin neon line in one of the ten subdued looks, upright, stretched along its "
        "length only (0.45..12 m): floor lines %d, counter lines %d, step lines %d, rail lines %d" % tuple(
            _kinds24.get(k_, 0) for k_ in ("floor edges", "counters", "stairs", "railings")),
-       not _bad24 and _kinds24 == {k_: v_ for k_, v_ in (_R24.get("by_kind") or {}).items() if v_}, _bad24[:4] or _kinds24)
+       not _bad24 and _kinds24 == {k_: v_ - (_SG28 if k_ == "floor edges" else 0) for k_, v_ in (_R24.get("by_kind") or {}).items()
+                                   if v_}, _bad24[:4] or _kinds24)
 
     # colours: each strip in its area's folder, in that area's colour (the casinos' bars magenta, the mansions' themes)
     _fold24 = {f_["Id"]: f_["Name"] for f_ in ld["Changes"]["Outliner"]["Folders"].values()}
@@ -3334,7 +3369,7 @@ if ld is not None:
 
     # what the strips stand on and against: the palace's and the casino's walls, floors, counters, treads and railings
     _boxes24 = []
-    for c in list(collisions.values()) + list(c_collisions.values()):
+    for c in list(collisions.values()) + list(c_collisions.values()) + list(s_collisions.values()):
         b_ = _L24.box_of(c)
         if b_ is not None:
             _boxes24.append(b_)
@@ -3347,7 +3382,7 @@ if ld is not None:
 
     def _meshes24(paths, name_re=None):
         out_ = []
-        for v in list(added.values()) + list(c_added.values()):
+        for v in list(added.values()) + list(c_added.values()) + list(s_added.values()):
             m_ = v.get("Mesh")
             if not m_ or m_["Path"] not in paths or (name_re is not None and not name_re.search(v.get("Name") or "")):
                 continue
@@ -3549,6 +3584,7 @@ print("== r25: the NCX ship, the round doors, Orbital Air, NCX Spaceport, Brenda
 R25 = L.get("r25") or {}
 _SX0, _SY0, _SZ0 = (L.get("shuttle") or [0, 0, 0])[:3]
 XC25, DY025, DECK25 = -14997.5, -5022.0, 4416.0
+GY25 = DY025 - (L.get("r28") or {}).get("moved", 0.0)     # r28: the gate out 11 m to the round deck's wall (y -5033)
 DOOR_Y25 = _SY0 + 8.303
 SHIP = R25.get("ship") or {}
 ok("the layout records r25 (ship, round doors, Orbital Air, NCX, Brendans, lights)",
@@ -3645,7 +3681,7 @@ _sp25 = OA.get("sky_entrance") or {}
 _letters25 = [o for o in added.values() if o["Name"].startswith("sky port sign ")]
 _ltop25 = max([design(o["Transform"]["Position"])[2] for o in _letters25] or [0]) + 0.62
 _OAL25 = {"x": (-14.935, 14.924), "y": (-0.003, 0.869), "z": (-10.078, 10.105)}     # the sign's box (its letters face +y)
-_hdr25 = [o for o in added.values() if o["Name"] == "sky deck gate header"]
+_hdr25 = [o for o in list(added.values()) + list(s_added.values()) if o["Name"] == "sky deck gate header"]   # r28: rebuilt in the Sky Port's project
 _hz25 = (design(_hdr25[0]["Transform"]["Position"])[2], design(_hdr25[0]["Transform"]["Position"])[2] +
          4.0 * _hdr25[0]["Transform"]["Scale"]["Z"]) if len(_hdr25) == 1 else (0, 0)
 ok("the sky entrance: Orbital Air's sign over the SKY PORT letters on the gate's header (3.43 x 2.32 m, facing the deck), "
@@ -3653,7 +3689,7 @@ ok("the sky entrance: Orbital Air's sign over the SKY PORT letters on the gate's
    len(_sky25) == 1 and len(_hdr25) == 1 and abs(yaw_of(_sky25[0])) < 0.01 and abs(_hz25[1] - (DECK25 + 7.0)) < 0.01 and
    design(_sky25[0]["Transform"]["Position"])[2] + _OAL25["z"][0] * _sp25.get("scale", 0) >= _ltop25 + 0.05 and
    _hz25[1] - 0.1 <= design(_sky25[0]["Transform"]["Position"])[2] + _OAL25["z"][1] * _sp25.get("scale", 0) <= _hz25[1] - 0.05 and
-   abs(design(_sky25[0]["Transform"]["Position"])[1] - (DY025 + 0.05)) < 0.001, (len(_sky25), _ltop25, _hz25))
+   abs(design(_sky25[0]["Transform"]["Position"])[1] - (GY25 + 0.05)) < 0.001, (len(_sky25), _ltop25, _hz25))
 # the header's back face: every wall panel has one face; the header now has two, back to back on the gate's line
 _hb25 = [o for o in added.values() if o["Name"] == "sky deck gate header (gangway side)"]
 _hbok25 = len(_hb25) == 1 and abs(abs(yaw_of(_hb25[0])) - 180.0) < 0.01 and _hb25[0]["Mesh"]["Path"] == _hdr25[0]["Mesh"]["Path"] \
@@ -3661,7 +3697,7 @@ _hbok25 = len(_hb25) == 1 and abs(abs(yaw_of(_hb25[0])) - 180.0) < 0.01 and _hb2
 if _hbok25:
     _hp25 = design(_hb25[0]["Transform"]["Position"])
     # yaw 180: local x -6..0 runs east of the pivot, the face (local y 0.202) lies 0.202 m south of it
-    _hbok25 = abs(_hp25[0] - (XC25 - 4.0)) < 0.01 and abs(_hp25[1] - 0.202 - DY025) < 0.002 and \
+    _hbok25 = abs(_hp25[0] - (XC25 - 4.0)) < 0.01 and abs(_hp25[1] - 0.202 - GY25) < 0.002 and \
         abs(_hp25[2] - _hz25[0]) < 0.01 and abs(_hb25[0]["Transform"]["Scale"]["X"] * 6.0 - 8.0) < 0.01 and \
         abs(_hb25[0]["Transform"]["Scale"]["Z"] * 4.0 - (_hz25[1] - _hz25[0])) < 0.01
 ok("the header's back face (the gangway's side: its letters no longer show through it), on the gate's line, the same "
@@ -3669,8 +3705,8 @@ ok("the header's back face (the gangway's side: its letters no longer show throu
 _arr25 = [o for o in added.values() if o["Name"] == "Orbital Air sign (Sky Port, arrivals)"]
 _ap25 = _sp25.get("arrivals") or {}
 _as25 = _ap25.get("scale", 0)
-_beam25 = [o for o in added.values() if o["Name"] == "sky port gangway roof beam" and
-           abs(design(o["Transform"]["Position"])[1] - DY025) < 0.05]
+_beam25 = [o for o in list(added.values()) + list(s_added.values()) if o["Name"] == "sky port gangway roof beam" and
+           abs(design(o["Transform"]["Position"])[1] - GY25) < 0.05]
 _A27 = (L.get("r27") or {}).get("airlock") or {}
 _gate27 = next((x_ for x_ in (_A27.get("doors") or []) if x_.get("id") == "D028"), {})
 _cface27 = (_gate27.get("faces") or {}).get("chamber", DY025)
@@ -3685,7 +3721,7 @@ for o in _arr25:
 ok("and for the arrivals walking up the gangway: the sign either side of the door on the bulkhead's gangway face (r27: the "
    "airlock's chamber face, 5 cm off it; 2.0 x 1.35 m), clear of the door's walls and the gangway's sides, under the roof's "
    "glass (r27: the roof beam at the gate is gone)",
-   len(_arr25) == 2 and not _beam25 and abs(_cface27 - (DY025 - 1.1)) < 0.001 and not _bad25 and
+   len(_arr25) == 2 and not _beam25 and abs(_cface27 - (GY25 - 1.1)) < 0.001 and not _bad25 and
    sorted(round(design(o["Transform"]["Position"])[0] - XC25, 3) for o in _arr25) == [-2.875, 2.875], _bad25)
 _bills25 = OA.get("billboards") or []
 _bd25 = OA.get("billboard_dims") or {}
@@ -3793,7 +3829,7 @@ LT25 = R25.get("lights") or {}
 if ld is not None:
     _ls25 = [o for o in ld["Changes"]["Added"].values() if o["Name"] == "accent floor line" and
              abs(design(o["Transform"]["Position"])[0] - XC25) < 4.0 and abs(design(o["Transform"]["Position"])[2] - DECK25) < 0.1 and
-             (-1.3 < design(o["Transform"]["Position"])[1] - DY025 < 0.1 or abs(design(o["Transform"]["Position"])[1] - (DOOR_Y25 + 3.0)) < 0.8)]
+             (-1.3 < design(o["Transform"]["Position"])[1] - GY25 < 0.1 or abs(design(o["Transform"]["Position"])[1] - (DOOR_Y25 + 3.0)) < 0.8)]
     _at25 = sorted(round(design(o["Transform"]["Position"])[1], 3) for o in _ls25)
     _want25 = sorted(round(f_, 3) for x_ in (_A27.get("doors") or []) for f_ in (x_["faces"]["chamber"], x_["faces"]["outer"])
                      for _ in range(2))
@@ -3913,8 +3949,9 @@ for corp_, plane_, facing_, top_ in (("Arasaka", -5003.509, -1, LOGOS26.get("Ara
     for b_ in _beams26:
         if -0.2 < (b_[1] - plane_) * facing_ < 1.0 and (top_ is None or top_ > b_[2] - 0.30 - 0.3):
             _hid26.append((corp_, round(b_[1], 3), top_))
-ok("the deck's 8 glass roof beams hide no sign's top (each sign 0.3 m under a beam that runs in front of its face)",
-   len(_beams26) == 8 and not _hid26, _hid26)
+_nb26 = 8 - ((L.get("r28") or {}).get("gone") or {}).get("sky deck glass roof beam", 0)     # r28: the square's roof beams went
+ok("the deck's %d glass roof beams hide no sign's top (each sign 0.3 m under a beam that runs in front of its face)" % _nb26,
+   len(_beams26) == _nb26 and not _hid26, (len(_beams26), _hid26))
 
 # ============================================================================================== r26b
 print("== r26b: the round doors' bulkheads sealed round the bore")
@@ -4047,9 +4084,9 @@ for dr in (A27.get("doors") or []):
        abs(dd["cy"] - dr["pivot"][1]) < 0.001 and abs(dd["yaw"] - dr["yaw"]) < 0.01 and
        (dr["chamber"][1] > 0.99 if did == "D712" else dr["chamber"][1] < -0.99), (did, pe, e and _yaw27(e)))
     if did == "D028":
-        ok("D028: its outer face in the deck's south wall (y %.3f: the deck's walls and the gate's header in that plane), its "
-           "chamber face 1.1 m into the gangway" % DY025,
-           abs(dr["faces"]["outer"] - DY025) < 1e-6 and abs(dr["faces"]["chamber"] - (DY025 - 1.1)) < 1e-6, dr["faces"])
+        ok("D028: its outer face in the round deck's wall (y %.3f: r28, the gate out 11 m with the circle; the gate's header in "
+           "that plane), its chamber face 1.1 m into the gangway" % GY25,
+           abs(dr["faces"]["outer"] - GY25) < 1e-6 and abs(dr["faces"]["chamber"] - (GY25 - 1.1)) < 1e-6, dr["faces"])
     else:
         _end27 = [o for o in added.values() if o["Name"] == "gangway end wall"]
         _ey27 = max([design(o["Transform"]["Position"])[1] for o in _end27] or [0])
@@ -4197,7 +4234,8 @@ if os.path.exists(_cfg27):
            _want27[("top", "up")], _want27[("bottom", "up")], _tb.get("depth", 0)),
        not _bad27 and _tf is not None and _tt is not None and -_tb.get("half", 0) <= _tf < _tt <= _tb.get("half", 0) and
        'effect = "ep1\\\\fx\\\\quest\\\\q305\\\\cerberus\\\\q305_cerberus_steam_jet.effect"' in _st27 and
-       re.search(r'doors = \{ D028 = \{ arrive = "front" \} \}', _ct27) is not None, _bad27)
+       re.search(r'doors = \{ D028 = \{ arrive = "front" \}, D713 = \{ arrive = "front" \}, D715 = \{ arrive = "front" \} \}',
+                 _ct27) is not None, _bad27)
 else:
     print("  (resources/crystal_palace not next to the world: the steam's config is not checked here)")
 # the strips along the gangway's glass end at the bulkheads (none runs into one); the roof beam at the gate gone
@@ -4219,6 +4257,99 @@ ok("no accent strip runs into a bulkhead: %d along the glass cut at their faces 
    not _cross27 and len(_ss27.get("cut") or []) == 4 and _ss27.get("added") == 2 and
    not [o for o in added.values() if o["Name"] == "sky port gangway roof beam" and abs(design(o["Transform"]["Position"])[1] - DY025) < 0.05],
    _cross27[:3])
+
+# ============================================================================================== r28
+# The owner (2026-11-19): "the sky deck needs arrival entrance and desk for staff and checkpoints like ncx spaceport has
+# with scanners ... extend the lobby out ... 1 or 2 more shuttles and entrances around the lobby skydeck ... make it wrap
+# around in a perfect circle". The Sky Deck a circle of r 33 round the station's axis, dock 1 turned 120 and 240 degrees
+# for docks 2 and 3, an NCX-style checkpoint between each dock's gate and the deck -- a project of its own
+# (world/crystal_palace_skyport.ncwe, the resource crystal_palace_skyport).
+print("== r28: the round Sky Deck, three docks, the arrival checkpoints")
+ok("the layout records r28 and the Sky Port's project is there (%s)" % R28.get("file"), bool(R28) and spd is not None, SP_PATH)
+if spd is not None:
+    _sz28 = os.path.getsize(SP_PATH)
+    _cnt28 = (R28.get("counts") or {}).get("skyport") or {}
+    ok("the project: \"Crystal Palace - Sky Port\", %d added, %d elements, %d collision boxes, %.2f MiB" % (
+        len(s_added), len(s_elements), len(s_collisions), _sz28 / 1048576.0),
+       spd.get("Name") == "Crystal Palace - Sky Port" and spd.get("Id") == "7d2e5c1a-28a0-4b8e-9c31-5a3f0b2d6e28" and
+       len(s_elements) == _cnt28.get("elements") and len(s_collisions) == _cnt28.get("collisions") and
+       _sz28 < 64 * 1048576 and not spd["Changes"]["Modified"], (_cnt28, len(s_added), len(s_elements), len(s_collisions)))
+    RR28 = R28.get("radius", 33.0)
+    C28 = R28.get("centre") or [CX, CY]
+    # the wall: every piece's line on the circle (its pivot within the module's depth of it)
+    _walls28 = [o for o in s_added.values() if o["Name"] == "sky deck wall"]
+    _off28 = [round(math.hypot(design(o["Transform"]["Position"])[0] - C28[0], design(o["Transform"]["Position"])[1] - C28[1]), 2)
+              for o in _walls28]
+    _gates28 = R28.get("gates") or []
+    _ends28 = [p_ for w_ in (R28.get("wall") or []) for p_ in (w_["a"], w_["b"])]
+    _onc28 = all(abs(math.hypot(p_[0] - C28[0], p_[1] - C28[1]) - RR28) < 0.01 or
+                 any(math.hypot(p_[0] - g_[k_][0], p_[1] - g_[k_][1]) < 0.01 for g_ in _gates28 for k_ in ("w", "e")) for p_ in _ends28)
+    ok("the round wall: %d pieces, every chord's ends on the circle of r %.1f (or at a gate's corner), every piece on its line" % (
+        len(_walls28), RR28), _walls28 and _onc28 and all(RR28 - 1.5 <= r_ <= RR28 + 0.5 for r_ in _off28) and len(_gates28) == 3,
+       (min(_off28 or [0]), max(_off28 or [0])))
+    # the floor: everywhere between the lift core and the wall (sampled every 4 degrees at four radii), as the game has it
+    _hole28 = [(a_, r_) for a_ in range(0, 360, 4) for r_ in (21.0, 25.0, 29.0, RR28 - 0.3)
+               if not floor15((C28[0] + r_ * math.cos(math.radians(a_)), C28[1] + r_ * math.sin(math.radians(a_)), 4416.0))]
+    ok("floor all round the round deck (every 4 degrees at r 21, 25, 29 and 32.7)", not _hole28, _hole28[:4])
+    _DW28 = ("ONE", "TWO", "THREE")
+    for d_ in (R28.get("docks") or []):
+        n_, rot_ = d_["n"], d_["rot"]
+        ix_, iy_ = d_["checkpoint"]["inward"]
+        sfx_ = "" if n_ == 1 else " (dock %d)" % n_
+        # the gate and the hatch: their doors in the layout, at the round wall's line on the dock's axis
+        _gd = next((dd for dd in DR if dd["id"] == d_["gate"]), None)
+        _hd = next((dd for dd in DR if dd["id"] == d_["hatch"]), None)
+        _u_gate = None if _gd is None else -((_gd["cx"] - C28[0]) * ix_ + (_gd["cy"] - C28[1]) * iy_)
+        ok("dock %d (%d deg): its gate %s and hatch %s, the gate's door on the round wall's line (%.2f m out on the dock's axis)" % (
+            n_, rot_, d_["gate"], d_["hatch"], _u_gate or 0), _gd is not None and _hd is not None and
+           _u_gate is not None and abs(_u_gate - R28.get("u_gate", 33.0)) < 1.2, (_gd and (_gd["cx"], _gd["cy"])))
+        # the three scanner gates where the layout has them (bottom and top), on both projects' view
+        _sg = [o for o in s_added.values() if o["Name"] == "checkpoint scanner gate" + sfx_]
+        _bad_sg = [g_["n"] for g_ in d_["checkpoint"]["gates"] if not any(
+            math.hypot(design(o["Transform"]["Position"])[0] - g_["x"], design(o["Transform"]["Position"])[1] - g_["y"]) < 0.01
+            for o in _sg)]
+        ok("dock %d: three scanner gates (Arasaka's security gate) where the layout says, turned with the dock" % n_,
+           len(_sg) == 3 and not _bad_sg and all(abs(((yaw_of(o) - rot_) + 180.0) % 360.0 - 180.0) < 0.05 for o in _sg), (len(_sg), _bad_sg))
+        # the band's letters read left to right from where they are seen: ARRIVALS / DOCK n from the lobby, SECURITY
+        # from the gangway's side (r28 QA: they showed through each other when both faces stood on one line)
+        def _reads(names_pred, right_):
+            ls_ = [o for o in s_added.values() if names_pred(o["Name"])]
+            rows_ = {}
+            for o in ls_:
+                p_ = design(o["Transform"]["Position"])
+                rows_.setdefault(round(p_[2], 1), []).append((p_[0] * right_[0] + p_[1] * right_[1], o["Name"]))
+            return [ "".join(nm_.split(" ")[-1] if not nm_.endswith(")") else nm_.split(" (dock")[0].split(" ")[-1]
+                             for _, nm_ in sorted(r_)) for _, r_ in sorted(rows_.items(), reverse=True)]
+        _lobby = _reads(lambda nm_: nm_.startswith("checkpoint sign (dock %d) " % n_), (-iy_, ix_))
+        _arr = _reads(lambda nm_: nm_.startswith("checkpoint sign ") and not nm_.startswith("checkpoint sign (") and
+                      nm_.endswith(sfx_) and len(nm_.replace(sfx_, "").split(" ")[-1]) == 1, (iy_, -ix_))
+        ok("dock %d: the sign band reads ARRIVALS over DOCK %s from the lobby and SECURITY from the gangway's side" % (n_, _DW28[n_ - 1]),
+           _lobby == ["ARRIVALS", "DOCK" + _DW28[n_ - 1]] and _arr == ["SECURITY"], (_lobby, _arr))
+        # the staff desk: the counter and its collision, its SECURITY, the staff's point behind it
+        _dk = [o for o in s_added.values() if o["Name"] == "checkpoint desk" + sfx_]
+        _dc = [c_ for c_ in s_collisions.values() if c_["Name"] == "checkpoint desk collision" + sfx_]
+        ok("dock %d: the staff desk (a marble counter, its collision) by the checkpoint's way out" % n_, len(_dk) == 1 and len(_dc) == 1,
+           (len(_dk), len(_dc)))
+    # the package: crystal_palace_skyport, exported by NCWE Studio from this very project
+    _res28 = os.path.join(os.path.dirname(os.path.abspath(world_path)), "..", "resources", "crystal_palace_skyport")
+    if os.path.isdir(_res28):
+        _man28 = json.loads(open(os.path.join(_res28, "ncwe-export.json"), "rb").read().decode("utf-8-sig"))
+        _o7728 = open(os.path.join(_res28, "open77.lua")).read()
+        _zip28 = os.path.join(_res28, _man28.get("package") or "dist/crystal-palace-skyport.zip")
+        _zb28 = open(_zip28, "rb").read() if os.path.exists(_zip28) else b""
+        ok("the resource crystal_palace_skyport %s: Studio's export of this project (%d added, %d elements), its package as its "
+           "manifest says (%d bytes, sha256 %s...), preloaded as crystal_palace_skyport-assets" % (
+               _man28.get("version"), _man28["changes"]["Added"], _man28["changes"]["Elements"], len(_zb28), _man28.get("sha256", "")[:12]),
+           _man28.get("projectId") == spd.get("Id") and _man28.get("resource") == "crystal_palace_skyport" and
+           _man28["changes"]["Added"] == len(s_added) and _man28["changes"]["Elements"] == len(s_elements) and
+           not _man28["changes"]["Transformed"] and not _man28["changes"]["Deleted"] and
+           hashlib.sha256(_zb28).hexdigest() == _man28.get("sha256") and len(_zb28) == _man28.get("bytes") and
+           "sourceExport" not in _man28 and re.search(r'^resource "crystal_palace_skyport"$', _o7728, re.M) and
+           re.search(r'^version "%s"$' % re.escape(_man28.get("version", "")), _o7728, re.M) and
+           re.search(r'^preload_mod "%s"$' % re.escape(_man28.get("package", "")), _o7728, re.M) and
+           _man28.get("requiredMod") == "crystal_palace_skyport-assets", _man28.get("projectId"))
+    else:
+        print("  (resources/crystal_palace_skyport not next to the world: the package is not checked here)")
 
 print("== r17: the project's size")
 _size = os.path.getsize(world_path)

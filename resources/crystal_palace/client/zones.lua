@@ -23,7 +23,7 @@ end
 
 -- the part of the palace a sector belongs to: rules on its id, the first that matches
 local PARTS = {
-    { "^T2", "HEAD ADMIN DOME" }, { "^SH$", "SKY PORT" }, { "^T[13]$", "SKY PORT" },
+    { "^T2", "HEAD ADMIN DOME" }, { "^SH[BC]?$", "SKY PORT" }, { "^T3[BC]?$", "SKY PORT" }, { "^T1$", "SKY PORT" },
     { "^SR%d", "STAFF RESIDENCES" }, { "^S[LPR]$", "STAFF RESIDENCES" },
     { "^C0$", "GRAND LIFT" }, { "^C6$", "NORTH LIFT" },
     { "^C[17]$", "RING L / WALKWAY" }, { "^C[28]$", "RING U / WALKWAY" },
@@ -48,6 +48,9 @@ local function words(z)
     if room then
         return "Room " .. room, string.upper(tostring(z.name)), z.guard ~= nil
     end
+    -- r28: the Sky Port's three docks: "Shuttle cabin (dock 2)" shows as Shuttle cabin, SKY PORT / DOCK 2
+    local base, dock = tostring(z.name):match("^(.-) %(dock (%d+)%)$")
+    if base then return base, partOf(z.sector) .. " / DOCK " .. dock, z.guard ~= nil end
     return tostring(z.name), partOf(z.sector), z.guard ~= nil
 end
 

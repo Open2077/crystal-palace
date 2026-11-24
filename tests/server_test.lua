@@ -112,7 +112,7 @@ end
 -- boot
 TriggerEvent("onResourceStart", "crystal_palace")
 H.run(H.now + 10)
-check("starts and logs the layout", H.find("started 0%.19%.1: build") ~= nil, H.logs[1])
+check("starts and logs the layout", H.find("started 0%.20%.0: build r28") ~= nil, H.logs[1])
 -- r22: the guards and the sectors each holds (the deploy kit checks the VIP rooms' guard and that none is unset)
 check("logs its guards: the VIP rooms' guard holds the three VIP rooms, every guarded sector has settings",
     H.find("guards: crew 1 %(eject%), dome 3 %(eject%), maintenance 1 %(eject%), residences 11 %(eject%), staff 2 %(warn%), vip 3 %(out%)$") ~= nil
@@ -121,8 +121,9 @@ check("server sky absent is logged once", H.count("not set by the server") == 1)
 -- r26: the airlock module loads with the rest (its own tests: airlock_server_test.lua); this stand-in server has no
 -- package audio and no effects registry, which its start line says
 check("r26: the airlock's start line with the others: D028 (r27: its crevices' jets and vapour), the sounds played by the games (r26b), the effects API this server lacks",
-    H.find("airlock: on %-%- 1 door%(s%): D028 sky deck gate %(arrivals from its front, 28 jets: 16 up the sides, 6 over and 6 "
-        .. "under the leaf, both faces; 4 vapour%); .-sounds each game's own %(cues .-NO Open77%.effects") ~= nil)
+    H.find("airlock: on %-%- 3 door%(s%): D028 sky deck gate %(arrivals from its front, 28 jets: 16 up the sides, 6 over and 6 "
+        .. "under the leaf, both faces; 4 vapour%), D713 sky deck gate 2 %(.-%), D715 sky deck gate 3 %(.-%); .-sounds each "
+        .. "game's own %(cues .-NO Open77%.effects") ~= nil)
 
 -- 1. cp_go from NCX
 at(1, cfg.ncx.arrival, 0)
@@ -414,7 +415,15 @@ Open77.routingBuckets = savedRB
 
 -- 12. the join spawn: every joiner starts at Here (r26b: in the NCX ship's cabin), in the station's bucket -- once ALIVE
 local SP = cfg.spawn.point
-local function atSpawn(id) return P[id] ~= nil and CrystalPalace.distance(P[id].pos, SP) < 0.5 end
+-- r28: joiners take turns between the three docks' cabins (CrystalPalace.spawnSpots): "at the spawn" is at any of them
+local function atSpawn(id)
+    if P[id] == nil then return false end
+    for _, spot in ipairs(CrystalPalace.spawnSpots) do
+        if CrystalPalace.distance(P[id].pos, spot.point) < 0.5 then return true end
+    end
+    return false
+end
+local CABINS = { SH = true, SHB = true, SHC = true }
 local function posOf(id) return P[id] and ("%.1f %.1f %.1f b%s"):format(P[id].pos.x, P[id].pos.y, P[id].pos.z, tostring(P[id].bucket)) or "gone" end
 local WATSON = { x = -1430.26, y = 1257.66, z = 23.09 }       -- where another resource's placement puts them
 local PREGAME = { x = 2566.90, y = 112.60, z = 78.61 }        -- where a real game stands before its first placement
@@ -478,7 +487,19 @@ local function mirrored(id, pattern)
     return false
 end
 check("spawn: the start line names the point, bucket, sector and the waits",
-    H.find("join spawn: on %-%- every joiner starts at Here %(%-14996%.3 10439%.8 15416%.0 heading 91%.8%) in bucket 77, SH Shuttle cabin; once alive and still 1%.5 s %(not before 2%.5 s after the gate%), up to 8 tries, guard 10 s, placements undone for 10 min, up to 3 put%-backs; lines mirrored to the player's game log: yes") ~= nil)
+    H.find("join spawn: on %-%- every joiner starts at Here %(%-14996%.3 10439%.8 15416%.0 heading 91%.8%) in bucket 77, SH Shuttle cabin %(dock 1%); once alive and still 1%.5 s %(not before 2%.5 s after the gate%), up to 8 tries, guard 10 s, placements undone for 10 min, up to 3 put%-backs; lines mirrored to the player's game log: yes") ~= nil)
+-- r28: the same spot in each dock's cabin, the point turned about the axis with the dock (120 and 240 degrees)
+check("r28 spawn: the start line lists the three docks' spots, the point turned with each dock",
+    H.find("join spawn: joiners take turns between 3 docks' cabins: dock 1 %-14996%.3 10439%.8 15416%.0 heading 91%.8; dock 2 %-14949%.7 10533%.3 15416%.0 heading 211%.8; dock 3 %-15054%.0 10526%.9 15416%.0 heading 331%.8") ~= nil,
+    (function() for i = #H.logs, 1, -1 do if H.logs[i]:find("joiners take turns") then return H.logs[i] end end end)())
+check("r28 spawn: each dock's spot is in that dock's cabin (SH, SHB, SHC)", (function()
+    local want = { "SH", "SHB", "SHC" }
+    for i, spot in ipairs(CrystalPalace.spawnSpots) do
+        local _, sct = CrystalPalace.describe(spot.point)
+        if not sct or sct.id ~= want[i] then return false end
+    end
+    return #CrystalPalace.spawnSpots == 3
+end)())
 check("shuttle: the start line names both commands", H.find("shuttle: /shuttle and /cp_shuttle open to everyone; down from anywhere") ~= nil)
 
 -- a joiner at NCX, nobody else placing them
@@ -722,7 +743,7 @@ check("shuttle: a failed landing is tried again",
 at(44, cfg.ncx.arrival, 0)
 H.command("cp_shuttle", 44)
 H.run(H.now + 3000)
-check("shuttle: /cp_shuttle is the same command", sectorId(44) == "SH", sectorId(44))
+check("shuttle: /cp_shuttle is the same command", CABINS[sectorId(44)] ~= nil, sectorId(44))
 H.run(H.now + 40000)
 check("shuttle: /cp_shuttle flight docks", H.find("shuttle #%d+: player 44 docked at the Sky Port") ~= nil)
 -- the client's settle budget: the longest for a far move, the default for a hop on the station
@@ -795,7 +816,9 @@ local function fallSeq(id)
 end
 local A = cfg.ncx.arrival
 
-check("seats: the start line names the seats and the posture", H.find("shuttle: seats on %-%- 44 seats, the chair posture 0%.40 m in front of each seat's pivot and 0%.05 m above the floor, third person while seated") ~= nil)
+check("r28 shuttle: the start line names the three shuttles, one at each dock", H.find("shuttle: 3 shuttle%(s%), one at each dock: dock 1 %-14985%.5 10439%.7 15416%.0 %(SH%); dock 2 %-14955%.0 10542%.7 15416%.0 %(SHB%); dock 3 %-15059%.5 10517%.6 15416%.0 %(SHC%)") ~= nil,
+    (function() for i = #H.logs, 1, -1 do if H.logs[i]:find("one at each dock") then return H.logs[i] end end end)())
+check("seats: the start line names the seats and the posture", H.find("shuttle: seats on %-%- 132 seats, the chair posture 0%.40 m in front of each seat's pivot and 0%.05 m above the floor, third person while seated") ~= nil)
 check("landing: the start line names the guard", H.find("landing guard: on %-%- after a move across the map a player who sinks more than 3 m below the mark is put back on it for 12 s %(up to 3 times%)") ~= nil)
 check("ncx: flights down land in the terminal, at the server owner's point", math.abs(A.x + 3576.30) < 0.001 and
     math.abs(A.y - 383.35) < 0.001 and math.abs(A.z - 32.12) < 0.001 and math.abs(A.heading - 89.8) < 0.001, fmtP(A))
@@ -841,14 +864,14 @@ ANIM.refuseNext[62] = "player_unavailable"     -- the platform's answer right af
 H.command("shuttle", 62)
 H.run(H.now + 4000)
 local up = callsFor(62, c0 + 1)[1]
-check("seats: the flight up seats the player too", up ~= nil and sectorId(62) == "SH", posOf(62))
-check("seats: ...after a move across the map that is watched like a landing", H.find("travel: player 62 %-> the shuttle cabin %(seat 4B%) .- settle budget 30 s", m0) ~= nil)
+check("seats: the flight up seats the player too", up ~= nil and CABINS[sectorId(62)] ~= nil, posOf(62))
+check("seats: ...after a move across the map that is watched like a landing", H.find("travel: player 62 %-> the shuttle cabin %(seat 4B[/%d]*%) .- settle budget 30 s", m0) ~= nil)
 check("seats: a refusal that passes (player_unavailable right after the bucket change) is tried again",
-    H.find("player 62 cannot sit down in seat 4B yet %(player_unavailable%): trying again in 1%.5 s %(1/4%)", m0) ~= nil and
+    H.find("player 62 cannot sit down in seat 4B[/%d]* yet %(player_unavailable%): trying again in 1%.5 s %(1/4%)", m0) ~= nil and
     H.find("shuttle #%d+: player 62 sits down in seat 4B", m0) ~= nil)
 H.run(H.now + 36000)
 check("seats: stands up when docked, still in the cabin", up ~= nil and stopped(up.handle) and
-    H.find("player 62 stands up from seat 4B %(docked%)", m0) ~= nil and H.find("shuttle #%d+: player 62 docked at the Sky Port .- still in the cabin", m0) ~= nil)
+    H.find("player 62 stands up from seat 4B[/%d]* %(docked%)", m0) ~= nil and H.find("shuttle #%d+: player 62 docked at the Sky Port.- still in the cabin", m0) ~= nil)
 
 -- c. the platform refuses the posture: they fly standing, and land
 m0 = #H.logs
@@ -979,9 +1002,15 @@ H.command("shuttle", 74)
 at(75, { x = A.x - 30, y = A.y, z = A.z }, 0)
 H.command("shuttle", 75)
 H.run(H.now + 2500)
-check("ncx: /shuttle at the old gate still flies up", H.find("shuttle #%d+: player 73 boards at NCX gate", m0) ~= nil and sectorId(73) == "SH", posOf(73))
-check("ncx: /shuttle at the launch pad flies up", H.find("shuttle #%d+: player 74 boards at NCX pad", m0) ~= nil and sectorId(74) == "SH", posOf(74))
-check("ncx: /shuttle in the terminal flies up", H.find("shuttle #%d+: player 75 boards at NCX terminal", m0) ~= nil and sectorId(75) == "SH", posOf(75))
+check("ncx: /shuttle at the old gate still flies up", H.find("shuttle #%d+: player 73 boards at NCX gate", m0) ~= nil and CABINS[sectorId(73)] ~= nil, posOf(73))
+check("ncx: /shuttle at the launch pad flies up", H.find("shuttle #%d+: player 74 boards at NCX pad", m0) ~= nil and CABINS[sectorId(74)] ~= nil, posOf(74))
+check("ncx: /shuttle in the terminal flies up", H.find("shuttle #%d+: player 75 boards at NCX terminal", m0) ~= nil and CABINS[sectorId(75)] ~= nil, posOf(75))
+-- r28: three flights up at once take the three docks' shuttles in turn
+check("r28 shuttle: three flights up at once board the three docks' shuttles (SH, SHB, SHC)", (function()
+    local got = {}
+    for _, id in ipairs({ 73, 74, 75 }) do got[sectorId(id) or "?"] = true end
+    return got.SH and got.SHB and got.SHC
+end)(), sectorId(73) .. " " .. sectorId(74) .. " " .. sectorId(75))
 at(76, { x = -1500, y = 400, z = 20 }, 0)
 H.command("shuttle", 76)
 H.run(H.now + 200)

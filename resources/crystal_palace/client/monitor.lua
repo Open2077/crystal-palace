@@ -2,7 +2,8 @@
 -- the list of who is in which sector of the palace every few seconds -- after /cp_monitor, or at an operator desk in
 -- the Head Admin Dome's monitoring office -- and this draws it on the right of the screen with NativeUI (ui/monitor.rml;
 -- Open77 clients from op77.212). A game without NativeUI tells the server, which sends the list as a notification
--- instead. Logged as [crystal_palace] monitor: in the game's Open77 log.
+-- instead. r28: at a Sky Port checkpoint desk too, and the panel lists the checkpoints' latest scans over the sectors.
+-- Logged as [crystal_palace] monitor: in the game's Open77 log.
 local DOC = "ui/monitor.rml"
 
 local function log(fmt, ...)
@@ -31,8 +32,8 @@ local function ensure()
     end
     local ok, doc, why = pcall(Open77.ui.create, {
         document = DOC, layer = "hud", zIndex = 30, visible = false,
-        models = { mon = { at = "--:--:--", online = 0, aboard = 0, occupied = 0, alerts = 0, rows = {}, foot = "",
-                           source = "" } },
+        models = { mon = { at = "--:--:--", online = 0, aboard = 0, occupied = 0, alerts = 0, rows = {}, scans = {},
+                           foot = "", source = "" } },
     })
     if not ok or not doc then
         broken = tostring(ok and why or doc)
@@ -68,10 +69,11 @@ RegisterNetEvent("crystal_palace:monitor", function(m)
         return
     end
     local rows = type(m.rows) == "table" and m.rows or {}
+    local scans = type(m.scans) == "table" and m.scans or {}
     local sent, err = pcall(function()
         ui:merge("mon", {
             at = tostring(m.at or ""), online = tonumber(m.online) or 0, aboard = tonumber(m.aboard) or 0,
-            occupied = tonumber(m.occupied) or 0, alerts = tonumber(m.alerts) or 0, rows = rows,
+            occupied = tonumber(m.occupied) or 0, alerts = tonumber(m.alerts) or 0, rows = rows, scans = scans,
             foot = tostring(m.foot or ""), source = tostring(m.source or ""),
         })
         if not shown then ui:show() end
@@ -84,8 +86,8 @@ RegisterNetEvent("crystal_palace:monitor", function(m)
     if not shown then
         shown = true
         lastLog = nowMs()
-        log("on (%s): %d aboard in %d sector(s), %d alert(s)", tostring(m.why), tonumber(m.aboard) or 0, #rows,
-            tonumber(m.alerts) or 0)
+        log("on (%s, %s): %d aboard in %d sector(s), %d alert(s), %d checkpoint scan(s) listed", tostring(m.why),
+            tostring(m.source), tonumber(m.aboard) or 0, #rows, tonumber(m.alerts) or 0, #scans)
     elseif nowMs() - lastLog >= 60000 then
         lastLog = nowMs()
         log("%d update(s) so far; now %d aboard in %d sector(s), %d alert(s)", updates, tonumber(m.aboard) or 0, #rows,

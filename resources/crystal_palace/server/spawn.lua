@@ -59,6 +59,41 @@ do
 end
 local enabled = spc.onJoin == true and problem == nil
 
+-- r28 (0.20.0): the Sky Port has three docks round the station's axis (layout.skyport). With config.spawn.docks the
+-- joiners take turns between the same spot in each dock's cabin: the point turned about the axis with the dock (only
+-- for a point at the Sky Port: within 120 m of the axis, 10 m of the deck's floor). Dock 1's spot is the point itself.
+local SPOTS = {}
+do
+    if point.x then
+        SPOTS[1] = { point = point, label = label, dock = 1, place = place }
+        local sp = CrystalPalace.layout.skyport
+        local c = type(sp) == "table" and sp.centre or nil
+        local atPort = c and math.sqrt((point.x - c.x) ^ 2 + (point.y - c.y) ^ 2) <= 120
+            and math.abs(point.z - (tonumber(sp.floor) or point.z)) <= 10
+        if spc.docks ~= false and atPort and bucket == cfg.bucket then
+            for _, d in ipairs(sp.docks or {}) do
+                local rot = tonumber(d.rot) or 0
+                if d.n ~= 1 and rot % 360 ~= 0 then
+                    local a = math.rad(rot)
+                    local dx, dy = point.x - c.x, point.y - c.y
+                    local pt = { x = c.x + dx * math.cos(a) - dy * math.sin(a), y = c.y + dx * math.sin(a) + dy * math.cos(a),
+                                 z = point.z, heading = (point.heading + rot) % 360 }
+                    -- the same name (the owner's): the log's sector (SHB, SHC) says which dock
+                    SPOTS[#SPOTS + 1] = { dock = d.n, label = label, point = pt, place = (CrystalPalace.describe(pt)) }
+                end
+            end
+        end
+    end
+end
+local nextSpot = 0
+--- the next dock's spot (they take turns)
+local function takeSpot()
+    if #SPOTS == 0 then return nil end
+    nextSpot = nextSpot % #SPOTS + 1
+    return SPOTS[nextSpot]
+end
+CrystalPalace.spawnSpots = SPOTS            -- for the tests
+
 local joins = {}     -- playerId -> the join in progress
 local gen = {}       -- playerId -> generation: a newer join (or a disconnect) ends an older one's thread
 local recent = {}    -- the last 30 joins, newest last
@@ -197,6 +232,7 @@ local watchAfter   -- forward
 --- Place j's player at the point: wait until they can be moved, move them, and on a failure wait and try again.
 --- onPlaced(placed, already) runs when they are there.
 local function placeAt(j, why, onPlaced)
+    local point, label = j.spot and j.spot.point or point, j.spot and j.spot.label or label   -- r28: this join's dock
     CreateThread(function()
         local tries = 0
         while true do
@@ -213,8 +249,16 @@ local function placeAt(j, why, onPlaced)
                 return
             end
             local here = Open77.players.position(j.id)
-            if here and CrystalPalace.distance(here, point) < 3.0 and bucketOf(j.id) == bucket then
-                jlog(j.id, "join: player %d already stands at %s in bucket %s", j.id, label, tostring(bucket))
+            -- r28: already standing at any dock's spot in the bucket counts
+            local standing = nil
+            for _, sp_ in ipairs(SPOTS) do
+                if here and CrystalPalace.distance(here, sp_.point) < 3.0 then standing = sp_ break end
+            end
+            if not standing and here and CrystalPalace.distance(here, point) < 3.0 then standing = j.spot end
+            if standing and bucketOf(j.id) == bucket then
+                if standing ~= j.spot then j.spot = standing end
+                jlog(j.id, "join: player %d already stands at %s in bucket %s", j.id, standing and standing.label or label,
+                    tostring(bucket))
                 onPlaced(here, true)
                 return
             end
@@ -245,6 +289,7 @@ end
 
 local function placed(j)
     return function(at, already)
+        local label, place = j.spot and j.spot.label or label, j.spot and j.spot.place or place
         j.placedAt = now()
         if not already then
             jlog(j.id, "join: player %d placed at %s (%s, %s) %.1f s after the gate opened", j.id, label, fmtPos(at),
@@ -261,6 +306,7 @@ end
 -- After a placement: put the player back when something else moves them away -- a teleport during guardMs, a
 -- placement kill until placementWatchMs after the gate.
 watchAfter = function(j)
+    local label = j.spot and j.spot.label or label
     j.mark = CrystalPalace.movesOf(j.id)
     local life0 = lifeOf(j.id)
     local rev = type(life0) == "table" and tonumber(life0.revision) or nil
@@ -349,7 +395,8 @@ local function startJoin(id, detail, how)
     gen[id] = (gen[id] or 0) + 1
     local session = sessionOf(id)
     taken[id] = session
-    local j = { id = id, gen = gen[id], started = now(), detail = detail and tostring(detail) or "", replaced = 0 }
+    local j = { id = id, gen = gen[id], started = now(), detail = detail and tostring(detail) or "", replaced = 0,
+                spot = takeSpot() }
     j.notBefore = j.started + AFTER_GATE_MS
     joins[id] = j
     CreateThread(function()
@@ -454,6 +501,11 @@ RegisterCommand("cp_spawn", function(source, args)
         return
     end
     local _, phase = lifeOf(target)
+    -- r28: /cp_spawn <id> <dock> picks the dock; else they take turns like the joiners
+    local spot = nil
+    for _, sp_ in ipairs(SPOTS) do if sp_.dock == tonumber(args and args[2]) then spot = sp_ end end
+    spot = spot or takeSpot() or { point = point, label = label }
+    local point, label = spot.point, spot.label
     local ok, reason = CrystalPalace.travel(target, { pos = point, bucket = bucket, label = label }, "cp_spawn by " .. src,
         function(at, why)
             log("cp_spawn: player %d %s", target, at and ("placed at " .. label) or ("NOT placed: " .. tostring(why)))
@@ -533,6 +585,12 @@ AddEventHandler("onResourceStart", function(name)
             "put-backs; lines mirrored to the player's game log: %s; %d player(s) already on the server left alone",
             label, fmtPos(point), point.heading, bucket, tostring(place), secs(SETTLE_MS), secs(AFTER_GATE_MS), RETRIES,
             secs(GUARD_MS), WATCH_MS / 60000, MAX_REPLACE, MIRROR and "yes" or "no", here)
+        if #SPOTS > 1 then
+            local parts = {}
+            for _, sp_ in ipairs(SPOTS) do parts[#parts + 1] = ("dock %d %s heading %.1f"):format(sp_.dock, fmtPos(sp_.point),
+                sp_.point.heading) end
+            log("join spawn: joiners take turns between %d docks' cabins: %s", #SPOTS, table.concat(parts, "; "))
+        end
     else
         log("join spawn: off (%s)", problem or "config.spawn.onJoin is not true")
     end

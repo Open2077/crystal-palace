@@ -755,6 +755,7 @@ exec(open("build25.py").read())         # r25: the NCX ship at the Sky Port, the
 exec(open("build26.py").read())         # r26: Arasaka, Militech and the European Space Agency on the Sky Deck
 exec(open("build26b.py").read())        # r26b: the round doors' bulkheads sealed round the bore (no see-through at their edges)
 exec(open("build27.py").read())         # r27: the Sky Port's two doors are Cynosure's airlock doors (q305_airlock_doors) in a thick industrial bulkhead
+exec(open("build28.py").read())         # r28: the Sky Deck a circle, three docks 120 degrees apart, NCX arrival checkpoints -- the Sky Port a project of its own
 exec(open("build5_shift.py").read())
 p.save(dst)
 CASINO_P.save(_casino_path)
@@ -763,5 +764,8 @@ print("casino project:", dict(CASINO_P.count), "| added", len(CASINO_P.added), "
 LIGHTS_P.save(_lights_path)
 print("lights project:", dict(LIGHTS_P.count), "| added", len(LIGHTS_P.added), "elements", len(LIGHTS_P.elements),
       "collisions", len(LIGHTS_P.collisions), "| %.2f MiB" % (LIGHTS_P.saved_bytes / 1048576.0))
+SKYPORT_P.save(_skyport_path)
+print("sky port project:", dict(SKYPORT_P.count), "| added", len(SKYPORT_P.added), "elements", len(SKYPORT_P.elements),
+      "collisions", len(SKYPORT_P.collisions), "| %.2f MiB" % (SKYPORT_P.saved_bytes / 1048576.0))
 print(dict(p.count), "| added", len(p.added), "elements", len(p.elements), "collisions", len(p.collisions),
       "elevators", len(p.d["Changes"]["Elevators"]))

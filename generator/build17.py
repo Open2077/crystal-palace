@@ -173,6 +173,11 @@ def sector_of(x, y, z):
         elif s["kind"] == "cyl":
             if (x - s["x"]) ** 2 + (y - s["y"]) ** 2 <= s["r"] ** 2:
                 return s
+        elif s["kind"] == "obox":            # r28: an oriented box (docks 2 and 3's gangways and cabins)
+            c_, s_ = _m17.cos(_m17.radians(s["yaw"])), _m17.sin(_m17.radians(s["yaw"]))
+            lx, ly = (x - s["x"]) * c_ + (y - s["y"]) * s_, -(x - s["x"]) * s_ + (y - s["y"]) * c_
+            if abs(lx) <= s["hx"] and abs(ly) <= s["hy"]:
+                return s
         else:
             if r < s["r0"] or r > s["r1"]:
                 continue
