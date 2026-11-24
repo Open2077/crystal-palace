@@ -364,7 +364,7 @@ check("r28b.1 cctv: a game that answers the camera service in a loop has every g
 check("r28b.1 cctv: ... logged with the counts and the reasons its game gave, the player told",
     brk ~= nil and brk:find("its game answered the camera service 25 times in %d+ ms %(%d+ binding%(s%) lost, %d+ failed, %d+ ok%); the reasons it gave: binding_timeout x%d+") ~= nil
     and brk:find(NC .. " grant%(s%) taken back after") ~= nil and brk:find("/cp_cctv clear 6 to try again") ~= nil and
-    lastNote(6) ~= nil and lastNote(6):find("cannot draw the camera feeds") ~= nil, { brk, lastNote(6) })
+    lastNote(6) ~= nil and lastNote(6):find("feeds are off for your game") ~= nil and lastNote(6):find("Press E at the CCTV screens to watch the cameras full screen") ~= nil, { brk, lastNote(6) })
 -- still in the dome, the loop's answers still arriving: not granted again, nothing logged twice
 local n14 = #SVC.calls
 storm(6, 30)

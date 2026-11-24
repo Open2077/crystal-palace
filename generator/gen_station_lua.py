@@ -232,14 +232,22 @@ if CC:
     emit("    -- r28b: the palace's CCTV (server/cctv.lua). cameras: each security camera's lens (x, y, z), its view (yaw: 0 looks")
     emit("    -- along +y, 90 along -x; pitch: negative looks down; fov in degrees) and its area's sector; screens: the six CCTV")
     emit("    -- screens of the monitoring office's video wall -- each screen's middle (x, y, z), its normal into the room (nx, ny,")
-    emit("    -- nz) and its size (w x h metres). Open77's open77_remote_camera draws the live feeds over them.")
+    emit("    -- nz) and its size (w x h metres). Open77's open77_remote_camera draws the live feeds over them. r28b.2: body --")
+    emit("    -- where a player's body waits while they watch the camera from far away (the CCTV view, server/cctv_view.lua): a")
+    emit("    -- floor spot by the camera, out of its picture, clear of doors, lifts, Brendan and the checkpoints")
     emit("    cctv = {")
     emit("        cameras = {")
     for c_ in CC["cameras"]:
         cx_, cy_, cz_ = w(c_["x"], c_["y"], c_["z"])
-        emit("            { id = %s, name = %s, sector = %s, x = %s, y = %s, z = %s, yaw = %s, pitch = %s, fov = %s }," % (
+        b_ = c_.get("body")
+        body_ = ""
+        if b_:
+            bx_, by_, bz_ = w(b_["x"], b_["y"], b_["z"])
+            body_ = ",\n              body = { x = %s, y = %s, z = %s, heading = %s }" % (num(round(bx_, 3)), num(round(by_, 3)),
+                                                                                    num(round(bz_, 3)), num(round(float(b_["heading"]), 3)))
+        emit("            { id = %s, name = %s, sector = %s, x = %s, y = %s, z = %s, yaw = %s, pitch = %s, fov = %s%s }," % (
             json.dumps(c_["id"]), json.dumps(c_["name"]), json.dumps(c_["sector"]), num(round(cx_, 3)), num(round(cy_, 3)),
-            num(round(cz_, 3)), num(round(float(c_["yaw"]), 3)), num(round(float(c_["pitch"]), 3)), num(float(c_["fov"]))))
+            num(round(cz_, 3)), num(round(float(c_["yaw"]), 3)), num(round(float(c_["pitch"]), 3)), num(float(c_["fov"])), body_))
     emit("        },")
     emit("        screens = {")
     for s_ in CC["screens"]:

@@ -140,6 +140,7 @@ end
 AddEventHandler("crystal_palace:zone", function(z)
     if type(z) ~= "table" or z.id == nil or z.id == "-" or z.name == nil then return end
     if not enabled then return end
+    if CrystalPalace.cctvViewing then return end    -- r28b.2: the CCTV view moves the body round the palace
     local id = tostring(z.id)
     local now = nowMs()
     if lastShown[id] and now - lastShown[id] < REPEAT_MS then

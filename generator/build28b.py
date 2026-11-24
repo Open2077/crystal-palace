@@ -143,6 +143,15 @@ for _i, _s in enumerate(reversed(_row28b[7:13])):
     _s.update({"id": "CCTV%d" % (_i + 1), "label": "CCTV %d LIVE" % (_i + 1), "was": _s["id"]})
 p.folder("CP CCTV (r28b)", "#5B6B7C")
 
+# r28b.2: each camera's body spot (where a player's body waits while they watch it from far away: the CCTV view),
+# found in the finished world by generator/cctv_bodies.py and kept in generator/cctv_bodies.json (design frame)
+import json as _json28b
+import os as _os28b
+_bp28b = "cctv_bodies.json" if _os28b.path.exists("cctv_bodies.json") else _os28b.path.join("generator", "cctv_bodies.json")
+_bodies28b = _json28b.load(open(_bp28b)) if _os28b.path.exists(_bp28b) else {}
+for _c in CCTV28B_CAMS:
+    if _c["id"] in _bodies28b:
+        _c["body"] = _bodies28b[_c["id"]]
 R28B_LAYOUT = {"cctv": {"cameras": CCTV28B_CAMS, "screens": CCTV28B_SCREENS, "meshes": CCTV28B_MESHES,
                         "mesh": CAMERA28B, "ahead": AHEAD28B, "drop": DROP28B, "bracket": BRACKET28B}}
 _log28b("cctv: %d cameras (%d new camera meshes; the 3 checkpoints' are r28's), %d screens relabelled (%d old label letters out)"

@@ -18,6 +18,8 @@
 -- screen) until /cp_cctv unpin [screen | all]. Staff in the dome may pin and list; operators (command.cp_cctv) may also
 -- turn the CCTV off and on, move it on and change the cycle.
 -- /cp_cctv [status | list | pin <camera> [screen] | unpin [screen | all] | next | cycle <seconds> | on | off | clear [id]]
+-- r28b.2: /cp_cctv watch [camera | next | prev] and /cp_cctv leave -- the CCTV view (server/cctv_view.lua): any camera full
+-- screen in any game, the player's own view at its lens (the wall's feeds need Open77's remote camera renderer).
 --
 -- r28b.1 (0.21.1): the loop breaker. A game that cannot draw a remote camera -- an Open77 client whose secondary-view
 -- renderer is off (it says "Remote Camera secondary-view renderer disabled" when it starts) -- has each screen's binding
@@ -175,8 +177,8 @@ local function breakLoop(id, s, t)
         .. "client whose remote camera renderer is off loops like this until the server drops it for flooding); %d grant(s) "
         .. "taken back%s after %.1f s in the dome; no feeds for this game until it rejoins (/%s clear %d to try again)",
         id, nameOf(id), why, okN, bad and (" (refused: " .. bad .. ")") or "", v and (t - v.since) / 1000 or 0, COMMAND, id)
-    notify(id, "error", "The CCTV is off for your game: it cannot draw the camera feeds (its remote camera renderer is not "
-        .. "working). Nothing else is affected.", 12000)
+    notify(id, "error", "The wall's CCTV feeds are off for your game (its remote camera renderer is not working). Press E at "
+        .. "the CCTV screens to watch the cameras full screen.", 12000)
 end
 
 -- every answer a game sends the camera service (any resource's presentations): counted per game, per window
@@ -535,6 +537,10 @@ end
 RegisterCommand(COMMAND, function(src, args)
     src = tonumber(src) or 0
     local sub = tostring(args and args[1] or "status"):lower()
+    -- r28b.2: the CCTV view (server/cctv_view.lua) checks its own way who may
+    if (sub == "watch" or sub == "leave") and CrystalPalace.cctvViewCommand then
+        return CrystalPalace.cctvViewCommand(src, args)
+    end
     local function say(kind, text)
         log("cctv: %s", text)
         if src ~= 0 then notify(src, kind, text, 7000) end
@@ -617,6 +623,7 @@ RegisterCommand(COMMAND, function(src, args)
     else
         status()
         for _, line in ipairs(wallReport()) do log("cctv:   %s", line) end
+        if CrystalPalace.cctvViewStatus then CrystalPalace.cctvViewStatus() end
         local wall = {}
         for _, s in ipairs(SCREENS) do wall[#wall + 1] = ("%d %s%s"):format(s.n, onScreen[s.n] and CAMERAS[onScreen[s.n]].name or "-",
             pinned[s.n] and " (pinned)" or "") end

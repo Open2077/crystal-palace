@@ -338,6 +338,8 @@ NEED_BRENDAN=0; [ -f "$KIT/resources/crystal_palace/server/brendan.lua" ] && NEE
 NEED_AIRLOCK=0; [ -f "$KIT/resources/crystal_palace/server/airlock.lua" ] && NEED_AIRLOCK=1; airlockline=""
 # r28b: and the CCTV's (kits with server/cctv.lua; it logs 1.5 s after the resource starts)
 NEED_CCTV=0; [ -f "$KIT/resources/crystal_palace/server/cctv.lua" ] && NEED_CCTV=1; cctvline=""; provline=""
+# r28b.2: and the CCTV view's (kits with server/cctv_view.lua; it logs 2 s after the resource starts)
+NEED_VIEW=0; [ -f "$KIT/resources/crystal_palace/server/cctv_view.lua" ] && NEED_VIEW=1; viewline=""
 while [ "$(date +%s)" -lt "$deadline" ]; do
   sleep 3
   # a server that cannot start at all exits with one line (r24, seen on the copy: "Server startup failed: Resource
@@ -363,10 +365,12 @@ while [ "$(date +%s)" -lt "$deadline" ]; do
   [ -n "$airlockline" ] || airlockline="$(grep -a -m1 -E '\[crystal_palace\] airlock: (on|off) -- [0-9]+ door\(s\)' <<<"$out" || true)"
   [ -n "$cctvline" ] || cctvline="$(grep -a -m1 -E '\[crystal_palace\] cctv: (on|OFF \(config\.cctv\.enabled\)) -- [0-9]+ camera\(s\)' <<<"$out" || true)"
   [ -n "$provline" ] || provline="$(grep -a -m1 -E "\[resource:$CCTV_PROVIDER\] (started|failed)" <<<"$out" || true)"
+  [ -n "$viewline" ] || viewline="$(grep -a -m1 -E '\[crystal_palace\] cctv view: (on|OFF \(config\.cctv\.view\.enabled\)) -- [0-9]+ camera\(s\)' <<<"$out" || true)"
   if [ -n "$listening" ] && [ -n "$world" ] && [ -n "$casino" ] && [ -n "$lights" ] && [ -n "$skyport" ] && [ -n "$travel" ] && [ -n "$station" ] && [ -n "$sky" ] && [ -n "$hotel" ] \
      && [ -n "$lifts" ] && [ -n "$doors" ] && [ -n "$games" ] && [ -n "$gamesline" ] \
      && { [ "$NEED_BRENDAN" = 0 ] || [ -n "$brendanline" ]; } && { [ "$NEED_AIRLOCK" = 0 ] || [ -n "$airlockline" ]; } \
-     && { [ "$NEED_CCTV" = 0 ] || [ -n "$cctvline" ]; } && { [ "$CCTV_ENABLE" = 0 ] || [ -n "$provline" ]; }; then break; fi
+     && { [ "$NEED_CCTV" = 0 ] || [ -n "$cctvline" ]; } && { [ "$CCTV_ENABLE" = 0 ] || [ -n "$provline" ]; } \
+     && { [ "$NEED_VIEW" = 0 ] || [ -n "$viewline" ]; }; then break; fi
   # the server starts resources in resources.load order and STOPS at the first one that fails: no point waiting
   if grep -a -q -E '\[(ERR|FTL)\] Automatic resource start failed' <<<"$out"; then
     log "the server reported a resource that failed to start -- not waiting any longer"; break
@@ -405,6 +409,7 @@ spawndocksline="$(grep -a -m1 -E "\[crystal_palace\] join spawn: joiners take tu
 [ -n "$cctvline" ] || cctvline="$(grep -a -m1 -E '\[crystal_palace\] cctv: (on|OFF \(config\.cctv\.enabled\)) -- [0-9]+ camera\(s\)' <<<"$out" || true)"
 [ -n "$provline" ] || provline="$(grep -a -m1 -E "\[resource:$CCTV_PROVIDER\] (started|failed)" <<<"$out" || true)"
 cctvsetup="$(grep -a -m1 -E '\[crystal_palace\] cctv: set up \(' <<<"$out" || true)"
+[ -n "$viewline" ] || viewline="$(grep -a -m1 -E '\[crystal_palace\] cctv view: (on|OFF \(config\.cctv\.view\.enabled\)) -- [0-9]+ camera\(s\)' <<<"$out" || true)"
 case "$cctvline" in *"cctv: on -- "*)
   # the set-up follows the start line at once, or the service's start (a service this update listed starts after
   # crystal_palace: the CCTV's first try fails, then it sets up as the service starts): give it up to 15 s more
@@ -446,6 +451,7 @@ log "spawn docks: ${spawndocksline:-<not seen>}"
 log "cctv      : ${cctvline:-<not seen>}"
 [ "$CCTV_ENABLE" = 0 ] || log "cctv svc  : ${provline:-<not seen>}"
 log "cctv set up: ${cctvsetup:-<not seen>}"
+[ "$NEED_VIEW" = 0 ] || log "cctv view : ${viewline:-<not seen>}"
 log "games     : ${games:-<not seen>}"
 log "tables    : ${gamesline:-<not seen>}"
 log "resources started: $AFTER_STARTED (before: $BEFORE_STARTED)"
@@ -634,6 +640,18 @@ if [ "$NEED_CCTV" = 1 ]; then
   esac
   case "$cctvsetup" in *"(refused: "*) log "WARNING: the remote camera service refused some of the CCTV's cameras or screens (above): those stay dark" ;; esac
 fi
+# r28b.2: the CCTV view (any camera full screen, in any game: the player's own view at its lens) logs its start line;
+# every camera must have its body spot (where a far camera's watcher waits, from the kit's station list)
+if [ "$NEED_VIEW" = 1 ]; then
+  [ -n "$viewline" ] || put_back "crystal_palace's CCTV view did not log its start line (server/cctv_view.lua failed to load?)"
+  VIEW_CAMS="$(sed -n 's/.*cctv view: [^-]* -- \([0-9][0-9]*\) camera(s), \([0-9][0-9]*\) with a body spot.*/\1 \2/p' <<<"$viewline" | head -n 1)"
+  [ "$VIEW_CAMS" = "${KIT_CCTV_CAMERAS:-0} ${KIT_CCTV_CAMERAS:-0}" ] ||
+    put_back "crystal_palace's CCTV view runs ${VIEW_CAMS:-no} camera(s) / body spot(s), the kit's station list has ${KIT_CCTV_CAMERAS:-0}"
+  case "$viewline" in
+    *"cctv view: OFF"*) log "WARNING: the CCTV view is OFF in this config (config.cctv.view.enabled)" ;;
+    *) log "the CCTV view (r28b.2): ${viewline##*cctv view: }" ;;
+  esac
+fi
 # Night City's doors that ask for a skill (server/ncdoors.lua, r19) log their settings at start: no line = no module
 if [ -f "$KIT/resources/crystal_palace/server/ncdoors.lua" ]; then
   [ -n "$ncdoorsline" ] || put_back "crystal_palace's Night City doors did not log their start line (server/ncdoors.lua failed to load?)"
@@ -738,6 +756,9 @@ fi
 if [ -f "$KIT/resources/crystal_palace/server/scanners.lua" ]; then
   log "in game (r28): the Sky Deck is a perfect circle round the lift core with three docks 120 degrees apart, an NCX ship and its shuttle cabin at each (dock 1 where it was, docks 2 and 3 new), each dock's gate an airlock; between each gate and the deck an NCX-style arrival checkpoint -- three scanner gates, lockers, queue lanes, SECURITY over the gates and ARRIVALS / DOCK n on the deck's side -- and a staff desk beside it. Walking in through a scanner gate scans you: its light sweeps, the scanner sounds, 'SCAN COMPLETE' (never stops anyone); staff at a checkpoint desk (and in /cp_monitor) see the latest scans; joiners and arriving flights take turns between the three docks; players see the world after their next game launch (new world, lights and Sky Port packages)"
   log "in game (operator, r28): /cp_scanners [status | list | on | off | test <dock> [gate] | effect <path>]"
+fi
+if [ "$NEED_VIEW" = 1 ]; then
+  log "in game (r28b.2, staff): in the Head Admin Dome's monitoring office press E at the CCTV screens (\"Watch the CCTV\") -- any of the palace's cameras full screen, live, in any game (no remote camera renderer needed); LEFT / RIGHT switch cameras, E or BACKSPACE leave; /cp_cctv watch [camera] | leave (operators anywhere); a far camera's watcher waits by it hidden and held still, and comes back to the dome"
 fi
 if [ "$NEED_CCTV" = 1 ]; then
   log "in game (r28b): security cameras all round the palace (the three checkpoints, the Sky Deck, the Galleria, the cinema, the Sky Garden, both casinos, the Sky Lounge, the Terrarium, the Snow Realm, the Arms Market, the Food Hall, the Grand Hotel's lobby and the pool deck) live on six screens of the monitoring office's video wall in the Head Admin Dome (CCTV 1..6): only staff in the dome see them (their games draw them); while someone watches, the six cycle round the cameras (one moves on every 10 s); staff in the dome: /cp_cctv [status | list | pin <camera> [screen] | unpin [screen | all]]; operators also: /cp_cctv [next | cycle <seconds> | on | off]"

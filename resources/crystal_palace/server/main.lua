@@ -11,7 +11,7 @@
 local cfg = CrystalPalace.config
 local layout = CrystalPalace.layout
 local RESOURCE = GetCurrentResourceName()
-local VERSION = "0.21.1"
+local VERSION = "0.22.0"
 
 local function log(fmt, ...)
     print(("[crystal_palace] " .. fmt):format(...))
@@ -377,6 +377,8 @@ CrystalPalace.allowed = allowed
 
 local guardState = {}   -- playerId -> sector id the guard last acted on
 local function guardCheck(playerId, pos, sector)
+    -- r28b.2: a body the CCTV view put by a camera is the palace's own doing (its player watches from the dome)
+    if CrystalPalace.cctvAway and CrystalPalace.cctvAway(playerId) then return end
     local guard = sector and sector.guard
     if not guard then guardState[playerId] = nil return end
     if guardState[playerId] == sector.id then return end
@@ -434,7 +436,9 @@ RegisterNetEvent("crystal_palace:sector", function(report)
         notify(id, "info", "Sky Port: shuttle CP-7 to NCX Spaceport boards here. Type /" .. cfg.shuttle.command .. ".", 7000)
     end
     guardCheck(id, pos, sector)
-    if CrystalPalace.hotelUpdate then CrystalPalace.hotelUpdate(id, pos, "sector report") end
+    if CrystalPalace.hotelUpdate and not (CrystalPalace.cctvAway and CrystalPalace.cctvAway(id)) then
+        CrystalPalace.hotelUpdate(id, pos, "sector report")
+    end
 end)
 
 -- ------------------------------------------------------------------ commands

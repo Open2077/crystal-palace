@@ -4412,6 +4412,80 @@ if CC28B:
     ok("six CCTV screens: wall screens of the monitoring wall (1.12 x 0.63 m), each labelled CCTV n / LIVE (their penthouses' "
        "labels gone), facing the operator desks", len(_scrs) == 6 and not _badscr and
        [s_["was"] for s_ in _mo["screens"] if s_.get("was")] == ["PH13", "PH14", "PH15", "PH16", "PH17", "PH18"], _badscr)
+    # r28b.2: the CCTV view's body spots -- where a watcher's body waits by a far camera (hidden, non-solid, held still):
+    # on a floor by the camera, a standing body clear of anything solid, out of the camera's picture, in the camera's own
+    # area, and away from what reacts to a body (doors, Brendan, the lifts' landings, the checkpoints)
+    print("== r28b.2: the CCTV view's body spots")
+    _bodies = [(c_, c_.get("body")) for c_ in _cams]
+    ok("every camera has a body spot (generator/cctv_bodies.json, in the layout)", all(b_ for _, b_ in _bodies),
+       [c_["id"] for c_, b_ in _bodies if not b_])
+    _bfloor, _bclear, _bnear, _barea = [], [], [], []
+    for c_, b_ in _bodies:
+        if not b_:
+            continue
+        under_ = [h_ for h_ in hits((b_["x"], b_["y"], b_["z"] - 0.05))]
+        if not under_:
+            _bfloor.append((c_["id"], b_["z"]))
+        for dz_ in (0.15, 0.6, 1.1, 1.6, 1.9):
+            for a_ in range(0, 360, 45):
+                pt_ = (b_["x"] + 0.35 * math.cos(math.radians(a_)), b_["y"] + 0.35 * math.sin(math.radians(a_)), b_["z"] + dz_)
+                hh_ = hits(pt_)
+                if hh_:
+                    _bclear.append((c_["id"], round(dz_, 2), hh_[0]["Name"]))
+                    break
+        across_ = math.hypot(b_["x"] - c_["x"], b_["y"] - c_["y"])
+        if not (across_ <= 7.0 and 0.8 <= c_["z"] - b_["z"] <= 10.0):
+            _bnear.append((c_["id"], round(across_, 2), round(c_["z"] - b_["z"], 2)))
+        if sector_at(b_["x"], b_["y"], b_["z"] + 1.0) != c_["sector"]:
+            _barea.append((c_["id"], c_["sector"], sector_at(b_["x"], b_["y"], b_["z"] + 1.0)))
+    ok("each spot stands on a floor (a collision box under it)", not _bfloor, _bfloor)
+    ok("a standing body fits at each spot (nothing solid within 0.35 m from 0.15 m to 1.9 m over the floor)", not _bclear, _bclear[:4])
+    ok("each spot is by its camera (within 7 m across, 0.8..10 m under the lens)", not _bnear, _bnear)
+    ok("each spot is in its camera's own area (its streamed room)", not _barea, _barea)
+
+    def _framed(c_, pt_):
+        h_, p_ = math.radians(c_["yaw"]), math.radians(c_["pitch"])
+        f_ = (-math.sin(h_) * math.cos(p_), math.cos(h_) * math.cos(p_), math.sin(p_))
+        d_ = (pt_[0] - c_["x"], pt_[1] - c_["y"], pt_[2] - c_["z"])
+        ahead_ = sum(a * b for a, b in zip(d_, f_))
+        if ahead_ <= 0.05:
+            return False
+        r_ = (math.cos(h_), math.sin(h_), 0.0)
+        u_ = (f_[1] * r_[2] - f_[2] * r_[1], f_[2] * r_[0] - f_[0] * r_[2], f_[0] * r_[1] - f_[1] * r_[0])
+        if u_[2] < 0:
+            u_ = tuple(-v for v in u_)
+        hf_ = math.tan(math.radians(c_["fov"]) / 2.0)
+        return (abs(sum(a * b for a, b in zip(d_, r_))) <= ahead_ * hf_ and
+                abs(sum(a * b for a, b in zip(d_, u_))) <= ahead_ * hf_ * 9.0 / 16.0)
+    _bseen = [c_["id"] for c_, b_ in _bodies if b_ and (_framed(c_, (b_["x"], b_["y"], b_["z"] + 0.2)) or
+                                                       _framed(c_, (b_["x"], b_["y"], b_["z"] + 1.8)))]
+    ok("no spot is in its camera's picture (the watcher never sees the waiting body)", not _bseen, _bseen)
+    _react = []
+    for c_, b_ in _bodies:
+        if not b_:
+            continue
+        for d_ in (L.get("r17") or {}).get("doors", []):
+            dx_, dy_ = d_.get("cx", d_["x"]), d_.get("cy", d_["y"])
+            if abs(b_["z"] - d_["z"]) < 4.0 and math.hypot(b_["x"] - dx_, b_["y"] - dy_) < max(3.0, d_.get("w", 2.0) / 2.0 + 1.5):
+                _react.append((c_["id"], "door " + d_["id"]))
+        for m_ in (L.get("r25") or {}).get("brendans", []):
+            if abs(b_["z"] - m_["z"]) < 4.0 and math.hypot(b_["x"] - m_["x"], b_["y"] - m_["y"]) < 5.0:
+                _react.append((c_["id"], "Brendan " + m_["id"]))
+        for e_ in ch["Elevators"].values():
+            ex_, ey_, ez_ = design(e_["Position"])
+            for f_ in e_["Floors"]:
+                if abs(b_["z"] - (ez_ + f_["Height"])) < 4.0 and math.hypot(b_["x"] - ex_, b_["y"] - ey_) < 9.0:
+                    _react.append((c_["id"], "lift " + e_["Name"]))
+        for dk_ in (L.get("r28") or {}).get("docks", []):
+            zn_ = (dk_.get("checkpoint") or {}).get("zone")
+            if zn_:
+                a_ = math.radians(zn_["yaw"])
+                lx_ = (b_["x"] - zn_["x"]) * math.cos(a_) + (b_["y"] - zn_["y"]) * math.sin(a_)
+                ly_ = -(b_["x"] - zn_["x"]) * math.sin(a_) + (b_["y"] - zn_["y"]) * math.cos(a_)
+                if abs(lx_) <= zn_["hx"] + 1.5 and abs(ly_) <= zn_["hy"] + 1.5 and zn_["z0"] - 2 <= b_["z"] <= zn_["z1"] + 2:
+                    _react.append((c_["id"], "checkpoint %d" % dk_["n"]))
+    ok("no spot where something reacts to a body (3 m of a door's opening, 5 m of Brendan, 9 m of a lift at its floors, "
+       "1.5 m of a checkpoint's scanner zone)", not _react, _react[:4])
 
 print("== r17: the project's size")
 _size = os.path.getsize(world_path)

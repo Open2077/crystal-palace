@@ -1,0 +1,64 @@
+<rml>
+<head>
+    <title>Crystal Palace CCTV</title>
+    <link type="text/rcss" href="nui://open77/open77.rcss"/>
+    <style>
+        body, #root { width: 100%; height: 100%; pointer-events: none; }
+        .corner { position: absolute; width: 46dp; height: 46dp; border-color: #f2f6f8; }
+        #tl { left: 36dp; top: 36dp; border-left-width: 3dp; border-top-width: 3dp; }
+        #tr { right: 36dp; top: 36dp; border-right-width: 3dp; border-top-width: 3dp; }
+        #bl { left: 36dp; bottom: 36dp; border-left-width: 3dp; border-bottom-width: 3dp; }
+        #br { right: 36dp; bottom: 36dp; border-right-width: 3dp; border-bottom-width: 3dp; }
+        #left { position: absolute; left: 60dp; top: 56dp; }
+        #right { position: absolute; right: 60dp; top: 56dp; align-items: flex-end; }
+        #recrow { flex-direction: row; align-items: center; }
+        #dot { width: 14dp; height: 14dp; border-radius: 7dp; background-color: #ff2d3d; margin-right: 8dp; }
+        #dotoff { width: 14dp; height: 14dp; margin-right: 8dp; }
+        #rec { font-family: "Roboto Mono"; font-size: 16dp; color: #ff4d5e; letter-spacing: 3dp; }
+        #cam { display: block; font-family: "Chakra Petch"; font-size: 40dp; color: #f2f6f8; letter-spacing: 2dp; }
+        #name { display: block; font-family: "Chakra Petch"; font-size: 22dp; color: #f2f6f8; letter-spacing: 1dp; }
+        #area { display: block; font-family: "Roboto Mono"; font-size: 12dp; color: #9aa6b4; letter-spacing: 3dp; margin-top: 2dp; }
+        #brand { display: block; font-family: "Roboto Mono"; font-size: 12dp; color: #c9a45c; letter-spacing: 4dp; }
+        #state { display: block; font-family: "Chakra Petch"; font-size: 22dp; color: #8affc1; letter-spacing: 3dp; }
+        #clock { display: block; font-family: "Roboto Mono"; font-size: 18dp; color: #f2f6f8; letter-spacing: 2dp; }
+        #idx { display: block; font-family: "Roboto Mono"; font-size: 12dp; color: #9aa6b4; letter-spacing: 3dp; }
+        #wait { position: absolute; left: 0dp; right: 0dp; top: 45%; align-items: center; }
+        #waittext { display: block; font-family: "Chakra Petch"; font-size: 26dp; color: #f2f6f8; letter-spacing: 4dp; }
+        #waitsub { display: block; font-family: "Roboto Mono"; font-size: 13dp; color: #9aa6b4; letter-spacing: 3dp; margin-top: 6dp; }
+        #hint { position: absolute; left: 0dp; right: 0dp; bottom: 54dp; align-items: center; }
+        #hinttext { padding: 5dp 18dp; font-family: "Roboto Mono"; font-size: 13dp; color: #f2f6f8; letter-spacing: 2dp;
+                    background-color: #0a1220b0; }
+    </style>
+</head>
+<body data-model="cctv">
+<div id="root">
+    <div class="corner" id="tl"></div>
+    <div class="corner" id="tr"></div>
+    <div class="corner" id="bl"></div>
+    <div class="corner" id="br"></div>
+    <div id="left" class="col">
+        <div id="recrow">
+            <div id="dot" data-if="rec"></div>
+            <div id="dotoff" data-if="!rec"></div>
+            <span id="rec">REC</span>
+        </div>
+        <span id="cam">{{cam}}</span>
+        <span id="name">{{name}}</span>
+        <span id="area">{{area}}</span>
+    </div>
+    <div id="right" class="col">
+        <span id="brand">CRYSTAL PALACE SECURITY</span>
+        <span id="state">{{state}}</span>
+        <span id="clock">{{clock}}</span>
+        <span id="idx">CAMERA {{idx}}</span>
+    </div>
+    <div id="wait" class="col" data-if="moving">
+        <span id="waittext">CONNECTING</span>
+        <span id="waitsub">{{cam}}  {{name}}</span>
+    </div>
+    <div id="hint" class="col">
+        <span id="hinttext">{{hint}}</span>
+    </div>
+</div>
+</body>
+</rml>

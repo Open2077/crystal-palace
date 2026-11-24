@@ -294,7 +294,9 @@ CreateThread(function()
         Wait(hcfg.sweepMs)
         for id, pos in pairs(Open77.players.positions() or {}) do
             local pid = tonumber(id)
-            if pid and CrystalPalace.onStation(pos) then update(pid, pos, "sweep")
+            -- r28b.2: a body the CCTV view put by a camera keeps its bucket until it is back
+            if pid and CrystalPalace.cctvAway and CrystalPalace.cctvAway(pid) then -- luacheck: ignore 542
+            elseif pid and CrystalPalace.onStation(pos) then update(pid, pos, "sweep")
             elseif pid and standing[pid] ~= nil then standing[pid] = nil end
         end
     end

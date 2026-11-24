@@ -1,5 +1,5 @@
 resource "crystal_palace"
-version "0.21.1"
+version "0.22.0"
 auto_start true
 
 -- The station's geometry (shared/station.lua, generated with the world build) runs on both sides: the server logs and
@@ -19,6 +19,7 @@ server_script "server/ncdoors.lua"
 server_script "server/medbay.lua"
 server_script "server/scanners.lua"
 server_script "server/cctv.lua"
+server_script "server/cctv_view.lua"
 server_script "server/terrarium.lua"
 server_script "server/brendan_lines.lua"
 server_script "server/brendan_voice.lua"
@@ -35,12 +36,14 @@ client_script "client/terrarium.lua"
 client_script "client/brendan.lua"
 client_script "client/airlock.lua"
 client_script "client/scanners.lua"
+-- r28b.2: the CCTV view (the dome's prompt, the scripted camera at a camera's lens, the overlay)
+client_script "client/cctv.lua"
 
 -- the live staff monitor's panel (client/monitor.lua) and the area-name banner (client/zones.lua), drawn with NativeUI;
 -- r26: the airlock's sounds (the announcer, Windows' text-to-speech made a PA; the vent, the release and the seal,
 -- synthesized); r26b: each game plays them on the server's cue (client/airlock.lua); r26c: Brendan's voice -- every line he
 -- says has its clip (server/brendan_voice.lua), played at the machine by each game near (client/brendan.lua)
-files { "ui/monitor.rml", "ui/zone.rml", "audio/brendan/*.mp3",
+files { "ui/monitor.rml", "ui/zone.rml", "ui/cctv.rml", "audio/brendan/*.mp3",
         "audio/airlock_vent.mp3", "audio/airlock_release.mp3", "audio/airlock_seal.mp3",
         "audio/airlock_pressure_zira.mp3", "audio/airlock_welcome_zira.mp3", "audio/airlock_departure_zira.mp3",
         "audio/airlock_pressure_david.mp3", "audio/airlock_welcome_david.mp3", "audio/airlock_departure_david.mp3",
@@ -73,8 +76,13 @@ web_ui_auto_create false
 -- (client/scanners.lua). r26c: audio.play also plays Brendan's lines at his
 -- machines (client/brendan.lua). r26d: both play with Web Audio on the palace's page (client/audio.lua, WebUI: no permission
 -- of its own); audio.play stays for its fallback, Open77's package audio.
+-- r28b.2: the CCTV view -- camera.script (each game puts its own view at a camera's lens, client/cctv.lua),
+-- players.local.visibility (the watcher's own avatar off their screen meanwhile); the server (server/cctv_view.lua) takes the
+-- watcher's body to a far camera's spot: players.life.visibility (hidden from the other games), players.life.ghost
+-- (non-solid), players.life.freeze (held still) and voice.manage (out of proximity voice there; back afterwards).
 permissions { "players.teleport", "players.life.read", "players.life.falldamage", "players.animations.control",
               "players.screenfx", "world.environment", "network.events", "acl.read", "perspective.policy",
               "world.elevators", "elevators.read", "ui.vanilla.hud", "world.doors", "input.actions",
               "players.stats.apply", "players.damage.apply", "world.props", "audio.network", "world.effects",
-              "audio.play" }
+              "audio.play", "camera.script", "players.local.visibility", "players.life.visibility", "players.life.ghost",
+              "players.life.freeze", "voice.manage" }

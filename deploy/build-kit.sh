@@ -31,6 +31,8 @@ for need in "$ROOT/deploy/deploy.sh" "$ROOT/deploy/rollback.sh" "$ROOT/deploy/to
             "$ROOT/resources/crystal_palace_skyport/open77.lua" "$ROOT/resources/crystal_palace_skyport/dist/crystal-palace-skyport.zip" \
             "$ROOT/resources/crystal_palace/server/scanners.lua" "$ROOT/resources/crystal_palace/audio/checkpoint_scan.mp3" \
             "$ROOT/resources/crystal_palace/server/cctv.lua" \
+            "$ROOT/resources/crystal_palace/server/cctv_view.lua" "$ROOT/resources/crystal_palace/client/cctv.lua" \
+            "$ROOT/resources/crystal_palace/ui/cctv.rml" \
             "$ROOT/resources/crystal_palace_games/open77.lua" "$ROOT/resources/crystal_palace_games/shared/tables.lua" \
             "$ROOT/resources/crystal_palace_games/web/index.html"; do
   [ -e "$need" ] || { say "missing: $need"; exit 1; }

@@ -246,6 +246,22 @@ CrystalPalace.config = {
         breakLoops = true,
         loopWindowMs = 1000,
         loopMax = 24,
+        -- r28b.2: the CCTV view (server/cctv_view.lua, client/cctv.lua). Any game -- one whose remote camera renderer is
+        -- off too -- watches a camera full screen: the player's own view goes to the lens (Open77's scripted camera). Staff
+        -- in the dome press E at the CCTV screens (or /cp_cctv watch [camera]; operators anywhere); the arrows switch,
+        -- E or Backspace leaves. Open77 renders what is streamed round the player's body and refuses a scripted camera
+        -- more than 250 m from it: a camera within localM of where the player stands is watched from there (the body
+        -- held still); for a further one the body waits at the camera's spot (station.lua: cctv.cameras[n].body) --
+        -- hidden, non-solid, held still and out of proximity voice -- and comes back when they leave.
+        view = {
+            enabled = true,
+            localM = 150.0,            -- the Sky Port's four cameras from the dome
+            moveTimeoutMs = 30000,     -- a move of the body that never answers: the body is let go where it is
+            showTimeoutMs = 10000,     -- the game must say it shows the camera within this
+            maxMs = 3600000,           -- the view ends by itself after an hour
+            hideVoice = true,          -- the body away: out of proximity voice (radios keep working)
+            asksPerSecond = 8,         -- requests from one game beyond this are dropped
+        },
     },
 
     -- The Grand Hotel (server/hotel.lua): every room is a private copy. A room's owner and their guests share bucket

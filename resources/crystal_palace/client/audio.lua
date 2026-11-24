@@ -24,7 +24,7 @@
 -- Audio state and rate, how long it took), its Web Audio starting or stopping, a page that never said it is ready, every
 -- failure on the page (once a minute per file and reason), each fallback and why, and a summary every minute after
 -- anything played.
-local VERSION = "0.21.1"
+local VERSION = "0.22.0"
 local RESOURCE = "crystal_palace"
 local UPDATE_MS = 100            -- gain and pan of the page's 3D sounds are worked out this often while they play
 local ADOPT_WAIT_MS = 5000       -- Brendan's page is waited for this long; then the palace makes its own (web/audio.html)
