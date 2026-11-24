@@ -719,7 +719,9 @@ What `deploy.sh` does. Every step goes to `/var/log/crystal-palace/deploy-<time>
 4. **Install.** It copies the five resources in (each with the earlier copy's `data/` folder: `crystal_palace`'s
    is the lifts' learned hashes, `crystal_palace_games`' is every player's casino chips) and adds them to
    `resources.load` as a text edit, so comments and formatting stay. Then it validates the new configuration with
-   the server's own `--check-config`.
+   the server's own `--check-config`, run the way the service runs the server (`tools/checkconfig.py`): the same
+   binary, the same arguments, working directory and environment. From r28.1 that binary can be the server's own
+   executable: Open77 2.50.0+op77.258 is published as one, `Open77.Server`, with no `Open77.Server.dll` beside it.
 5. **Restart and verify.** The server must be listening. All five resources must start, with the station's start line
    (`started 0.19.1: build r27 ... 110 sectors`), the hotel line (`500 rooms ... bucket read yes, bucket move yes`),
    the lifts line (`lifts: 7 station lifts, network elevators on ...`), the sky line, the join spawn line
@@ -747,7 +749,8 @@ What `deploy.sh` does. Every step goes to `/var/log/crystal-palace/deploy-<time>
 6. **Anything off** puts the backup back, restarts, counts the running resources again and exits 1.
 
 Optional environment variables: `CP_WAIT_SECONDS` (default 300), `CP_LOGDIR`, `CP_DOTNET` (default
-`/opt/dotnet/dotnet`), `CP_QUERY_URL`, `CP_SYSTEMCTL`, `CP_JOURNALCTL`.
+`/opt/dotnet/dotnet`; the config check uses it only when the server is stopped and has no `Open77.Server`
+executable), `CP_QUERY_URL`, `CP_SYSTEMCTL`, `CP_JOURNALCTL`.
 
 ### Option C: fully manual
 

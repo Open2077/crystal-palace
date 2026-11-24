@@ -265,9 +265,12 @@ for r in "${RESOURCES[@]}"; do
 done
 sha256sum "$TARGET/server.jsonc" | cut -d' ' -f1 > "$BACKUP/post-deploy-server.jsonc.sha256"
 MAINPID="$("$SYSTEMCTL" show -p MainPID --value "$UNIT" 2>/dev/null || echo 0)"
+# r28 fix: the check runs the binary the service runs, found from its process (an op77.258 server is one executable,
+# Open77.Server, with no Open77.Server.dll for `dotnet` to run), with the service's environment (tools/checkconfig.py)
 check_out="$(python3 -B "$KIT/tools/checkconfig.py" "$MAINPID" "$TARGET" "$DOTNET" "$TARGET/Open77.Server.dll" "$TARGET/server.jsonc" 2>&1 || true)"
 redact <<<"$check_out" | sed 's/^/    | /'
-grep -q 'Configuration valid' <<<"$check_out" || put_back "the server does not accept the new server.jsonc (lines above)"
+{ grep -q 'Configuration valid' <<<"$check_out" && grep -q '^check-config: exit 0' <<<"$check_out"; } ||
+  put_back "the server does not accept the new server.jsonc (lines above)"
 
 # ---------------------------------------------------------------- 5. restart + verify
 log "step 5/6: restarting $UNIT (up to 90 s to stop)"
