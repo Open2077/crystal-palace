@@ -664,6 +664,9 @@ features).
 
 ## Installation
 
+The code: `git clone https://github.com/Open2077/crystal-palace.git` (its home since r28c; an older clone moves with
+`git remote set-url origin https://github.com/Open2077/crystal-palace.git`).
+
 Every way below ends the same: the five resources in the server's `resources/` folder, all listed in
 `resources.load` after `archivexl`, and a restart while **nobody is connected**. A restart drops everyone, and
 a running game can't load a new world package anyway.
@@ -2900,5 +2903,5 @@ crystal-palace/
   repository contains no game files. The world refers to the game's own meshes by path, and NCWE builds a package
   that loads them from each player's installed game.
 - Built for and with **Open77**, NCWE Studio and fivem2open77 Studio.
-- Private repository. All rights reserved by the owner. Don't commit server secrets here (`acl.jsonc`, keys,
-  database strings or license keys).
+- The code's home is [github.com/Open2077/crystal-palace](https://github.com/Open2077/crystal-palace) (since r28c). All
+  rights reserved by the owner. Don't commit server secrets here (`acl.jsonc`, keys, database strings or license keys).
