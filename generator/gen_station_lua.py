@@ -384,6 +384,7 @@ notes = {"T2": "glass dome, staff only: anyone without staff/admin is moved back
          "T3C": "dock 3's gangway (its two airlock doors)",
          "C0": "the lift cabin itself", "LX": "parts of ring L nobody has built yet", "UX": "parts of ring U nobody has built yet",
          "L1": "the old arrival hall", "LB": "staff only: a warning, logged", "C6": "the North Lift's cabin",
+         "WL": "the West Lift's cabin (r28c): the third lift in the main core, the Grand Lift's six public stops",
          "HE": "rooms 1-236 (private copies: see the hotel section)", "HW": "rooms 237-500 (private copies)",
          "U4": "the suites are private copies too", "L9": "shooting range at the far end (51..57.5)",
          "L10": "the Snow Realm: igloos, the Ice Bar, hot tubs, fire lounges, snowfall",
@@ -422,6 +423,13 @@ if nl:
     md.append("")
     for h_, n_ in zip(nl["floors"], nl["names"]):
         md.append("- %s -- floor %.1f (world z %.1f)" % (n_, nl["base_z"] + h_, nl["base_z"] + h_ + sz))
+    md.append("")
+wl = (L.get("r28c") or {}).get("lift")
+if wl:
+    md.append("## West Lift stops")
+    md.append("")
+    for h_, n_ in zip(wl["floors"], wl["names"]):
+        md.append("- %s -- floor %.1f (world z %.1f)" % (n_, wl["base_z"] + h_, wl["base_z"] + h_ + sz))
     md.append("")
 if H:
     md.append("## Grand Hotel rooms")

@@ -22,7 +22,7 @@
 -- web/brendan.html carries web/audio.js), which plays where the game's sound plays: Open77's package audio plays to
 -- Windows' default communications device, which on some PCs is not the speakers the game uses (the owner heard nothing).
 -- Open77's package audio stays the fallback.
-local VERSION = "0.22.0"
+local VERSION = "0.23.0"
 local MACHINES = (CrystalPalace.layout and CrystalPalace.layout.brendans) or {}
 local TALK = 3.2          -- the prompt and E work this close (the server's config.brendan.talkRadius)
 local LEAVE = 5.0         -- the menu closes past this

@@ -267,7 +267,7 @@ for i, spec in enumerate(LIST):
     WORLD.append({"key": spec["key"], "name": spec["name"], "x": spec["x"], "y": spec["y"], "floors": spec["floors"],
                   "speed": spec["speed"], "start": spec["start"], "engine": "0x00C0FFEE%08X" % (0xA0 + i)})
 BYKEY = {L["key"]: L for L in WORLD}
-GRAND, NORTH = BYKEY["grand"], BYKEY["north"]
+GRAND, NORTH, WEST = BYKEY["grand"], BYKEY["north"], BYKEY["west"]       # r28c: the West Lift
 # r18: the Grand Lift has a stop under the cinema's (the maintenance level): its floors by name, not by number
 GF = {n: i for i, n in enumerate(next(s_ for s_ in LIST if s_["key"] == "grand")["names"])}
 MAINT, CINEMA, CASINO, RESORT = GF["Maintenance (staff only)"], GF["Palace Cinema - Penthouses"], GF["Casino Ring"], GF["Resort Ring"]
@@ -322,9 +322,10 @@ def new_server():
 srv = new_server()
 srv.start()
 run(200)
-ok("boot: the start line names 7 lifts and network elevators on", srv.find("lifts: 7 station lifts, network elevators on") is not None,
-   srv.line("lifts: 7 station"))
-ok("boot: one reach line per point (8: the Grand Lift has two)", srv.count("lifts: .- point %d/%d ") == 8, srv.count("lifts: .- point %d/%d "))
+ok("boot: the start line names 8 lifts and network elevators on", srv.find("lifts: 8 station lifts, network elevators on") is not None,
+   srv.line("lifts: 8 station"))
+ok("boot: one reach line per point (10: the Grand Lift and the West Lift have two)", srv.count("lifts: .- point %d/%d ") == 10,
+   srv.count("lifts: .- point %d/%d "))
 gl1 = srv.line("lifts: Grand Lift %(8 floors%) point 1/2")
 ok("boot: the Grand Lift's first point reaches the Sky Deck from 21 m across and holds the cinema for riders, not the "
    "maintenance level (284 m)",
@@ -337,7 +338,16 @@ ok("boot: its second point (r18: z 15130) reaches the maintenance level and the 
 nl = srv.line("lifts: North Lift %%(%d floors%%) point 1/1" % len(NORTH["floors"]))
 ok("boot: the North Lift reaches all %d of its landings from one point" % len(NORTH["floors"]),
    nl and nl.count(" in within ") == len(NORTH["floors"]), nl)
-ok("boot: nothing adopted yet", srv.find("lifts: 0 of 7 lifts adopted at start") is not None and srv.lift_of(GRAND["engine"]) is None)
+# r28c: the West Lift (the Grand Lift's six public stops, the cinema to the Sky Deck) has the Grand Lift's two points
+wl1 = srv.line("lifts: West Lift %(6 floors%) point 1/2")
+ok("boot: the West Lift's first point reaches the Sky Deck from 21 m across and holds the cinema for its riders",
+   wl1 and "Sky Port - Sky Deck in within 21 m" in wl1 and "Palace Cinema - Penthouses riders only (kept within 23 m)" in wl1
+   and wl1.count(" in within ") == 5, wl1)
+wl2 = srv.line("lifts: West Lift %(6 floors%) point 2/2")
+ok("boot: its second point reaches the cinema and every stop to the Sky Garden; the Sky Deck out",
+   wl2 and "Palace Cinema - Penthouses in within 75 m" in wl2 and "Sky Garden in within" in wl2
+   and "Sky Port - Sky Deck OUT of reach (286 m)" in wl2 and wl2.count(" in within ") == 5, wl2)
+ok("boot: nothing adopted yet", srv.find("lifts: 0 of 8 lifts adopted at start") is not None and srv.lift_of(GRAND["engine"]) is None)
 
 # ================================================================================================ 2. a game on the Sky Deck
 g1 = Game(srv, 1)
@@ -469,13 +479,14 @@ ok("rest: nobody near either end for 30 s: back at the first point", back is not
 # a player at the Sky Deck landing pulls it up, even from the cinema end
 srv.place(1, *CINEMA_BRIDGE)
 run(12000)
-ok("pull: a player coming back to the cinema moves it down again", srv.count("point moved from the Sky Deck end to the Palace Cinema end", m3) == 1)
+ok("pull: a player coming back to the cinema moves it down again",
+   srv.count("Grand Lift: point moved from the Sky Deck end to the Palace Cinema end", m3) == 1)
 m4 = srv.nlogs()
 srv.place(2, *landing(GRAND, SKYPORT))
 run(12000)
 both = srv.line("lifts: Grand Lift: players near the Palace Cinema end %(player 1%) and near the Sky Deck end %(player 2%)", m4)
-ok("both ends: players at both ends: it stays where it is, and says so once", both is not None and srv.find("point moved", m4) is None
-   and srv.count("players near the Palace Cinema end", m4) == 1, both)
+ok("both ends: players at both ends: it stays where it is, and says so once", both is not None and srv.find("Grand Lift: point moved", m4) is None
+   and srv.count("Grand Lift: players near the Palace Cinema end", m4) == 1, both)
 srv.place(1, *CINEMA_IN)
 run(12000)
 ok("both ends: when the cinema end is free it goes to the player at the top",
@@ -531,9 +542,13 @@ ok("refused: malformed entries are dropped without errors", srv.lua.eval("H.erro
 m7 = srv.nlogs()
 srv.command(0)
 run(200)
-ok("cp_lifts: the status names each lift (4 adopted: the spoke lift and the ring elevator from the cinema, 3 waiting)",
-   srv.count("lifts: .-: elevator %d+, 0x", m7) == 4 and srv.count("not adopted %-%- waiting for a game on the station to see it", m7) == 3
-   and srv.find("lifts: 4 of 7 adopted;", m7) is not None, srv.line("of 7 adopted", m7))
+ok("cp_lifts: the status names each lift (5 adopted: r28c's West Lift with them; the spoke lift and the ring elevator "
+   "from the cinema, 3 waiting)",
+   srv.count("lifts: .-: elevator %d+, 0x", m7) == 5 and srv.count("not adopted %-%- waiting for a game on the station to see it", m7) == 3
+   and srv.find("lifts: 5 of 8 adopted;", m7) is not None, srv.line("of 8 adopted", m7))
+wl = srv.line("lifts: West Lift: elevator %d+", m7)
+ok("cp_lifts: the West Lift's line: learned from player 1's game, idle at the Sky Deck, its point moved with the players",
+   wl and "from player 1's game" in wl and "idle at Sky Port - Sky Deck (5)" in wl and "moved 6 time(s)" in wl, wl)
 gl = srv.line("lifts: Grand Lift: elevator %d+", m7)
 ok("cp_lifts: the Grand Lift's line has its source, point, trips and last trip",
    gl and "from player 1's game" in gl and "point the Sky Deck end (z 15192.0)" in gl and "3 trip(s)" in gl and "moved 6 time(s)" in gl
@@ -547,6 +562,18 @@ ok("cp_lifts call: the trip is logged as sent from the server and ends on its cl
    srv.find("lifts: Grand Lift trip #4: Sky Garden %(5%) %-> Head Admin Dome %(7%) %(sent by /cp_lifts by the console%)", m7) is not None
    and srv.find("lifts: Grand Lift trip #%d+: at Head Admin Dome %(7%) after .- %(sent from the server", m7) is not None,
    srv.line("trip #", m7))
+# r28c: the West Lift sent down to the cinema from the console, and back up
+srv.command(0, "call", "west", "0")
+run(60000)
+ok("cp_lifts call: the West Lift goes from the Sky Deck to the cinema (498 m, on the server's clock) and says so",
+   srv.find("cp_lifts: West Lift sent to Palace Cinema %- Penthouses %(0%)", m7) is not None
+   and srv.find("lifts: West Lift trip #1: Sky Port %- Sky Deck %(5%) %-> Palace Cinema %- Penthouses %(0%) %(sent by /cp_lifts by the console%)", m7) is not None
+   and srv.find("lifts: West Lift trip #1: at Palace Cinema %- Penthouses %(0%) after", m7) is not None,
+   srv.line("West Lift trip", m7))
+srv.command(0, "call", "west", "5")
+run(60000)
+ok("cp_lifts call: and back up to the Sky Deck", srv.find("lifts: West Lift trip #2: at Sky Port %- Sky Deck %(5%) after", m7) is not None,
+   srv.line("West Lift trip #2", m7))
 srv.command(0, "call", "grand", "9")
 srv.command(0, "call", "nowhere", "1")
 srv.command(0, "call", "north_spoke_1", "1")
@@ -569,10 +596,13 @@ eg3, en3 = srv.lift_of(GRAND["engine"]), srv.lift_of(NORTH["engine"])
 ok("restart: both lifts adopted at start from the kept hashes, at the kept floors (players on the station)",
    eg3 and en3 and eg3["activeFloor"] == DOME and en3["activeFloor"] == NORTH["start"]
    and srv.find("lifts: Grand Lift adopted as elevator %d+: 0x00C0FFEE000000A0 from the last run %(learned from player 1%)") is not None
-   and srv.find("lifts: 4 of 7 lifts adopted at start %(players on the station: kept floors%)") is not None,
+   and srv.find("lifts: 5 of 8 lifts adopted at start %(players on the station: kept floors%)") is not None,
    (eg3, en3, srv.line("adopted at start")))
 run(6000)
 ok("restart: games show them synced again", srv.find("lifts: Grand Lift is synced in player 2's game") is not None)
+ok("restart: the West Lift adopted at start from its kept hash, synced again",
+   srv.find("lifts: West Lift adopted as elevator %%d+: %s from the last run %%(learned from player 1%%)" % WEST["engine"]) is not None
+   and srv.find("lifts: West Lift is synced in player") is not None, srv.line("West Lift adopted"))
 
 # ================================================================================================ 11. a stale hash is replaced
 KV["lift.north.engine"] = "0x00C0FFEE0000DEAD"       # as if the world had changed since the last run

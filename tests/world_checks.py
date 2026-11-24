@@ -32,6 +32,13 @@ added, elements, collisions = ch["Added"], ch["Elements"], ch["Collisions"]
 # r28: the Sky Port (the gangways, docks 2 and 3, the round deck's floor caps, the checkpoints) is a project of its own
 # too (world/crystal_palace_skyport.ncwe): the checks that look at the station as the game shows it take it in
 R28 = L.get("r28") or {}
+# r28c: the West Lift, a third lift in the main core (generator/build28c.py)
+R28C = L.get("r28c") or {}
+_WS28C = R28C.get("shaft") or {}
+
+
+def _in_west_shaft(x, y):
+    return bool(_WS28C) and _WS28C["x0"] - 1e-6 <= x <= _WS28C["x1"] + 1e-6 and _WS28C["y0"] - 1e-6 <= y <= _WS28C["y1"] + 1e-6
 SP_PATH = os.path.join(os.path.dirname(os.path.abspath(world_path)), R28["file"]) if R28.get("file") else None
 spd = json.loads(open(SP_PATH, "rb").read().decode("utf-8-sig")) if SP_PATH and os.path.exists(SP_PATH) else None
 s_added, s_elements, s_collisions = ((spd["Changes"]["Added"], spd["Changes"]["Elements"], spd["Changes"]["Collisions"]) if spd
@@ -692,8 +699,11 @@ for nm_, pts in (("north bridge", [(-14997.5, y_, PF1) for y_ in range(-4989, -4
                  ("east bridge", [(x_, -5000.0, PF1) for x_ in range(-14986, -14777, 3)]),
                  ("west bridge", [(x_, -5000.0, PF1) for x_ in range(-15222, -15013, 3)]),
                  ("deck", [(-15010.0, -5006.0, PF1), (-14989.5, -5006.0, PF1), (-15009.5, -5000.0, PF1), (-14990.0, -5000.0, PF1),
-                           (-15005.0, -4993.0, PF1), (-14995.0, -4993.0, PF1), (-15004.0, -5003.0, PF1)])):
+                           (-15005.0, -4993.0, PF1), (-14995.0, -4993.0, PF1), (-15004.0, -5003.0, PF1)]
+                  + ([(-15010.0, -5003.0, PF1), (-15010.0, -5008.5, PF1)] if R28C else []))):     # r28c: west of the West Lift
     for pt in pts:
+        if nm_ == "deck" and _in_west_shaft(pt[0], pt[1]):
+            continue                    # r28c: the West Lift's shaft stands on the deck's strip south of the North Lift
         if not floor_under(pt):
             br_bad.append((nm_, pt[:2], "no floor"))
         b_ = blocked((pt[0], pt[1], PF1 + 1.0))
@@ -997,7 +1007,7 @@ _uniq = []
 for s in L["sectors"]:
     if s["id"] not in _uniq:
         _uniq.append(s["id"])
-_scr_want = [u_ for u_ in _uniq if u_ not in ("LX", "CN", "VP", "VH", "VS", "T3B", "SHB", "T3C", "SHC")]   # r28: docks 2 and 3 share T3's and SH's   # r20: the wall is full; LX gave its screen to W2C (r21: CN shares L4's; r22: the VIP rooms W2C's)
+_scr_want = [u_ for u_ in _uniq if u_ not in ("LX", "CN", "VP", "VH", "VS", "T3B", "SHB", "T3C", "SHC", "WL")]   # r28c: WL shares C0's   # r28: docks 2 and 3 share T3's and SH's   # r20: the wall is full; LX gave its screen to W2C (r21: CN shares L4's; r22: the VIP rooms W2C's)
 # r28b: six screens in the middle of the fourth row are the CCTV's (CCTV1..6): penthouses PH13..PH18 gave theirs
 _cctv_scr = ["CCTV%d" % i_ for i_ in range(1, 7)] if (L.get("r28b") or {}).get("cctv") else []
 if _cctv_scr:
@@ -1091,15 +1101,29 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import walkable as _wk
 _wboxes = _wk.boxes_of(collisions.values(), shift=(SX, SY, SZ))
 _bad_floor = []
-_n_doors = 0
-for r_ in LD:
-    for f_ in r_.get("floor", []):
-        _n_doors += 1
-        res_ = _wk.audit_landing(_wboxes, tuple(f_["door"]), tuple(f_["normal"]), r_["z"], f_["door_half"])
-        if res_["start"] != "floor" or res_["edges"]:
-            _bad_floor.append((r_["lift"], r_["z"], f_["door"], res_["start"], res_["edges"][:2]))
+# every landing door (r28c: the West Lift's six with them); the others' doors are shut while one is audited (r28c: the
+# West Lift's doors are 4.7 m from the Grand Lift's, and its shaft would be a drop behind an open door)
+_doors16 = [(r_["lift"], r_["z"], tuple(f_["door"]), tuple(f_["normal"]), f_["door_half"]) for r_ in LD for f_ in r_.get("floor", [])]
+if R28C:
+    _doors16 += [(R28C["lift"]["name"], f_["z"], tuple(R28C["door"]), tuple(R28C["front"]), R28C["door_half"]) for f_ in R28C["floor"]]
+
+
+def _shut_door(dr_):
+    _lf, _zf, (dx_, dy_), (nx_, ny_), hf_ = dr_
+    a_ = math.atan2(nx_, -ny_)                      # the face's direction (-ny, nx) as a turn about z
+    return _wk.Box((dx_ - nx_ * 0.2, dy_ - ny_ * 0.2, _zf + 1.3), (0.0, 0.0, math.sin(a_ / 2.0), math.cos(a_ / 2.0)),
+                   (hf_ + 0.15, 0.25, 1.3), "%s landing door (shut)" % _lf)
+
+
+for dr_ in _doors16:
+    _shut = [_shut_door(o_) for o_ in _doors16 if o_ is not dr_ and abs(o_[1] - dr_[1]) < 3.0 and
+             math.hypot(o_[2][0] - dr_[2][0], o_[2][1] - dr_[2][1]) < 15.0]
+    res_ = _wk.audit_landing(_wboxes + _shut, dr_[2], dr_[3], dr_[1], dr_[4])
+    if res_["start"] != "floor" or res_["edges"]:
+        _bad_floor.append((dr_[0], dr_[1], dr_[2], res_["start"], res_["edges"][:2]))
+_n_doors = len(_doors16)
 ok("in front of every lift door (%d): floor, and no edge into a drop within 9 m (a player's reach counted)" % _n_doors,
-   _n_doors == 19 and not _bad_floor, _bad_floor[:3])      # r18: + the maintenance stop
+   _n_doors == 19 + (6 if R28C else 0) and not _bad_floor, _bad_floor[:3])      # r18: + the maintenance stop; r28c: + 6
 
 print("== r16: decor")
 DC = R16.get("decor") or {}
@@ -2749,7 +2773,7 @@ for pn in _panels:
                     _cover.append((pn["lift"], pn["floor"], hit_[0]))
 _cover = sorted(set(_cover))
 ok("every one of the lifts' %d call panels clear: nothing in front of it within 0.9 m (r21: a portal column or a door "
-   "post at 19 of them)" % len(_panels), len(_panels) == 23 and not _cover, _cover[:4])
+   "post at 19 of them)" % len(_panels), len(_panels) == 23 + (6 if R28C else 0) and not _cover, _cover[:4])   # r28c: + 6
 _POR = R22.get("portals") or []
 _pbad = []
 for e in _POR:
@@ -2764,8 +2788,15 @@ for o in added.values():
     if not o["Name"].endswith(" portal column"):
         continue
     x0_, y0_, z0_ = design(o["Transform"]["Position"])
-    for dx_ in (-0.25, 0.0, 0.25):
-        for dy_ in (-0.18, 0.0, 0.18):
+    # r28c: across the column's own width and depth (the West Lift's columns turn with its doors, to +x, and the panel
+    # side's ends at its shaft's corner: 0.35 m wide) -- a column 0.6 x 0.45 as r22 made them samples as before
+    _rq = o["Transform"]["Rotation"]
+    _ya = 0.0 if _rq.get("IsIdentity") else 2.0 * math.atan2(_rq["Z"], _rq["W"])
+    _hw = min(0.25, o["Transform"]["Scale"]["X"] * 1.04 / 2.0 - 0.05)
+    _hd = min(0.18, o["Transform"]["Scale"]["Y"] * 2.004 / 2.0 - 0.045)
+    for dx_l in (-_hw, 0.0, _hw):
+        for dy_l in (-_hd, 0.0, _hd):
+            dx_, dy_ = dx_l * math.cos(_ya) - dy_l * math.sin(_ya), dx_l * math.sin(_ya) + dy_l * math.cos(_ya)
             for dz_ in (0.4, 1.6, 2.8):
                 pt = (x0_ + dx_, y0_ + dy_, z0_ + dz_)
                 oth = [c["Name"] for c in hits(pt) if not c["Name"].endswith("portal column collision")]
@@ -2777,8 +2808,9 @@ for o in added.values():
             if not hits((x0_ + dx_, y0_ + dy_, z0_ - 0.05), lambda n_: "collision" in n_ and "portal" not in n_):
                 _colbad.append((o["Name"], round(z0_, 1), "no floor"))
 _colbad = sorted(set(_colbad))
-ok("every portal column on a floor and clear of glass, walls and everything else (26)",
-   sum(1 for o in added.values() if o["Name"].endswith(" portal column")) == 26 and not _colbad, _colbad[:4])
+_ncol28c = sum(len(e_["column_sides"]) for e_ in R28C.get("entrances", []))
+ok("every portal column on a floor and clear of glass, walls and everything else (26%s)" % (" + the West Lift's %d" % _ncol28c if R28C else ""),
+   sum(1 for o in added.values() if o["Name"].endswith(" portal column")) == 26 + _ncol28c and not _colbad, _colbad[:4])
 _bins_near = []
 for o in added.values():
     if o["Name"] != "trash can":
@@ -3307,12 +3339,14 @@ if ld is not None:
     l_added, l_elements = ld["Changes"]["Added"], ld["Changes"]["Elements"]
     _size24 = os.path.getsize(_LP24)
     _SG28 = sum(((L.get("r28") or {}).get("strips_gone") or {}).values())    # r28: the square deck's and gangway's floor lines
+    _NG28C = ((R28C.get("strips") or {}).get("net_gone") or {})              # r28c: lines cut back round the West Lift
+    _SG28C = sum(_NG28C.values())
     ok("the project: \"Crystal Palace - Accent Lights\", %d strips and %d glows as the layout says, no collision, "
        "%.2f MiB" % (len(l_added), len(l_elements), _size24 / 1048576.0),
        ld.get("Name") == "Crystal Palace - Accent Lights" and ld.get("Id") == "5b1c0f6e-24a1-4c7d-9e3b-1d2f3a4b5c24" and
-       len(l_added) == _R24.get("strips") - _SG28 and len(l_elements) == _R24.get("lights") and not ld["Changes"]["Collisions"]
+       len(l_added) == _R24.get("strips") - _SG28 - _SG28C and len(l_elements) == _R24.get("lights") and not ld["Changes"]["Collisions"]
        and _size24 < 64 * 1048576 and not ld["Changes"]["Modified"],
-       (len(l_added), len(l_elements), _R24.get("strips"), _SG28, _R24.get("lights")))
+       (len(l_added), len(l_elements), _R24.get("strips"), _SG28, _SG28C, _R24.get("lights")))
 
     def _strip24(v):
         """(position, tangent, normal: the strip's face, length) of a strip: its pivot at the back, local X along it."""
@@ -3337,8 +3371,8 @@ if ld is not None:
     ok("every strip is the Orbitron font's thin neon line in one of the ten subdued looks, upright, stretched along its "
        "length only (0.45..12 m): floor lines %d, counter lines %d, step lines %d, rail lines %d" % tuple(
            _kinds24.get(k_, 0) for k_ in ("floor edges", "counters", "stairs", "railings")),
-       not _bad24 and _kinds24 == {k_: v_ - (_SG28 if k_ == "floor edges" else 0) for k_, v_ in (_R24.get("by_kind") or {}).items()
-                                   if v_}, _bad24[:4] or _kinds24)
+       not _bad24 and _kinds24 == {k_: v_ - (_SG28 if k_ == "floor edges" else 0) - _NG28C.get(k_, 0)
+                                   for k_, v_ in (_R24.get("by_kind") or {}).items() if v_}, _bad24[:4] or _kinds24)
 
     # colours: each strip in its area's folder, in that area's colour (the casinos' bars magenta, the mansions' themes)
     _fold24 = {f_["Id"]: f_["Name"] for f_ in ld["Changes"]["Outliner"]["Folders"].values()}
@@ -4486,6 +4520,119 @@ if CC28B:
                     _react.append((c_["id"], "checkpoint %d" % dk_["n"]))
     ok("no spot where something reacts to a body (3 m of a door's opening, 5 m of Brendan, 9 m of a lift at its floors, "
        "1.5 m of a checkpoint's scanner zone)", not _react, _react[:4])
+
+print("== r28c: the West Lift, a third lift in the main core")
+
+
+def coll_aabb_d(c):
+    """A collision box's (first shape's) axis box in the design frame."""
+    x, y, z, hx, hy, hz, a = box_parts(c)
+    ex, ey = abs(hx * math.cos(a)) + abs(hy * math.sin(a)), abs(hx * math.sin(a)) + abs(hy * math.cos(a))
+    return [((x - ex, y - ey, z - hz), (x + ex, y + ey, z + hz))]
+
+
+if R28C:
+    _wl = [e for e in ch["Elevators"].values() if e.get("Name") == R28C["lift"]["name"]]
+    _gl = [e for e in ch["Elevators"].values() if e.get("Name") == "Grand Lift"]
+    ok("eight elevators, the West Lift one of them", len(ch["Elevators"]) == 8 and len(_wl) == 1 and len(_gl) == 1,
+       (len(ch["Elevators"]), len(_wl)))
+    if _wl and _gl:
+        _w, _g = _wl[0], _gl[0]
+        _wx, _wy, _wz = design(_w["Position"])
+        ok("where the layout says, its doors to +x (yaw 90), the Grand Lift's type and speed, its panels on the left",
+           abs(_wx - R28C["lift"]["x"]) < 1e-3 and abs(_wy - R28C["lift"]["y"]) < 1e-3 and abs(_wz - R28C["lift"]["base_z"]) < 1e-3
+           and _w["Yaw"] == 90 and _w["TypeInfo"] == _g["TypeInfo"] and _w["Speed"] == _g["Speed"] and _w.get("PanelOnLeft") is True
+           and _w.get("Shaft") is True, (_wx, _wy, _wz, _w["Yaw"]))
+        _gstops = {round(design(_g["Position"])[2] + f["Height"], 3): f["Name"] for f in _g["Floors"]}
+        _wstops = [(round(_wz + f["Height"], 3), f["Name"]) for f in _w["Floors"]]
+        ok("its six stops are the Grand Lift's public ones, named as the Grand Lift names them (the staff-only Maintenance "
+           "and Head Admin Dome left out)", [z_ for z_, n_ in _wstops] == [3918.0, 4055.0, 4116.0, 4192.0, 4250.0, 4416.0]
+           and all(_gstops.get(z_) == n_ for z_, n_ in _wstops) and all(f["Door"] for f in _w["Floors"]), _wstops)
+        ok("it waits at the Sky Port - Sky Deck (start floor 5)", _w["StartFloor"] == 5 and
+           _w["Floors"][5]["Name"] == "Sky Port - Sky Deck")
+    _S = _WS28C
+    _GS = (-15000.01, -14992.99, -5003.51, -4997.28)
+    _NS = (-15007.01, -14999.99, -5002.22, -4995.99)
+    ok("its shaft against the North Lift's back, 1.49 m west of the Grand Lift's, overlapping neither",
+       abs(_S["y1"] - _NS[2]) < 1e-3 and abs(_GS[0] - _S["x1"] - 1.49) < 0.01 and _S["x0"] < _NS[0] and _S["x1"] < _NS[1], _S)
+    ok("from the plinth (3912.9, the cinema stop less the type's 5.1 m) to the dome floor's slab (walls to 4425.98, roof "
+       "4425.93)", abs(_S["z0"] - 3912.9) < 1e-6 and abs(_S["z1"] - 4425.98) < 1e-6 and abs(_S["roof"] - 4425.93) < 1e-6, _S)
+    _n_mod28 = sum(1 for o in added.values() if o["Name"] in ("West Lift shaft front", "West Lift shaft side", "West Lift shaft back")
+                   and o["Mesh"]["Path"].endswith("int_mlt_jp_arasaka_a_wall_a_l600.mesh"))
+    ok("every wall panel of its shaft has its inside twin (%d), glowing lines up its eight corners" % _n_mod28,
+       cnt("West Lift shaft inside") == _n_mod28 == _S["skin"] and cnt("West Lift shaft corner light") == _S["corner_lights"] > 100
+       and cnt("West Lift shaft inside corner light") == _S["inside_corner_lights"] > 100,
+       (cnt("West Lift shaft inside"), _n_mod28, _S["skin"]))
+    ok("roof, ceiling, pit and underside closed (%d, %d, %d, %d)" % tuple(cnt("West Lift shaft " + k_) for k_ in
+                                                                         ("roof", "ceiling", "pit", "underside")),
+       all(cnt("West Lift shaft " + k_) >= 2 for k_ in ("roof", "ceiling", "pit", "underside")))
+    # the cabin's path: from the pit to a cabin's height over the Sky Deck stop, no collision box at all
+    _cab = R28C["cabin"]
+    _cpath = []
+    for c in collisions.values():
+        for mn_, mx_ in coll_aabb_d(c):
+            if (mx_[0] > _cab[0] - 0.03 and mn_[0] < _cab[1] + 0.03 and mx_[1] > _cab[2] - 0.03 and mn_[1] < _cab[3] + 0.03
+                    and mx_[2] > 3912.95 and mn_[2] < 4420.0):
+                _cpath.append(c["Name"])
+    ok("nothing solid in the cabin's path, pit to the Sky Deck stop and a cabin's height over it", not _cpath, sorted(set(_cpath))[:4])
+    # at every stop: a doorway in the front, the glass beside it, the surround, the portal with its name, the sill
+    _dx, _dy = R28C["door"]
+    _open = []
+    for z_ in (3918.0, 4055.0, 4116.0, 4192.0, 4250.0, 4416.0):
+        for du_ in (-1.2, 0.0, 1.2):
+            for dz_ in (0.3, 1.3, 2.3):
+                pt = (_dx - 0.15, _dy + du_, z_ + dz_)
+                h_ = [c_["Name"] for c_ in hits(pt)]
+                if h_:
+                    _open.append((z_, du_, dz_, h_[0]))
+    ok("a doorway through the shaft's front at all six stops (no box across it)", not _open, _open[:3])
+    _land = R28C.get("landings", [])
+    ok("the glass either side of its doors at all six stops (panes over a kick plate, posts, lights)",
+       len(_land) == 6 and all(r_["panes"] >= 2 for r_ in _land), [(r_["z"], r_["panes"]) for r_ in _land])
+    ok("each door's surround: jambs, a head, the architrave and its glowing line (9 pieces at each of 6 stops)",
+       [r_["pieces"] for r_ in R28C.get("surround", [])] == [9] * 6 and cnt("West Lift landing door jamb") == 12 and
+       cnt("West Lift landing door head") == 6 and cnt("West Lift landing door architrave") == 18 and
+       cnt("West Lift landing door light line") == 18)
+    _letters = sorted(o["Name"][-1] for o in added.values() if o["Name"].startswith("West Lift portal sign "))
+    ok("a portal at every stop: WEST LIFT over the doors (48 letters), a lintel, its light, amber lights, a landing mat",
+       _letters == sorted("WESTLIFT" * 6) and cnt("West Lift portal lintel") >= 6 and cnt("West Lift portal light line") == 6
+       and ecnt("West Lift portal light") == 12 and ecnt("West Lift landing light") == 6 and cnt("West Lift landing mat") == 6,
+       (len(_letters), cnt("West Lift portal lintel")))
+    ok("a sill between the shaft's front and the cabin at every stop, flush with the landing, 5 cm short of the cabin",
+       cnt("West Lift landing sill") == 6 and sum(1 for c in collisions.values() if c["Name"] == "West Lift landing sill collision") == 6 and
+       abs(R28C["sill"][0] - (_cab[1] + 0.05)) < 1e-6 and abs(R28C["sill"][1] - _S["x1"]) < 1e-6, R28C.get("sill"))
+    # the walkways: their west glass ends at the shaft, their end walls start at its front, the trash cans moved on
+    _wbad = []
+    for c in collisions.values():
+        n_ = c["Name"]
+        if n_.endswith(" glass collision") and n_.startswith(("Spoke walkway", "Bridge D")):
+            for mn_, mx_ in coll_aabb_d(c):
+                if mx_[0] < -15001.3 and mn_[0] > -15002.1 and mx_[1] > _S["y0"] + 0.005:
+                    _wbad.append(n_)
+        if n_.endswith(" end wall collision") and n_.startswith(("Spoke walkway", "Bridge D")):
+            for mn_, mx_ in coll_aabb_d(c):
+                if abs(mn_[0] - _S["x1"]) > 0.005:
+                    _wbad.append(n_)
+    ok("the walkways' west glass ends at the shaft's south face, their end walls start at its front", not _wbad, _wbad[:3])
+    _cans = [design(o["Transform"]["Position"]) for o in added.values() if o["Name"] == "trash can"]
+    _blocking = [(round(x_, 2), round(y_, 2), round(z_, 1)) for x_, y_, z_ in _cans if _dx <= x_ <= _dx + 2.0
+                 and abs(y_ - _dy) <= 2.2 and any(abs(z_ - s_) < 0.5 for s_ in (3918.0, 4055.0, 4116.0, 4192.0, 4250.0, 4416.0))]
+    ok("no trash can in front of its doors (4 moved past the shaft's south face)", not _blocking and len(R28C.get("moved", [])) == 4,
+       _blocking)
+    _sec = [s_["id"] for s_ in L["sectors"]]
+    ok("its cabin is sector WL (\"West Lift\"), right after the Grand Lift's C0", "WL" in _sec and _sec.index("WL") == _sec.index("C0") + 1)
+    if ld is not None:
+        _in_sh = []
+        for v in l_added.values():
+            p_, t_, n_, len_ = _strip24(v)
+            for f_ in (-1.0, 0.0, 1.0):
+                x_ = p_[0] + t_[0] * f_ * len_ / 2.0 - SX + n_[0] * 0.015
+                y_ = p_[1] + t_[1] * f_ * len_ / 2.0 - SY + n_[1] * 0.015
+                if _in_west_shaft(x_, y_) and 3912.0 < p_[2] - SZ < 4427.0:
+                    _in_sh.append(v.get("Name"))
+                    break
+        ok("no accent line inside the shaft (%d cut back round it, %.1f m out)" % (R28C["strips"]["strips"], R28C["strips"]["metres_out"]),
+           not _in_sh and R28C["strips"]["strips"] > 0, _in_sh[:3])
 
 print("== r17: the project's size")
 _size = os.path.getsize(world_path)

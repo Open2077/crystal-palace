@@ -13,7 +13,7 @@
 -- world unloading) the server is told and ends it.
 -- Logged as "[crystal_palace] cctv: ..." in the game's Open77 log: the start line (the camera API, the overlay, the
 -- keys), every camera shown with what the scripted camera answered, every refusal and loss with its reason.
-local VERSION = "0.22.0"
+local VERSION = "0.23.0"
 local CAMS = (CrystalPalace.layout and CrystalPalace.layout.cctv and CrystalPalace.layout.cctv.cameras) or {}
 local SCREENS = (CrystalPalace.layout and CrystalPalace.layout.cctv and CrystalPalace.layout.cctv.screens) or {}
 local DOC = "ui/cctv.rml"

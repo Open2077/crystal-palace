@@ -12,10 +12,10 @@
 <p align="center">
   <img alt="Open77" src="https://img.shields.io/badge/Open77-2.50.0%2Bop77.223-0b1220?style=flat-square&labelColor=3ee6ff&color=0b1220">
   <img alt="Cyberpunk 2077" src="https://img.shields.io/badge/Cyberpunk%202077-2.5%20%2B%20Phantom%20Liberty-0b1220?style=flat-square&labelColor=fcee0a&color=0b1220">
-  <img alt="World" src="https://img.shields.io/badge/world-1.0.27%20%2B%20casino%201.0.2%20%2B%20lights%201.0.3%20%2B%20skyport%201.0.0%20(r28b)-0b1220?style=flat-square&labelColor=ff40be&color=0b1220">
-  <img alt="Resource" src="https://img.shields.io/badge/crystal__palace-0.22.0-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
+  <img alt="World" src="https://img.shields.io/badge/world-1.0.28%20%2B%20casino%201.0.2%20%2B%20lights%201.0.4%20%2B%20skyport%201.0.0%20(r28c)-0b1220?style=flat-square&labelColor=ff40be&color=0b1220">
+  <img alt="Resource" src="https://img.shields.io/badge/crystal__palace-0.23.0-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
   <img alt="Games" src="https://img.shields.io/badge/crystal__palace__games-1.1.0-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
-  <img alt="Tests" src="https://img.shields.io/badge/tests-2393%20passing-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-2419%20passing-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
 </p>
 
 ---
@@ -56,12 +56,12 @@ Six resources make it work:
 
 | Resource | Version | What it is |
 |---|---|---|
-| `crystal_palace_world` | 1.0.27 | The station itself, an [NCWE](#editing-the-world) world (72,966 placed meshes, 4,015 lights, 361 entities, 712 doors, 31 effects, 24 particle systems and 4 decals, 5 sound emitters, 22,683 collision boxes, 7 elevators), with the station's own hull cut out of every room and walkway, round the lifts and out of the penthouse level, the Snow Realm and the maintenance level, and 17 models and 3 effects made for it (r15: igloos, snowmen, pines, snowy peaks, the ice bar, hot tubs, fire pits, the rotunda's glass vault, red Arasaka server racks; falling snow, steam, fire). r25: **the NCX ship** at the Sky Port (Orbital Air's rocket from the NCX Spaceport, the cabin inside it), **Cynosure's round doors** at its hatch and the Sky Deck's gate, **Orbital Air** at the gate and on 32 billboards, **NCX's boards and holograms** on the Sky Deck ([how](#the-ncx-ship-and-the-round-doors)). r26: **Arasaka, Militech and the European Space Agency** on the Sky Deck's lift core ([how](#the-sky-decks-airlock-and-the-corporations)). r26b: **the round doors' bulkheads sealed** round the door's bore (no see-through at their edges). r27: **Cynosure's airlock doors** at the gate and the ship's hatch instead, each in a thick industrial bulkhead ([how](#the-sky-ports-airlock-doors)). r28: the Sky Deck's square walls and dock 1's gangway left it for `crystal_palace_skyport` (the gate moved 11 m out to the round deck's wall). r28b: **13 security cameras** round the palace for the CCTV (with the checkpoints' six, [how](#the-palaces-cctv)), the video wall's six CCTV screens labelled. The server preloads it as the required mod `crystal_palace_world-assets` (9.8 MB). The Open77 launcher installs it before the game starts. |
+| `crystal_palace_world` | 1.0.28 | The station itself, an [NCWE](#editing-the-world) world (74,989 placed meshes, 4,044 lights, 361 entities, 712 doors, 31 effects, 24 particle systems and 4 decals, 5 sound emitters, 22,726 collision boxes, 8 elevators), with the station's own hull cut out of every room and walkway, round the lifts and out of the penthouse level, the Snow Realm and the maintenance level, and 17 models and 3 effects made for it (r15: igloos, snowmen, pines, snowy peaks, the ice bar, hot tubs, fire pits, the rotunda's glass vault, red Arasaka server racks; falling snow, steam, fire). r25: **the NCX ship** at the Sky Port (Orbital Air's rocket from the NCX Spaceport, the cabin inside it), **Cynosure's round doors** at its hatch and the Sky Deck's gate, **Orbital Air** at the gate and on 32 billboards, **NCX's boards and holograms** on the Sky Deck ([how](#the-ncx-ship-and-the-round-doors)). r26: **Arasaka, Militech and the European Space Agency** on the Sky Deck's lift core ([how](#the-sky-decks-airlock-and-the-corporations)). r26b: **the round doors' bulkheads sealed** round the door's bore (no see-through at their edges). r27: **Cynosure's airlock doors** at the gate and the ship's hatch instead, each in a thick industrial bulkhead ([how](#the-sky-ports-airlock-doors)). r28: the Sky Deck's square walls and dock 1's gangway left it for `crystal_palace_skyport` (the gate moved 11 m out to the round deck's wall). r28b: **13 security cameras** round the palace for the CCTV (with the checkpoints' six, [how](#the-palaces-cctv)), the video wall's six CCTV screens labelled. r28c: **the West Lift**, a third lift in the main core: its shaft against the North Lift's back, six landings with their entrances ([how](#lifts)); the CCTV screens' labels numbered left to right. The server preloads it as the required mod `crystal_palace_world-assets` (9.9 MB). The Open77 launcher installs it before the game starts. |
 | `crystal_palace_casino` | 1.0.2 | r20: **the Galleria Casino**, a world package of its own (NCWE Studio opens projects of at most 64 MiB and the station is at 60): 1.5 km of casino all round the Galleria's ring -- 1,536 slot machines, 209 game tables, three stocked bars, 57 lounges, 184 chandeliers, four prize supercars and the station's hologram in both foyers. r21: the roulette layouts and baccarat felts on the tables, the cashier's showcase (every chip, card, die and puck the games use: this package carries the 98 models made for them) and **Cloud Nine**. r22: **the VIP rooms** -- the Platinum Room, High Limit and the Private Salon -- with glass 6.4 m high, a roof of balloon clouds over each (1,636 in all) and a glass double door each that opens for VIP members. 15,289 placed meshes, 566 lights, 2,071 collision boxes; preloaded as the required mod `crystal_palace_casino-assets` (3.5 MB). |
-| `crystal_palace_lights` | 1.0.3 | r24: **the accent strip lights**, a world package of its own (the station's project is at 61.3 of NCWE Studio's 64 MiB): 6,000 strips (r25: the Sky Deck gate's moved to its round door, four at the ship's hatch; r27: the eight at the two doors on the airlock bulkheads' faces, the gangway's sides cut short of them; r28: the square deck's 22 gone with its walls, the gate's four moved out with it), 34 km of the game's own thin neon line (the Orbitron sign font's, stretched to length), along the foot of the walls and glass of the halls, walkways, bridges, promenades and corridors, under the lips of the bars and counters, on every stair's nosing and along the railings, each area in its own colour in the font's dim and mid looks (a subtle glow), and 108 small glows at the counters' feet. Planned from the world as built ([how](#the-accent-lights)). Preloaded as the required mod `crystal_palace_lights-assets` (0.2 MB). |
+| `crystal_palace_lights` | 1.0.4 | r24: **the accent strip lights**, a world package of its own (the station's project is at 61.3 of NCWE Studio's 64 MiB): 5,994 strips (r25: the Sky Deck gate's moved to its round door, four at the ship's hatch; r27: the eight at the two doors on the airlock bulkheads' faces, the gangway's sides cut short of them; r28: the square deck's 22 gone with its walls, the gate's four moved out with it; r28c: 13 cut back round the West Lift's shaft and its entrances, 7 pieces kept), 34 km of the game's own thin neon line (the Orbitron sign font's, stretched to length), along the foot of the walls and glass of the halls, walkways, bridges, promenades and corridors, under the lips of the bars and counters, on every stair's nosing and along the railings, each area in its own colour in the font's dim and mid looks (a subtle glow), and 108 small glows at the counters' feet. Planned from the world as built ([how](#the-accent-lights)). Preloaded as the required mod `crystal_palace_lights-assets` (0.2 MB). |
 | `crystal_palace_skyport` | 1.0.0 | r28: **the round Sky Deck and its three docks**, a world package of its own: the deck a perfect circle of 33 m round the lift core (its glass wall in 54 chords, 16 columns, the floor and a frameless glass roof out to it), dock 1's gangway and gate (moved 11 m out to the circle), **docks 2 and 3** -- dock 1 turned 120 and 240 degrees: each an NCX ship with its shuttle cabin and 44 seats, its gangway and both Cynosure airlock doors -- and at each dock **an NCX-style arrival checkpoint** between the gate and the deck: three of Arasaka's security gates as scanners, lockers between them, queue lanes, a sign band (SECURITY to the arrivals, ARRIVALS / DOCK n to the deck) and **a staff desk** beside it ([how](#the-round-sky-deck-and-its-checkpoints)). 2,056 placed meshes, 135 lights, 528 collision boxes; preloaded as the required mod `crystal_palace_skyport-assets` (0.7 MB). |
 | `crystal_palace_games` | 1.1.0 | r21: **the table games**, server and client Lua with a table screen: blackjack, Texas hold'em, roulette, craps and baccarat at all 253 tables (209 in the Galleria Casino, 44 standing tables in ring L's halls), dealt and settled by the server, played with **casino chips** (a wallet per player in the resource's own store: 10,000 to start, a daily top-up at the cashier's window; the server's money is never touched). E at a free seat sits you down: the table camera frames the felt, the cards, chips, wheel, ball and dice are drawn on the table, and the screen has a button and a key for every bet and decision. r22: the VIP rooms' 17 tables seat VIP members only. |
-| `crystal_palace` | 0.22.0 | Server and client Lua: the join spawn (r26b: in the NCX ship's cabin; r28: in turn in the three docks' cabins), **area names on screen** as you walk in (`/cp_zones`), shuttle travel with seats, landings that are watched until the player stands, the space sky, 114 debug sectors (the Snow Realm's, the Staff Residences', the maintenance level's, Cloud Nine's and the VIP rooms' among them), staff-only areas (the dome, its server room and monitoring office, the Staff Residences, the maintenance level), **the VIP rooms** (r22: their doors open for VIP members, and a guest who gets in is walked back out to the casino floor), the **live staff monitor** (`/cp_monitor`: who is in which sector, every 3 seconds, in a panel on screen), the Grand Hotel's private rooms, the station's lifts shared by everyone (one lift for all players instead of one per game), **the doors shared by everyone** (a door one player opens opens in every game in the same place; staff doors locked for guests), **Night City's doors that ask for a skill** (r19, r19b: press F at one and it is forced open for everyone near), **the Terrarium's animals** (r23: three snakes and four iguanas that every game makes and moves by the server's clock, so every player sees them in the same place; `/cp_terrarium`), **Brendan talks** (r25: E at any of the 16 Brendan machines opens his menu -- a joke, a free drink in your hand, a chat, or type anything -- and he answers what is said in the chat next to him, in the chat and in a speech bubble over the machine; r26c: **out loud**, every line heard at his machine by everyone near; r26d: on the speakers the game uses, on every PC; `/brendan`, [how](#brendan)), **the Sky Deck's airlock** (r26: F at its round door cycles it for everyone in the place -- steam out of its holes, the announcer, then the door opens with "Operation completed. Operation completed. Welcome to the Crystal Palace." and seals again, the sounds in step with the door, r26b: each game playing them itself, the announcer as the station's PA on both sides of the door; r26d: on the game's speakers; r27: Cynosure's airlock door, the steam out of its crevices; r28: each dock's gate; `/cp_airlock`, [how](#the-sky-decks-airlock-and-the-corporations)), **the Sky Port's arrival checkpoints** (r28: walk in through a scanner gate and you are scanned -- the gate's light sweeps, the scanner sounds in every game near, SCAN COMPLETE -- and the scan is listed for staff at the checkpoint desks and in `/cp_monitor`; scan and log, nobody is stopped; three shuttles, one at each dock; `/cp_scanners`, [how](#the-round-sky-deck-and-its-checkpoints)), **the palace's CCTV** (r28b: 16 cameras round the palace live on six screens of the Head Admin Dome's video wall for staff in the dome, through Open77's remote camera service; r28b.1: a game that cannot draw them is cut off them at once instead of being dropped by the server; r28b.2: **the CCTV view** -- E at the dome's CCTV screens puts any camera full screen in any game, the player's own view at its lens; `/cp_cctv`, [how](#the-palaces-cctv)), and detailed logging. |
+| `crystal_palace` | 0.23.0 | Server and client Lua: the join spawn (r26b: in the NCX ship's cabin; r28: in turn in the three docks' cabins), **area names on screen** as you walk in (`/cp_zones`), shuttle travel with seats, landings that are watched until the player stands, the space sky, 116 debug sectors (the Snow Realm's, the Staff Residences', the maintenance level's, Cloud Nine's and the VIP rooms' among them), staff-only areas (the dome, its server room and monitoring office, the Staff Residences, the maintenance level), **the VIP rooms** (r22: their doors open for VIP members, and a guest who gets in is walked back out to the casino floor), the **live staff monitor** (`/cp_monitor`: who is in which sector, every 3 seconds, in a panel on screen), the Grand Hotel's private rooms, the station's lifts shared by everyone (one lift for all players instead of one per game; r28c: eight, the West Lift among them), **the doors shared by everyone** (a door one player opens opens in every game in the same place; staff doors locked for guests), **Night City's doors that ask for a skill** (r19, r19b: press F at one and it is forced open for everyone near), **the Terrarium's animals** (r23: three snakes and four iguanas that every game makes and moves by the server's clock, so every player sees them in the same place; `/cp_terrarium`), **Brendan talks** (r25: E at any of the 16 Brendan machines opens his menu -- a joke, a free drink in your hand, a chat, or type anything -- and he answers what is said in the chat next to him, in the chat and in a speech bubble over the machine; r26c: **out loud**, every line heard at his machine by everyone near; r26d: on the speakers the game uses, on every PC; `/brendan`, [how](#brendan)), **the Sky Deck's airlock** (r26: F at its round door cycles it for everyone in the place -- steam out of its holes, the announcer, then the door opens with "Operation completed. Operation completed. Welcome to the Crystal Palace." and seals again, the sounds in step with the door, r26b: each game playing them itself, the announcer as the station's PA on both sides of the door; r26d: on the game's speakers; r27: Cynosure's airlock door, the steam out of its crevices; r28: each dock's gate; `/cp_airlock`, [how](#the-sky-decks-airlock-and-the-corporations)), **the Sky Port's arrival checkpoints** (r28: walk in through a scanner gate and you are scanned -- the gate's light sweeps, the scanner sounds in every game near, SCAN COMPLETE -- and the scan is listed for staff at the checkpoint desks and in `/cp_monitor`; scan and log, nobody is stopped; three shuttles, one at each dock; `/cp_scanners`, [how](#the-round-sky-deck-and-its-checkpoints)), **the palace's CCTV** (r28b: 16 cameras round the palace live on six screens of the Head Admin Dome's video wall for staff in the dome, through Open77's remote camera service; r28b.1: a game that cannot draw them is cut off them at once instead of being dropped by the server; r28b.2: **the CCTV view** -- E at the dome's CCTV screens puts any camera full screen in any game, the player's own view at its lens; `/cp_cctv`, [how](#the-palaces-cctv)), and detailed logging. |
 
 ## Contents
 
@@ -133,6 +133,15 @@ holographic screen plain (both are holograms in game).
 
 ## Features
 
+**The West Lift** (r28c, world 1.0.28, lights 1.0.4, `crystal_palace` 0.23.0), from the server owner: "lets add 3rd
+elevator to the main elevator core":
+- **A third lift in the main core**: its shaft stands against the North Lift's back, beside the Grand Lift, in the same
+  Arasaka panels with lit corner lines, from under the cinema up to the Head Admin Dome's floor.
+- **The Grand Lift's six public stops** -- the Palace Cinema and the Penthouses, Casino Ring, Galleria, Resort Ring,
+  Sky Garden and the Sky Port / Sky Deck -- waiting at the Sky Deck, so the arrivals have two lifts down.
+- At every landing an entrance like the others (WEST LIFT over the doors, amber lights, a landing mat), glass either side
+  of the doors and the call panel in its niche; shared by everyone like the other lifts ([how](#lifts)).
+
 **The palace's CCTV** (r28b, world 1.0.27, `crystal_palace` 0.21.0), from the server owner: "add cameras around the
 whole crystal palace that link to the admin dome screens build that properly":
 - **16 security cameras round the palace** -- at the three arrival checkpoints, on the Sky Deck, in the Galleria, the
@@ -195,6 +204,9 @@ clone it and extend off what we have make it wrap around in a perfect circle aro
   Penthouses, Casino Ring, Galleria, Resort Ring, Sky Garden, Sky Port / Sky Deck and the Head Admin Dome.
 - **North Lift**: a second central lift so a full server doesn't queue at one door. It stops at the Food Hall /
   Arms Market, Grand Hotel, the Staff Residences (staff only, r15), Sky Port / Sky Deck and the Head Admin Dome.
+- **West Lift** (r28c): a third lift in the main core, its shaft against the North Lift's back beside the Grand Lift,
+  so the Sky Deck's arrivals have two lifts down. It stops at the Grand Lift's six public stops -- the Palace Cinema and
+  the Penthouses, Casino Ring, Galleria, Resort Ring, Sky Garden and Sky Port / Sky Deck -- and waits at the Sky Deck.
 - Spoke walkways and spoke lifts out to both rings, and ring elevators between the lower and upper rings.
 - **One lift for everyone** (0.6.0). A lift in Cyberpunk runs in each player's own game, so on its own one player
   calls the Grand Lift and only their game sees it come. The server now takes every station lift over (Open77's
@@ -203,12 +215,12 @@ clone it and extend off what we have make it wrap around in a perfect circle aro
   engine hash from them and keeps it for the next start. See [Lifts](#lifts).
 - Every lift has a **modelled shaft**. The Grand Lift and the North Lift each run in their own **slim shaft** of
   Arasaka wall panels with lit corner lines, from the cinema up to the Head Admin Dome, standing free in an open
-  atrium where the station's grey core column used to be (r13). Every one of their 11 landings has an
-  **entrance**: two columns, a lintel with the lift's name and a light line under it, and a dark landing mat; the
+  atrium where the station's grey core column used to be (r13); r28c's West Lift runs in a third, from the cinema up
+  to the dome's floor. Every one of their 17 landings has an **entrance**: two columns, a lintel with the lift's name and a light line under it, and a dark landing mat; the
   walkways run straight up to the doors. The spoke lifts stand in their own blocks, and the ring elevators run in
   glass tubes between the rings. Every landing's **call panel** sits in a recessed niche beside the door, clear of
   the shaft walls. r22: nothing covers a call button any more: the entrances' columns stand outside the panels, the
-  common lifts' door posts beside them, and the landings' trash cans away from them, at all 23 landings. The cinema bridge keeps its **airlock gate** before the Grand Lift.
+  common lifts' door posts beside them, and the landings' trash cans away from them, at all 23 landings (29 with r28c's West Lift). The cinema bridge keeps its **airlock gate** before the Grand Lift.
 
 **Ring L (lower)**: the nightclub; the **west and east casinos**, with island bars and glass bars (6 more bars per
 casino floor in r9) and a staff-only **back office** (MANAGER, SECURITY, CASH, STAFF); the **arrivals hall**; the
@@ -1024,7 +1036,7 @@ Everything you are likely to change is in `resources/crystal_palace/shared/confi
 | `hotel.privateBucketBase` | `9000` | Player *p* alone in someone else's room, or in a suite, is in bucket 9000 + *p*. |
 | `hotel.maxInvites`, `hotel.sweepMs` | 8, 1000 | Guests per room; how often everyone's position is checked against the rooms. |
 | `lifts.enabled` | `true` | The server adopts the station's lifts so every player sees the same one. `false`: every game runs its own copy, as before 0.6.0. |
-| `lifts.list` | the world's 7 lifts | Each lift's place, floors, start floor and speed (the world's own: the tests check they match `crystal_palace.ncwe`), its floor names for the log, and `anchors`: the height of the point Open77 sends its state from. `engine = "0x..."` pins a lift's hash (the log prints every hash it learns). |
+| `lifts.list` | the world's 8 lifts (r28c: the West Lift) | Each lift's place, floors, start floor and speed (the world's own: the tests check they match `crystal_palace.ncwe`), its floor names for the log, and `anchors`: the height of the point Open77 sends its state from. `engine = "0x..."` pins a lift's hash (the log prints every hash it learns). |
 | `lifts.matchM` | 3.5 m | A lift a game reports is a station lift when it stands this close (across) to one. |
 | `lifts.holdMs`, `lifts.restMs` | 8000, 30000 | The Grand Lift's point moves at most every 8 s, and goes back to the Sky Deck end after 30 s with nobody near either end. |
 | `lifts.waitWarnMs`, `lifts.toPlayer` | 10000, `true` | A game within reach of a lift that still does not show it after this long is logged; lift lines about a player's game also go to that game's own log. |
@@ -1080,7 +1092,7 @@ ring's floor at z 15042, the upper ring's at z 15192, and the Sky Deck at z 1541
 | Arrival | `T1` Sky Port and Sky Deck, `T3` Sky Port gangway, `SH` Shuttle cabin, `T2` Head Admin Dome (z 15426) with `T2S` Server Room (on the platform at z 15434) and `T2M` Monitoring office (116° to 204°) |
 | The Staff Residences (z 15395) | `SR` the bridge from the North Lift, `SP` promenade (r 36 to 42), `SL` lobby (70° to 110°), `SR1` to `SR8` residences, 40° each from 110° round to 70° |
 | The maintenance level (z 14908) | `MT`: the lift lobby, the corridor, the security office, the server room, the janitor closet, the restroom and the showers, south of the Grand Lift (r18) |
-| Lifts and walkways | `C0` Grand Lift, `C6` North Lift, `C1` to `C5` spoke walkways and bridges, `C7`/`C8` north walkways |
+| Lifts and walkways | `C0` Grand Lift, `WL` West Lift (r28c), `C6` North Lift, `C1` to `C5` spoke walkways and bridges, `C7`/`C8` north walkways |
 | Bridges off the Grand Lift | `W1` Palace Cinema, `W2` Galleria, `W3` Sky Garden; `W2C` the Galleria Casino, all round the Galleria's ring (r20) |
 | The Penthouses (z 14918) | `CD` lift deck, `C9` north bridge, `CE`/`CW` east and west bridges, `PP` promenade (-75° to 255°), `PL` lobby (86° to 94°), `PH01` to `PH40` mansions, 8.05° each (`PH01` from -75°, `PH20` to 86°, `PH21` from 94°, `PH40` to 255°) |
 | Ring L (z 15042) | `L4` Nightclub (-150° to -129°), `L2` West casino (-129° to -96°) with `LB` back office, `L1` Arrivals hall (-96° to -84°), `L3` East casino (-84° to -51°), `L5` Sky Lounge (-51° to -30°), `L6` Terrarium (-30° to -3°), `L10` Snow Realm (-3° to 51°), `L9` Arms Market (51° to 84°), `L7` North Hall (84° to 96°), `L8` Food Hall (96° to 129°), `MB` Medbay (129° to 141°), `RC` the Palace Core (141° to 171°), `CQ` Crew quarters (171° to 186°), `CN` Cloud Nine (186° to 210°, r21) |
@@ -1187,11 +1199,22 @@ they watched, and while anyone watches a summary line goes to the log once a min
 ### Lifts
 
 The lifts are NCWE elevators: the Grand Lift (8 stops: the maintenance level since r18), the North Lift (5 stops: the
-Staff Residences since r15), two north spoke lifts, a spoke lift and two ring elevators. They are part of the world package. NCWE puts each lift's call panel on the wall beside
-its landing door; the shaft walls have a window cut around every panel with a recessed niche behind it, so all 23
+Staff Residences since r15), the West Lift (r28c: 6 stops, the Grand Lift's public ones), two north spoke lifts, a spoke lift and two ring elevators. They are part of the world package. NCWE puts each lift's call panel on the wall beside
+its landing door; the shaft walls have a window cut around every panel with a recessed niche behind it, so all 29
 panels can be seen and used. The Grand Lift and the North Lift run side by side in two shafts of about 7 by 6.2 m
 each, 521 m tall (the Grand Lift's 10 m more since r18, down to the maintenance level), with a lit line up every corner; the station's core is cut away round them as a 16-sided column
 66 m across, with a floor laid at its bottom and a lit white cap at its top, under the spire.
+
+**The West Lift** (r28c, `generator/build28c.py`) is a third lift in the core: the Grand Lift's type, speed and
+floor names, its six public stops (the maintenance level and the dome stay the Grand Lift's), waiting at the Sky
+Deck. Its shaft (6.2 by 7 m, 513 m tall, from a plinth under the cinema's landing to the underside of the dome's
+floor) stands against the North Lift's back, 1.49 m west of the Grand Lift's, its doors facing east onto the
+walkways' ends, the bridges, the Sky Deck and the cinema bridge. Each landing has what the others have: the panel
+niches, the glass either side of the doors, a surround, an entrance (WEST LIFT over the doors, amber lights, a
+landing mat), a sill flush with the floor; the floors, decks, roofs and walkway ends it stands in were cut back round
+it, the trash cans in its way moved, and the accent lines under it cut back. Its cabin is sector `WL`, right after
+the Grand Lift's. One thing was left: the cinema rotunda's glass vault (r15's model) still crosses its shaft about 6
+to 13 m over the cinema landing, where the cabin passes it in a third of a second.
 
 **One lift for everyone** (0.6.0, `server/lifts.lua`, `client/lifts.lua`). A game runs its own copy of every lift:
 before 0.6.0, one player called a lift and only their game saw it move. Open77's network elevators share a lift
@@ -1203,7 +1226,7 @@ adopted by its engine hash, which only a game can read, so:
 1. Every game on the station looks at the lifts around it every 2 seconds (`Open77.elevators.nearby`, which lists a
    lift within 300 m of the foot of its shaft) and at the server's lifts it has (`Open77.elevators.all`), and sends
    both to the server when something changed, and every 10 seconds anyway.
-2. The server takes a reported lift as one of the seven when the player stands in the station's bucket within 300 m
+2. The server takes a reported lift as one of the eight when the player stands in the station's bucket within 300 m
    of it, it stands within 3.5 m (across) of a configured lift and it has that lift's floor count; then it adopts
    it, at the floor that game shows, and keeps the hash (`Open77.kvp`, in the resource's `data/` folder, which the
    deploy kit carries over to the next version). At the next start the lifts it knows are adopted at once.
@@ -1217,7 +1240,8 @@ adopted at a point on its shaft from which its landings are in reach; the start 
 Lift's shaft is 518 m tall (r18), too tall for one point, so it has two: the Resort Ring (the Casino Ring up to the
 Sky Deck in reach; the Palace Cinema and the Dome kept for riders) and 62 m lower (the maintenance level up to the
 Sky Garden in reach). It sits at the first and moves to the second while players come back towards the cinema's or
-the maintenance level's landing and nobody is near its top two; it moves only while it stands still, and goes back
+the maintenance level's landing and nobody is near its top two (r28c: the West Lift, 513 m, has two the same way: the
+Resort Ring, with the Casino Ring up to the Sky Deck in reach, and 62 m lower for the cinema's landing); it moves only while it stands still, and goes back
 after 30 seconds with nobody near either end. A ride from the top end straight down to the maintenance level leaves
 the 275 m for its last 9 m, and one from the bottom up to the Sky Port for its last 11 m: the game finishes the trip
 on its own, and the lift is shared again once the riders move the point.
@@ -2100,6 +2124,10 @@ They cover:
   at the kept floors; a stale hash is replaced; another resource's adoption is left alone; reports from another
   bucket, from too far, of a lift no one configured or with the wrong floor count, and malformed ones are refused;
   a game that never gets a state and a game without the lift loaded are logged; `/cp_lifts`, `call` and `forget`.
+  r28c: eight lifts; the West Lift's two points with their landings in reach (the Sky Deck end at the Resort Ring, the
+  cinema end 62 m lower), the lift adopted from a player's game, its point moving with the players, a trip down to the
+  cinema and back up to the Sky Deck called with `/cp_lifts call west`, and adopted again after a restart from the
+  kept hash.
   And the configured lifts against the world's elevators (place, floors, start floor, speed), and every landing in
   reach of one of its lift's points.
 - The world project ([`tests/world_checks.py`](tests/world_checks.py), run by `run_tests.py` when
@@ -2232,6 +2260,16 @@ config in the measured crevices; no accent strip running into a bulkhead, the ro
 doors and r26b's collars gone; the exports world 1.0.25 and lights 1.0.2 (world checks: 534).
 
 r28's world checks take in the Sky Port's own project (`world/crystal_palace_skyport.ncwe`: its collision joins the palace's for every floor, clearance and door check): the project and its export (`crystal_palace_skyport` 1.0.0, the package as its manifest says); the round wall's chords on the circle of 33 m (or at a gate's corner); floor all round the deck (every 4 degrees at four radii); each dock's gate and hatch, the gate's door on the circle's line on the dock's axis; its three scanner gates where the layout has them, turned with the dock; its sign band reading ARRIVALS over DOCK n from the deck and SECURITY from the gangway's side (the letters ordered as a reader facing each face sees them); its staff desk and the desk's collision; the 716 doors (D713..D716 in the Sky Port's project) fitted, floored both sides and closed above like every other; the red runners (3 m wide again: a global from an older build had made the lobby's 66 m), the r16 collision boxes less the square deck's 12 benches; the exports world 1.0.26 and lights 1.0.3 (r28's world checks: 551).
+
+r28c's world checks take in the West Lift: the eighth elevator, where the layout says, its doors to the east, the
+Grand Lift's type, speed and six public stops (named as the Grand Lift names them), waiting at the Sky Deck; its shaft
+against the North Lift's back and overlapping neither big lift's, from the plinth to the dome floor's slab, every wall
+panel with its inside twin, glowing corner lines, roof, ceiling, pit and underside closed; nothing solid in the
+cabin's path but r15's rotunda vault; a doorway through the shaft's front, the glass either side of the doors, the
+surround, the portal (WEST LIFT over the doors, a lintel, its light, the amber lights, the landing mat) and a sill
+flush with the landing at all six stops; floor in front of every door and no open edge within reach; the walkways'
+west glass and end walls cut back, the trash cans out of its way; its cabin sector right after the Grand Lift's; no
+accent line inside its shaft; the exports world 1.0.28 and lights 1.0.4 (world checks: 582).
 
 r28b's world checks take in the CCTV: 16 cameras, CAM01..CAM16, in 13 areas; every lens with its camera's housing 0.65 m behind and 0.25 m over it (13 new camera meshes; the three docks' are r28's on their sign bands); each lens in the area its camera is named for (the resource's first-match sector rule) and inside no collision box; every view looking down into its room (pitch -5 to -30 degrees, field of view 60 to 80); the six CCTV screens wall screens of the monitoring wall (1.12 x 0.63 m), each labelled CCTV n over LIVE (their penthouses' labels gone), facing the operator desks; the export world 1.0.27 (world checks: 557).
 
@@ -2505,6 +2543,17 @@ told open, show, moving, show, moving, show and one close; the guest (walked out
 `/cp_cctv status` carries the view's counts; no script errors. Then r28b.2 again ("Live"), every undo back to r16 with the
 builder on, the copy as it was.
 
+For r28c (crystal_palace 0.23.0, world 1.0.28, lights 1.0.4: the West Lift) the copy goes r28 (r28.1's kit), r28b,
+r28b.1 and r28b.2 -- the kits the servers have -- then r28c on Staging: the deploy reports 8 station lifts, 2 of them
+adopted at start (the copy's kept hashes). Two bots join the real server: a staff stand-in at the West Lift's Resort
+Ring landing, whose game (scripted) reports the lift as a game sees it, with a stand-in engine hash (a bot has no game
+to read the real one from), and a guest at its Sky Deck landing. The server adopts it as Open77's elevator 3 with its
+point at the Sky Deck end and keeps the hash; the console sends it down to the Palace Cinema and back up to the Sky
+Deck (42.3 s each way on the server's clock), and both bots' games get every state of both trips (moving down, at the
+cinema, moving up, at the Sky Deck); `/cp_lifts` names it; no script errors. Then r28c again ("Live": 3 of 8 adopted at
+start, the West Lift from its kept hash), every undo back to r16 with the builder on, the copy as it was (its lifts'
+store and mods store too).
+
 For r19b (0.12.1) the copy is brought to where the servers are now (r17b, then r19: builder off, the palace r19),
 r19b goes on over r19 (Staging), is undone (back to r19), goes on Staging then Live, and four undos take it back to
 r16 with the builder on. The bots send what `client/ncdoors.lua` 0.12.1 sends, its reports included: the forcer's
@@ -2571,6 +2620,14 @@ crystal-palace/
 
 ## Known limits and what still needs an in-game check
 
+- **New in r28c, to check in game: the West Lift.** Checked in NCWE Studio (its portal at the cinema, the Resort Ring
+  and the Sky Deck) and with the world checks (the cabin's path clear, floor at every door); its sharing
+  tested with the stand-in for Open77's elevators (adopted, both points, a trip down and up, a restart) and on the
+  cloud copy of the server. Not yet seen in a game: a ride. Like every lift, the server adopts it once a game on the
+  station has seen it (stand within 300 m of its foot, at any of its landings, after the update); until then each
+  game runs its own copy. The cinema rotunda's glass vault crosses its shaft 6 to 13 m over the cinema landing: the
+  cabin passes through that glass. The CCTV wall's screens are now numbered left to right as the operator sees them
+  (CCTV 1 the southernmost; r28b.2 had them the other way): the labels and the server agree.
 - **New in r28b, to check in game: the CCTV.** Each camera's view was looked at in NCWE Studio from its lens and the
   feeds were tested on the cloud copy of the server with Open77's remote camera service and bots (a staff stand-in
   in the dome granted every camera and given the six screens, the cycle, the pins, out again; a guest given nothing);
@@ -2799,6 +2856,7 @@ crystal-palace/
 
 | Kit | World | Resource | Highlights |
 |---|---|---|---|
+| r28c | 1.0.28 + casino 1.0.2 + lights 1.0.4 + skyport 1.0.0 | 0.23.0 + games 1.1.0 | From the server owner: "lets add 3rd elevator to the main elevator core". **The West Lift**: a third lift in the main core, its shaft against the North Lift's back beside the Grand Lift, at the Grand Lift's six public stops (the Palace Cinema up to the Sky Port / Sky Deck), waiting at the Sky Deck; an entrance, glass, a surround and a sill at each landing, the floors, roofs and walkway ends round it cut back, sector `WL`; shared by everyone like the other seven (two points on its shaft, as the Grand Lift has). The CCTV wall's screens numbered left to right. World 1.0.28, lights 1.0.4. |
 | r28b.2 | 1.0.27 + casino 1.0.2 + lights 1.0.3 + skyport 1.0.0 | 0.22.0 + games 1.1.0 | From the server owner: "turning the cctv off is not a proper fix i want the cctv showing". The CCTV view: E at the dome's CCTV screens puts any of the 16 cameras full screen in any game -- the player's own view at the lens (Open77's scripted camera), so a game whose remote camera renderer is off sees them too; LEFT / RIGHT switch, E or BACKSPACE leave; for a far camera the body waits by it hidden, non-solid, held still and out of proximity voice, and comes back. Each camera's body spot found in the finished world (`generator/cctv_bodies.py`). 2393 checks. |
 | r28b.1 | 1.0.27 + casino 1.0.2 + lights 1.0.3 + skyport 1.0.0 | 0.21.1 + games 1.1.0 | From the server owner: "when i get to the admin floor level i get kicked with network event rate limit". A game that cannot draw the CCTV's feeds answered Open77's camera service in a loop until the server dropped it; the CCTV now counts each game's answers and takes the grants back the moment one loops (the game stays on, its player is told why, `/cp_cctv clear` lets it try again). The drop reproduced on the copy of the server with a stand-in that loops, then fixed. 2323 checks. |
 | r28b | 1.0.27 + casino 1.0.2 + lights 1.0.3 + skyport 1.0.0 | 0.21.0 + games 1.1.0 | From the server owner: "add cameras around the whole crystal palace that link to the admin dome screens build that properly". The palace's CCTV: 16 security cameras (13 new, the checkpoints' three) live on six screens of the Head Admin Dome's video wall through Open77's remote camera service, for staff in the dome only; the screens cycle round the cameras, staff pin one (`/cp_cctv`); the deploy lists the service in `resources.load` when the server has it and does not load it. r28.1 before it: the deploy's config check runs the server the way its service does (Open77 op77.258 is one executable). 2312 checks, 557 world checks. |

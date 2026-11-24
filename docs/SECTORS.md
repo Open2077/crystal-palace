@@ -1,4 +1,4 @@
-# Crystal Palace sector map (r28b.2)
+# Crystal Palace sector map (r28c)
 
 Every area of the palace has a short sector id. The id shows up in three places:
 
@@ -27,6 +27,7 @@ x +0 y +15500 z +11000. The game and the logs use world coordinates; the build s
 | T1 | Sky Port and Sky Deck | r < 34 around (-15000.0, -5000.0), z 4415..4424 | default arrival (`cp_go`); the round lobby (r28) |
 | MT | Maintenance level | x -15013..-14982, y -5036..-5003, z 3906..3913 | the maintenance level, the Grand Lift's lowest stop (r18); staff only (moved back to the Sky Deck) |
 | C0 | Grand Lift | r < 5 around (-14996.2, -5000.0), z 3902..4435 | the lift cabin itself |
+| WL | West Lift | x -15008..-15002, y -5009..-5002, z 3912..4426 | the West Lift's cabin (r28c): the third lift in the main core, the Grand Lift's six public stops |
 | C1 | Spoke walkway (casino ring) | x -15002..-14992, y -5420..-5002, z 4053..4066 |  |
 | C2 | Spoke walkway (resort ring) | x -15002..-14992, y -5412..-5002, z 4190..4202 |  |
 | C3 | Bridge to the Palace Cinema | x -15002..-14992, y -5224..-5002, z 3916..3924 |  |
@@ -77,11 +78,12 @@ x +0 y +15500 z +11000. The game and the logs use world coordinates; the build s
 | CN | Cloud Nine | angle 186..210 deg, r 410..438, z 4040..4050 |  |
 | LX | Ring L (unbuilt stretch) | angle -180..180 deg, r 410..438, z 4040..4066 | parts of ring L nobody has built yet |
 | UX | Ring U (unbuilt stretch) | angle -180..180 deg, r 410..438, z 4188..4214 | parts of ring U nobody has built yet |
-| CD | Cinema level lift deck | x -15012..-15002, y -5010..-5004, z 3916..3924 |  |
+| CD | Cinema level lift deck | x -15012..-15002, y -5010..-5009, z 3916..3924 |  |
+| CD | Cinema level lift deck | x -15012..-15008, y -5009..-5004, z 3916..3924 |  |
 | CD | Cinema level lift deck | x -14992..-14986, y -5010..-5004, z 3916..3924 |  |
-| CD | Cinema level lift deck | x -15007..-15002, y -5004..-5002, z 3916..3924 |  |
 | CD | Cinema level lift deck | x -15012..-14986, y -4997..-4990, z 3916..3924 |  |
-| CD | Cinema level lift deck | x -15012..-15007, y -5004..-4997, z 3916..3924 |  |
+| CD | Cinema level lift deck | x -15012..-15008, y -5004..-5002, z 3916..3924 |  |
+| CD | Cinema level lift deck | x -15012..-15007, y -5002..-4997, z 3916..3924 |  |
 | CD | Cinema level lift deck | x -14993..-14986, y -5004..-4997, z 3916..3924 |  |
 | C9 | Bridge to the Penthouses | x -15002..-14992, y -4990..-4776, z 3916..3924 |  |
 | CE | East bridge (cinema level) | x -14986..-14776, y -5005..-4995, z 3916..3924 |  |
@@ -151,6 +153,15 @@ south, where the Grand Lift's walkways run. Ring L is the casino ring (floor 404
 - Staff Residences (staff only) -- floor 4395.0 (world z 15395.0)
 - Sky Port - Sky Deck -- floor 4416.0 (world z 15416.0)
 - Head Admin Dome (staff only) -- floor 4426.0 (world z 15426.0)
+
+## West Lift stops
+
+- Palace Cinema - Penthouses -- floor 3918.0 (world z 14918.0)
+- Casino Ring -- floor 4055.0 (world z 15055.0)
+- Galleria -- floor 4116.0 (world z 15116.0)
+- Resort Ring -- floor 4192.0 (world z 15192.0)
+- Sky Garden -- floor 4250.0 (world z 15250.0)
+- Sky Port - Sky Deck -- floor 4416.0 (world z 15416.0)
 
 ## Grand Hotel rooms
 

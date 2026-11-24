@@ -1,5 +1,5 @@
 resource "crystal_palace"
-version "0.22.0"
+version "0.23.0"
 auto_start true
 
 -- The station's geometry (shared/station.lua, generated with the world build) runs on both sides: the server logs and

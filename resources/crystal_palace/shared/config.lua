@@ -333,6 +333,16 @@ CrystalPalace.config = {
             { key = "north_ring", name = "North ring elevator", x = -14994.335, y = 10932.713, yaw = -0.75, speed = 14,
               start = 0, floors = { 15042.02, 15192.0 }, names = { "Food Hall - Arms Market", "Grand Hotel lobby" },
               anchors = { { z = 15117.0 } } },
+            -- r28c: the third lift in the main core, against the North Lift's back, its doors east onto the south walkways:
+            -- the Grand Lift's six public stops (the staff-only Maintenance level and Head Admin Dome stay the Grand
+            -- Lift's); its shaft is 498 m tall, so it has the Grand Lift's two points; it waits at the Sky Deck
+            { key = "west", name = "West Lift", x = -15005.01, y = 10494.59, yaw = 90, speed = 20, start = 5,
+              floors = { 14918.0, 15055.0, 15116.0, 15192.0, 15250.0, 15416.0 },
+              names = { "Palace Cinema - Penthouses", "Casino Ring", "Galleria", "Resort Ring", "Sky Garden", "Sky Port - Sky Deck" },
+              anchors = {
+                  { z = 15192.0, name = "the Sky Deck end", want = { zMin = 15380, zMax = 15445, nearM = 18 } },
+                  { z = 15130.0, name = "the Palace Cinema end", want = { zMin = 14895, zMax = 14965, nearM = 80 } },
+              } },
         },
     },
 
