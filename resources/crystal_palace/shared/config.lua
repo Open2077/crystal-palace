@@ -238,6 +238,14 @@ CrystalPalace.config = {
         range = 120.0,                     -- each camera's render range in metres
         model = "surface",                 -- the service's frameless display over each wall screen ...
         depthM = 0.02,                     -- ... this far in front of it
+        -- r28b.1: the loop breaker. A game that cannot draw a remote camera (its renderer off) answers the camera
+        -- service in a loop -- each screen presented, lost at once, presented again -- until the server drops it for
+        -- flooding (network_event_rate_limit). More than loopMax answers from one game within loopWindowMs while it
+        -- holds the CCTV's grants: they are taken back at once and that game gets no feeds until it rejoins (or
+        -- /cp_cctv clear). A working game sends six when it walks in and one each time a screen moves on.
+        breakLoops = true,
+        loopWindowMs = 1000,
+        loopMax = 24,
     },
 
     -- The Grand Hotel (server/hotel.lua): every room is a private copy. A room's owner and their guests share bucket

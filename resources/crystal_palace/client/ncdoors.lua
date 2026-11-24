@@ -27,7 +27,7 @@
 -- Everything is logged as [crystal_palace] ncdoors: ... in the game's Open77 log: every press (also when nothing
 -- door-like is under the crosshair: what is), every door looked at and why it was or was not forced, each step with the
 -- door's state read back, the server's answers, every failure (at most once a minute each).
-local VERSION = "0.21.0"
+local VERSION = "0.21.1"
 local KEY_ID = "crystal_palace.force_door"
 local VANILLA_MS = 500            -- the game gets this long to open the door itself
 local ANSWER_MS = 3000            -- one request per door in flight

@@ -7,7 +7,7 @@
 -- silent at `hear`), Open77's package audio as the fallback. The scanned player's readout comes from the server.
 -- Logged as "[crystal_palace] scanners: ..." in the game's Open77 log: each cue (dock, gate, how far, whose scan, the
 -- handle and where it plays, or why it did not), and a summary every minute after anything happened.
-local VERSION = "0.21.0"
+local VERSION = "0.21.1"
 local SUMMARY_MS = 60000
 
 local function log(fmt, ...)

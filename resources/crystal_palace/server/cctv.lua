@@ -17,7 +17,17 @@
 -- Pinning (the operator desks): /cp_cctv pin <camera> [screen] keeps a camera on a screen (the cycle skips that
 -- screen) until /cp_cctv unpin [screen | all]. Staff in the dome may pin and list; operators (command.cp_cctv) may also
 -- turn the CCTV off and on, move it on and change the cycle.
--- /cp_cctv [status | list | pin <camera> [screen] | unpin [screen | all] | next | cycle <seconds> | on | off]
+-- /cp_cctv [status | list | pin <camera> [screen] | unpin [screen | all] | next | cycle <seconds> | on | off | clear [id]]
+--
+-- r28b.1 (0.21.1): the loop breaker. A game that cannot draw a remote camera -- an Open77 client whose secondary-view
+-- renderer is off (it says "Remote Camera secondary-view renderer disabled" when it starts) -- has each screen's binding
+-- removed the moment it is made; Open77's camera service (0.3.0) then presents it again at once (present -> lost ->
+-- present ...), as fast as the network carries it, six screens at a time, and the server drops that game for flooding it
+-- (network_event_rate_limit) a few seconds after it walked into the dome. The service's own answers from each game
+-- (open77:remoteCamera:present-result and present-lost) reach every resource that listens for them: this one counts them
+-- per game, and a game that sends more than cctv.loopMax of them within cctv.loopWindowMs while it holds the CCTV's grants
+-- has them taken back at once (which ends the loop), is not granted again until it rejoins (or /cp_cctv clear), and is
+-- told why; the log has the counts and the reasons its game gave.
 --
 -- Logged as "[crystal_palace] cctv: ...": the service found or not (and when it comes and goes), every camera and screen
 -- created (or why not), every viewer granted and taken back with the reason, every pin, a cycle line per move while
@@ -44,6 +54,9 @@ local DEPTH = num(cc.depthM, 0.02)
 local PERMS = cc.permissions or { "crystal_palace.staff", "crystal_palace.admin", "command.cp_go" }
 local SECTORS = {}
 for _, id in ipairs(cc.sectors or { "T2", "T2M", "T2S" }) do SECTORS[id] = true end
+local LOOP_BREAK = cc.breakLoops ~= false
+local LOOP_WINDOW_MS = math.max(200, math.floor(num(cc.loopWindowMs, 1000)))
+local LOOP_MAX = math.max(8, math.floor(num(cc.loopMax, 24)))
 
 local L = type(layout.cctv) == "table" and layout.cctv or {}
 local CAMERAS, SCREENS = {}, {}
@@ -94,7 +107,9 @@ local viewers = {}         -- playerId -> { since = ms, why = permission, sector
 local ready = false        -- cameras and screens made
 local turn = 0             -- the screen that moves next
 local lastCycle = 0        -- when a screen last moved on (the first watcher in starts the clock: no jump as they walk in)
-local stats = { moves = 0, granted = 0, revoked = 0, failures = 0, setups = 0 }
+local stats = { moves = 0, granted = 0, revoked = 0, failures = 0, setups = 0, answers = 0, lost = 0, loops = 0 }
+local traffic = {}         -- playerId -> this window's answers from that game to the camera service (the loop breaker)
+local blocked = {}         -- playerId -> { since = ms, why = text, noted = bool }: no feeds for that game this session
 local failNotes = {}
 
 local function failed(what, why)
@@ -142,6 +157,59 @@ local function grantAll(playerId, view)
     end
     return okN, bad
 end
+
+-- ------------------------------------------------------------------ the loop breaker (r28b.1)
+local function breakLoop(id, s, t)
+    local v = viewers[id]
+    viewers[id] = nil
+    local okN, bad = grantAll(id, false)
+    stats.revoked = stats.revoked + 1
+    stats.loops = stats.loops + 1
+    local rs = {}
+    for r, k in pairs(s.reasons) do rs[#rs + 1] = ("%s x%d"):format(r, k) end
+    table.sort(rs)
+    local why = ("%d times in %.0f ms (%d binding(s) lost, %d failed, %d ok)%s"):format(s.n, t - s.t0, s.lost, s.failed,
+        s.ok, #rs > 0 and ("; the reasons it gave: " .. table.concat(rs, ", ")) or "")
+    blocked[id] = { since = t, why = why, noted = true }
+    log("cctv: LOOP BROKEN for player %d (%s): its game answered the camera service %s -- it cannot draw the feeds (an Open77 "
+        .. "client whose remote camera renderer is off loops like this until the server drops it for flooding); %d grant(s) "
+        .. "taken back%s after %.1f s in the dome; no feeds for this game until it rejoins (/%s clear %d to try again)",
+        id, nameOf(id), why, okN, bad and (" (refused: " .. bad .. ")") or "", v and (t - v.since) / 1000 or 0, COMMAND, id)
+    notify(id, "error", "The CCTV is off for your game: it cannot draw the camera feeds (its remote camera renderer is not "
+        .. "working). Nothing else is affected.", 12000)
+end
+
+-- every answer a game sends the camera service (any resource's presentations): counted per game, per window
+local function noteAnswer(src, kind, ok, reason)
+    local id = tonumber(src)
+    if not id or id <= 0 then return end
+    local t = now()
+    local s = traffic[id]
+    if not s or t - s.t0 > LOOP_WINDOW_MS then
+        s = { t0 = t, n = 0, lost = 0, failed = 0, ok = 0, reasons = {} }
+        traffic[id] = s
+    end
+    s.n = s.n + 1
+    stats.answers = stats.answers + 1
+    if kind == "lost" then
+        s.lost = s.lost + 1
+        stats.lost = stats.lost + 1
+    elseif ok then
+        s.ok = s.ok + 1
+    else
+        s.failed = s.failed + 1
+        local r = tostring(reason or "?"):gsub("[%c]", ""):sub(1, 60)
+        s.reasons[r] = (s.reasons[r] or 0) + 1
+    end
+    if LOOP_BREAK and s.n > LOOP_MAX and viewers[id] and not blocked[id] then breakLoop(id, s, t) end
+end
+
+RegisterNetEvent("open77:remoteCamera:present-result", function(_, _, ok, reason)
+    noteAnswer(source, "result", ok == true, reason)
+end)
+RegisterNetEvent("open77:remoteCamera:present-lost", function()
+    noteAnswer(source, "lost")
+end)
 
 -- ------------------------------------------------------------------ setting up and taking down
 local function teardown(why)
@@ -285,7 +353,18 @@ local function accessPass()
             local staff, why = false, nil
             if sector then staff, why = CrystalPalace.permitted(id, PERMS) end
             local v = viewers[id]
-            if sector and staff and not v then
+            local b = blocked[id]
+            if b then
+                if sector and staff and not b.noted then
+                    b.noted = true
+                    log("cctv: player %d (%s) in the dome (%s): not given the feeds -- its game looped on the camera service "
+                        .. "%.0f s ago (%s); /%s clear %d to try again", id, nameOf(id), sector, (now() - b.since) / 1000,
+                        b.why, COMMAND, id)
+                elseif not sector then
+                    b.noted = false
+                end
+            end
+            if sector and staff and not v and not b then
                 if not next(viewers) then lastCycle = now() end
                 local okN, bad = grantAll(id, true)
                 viewers[id] = { since = now(), why = why, sector = sector }
@@ -344,10 +423,15 @@ local function status()
     for _, s in ipairs(SCREENS) do
         wall[#wall + 1] = ("%d %s%s"):format(s.n, onScreen[s.n] and camLabel(onScreen[s.n]) or "-", pinned[s.n] and " (pinned)" or "")
     end
-    log("cctv: %s, %s %s; %d camera(s), %d screen(s): %s; %d watching; %d move(s), %d grant(s), %d taken back, %d failure(s)",
+    local off = {}
+    for id, b in pairs(blocked) do off[#off + 1] = ("player %d (%s)"):format(id, b.why) end
+    table.sort(off)
+    log("cctv: %s, %s %s; %d camera(s), %d screen(s): %s; %d watching; %d move(s), %d grant(s), %d taken back, %d failure(s); "
+        .. "%d answer(s) from the games to the camera service (%d lost), %d loop(s) broken%s",
         enabled and "on" or "OFF", PROVIDER, providerState(), #CAMERAS, #SCREENS, table.concat(wall, " | "),
         (function() local k = 0 for _ in pairs(viewers) do k = k + 1 end return k end)(), stats.moves, stats.granted,
-        stats.revoked, stats.failures)
+        stats.revoked, stats.failures, stats.answers, stats.lost, stats.loops,
+        #off > 0 and ("; kept off the feeds this session: " .. table.concat(off, "; ")) or "")
 end
 CrystalPalace.cctvStatus = status
 
@@ -371,10 +455,11 @@ CreateThread(function()
         log("cctv: no cameras or screens in the station list (layout.cctv): off")
         return
     end
-    log("cctv: %s -- %d camera(s): %s; %d screen(s) on the monitoring office's video wall; service %s (%s)",
+    log("cctv: %s -- %d camera(s): %s; %d screen(s) on the monitoring office's video wall; service %s (%s); loop breaker %s",
         enabled and "on" or "OFF (config.cctv.enabled)", #CAMERAS,
         (function() local t = {} for _, c in ipairs(CAMERAS) do t[#t + 1] = c.id .. " " .. c.name end return table.concat(t, "; ") end)(),
-        #SCREENS, PROVIDER, providerState())
+        #SCREENS, PROVIDER, providerState(),
+        LOOP_BREAK and ("on (more than %d answers from one game in %d ms)"):format(LOOP_MAX, LOOP_WINDOW_MS) or "OFF (config.cctv.breakLoops)")
     local lastTry, lastLog, lastAccess = -RETRY_MS, now(), 0
     lastCycle = now()
     while true do
@@ -421,6 +506,10 @@ end)
 
 AddEventHandler("playerDropped", function()
     local id = tonumber(source)
+    if id and blocked[id] then
+        log("cctv: player %d left: the block on their game's feeds is lifted (a new game can try again)", id)
+    end
+    if id then blocked[id], traffic[id] = nil, nil end
     if id and viewers[id] then
         log("cctv: player %d dropped after %.0f s in the dome: their grants go with them", id, (now() - viewers[id].since) / 1000)
         viewers[id] = nil
@@ -458,7 +547,18 @@ RegisterCommand(COMMAND, function(src, args)
         notify(src, "error", "The CCTV is for palace staff in the Head Admin Dome.", 5000)
         return
     end
-    if sub == "on" or sub == "off" then
+    if sub == "clear" then
+        -- r28b.1: let a game the loop breaker kept off the feeds try again (one player, or all)
+        local which = args[2] and tostring(args[2]):lower() or "all"
+        local n = 0
+        for id in pairs(blocked) do
+            if which == "all" or tonumber(which) == id then
+                blocked[id], traffic[id] = nil, nil
+                n = n + 1
+            end
+        end
+        say("info", ("%d game(s) may have the feeds again (%s): they are granted when they are next in the dome"):format(n, which))
+    elseif sub == "on" or sub == "off" then
         enabled = sub == "on"
         if enabled then
             setup("/" .. COMMAND .. " on")

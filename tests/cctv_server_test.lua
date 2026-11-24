@@ -324,6 +324,88 @@ check("r28b cctv: /cp_cctv on: set up again, the watcher granted again", #calls(
 local wall = CrystalPalace.cctvWall()
 check("r28b cctv: the live staff monitor gets the wall: six screens with their camera's id and name", #wall == 6 and
     type(wall[1].name) == "string" and wall[1].name ~= "" and wall[1].cam:match("^CAM%d%d$") ~= nil, wall[1])
+
+-- r28b.1: the loop breaker. A game that cannot draw a remote camera has each screen's binding removed the moment it is
+-- made and the camera service presents it again at once: its game answers in a loop (present-lost, failed results) until
+-- the server drops it for flooding. The CCTV counts those answers per game and takes the grants back.
+local function grantsTo(pid, since, view)
+    local k = 0
+    for _, g in ipairs(calls("setAccess", since)) do if g.args[2] == pid and g.args[3].view == view then k = k + 1 end end
+    return k
+end
+local function storm(pid, n)                -- n answers at once, as the loop sends them: mostly lost, some failed
+    for k = 1, n do
+        H.deliver("open77:remoteCamera:present-lost", pid, 100 + (k % 6))
+        if k % 4 == 0 then H.deliver("open77:remoteCamera:present-result", pid, 100 + (k % 6), 500 + k, false, "binding_timeout") end
+    end
+end
+check("r28b.1 cctv: the start line names the loop breaker and its limit",
+    H.find("cctv: on %-%- " .. NC .. " camera%(s%): .*; loop breaker on %(more than 24 answers from one game in 1000 ms%)") ~= nil,
+    (select(2, H.find("loop breaker"))))
+allowedPerms[6] = { ["crystal_palace.staff"] = true }
+P[6] = { pos = { x = DOME.x + 0.5, y = DOME.y, z = DOME.z }, bucket = cfg.bucket }
+local n12 = #SVC.calls
+H.run(H.now + 1500)
+check("r28b.1 cctv: a staff member walks in: granted every camera", grantsTo(6, n12, true) == NC, grantsTo(6, n12, true))
+-- a working game: six answers as it walks in, then one each time a screen moves on -- nothing broken
+for i = 1, 6 do H.deliver("open77:remoteCamera:present-result", 6, 100 + i, i, true) end
+H.run(H.now + 15000)
+H.deliver("open77:remoteCamera:present-result", 6, 101, 7, true)
+H.run(H.now + 500)
+check("r28b.1 cctv: a working game's answers (six as it walks in, one per move) break nothing",
+    H.find("LOOP BROKEN for player 6") == nil and grantsTo(6, n12, false) == 0)
+-- the broken game: 40 answers at once
+local n13 = #SVC.calls
+storm(6, 40)
+H.run(H.now + 100)
+local brk = select(2, H.find("cctv: LOOP BROKEN for player 6"))
+check("r28b.1 cctv: a game that answers the camera service in a loop has every grant taken back at once (within the burst)",
+    grantsTo(6, n13, false) == NC and brk ~= nil, { grantsTo(6, n13, false), brk })
+check("r28b.1 cctv: ... logged with the counts and the reasons its game gave, the player told",
+    brk ~= nil and brk:find("its game answered the camera service 25 times in %d+ ms %(%d+ binding%(s%) lost, %d+ failed, %d+ ok%); the reasons it gave: binding_timeout x%d+") ~= nil
+    and brk:find(NC .. " grant%(s%) taken back after") ~= nil and brk:find("/cp_cctv clear 6 to try again") ~= nil and
+    lastNote(6) ~= nil and lastNote(6):find("cannot draw the camera feeds") ~= nil, { brk, lastNote(6) })
+-- still in the dome, the loop's answers still arriving: not granted again, nothing logged twice
+local n14 = #SVC.calls
+storm(6, 30)
+H.run(H.now + 5000)
+check("r28b.1 cctv: still in the dome, the rest of the burst arriving: not granted again, broken once",
+    grantsTo(6, n14, true) == 0 and H.count("LOOP BROKEN for player 6") == 1, H.count("LOOP BROKEN for player 6"))
+-- out and back in: not given the feeds, said once
+P[6].pos = DECK
+H.run(H.now + 1500)
+P[6].pos = { x = DOME.x + 0.5, y = DOME.y, z = DOME.z }
+H.run(H.now + 3500)
+check("r28b.1 cctv: back in the dome later: not given the feeds, logged once with why",
+    grantsTo(6, n14, true) == 0 and H.count("cctv: player 6 %(Officer 6%) in the dome %(T2M%): not given the feeds %-%- its game looped") == 1,
+    (select(2, H.find("not given the feeds"))))
+-- the status line counts the loop and names the game kept off
+H.command("cp_cctv", 5, { "status" })
+H.run(H.now + 300)
+check("r28b.1 cctv: /cp_cctv status counts the answers and the loops and names the game kept off",
+    H.find("1 loop%(s%) broken; kept off the feeds this session: player 6 %(") ~= nil, (select(2, H.find("loop%(s%) broken"))))
+-- an operator lets it try again: granted at the next look
+local n15 = #SVC.calls
+H.command("cp_cctv", 5, { "clear", "6" })
+H.run(H.now + 1500)
+check("r28b.1 cctv: /cp_cctv clear 6 (operator): that game is granted again at the next look",
+    grantsTo(6, n15, true) == NC and H.find("cctv: 1 game%(s%) may have the feeds again %(6%)") ~= nil, grantsTo(6, n15, true))
+-- the loop again, then the player leaves: the block goes with them
+storm(6, 30)
+H.run(H.now + 200)
+for _, fn in ipairs(H.handlers["playerDropped"] or {}) do source = 6 fn("quit") end
+P[6] = nil
+H.run(H.now + 500)
+check("r28b.1 cctv: a second loop is broken too; leaving lifts the block (a new game may try again)",
+    H.count("LOOP BROKEN for player 6") == 2 and H.find("cctv: player 6 left: the block on their game's feeds is lifted") ~= nil)
+-- answers from a game that holds no grants (another resource's screens, a guest) are counted, nothing is taken back
+local n16 = #SVC.calls
+P[7] = { pos = DECK, bucket = cfg.bucket }
+storm(7, 40)
+H.run(H.now + 300)
+check("r28b.1 cctv: a storm from a game the CCTV gave nothing: nothing to take back, nothing broken",
+    H.find("LOOP BROKEN for player 7") == nil and #calls("setAccess", n16) == 0)
+P[7] = nil
 check("r28b cctv: no errors", (H.errors or 0) == 0, H.errors)
 return results
 end
