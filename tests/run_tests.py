@@ -369,6 +369,10 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
                              ("server scanners (r28: a server without the effects API)", "scanners_server_test.lua",
                               ("shared/config.lua", "server/main.lua", "server/monitor.lua", "server/scanners.lua")),
                              ("client scanners (r28: the scanner played in the game)", "scanners_client_test.lua", ("client/scanners.lua",)),
+                             ("server cctv (r28b: the palace's cameras live on the dome's video wall, staff in the dome only)", "cctv_server_test.lua",
+                              ("shared/config.lua", "server/main.lua", "server/monitor.lua", "server/cctv.lua")),
+                             ("server cctv (r28b: the remote camera service not on the server at first)", "cctv_server_test.lua",
+                              ("shared/config.lua", "server/main.lua", "server/monitor.lua", "server/cctv.lua")),
                              ("client scanners (r28: the page refuses the clip)", "scanners_client_test.lua", ("client/scanners.lua",)),
                              ("server terrarium (r23: the animals' clock)", "terrarium_server_test.lua", ("shared/config.lua", "server/main.lua", "server/terrarium.lua")),
                              ("client terrarium (r23: the snakes and iguanas in a player's game)", "terrarium_client_test.lua", ("client/terrarium.lua",)),
@@ -440,6 +444,8 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
         lua.execute("SCAN_MODE = 'noeffects'")
     if "scanners" in title and "refuses the clip" in title:
         lua.execute("SCAN_CLIENT_MODE = 'refused'")
+    if "cctv" in title and "not on the server at first" in title:
+        lua.execute("CCTV_MODE = 'missing'")
     if "his voice with Web Audio" in title:
         lua.execute("BRENDAN_MODE = 'pageaudio'")
     if "its sounds with Web Audio" in title:
@@ -455,13 +461,13 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
     report(title, T.run())
     logs = lua.eval("H.logs")
     logname = title.split(" ")[0] + ("-audio-" + (audio_mode or "brendanpage") if title.startswith("client audio") else
-                                      "-scanners" if "scanners" in title else "-airlock" if "airlock" in title else "-ncdoors" if "ncdoors" in title else "-doors" if "doors" in title else "-medbay" if "medbay" in title else
+                                      "-scanners" if "scanners" in title else "-cctv" if "cctv" in title else "-airlock" if "airlock" in title else "-ncdoors" if "ncdoors" in title else "-doors" if "doors" in title else "-medbay" if "medbay" in title else
                                       "-terrarium" if "terrarium" in title else "-brendan" if "brendan" in title else "") + ("-noauth" if "no weather" in title else "") + (
         "-noanswer" if "does not answer" in title else "-noprops" if "without props" in title else "-nopage" if "without WebUI" in title else
         "-novoice" if "brendan.voice = false" in title else "-noclips" if "without his voice file" in title else
         "-noaudio" if "without the audio API, Brendan" in title else
         "-david" if "the other voice" in title else "-noapi" if "without the sound and effects" in title else
-        "-noeffects" if "without the effects API" in title else "-refused" if "refuses the clip" in title else
+        "-noeffects" if "without the effects API" in title else "-missing" if "not on the server at first" in title else "-refused" if "refuses the clip" in title else
         "-serveraudio" if "r26's Play3DSound" in title else "-noaudio" if "without the audio API" in title else
         "-pageaudio" if "with Web Audio on" in title and not title.startswith("client audio") else "") + "-test.log"
     with open(os.path.join(here, logname), "w") as f:

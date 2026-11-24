@@ -99,6 +99,10 @@ log "kit: accent lights package (r24) $(python3 -c 'import json,sys;d=json.load(
 log "kit: Sky Port package (r28) $(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(d["sha256"][:16], d["bytes"], "bytes,", d["changes"]["Added"], "meshes,", d["changes"]["Elements"], "elements, exported", d["exportedUtc"])' "$KIT/resources/crystal_palace_skyport/ncwe-export.json")"
 # r28: the Sky Port's docks (the station list's skyport docks: each with its checkpoint)
 KIT_DOCKS="$(grep -cE '^            \{ n = [0-9]+, rot = [0-9.]+, gate = "D[0-9]{3}"' "$KIT/resources/crystal_palace/shared/station.lua" || true)"
+# r28b: the palace's CCTV (the station list's cctv: its cameras, and the dome's video-wall screens they are shown on)
+KIT_CCTV_CAMERAS="$(grep -cE '^            \{ id = "CAM[0-9]+", name = ' "$KIT/resources/crystal_palace/shared/station.lua" || true)"
+KIT_CCTV_SCREENS="$(grep -cE '^            \{ n = [0-9]+, x = [-0-9.]+, y = [-0-9.]+, z = [-0-9.]+, nx = ' "$KIT/resources/crystal_palace/shared/station.lua" || true)"
+[ "$KIT_CCTV_CAMERAS" -gt 0 ] && log "kit: the palace's CCTV (r28b): ${KIT_CCTV_CAMERAS} camera(s) and ${KIT_CCTV_SCREENS} screen(s) of the dome's video wall in its station list"
 log "kit: crystal_palace_games $(sed -n 's/^version "\(.*\)"/\1/p' "$KIT/resources/crystal_palace_games/open77.lua") (${KIT_TABLES} tables in its table list, ${KIT_VIP_TABLES} of them for VIP members)"
 log "kit: crystal_palace $(sed -n 's/^version "\(.*\)"/\1/p' "$KIT/resources/crystal_palace/open77.lua") (${KIT_DOORS} doors, ${KIT_VIP_SECTORS} VIP rooms, ${KIT_SNAKES} snakes and ${KIT_IGUANAS} iguanas, ${KIT_BRENDANS} Brendan machines in its station list and ${KIT_BRENDAN_CLIPS} clips of his voice, ${KIT_AIRLOCKS} airlock(s) in its config), world package $(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(d["sha256"][:16], d["bytes"], "bytes, exported", d["exportedUtc"])' "$KIT/resources/crystal_palace_world/ncwe-export.json")"
 
@@ -191,6 +195,46 @@ SET_URL="${QUERY_URL%/query/v1/status}/resources/v1/set"
 client_set() { curl -fsS -m 10 "$SET_URL" 2>/dev/null | python3 -B "$KIT/tools/client_set.py" 2>/dev/null || true; }
 CLIENT_BEFORE="$(client_set)"
 log "resources sent to players' games now: $(wc -w <<<"$CLIENT_BEFORE") (${SET_URL})"
+# r28b: the CCTV's feeds need Open77's remote camera service (open77_remote_camera, a system resource that comes with
+# the server). Running now (sent to players' games, or started in this run's log): nothing to do. On the server but
+# neither running nor in resources.load: step 4 lists it (the server owner's choice for r28b), and it must start after
+# the restart (else everything is put back; a put-back or an undo takes it out again with server.jsonc). Excluded by
+# its own rule, or listed and not running: left as it is, a warning (someone chose that, or it fails to start). Not on
+# the server: a warning. Without it the CCTV's screens stay dark; nothing else depends on it.
+CCTV_PROVIDER=open77_remote_camera; CCTV_ENABLE=0; CLIENT_EXTRA_OK=""
+if [ -f "$KIT/resources/crystal_palace/server/cctv.lua" ]; then
+  prov_file="$(find "$TARGET/resources" -maxdepth 3 -type f -path "*/$CCTV_PROVIDER/open77.lua" 2>/dev/null | head -n 1 || true)"
+  prov_ver=""; [ -z "$prov_file" ] || prov_ver="$(sed -n 's/^version "\(.*\)"/\1/p' "$prov_file" | head -n 1 || true)"
+  prov_rule="$(python3 -B -c '
+import sys
+sys.path.insert(0, sys.argv[1])
+import jsonc_load_rule as j
+load = (j.parse(open(sys.argv[2]).read()).get("resources") or {}).get("load")
+n = sys.argv[3]
+print("not a list" if not isinstance(load, list) else "excluded" if "!" + n in load else "listed" if n in load else "not listed")
+' "$KIT/tools" "$TARGET/server.jsonc" "$CCTV_PROVIDER" 2>/dev/null || echo unreadable)"
+  prov_running=no
+  case " $CLIENT_BEFORE " in *" $CCTV_PROVIDER "*) prov_running=yes ;; esac
+  if [ "$prov_running" = no ]; then
+    cur_run="$(serverlog_current_run || true)"
+    if grep -a -q -E "\[resource:$CCTV_PROVIDER\] started" <<<"$cur_run"; then prov_running=yes; fi
+    cur_run=""
+  fi
+  if [ "$prov_running" = yes ]; then
+    log "the CCTV's service: $CCTV_PROVIDER ${prov_ver:+$prov_ver }runs on this server (resources.load: $prov_rule)"
+  elif [ -z "$prov_file" ]; then
+    log "WARNING: the CCTV's service $CCTV_PROVIDER is not on this server (no resources/.../$CCTV_PROVIDER): the CCTV installs, its six screens stay dark"
+  else
+    case "$prov_rule" in
+      "not listed")
+        CCTV_ENABLE=1; CLIENT_EXTRA_OK="$CCTV_PROVIDER"
+        log "the CCTV's service: $CCTV_PROVIDER ${prov_ver:+$prov_ver }is on this server (${prov_file#"$TARGET"/}) but not loaded: step 4 lists it in resources.load (r28b), and it must start after the restart" ;;
+      excluded) log "WARNING: the CCTV's service $CCTV_PROVIDER is excluded in resources.load (\"!$CCTV_PROVIDER\"): left as it is; the CCTV's six screens stay dark until that rule goes" ;;
+      listed) log "WARNING: the CCTV's service $CCTV_PROVIDER is in resources.load but did not start on the running server (its lines in the server log say why): left as it is; the CCTV's screens stay dark" ;;
+      *) log "WARNING: resources.load is $prov_rule here: the CCTV's service $CCTV_PROVIDER is not added; the CCTV's screens stay dark unless it loads" ;;
+    esac
+  fi
+fi
 
 # ---------------------------------------------------------------- 3. backup
 BACKUP="$TARGET/.crystal-palace-backup/$TS"
@@ -263,6 +307,14 @@ for r in "${RESOURCES[@]}"; do
   log "resources/$r: $(find "$TARGET/resources/$r" -type f | wc -l) file(s), owner $owner"
   python3 -B "$KIT/tools/jsonc_load_rule.py" add "$TARGET/server.jsonc" "$r" || put_back "could not list $r in resources.load"
 done
+if [ "$CCTV_ENABLE" = 1 ]; then
+  if python3 -B "$KIT/tools/jsonc_load_rule.py" add "$TARGET/server.jsonc" "$CCTV_PROVIDER"; then
+    log "resources.load: $CCTV_PROVIDER listed (r28b: the CCTV's service, Open77's own)"
+  else
+    CCTV_ENABLE=0; CLIENT_EXTRA_OK=""
+    log "WARNING: could not list $CCTV_PROVIDER in resources.load (above; nothing written): the CCTV's screens stay dark"
+  fi
+fi
 sha256sum "$TARGET/server.jsonc" | cut -d' ' -f1 > "$BACKUP/post-deploy-server.jsonc.sha256"
 MAINPID="$("$SYSTEMCTL" show -p MainPID --value "$UNIT" 2>/dev/null || echo 0)"
 # r28 fix: the check runs the binary the service runs, found from its process (an op77.258 server is one executable,
@@ -284,6 +336,8 @@ games=""; gamesline=""
 NEED_BRENDAN=0; [ -f "$KIT/resources/crystal_palace/server/brendan.lua" ] && NEED_BRENDAN=1; brendanline=""
 # r26: and the airlock's (kits with server/airlock.lua)
 NEED_AIRLOCK=0; [ -f "$KIT/resources/crystal_palace/server/airlock.lua" ] && NEED_AIRLOCK=1; airlockline=""
+# r28b: and the CCTV's (kits with server/cctv.lua; it logs 1.5 s after the resource starts)
+NEED_CCTV=0; [ -f "$KIT/resources/crystal_palace/server/cctv.lua" ] && NEED_CCTV=1; cctvline=""; provline=""
 while [ "$(date +%s)" -lt "$deadline" ]; do
   sleep 3
   # a server that cannot start at all exits with one line (r24, seen on the copy: "Server startup failed: Resource
@@ -307,9 +361,12 @@ while [ "$(date +%s)" -lt "$deadline" ]; do
   [ -n "$gamesline" ] || gamesline="$(grep -a -m1 -E '\[crystal_palace_games\] crystal_palace_games [0-9.]+ \(tables ' <<<"$out" || true)"
   [ -n "$brendanline" ] || brendanline="$(grep -a -m1 -E '\[crystal_palace\] brendan: (on|off) -- [0-9]+ machines' <<<"$out" || true)"
   [ -n "$airlockline" ] || airlockline="$(grep -a -m1 -E '\[crystal_palace\] airlock: (on|off) -- [0-9]+ door\(s\)' <<<"$out" || true)"
+  [ -n "$cctvline" ] || cctvline="$(grep -a -m1 -E '\[crystal_palace\] cctv: (on|OFF \(config\.cctv\.enabled\)) -- [0-9]+ camera\(s\)' <<<"$out" || true)"
+  [ -n "$provline" ] || provline="$(grep -a -m1 -E "\[resource:$CCTV_PROVIDER\] (started|failed)" <<<"$out" || true)"
   if [ -n "$listening" ] && [ -n "$world" ] && [ -n "$casino" ] && [ -n "$lights" ] && [ -n "$skyport" ] && [ -n "$travel" ] && [ -n "$station" ] && [ -n "$sky" ] && [ -n "$hotel" ] \
      && [ -n "$lifts" ] && [ -n "$doors" ] && [ -n "$games" ] && [ -n "$gamesline" ] \
-     && { [ "$NEED_BRENDAN" = 0 ] || [ -n "$brendanline" ]; } && { [ "$NEED_AIRLOCK" = 0 ] || [ -n "$airlockline" ]; }; then break; fi
+     && { [ "$NEED_BRENDAN" = 0 ] || [ -n "$brendanline" ]; } && { [ "$NEED_AIRLOCK" = 0 ] || [ -n "$airlockline" ]; } \
+     && { [ "$NEED_CCTV" = 0 ] || [ -n "$cctvline" ]; } && { [ "$CCTV_ENABLE" = 0 ] || [ -n "$provline" ]; }; then break; fi
   # the server starts resources in resources.load order and STOPS at the first one that fails: no point waiting
   if grep -a -q -E '\[(ERR|FTL)\] Automatic resource start failed' <<<"$out"; then
     log "the server reported a resource that failed to start -- not waiting any longer"; break
@@ -345,6 +402,20 @@ airlockline="$(grep -a -m1 -E '\[crystal_palace\] airlock: (on|off) -- [0-9]+ do
 scannersline="$(grep -a -m1 -E '\[crystal_palace\] scanners: (on|off) -- [0-9]+ checkpoint\(s\)' <<<"$out" || true)"
 shuttlesline="$(grep -a -m1 -E '\[crystal_palace\] shuttle: [0-9]+ shuttle\(s\), one at each dock' <<<"$out" || true)"
 spawndocksline="$(grep -a -m1 -E "\[crystal_palace\] join spawn: joiners take turns between [0-9]+ docks' cabins" <<<"$out" || true)"
+[ -n "$cctvline" ] || cctvline="$(grep -a -m1 -E '\[crystal_palace\] cctv: (on|OFF \(config\.cctv\.enabled\)) -- [0-9]+ camera\(s\)' <<<"$out" || true)"
+[ -n "$provline" ] || provline="$(grep -a -m1 -E "\[resource:$CCTV_PROVIDER\] (started|failed)" <<<"$out" || true)"
+cctvsetup="$(grep -a -m1 -E '\[crystal_palace\] cctv: set up \(' <<<"$out" || true)"
+case "$cctvline" in *"cctv: on -- "*)
+  # the set-up follows the start line at once, or the service's start (a service this update listed starts after
+  # crystal_palace: the CCTV's first try fails, then it sets up as the service starts): give it up to 15 s more
+  for _ in 1 2 3 4 5; do
+    [ -z "$cctvsetup" ] || break
+    sleep 3
+    out="$(serverlog_since_start)"
+    cctvsetup="$(grep -a -m1 -E '\[crystal_palace\] cctv: set up \(' <<<"$out" || true)"
+  done ;;
+esac
+[ -n "$cctvsetup" ] || cctvsetup="$(grep -a -m1 -E '\[crystal_palace\] cctv: setting up FAILED: ' <<<"$out" || true)"
 AFTER_STARTED="$(started_count <<<"$out")"
 log "listening : ${listening:-<not seen>}"
 log "world     : ${world:-<not seen>}"
@@ -372,6 +443,9 @@ log "airlock   : ${airlockline:-<not seen>}"
 log "scanners  : ${scannersline:-<not seen>}"
 log "shuttles  : ${shuttlesline:-<not seen>}"
 log "spawn docks: ${spawndocksline:-<not seen>}"
+log "cctv      : ${cctvline:-<not seen>}"
+[ "$CCTV_ENABLE" = 0 ] || log "cctv svc  : ${provline:-<not seen>}"
+log "cctv set up: ${cctvsetup:-<not seen>}"
 log "games     : ${games:-<not seen>}"
 log "tables    : ${gamesline:-<not seen>}"
 log "resources started: $AFTER_STARTED (before: $BEFORE_STARTED)"
@@ -534,6 +608,32 @@ if [ -f "$KIT/resources/crystal_palace/server/scanners.lua" ]; then
     *) log "the join spawn (r28): ${spawndocksline##*join spawn: }" ;;
   esac
 fi
+# r28b: the palace's CCTV (server/cctv.lua): the kit's cameras, live on the dome's video-wall screens through Open77's
+# remote camera service (open77_remote_camera, a system resource). The counts must be the kit's (else put back); a
+# server without the service is a warning, not undone: the screens stay dark, nothing else depends on them
+if [ "$NEED_CCTV" = 1 ]; then
+  [ -n "$cctvline" ] || put_back "crystal_palace's CCTV did not log its start line (server/cctv.lua failed to load?)"
+  if [ "$CCTV_ENABLE" = 1 ]; then
+    case "$provline" in
+      *"] started"*) log "the CCTV's service $CCTV_PROVIDER, listed by this update, started: ${provline##*] }" ;;
+      *) put_back "the CCTV's service $CCTV_PROVIDER, listed by this update, did not start (${provline:-no start line})" ;;
+    esac
+  fi
+  RUN_CAMS="$(sed -n 's/.*cctv: [^-]* -- \([0-9][0-9]*\) camera(s).*/\1/p' <<<"$cctvline" | head -n 1)"
+  RUN_SCREENS="$(sed -n 's/.*; \([0-9][0-9]*\) screen(s) on the monitoring office.*/\1/p' <<<"$cctvline" | head -n 1)"
+  { [ "${RUN_CAMS:-0}" = "${KIT_CCTV_CAMERAS:-0}" ] && [ "${RUN_SCREENS:-0}" = "${KIT_CCTV_SCREENS:-0}" ]; } ||
+    put_back "crystal_palace's CCTV runs ${RUN_CAMS:-no} camera(s) and ${RUN_SCREENS:-no} screen(s), the kit's station list has ${KIT_CCTV_CAMERAS:-0} and ${KIT_CCTV_SCREENS:-0}"
+  case "$cctvline" in
+    *"cctv: OFF"*) log "WARNING: the CCTV is OFF in this config (config.cctv.enabled): the dome's CCTV screens stay dark" ;;
+    *)
+      case "$cctvsetup" in
+        *"cctv: set up ("*) log "the palace's CCTV (r28b): ${cctvsetup##*cctv: set up }" ;;
+        *"FAILED"*) log "WARNING: the CCTV is on but its live feeds are not: ${cctvsetup##*cctv: } -- the dome's six CCTV screens need Open77's remote camera service (open77_remote_camera, a system resource that comes with the server) running: it is in resources/system but not started, or not there at all; the rest of the palace does not depend on it" ;;
+        *) log "WARNING: the CCTV did not say it set its cameras up: ${cctvline##*cctv: }" ;;
+      esac ;;
+  esac
+  case "$cctvsetup" in *"(refused: "*) log "WARNING: the remote camera service refused some of the CCTV's cameras or screens (above): those stay dark" ;; esac
+fi
 # Night City's doors that ask for a skill (server/ncdoors.lua, r19) log their settings at start: no line = no module
 if [ -f "$KIT/resources/crystal_palace/server/ncdoors.lua" ]; then
   [ -n "$ncdoorsline" ] || put_back "crystal_palace's Night City doors did not log their start line (server/ncdoors.lua failed to load?)"
@@ -580,7 +680,7 @@ if [ -n "$CLIENT_BEFORE" ] && [ -n "$CLIENT_AFTER" ]; then
   added=""; removed=""
   set -f
   for n in $CLIENT_AFTER; do
-    case " $CLIENT_BEFORE ${CLIENT_OK[*]} " in *" $n "*) ;; *) added="$added $n" ;; esac
+    case " $CLIENT_BEFORE ${CLIENT_OK[*]} $CLIENT_EXTRA_OK " in *" $n "*) ;; *) added="$added $n" ;; esac
   done
   for n in $CLIENT_BEFORE; do case " $CLIENT_AFTER " in *" $n "*) ;; *) removed="$removed $n" ;; esac; done
   set +f
@@ -593,6 +693,10 @@ for r in "${RESOURCES[@]}"; do
   case " ${CLIENT_OK[*]} " in *" $r "*) continue ;; esac
   case " $CLIENT_AFTER " in *" $r "*) put_back "$r is sent to players' games; it must stay server only" ;; esac
 done
+[ -z "$CLIENT_EXTRA_OK" ] || case " $CLIENT_AFTER " in
+  *" $CLIENT_EXTRA_OK "*) log "$CLIENT_EXTRA_OK is sent to players' games now (r28b: listed for the CCTV; it draws only for staff in the dome)" ;;
+  *) [ -z "$CLIENT_AFTER" ] || log "WARNING: $CLIENT_EXTRA_OK is not in the set sent to players' games: the CCTV's screens stay dark" ;;
+esac
 for r in "${CLIENT_OK[@]}"; do
   case " $CLIENT_AFTER " in *" $r "*) log "$r is sent to players' games (expected)" ;;
     *) [ -z "$CLIENT_AFTER" ] || log "WARNING: $r is NOT in the set sent to players' games: it does nothing for them until it is" ;; esac
@@ -634,6 +738,9 @@ fi
 if [ -f "$KIT/resources/crystal_palace/server/scanners.lua" ]; then
   log "in game (r28): the Sky Deck is a perfect circle round the lift core with three docks 120 degrees apart, an NCX ship and its shuttle cabin at each (dock 1 where it was, docks 2 and 3 new), each dock's gate an airlock; between each gate and the deck an NCX-style arrival checkpoint -- three scanner gates, lockers, queue lanes, SECURITY over the gates and ARRIVALS / DOCK n on the deck's side -- and a staff desk beside it. Walking in through a scanner gate scans you: its light sweeps, the scanner sounds, 'SCAN COMPLETE' (never stops anyone); staff at a checkpoint desk (and in /cp_monitor) see the latest scans; joiners and arriving flights take turns between the three docks; players see the world after their next game launch (new world, lights and Sky Port packages)"
   log "in game (operator, r28): /cp_scanners [status | list | on | off | test <dock> [gate] | effect <path>]"
+fi
+if [ "$NEED_CCTV" = 1 ]; then
+  log "in game (r28b): security cameras all round the palace (the three checkpoints, the Sky Deck, the Galleria, the cinema, the Sky Garden, both casinos, the Sky Lounge, the Terrarium, the Snow Realm, the Arms Market, the Food Hall, the Grand Hotel's lobby and the pool deck) live on six screens of the monitoring office's video wall in the Head Admin Dome (CCTV 1..6): only staff in the dome see them (their games draw them); while someone watches, the six cycle round the cameras (one moves on every 10 s); staff in the dome: /cp_cctv [status | list | pin <camera> [screen] | unpin [screen | all]]; operators also: /cp_cctv [next | cycle <seconds> | on | off]"
 fi
 log "in game (r24): accent strip lights all through the palace -- along the floor edges of its halls, walkways and corridors, under the bars' and counters' lips, on every stair's nosing and along the railings -- each area in its own colour (a subtle glow); players see them after their next game launch (the launcher installs the new package)"
 log "in game (r22): the Galleria Casino's VIP rooms (the Platinum Room, High Limit, the Private Salon) under their cloud roofs: their glass doors and their tables are for VIP members (ACL permission crystal_palace.vip; staff and admins too); a guest who gets in is walked back out to the casino floor"

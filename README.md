@@ -12,10 +12,10 @@
 <p align="center">
   <img alt="Open77" src="https://img.shields.io/badge/Open77-2.50.0%2Bop77.223-0b1220?style=flat-square&labelColor=3ee6ff&color=0b1220">
   <img alt="Cyberpunk 2077" src="https://img.shields.io/badge/Cyberpunk%202077-2.5%20%2B%20Phantom%20Liberty-0b1220?style=flat-square&labelColor=fcee0a&color=0b1220">
-  <img alt="World" src="https://img.shields.io/badge/world-1.0.26%20%2B%20casino%201.0.2%20%2B%20lights%201.0.3%20%2B%20skyport%201.0.0%20(r28)-0b1220?style=flat-square&labelColor=ff40be&color=0b1220">
-  <img alt="Resource" src="https://img.shields.io/badge/crystal__palace-0.20.0-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
+  <img alt="World" src="https://img.shields.io/badge/world-1.0.27%20%2B%20casino%201.0.2%20%2B%20lights%201.0.3%20%2B%20skyport%201.0.0%20(r28b)-0b1220?style=flat-square&labelColor=ff40be&color=0b1220">
+  <img alt="Resource" src="https://img.shields.io/badge/crystal__palace-0.21.0-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
   <img alt="Games" src="https://img.shields.io/badge/crystal__palace__games-1.1.0-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
-  <img alt="Tests" src="https://img.shields.io/badge/tests-2280%20passing-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-2312%20passing-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
 </p>
 
 ---
@@ -56,12 +56,12 @@ Six resources make it work:
 
 | Resource | Version | What it is |
 |---|---|---|
-| `crystal_palace_world` | 1.0.26 | The station itself, an [NCWE](#editing-the-world) world (73,023 placed meshes, 4,015 lights, 361 entities, 712 doors, 31 effects, 24 particle systems and 4 decals, 5 sound emitters, 22,683 collision boxes, 7 elevators), with the station's own hull cut out of every room and walkway, round the lifts and out of the penthouse level, the Snow Realm and the maintenance level, and 17 models and 3 effects made for it (r15: igloos, snowmen, pines, snowy peaks, the ice bar, hot tubs, fire pits, the rotunda's glass vault, red Arasaka server racks; falling snow, steam, fire). r25: **the NCX ship** at the Sky Port (Orbital Air's rocket from the NCX Spaceport, the cabin inside it), **Cynosure's round doors** at its hatch and the Sky Deck's gate, **Orbital Air** at the gate and on 32 billboards, **NCX's boards and holograms** on the Sky Deck ([how](#the-ncx-ship-and-the-round-doors)). r26: **Arasaka, Militech and the European Space Agency** on the Sky Deck's lift core ([how](#the-sky-decks-airlock-and-the-corporations)). r26b: **the round doors' bulkheads sealed** round the door's bore (no see-through at their edges). r27: **Cynosure's airlock doors** at the gate and the ship's hatch instead, each in a thick industrial bulkhead ([how](#the-sky-ports-airlock-doors)). r28: the Sky Deck's square walls and dock 1's gangway left it for `crystal_palace_skyport` (the gate moved 11 m out to the round deck's wall). The server preloads it as the required mod `crystal_palace_world-assets` (9.8 MB). The Open77 launcher installs it before the game starts. |
+| `crystal_palace_world` | 1.0.27 | The station itself, an [NCWE](#editing-the-world) world (72,966 placed meshes, 4,015 lights, 361 entities, 712 doors, 31 effects, 24 particle systems and 4 decals, 5 sound emitters, 22,683 collision boxes, 7 elevators), with the station's own hull cut out of every room and walkway, round the lifts and out of the penthouse level, the Snow Realm and the maintenance level, and 17 models and 3 effects made for it (r15: igloos, snowmen, pines, snowy peaks, the ice bar, hot tubs, fire pits, the rotunda's glass vault, red Arasaka server racks; falling snow, steam, fire). r25: **the NCX ship** at the Sky Port (Orbital Air's rocket from the NCX Spaceport, the cabin inside it), **Cynosure's round doors** at its hatch and the Sky Deck's gate, **Orbital Air** at the gate and on 32 billboards, **NCX's boards and holograms** on the Sky Deck ([how](#the-ncx-ship-and-the-round-doors)). r26: **Arasaka, Militech and the European Space Agency** on the Sky Deck's lift core ([how](#the-sky-decks-airlock-and-the-corporations)). r26b: **the round doors' bulkheads sealed** round the door's bore (no see-through at their edges). r27: **Cynosure's airlock doors** at the gate and the ship's hatch instead, each in a thick industrial bulkhead ([how](#the-sky-ports-airlock-doors)). r28: the Sky Deck's square walls and dock 1's gangway left it for `crystal_palace_skyport` (the gate moved 11 m out to the round deck's wall). r28b: **13 security cameras** round the palace for the CCTV (with the checkpoints' six, [how](#the-palaces-cctv)), the video wall's six CCTV screens labelled. The server preloads it as the required mod `crystal_palace_world-assets` (9.8 MB). The Open77 launcher installs it before the game starts. |
 | `crystal_palace_casino` | 1.0.2 | r20: **the Galleria Casino**, a world package of its own (NCWE Studio opens projects of at most 64 MiB and the station is at 60): 1.5 km of casino all round the Galleria's ring -- 1,536 slot machines, 209 game tables, three stocked bars, 57 lounges, 184 chandeliers, four prize supercars and the station's hologram in both foyers. r21: the roulette layouts and baccarat felts on the tables, the cashier's showcase (every chip, card, die and puck the games use: this package carries the 98 models made for them) and **Cloud Nine**. r22: **the VIP rooms** -- the Platinum Room, High Limit and the Private Salon -- with glass 6.4 m high, a roof of balloon clouds over each (1,636 in all) and a glass double door each that opens for VIP members. 15,289 placed meshes, 566 lights, 2,071 collision boxes; preloaded as the required mod `crystal_palace_casino-assets` (3.5 MB). |
 | `crystal_palace_lights` | 1.0.3 | r24: **the accent strip lights**, a world package of its own (the station's project is at 61.3 of NCWE Studio's 64 MiB): 6,000 strips (r25: the Sky Deck gate's moved to its round door, four at the ship's hatch; r27: the eight at the two doors on the airlock bulkheads' faces, the gangway's sides cut short of them; r28: the square deck's 22 gone with its walls, the gate's four moved out with it), 34 km of the game's own thin neon line (the Orbitron sign font's, stretched to length), along the foot of the walls and glass of the halls, walkways, bridges, promenades and corridors, under the lips of the bars and counters, on every stair's nosing and along the railings, each area in its own colour in the font's dim and mid looks (a subtle glow), and 108 small glows at the counters' feet. Planned from the world as built ([how](#the-accent-lights)). Preloaded as the required mod `crystal_palace_lights-assets` (0.2 MB). |
 | `crystal_palace_skyport` | 1.0.0 | r28: **the round Sky Deck and its three docks**, a world package of its own: the deck a perfect circle of 33 m round the lift core (its glass wall in 54 chords, 16 columns, the floor and a frameless glass roof out to it), dock 1's gangway and gate (moved 11 m out to the circle), **docks 2 and 3** -- dock 1 turned 120 and 240 degrees: each an NCX ship with its shuttle cabin and 44 seats, its gangway and both Cynosure airlock doors -- and at each dock **an NCX-style arrival checkpoint** between the gate and the deck: three of Arasaka's security gates as scanners, lockers between them, queue lanes, a sign band (SECURITY to the arrivals, ARRIVALS / DOCK n to the deck) and **a staff desk** beside it ([how](#the-round-sky-deck-and-its-checkpoints)). 2,056 placed meshes, 135 lights, 528 collision boxes; preloaded as the required mod `crystal_palace_skyport-assets` (0.7 MB). |
 | `crystal_palace_games` | 1.1.0 | r21: **the table games**, server and client Lua with a table screen: blackjack, Texas hold'em, roulette, craps and baccarat at all 253 tables (209 in the Galleria Casino, 44 standing tables in ring L's halls), dealt and settled by the server, played with **casino chips** (a wallet per player in the resource's own store: 10,000 to start, a daily top-up at the cashier's window; the server's money is never touched). E at a free seat sits you down: the table camera frames the felt, the cards, chips, wheel, ball and dice are drawn on the table, and the screen has a button and a key for every bet and decision. r22: the VIP rooms' 17 tables seat VIP members only. |
-| `crystal_palace` | 0.20.0 | Server and client Lua: the join spawn (r26b: in the NCX ship's cabin; r28: in turn in the three docks' cabins), **area names on screen** as you walk in (`/cp_zones`), shuttle travel with seats, landings that are watched until the player stands, the space sky, 114 debug sectors (the Snow Realm's, the Staff Residences', the maintenance level's, Cloud Nine's and the VIP rooms' among them), staff-only areas (the dome, its server room and monitoring office, the Staff Residences, the maintenance level), **the VIP rooms** (r22: their doors open for VIP members, and a guest who gets in is walked back out to the casino floor), the **live staff monitor** (`/cp_monitor`: who is in which sector, every 3 seconds, in a panel on screen), the Grand Hotel's private rooms, the station's lifts shared by everyone (one lift for all players instead of one per game), **the doors shared by everyone** (a door one player opens opens in every game in the same place; staff doors locked for guests), **Night City's doors that ask for a skill** (r19, r19b: press F at one and it is forced open for everyone near), **the Terrarium's animals** (r23: three snakes and four iguanas that every game makes and moves by the server's clock, so every player sees them in the same place; `/cp_terrarium`), **Brendan talks** (r25: E at any of the 16 Brendan machines opens his menu -- a joke, a free drink in your hand, a chat, or type anything -- and he answers what is said in the chat next to him, in the chat and in a speech bubble over the machine; r26c: **out loud**, every line heard at his machine by everyone near; r26d: on the speakers the game uses, on every PC; `/brendan`, [how](#brendan)), **the Sky Deck's airlock** (r26: F at its round door cycles it for everyone in the place -- steam out of its holes, the announcer, then the door opens with "Operation completed. Operation completed. Welcome to the Crystal Palace." and seals again, the sounds in step with the door, r26b: each game playing them itself, the announcer as the station's PA on both sides of the door; r26d: on the game's speakers; r27: Cynosure's airlock door, the steam out of its crevices; r28: each dock's gate; `/cp_airlock`, [how](#the-sky-decks-airlock-and-the-corporations)), **the Sky Port's arrival checkpoints** (r28: walk in through a scanner gate and you are scanned -- the gate's light sweeps, the scanner sounds in every game near, SCAN COMPLETE -- and the scan is listed for staff at the checkpoint desks and in `/cp_monitor`; scan and log, nobody is stopped; three shuttles, one at each dock; `/cp_scanners`, [how](#the-round-sky-deck-and-its-checkpoints)), and detailed logging. |
+| `crystal_palace` | 0.21.0 | Server and client Lua: the join spawn (r26b: in the NCX ship's cabin; r28: in turn in the three docks' cabins), **area names on screen** as you walk in (`/cp_zones`), shuttle travel with seats, landings that are watched until the player stands, the space sky, 114 debug sectors (the Snow Realm's, the Staff Residences', the maintenance level's, Cloud Nine's and the VIP rooms' among them), staff-only areas (the dome, its server room and monitoring office, the Staff Residences, the maintenance level), **the VIP rooms** (r22: their doors open for VIP members, and a guest who gets in is walked back out to the casino floor), the **live staff monitor** (`/cp_monitor`: who is in which sector, every 3 seconds, in a panel on screen), the Grand Hotel's private rooms, the station's lifts shared by everyone (one lift for all players instead of one per game), **the doors shared by everyone** (a door one player opens opens in every game in the same place; staff doors locked for guests), **Night City's doors that ask for a skill** (r19, r19b: press F at one and it is forced open for everyone near), **the Terrarium's animals** (r23: three snakes and four iguanas that every game makes and moves by the server's clock, so every player sees them in the same place; `/cp_terrarium`), **Brendan talks** (r25: E at any of the 16 Brendan machines opens his menu -- a joke, a free drink in your hand, a chat, or type anything -- and he answers what is said in the chat next to him, in the chat and in a speech bubble over the machine; r26c: **out loud**, every line heard at his machine by everyone near; r26d: on the speakers the game uses, on every PC; `/brendan`, [how](#brendan)), **the Sky Deck's airlock** (r26: F at its round door cycles it for everyone in the place -- steam out of its holes, the announcer, then the door opens with "Operation completed. Operation completed. Welcome to the Crystal Palace." and seals again, the sounds in step with the door, r26b: each game playing them itself, the announcer as the station's PA on both sides of the door; r26d: on the game's speakers; r27: Cynosure's airlock door, the steam out of its crevices; r28: each dock's gate; `/cp_airlock`, [how](#the-sky-decks-airlock-and-the-corporations)), **the Sky Port's arrival checkpoints** (r28: walk in through a scanner gate and you are scanned -- the gate's light sweeps, the scanner sounds in every game near, SCAN COMPLETE -- and the scan is listed for staff at the checkpoint desks and in `/cp_monitor`; scan and log, nobody is stopped; three shuttles, one at each dock; `/cp_scanners`, [how](#the-round-sky-deck-and-its-checkpoints)), **the palace's CCTV** (r28b: 16 cameras round the palace live on six screens of the Head Admin Dome's video wall for staff in the dome, through Open77's remote camera service; `/cp_cctv`, [how](#the-palaces-cctv)), and detailed logging. |
 
 ## Contents
 
@@ -132,6 +132,18 @@ holographic screen plain (both are holograms in game).
 | <img src="docs/images/gallery/sky-deck-arasaka.jpg" width="280"><br>Arasaka over the GRAND LIFT (r26): what arrivals see as the round door opens | <img src="docs/images/gallery/sky-deck-esa.jpg" width="280"><br>The European Space Agency on the lift core's east face (r26) | <img src="docs/images/gallery/sky-deck-militech.jpg" width="280"><br>Militech on the lift core's north face (r26), the North Lift beside it |
 
 ## Features
+
+**The palace's CCTV** (r28b, world 1.0.27, `crystal_palace` 0.21.0), from the server owner: "add cameras around the
+whole crystal palace that link to the admin dome screens build that properly":
+- **16 security cameras round the palace** -- at the three arrival checkpoints, on the Sky Deck, in the Galleria, the
+  Palace Cinema, the Sky Garden, both casinos, the Sky Lounge, the Terrarium, the Snow Realm, the Arms Market, the Food
+  Hall, the Grand Hotel's lobby and on the pool deck by the Sky Bar -- each an Arasaka corpo camera on a wall or a
+  column, looking down into its area.
+- **Live on the Head Admin Dome's video wall**: six screens in the middle of the monitoring office's wall, CCTV 1..6,
+  show the cameras live, drawn by Open77's remote camera service in the games of staff standing in the dome and nobody
+  else's. While someone watches, the six cycle round all the cameras (one screen moves on every 10 s: a camera is up
+  for a minute and back 100 s later); staff at the operator desks pin a camera to a screen (`/cp_cctv pin CAM07 1`) and
+  let it go again (`/cp_cctv unpin 1`); the live staff monitor names what each screen shows.
 
 **The round Sky Deck, three docks and the arrival checkpoints** (r28, world 1.0.26, lights 1.0.3, the new
 `crystal_palace_skyport` 1.0.0, `crystal_palace` 0.20.0), from the server owner: "the sky deck needs arrival entrance and
@@ -615,13 +627,16 @@ walkway chamber i can only hear it when i step through airlock door to the skyde
 
 **Server**
 - An Open77 dedicated server, 2.50.0+op77.x. Tested end to end on **2.50.0+op77.223**, the real server binary in a
-  copy of the server.
+  copy of the server (r28.1: also with that server published as one executable, as op77.258 ships).
 - The **ArchiveXL** resource, **1.28.0 or newer**, listed in `resources.load`. The world package needs it.
 - The **routing-bucket API** (`Open77.routingBuckets`, with `setPlayer`) for private hotel rooms. Without it the
   station still works and the hotel says so in the log.
 - For the airlock's sounds and steam (r26): Open77's **package audio** (`Play3DSound`, the resource's own files) and
   **effects registry** (`Open77.effects`), both in 2.50.0+op77.223. Without them the door still cycles and opens for
   everyone, silently or without steam, and the deploy kit warns.
+- For the CCTV (r28b): Open77's **remote camera service** (`open77_remote_camera`, a system resource in the server's
+  `resources/system`, experimental in Open77), loaded. The deploy kit lists it in `resources.load` when the server
+  has it and does not load it. Without it the dome's CCTV screens stay dark; nothing else depends on it.
 - For the deploy kit: Linux with systemd, `bash`, `python3`, `curl`, `sha256sum`, `tar`, and `sudo` for the person
   deploying.
 
@@ -722,6 +737,8 @@ What `deploy.sh` does. Every step goes to `/var/log/crystal-palace/deploy-<time>
    the server's own `--check-config`, run the way the service runs the server (`tools/checkconfig.py`): the same
    binary, the same arguments, working directory and environment. From r28.1 that binary can be the server's own
    executable: Open77 2.50.0+op77.258 is published as one, `Open77.Server`, with no `Open77.Server.dll` beside it.
+   r28b: when the server has Open77's remote camera service (`open77_remote_camera`) but does not load it, the kit
+   lists it too, for the CCTV (step 1 says what it found; an `!open77_remote_camera` rule is left alone).
 5. **Restart and verify.** The server must be listening. All five resources must start, with the station's start line
    (`started 0.19.1: build r27 ... 110 sectors`), the hotel line (`500 rooms ... bucket read yes, bucket move yes`),
    the lifts line (`lifts: 7 station lifts, network elevators on ...`), the sky line, the join spawn line
@@ -740,7 +757,13 @@ What `deploy.sh` does. Every step goes to `/var/log/crystal-palace/deploy-<time>
    as many airlocks as the kit's config has (`airlock: on -- 1 door(s): D028 sky deck gate ...`; `off` is a warning,
    and so is a server without effects: the door then cycles without steam; r26b: it says who plays the sounds). Before
    the restart it prints what the airlock and the Sky Port's doors did on that server since it last started (r27: and
-   the steam's jets out of the door's crevices, from the airlock's line). It reports
+   the steam's jets out of the door's crevices, from the airlock's line). (r28b) The CCTV's start line must name as
+   many cameras and screens as the kit's station list has (`cctv: on -- 16 camera(s): ...; 6 screen(s) on the monitoring
+   office's video wall; service open77_remote_camera (running)`); its set-up line follows (`16 of 16 camera(s) made;
+   6 of 6 screen(s) ...`); a remote camera service this run listed in `resources.load` must have started (else
+   everything is put back) and may join the set sent to players' games; a server without the service is a warning
+   (the screens stay dark), not undone.
+   It reports
    (r24) each world package
    the server serves as a required mod, which should be the kit's zip (a warning if not), and the server's
    required-mods line. There must be
@@ -891,6 +914,8 @@ Cyberpunk starts. A game that was already running can't load a new world package
 | **F** (or the interact key) at the Sky Deck's gate (r27: Cynosure's airlock door) | everyone | r26: the airlock cycles for everyone there: steam and the announcer, then the door opens ("Welcome to the Crystal Palace" for arrivals from the gangway, "Have a safe flight" for players leaving) and seals again 14 s later (r26: 8.5 s). Pressed again while it cycles: "The airlock is cycling -- stand by." F is the key of Night City's doors (rebindable: **Pause > Settings > KEY BINDINGS**, "Force a shut door open (Night City)"). |
 | `/cp_airlock [status \| cycle <door> [depart] \| on \| off]` | operators (`command.cp_airlock`) | r26: the airlock's state in the server log (asks, cycles, sounds, jets, the games' timings of the door); `cycle D028` runs an arrival's cycle in your place (from the console: the station's), `cycle D028 depart` a departure's; `off` makes the airlocks ordinary doors until the restart (every game told; `airlock.enabled` is the lasting switch). `/cp_doors open D028` still opens it at once (with the release). |
 | `/cp_scanners [status \| list \| on \| off \| test <dock> [gate] \| effect <path>]` | operators (`command.cp_scanners`) | r28: the Sky Port's checkpoints: their state and counts in the server log, the latest scans (`list`), scanning off or on until the restart, a test scan at a dock's gate (the light, the scanner, the readout), or another effect for the gates' scan light until the restart (`effect ep1\\fx\\...\\x.effect`). |
+| `/cp_cctv [status \| list \| pin <camera> [screen] \| unpin [screen \| all]]` | staff in the Head Admin Dome (`crystal_palace.staff`, `crystal_palace.admin` or `command.cp_go`) | r28b: the CCTV: its state (and the wall as each watcher's game draws it) in the server log and on screen, the cameras (`list`), a camera kept on a screen (`pin CAM07 1`, a camera by its id, number or a word of its name; without a screen, the one it is on or the first not pinned) until `unpin`. |
+| `/cp_cctv [next \| cycle <seconds> \| on \| off]` | operators (`command.cp_cctv`) | r28b: the next screen moves on now; a screen moves on every `seconds` (3..600) until the restart; the CCTV off (screens and cameras removed, grants taken back) or on again until the restart (`cctv.enabled` is the lasting switch). |
 | `/cp_ncdoors` | operators | Night City's forced doors in the server log: requests, forced, refused by reason, the games told, the doors remembered. `/cp_ncdoors list` lists the remembered doors (the 20 newest), `/cp_ncdoors on` / `off` turns forcing on or off at once (every game is told), `/cp_ncdoors clear` forgets the remembered doors. |
 
 ## The table games
@@ -1031,6 +1056,10 @@ Everything you are likely to change is in `resources/crystal_palace/shared/confi
 | `airlock.reach`, `airlock.asksPerSecond`, `airlock.busyNoteMs` | 4 m, 3, 2500 | An ask counts this close to the door, on its level; more asks a second from one game are ignored; "The airlock is cycling" told to a player at most this often. |
 | `airlock.sounds`, `airlock.steam` | the resource's clips, Cynosure's steam jet | The clips (file, length, where the words end, volume; the seal's clunk) and the steam: the effect; r27: the door's crevices (`sides`, `top`, `bottom`: where each groove or band is in the door's own frame -- across from its middle, up from its floor, how deep -- how many jets and which way they lean; the world checks hold them to the measured door), Cynosure's `vapour` over the doorway, the doorway's middle (`centreUp`, where the machine's sounds play); the six groups, how long the pressure jets, the release burst and the seal's puff (`sealSeams`) last. |
 | `airlock.command`, `airlock.logEveryMs` | `cp_airlock`, 60000 | The operator command; a summary line at most this often (only when something happened). |
+| `cctv.enabled`, `cctv.provider`, `cctv.command` | `true`, `open77_remote_camera`, `cp_cctv` | r28b: the palace's CCTV, the Open77 service that draws it, its command. The cameras and the wall's screens are in `shared/station.lua` (`cctv`), generated with the world. |
+| `cctv.permissions`, `cctv.sectors` | staff, admin, `command.cp_go`; `T2`, `T2M`, `T2S` | Who may watch, and where: a player with one of the permissions in one of the sectors (the Head Admin Dome) is granted every camera; the grants are taken back as they leave. |
+| `cctv.cycleMs`, `cctv.accessMs`, `cctv.retryMs`, `cctv.logEveryMs` | 10000, 1000, 15000, 60000 | While anyone watches, a screen moves on this often; how often the dome is looked at; without the service, how often to try again; the wall in the log this often while anyone watches. |
+| `cctv.screenRadius`, `cctv.range`, `cctv.model`, `cctv.depthM` | 30 m, 120 m, `surface`, 0.02 m | The screens are drawn for a watcher within this distance; each camera's render range; the service's frameless display over each wall screen, this far in front of it. |
 | `log.whereEveryMs`, `log.sectorChanges` | 60000, true | A position line per player on the station each minute; a line for each sector change. |
 
 Pick bucket numbers that no other resource on your server uses (for example, a character-selection screen that
@@ -1621,6 +1650,46 @@ r28 (`crystal_palace_skyport` 1.0.0, `crystal_palace_world` 1.0.26, `crystal_pal
    docks in turn (the next with a free seat); aboard is any cabin's sector. The join spawn's point turned with each dock
    gives three spots, which joiners take in turn (`config.spawn.docks`).
 
+### The palace's CCTV
+
+r28b (`server/cctv.lua`, `server/monitor.lua`, `client/monitor.lua`, `ui/monitor.rml`, `shared/config.lua`'s `cctv`;
+`crystal_palace_world` 1.0.27, `generator/build28b.py`).
+
+1. **The cameras.** 16, one per area: the three checkpoints (the camera on each checkpoint's sign band, r28), the Sky
+   Deck (on a column of its round wall), the Galleria, the Palace Cinema, the Sky Garden, the West and East Casinos, the
+   Sky Lounge, the Terrarium, the Snow Realm, the Arms Market, the Food Hall, the Grand Hotel's lobby and the pool deck
+   with the Sky Bar. Each is Arasaka's indoor corpo security camera on a wall or a column (13 new ones in the station's
+   world package), turned to look down into its area. The layout (`world/crystal_palace.layout.json` r28b) carries each
+   lens's pose -- 0.65 m ahead of the camera's body and 0.25 m under its bracket, so the camera never films itself -- and
+   `shared/station.lua`'s `cctv.cameras` its position, yaw, pitch and field of view (70 to 72 degrees). Every view was
+   looked at in NCWE Studio from its lens (open space before it, no wall, glass or plant across it).
+2. **The screens.** Six screens in the middle of the monitoring office's video wall (its fourth row, where the
+   penthouse cameras PH13..PH18 were), labelled CCTV 1..6 with LIVE under each, numbered the wall's way (from the right,
+   as the rest of it). `cctv.screens`: each screen's middle, its normal into the room and its size (1.12 x 0.63 m).
+3. **The feeds.** Open77's remote camera service (`open77_remote_camera`, a system resource that comes with the server;
+   experimental in Open77) makes each camera a render camera (key `cp_CAM01`.., in the palace's bucket) and lays a
+   frameless display over each wall screen, 2 cm in front of it, showing one camera at 640 x 360. The watcher's own game
+   draws it, without taking the player's view; a game draws at most eight such cameras at once.
+4. **Who sees them.** Staff (`cctv.permissions`) in the Head Admin Dome (`cctv.sectors`): every second the server looks
+   at who is in the dome; a staff member who walks in is granted every camera and the service presents the six screens
+   to their game (within 30 m); the grants are taken back when they walk out, drop or lose the permission. Nobody else's
+   game draws anything: a remote camera costs a game a render of the scene, and only the watchers pay it.
+5. **The cycle and the pins.** While anyone watches, one screen moves on every 10 s to the next camera not on the wall,
+   so each screen changes every minute and each of the 16 cameras is up for a minute and off the wall for 100 s; with
+   nobody watching the wall holds still. `/cp_cctv pin <camera> [screen]` keeps a camera on
+   a screen (the cycle skips it; a camera on another screen swaps places) until `/cp_cctv unpin [screen | all]`. The live
+   staff monitor (`/cp_monitor`, the operator desks) lists the wall: each screen's camera.
+6. **The service coming and going.** Without the service (not in `resources.load`, or stopped) the CCTV logs why and
+   tries again every 15 s; when the service starts or restarts, the cameras and screens are made again and the staff in
+   the dome granted again. The deploy kit looks for the service before it changes anything: running, it is left as it
+   is; on the server but neither running nor in `resources.load`, the kit lists it (and puts everything back if it does
+   not start; an undo takes it out again); excluded by an `!open77_remote_camera` rule, listed but not running, or not on
+   the server at all, it is left alone with a WARNING (the screens stay dark; nothing else depends on them).
+7. **The log.** `cctv:` lines: the start line (the cameras, the screens, the service's state), the set-up (made or
+   refused, and why), every watcher granted and taken back with the reason and how long they watched, every pin and
+   move, and once a minute while anyone watches the wall and each watcher's screens as their game reports them (drawn,
+   pending, or why not).
+
 ### The table games
 
 `crystal_palace_games` (r21, 1.0.0) is a resource of its own, sent to the players' games (client scripts, no
@@ -1698,6 +1767,7 @@ table's lines start with its id and game (`G001 blackjack: round 3: ...`), a wal
 | The doors shut again or the airlock cycles by itself right after it moved | `doors:` lines in the server log | r26b: `report on D028 ... dropped: the server shut it 0.8 s ago and that settles for 8.9 s` is the server's guard at work (a game read the door's old state). In a game's log a door it moved shows `in transit up to ...`; `still moving ... after this game opened it -- following the server again` means it took longer than its opening time. |
 | The deploy kit stops at `airlock did not log its start line` | The deploy output above it: `crystal_palace's last lines since the start` and any `script error` lines | `server/airlock.lua` did not load: the error line names the file and the line. The server was put back by itself. |
 | No drink in the hand | `brendan: ... could NOT hand player N a ...: <reason>` | The reason the platform gave for the animation (`permission_denied:...`: the manifest lost `players.animations.control` or `world.props`; `animations_unavailable`: the server build has no RP animations). One drink per player every 90 s (`no ... yet, N s to wait`). |
+| The dome's CCTV screens are dark | `cctv:` lines in the server log; `/cp_cctv status` in the dome | r28b: `setting up FAILED: open77_remote_camera is missing` (or `stopped`): Open77's remote camera service is not running on this server -- it is a system resource that comes with the server (`resources/system/open77_remote_camera`): the deploy kit lists it in `resources.load` unless a rule `!open77_remote_camera` excludes it (take the rule out and restart). The service running: only staff in the dome see the screens (`player N (...) in the dome ...: 16 camera grant(s)`); a guest sees the wall's own screens. Each watcher's game reports its screens once a minute in the log (drawn, pending, or why not, e.g. no capture slot left). |
 | A table is stuck | `/cp_tables` (its phase and who sits there) | `/cp_tables reset <id>` stops its round and gives every chip on it back to its owner. |
 
 ## Editing the world
@@ -1964,6 +2034,7 @@ They cover:
   without the audio API; the doors in transit ([`tests/doors_client_test.lua`](tests/doors_client_test.lua): a door
   that reads its old state for 0.4 s and then moves for 6 s is neither reported nor commanded again, and the
   player's own move after it is).
+- The palace's CCTV (r28b, [`tests/cctv_server_test.lua`](tests/cctv_server_test.lua), against a stand-in for Open77's remote camera service's exports): the station list's cameras (in distinct sectors) and six wall screens; one render camera per palace camera at its lens (key, bucket, yaw, pitch, field of view); six frameless panels 2 cm in front of the wall's CCTV screens, facing the room, on cameras 1..6; nobody in the dome: no grants, the wall still; staff in the dome granted every camera, a guest nothing; a screen moving on every cycle to a camera not on the wall, each move logged; the wall in the log every minute; a pin from the dome (a pinned screen left alone for two minutes), unpin, a pin from outside the dome refused; leaving, or dropping in the dome, takes the grants back; the service restarting (made again, the watchers granted again); `/cp_cctv off` and `on`; the live staff monitor's wall; and a server where the service starts only later (nothing made until it starts, the reason logged, then made).
 - Rejoins on the station.
 - The hotel: check-in, private copies, invites, visits, the corridor, suites, check-out, disconnects, all 500
   room doors, and servers without a bucket API or without `setPlayer`.
@@ -2111,7 +2182,9 @@ its decals, vapour, cold smoke and lights; the collision round the doorway and t
 config in the measured crevices; no accent strip running into a bulkhead, the roof beam at the gate gone, r25's round
 doors and r26b's collars gone; the exports world 1.0.25 and lights 1.0.2 (world checks: 534).
 
-r28's world checks take in the Sky Port's own project (`world/crystal_palace_skyport.ncwe`: its collision joins the palace's for every floor, clearance and door check): the project and its export (`crystal_palace_skyport` 1.0.0, the package as its manifest says); the round wall's chords on the circle of 33 m (or at a gate's corner); floor all round the deck (every 4 degrees at four radii); each dock's gate and hatch, the gate's door on the circle's line on the dock's axis; its three scanner gates where the layout has them, turned with the dock; its sign band reading ARRIVALS over DOCK n from the deck and SECURITY from the gangway's side (the letters ordered as a reader facing each face sees them); its staff desk and the desk's collision; the 716 doors (D713..D716 in the Sky Port's project) fitted, floored both sides and closed above like every other; the red runners (3 m wide again: a global from an older build had made the lobby's 66 m), the r16 collision boxes less the square deck's 12 benches; the exports world 1.0.26 and lights 1.0.3 (world checks: 551).
+r28's world checks take in the Sky Port's own project (`world/crystal_palace_skyport.ncwe`: its collision joins the palace's for every floor, clearance and door check): the project and its export (`crystal_palace_skyport` 1.0.0, the package as its manifest says); the round wall's chords on the circle of 33 m (or at a gate's corner); floor all round the deck (every 4 degrees at four radii); each dock's gate and hatch, the gate's door on the circle's line on the dock's axis; its three scanner gates where the layout has them, turned with the dock; its sign band reading ARRIVALS over DOCK n from the deck and SECURITY from the gangway's side (the letters ordered as a reader facing each face sees them); its staff desk and the desk's collision; the 716 doors (D713..D716 in the Sky Port's project) fitted, floored both sides and closed above like every other; the red runners (3 m wide again: a global from an older build had made the lobby's 66 m), the r16 collision boxes less the square deck's 12 benches; the exports world 1.0.26 and lights 1.0.3 (r28's world checks: 551).
+
+r28b's world checks take in the CCTV: 16 cameras, CAM01..CAM16, in 13 areas; every lens with its camera's housing 0.65 m behind and 0.25 m over it (13 new camera meshes; the three docks' are r28's on their sign bands); each lens in the area its camera is named for (the resource's first-match sector rule) and inside no collision box; every view looking down into its room (pitch -5 to -30 degrees, field of view 60 to 80); the six CCTV screens wall screens of the monitoring wall (1.12 x 0.63 m), each labelled CCTV n over LIVE (their penthouses' labels gone), facing the operator desks; the export world 1.0.27 (world checks: 557).
 
 Before each release, the deploy kit is also run against a copy of the real server (Open77 2.50.0+op77.223): a
 good deploy, a tampered kit (refused), a deliberately broken one (put back in under a minute), the
@@ -2337,6 +2410,29 @@ gates (1.47 m across) is logged, not scanned: three scans in all, no script erro
 r27b (running 0.19.1 with its one airlock, the Sky Port's package gone, its three packages served again) and on back to
 r16 with the builder on, the copy as it was.
 
+For r28b (crystal_palace 0.21.0, world 1.0.27; lights 1.0.3, skyport 1.0.0, casino 1.0.2 and games 1.1.0 unchanged)
+the copy is brought to where the servers are now -- r17b to r27b, its server then swapped for one published as one
+executable (as Open77 2.50.0+op77.258 is: r28's first kit stops there at its config check and puts the copy back, as it
+did on a staging server; r28.1's check runs the server's own executable and passes), then r28 with r28.1's kit -- and
+updated to r28b on Staging, in two runs. With Open77's remote camera service running on the copy: the update reports
+the CCTV's start line (16 cameras, six screens, the service running) and its set-up (16 of 16 cameras made, six of six
+screens on the video wall); the launcher is handed the four world packages, each byte for byte the kit's; a joining
+game's download holds crystal_palace 0.21.0 and nothing of server/. With the service on the server but out of
+`resources.load` (as a server that never loaded it): the update says so, lists it, the server accepts the new
+configuration, the service starts and the CCTV sets its cameras up as it does; the service's client script is the one
+new resource sent to players' games. In both runs two bots then join the real server: a staff stand-in walks into the
+monitoring office and is granted all 16 cameras, its game is given the six screens to draw (the service's
+presentations); `/cp_cctv list` names the cameras, `/cp_cctv pin CAM12 1` moves screen 1 to the Snow Realm and keeps it
+(the cycle moves the other screens on every 10 s and leaves screen 1 alone), `/cp_cctv status` answers, `/cp_cctv unpin 1`
+lets it cycle again; walking out to the Sky Deck takes the 16 grants back and the game is told to stop drawing; a guest
+in the dome is granted nothing, is given nothing to draw and is refused `/cp_cctv`; no script errors from the palace or
+the service. Then r28b again ("Live": the service found running, left as it is), undone to r28 (running 0.20.0, no CCTV
+lines, the service out of `resources.load` again and not started) and on back to r16 with the builder on (the builder
+kit with the same config check), the copy as it was. A third run breaks the service on purpose (bad Lua in its first
+server script, the service out of `resources.load`): the update lists it, the server reports that it failed to start,
+and the update puts everything back (r28 running again, the service not listed); with the service mended the same kit
+then goes in.
+
 For r19b (0.12.1) the copy is brought to where the servers are now (r17b, then r19: builder off, the palace r19),
 r19b goes on over r19 (Staging), is undone (back to r19), goes on Staging then Live, and four undos take it back to
 r16 with the builder on. The bots send what `client/ncdoors.lua` 0.12.1 sends, its reports included: the forcer's
@@ -2403,6 +2499,12 @@ crystal-palace/
 
 ## Known limits and what still needs an in-game check
 
+- **New in r28b, to check in game: the CCTV.** Each camera's view was looked at in NCWE Studio from its lens and the
+  feeds were tested on the cloud copy of the server with Open77's remote camera service and bots (a staff stand-in
+  in the dome granted every camera and given the six screens, the cycle, the pins, out again; a guest given nothing);
+  not yet seen in a game: the six feeds drawn on the wall (the service is experimental in Open77; a game draws at most
+  eight remote cameras), how sharp 640 x 360 reads on the wall, and the frame rate with six feeds. Without
+  `open77_remote_camera` running on the server the screens stay dark (the deploy says so).
 - **New in r28, to check in game: the round Sky Deck, docks 2 and 3, the checkpoints.** Checked in NCWE Studio
   (screenshots from both sides of every sign band, the desks, the lobby, the docks from above) and the world checks;
   not yet seen in a game: the gates' scan light (the prologue's security-gate scan, never seen with these gates in the
@@ -2618,6 +2720,7 @@ crystal-palace/
 
 | Kit | World | Resource | Highlights |
 |---|---|---|---|
+| r28b | 1.0.27 + casino 1.0.2 + lights 1.0.3 + skyport 1.0.0 | 0.21.0 + games 1.1.0 | From the server owner: "add cameras around the whole crystal palace that link to the admin dome screens build that properly". The palace's CCTV: 16 security cameras (13 new, the checkpoints' three) live on six screens of the Head Admin Dome's video wall through Open77's remote camera service, for staff in the dome only; the screens cycle round the cameras, staff pin one (`/cp_cctv`); the deploy lists the service in `resources.load` when the server has it and does not load it. r28.1 before it: the deploy's config check runs the server the way its service does (Open77 op77.258 is one executable). 2312 checks, 557 world checks. |
 | r28 | 1.0.26 + casino 1.0.2 + lights 1.0.3 + skyport 1.0.0 | 0.20.0 + games 1.1.0 | From the server owner: "the sky deck needs arrival entrance and desk for staff and checkpoints like ncx spaceport has with scanners ... 1 or 2 more shuttles and entrances ... make it wrap around in a perfect circle around the skydeck lobby". The Sky Deck a circle of 33 m with three docks 120 degrees apart (dock 1's gate out 11 m; docks 2 and 3 dock 1 turned: ships, cabins, gangways, airlocks), an NCX-style arrival checkpoint at each (three scanner gates, lockers, lanes, the sign band, cameras) with a staff desk; the scanners scan and log the arrivals (light, sound, SCAN COMPLETE; the latest scans at the desks and in `/cp_monitor`; `/cp_scanners`); three shuttles; joiners over the three docks. The Sky Port a world package of its own (`crystal_palace_skyport`). 2280 checks, 551 world checks. |
 | r27b | 1.0.25 + casino 1.0.2 + lights 1.0.2 (r27) | 0.19.1 + games 1.1.0 | From the server owner: "the airlock doors need to sync with clients rn when 1 client open one it doesnt visually show for the other". The Sky Port's two doors are slow doors: each change has a revision and is told again to the games that have not shown it, each game shows every change, tells a door that did not move again and tells the server how it went; the server logs in which games each change was shown; the hatch stays open 12 s; a hello before the bucket is known gets the doors when it is. `tests/doors_e2e.py`: the server and three games with the owner's faults, each fix taken away caught. |
 | r27 | 1.0.25 + casino 1.0.2 + lights 1.0.2 | 0.19.0 + games 1.1.0 | From the server owner: "you didnt pick the right airlock doors from cynosure ... the one where v sees a memory of songbird ... in that little airlock chamber", "the airlock steam isnt properly aligning with door way and crevice", and "do two of those doors ... normal rectangles doors with airlocks and big industrail looking". Both Sky Port doors are Cynosure's airlock door (`q305_airlock_doors`) in its whole industrial assembly, a bulkhead 1.1 m thick sealed to the gangway's glass and roof; the airlock's steam comes out of the door's measured crevices (28 jets: the side grooves and the bands over and under the leaf, both faces) with Cynosure's vapour over the doorway; the seal on the 3 s sliding door. 2148 tests (world checks 534); sim deploy from r26d with the airlock bots, undone to r26d and r16. |

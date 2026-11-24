@@ -227,6 +227,29 @@ if SKY:
     emit("        },")
     emit("    },")
 
+CC = (L.get("r28b") or {}).get("cctv")
+if CC:
+    emit("    -- r28b: the palace's CCTV (server/cctv.lua). cameras: each security camera's lens (x, y, z), its view (yaw: 0 looks")
+    emit("    -- along +y, 90 along -x; pitch: negative looks down; fov in degrees) and its area's sector; screens: the six CCTV")
+    emit("    -- screens of the monitoring office's video wall -- each screen's middle (x, y, z), its normal into the room (nx, ny,")
+    emit("    -- nz) and its size (w x h metres). Open77's open77_remote_camera draws the live feeds over them.")
+    emit("    cctv = {")
+    emit("        cameras = {")
+    for c_ in CC["cameras"]:
+        cx_, cy_, cz_ = w(c_["x"], c_["y"], c_["z"])
+        emit("            { id = %s, name = %s, sector = %s, x = %s, y = %s, z = %s, yaw = %s, pitch = %s, fov = %s }," % (
+            json.dumps(c_["id"]), json.dumps(c_["name"]), json.dumps(c_["sector"]), num(round(cx_, 3)), num(round(cy_, 3)),
+            num(round(cz_, 3)), num(round(float(c_["yaw"]), 3)), num(round(float(c_["pitch"]), 3)), num(float(c_["fov"]))))
+    emit("        },")
+    emit("        screens = {")
+    for s_ in CC["screens"]:
+        sx_, sy_, sz_ = w(s_["x"], s_["y"], s_["z"])
+        emit("            { n = %d, x = %s, y = %s, z = %s, nx = %s, ny = %s, nz = %s, w = %s, h = %s }," % (
+            s_["n"], num(round(sx_, 3)), num(round(sy_, 3)), num(round(sz_, 3)), num(round(float(s_["nx"]), 6)),
+            num(round(float(s_["ny"]), 6)), num(float(s_["nz"])), num(float(s_["w"])), num(float(s_["h"]))))
+    emit("        },")
+    emit("    },")
+
 emit("}")
 emit("""
 local layout = CrystalPalace.layout

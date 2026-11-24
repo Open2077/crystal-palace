@@ -998,10 +998,15 @@ for s in L["sectors"]:
     if s["id"] not in _uniq:
         _uniq.append(s["id"])
 _scr_want = [u_ for u_ in _uniq if u_ not in ("LX", "CN", "VP", "VH", "VS", "T3B", "SHB", "T3C", "SHC")]   # r28: docks 2 and 3 share T3's and SH's   # r20: the wall is full; LX gave its screen to W2C (r21: CN shares L4's; r22: the VIP rooms W2C's)
+# r28b: six screens in the middle of the fourth row are the CCTV's (CCTV1..6): penthouses PH13..PH18 gave theirs
+_cctv_scr = ["CCTV%d" % i_ for i_ in range(1, 7)] if (L.get("r28b") or {}).get("cctv") else []
+if _cctv_scr:
+    _scr_want = [u_ for u_ in _scr_want if u_ not in ("PH13", "PH14", "PH15", "PH16", "PH17", "PH18")]
 ok("the video wall: one lit screen per sector (%d), but ring L's unbuilt stretch LX (r20: its screen is the Galleria "
-   "Casino's)" % len(_scr_want), cnt("monitoring screen") == len(_scr_want) == len(MO.get("screens", [])) and "W2C" in _scr_want,
-   (cnt("monitoring screen"), len(_scr_want)))
-ok("every screen carries its sector's id", sorted(x["id"] for x in MO.get("screens", [])) == sorted(_scr_want))
+   "Casino's), and %d CCTV screens (r28b)" % (len(_scr_want), len(_cctv_scr)),
+   cnt("monitoring screen") == len(_scr_want) + len(_cctv_scr) == len(MO.get("screens", [])) and "W2C" in _scr_want,
+   (cnt("monitoring screen"), len(_scr_want), len(_cctv_scr)))
+ok("every screen carries its sector's id (or CCTV n)", sorted(x["id"] for x in MO.get("screens", [])) == sorted(_scr_want + _cctv_scr))
 ok("four operator desks, three screens each", cnt("monitoring desk") == 4 and cnt("monitoring desk screen") == 12)
 ok("the operations desk is a layout point", "monitor_desk" in (L.get("points") or {}))
 _rem = [o["Name"] for o in added.values() if o["Name"] in ("dome console", "dome lounge sofa")]
@@ -4350,6 +4355,63 @@ if spd is not None:
            _man28.get("requiredMod") == "crystal_palace_skyport-assets", _man28.get("projectId"))
     else:
         print("  (resources/crystal_palace_skyport not next to the world: the package is not checked here)")
+
+# ------------------------------------------------------------------------------------------------ r28b: the CCTV
+CC28B = (L.get("r28b") or {}).get("cctv")
+if CC28B:
+    print("== r28b: the palace's CCTV -- security cameras round the palace, six CCTV screens on the dome's video wall")
+    _cams, _scrs = CC28B["cameras"], CC28B["screens"]
+    ok("%d cameras, CAM01..CAM%02d, in %d areas (at least 12)" % (len(_cams), len(_cams), len(set(c_["sector"] for c_ in _cams))),
+       [c_["id"] for c_ in _cams] == ["CAM%02d" % (i_ + 1) for i_ in range(len(_cams))] and len(_cams) >= 12 and
+       len(set(c_["sector"] for c_ in _cams)) >= 12, [c_["id"] for c_ in _cams])
+    # every lens has its housing: a camera mesh AHEAD m behind and DROP m above it (the docks': r28's on the bands)
+    _hm = [design(o["Transform"]["Position"]) for o in added.values() if o.get("Name") == "cctv camera"]
+    _hb = [design(o["Transform"]["Position"]) for o in s_added.values() if (o.get("Name") or "").startswith("checkpoint security camera")]
+    _hd28 = math.hypot(CC28B["ahead"], CC28B["drop"])
+    _miss = []
+    for c_ in _cams:
+        pool_ = _hb if c_["mount"] == "r28 band camera" else _hm
+        dmin_ = min((math.dist((c_["x"], c_["y"], c_["z"]), q_) for q_ in pool_), default=99.0)
+        if abs(dmin_ - _hd28) > 0.01:
+            _miss.append((c_["id"], round(dmin_, 3)))
+    ok("every camera's lens has its housing %.2f m behind and %.2f m over it (%d new cctv camera meshes; the three docks' "
+       "are r28's on their sign bands)" % (CC28B["ahead"], CC28B["drop"], len(_hm)),
+       not _miss and len(_hm) == CC28B["meshes"] == len(_cams) - 3, (_miss, len(_hm)))
+    _bads = [(c_["id"], c_["sector"], sector_at(c_["x"], c_["y"], c_["z"])) for c_ in _cams
+             if sector_at(c_["x"], c_["y"], c_["z"]) != c_["sector"]]
+    ok("each lens lies in the area its camera is named for (the resource's first-match sector rule)", not _bads, _bads)
+    _inside = [(c_["id"], [h_["Name"] for h_ in hits((c_["x"], c_["y"], c_["z"]))][:2]) for c_ in _cams
+               if hits((c_["x"], c_["y"], c_["z"]))]
+    ok("no lens inside a collision box (nothing solid where a render camera sits)", not _inside, _inside)
+    _badv = [c_["id"] for c_ in _cams if not (-30.0 <= c_["pitch"] <= -5.0 and 60.0 <= c_["fov"] <= 80.0 and -180.0 <= c_["yaw"] <= 180.0)]
+    ok("every view looks down into its room (pitch -5..-30 degrees, fov 60..80, yaw -180..180)", not _badv, _badv)
+    # a wall camera's housing has its back to a wall: a collision box or a mesh's face within 0.3 m behind its bracket is
+    # not checked here (the mounts were measured with rays in NCWE Studio); its lens looks away from the wall
+    # the six screens: on the monitoring wall, its fourth row's middle six, relabelled CCTV n / LIVE, facing the desks
+    _mo = L["r15"]["monitoring"]
+    _desks = _mo["desks"]
+    _badscr = []
+    for s_ in _scrs:
+        t_ = math.radians(s_["th"])
+        # the wall screen under the panel: its mesh's pivot is its corner, half its width (0.56 m) along the wall from the
+        # middle, its bottom 0.315 m under the panel's middle
+        scr_ = [o for o in added.values() if o.get("Name") == "monitoring screen" and
+                abs(math.hypot(design(o["Transform"]["Position"])[0] - s_["x"], design(o["Transform"]["Position"])[1] - s_["y"]) - 0.56) < 0.01 and
+                abs(design(o["Transform"]["Position"])[2] - (s_["z"] - 0.315)) < 0.01]
+        lx_, ly_ = CX + (_mo["r"] - 0.04) * math.cos(t_), CY + (_mo["r"] - 0.04) * math.sin(t_)
+        line_ = lambda dz_: sorted((o.get("Name") or "")[len("monitoring label "):] for o in added.values()
+                                   if (o.get("Name") or "").startswith("monitoring label ") and
+                                   math.hypot(design(o["Transform"]["Position"])[0] - lx_, design(o["Transform"]["Position"])[1] - ly_) < 0.6
+                                   and abs(design(o["Transform"]["Position"])[2] - (s_["z"] - 0.315 + dz_)) < 0.002)
+        want_id = sorted("CCTV%d" % s_["n"])
+        facing_ = all((d_["x"] - s_["x"]) * s_["nx"] + (d_["y"] - s_["y"]) * s_["ny"] > 1.0 for d_ in _desks)
+        if (len(scr_) != 1 or line_(-0.115) != want_id or line_(-0.2) != sorted("LIVE") or
+                abs(s_["nx"] + math.cos(t_)) > 1e-5 or abs(s_["ny"] + math.sin(t_)) > 1e-5 or not facing_ or
+                (s_["w"], s_["h"]) != (1.12, 0.63)):
+            _badscr.append((s_["n"], len(scr_), line_(-0.115), line_(-0.2), facing_))
+    ok("six CCTV screens: wall screens of the monitoring wall (1.12 x 0.63 m), each labelled CCTV n / LIVE (their penthouses' "
+       "labels gone), facing the operator desks", len(_scrs) == 6 and not _badscr and
+       [s_["was"] for s_ in _mo["screens"] if s_.get("was")] == ["PH13", "PH14", "PH15", "PH16", "PH17", "PH18"], _badscr)
 
 print("== r17: the project's size")
 _size = os.path.getsize(world_path)

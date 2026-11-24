@@ -992,19 +992,19 @@ _d1g["dock"], _d1h["dock"] = 1, 1
 
 # ---- the layout: the docks, their checkpoints (world positions per dock, design frame) and desks
 for _k in range(3):
-    _rot = DOCK_ROT28[_k]
+    _dr28 = DOCK_ROT28[_k]          # (not _rot: build5_helpers' _rot(vx, vy, deg) is a global later builds call)
     _gates = []
     for _g in CHECK28["gates"]:
-        _x, _y = rot_xy28(_g["x"], _g["y"], _rot)
-        _gates.append({"n": _g["n"], "x": _r28(_x, 3), "y": _r28(_y, 3), "z": DECK_Z, "yaw": _norm_a28(_rot),
+        _x, _y = rot_xy28(_g["x"], _g["y"], _dr28)
+        _gates.append({"n": _g["n"], "x": _r28(_x, 3), "y": _r28(_y, 3), "z": DECK_Z, "yaw": _norm_a28(_dr28),
                        "half_open": _g["half_open"], "half_depth": _g["half_depth"]})
-    _zx, _zy = rot_xy28(*cpxy28((CP28["walls_u"][0] + CP28["walls_u"][1]) / 2.0, 0.0), _rot)
-    _stx, _sty = rot_xy28(*CHECK28["desk"]["staff"], _rot)
-    _dkx, _dky = rot_xy28(*cpxy28(sum(CP28["desk"]["u"]) / 2.0, sum(CP28["desk"]["w"]) / 2.0), _rot)
+    _zx, _zy = rot_xy28(*cpxy28((CP28["walls_u"][0] + CP28["walls_u"][1]) / 2.0, 0.0), _dr28)
+    _stx, _sty = rot_xy28(*CHECK28["desk"]["staff"], _dr28)
+    _dkx, _dky = rot_xy28(*cpxy28(sum(CP28["desk"]["u"]) / 2.0, sum(CP28["desk"]["w"]) / 2.0), _dr28)
     R28_LAYOUT["docks"].append({
-        "n": _k + 1, "rot": _rot, "gate": DOCK_DOORS28[_k][0], "hatch": DOCK_DOORS28[_k][1],
+        "n": _k + 1, "rot": _dr28, "gate": DOCK_DOORS28[_k][0], "hatch": DOCK_DOORS28[_k][1],
         "gangway": DOCK_SECTORS28[_k][0], "cabin": DOCK_SECTORS28[_k][1],
-        "checkpoint": {"gates": _gates, "zone": {"x": _r28(_zx, 3), "y": _r28(_zy, 3), "yaw": _norm_a28(_rot),
+        "checkpoint": {"gates": _gates, "zone": {"x": _r28(_zx, 3), "y": _r28(_zy, 3), "yaw": _norm_a28(_dr28),
                                                   "hx": CP28["walls_w"], "hy": _r28((CP28["walls_u"][1] - CP28["walls_u"][0]) / 2.0, 3),
                                                   "z0": DECK_Z - 0.5, "z1": DECK_Z + 4.0},
                        "inward": [_r28(-dock_frame28(_k)[0][0], 6), _r28(-dock_frame28(_k)[0][1], 6)]},

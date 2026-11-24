@@ -216,6 +216,30 @@ CrystalPalace.config = {
         logEveryMs = 60000,
     },
 
+    -- r28b (0.21.0): the palace's CCTV (server/cctv.lua). Security cameras round the palace (layout.cctv.cameras: one in
+    -- each of sixteen areas, on a wall or under a ceiling), live on six screens in the middle of the monitoring office's
+    -- video wall (CCTV 1..6), through Open77's open77_remote_camera service: a render camera at each lens, drawn by the
+    -- watcher's own game (experimental in Open77). Only staff (permissions) in the dome (sectors) see them: they are
+    -- granted every camera while there. The six cycle round all the cameras: while anyone watches, one screen moves on to
+    -- the next camera not on the wall every cycleMs (each screen every 6 x cycleMs). Staff in the dome pin a camera to a
+    -- screen at the desks: /cp_cctv pin <camera> [screen], /cp_cctv unpin [screen | all], /cp_cctv list. Operators
+    -- (command.cp_cctv): /cp_cctv on | off | next | cycle <seconds> | status.
+    cctv = {
+        enabled = true,
+        command = "cp_cctv",
+        provider = "open77_remote_camera",
+        permissions = { "crystal_palace.staff", "crystal_palace.admin", "command.cp_go" },
+        sectors = { "T2", "T2M", "T2S" },  -- the Head Admin Dome (its monitoring office, its server room)
+        cycleMs = 10000,                   -- while anyone watches, a screen moves on this often (each one every minute)
+        accessMs = 1000,                   -- how often the dome is looked at (grants given and taken back)
+        retryMs = 15000,                   -- the service not running yet: try again this often
+        logEveryMs = 60000,                -- while anyone watches: the wall and each watcher's screens in the log, this often
+        screenRadius = 30.0,               -- the screens are drawn for a granted watcher within this distance (the dome is 18.6)
+        range = 120.0,                     -- each camera's render range in metres
+        model = "surface",                 -- the service's frameless display over each wall screen ...
+        depthM = 0.02,                     -- ... this far in front of it
+    },
+
     -- The Grand Hotel (server/hotel.lua): every room is a private copy. A room's owner and their guests share bucket
     -- roomBucketBase + room number; anyone else who walks into a room gets bucket privateBucketBase + their player id.
     hotel = {

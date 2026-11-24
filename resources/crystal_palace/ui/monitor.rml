@@ -32,6 +32,15 @@
         .srow.hot .who { color: #ffb3ba; }
         .cnt { width: 34dp; flex-shrink: 0; text-align: right; font-family: "Roboto Mono"; font-size: 18dp; color: #ffffff; }
         #empty { display: block; padding: 12dp 20dp; font-size: 14dp; color: #8a94a2; }
+        #cctv { padding: 0dp 12dp 8dp 12dp; }
+        #cctvhead { display: block; padding: 2dp 6dp 4dp 6dp; font-family: "Roboto Mono"; font-size: 10dp; color: #c9a45c;
+                    letter-spacing: 2dp; }
+        .cam { padding: 3dp 8dp; margin-bottom: 2dp; align-items: center; background-color: #ff2a3a12;
+               border-left-width: 2dp; border-left-color: #ff6b77; }
+        .cn { width: 18dp; flex-shrink: 0; font-family: "Roboto Mono"; font-size: 12dp; color: #ff6b77; }
+        .cid { width: 50dp; flex-shrink: 0; font-family: "Roboto Mono"; font-size: 11dp; color: #8a94a2; }
+        .cname { padding: 0dp 6dp; font-size: 13dp; color: #e9edf2; }
+        .cpin { flex-shrink: 0; font-family: "Roboto Mono"; font-size: 10dp; color: #c9a45c; }
         #scans { padding: 0dp 12dp 8dp 12dp; }
         #scanhead { display: block; padding: 2dp 6dp 4dp 6dp; font-family: "Roboto Mono"; font-size: 10dp; color: #c9a45c;
                     letter-spacing: 2dp; }
@@ -65,6 +74,15 @@
             <div class="stat col"><span class="n">{{aboard}}</span><span class="k">ABOARD</span></div>
             <div class="stat col"><span class="n">{{occupied}}</span><span class="k">SECTORS</span></div>
             <div class="stat col" data-class-hot="alerts > 0"><span class="n">{{alerts}}</span><span class="k">ALERTS</span></div>
+        </div>
+        <div id="cctv" class="col" data-if="cctv.size > 0">
+            <span id="cctvhead">CCTV  ·  ON THE DOME'S SCREENS</span>
+            <div class="cam row" data-for="c : cctv">
+                <span class="cn">{{c.n}}</span>
+                <span class="cid">{{c.cam}}</span>
+                <span class="cname grow">{{c.name}}</span>
+                <span class="cpin">{{c.pin}}</span>
+            </div>
         </div>
         <div id="scans" class="col" data-if="scans.size > 0">
             <span id="scanhead">SKY PORT CHECKPOINTS  ·  LATEST SCANS</span>

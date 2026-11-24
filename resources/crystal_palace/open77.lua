@@ -1,5 +1,5 @@
 resource "crystal_palace"
-version "0.20.0"
+version "0.21.0"
 auto_start true
 
 -- The station's geometry (shared/station.lua, generated with the world build) runs on both sides: the server logs and
@@ -18,6 +18,7 @@ server_script "server/airlock.lua"
 server_script "server/ncdoors.lua"
 server_script "server/medbay.lua"
 server_script "server/scanners.lua"
+server_script "server/cctv.lua"
 server_script "server/terrarium.lua"
 server_script "server/brendan_lines.lua"
 server_script "server/brendan_voice.lua"

@@ -46,6 +46,19 @@ if mc.checkpointDesks ~= false and type(layout.skyport) == "table" then
 end
 local SCANS_SHOWN = math.max(0, math.tointeger(mc.scansShown) or 6)
 
+--- r28b: what the dome's CCTV screens show, for the panel: { n, cam, name, pin } (server/cctv.lua)
+local function cctvWall()
+    if mc.cctvShown == false or type(CrystalPalace.cctvWall) ~= "function" then return {} end
+    local ok, list = pcall(CrystalPalace.cctvWall)
+    if not ok or type(list) ~= "table" then return {} end
+    local out = {}
+    for i, e in ipairs(list) do
+        out[i] = { n = tostring(e.n or i), cam = tostring(e.cam or ""), name = tostring(e.name or ""),
+                   pin = e.pinned and "PINNED" or "" }
+    end
+    return out
+end
+
 --- r28: the checkpoints' latest scans for the panel: { at, name, where, result } (newest first)
 local function scans()
     if SCANS_SHOWN == 0 or type(CrystalPalace.recentScans) ~= "function" then return {} end
@@ -176,7 +189,7 @@ local function snapshot()
     end
     stats.snapshots = stats.snapshots + 1
     return { at = clock(), online = onlineCount(positions), aboard = aboard, away = away,
-             occupied = #list + rest, alerts = alerts, rows = rows, scans = scans() }
+             occupied = #list + rest, alerts = alerts, rows = rows, scans = scans(), cctv = cctvWall() }
 end
 
 local function summaryText(snap, limit)
@@ -205,7 +218,7 @@ end
 
 local function payloadFor(id, w, snap)
     local p = { on = true, at = snap.at, online = snap.online, aboard = snap.aboard, occupied = snap.occupied,
-                alerts = snap.alerts, rows = snap.rows, scans = snap.scans or scans(),
+                alerts = snap.alerts, rows = snap.rows, scans = snap.scans or scans(), cctv = snap.cctv or cctvWall(),
                 source = w.manual and "COMMAND" or (w.checkpoint and "CHECKPOINT" or "DESK"),
                 why = w.manual and "command" or "desk" }
     if w.manual then

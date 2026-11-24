@@ -445,7 +445,7 @@ with sync_playwright() as pw:
     ok = w.pump(9000, until=lambda: w.find(r"audio: the palace's page \(web/audio\.html\) is ready in") is not None)
     report("after 5 s with no Brendan page the palace makes its own (web/audio.html) and it says it is ready",
            ok and len(w.links) == 1 and w.links[0].entry == "web/audio.html"
-           and w.find(lit("audio: 0.20.0: the palace's sounds (Brendan, the airlock) play on its own audio page (web/audio.html")) is not None,
+           and w.find(lit("audio: 0.21.0: the palace's sounds (Brendan, the airlock) play on its own audio page (web/audio.html")) is not None,
            [lk_.entry for lk_ in w.links])
     report("on its own page audio.js says ui:ready itself (data-ready)", w.links and w.links[0].page.evaluate("() => window.__readyCalls") == 1)
     h = w.S.play2D("audio/airlock_welcome_zira.mp3", w.lua.table_from({"volume": 1.0}))
