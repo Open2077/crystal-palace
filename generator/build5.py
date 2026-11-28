@@ -760,6 +760,7 @@ exec(open("build28b.py").read())        # r28b: the palace's CCTV -- security ca
 exec(open("build28c.py").read())        # r28c: the West Lift -- a third lift in the main core, the Grand Lift's six public stops
 exec(open("build29_dome.py").read())    # r29: the Sky Deck's glass dome; the Head Admin Dome 25 m higher
 exec(open("build29_xmas.py").read())    # r29: the Sky Deck's Christmas tree, its presents, dais and track -- a project of its own
+exec(open("build29_pool.py").read())    # r29: pool tables in the chill areas (8-ball: crystal_palace_games)
 exec(open("build5_shift.py").read())
 p.save(dst)
 CASINO_P.save(_casino_path)

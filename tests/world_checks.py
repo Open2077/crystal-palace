@@ -2494,10 +2494,13 @@ ok("%d slot machines in %d banks, %d game tables (roulette, blackjack, craps), %
                        CAS["bars"]["glasses"], CNTC["chandeliers"]),
    _cnt_c("galleria casino slots") == CNTC["slot machines"] >= 800 and _cnt_c("galleria casino table") == CNTC["game tables"] >= 80
    and CNTC["bars"] == 3 and CAS["bars"]["shelf_units"] == 12 and CAS["bars"]["bottles"] >= 300 and _cnt_c("chandelier") == CNTC["chandeliers"] >= 140)
-_lights_c = [e for e in c_elements.values() if e["Properties"].get("Kind") == 0 and not e["Name"].startswith("cloud nine")]
+_lights_c = [e for e in c_elements.values() if e["Properties"].get("Kind") == 0 and not e["Name"].startswith("cloud nine")
+             and not e["Name"].startswith("pool lamp light")]
 _cn_lights = (((L.get("r21") or {}).get("clouds") or {}).get("objects") or {}).get("lights", 0)
+_po_lights = ((((L.get("r29") or {}).get("pool") or {}).get("casino_objects")) or {}).get("lights", 0)    # r29: the salon's pool table
 ok("the hall lit: %d lights (chandeliers, the aisle, the tables, the bars, the wall washes and light bars)" % len(_lights_c),
-   len(_lights_c) == (CAS.get("objects") or {}).get("lights") - _cn_lights >= 300, ((CAS.get("objects") or {}).get("lights"), _cn_lights))
+   len(_lights_c) == (CAS.get("objects") or {}).get("lights") - _cn_lights - _po_lights >= 300,
+   ((CAS.get("objects") or {}).get("lights"), _cn_lights, _po_lights))
 _ents = [e for e in c_elements.values() if e["Properties"].get("Kind") == 6]
 _holo = [e for e in _ents if e["Name"] == "galleria casino hologram"]
 _cars = [e for e in _ents if e["Name"] == "galleria casino prize car"]
@@ -2529,7 +2532,7 @@ ok("the LX screen on the monitoring wall relabelled W2C (its old letters gone); 
 # ------------------------------------------------------------------------------------------------ r21
 print("== r21: the table games' tables, seats and felts")
 G21 = (L.get("r21") or {}).get("games") or {}
-TB = G21.get("tables") or []
+TB = [t_ for t_ in (G21.get("tables") or []) if t_.get("game") != "pool"]    # (r29's pool tables: checked with r29)
 KD = G21.get("kinds") or {}
 _by21 = {}
 for t_ in TB:
@@ -2643,8 +2646,10 @@ ok("a European layout on every roulette table's glass board (%d) and a punto ban
 _models = G21.get("models") or {}
 _placed = {(o.get("Mesh") or {}).get("Path") for o in c_added.values()}
 _unplaced = [k_ for k_, pth_ in _models.items() if pth_.startswith("ncwe\\custom\\") and pth_ not in _placed]
+_npool = sum(1 for k_ in _models if k_.startswith("pool_"))      # r29: the 16 balls and the cue (inside P07)
 ok("every model the games lay on the tables (%d) is placed in the casino's project, so its package carries it (the cashier's "
-   "showcase)" % len(_models), len(_models) == 99 and not _unplaced, _unplaced[:5])
+   "showcase; r29's pool balls and cue inside the Private Salon's table)" % len(_models),
+   len(_models) - _npool == 99 and _npool in (0, 17) and not _unplaced, (_unplaced[:5], len(_models), _npool))
 _cash = G21.get("cashier") or []
 _cbad = [(round(c_["x"], 1), round(c_["y"], 1)) for c_ in _cash if not floor_c((c_["x"], c_["y"], c_["z"])) or
          blockers_c((c_["x"], c_["y"], c_["z"] + 0.5)) or blockers_c((c_["x"], c_["y"], c_["z"] + 1.4))]
@@ -4754,6 +4759,115 @@ if _D29:
        sum(1 for e_ in elements.values() if e_["Name"] == "sky deck dome crown light") == 8 and
        sum(1 for e_ in elements.values() if e_["Name"] == "sky deck dome crown glow") == 8 and
        sum(1 for e_ in elements.values() if e_["Name"] == "sky deck downlight") == 8)
+
+# ------------------------------------------------------------------------------------------------ r29: the tree, pool
+def _mkey29(path):
+    """a custom mesh's key from its path (ncwe\\custom\\<key>_<id>\\<key>_<id>.mesh)"""
+    b_ = path.split("\\")[-1]
+    return b_[:-5].rsplit("_", 1)[0] if b_.endswith(".mesh") else b_
+
+
+def _scale29(o):
+    sc_ = o["Transform"]["Scale"]
+    return (sc_["X"], sc_["Y"], sc_["Z"])
+
+
+XM29 = R29.get("xmas") or {}
+print("== r29: the Christmas tree under the Sky Deck's dome (a project of its own), its train and lights")
+_xp29 = os.path.join(os.path.dirname(os.path.abspath(world_path)), XM29["file"]) if XM29.get("file") else None
+_xd29 = json.loads(open(_xp29, "rb").read().decode("utf-8-sig")) if _xp29 and os.path.exists(_xp29) else None
+ok("the Christmas project is next to the world (%s)" % XM29.get("file"), _xd29 is not None, _xp29)
+if _xd29 is not None:
+    _xa29, _xe29, _xc29 = _xd29["Changes"]["Added"], _xd29["Changes"]["Elements"], _xd29["Changes"]["Collisions"]
+    _xc = XM29["centre"]
+    _xf = XM29["floor"]
+    _st29 = {}
+    for o in _xa29.values():
+        if o.get("Mesh"):
+            _st29.setdefault(_mkey29(o["Mesh"]["Path"]), []).append(o)
+    _static_ok = all(len(_st29.get(k_, [])) == 1 and _scale29(_st29[k_][0]) == (1.0, 1.0, 1.0) and
+                     all(abs(a_ - b_) < 1e-3 for a_, b_ in zip(design(_st29[k_][0]["Transform"]["Position"]), (_xc[0], _xc[1], _xf)))
+                     for k_ in XM29["static"])
+    ok("the tree's %d pieces (the dais, the track, the four tiers, ornaments, garland, warm bulbs, the star, skirt, presents) "
+       "at the dais's middle" % len(XM29["static"]), _static_ok and len(XM29["static"]) == 13)
+    _pk29 = XM29.get("packed") or []
+    _pk_ok = []
+    for k_ in _pk29:
+        os_ = _st29.get(k_, [])
+        if len(os_) != 1:
+            _pk_ok.append((k_, len(os_)))
+            continue
+        dx_, dy_, dz_ = design(os_[0]["Transform"]["Position"])
+        if _scale29(os_[0]) != (0.01, 0.01, 0.01) or math.hypot(dx_ - _xc[0], dy_ - _xc[1]) > 7.0 or not (_xf <= dz_ <= _xf + 0.1):
+            _pk_ok.append((k_, _scale29(os_[0]), round(dz_ - _xf, 3)))
+    _props29 = {_mkey29(c_["model"]) for c_ in XM29["train"]} | {_mkey29(c_["model"]) for c_ in XM29["strands"]}
+    ok("packed: every mesh only the game's props use (the train's 5 cars, the 4 switched strands) is placed once, a "
+       "hundredth of its size inside the dais (so the package carries it)", not _pk_ok and set(_pk29) == _props29 and len(_pk29) == 9,
+       (_pk_ok, sorted(_props29 ^ set(_pk29))))
+    ok("the train's models and lengths: the loco, tender, gondola, coach, caboose (%.2f m in all), %.2f m/s on a %.1f m track" % (
+        sum(c_["length"] for c_ in XM29["train"]), XM29["speed"], XM29["track_r"]),
+       [_mkey29(c_["model"]) for c_ in XM29["train"]] == ["cp_xmas_loco", "cp_xmas_tender", "cp_xmas_car_gondola", "cp_xmas_car_coach",
+                                                          "cp_xmas_car_caboose"] and
+       sum(c_["length"] for c_ in XM29["train"]) < 2 * math.pi * XM29["track_r"] / 3 and 0.5 < XM29["speed"] < 2.5)
+    _pines29 = [o for k_, os_ in _st29.items() if k_ == "cp_pine" for o in os_]
+    ok("four small snowy pines on the dais (a fifth of the Snow Realm's)", len(_pines29) == 4 and
+       all(abs(_scale29(o)[0] - 0.17) < 1e-9 for o in _pines29))
+    _cn29 = [c_["Name"] for c_ in _xc29.values()]
+    ok("collision: the fence's 24 chords, the dais's top, the trunk", _cn29.count("christmas dais fence collision") == 24 and
+       _cn29.count("christmas dais collision") == 1 and _cn29.count("christmas tree trunk collision") == 1, len(_cn29))
+    _en29 = [e_["Name"] for e_ in _xe29.values()]
+    ok("lights: six warm glows in the canopy, the star's light, three spots from the dome's frame", _en29.count("christmas tree glow") == 6 and
+       _en29.count("christmas star light") == 1 and _en29.count("christmas tree spot") == 3, sorted(set(_en29)))
+    if _D29:
+        _rx29 = math.hypot(_xc[0] - CX, _xc[1] - CY)
+        _glass29 = 4423.0 + math.sqrt(33.0 ** 2 - (_rx29 + 0.5) ** 2)
+        ok("the star (%.2f) is well under the glass over it (%.2f at r %.1f + 0.5 m)" % (XM29["star_z"] + 0.9, _glass29, _rx29),
+           XM29["star_z"] + 0.9 + 5.0 < _glass29)
+    ok("the tree is the dais's: its rail top %.2f, the dais r %.1f, the track r %.1f" % (XM29["rail_top"], XM29["dais_r"], XM29["track_r"]),
+       abs(XM29["rail_top"] - (_xf + 0.41)) < 1e-9 and XM29["track_r"] + 0.8 < XM29["dais_r"])
+
+PO29 = R29.get("pool") or {}
+print("== r29: pool tables round the palace (8-ball), lamps, cue stands, the games' records")
+ok("seven pool tables (the Sky Lounge, the nightclub, the centre's lounge, the Private Salon)", len(PO29.get("tables", [])) == 7,
+   [t_["id"] for t_ in PO29.get("tables", [])])
+_pp29 = {"station": (added, elements, collisions), "casino": (c_added, c_elements, c_collisions)}
+_bad29 = []
+for t_ in PO29.get("tables", []):
+    A_, E_, C_ = _pp29[t_["project"]]
+    tb_ = [o for o in A_.values() if o["Name"] == "pool table %s" % t_["id"]]
+    lp_ = [o for o in A_.values() if o["Name"] == "pool lamp %s" % t_["id"]]
+    cs_ = [o for o in A_.values() if o["Name"] == "pool cue stand %s" % t_["id"]]
+    li_ = [e_ for e_ in E_.values() if e_["Name"] == "pool lamp light %s" % t_["id"]]
+    co_ = [c_ for c_ in C_.values() if c_["Name"] in ("pool table collision %s" % t_["id"], "pool lamp post collision %s" % t_["id"],
+                                                       "pool cue stand collision %s" % t_["id"])]
+    if not (len(tb_) == 1 and len(lp_) == 1 and len(cs_) == 1 and len(li_) == 3 and len(co_) == 4):
+        _bad29.append((t_["id"], len(tb_), len(lp_), len(cs_), len(li_), len(co_)))
+        continue
+    dx_, dy_, dz_ = design(tb_[0]["Transform"]["Position"])
+    if abs(dx_ - t_["x"]) > 1e-3 or abs(dy_ - t_["y"]) > 1e-3 or abs(dz_ - t_["z"]) > 1e-3 or tb_[0]["Mesh"]["Appearance"] != t_["appearance"]:
+        _bad29.append((t_["id"], "where", dx_ - t_["x"], dy_ - t_["y"], dz_ - t_["z"]))
+    if not all(abs(design(e_["Transform"]["Position"])[2] - (t_["z"] + 1.5)) < 1e-3 for e_ in li_):
+        _bad29.append((t_["id"], "lights"))
+ok("each table where the layout says, with its lamp (three spots 1.5 m over the felt), cue stand and collision", not _bad29, _bad29)
+_gt29 = {t_["id"]: t_ for t_ in G21.get("tables", []) if t_.get("game") == "pool"}
+ok("the games' records: every pool table, two standing places facing the felt, the Private Salon's for VIP members",
+   set(_gt29) == {t_["id"] for t_ in PO29.get("tables", [])} and all(len(t_["seats"]) == 2 and t_["pose"] == "stand" for t_ in _gt29.values())
+   and sum(1 for t_ in _gt29.values() if t_["zone"] == "salon") == sum(1 for t_ in PO29.get("tables", []) if t_["vip"]) == 1)
+_pm29 = {k_: v_ for k_, v_ in (G21.get("models") or {}).items() if k_.startswith("pool_")}
+_packed29 = [o for o in c_added.values() if o["Name"].startswith("pool props pack ")]
+_pkeys29 = sorted(_mkey29(o["Mesh"]["Path"]) for o in _packed29)
+_t1_29 = [t_ for t_ in PO29.get("tables", []) if t_["id"] == "P07"]
+_near29 = _t1_29 and all(math.hypot(design(o["Transform"]["Position"])[0] - _t1_29[0]["x"], design(o["Transform"]["Position"])[1] - _t1_29[0]["y"]) < 1.0
+                         and _scale29(o) == (0.01, 0.01, 0.01) for o in _packed29)
+ok("packed: the 16 balls and the cue (only the game's props use them) placed once each, a hundredth of their size, inside "
+   "the Private Salon's table (P07: the casino's package carries the games' models)", len(_pm29) == 17 and sorted(_mkey29(v_) for v_ in _pm29.values()) == _pkeys29 and _near29,
+   (len(_pm29), _pkeys29[:3], _near29))
+_allpaths29 = {o["Mesh"]["Path"] for t_ in (added, c_added, s_added) for o in t_.values() if o.get("Mesh")}
+if _xd29 is not None:
+    _allpaths29 |= {o["Mesh"]["Path"] for o in _xa29.values() if o.get("Mesh")}
+_miss29 = sorted(k_ for k_, v_ in _pm29.items() if v_ not in _allpaths29)
+_miss29 += sorted(_mkey29(c_["model"]) for c_ in XM29.get("train", []) + XM29.get("strands", []) if c_["model"] not in _allpaths29)
+ok("every r29 prop model the games show is placed in a project (so its package carries it)", not _miss29, _miss29)
 
 print("== r17: the project's size")
 _size = os.path.getsize(world_path)

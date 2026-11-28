@@ -287,3 +287,27 @@ input[type=range] { accent-color: var(--gold); }
 .help table { width: 100%; border-collapse: collapse; }
 .help td { padding: 5px 6px; border-bottom: 1px solid rgba(255,255,255,0.07); }
 .help td:first-child { width: 190px; }
+
+/* ------------------------------------------------------------------ pool (r29) */
+body.game-pool #rack, body.game-pool #wallet { display: none !important; }
+/* the table on the left: the players and the corner's buttons keep the right-hand side (1920 x 1080: no overlap) */
+body.game-pool #game { left: 40px; transform: none; width: 1220px; bottom: 26px; top: auto; height: auto; padding: 14px 18px 16px; }
+.pool-wrap { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.pool-head { display: flex; width: 1160px; align-items: center; justify-content: space-between; }
+.pool-player { width: 420px; padding: 8px 14px; border-radius: 10px; border: 1px solid var(--line); background: rgba(255,255,255,0.04); }
+.pool-player.right { text-align: right; }
+.pool-player.turn { border-color: var(--gold-2); box-shadow: 0 0 14px rgba(242, 212, 138, 0.45); }
+.pp-name { font-size: 22px; font-weight: 700; }
+.pp-group { font-size: 16px; color: var(--muted); margin-top: 2px; }
+.pool-score { font-size: 34px; font-weight: 700; color: var(--gold-2); letter-spacing: 0.06em; }
+#pool-canvas { width: 1160px; height: 600px; border-radius: 18px; cursor: crosshair; }
+.pool-controls { display: flex; width: 1160px; align-items: center; gap: 16px; }
+.pool-lbl { font-size: 15px; color: var(--muted); margin-bottom: 4px; }
+.pool-power { flex: 1; }
+.pool-bar { height: 16px; border-radius: 8px; background: rgba(255,255,255,0.08); border: 1px solid var(--line); overflow: hidden; }
+#pool-power-fill { height: 100%; width: 45%; background: linear-gradient(90deg, #2f9d5a, #d8b45a 60%, #c8243c); }
+#pool-power-txt, #pool-spin-txt { font-size: 15px; color: var(--ink); margin-top: 3px; }
+.pool-spin { width: 140px; text-align: center; }
+.pool-dial { position: relative; width: 46px; height: 46px; margin: 0 auto; border-radius: 50%; background: #f6f4ec; cursor: pointer; }
+#pool-spin-dot { position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: #c8243c; }
+.pool-last { width: 1160px; min-height: 24px; font-size: 18px; color: var(--gold-2); text-align: center; }

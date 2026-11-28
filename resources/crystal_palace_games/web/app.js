@@ -6,7 +6,7 @@
   var O = window.Open77;
   var $ = function (id) { return document.getElementById(id); };
   var CHIPS = [1, 5, 25, 100, 500, 1000, 5000];
-  var GAME = { blackjack: "Blackjack", baccarat: "Baccarat", roulette: "Roulette", craps: "Craps", poker: "Texas Hold'em" };
+  var GAME = { blackjack: "Blackjack", baccarat: "Baccarat", roulette: "Roulette", craps: "Craps", poker: "Texas Hold'em", pool: "Pool (8-ball)" };
   var REDS = { 1: 1, 3: 1, 5: 1, 7: 1, 9: 1, 12: 1, 14: 1, 16: 1, 18: 1, 19: 1, 21: 1, 23: 1, 25: 1, 27: 1, 30: 1, 32: 1, 34: 1, 36: 1 };
   var S = {
     seated: null, v: null, prev: null, chip: 25, wallet: 0, camera: "seat", sound: true, hint: null, buyin: null,
@@ -176,10 +176,10 @@
       $("hint-title").textContent = "Cashier";
       $("hint-sub").textContent = h.topup ? "Collect today's chips (up to " + fmt(h.daily || 10000) + ")" : "Your casino chips";
     } else if (h.taken) {
-      $("hint-title").textContent = (h.title || "") + " - seat taken";
-      $("hint-sub").textContent = (h.by ? h.by + " sits here" : "Try another seat") + " - " + (h.room || "");
+      $("hint-title").textContent = (h.title || "") + (h.game === "pool" ? " - taken" : " - seat taken");
+      $("hint-sub").textContent = (h.by ? h.by + (h.game === "pool" ? " plays here" : " sits here") : (h.game === "pool" ? "Try the other side" : "Try another seat")) + " - " + (h.room || "");
     } else {
-      $("hint-title").textContent = "Sit down - " + (h.title || "");
+      $("hint-title").textContent = (h.game === "pool" ? "Pick up a cue - " : "Sit down - ") + (h.title || "");
       $("hint-sub").textContent = (h.room || "") + " - " + (h.limits || "") + (h.tier === "high" ? " - high limit" : "");
     }
     if (typeof h.chips === "number") $("hint-chips").textContent = fmt(h.chips);
@@ -218,6 +218,7 @@
     if (v.game === "blackjack") return !!(v.you.can || v.you.insurance);
     if (v.game === "poker") return !!v.you.turn;
     if (v.game === "craps") return !!v.you.canRoll;
+    if (v.game === "pool") return v.phase === "aim" && !!v.pool && v.pool.turn === v.you.seat;
     return v.phase === "betting";
   }
 
@@ -238,6 +239,7 @@
     if (v.game === "blackjack") return v.turn && v.turn.seat === s.n;
     if (v.game === "poker") return v.toAct === s.n;
     if (v.game === "craps") return v.shooter === s.n;
+    if (v.game === "pool") return !!v.pool && v.pool.turn === s.n && v.phase === "aim";
     return false;
   }
   function seatInfo(v, s) {
@@ -261,6 +263,10 @@
     } else if (v.game === "craps") {
       out.push(s.total ? 'on the table <span class="p-amt">' + fmt(s.total) + "</span>" : "no bet");
       if (s.shooter) out.push('<span class="tag gold">shooter</span>');
+    } else if (v.game === "pool") {
+      var g = v.pool && v.pool.groups ? v.pool.groups[s.n - 1] : null;
+      out.push(g ? (g === "solids" ? "solids" : "stripes") : (v.pool && v.pool.practice ? "practice" : "open table"));
+      if (v.pool && v.pool.wins) out.push('wins <span class="p-amt">' + v.pool.wins[s.n - 1] + "</span>");
     } else if (v.game === "poker") {
       out.push('stack <span class="p-amt">' + fmt(s.stack) + "</span>");
       if (s.bet) out.push("bet " + fmt(s.bet));
@@ -649,7 +655,11 @@
   }
 
   // ------------------------------------------------------------------ the state comes in
-  var RENDER = { blackjack: renderBlackjack, baccarat: renderBaccarat, roulette: renderRoulette, craps: renderCraps, poker: renderPoker };
+  function renderPool(v) {
+    if (!window.CPPool) { setHTML("game", '<div class="muted">The pool screen did not load.</div>'); return; }
+    window.CPPool.render(v, { act: act, emit: emit, toast: toast, sfx: sfx, banner: banner });
+  }
+  var RENDER = { blackjack: renderBlackjack, baccarat: renderBaccarat, roulette: renderRoulette, craps: renderCraps, poker: renderPoker, pool: renderPool };
   function onState(v) {
     if (!S.seated || v.id !== S.seated.table) return;
     norm(v);
@@ -658,7 +668,8 @@
     if (v.you && typeof v.you.chips === "number") wallet(v.you.chips);
     var seat = v.you && v.you.seat;
     $("tb-game").textContent = GAME[v.game] || v.game;
-    $("tb-sub").textContent = (v.room || "") + " - " + (v.game === "poker" ? "blinds " + fmt(v.limits[0]) + "/" + fmt(v.limits[1]) : fmt(v.limits[0]) + " - " + fmt(v.limits[1])) +
+    document.body.classList.toggle("game-pool", v.game === "pool");
+    $("tb-sub").textContent = (v.room || "") + " - " + (v.game === "pool" ? "a friendly game, no chips" : v.game === "poker" ? "blinds " + fmt(v.limits[0]) + "/" + fmt(v.limits[1]) : fmt(v.limits[0]) + " - " + fmt(v.limits[1])) +
       (seat ? " - seat " + seat : "") + (v.tier === "high" ? " - high limit" : "");
     $("tb-msg").textContent = v.msg || "";
     setTimer(v);
@@ -685,7 +696,7 @@
   }
   function results(a, b) {
     var m = me();
-    if (!m) return;
+    if (!m || b.game === "pool") return;
     var key = b.id + ":" + b.phase + ":" + (b.handNo || "") + ":" + ((b.history || []).length) + ":" + ((b.roads || []).length) + ":" + (b.dice ? b.dice.id : "");
     var settled = (b.game === "blackjack" || b.game === "baccarat" || b.game === "roulette") ? b.phase === "settle" : (b.game === "craps" ? b.phase === "result" : b.phase === "showdown");
     if (!settled || S.lastBanner === key) return;
@@ -777,11 +788,12 @@
     if (k === "v") return emit("camera", { mode: "next" });
     if (k === "f1" || k === "tab") { e.preventDefault(); return toggleHelp(); }
     if (k === "m") { S.sound = !S.sound; $("sound-state").textContent = S.sound ? "on" : "off"; return; }
-    if (k >= "1" && k <= "7" && k.length === 1) return pickChip(+k - 1);
+    if (k >= "1" && k <= "7" && k.length === 1 && !(S.v && S.v.game === "pool")) return pickChip(+k - 1);
     var v = S.v;
     if (!v) return;
     if (v.game === "baccarat" && (k === "p" || k === "b" || k === "t")) { var spk = { p: "player", b: "banker", t: "tie" }[k]; return act("bet", { spot: spk, amount: betAmount(((me() || {}).bets || {})[spk]) }); }
     if (v.game === "poker" && k === "c") return doAct(v.you.turn && v.you.turn.canCheck ? "check" : "call");
+    if (v.game === "pool" && window.CPPool && window.CPPool.key(k, e)) return;
     var a = (KEYS[v.game] || {})[k === "enter" ? "enter" : k];
     if (a) {
       e.preventDefault();
@@ -800,7 +812,8 @@
     drag = { x: e.clientX, y: e.clientY };
   });
   document.addEventListener("wheel", function (e) {
-    if (S.seated && S.camera === "free" && !e.target.closest(".panel")) acc.z += e.deltaY > 0 ? 1 : -1;
+    // (the pool table's wheel is the cue's power, not the camera's zoom)
+    if (S.seated && S.camera === "free" && !e.target.closest(".panel") && e.target.id !== "pool-canvas") acc.z += e.deltaY > 0 ? 1 : -1;
   }, { passive: true });
   document.addEventListener("contextmenu", function (e) { if (S.seated) e.preventDefault(); });
   setInterval(function () {
@@ -816,14 +829,16 @@
     baccarat: [["Click a box / P B T", "bet the chosen chip on Player, Banker, Tie"], ["Space / Enter", "deal"], ["R / X", "rebet / clear"]],
     roulette: [["Click the layout", "numbers, the lines between them (splits), the corners, the outer edge (streets, six lines)"], ["Space / Enter", "spin"], ["U X R D", "undo, clear, rebet, double"]],
     craps: [["Click / right-click", "bet / take a bet down"], ["Space / Enter", "roll (the shooter)"], ["G", "give the dice to the next player"]],
-    poker: [["F C R A", "fold, check or call, raise (the slider), all in"], ["O / I", "sit out / back"], ["T", "top up between hands"]]
+    poker: [["F C R A", "fold, check or call, raise (the slider), all in"], ["O / I", "sit out / back"], ["T", "top up between hands"]],
+    pool: [["Mouse", "aim: the cue follows the pointer; a click locks / unlocks the aim"], ["Wheel / W S", "power"], ["Z / X", "draw / follow (spin)"],
+           ["A D / arrows", "fine aim (Shift: coarse)"], ["Space", "shoot"], ["Ball in hand", "move the pointer, click to put the cue ball down (the kitchen, left of the line, for the break)"]]
   };
   function toggleHelp() {
     S.helpOpen = !S.helpOpen;
     var el = $("help");
     if (!S.helpOpen) { el.className = "panel help hidden"; return; }
     var g = S.seated ? S.seated.game : "blackjack";
-    var rows = (HELP[g] || []).concat([["1 - 7", "choose a chip: 1, 5, 25, 100, 500, 1K, 5K"], ["V", "camera: seat, table, dealer, wide, free (right-drag, wheel)"],
+    var rows = (HELP[g] || []).concat(g === "pool" ? [["V", "camera: seat, table, dealer, wide, free (right-drag, wheel)"]] : [["1 - 7", "choose a chip: 1, 5, 25, 100, 500, 1K, 5K"], ["V", "camera: seat, table, dealer, wide, free (right-drag, wheel)"]]).concat([
       ["M", "sound on/off"], ["Backspace / Esc", "stand up"]]);
     el.innerHTML = "<h3>" + esc(GAME[g]) + "</h3><table>" + rows.map(function (r) { return '<tr><td><span class="k">' + esc(r[0]) + "</span></td><td>" + esc(r[1]) + "</td></tr>"; }).join("") + "</table>";
     el.className = "panel help";
@@ -872,7 +887,8 @@
       S.chip = CHIPS[CHIPS.length - 1];
       for (var i = CHIPS.length - 1; i >= 0; i--) if (CHIPS[i] >= info.limits[0]) S.chip = CHIPS[i];
     }
-    $("rack").className = info.game === "poker" ? "panel hidden" : "panel";
+    $("rack").className = (info.game === "poker" || info.game === "pool") ? "panel hidden" : "panel";
+    document.body.classList.toggle("game-pool", info.game === "pool");
     $("game").className = "panel " + info.game;
     $("players").className = "panel" + (info.seats > 4 ? " compact" : "");
     if (typeof info.chips === "number") wallet(info.chips);

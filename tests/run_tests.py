@@ -9,6 +9,7 @@ usage: run_tests.py <resource dir> <layout.json> [--echo]
   world:   the generated world project next to the layout: station cut-out, real water, furnishing, seats, backdrop,
            the lift area, holo fish, red runners, art (world_checks.py)
   games:   crystal_palace_games (r21): the table games' server, client and screen (games_*_test.*)
+           and (r29) pool: the physics, the server's 8-ball rules and a player's game (pool_*_test.lua)
   audio:   (r26d) the palace's sounds: client/audio.lua (audio_client_test.lua, 8 ways) and with the real page and clips in
            Chromium (audio_e2e.py)
 """
@@ -543,22 +544,40 @@ for mut in ("no-resend", "no-retry", "no-first-seen", "no-slow-hold"):
 # by games_states.py), the table's screen in a real browser (games_screen_test.py, when Playwright is installed)
 games = os.path.join(os.path.dirname(os.path.abspath(res)), "crystal_palace_games")
 if os.path.isdir(games):
-    for title, test, scripts in (("games server (r21: blackjack, baccarat, roulette, craps, poker, the wallet)", "games_server_test.lua",
-                                  ("server/main.lua", "server/wallet.lua", "server/blackjack.lua", "server/baccarat.lua", "server/roulette.lua",
-                                   "server/craps.lua", "server/poker.lua")),
-                                 ("games client (r21: prompts, seats, cameras, the props on the felt)", "games_client_test.lua",
-                                  ("client/main.lua", "client/camera.lua", "client/props.lua"))):
+    # the shared and side scripts in the manifest's order (open77.lua): each suite loads what a real server or game loads
+    GSHARED = ("shared/tables.lua", "shared/rules.lua", "shared/config.lua", "shared/pool.lua")
+    GSERVER = ("server/main.lua", "server/wallet.lua", "server/blackjack.lua", "server/baccarat.lua", "server/roulette.lua",
+               "server/craps.lua", "server/poker.lua", "server/pool.lua")
+    GCLIENT = ("client/main.lua", "client/camera.lua", "client/props.lua")
+    for title, test, shared, scripts, logname in (
+            ("games server (r21: blackjack, baccarat, roulette, craps, poker, the wallet)", "games_server_test.lua",
+             GSHARED, GSERVER, "games-server-test.log"),
+            ("games client (r21: prompts, seats, cameras, the props on the felt)", "games_client_test.lua",
+             GSHARED, GCLIENT, "games-client-test.log"),
+            # r29: 8-ball at the palace's pool tables -- the table's physics alone (shared/pool.lua: a fuzz of random
+            # shots, the pockets, the cushions, spin, the replay), the server's rules with bots playing whole games, and
+            # a player's game drawing the balls, the cue and the replay
+            ("pool physics (r29: the balls, the cushions, the pockets, spin, the replay)", "pool_physics_test.lua",
+             ("shared/pool.lua",), (), "pool-physics-test.log"),
+            ("pool server (r29: 8-ball rules, turns, fouls, practice, bots playing whole games)", "pool_server_test.lua",
+             GSHARED, GSERVER, "pool-server-test.log"),
+            ("pool client (r29: the balls, the cue, the replay and the camera in a player's game)", "pool_client_test.lua",
+             GSHARED, GCLIENT, "pool-client-test.log")):
+        if not os.path.exists(os.path.join(here, test)):
+            print("== %s: %s not found, skipped" % (title, test))
+            continue
         lua = runtime()
-        for f in ("shared/tables.lua", "shared/rules.lua", "shared/config.lua"):
+        for f in shared:
             load(lua, os.path.join(games, f), f)
         T = load(lua, os.path.join(here, test), test)
-        if "client" in test:
+        if test == "games_client_test.lua":
             lua.globals().STATES = lua.table_from(json.load(open(os.path.join(here, "games_states.json"))), recursive=True)
+        elif test == "pool_client_test.lua":      # the views pool_states.py recorded from the real server code
+            lua.globals().STATES = lua.table_from(json.load(open(os.path.join(here, "pool_states.json"))), recursive=True)
         for s_ in scripts:
             load(lua, os.path.join(games, s_), s_)
         report(title, T.run())
         logs = lua.eval("H.logs")
-        logname = ("games-server" if "server" in test else "games-client") + "-test.log"
         with open(os.path.join(here, logname), "w") as f:
             f.write("\n".join(logs[i] for i in range(1, len(logs) + 1)) + "\n")
         print("  (%d log lines in %s)" % (len(logs), logname))
@@ -566,6 +585,12 @@ if os.path.isdir(games):
         import playwright  # noqa: F401
         r = subprocess.run([sys.executable, os.path.join(here, "games_screen_test.py"), games, here], capture_output=True, text=True)
         print("== games screen (r21: the table's screen in Chromium)")
+        sys.stdout.write(r.stdout)
+        if r.returncode != 0:
+            failures += max(1, sum(1 for line in r.stdout.splitlines() if line.startswith("  FAIL")))
+            sys.stdout.write(r.stderr[-3000:])
+        r = subprocess.run([sys.executable, os.path.join(here, "pool_screen_test.py"), games, here], capture_output=True, text=True)
+        print("== pool screen (r29: aiming, ball in hand, the replay, watching, the game over, practice in Chromium)")
         sys.stdout.write(r.stdout)
         if r.returncode != 0:
             failures += max(1, sum(1 for line in r.stdout.splitlines() if line.startswith("  FAIL")))

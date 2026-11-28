@@ -85,10 +85,12 @@ local function myPos()
 end
 CC.myPos = myPos
 
-local GAME_NAME = { blackjack = "Blackjack", baccarat = "Baccarat", roulette = "Roulette", craps = "Craps", poker = "Texas Hold'em" }
+local GAME_NAME = { blackjack = "Blackjack", baccarat = "Baccarat", roulette = "Roulette", craps = "Craps", poker = "Texas Hold'em",
+                    pool = "Pool" }
 CC.GAME_NAME = GAME_NAME
 
 local function limitsText(def)
+    if def.game == "pool" then return "8-ball, no chips" end              -- r29: a friendly game
     if def.game == "poker" then return ("blinds %s/%s"):format(R.fmt(def.limits[1]), R.fmt(def.limits[2])) end
     return ("%s - %s"):format(R.fmt(def.limits[1]), R.fmt(def.limits[2]))
 end
@@ -286,6 +288,12 @@ local function createPage()
             log("leave: standing up from %s seat %d", CC.seated.table, CC.seated.seat)
             TriggerServerEvent("cp_games:leave", { why = "left the table" })
         end
+    end)
+    onPage("aim", function(a)               -- r29: pool -- this player's aim moves the cue on the felt at once
+        if not CC.seated or a.table ~= CC.seated.table then return end
+        CC.poolAim = { table = a.table, angle = tonumber(a.angle) or 0, power = tonumber(a.power) or 0.4,
+                       spin = tonumber(a.spin) or 0 }
+        if CC.props and CC.props.poolAim then CC.props.poolAim(a.table) end
     end)
     onPage("camera", function(a)
         if CC.cam and CC.seated then CC.cam.choose(a.mode) end

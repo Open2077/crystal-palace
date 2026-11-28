@@ -77,6 +77,14 @@ for _da in (-55.0, 0.0, 55.0):
     p.light((_sx, _sy, _sz), 9000, 40, temp=3600, spot=True, yaw=_m29.degrees(_m29.atan2(-_dx, _dy)),
             pitch=_m29.degrees(_m29.atan2(_dz, _m29.hypot(_dx, _dy))), inner=9, outer=17, name="christmas tree spot")
     _SPOTS29.append([round(_sx, 3), round(_sy, 3), round(_sz, 3)])
+# the train's cars and the four switched strands are the games' props (client/xmas.lua): a mesh only props use must
+# still be placed in a project, or its package does not carry it -- one hidden copy each (a hundredth of its size)
+# inside the dais
+XMAS_PACKED = ["cp_xmas_loco", "cp_xmas_tender", "cp_xmas_car_gondola", "cp_xmas_car_coach", "cp_xmas_car_caboose",
+               "cp_xmas_bulbs_red", "cp_xmas_bulbs_green", "cp_xmas_bulbs_blue", "cp_xmas_bulbs_gold"]
+for _k, _key in enumerate(XMAS_PACKED):
+    p.mesh(custom29(_key), (XMAS_C[0] + 1.5 + 0.3 * _k, XMAS_C[1], XMAS_FLOOR + 0.06), scale=0.01,
+           name="christmas props pack " + _key[8:].replace("_", " "))
 XMAS_P = p
 p = _MAIN29
 
@@ -92,7 +100,7 @@ XM29.update({
                "y": round(XMAS_C[1] + 2.2 * _m29.sin(_m29.radians(a_)), 3), "z": round(XMAS_FLOOR + 6.0 + 1.5 * i_, 3)}
               for i_, (c_, rgb_, a_) in enumerate((("red", [1.0, 0.12, 0.08], 0), ("green", [0.15, 1.0, 0.25], 90),
                                                    ("blue", [0.25, 0.45, 1.0], 180), ("gold", [1.0, 0.65, 0.18], 270)))],
-    "spots": _SPOTS29, "static": list(XMAS_STATIC),
+    "spots": _SPOTS29, "static": list(XMAS_STATIC), "packed": list(XMAS_PACKED),
     "headlamp": {"forward": 1.05, "up": 0.94},  # the loco's lamp, from its middle (m_xmas.loco)
     "counts": {"meshes": len(XMAS_P.added), "elements": len(XMAS_P.elements), "collisions": len(XMAS_P.collisions)},
 })

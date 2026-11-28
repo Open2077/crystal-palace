@@ -58,6 +58,11 @@ CasinoConfig = {
         history = 12,
     },
 
+    -- r29: pool, 8-ball at the palace's pool tables (friendly: no chips). shotMs: the shot clock; afterShotMs: the beat
+    -- after the balls stop; overMs: a game's result shown before the next rack; timeoutsToStand: shot clocks run out in
+    -- a row before the player is stood up
+    pool = { shotMs = 60000, afterShotMs = 700, overMs = 7000, timeoutsToStand = 3 },
+
     flushMs = 100,           -- table updates go out at most this often
     tickMs = 100,
     idleDropMs = 90000,      -- a table nobody sits at or watches is forgotten after this

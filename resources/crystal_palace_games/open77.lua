@@ -16,6 +16,8 @@ auto_start true
 shared_script "shared/tables.lua"
 shared_script "shared/rules.lua"
 shared_script "shared/config.lua"
+-- r29: pool -- the table, the balls' physics and the 8-ball rack (the server simulates, the games replay)
+shared_script "shared/pool.lua"
 server_script "server/main.lua"
 server_script "server/wallet.lua"
 server_script "server/blackjack.lua"
@@ -23,12 +25,13 @@ server_script "server/baccarat.lua"
 server_script "server/roulette.lua"
 server_script "server/craps.lua"
 server_script "server/poker.lua"
+server_script "server/pool.lua"
 client_script "client/main.lua"
 client_script "client/camera.lua"
 client_script "client/props.lua"
 
 -- the table's screen: client/main.lua makes it itself (layer menu, kept visible: it hides its own content)
-web_files { "web/index.html", "web/style.css", "web/app.js", "web/cards/*.webp" }
+web_files { "web/index.html", "web/style.css", "web/app.js", "web/pool.js", "web/cards/*.webp" }
 web_ui_auto_create false
 
 -- network.events: the asks and the table's play (and Open77.notifications for command replies);

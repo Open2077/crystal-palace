@@ -166,9 +166,27 @@ local function house() return C.ledger.settled - C.ledger.returned end
 
 -- ============================================================================================ start
 H.run(H.now + 50)
+-- the counts from the generated data (r29 added the seven pool tables, one of them in the Private Salon); the card,
+-- wheel and dice tables are still r22's 253 (17 in the VIP rooms) with 1113 seats
+local nT, nVipT, nSeats, nCard, nCardVip, nCardSeats, gset = #D.tables, 0, 0, 0, 0, 0, {}
+for _, t in ipairs(D.tables) do
+    nSeats = nSeats + #t.seats
+    if t.vip then nVipT = nVipT + 1 end
+    gset[t.game] = true
+    if t.game ~= "pool" then
+        nCard, nCardSeats = nCard + 1, nCardSeats + #t.seats
+        if t.vip then nCardVip = nCardVip + 1 end
+    end
+end
+local glist = {}
+for g in pairs(gset) do glist[#glist + 1] = g end
+table.sort(glist)
+local startLine = ("crystal_palace_games %s (tables %s): %d tables (%d for VIP members), %d seats, %d cashier windows; games: %s")
+    :format(cfg.version, tostring(D.build), nT, nVipT, nSeats, #D.cashier, table.concat(glist, ", "))
+local startFound = false
+for _, l in ipairs(H.logs) do if l:sub(-#startLine) == startLine then startFound = true end end
 check("the start line counts every table (and the VIP rooms') and seat and the cashier's windows",
-    H.find("crystal_palace_games 1%.1%.0 %(tables r22%): 253 tables %(17 for VIP members%), 1113 seats, 20 cashier windows; games: baccarat, "
-        .. "blackjack, craps, poker, roulette$") ~= nil, H.logs[#H.logs])
+    startFound and #D.cashier == 20 and nCard == 253 and nCardVip == 17 and nCardSeats == 1113, { startLine, H.logs[#H.logs], nCard, nCardVip, nCardSeats })
 check("every game has its engine", C.engines.blackjack and C.engines.baccarat and C.engines.roulette and C.engines.craps
     and C.engines.poker and true)
 local kindsOk = true
@@ -210,7 +228,10 @@ local vipZones = true
 for _, t in ipairs(D.tables) do
     if (t.vip == true) ~= (t.zone == "vip" or t.zone == "highlimit" or t.zone == "salon") then vipZones = false end
 end
-check("r22: 17 VIP tables, exactly the VIP rooms' (Platinum Room, High Limit, Private Salon)", nvip == 17 and vipZones and VIPT ~= nil, nvip)
+local nvipPool = 0
+for _, t in ipairs(D.tables) do if t.vip and t.game == "pool" then nvipPool = nvipPool + 1 end end
+check("r22: 17 VIP card and wheel tables (and r29's pool table in the Private Salon), exactly the VIP rooms' (Platinum Room, High Limit, Private Salon)",
+    nvip - nvipPool == 17 and nvipPool <= 1 and vipZones and VIPT ~= nil, { nvip, nvipPool })
 local g1 = newPlayer("Guest", VIPT, 1)
 run(20)
 mark = #H.sent

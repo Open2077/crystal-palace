@@ -143,7 +143,14 @@ local function sync(id, local_)
             elseif not it.from then
                 create(key, it)
             end
-        elseif not it.anim then
+        elseif it.anim then
+            -- animated every frame (the wheel, the dice, a shot's balls); a shot's balls also go where the replay has them
+            -- right now (snap): a frame's wait would leave them a moment where the last shot left them
+            if it.snap and (math.abs(h.x - it.x) + math.abs(h.y - it.y) + math.abs(h.z - it.z) > 0.0006) then
+                tweens[key] = nil
+                place(h, it.x, it.y, it.z, it.yaw)
+            end
+        else
             local tw = tweens[key]
             local tgt = tw and tw.t or h
             if math.abs(tgt.x - it.x) + math.abs(tgt.y - it.y) + math.abs(tgt.z - it.z) > 0.0006 or math.abs(yawDiff(tgt.yaw, it.yaw)) > 0.5 then
@@ -513,7 +520,67 @@ local function poker(def, K, v, items)
     if v.phase ~= "showdown" and pot > 0 then chips(items, def, "ppot", pot, K.pot[1], K.pot[2], K.chip_z) end
 end
 
-local BUILD = { blackjack = blackjack, baccarat = baccarat, roulette = roulette, craps = craps, poker = poker }
+-- pool (r29) -----------------------------------------------------------------------------------
+local shots = {}              -- table id -> the shot being replayed: { id, t0, shot }
+
+--- The cue's place for an aim: its tip behind the cue ball (pulled back with the power), along the aim (table frame)
+local function cueAt(K, cb, aim)
+    local back = (K.ball_r or 0.0285) + 0.08 + 0.22 * (tonumber(aim.power) or 0.4)
+    local a = tonumber(aim.angle) or 0
+    return cb.x - math.cos(a) * back, cb.y - math.sin(a) * back, math.deg(a)
+end
+
+local function pool(def, K, v, items)
+    local P_ = v.pool or {}
+    local zb = K.felt + (K.ball_r or 0.0285)
+    local shot = v.phase == "rolling" and P_.shot or nil
+    local sh = shots[def.id]
+    if shot and (not sh or sh.id ~= shot.id) then
+        sh = { id = shot.id, t0 = CC.now() - (tonumber(shot.elapsed) or 0), shot = shot }
+        shots[def.id] = sh
+        log("pool: %s shot #%d (%.1f s) replayed from %d ms in", def.id, shot.id, tonumber(shot.t) or 0, tonumber(shot.elapsed) or 0)
+    end
+    for _, b in ipairs(P_.balls or {}) do
+        if b.on then
+            local x, y, z = b.x, b.y, zb
+            if shot then
+                local sx, sy, on = Pool.at(shot, b.n, (CC.now() - sh.t0) / 1000)
+                if sx then x, y = sx, sy end
+                if on == false then z = zb - 0.16 end            -- already down a pocket: under the felt
+            end
+            add(items, def, "pb" .. b.n, "pool_ball_" .. b.n, x, y, z, (b.n * 47) % 360, shot and { anim = true, snap = true } or nil)
+        end
+    end
+    if v.phase == "aim" then
+        local aim = P_.aim
+        local mine = CC.seated and CC.seated.table == def.id and v.you and v.you.seat and v.you.seat == P_.turn
+        if mine and CC.poolAim and CC.poolAim.table == def.id then aim = CC.poolAim end
+        local cb = nil
+        for _, b in ipairs(P_.balls or {}) do if b.n == 0 and b.on then cb = b end end
+        if aim and cb then
+            local x, y, yaw = cueAt(K, cb, aim)
+            add(items, def, "pcue", "pool_cue", x, y, zb + 0.004, yaw, mine and { anim = true } or nil)
+        end
+    end
+end
+
+--- This player's own aim, from the screen: the cue moves at once (no slide)
+function M.poolAim(id)
+    local def, v = CC.defs[id], CC.states[id]
+    local h = have[id .. "/pcue"]
+    if not def or not v or not v.pool or v.phase ~= "aim" or not CC.poolAim then return end
+    -- only on this player's own turn (the cue on the felt is the shooter's)
+    if not (CC.seated and CC.seated.table == id and v.you and v.you.seat and v.you.seat == v.pool.turn) then return end
+    local cb = nil
+    for _, b in ipairs(v.pool.balls or {}) do if b.n == 0 and b.on then cb = b end end
+    if not h or not cb then return M.wake(id) end
+    local K = CC.kind(def)
+    local x, y, yaw = cueAt(K, cb, CC.poolAim)
+    local wx, wy, wz = CC.world(def, x, y, K.felt + (K.ball_r or 0.0285) + 0.004)
+    place(h, wx, wy, wz, (def.yaw + yaw) % 360)
+end
+
+local BUILD = { blackjack = blackjack, baccarat = baccarat, roulette = roulette, craps = craps, poker = poker, pool = pool }
 
 local function rebuild(id)
     local v = CC.states[id]
@@ -542,7 +609,7 @@ function M.wake(id) rebuild(id) end
 
 function M.drop(id)
     for key in pairs(wanted[id] or {}) do remove(key) end
-    wanted[id], spins[id], rolls[id] = nil, nil, nil
+    wanted[id], spins[id], rolls[id], shots[id] = nil, nil, nil, nil
 end
 
 function M.count() return count end
@@ -594,6 +661,27 @@ local function animate(now)
                 place(bh, bx, by, bz, 0)
             end
             if u < 1 then busy = true else sp.final = wheelAngle(sp, 1) end
+        end
+    end
+    for id, sh in pairs(shots) do
+        local def, v = CC.defs[id], CC.states[id]
+        if def and v and v.phase == "rolling" and v.pool and v.pool.shot and v.pool.shot.id == sh.id then
+            local K = CC.kind(def)
+            local t = (now - sh.t0) / 1000
+            local zb = K.felt + (K.ball_r or 0.0285)
+            for n = 0, 15 do
+                local h = have[id .. "/pb" .. n]
+                if h then
+                    local x, y, on = Pool.at(sh.shot, n, t)
+                    if x then
+                        local wx, wy, wz = CC.world(def, x, y, on and zb or (zb - 0.16))     -- down a pocket: under the felt
+                        place(h, wx, wy, wz, h.yaw)
+                    end
+                end
+            end
+            if t < (tonumber(sh.shot.t) or 0) + 0.5 then busy = true end
+        elseif not (v and v.phase == "rolling") then
+            shots[id] = nil
         end
     end
     for id, roll in pairs(rolls) do

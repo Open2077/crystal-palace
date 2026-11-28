@@ -38,6 +38,20 @@ function M.shot(def, seat, mode)
     dx, dy = dx / L, dy / L                      -- from the seat to the table's middle
     local rx, ry = dy, -dx                       -- to the sitter's right
     local eye = def.z + (SEAT_EYE[s.type] or 1.3)
+    if def.game == "pool" then
+        -- r29: pool -- "table" straight down over the felt (the screen's own view), "seat" high over the player's
+        -- shoulder, "dealer" from across, "wide" from a corner
+        local ax, ay = CC.world(def, 1.0, 0.0, 0.0)            -- the table's long axis
+        local lx, ly = ax - cx, ay - cy
+        if mode == "table" then
+            return V(cx + 0.001, cy + 0.001, cz + 3.25), V(cx, cy, cz), 64
+        elseif mode == "dealer" then
+            return V(cx + dx * 2.1, cy + dy * 2.1, cz + 1.55), V(cx - dx * 0.2, cy - dy * 0.2, cz), 60
+        elseif mode == "wide" then
+            return V(cx - lx * 3.2 - dx * 1.6, cy - ly * 3.2 - dy * 1.6, cz + 2.2), V(cx, cy, cz), 58
+        end
+        return V(s.x - dx * 0.55, s.y - dy * 0.55, cz + 1.85), V(cx + dx * 0.35, cy + dy * 0.35, cz), 62
+    end
     local big = def.game == "poker" or def.game == "craps"
     if mode == "table" then
         local up = big and 3.4 or 2.45
@@ -103,6 +117,7 @@ end
 function M.start(def, seat)
     cur.def, cur.seat, cur.auto = def, seat, nil
     if cur.user == "free" then cur.user = "seat" end
+    if def.game == "pool" and not cur.poolChosen then cur.user = "table" end     -- r29: pool starts from above
     if go(cur.user, 900) then
         log("camera: %s view of %s seat %d", cur.user, def.id, seat)
     end
@@ -131,6 +146,7 @@ function M.choose(mode)
     for _, m in ipairs(MODES) do if m == mode then okMode = true end end
     if not okMode then return end
     cur.user = mode
+    if cur.def.game == "pool" then cur.poolChosen = true end
     if cur.auto then return end            -- the wheel or the dice hold the shot; the choice comes after
     if go(mode, 650) then CC.ui("camera", { mode = mode }) end
 end
