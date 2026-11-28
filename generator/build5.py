@@ -759,6 +759,7 @@ exec(open("build28.py").read())         # r28: the Sky Deck a circle, three dock
 exec(open("build28b.py").read())        # r28b: the palace's CCTV -- security cameras round the palace, six CCTV screens on the dome's video wall
 exec(open("build28c.py").read())        # r28c: the West Lift -- a third lift in the main core, the Grand Lift's six public stops
 exec(open("build29_dome.py").read())    # r29: the Sky Deck's glass dome; the Head Admin Dome 25 m higher
+exec(open("build29_xmas.py").read())    # r29: the Sky Deck's Christmas tree, its presents, dais and track -- a project of its own
 exec(open("build5_shift.py").read())
 p.save(dst)
 CASINO_P.save(_casino_path)
@@ -770,5 +771,11 @@ print("lights project:", dict(LIGHTS_P.count), "| added", len(LIGHTS_P.added), "
 SKYPORT_P.save(_skyport_path)
 print("sky port project:", dict(SKYPORT_P.count), "| added", len(SKYPORT_P.added), "elements", len(SKYPORT_P.elements),
       "collisions", len(SKYPORT_P.collisions), "| %.2f MiB" % (SKYPORT_P.saved_bytes / 1048576.0))
+for _xp_name, _xp_var, _xp_path in (("christmas", "XMAS_P", "_xmas_path"),):   # r29: the projects of their own
+    _xp = globals().get(_xp_var)
+    if _xp is not None:
+        _xp.save(globals()[_xp_path])
+        print("%s project:" % _xp_name, dict(_xp.count), "| added", len(_xp.added), "elements", len(_xp.elements),
+              "collisions", len(_xp.collisions), "| %.2f MiB" % (_xp.saved_bytes / 1048576.0))
 print(dict(p.count), "| added", len(p.added), "elements", len(p.elements), "collisions", len(p.collisions),
       "elevators", len(p.d["Changes"]["Elevators"]))

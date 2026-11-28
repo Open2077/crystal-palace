@@ -258,6 +258,34 @@ if CC:
     emit("        },")
     emit("    },")
 
+XM = (L.get("r29") or {}).get("xmas")
+if XM:
+    xx_, xy_, xz_ = w(XM["centre"][0], XM["centre"][1], XM["floor"])
+    emit("    -- r29: the Sky Deck's Christmas tree (client/xmas.lua): the dais's centre on the deck's floor, the track's radius")
+    emit("    -- and its rails' tops (world z), the train's cars from the locomotive back (model, length along the track),")
+    emit("    -- its speed (m/s, counter-clockwise seen from above), the four coloured strands of lights the games switch and")
+    emit("    -- the coloured glows inside the tree that go with them, the locomotive's headlamp (from its middle).")
+    emit("    xmas = {")
+    emit("        x = %s, y = %s, floor = %s, daisR = %s, trackR = %s, railTop = %s, starZ = %s, speed = %s," % (
+        num(round(xx_, 3)), num(round(xy_, 3)), num(round(xz_, 3)), num(float(XM["dais_r"])), num(float(XM["track_r"])),
+        num(round(XM["rail_top"] + sz, 3)), num(round(XM["star_z"] + sz, 3)), num(float(XM["speed"]))))
+    emit("        train = {")
+    for c_ in XM["train"]:
+        emit("            { model = %s, length = %s }," % (json.dumps(c_["model"]), num(float(c_["length"]))))
+    emit("        },")
+    emit("        strands = {")
+    for s_ in XM["strands"]:
+        emit("            { color = %s, model = %s }," % (json.dumps(s_["color"]), json.dumps(s_["model"])))
+    emit("        },")
+    emit("        glows = {")
+    for g_ in XM["glows"]:
+        gx_, gy_, gz_ = w(g_["x"], g_["y"], g_["z"])
+        emit("            { color = %s, rgb = { %s }, x = %s, y = %s, z = %s }," % (
+            json.dumps(g_["color"]), ", ".join(num(float(v)) for v in g_["rgb"]), num(round(gx_, 3)), num(round(gy_, 3)),
+            num(round(gz_, 3))))
+    emit("        },")
+    emit("        headlamp = { forward = %s, up = %s }," % (num(float(XM["headlamp"]["forward"])), num(float(XM["headlamp"]["up"]))))
+    emit("    },")
 emit("}")
 emit("""
 local layout = CrystalPalace.layout

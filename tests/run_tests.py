@@ -416,14 +416,28 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
                              ("client brendan (r26d: his voice with Web Audio on his page)", "brendan_client_test.lua",
                               ("client/audio.lua", "client/brendan.lua")),
                              ("client airlock (r26d: its sounds with Web Audio on the palace's own page)", "airlock_client_test.lua",
-                              ("client/audio.lua", "client/airlock.lua"))):
+                              ("client/audio.lua", "client/airlock.lua")),
+                             ("server clock (r29: the palace's clock for the trains)", "clock_server_test.lua",
+                              ("shared/config.lua", "server/main.lua", "server/clock.lua")),
+                             ("server clock (r29: a server without a wall clock)", "clock_server_test.lua",
+                              ("shared/config.lua", "server/main.lua", "server/clock.lua")),
+                             ("client xmas (r29: the Christmas train, the strands and the glows in a player's game)", "xmas_client_test.lua",
+                              ("client/clock.lua", "client/xmas.lua")),
+                             ("client xmas (r29: the server does not answer at first)", "xmas_client_test.lua",
+                              ("client/clock.lua", "client/xmas.lua")),
+                             ("client xmas (r29: a game without props)", "xmas_client_test.lua",
+                              ("client/clock.lua", "client/xmas.lua"))):
     lua = runtime()
     if "no weather authority" in title:
         lua.execute("AUTHORITY = false")
     if "does not answer at first" in title:
         lua.execute("TERRARIUM_MODE = 'noanswer'")
+        lua.execute("XMAS_MODE = 'noanswer'")
     if "without props" in title:
         lua.execute("TERRARIUM_MODE = 'noprops'")
+        lua.execute("XMAS_MODE = 'noprops'")
+    if "without a wall clock" in title:
+        lua.execute("CLOCK_SERVER_MODE = 'nounix'")
     if "without WebUI" in title:
         lua.execute("BRENDAN_MODE = 'nopage'")
     if "brendan.voice = false" in title:
@@ -470,13 +484,15 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
     logs = lua.eval("H.logs")
     logname = title.split(" ")[0] + ("-audio-" + (audio_mode or "brendanpage") if title.startswith("client audio") else
                                       "-scanners" if "scanners" in title else "-cctv-view" if "cctv view" in title else "-cctv" if "cctv" in title else "-airlock" if "airlock" in title else "-ncdoors" if "ncdoors" in title else "-doors" if "doors" in title else "-medbay" if "medbay" in title else
-                                      "-terrarium" if "terrarium" in title else "-brendan" if "brendan" in title else "") + ("-noauth" if "no weather" in title else "") + (
+                                      "-terrarium" if "terrarium" in title else "-brendan" if "brendan" in title else
+                                      "-xmas" if "xmas" in title else "-clock" if "clock (" in title else "") + ("-noauth" if "no weather" in title else "") + (
         "-noanswer" if "does not answer" in title else "-noprops" if "without props" in title else "-nopage" if "without WebUI" in title else
         "-novoice" if "brendan.voice = false" in title else "-noclips" if "without his voice file" in title else
         "-noaudio" if "without the audio API, Brendan" in title else
         "-david" if "the other voice" in title else "-noapi" if "without the sound and effects" in title else
         "-noeffects" if "without the effects API" in title else "-missing" if "not on the server at first" in title else
         "-nocamera" if "without scripted cameras" in title else "-refused" if "refuses the clip" in title else
+        "-nounix" if "without a wall clock" in title else
         "-serveraudio" if "r26's Play3DSound" in title else "-noaudio" if "without the audio API" in title else
         "-pageaudio" if "with Web Audio on" in title and not title.startswith("client audio") else "") + "-test.log"
     with open(os.path.join(here, logname), "w") as f:

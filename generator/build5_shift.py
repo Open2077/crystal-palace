@@ -47,10 +47,22 @@ if _sp is not None:
             _shift(obj["Transform"]["Position"])
             skyport_moved[key] += 1
     print("shift: the sky port project moved", skyport_moved)
+# r29: the projects of their own (the Christmas tree, NCART) move with the palace too
+_r29p = [globals().get(n_) for n_ in ("XMAS_P", "NCART_P") if globals().get(n_) is not None]
+for _xp in _r29p:
+    _xpm = {"added": 0, "elements": 0, "collisions": 0}
+    for table, key in ((_xp.added, "added"), (_xp.elements, "elements"), (_xp.collisions, "collisions")):
+        for obj in table.values():
+            _shift(obj["Transform"]["Position"])
+            _xpm[key] += 1
+    for lift_ in _xp.d["Changes"]["Elevators"].values():
+        _shift(lift_["Position"])
+    print("shift: the %s project moved" % _xp.d.get("Name"), _xpm)
 worst = 0.0
 for table in (p.added, p.elements, p.collisions) + ((_cp.added, _cp.elements, _cp.collisions) if _cp is not None else ()) + \
         ((_lp.added, _lp.elements, _lp.collisions) if _lp is not None else ()) + \
-        ((_sp.added, _sp.elements, _sp.collisions) if _sp is not None else ()):
+        ((_sp.added, _sp.elements, _sp.collisions) if _sp is not None else ()) + \
+        tuple(tb_ for _xp in _r29p for tb_ in (_xp.added, _xp.elements, _xp.collisions)):
     for obj in table.values():
         pos = obj["Transform"]["Position"]
         worst = max(worst, abs(pos["X"]), abs(pos["Y"]), abs(pos["Z"]))
