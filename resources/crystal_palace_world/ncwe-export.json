@@ -2,15 +2,15 @@
   "generator": "NCWE Studio",
   "project": "Crystal Palace",
   "projectId": "1cc0ba47-edc3-4cdc-90f4-3eb3bb254c31",
-  "exportedUtc": "2026-11-24T19:18:31.9678848+00:00",
+  "exportedUtc": "2026-11-28T18:10:25.9730352+00:00",
   "game": "2.5",
   "archiveXl": "1.28.0",
   "resource": "crystal_palace_world",
-  "version": "1.0.28",
+  "version": "1.0.29",
   "requiredMod": "crystal_palace_world-assets",
   "package": "dist/crystal-palace-world.zip",
-  "sha256": "f934e54d14b8ba19fe3ab9810c3262d54acabdcfa141d47ac68a3dfb2063362d",
-  "bytes": 9860414,
+  "sha256": "d782feb5ced2a5676d14cbda78d441b525fd096dc0b0db3dd88bb7815f488629",
+  "bytes": 10006239,
   "entries": [
     "archive/pc/mod/ncwe_1cc0ba47edc34cdc90f43eb3bb254c31.archive",
     "archive/pc/mod/ncwe_1cc0ba47edc34cdc90f43eb3bb254c31.archive.xl"
@@ -18,9 +18,9 @@
   "changes": {
     "Transformed": 0,
     "Deleted": 0,
-    "Added": 74989,
+    "Added": 74540,
     "Roads": 0,
-    "Elements": 5181
+    "Elements": 5085
   },
   "sounds": [],
   "soundEmitters": 0,
