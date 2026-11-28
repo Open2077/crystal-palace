@@ -628,6 +628,20 @@ if os.path.exists(world):
         sys.stdout.write(r.stderr)
 else:
     print("== world project: %s not found, skipped" % world)
+# ---------------------------------------------------------------------------------------------- the deploy kit (r29.1)
+# the kit built from this tree, and its deploy.sh and rollback.sh run end to end against a stand-in server (the start
+# lines r29 logged on the real Staging): the kit goes in, a server unlike the kit is put back, a busy one left alone
+kb = subprocess.run(["bash", os.path.join(here, "..", "deploy", "build-kit.sh")], capture_output=True, text=True)
+if kb.returncode != 0:
+    print("== deploy kit: build-kit.sh FAILED\n" + (kb.stdout + kb.stderr)[-2000:])
+    failures += 1
+else:
+    r = subprocess.run([sys.executable, os.path.join(here, "deploy_rehearsal.py"),
+                        os.path.join(here, "..", "dist", "cp-kit.tgz")], capture_output=True, text=True)
+    sys.stdout.write(r.stdout)
+    if r.returncode != 0:
+        failures += max(1, sum(1 for line in r.stdout.splitlines() if line.startswith("  FAIL")))
+        sys.stdout.write(r.stderr[-3000:])
 # ---------------------------------------------------------------------------------------------- custom models (r29c)
 # every model the generator imports into NCWE, drawn as the game draws it (back faces culled): no holes, no inside-out
 r = subprocess.run([sys.executable, os.path.join(here, "model_faces.py")], capture_output=True, text=True)

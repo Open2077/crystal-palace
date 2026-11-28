@@ -90,7 +90,9 @@ started_count() { { grep -a -oE '\[resource:[^]]+\] started generation=' || true
 
 [ "$(id -u)" = 0 ] || fail "run it with sudo"
 log "Crystal Palace deploy -- kit=$KIT target=$TARGET unit=$UNIT host=$(hostname)"
-KIT_DOORS="$(grep -c '{ id = "D[0-9]' "$KIT/resources/crystal_palace/shared/station.lua" || true)"
+# r29.1: the station list's own door entries only (a line that starts with one) -- r29's NCART stations name the
+# doors of their entrances again (door = { id = "D717", ... }), which the server does not count twice
+KIT_DOORS="$(grep -cE '^[[:space:]]*\{ id = "D[0-9]+"' "$KIT/resources/crystal_palace/shared/station.lua" || true)"
 KIT_TABLES="$(grep -cE '^      id = "([GL][0-9]{3}|P[0-9]{2})",' "$KIT/resources/crystal_palace_games/shared/tables.lua" || true)"
 # r29: the games the kit's table list has (pool joined the five card and dice games), as the start line names them
 KIT_GAMES="$({ grep -oE '^      game = "[a-z]+",' "$KIT/resources/crystal_palace_games/shared/tables.lua" || true; } | sed -E 's/.*"([a-z]+)".*/\1/' | sort -u | paste -sd, - | sed 's/,/, /g')"
