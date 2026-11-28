@@ -95,6 +95,7 @@ WRAP = Material("pool_cue_wrap", (0.35, 0.02, 0.03), rough=0.7)
 SILVER = Material("pool_silver", (0.85, 0.86, 0.9), rough=0.2, metal=1.0)
 BRASS = Material("pool_brass", (0.93, 0.7, 0.35), rough=0.25, metal=1.0)
 SHADE = Material("pool_shade_black", (0.03, 0.03, 0.035), rough=0.35, metal=0.4)
+SHADE_IN = Material("pool_shade_enamel", (0.93, 0.91, 0.86), rough=0.3, metal=0.05)   # r29c: the shades' white inside
 DIFFUSER = Material("pool_diffuser", (1.0, 0.88, 0.66), rough=0.4, emissive=(1.0, 0.78, 0.45))
 CHALK = Material("pool_chalk", (0.15, 0.35, 0.8), rough=0.9)
 WOOD = Material("pool_stand_wood", (0.2, 0.11, 0.06), rough=0.5)
@@ -129,9 +130,14 @@ def lamp():
     beam(m, BRASS, (-1.95, 0, 2.18), (1.95, 0, 2.18), (0, 0, 1), 0.05, 0.05)
     for x in (-0.95, 0.0, 0.95):
         tube(m, BRASS, [(x, 0, 2.16), (x, 0, 1.78)], 0.008, n=8)
-        lathe(m, SHADE, [(0.03, 0.0), (0.06, -0.03), (0.17, -0.16), (0.24, -0.26)], n=28, center=(x, 0, 1.78))
+        # r29c: the lathe's outside is right of travel -- walked up the shade faces out and up (it faced in and down: from
+        # beside the table and from the balcony the shades were holes); the enamel inside walks down, a step in
+        lathe(m, SHADE, [(0.245, -0.262), (0.175, -0.158), (0.065, -0.027), (0.035, 0.003), (0.0, 0.003)], n=28,
+              center=(x, 0, 1.78))
+        lathe(m, SHADE_IN, [(0.0, -0.004), (0.03, -0.004), (0.058, -0.033), (0.168, -0.163), (0.236, -0.258)], n=28, center=(x, 0, 1.78))
         lathe(m, DIFFUSER, [(0.0, -0.22), (0.23, -0.25)], n=28, center=(x, 0, 1.78))
-        lathe(m, BRASS, [(0.24, -0.26), (0.245, -0.27)], n=28, center=(x, 0, 1.78))
+        lathe(m, BRASS, [(0.236, -0.258), (0.236, -0.272), (0.252, -0.272), (0.252, -0.258), (0.245, -0.262)], n=28,
+              center=(x, 0, 1.78))   # the rim: a brass ring round the shade's lip
     return m
 
 

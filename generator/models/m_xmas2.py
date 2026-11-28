@@ -103,7 +103,7 @@ def striped_tube(mesh, path, r, stripe_of, n=36):
             for (p_, d_) in (rings[i][k], rings[i + 1][k], rings[i + 1][k2], rings[i][k2]):
                 pos.append(p_)
                 nrm.append(d_)
-            tri += [(base, base + 1, base + 2), (base, base + 2, base + 3)]
+            tri += [(base, base + 2, base + 1), (base, base + 3, base + 2)]   # front faces out (CCW seen from outside)
     for mat, pos, nrm, tri in parts.values():
         mesh.add(mat, pos, nrm, tri)
     return F
@@ -185,7 +185,7 @@ def nutcracker(color):
     lathe(m, GOLD, [(0.0, 0.0), (1.08, 0.0), (1.08, 0.1), (1.0, 0.12)], n=56)
     lathe(m, plinth, [(1.0, 0.12), (1.0, 0.4)], n=56)
     for z in (0.17, 0.35):
-        cyl_band(m, GOLD, (0, 0, 0), 1.006, z, z + 0.025, n=56)
+        cyl_band(m, GOLD, (0, 0, 0), 1.006, z, z + 0.025, n=56, lip=0.01)
     lathe(m, GOLD, [(1.0, 0.4), (1.05, 0.42), (1.05, 0.47), (0.0, 0.47)], n=56)
     Z0 = 0.47
     # boots (black gloss) with toes, gold cuffs; trousers (white) with a gold side stripe
@@ -194,15 +194,15 @@ def nutcracker(color):
         lathe(m, BLACK_GLOSS, [(0.0, Z0), (0.2, Z0), (0.2, Z0 + 0.2), (0.185, Z0 + 0.85), (0.2, Z0 + 0.88)], n=32,
               center=(x, 0.0, 0.0))
         squashed_ball(m, BLACK_GLOSS, (x, 0.13, Z0 + 0.12), 0.2, squash=(0.95, 1.35, 0.6))
-        cyl_band(m, GOLD, (x, 0, 0), 0.205, Z0 + 0.8, Z0 + 0.88, n=32)
+        cyl_band(m, GOLD, (x, 0, 0), 0.205, Z0 + 0.8, Z0 + 0.88, n=32, lip=0.025)
         lathe(m, WHITE_PAINT, [(0.2, Z0 + 0.88), (0.23, Z0 + 1.3), (0.26, Z0 + 1.6)], n=32, center=(x, 0.0, 0.0))
         beam(m, GOLD, (x + sx * 0.212, 0.0, Z0 + 0.9), (x + sx * 0.255, 0.0, Z0 + 1.58), (sx, 0, 0), 0.06, 0.012)
     # the coat's skirt, the belt with its buckle, the torso
     zs = Z0 + 1.5
     lathe(m, coat, [(0.66, zs), (0.6, zs + 0.3), (0.58, zs + 0.38)], n=48, cap_bottom=True)
-    cyl_band(m, GOLD, (0, 0, 0), 0.665, zs, zs + 0.05, n=48)
+    cyl_band(m, GOLD, (0, 0, 0), 0.665, zs, zs + 0.05, n=48, lip=0.02)
     zb = zs + 0.38
-    lathe(m, BLACK_GLOSS, [(0.6, zb), (0.6, zb + 0.16)], n=48)
+    lathe(m, BLACK_GLOSS, [(0.58, zb), (0.6, zb), (0.6, zb + 0.16), (0.58, zb + 0.16)], n=48)   # with its edges (r29c)
     box(m, GOLD, (0.0, 0.61, zb + 0.08), (0.22, 0.04, 0.17))
     box(m, BLACK_GLOSS, (0.0, 0.632, zb + 0.08), (0.12, 0.02, 0.08))
     zt = zb + 0.16
@@ -220,7 +220,7 @@ def nutcracker(color):
     # the collar
     zc = zt + 1.12
     lathe(m, coat, [(0.3, zc), (0.31, zc + 0.16)], n=40)
-    cyl_band(m, GOLD, (0, 0, 0), 0.314, zc + 0.12, zc + 0.16, n=40)
+    cyl_band(m, GOLD, (0, 0, 0), 0.314, zc + 0.12, zc + 0.16, n=40, lip=0.01)
     # epaulettes with fringes
     for sx in (-1, 1):
         c = np.array([0.52 * sx, 0.0, zt + 0.98])
@@ -249,13 +249,14 @@ def nutcracker(color):
         frustum_smooth(m, GOLD, p0, p0 + np.array([0.12 * math.cos(a), 0.12 * math.sin(a), 0.1]), 0.025, 0.008, n=6)
     # the head: a big painted face on local +y
     zh = zc + 0.14
-    head = [(0.33, zh), (0.37, zh + 0.12), (0.38, zh + 0.45), (0.37, zh + 0.72), (0.35, zh + 0.8)]
+    head = [(0.0, zh), (0.33, zh), (0.37, zh + 0.12), (0.38, zh + 0.45), (0.37, zh + 0.72), (0.35, zh + 0.8)]
     lathe(m, SKIN, head, n=48)
     # the jaw's line and the mouth
     arc = [(0.381 * math.cos(math.radians(a)), 0.381 * math.sin(math.radians(a)), zh + 0.24) for a in np.linspace(55, 125, 14)]
     tube(m, MOUTH, arc, 0.018, n=6)
     # beard: a fluffy white U round the jaw and a point at the chin
-    lathe(m, BEARD, [(0.39, zh - 0.02), (0.43, zh + 0.08), (0.42, zh + 0.2), (0.385, zh + 0.27)], n=40, a0=10.0, a1=170.0)
+    lathe(m, BEARD, [(0.33, zh - 0.02), (0.39, zh - 0.02), (0.43, zh + 0.08), (0.42, zh + 0.2), (0.385, zh + 0.27),
+                     (0.37, zh + 0.27)], n=40, a0=10.0, a1=170.0, ends=True)   # closed under and over, and at its ends (r29c)
     squashed_ball(m, BEARD, (0.0, 0.36, zh - 0.02), 0.2, squash=(1.0, 0.8, 1.3))
     for k in range(9):                                   # curls
         a = math.radians(20 + k * 17.5)
@@ -271,13 +272,16 @@ def nutcracker(color):
         tube(m, BEARD, brow, 0.028, n=8)
     ball(m, NOSE, (0.0, 0.405, zh + 0.39), 0.075, nu=14, nv=10)
     # white hair at the sides and the back
-    lathe(m, BEARD, [(0.385, zh + 0.18), (0.4, zh + 0.5), (0.39, zh + 0.74)], n=40, a0=165.0, a1=375.0)
+    lathe(m, BEARD, [(0.36, zh + 0.18), (0.385, zh + 0.18), (0.4, zh + 0.5), (0.39, zh + 0.74), (0.36, zh + 0.74)], n=40,
+          a0=165.0, a1=375.0, ends=True)
     # the shako: black, a gold band, a gold star at the front, a visor, a plume
     zk = zh + 0.76
     lathe(m, BLACK_GLOSS, [(0.36, zk), (0.37, zk + 0.1), (0.42, zk + 0.78), (0.43, zk + 0.8), (0.0, zk + 0.8)], n=48)
-    cyl_band(m, GOLD, (0, 0, 0), 0.372, zk + 0.02, zk + 0.12, n=48)
-    cyl_band(m, GOLD, (0, 0, 0), 0.432, zk + 0.72, zk + 0.8, n=48)
-    lathe(m, BLACK_GLOSS, [(0.36, zk + 0.02), (0.55, zk - 0.01), (0.56, zk - 0.03), (0.36, zk - 0.02)], n=24, a0=40.0, a1=140.0)
+    cyl_band(m, GOLD, (0, 0, 0), 0.372, zk + 0.02, zk + 0.12, n=48, lip=0.015)
+    cyl_band(m, GOLD, (0, 0, 0), 0.432, zk + 0.72, zk + 0.8, n=48, lip=0.015)
+    # (the lathe's outside is on the right of travel: walk the visor's cross-section underside first, so its top faces up)
+    lathe(m, BLACK_GLOSS, [(0.36, zk - 0.02), (0.56, zk - 0.03), (0.55, zk - 0.01), (0.36, zk + 0.02)], n=24, a0=40.0, a1=140.0,
+          ends=True, smooth=False)
     star = []
     for k in range(10):                                  # a five-point star, flat on the shako's front
         a = math.pi / 2 + 2 * math.pi * k / 10
@@ -285,8 +289,7 @@ def nutcracker(color):
         star.append((rr * math.cos(a), rr * math.sin(a)))
     cz, cy = zk + 0.45, 0.41
     pos = [(0.0, cy + 0.02, cz)] + [(sx_, cy + 0.005, cz + sz_) for sx_, sz_ in star]
-    m.add(GOLD, pos, [(0, 1, 0)] * len(pos), [(0, k + 1, (k + 1) % 10 + 1) for k in range(10)])
-    m.add(GOLD, pos, [(0, 1, 0)] * len(pos), [(0, (k + 1) % 10 + 1, k + 1) for k in range(10)])
+    m.add(GOLD, pos, [(0, 1, 0)] * len(pos), [(0, (k + 1) % 10 + 1, k + 1) for k in range(10)])   # faces the front (+y)
     pl = [(0.0, zk + 0.8), (0.1, zk + 0.86), (0.13, zk + 1.0), (0.11, zk + 1.2), (0.06, zk + 1.32), (0.0, zk + 1.36)]
     lathe(m, plume, pl, n=24, center=(0.0, 0.08, 0.0))
     ball(m, GOLD, (0.0, 0.08, zk + 0.82), 0.07, nu=12, nv=8)
@@ -354,7 +357,7 @@ def bauble(color):
     tube(m, GOLD, loop, 0.018, n=8)
     frustum_smooth(m, GOLD, c + np.array([0, 0, r + 0.33]), np.array([0, 0, 0.0]), 0.012, 0.012, n=8)
     # a gold band and a glittering ring of studs round its middle
-    cyl_band(m, GOLD, (0.0, 0.0, 0.0), r * 1.002, c[2] - 0.05, c[2] + 0.05, n=64)
+    cyl_band(m, GOLD, (0.0, 0.0, 0.0), r * 1.002, c[2] - 0.05, c[2] + 0.05, n=64, lip=0.01)
     for k in range(24):
         a = 2 * math.pi * k / 24
         ball(m, m_xmas.CHAMP_BAUBLE, c + np.array([r * 1.01 * math.cos(a), r * 1.01 * math.sin(a), 0.12]), 0.03, nu=8, nv=6)

@@ -66,12 +66,14 @@ STAR_CORE = Material("xmas_star_core", (1.0, 0.97, 0.9), rough=0.3, emissive=(1.
 VELVET = Material("xmas_velvet_red", (0.33, 0.012, 0.022), rough=0.92)
 FUR = Material("xmas_fur_white", (0.92, 0.92, 0.9), rough=1.0)
 SNOW = Material("xmas_snow", (0.92, 0.94, 0.98), rough=0.9)
+SNOW_SHADE = Material("xmas_snow_shade", (0.52, 0.57, 0.68), rough=0.9)   # r29c: the tunnel's shaded inside
 LACQUER = Material("xmas_lacquer_red", (0.42, 0.015, 0.02), rough=0.18, metal=0.25)
 BRASS = Material("xmas_brass", (0.95, 0.72, 0.36), rough=0.22, metal=1.0)
 STEEL = Material("xmas_rail_steel", (0.62, 0.63, 0.66), rough=0.3, metal=1.0)
 TIE = Material("xmas_tie_wood", (0.18, 0.11, 0.07), rough=0.9)
 LANTERN_GLOW = Material("xmas_lantern_glow", (1.0, 0.8, 0.45), rough=0.4, emissive=(1.0, 0.66, 0.30))
 BLACK = Material("xmas_black", (0.02, 0.02, 0.025), rough=0.4, metal=0.4)
+SOOT = Material("xmas_soot", (0.012, 0.011, 0.011), rough=0.95)
 TRAIN_RED = Material("xmas_train_red", (0.64, 0.02, 0.025), rough=0.16, metal=0.3)
 TRAIN_GREEN = Material("xmas_train_green", (0.02, 0.22, 0.08), rough=0.2, metal=0.3)
 CREAM = Material("xmas_cream", (0.93, 0.87, 0.72), rough=0.4)
@@ -227,7 +229,7 @@ def tree_sections():
         spray(m, FIR_TIP, lambda t, d=d: np.array([0, 0, H - 0.55]) + d * 0.32 * t + np.array([0, 0, 0.30 * t]),
               lambda t: 0.10 * (1 - 0.5 * t), np.array([0, 0, 1.0]), seg_len=0.05)
     # the trunk and the dark core (so no gap shows the deck behind)
-    frustum_smooth(secs[0]["mesh"], BARK, (0, 0, -0.05), (0, 0, cuts[1]), 0.40, trunk_r(cuts[1]), n=14, caps=(False, False))
+    frustum_smooth(secs[0]["mesh"], BARK, (0, 0, -0.05), (0, 0, cuts[1]), 0.40, trunk_r(cuts[1]), n=14, caps=(False, True))
     frustum_smooth(secs[1]["mesh"], BARK, (0, 0, cuts[1]), (0, 0, H - 0.2), trunk_r(cuts[1]), 0.05, n=12, caps=(False, True))
     prof = [(0.36 * env(zz), zz) for zz in np.linspace(Z_LOW - 0.35, H - 1.6, 24)]
     lathe(secs[1]["mesh"], CORE, prof, n=28)
@@ -334,7 +336,7 @@ def garlands():
         for k in range(ns):
             k2 = (k + 1) % ns
             a0, a1, b0, b1 = i * ns + k, i * ns + k2, (i + 1) * ns + k, (i + 1) * ns + k2
-            tris2 += [(a0, b0, b1), (a0, b1, a1)]
+            tris2 += [(a0, b1, b0), (a0, a1, b1)]   # front faces out (CCW seen from outside)
     m.add(BEADS, pos2, nrm2, tris2)
     return m
 
@@ -390,13 +392,16 @@ def star():
             apex = c + normal * depth * side
             for k in range(10):
                 a, b = rim[k], rim[(k + 1) % 10]
+                # r29c: counter-clockwise seen from outside (the rim runs counter-clockwise in the across-up plane, which
+                # faces -normal, so the +normal half takes (apex, b, a)); both halves were wound inwards
                 if side > 0:
-                    m.add_flat(STAR_GLOW, [apex, a, b], [(0, 1, 2)])
-                else:
                     m.add_flat(STAR_GLOW, [apex, b, a], [(0, 1, 2)])
-        # a gold edge round the star
+                else:
+                    m.add_flat(STAR_GLOW, [apex, a, b], [(0, 1, 2)])
+        # a gold edge round the star (closed bars, a gold bead on every point and notch so the corners meet)
         for k in range(10):
-            beam(m, GOLD, rim[k], rim[(k + 1) % 10], normal, 0.035, 0.05, caps=False)
+            beam(m, GOLD, rim[k], rim[(k + 1) % 10], normal, 0.035, 0.05, caps=True)
+            ball(m, GOLD, rim[k], 0.03, nu=10, nv=6)
     ball(m, STAR_CORE, c, 0.16, nu=14, nv=10)
     frustum_smooth(m, GOLD, (0, 0, H - 0.55), (0, 0, STAR_Z - 0.75), 0.05, 0.025, n=10)
     return m
@@ -676,12 +681,15 @@ def track():
     """The track: two steel rails (0.36 m gauge) on dark ties every 0.22 m round r 6.0."""
     m = Mesh("cp_xmas_track")
     n = 240
+    # r29c: each rail a true ring with a flat-bottomed rail's section (foot, web, head), swept round the dais (it was 240
+    # straight bars, a sliver open at every joint)
+    zb, zt = RAIL_TOP - 0.05, RAIL_TOP
+    sec = [(0.020, zb), (0.020, zb + 0.006), (0.006, zb + 0.012), (0.006, zt - 0.016), (0.013, zt - 0.012), (0.013, zt),
+           (-0.013, zt), (-0.013, zt - 0.012), (-0.006, zt - 0.016), (-0.006, zb + 0.012), (-0.020, zb + 0.006),
+           (-0.020, zb), (0.020, zb)]          # walked counter-clockwise in (r, z): the lathe's outside is right of travel
     for off in (-GAUGE / 2, GAUGE / 2):
         r = TRACK_R + off
-        pts = [(r * math.cos(2 * math.pi * k / n), r * math.sin(2 * math.pi * k / n), RAIL_TOP - 0.025) for k in range(n)]
-        for k in range(n):
-            a, b = np.array(pts[k]), np.array(pts[(k + 1) % n])
-            beam(m, STEEL, a, b, (0, 0, 1), 0.035, 0.05, caps=False)
+        lathe(m, STEEL, [(r + dr, z) for dr, z in sec], n=n, smooth=False)
     nt = int(2 * math.pi * TRACK_R / 0.22)
     for k in range(nt):
         th = 2 * math.pi * k / nt
@@ -737,6 +745,29 @@ def decor():
             a, b, c, d = i * (nj + 1) + j, (i + 1) * (nj + 1) + j, (i + 1) * (nj + 1) + j + 1, i * (nj + 1) + j + 1
             tris += [(a, b, c), (a, c, d)]
     m.add_smooth(SNOW, pos, tris)
+    # r29c: the arch's inside (it was one-sided: from the portals the tunnel was see-through): a lining 6 cm in, facing in
+    pos_in = []
+    for i in range(nt + 1):
+        tha = -0.22 + 0.44 * i / nt
+        for j in range(nj + 1):
+            ang = math.pi * j / nj
+            w = 0.70 + 0.10 * math.sin(3 * tha * 10 + j) - 0.06
+            rr = TRACK_R + w * math.cos(ang)
+            zz = DAIS_H + (0.95 + 0.06 * math.sin(7 * tha * 10 + j * 0.7) - 0.06) * math.sin(ang)
+            pos_in.append((rr * math.cos(tha), rr * math.sin(tha), zz))
+    m.add_smooth(SNOW_SHADE, pos_in, [(a, c, b) for a, b, c in tris])
+    for tha in (-0.22, 0.22):                      # the portals: the arch's cut faces, then the stone arches
+        i = 0 if tha < 0 else nt
+        ring_o = [pos[i * (nj + 1) + j] for j in range(nj + 1)]
+        ring_i = [pos_in[i * (nj + 1) + j] for j in range(nj + 1)]
+        want = np.array([-math.sin(tha), math.cos(tha), 0.0]) * (1.0 if tha > 0 else -1.0)
+        fpos, ftri = ring_o + ring_i, []
+        for j in range(nj):
+            q = (j, j + 1, nj + 1 + j + 1, nj + 1 + j)
+            for t3 in ((q[0], q[1], q[2]), (q[0], q[2], q[3])):
+                fn = np.cross(np.array(fpos[t3[1]]) - np.array(fpos[t3[0]]), np.array(fpos[t3[2]]) - np.array(fpos[t3[0]]))
+                ftri.append(t3 if np.dot(fn, want) >= 0 else (t3[0], t3[2], t3[1]))
+        m.add(SNOW, fpos, [want] * len(fpos), ftri)
     for tha in (-0.22, 0.22):                      # the portals' stone arches
         arc = []
         for j in range(15):
@@ -1002,6 +1033,8 @@ def loco():
     _wreath(m, (1.095, 0.0, 0.60), 0.085)
     lathe(m, BLACK, [(0.075, 0.0), (0.062, 0.12), (0.078, 0.26), (0.115, 0.34)], n=20, center=(0.90, 0, 0.78))
     lathe(m, GOLD, [(0.115, 0.34), (0.124, 0.37), (0.10, 0.375)], n=20, center=(0.90, 0, 0.78))
+    # the stack's mouth: a sooty inner wall down to a sooty floor (the lathe's outside is right of travel: walk down and in)
+    lathe(m, SOOT, [(0.10, 0.375), (0.092, 0.33), (0.066, 0.25), (0.05, 0.20), (0.0, 0.20)], n=20, center=(0.90, 0, 0.78))
     lathe(m, GOLD, [(0.115, 0.0), (0.115, 0.09), (0.085, 0.16), (0.0, 0.19)], n=20, center=(0.32, 0, 0.78))   # steam dome
     lathe(m, TRAIN_RED, [(0.095, 0.0), (0.095, 0.07), (0.07, 0.12), (0.0, 0.14)], n=18, center=(-0.05, 0, 0.78))  # sand dome
     for sg in (-1, 1):                                                                             # sand pipes

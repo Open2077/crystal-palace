@@ -77,7 +77,7 @@ def igloo():
     def in_door(x, y, z, pad=0.0):
         if y <= 0 or abs(x) >= w_in + pad:
             return False
-        return z < h_in * math.sqrt(max(0.0, 1.0 - (x / (w_in + pad)) ** 2)) + 0.02
+        return z < (h_in + pad) * math.sqrt(max(0.0, 1.0 - (x / (w_in + pad)) ** 2)) + 0.02
 
     for outer in (True, False):
         Rr, Hr = (R, H) if outer else (R - T, H - T)
@@ -102,8 +102,8 @@ def igloo():
             for j in range(nv - 1):
                 a, b, c_, d = i * nv + j, i2 * nv + j, i2 * nv + j + 1, i * nv + j + 1
                 cen = (flat[a] + flat[b] + flat[c_] + flat[d]) / 4.0
-                if in_door(cen[0], cen[1], cen[2]):
-                    continue
+                if in_door(cen[0], cen[1], cen[2], pad=0.15):   # r29c: cut wider than the lining: the jagged edge hides
+                    continue                                       # inside the tunnel's wall (it left slivers open)
                 tris += [(a, b, c_), (a, c_, d)] if outer else [(a, c_, b), (a, d, c_)]
         m.add_smooth(SNOW_BLOCK if outer else ICE_INNER, flat, np.array(tris))
     # the entrance tunnel: an upright arch, blocks on its outside
@@ -128,7 +128,9 @@ def igloo():
                     x, z = x - nrm[0] * g, z - nrm[2] * g
                 pts.append((x, y, z))
         tri = grid_tris(nt + 1, ny + 1)
-        m.add_smooth(SNOW_BLOCK if outer else ICE_INNER, pts, tri, flip=not outer)
+        # r29c: the grid (t along the arch, then y) winds towards the arch's axis: the outside needs the flip, the
+        # lining not (it was the other way round -- the tunnel drew inside out, see-through from outside and within)
+        m.add_smooth(SNOW_BLOCK if outer else ICE_INNER, pts, tri, flip=outer)
     # the two rims (front at y1 facing +Y, back at y0 facing -Y): the band between the arches
     for y, face in ((y1, 1), (y0, -1)):
         pts = []
@@ -322,7 +324,9 @@ def fire_pit():
             rr = 0.92 + 0.26 * math.cos(ph) * lump
             z = 0.26 + 0.22 * math.sin(ph) * lump
             pts.append((rr * math.cos(th), rr * math.sin(th), max(0.0, z)))
-    m.add_smooth(STONE, pts, grid_tris(nu, nv, wrap_u=True), flip=True)
+    # r29c: the grid's faces wind counter-clockwise seen from outside already (u round z, v up the stone); flip=True
+    # drew the ring inside out in the game
+    m.add_smooth(STONE, pts, grid_tris(nu, nv, wrap_u=True))
     disc = [(0, 0, 0.12)] + [(0.8 * math.cos(2 * math.pi * k / 32), 0.8 * math.sin(2 * math.pi * k / 32), 0.12) for k in range(32)]
     m.add(STONE, disc, [(0, 0, 1)] * len(disc), [(0, 1 + k, 1 + (k + 1) % 32) for k in range(32)])
     for k in range(4):                      # logs, crossed
@@ -378,7 +382,7 @@ def snowflake():
         tri = []
         for q in faces:
             tri += [(q[0], q[1], q[2]), (q[0], q[2], q[3])]
-        m.add_flat(FLAKE, corners, tri)
+        m.add_flat(FLAKE, corners, tri, flip=True)   # r29c: counter-clockwise from outside (as meshkit.box since r29b)
 
     for k in range(6):
         a = math.pi / 3 * k

@@ -16,6 +16,7 @@ import math
 import numpy as np
 
 from meshkit import Material, Mesh, Noise, box, frustum, frustum_smooth, sphere, torus
+from kit29 import lathe
 
 LEATHER = Material("spa_leather", (0.80, 0.74, 0.66), rough=0.55)
 WALNUT = Material("spa_walnut", (0.22, 0.13, 0.07), rough=0.45, metal=0.0)
@@ -104,8 +105,11 @@ def sauna_bucket():
     m = Mesh("cp_sauna_bucket")
     n = 18
     # the staves: a slightly flared tub of wood, open at the top, a base inside
-    frustum_smooth(m, PINE_DARK, (0, 0, 0.0), (0, 0, 0.30), 0.150, 0.175, n=n, caps=(True, False))
-    frustum_smooth(m, PINE, (0, 0, 0.30), (0, 0, 0.04), 0.165, 0.142, n=n, caps=(False, True))   # the inside (facing in)
+    # r29c: one set of lathes (the same 18 sides, so the edges meet): under the base and up the outside, over the rim,
+    # down the inside and across the floor -- the lathe's outside is right of travel. (The inside was a frustum facing
+    # outwards whichever way it ran, its floor facing down: from above the bucket was see-through.)
+    lathe(m, PINE_DARK, [(0.0, 0.0), (0.150, 0.0), (0.175, 0.30), (0.165, 0.30)], n=n, smooth=False)
+    lathe(m, PINE, [(0.165, 0.30), (0.142, 0.04), (0.0, 0.04)], n=n, smooth=False)
     for zz in (0.06, 0.24):                                      # two brass bands
         rr = 0.150 + (0.175 - 0.150) * zz / 0.30 + 0.004
         pts, tri = torus((0, 0, zz), rr, 0.009, nu=n, nv=6)

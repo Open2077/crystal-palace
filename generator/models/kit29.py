@@ -63,8 +63,9 @@ def beam(mesh, mat, a, b, up, w, d, caps=True, offset=0.0):
         quad(mesh, mat, rb[3], rb[2], rb[1], rb[0])
 
 
-def tube(mesh, mat, pts, r, n=8, closed=False, smooth=True):
-    """A round tube along the polyline pts (radius r, n sides); smooth normals. Open ends unless closed (a loop)."""
+def tube(mesh, mat, pts, r, n=8, closed=False, smooth=True, caps=True):
+    """A round tube along the polyline pts (radius r, n sides); smooth normals. A loop when closed; otherwise its ends
+    are capped with flat discs (r29c: they were open -- a sleeve, a moustache or a rail end showed its hollow inside)."""
     pts = [_v(p) for p in pts]
     m = len(pts)
     rings = []
@@ -96,12 +97,30 @@ def tube(mesh, mat, pts, r, n=8, closed=False, smooth=True):
             a0, a1, b0, b1 = i * n + k, i * n + k2, i2 * n + k, i2 * n + k2
             tris += [(a0, b1, b0), (a0, a1, b1)]      # r29b: counter-clockwise from outside (they wound inwards)
     mesh.add(mat, pos, nrm, tris)
+    if caps and not closed and m >= 2:
+        for end, ring, sg in ((0, rings[0], -1.0), (m - 1, rings[-1], 1.0)):
+            t = unit(pts[min(end + 1, m - 1)] - pts[max(end - 1, 0)]) * sg
+            cpos = [pts[end]] + [p for p, _ in ring]
+            # the ring runs counter-clockwise about the tube's direction: (centre, k, k+1) faces along it, the far end's
+            # way; the near end's cap takes (centre, k+1, k)
+            ctri = [(0, 1 + k, 1 + (k + 1) % n) if sg > 0 else (0, 1 + (k + 1) % n, 1 + k) for k in range(n)]
+            mesh.add(mat, cpos, [t] * len(cpos), ctri)
 
 
-def lathe(mesh, mat, profile, n=24, a0=0.0, a1=360.0, center=(0, 0, 0), smooth=True, cap_top=False, cap_bottom=False):
-    """A surface of revolution about the z axis through center: profile = [(r, z), ...] from bottom to top."""
+def lathe(mesh, mat, profile, n=24, a0=0.0, a1=360.0, center=(0, 0, 0), smooth=True, cap_top=False, cap_bottom=False,
+          ends=False):
+    """A surface of revolution about the z axis through center: profile = [(r, z), ...] from bottom to top. Its outside is
+    on the right of travel in the (r, z) plane: walked up it faces out, walked down it faces in, walked outwards it faces
+    down, inwards up. ends (a partial sweep): close both ends with the profile's polygon (r29c)."""
     cx, cy, cz = center
     full = abs((a1 - a0) - 360.0) < 1e-9
+    if not smooth:      # r29c: hard edges -- every segment its own strip, flat across the profile
+        for j in range(len(profile) - 1):
+            if math.hypot(profile[j + 1][0] - profile[j][0], profile[j + 1][1] - profile[j][1]) > 1e-9:
+                lathe(mesh, mat, [profile[j], profile[j + 1]], n=n, a0=a0, a1=a1, center=center)
+        if ends and not full:
+            _lathe_ends(mesh, mat, profile, a0, a1, center)
+        return
     nu = n if full else n + 1
     pos, nrm, tris = [], [], []
     m = len(profile)
@@ -132,6 +151,27 @@ def lathe(mesh, mat, profile, n=24, a0=0.0, a1=360.0, center=(0, 0, 0), smooth=T
                                        cy + r * math.sin(math.radians(a0 + (a1 - a0) * k / n)), cz + z) for k in range(n + 1)]
         ctri = [(0, k + 2, k + 1) if sg < 0 else (0, k + 1, k + 2) for k in range(n)]
         mesh.add(mat, cpos, [(0, 0, sg)] * len(cpos), ctri)
+    if ends and not full:
+        _lathe_ends(mesh, mat, profile, a0, a1, center)
+
+
+def _lathe_ends(mesh, mat, profile, a0, a1, center):
+    """Close a partial lathe's two ends with its profile's polygon (a fan from its middle), facing out of the solid."""
+    cx, cy, cz = center
+    m = len(profile)
+    if m >= 3:
+        for th_deg, sg in ((a0, -1.0), (a1, 1.0)):
+            th = math.radians(th_deg)
+            c, s_ = math.cos(th), math.sin(th)
+            want = np.array([-s_, c, 0.0]) * sg            # the sweep's direction at the end, outwards from the solid
+            poly = [np.array([cx + r * c, cy + r * s_, cz + z]) for r, z in profile]
+            ctr = np.mean(poly, axis=0)
+            epos, etri = [ctr] + poly, []
+            for j in range(m):
+                a_, b_ = 1 + j, 1 + (j + 1) % m
+                fn = np.cross(epos[a_] - ctr, epos[b_] - ctr)
+                etri.append((0, a_, b_) if np.dot(fn, want) >= 0 else (0, b_, a_))
+            mesh.add(mat, epos, [want] * len(epos), etri)
 
 
 def ball(mesh, mat, c, r, nu=16, nv=10):
@@ -157,8 +197,10 @@ def annulus(mesh, mat, center, r0, r1, n=48, up=True, a0=0.0, a1=360.0):
     mesh.add(mat, pos, [(0, 0, 1.0 if up else -1.0)] * len(pos), tris)
 
 
-def cyl_band(mesh, mat, center, r, z0, z1, n=48, outward=True, a0=0.0, a1=360.0):
-    """A vertical cylindrical band of radius r from z0 to z1 (relative to center's z), facing out (or in)."""
+def cyl_band(mesh, mat, center, r, z0, z1, n=48, outward=True, a0=0.0, a1=360.0, lip=0.0):
+    """A vertical cylindrical band of radius r from z0 to z1 (relative to center's z), facing out (or in). lip: flat
+    rings that wide at both edges, inwards (an outward band) facing down at z0 and up at z1 -- they close the gap to the
+    surface the band sits on (r29c)."""
     cx, cy, cz = center
     full = abs((a1 - a0) - 360.0) < 1e-9
     nu = n if full else n + 1
@@ -174,6 +216,11 @@ def cyl_band(mesh, mat, center, r, z0, z1, n=48, outward=True, a0=0.0, a1=360.0)
         a, b, c2, d = 2 * i, 2 * i2, 2 * i2 + 1, 2 * i + 1
         tris += [(a, b, c2), (a, c2, d)] if outward else [(a, c2, b), (a, d, c2)]
     mesh.add(mat, pos, nrm, tris)
+    if lip > 0:
+        rin = r - lip if outward else r + lip
+        lo_, hi_ = min(r, rin), max(r, rin)
+        annulus(mesh, mat, (cx, cy, cz + z0), lo_, hi_, n=n, up=False, a0=a0, a1=a1)
+        annulus(mesh, mat, (cx, cy, cz + z1), lo_, hi_, n=n, up=True, a0=a0, a1=a1)
 
 
 def counts(mesh):

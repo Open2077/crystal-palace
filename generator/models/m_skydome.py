@@ -107,6 +107,9 @@ def crown():
         beam(m, GOLD, a, b, (0, 0, -1.0), 0.06, 0.03, caps=True)
     # the inner edge: a short white skirt round the shafts' opening
     cyl_band(m, FRAME, o, CEIL_R0, CEIL_Z - 0.35, CEIL_Z, n=96, outward=False)
+    # r29c: its outside and its lower edge too (seen from the deck outside the opening it was a half ring)
+    cyl_band(m, FRAME, o, CEIL_R0 + 0.03, CEIL_Z - 0.35, CEIL_Z, n=96, outward=True)
+    annulus(m, FRAME, (0, 0, CEIL_Z - 0.35), CEIL_R0, CEIL_R0 + 0.03, n=96, up=False)
     return m
 
 
