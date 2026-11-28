@@ -1,5 +1,5 @@
 {
- "about": "Mesh bounds (local min/max at yaw 0, metres) measured with NCWE Studio's asset info (r16): the meshes build16_collide gives collision boxes whose bounds the generator's own asset tables do not carry, and (r16f) what stands or hangs along the Galleria's outer wall, for the paintings' placement and its check, and (r20) every other asset the palace places that the ventilation's spatial index meets (walls, ceilings, floors, signs, art, furniture, fittings), so its vents and ducts can see what is on a wall or under a ceiling. Small props (bottles, glasses, cans, snacks, towels, cosmetics, candles) are left out.",
+ "about": "Mesh bounds (local min/max at yaw 0, metres) measured with NCWE Studio's asset info (r16): the meshes build16_collide gives collision boxes whose bounds the generator's own asset tables do not carry, and (r16f) what stands or hangs along the Galleria's outer wall, for the paintings' placement and its check, and (r20) every other asset the palace places that the ventilation's spatial index meets (walls, ceilings, floors, signs, art, furniture, fittings), so its vents and ducts can see what is on a wall or under a ceiling. Small props (bottles, glasses, cans, snacks, towels, cosmetics, candles) are left out. (r29: what stands round the NCART entrances' kiosks, measured 2026-11-27)",
  "assets": {
   "base\\environment\\architecture\\pacifica\\coast_view\\mall\\int_ent_mall_planter_pot_h110_a.mesh": [
    [
@@ -2891,6 +2891,522 @@
     0.498,
     0.03,
     1
+   ]
+  ],
+  "base\\environment\\architecture\\city_center\\arasaka_tower\\interior\\jungle\\arasaka_tower_jungle_walkway_floor_a_l300_bottom_a.mesh": [
+   [
+    -3,
+    -6.105,
+    -0.604
+   ],
+   [
+    0,
+    0.105,
+    0.008
+   ]
+  ],
+  "base\\environment\\architecture\\city_center\\arasaka_tower\\interior\\jungle\\arasaka_tower_jungle_walkway_floor_a_l600.mesh": [
+   [
+    -6,
+    -6,
+    -0.1
+   ],
+   [
+    0,
+    0,
+    0.005
+   ]
+  ],
+  "base\\environment\\architecture\\city_center\\arasaka_tower\\interior\\jungle\\arasaka_tower_jungle_walkway_lamp_a.mesh": [
+   [
+    -0.796,
+    -0.002,
+    0
+   ],
+   [
+    0.796,
+    0.1,
+    0.063
+   ]
+  ],
+  "base\\environment\\architecture\\common\\int\\int_common_a\\int_common_a_ceiling_tiles_a_vent_l100_w100_a.mesh": [
+   [
+    -1,
+    -1,
+    -0.079
+   ],
+   [
+    0,
+    0,
+    -0.004
+   ]
+  ],
+  "base\\environment\\architecture\\common\\int\\int_kts_casino_a\\int_kts_casino_a_screen_mf_w150_h100_aa.mesh": [
+   [
+    -1.5,
+    0.05,
+    0
+   ],
+   [
+    0,
+    0.05,
+    1
+   ]
+  ],
+  "base\\environment\\architecture\\common\\int\\int_mlt_jp_arasaka_a\\int_mlt_jp_arasaka_a_column_a_h400_l100_w200.mesh": [
+   [
+    -0.52,
+    -1.001,
+    0
+   ],
+   [
+    0.52,
+    1.003,
+    4.001
+   ]
+  ],
+  "base\\environment\\architecture\\common\\int\\int_mlt_orbital_station_a\\int_mlt_orbital_station_a_ceiling_light_l600_w600.mesh": [
+   [
+    0,
+    -6.004,
+    -0.061
+   ],
+   [
+    6.172,
+    0,
+    0.26
+   ]
+  ],
+  "base\\environment\\decoration\\advertising\\signage\\corporation\\corporation_b_orbital_air.mesh": [
+   [
+    -14.935,
+    -0.003,
+    -10.078
+   ],
+   [
+    14.924,
+    0.869,
+    10.105
+   ]
+  ],
+  "base\\environment\\decoration\\advertising\\signage\\public_transport_signage\\public_transport_signage_b_ncart.mesh": [
+   [
+    -2.174,
+    0,
+    -0.351
+   ],
+   [
+    2.184,
+    0.149,
+    0.397
+   ]
+  ],
+  "base\\environment\\decoration\\containers\\tanks\\fish_tank_a\\fish_in_tank_color_medium.ent": [
+   [
+    -0.451,
+    -0.441,
+    -0.012
+   ],
+   [
+    0.491,
+    0.438,
+    0.47
+   ]
+  ],
+  "base\\environment\\decoration\\doors\\unique\\space_shuttle_single_sliding_door\\space_shuttle_single_sliding_door_a.mesh": [
+   [
+    -0.75,
+    -0.118,
+    0
+   ],
+   [
+    0.75,
+    0.118,
+    2.5
+   ]
+  ],
+  "base\\environment\\decoration\\furniture\\bathroom\\onsen_locker\\onsen_locker_a.mesh": [
+   [
+    -0.6,
+    -0.19,
+    0
+   ],
+   [
+    0.601,
+    0.233,
+    1.8
+   ]
+  ],
+  "base\\environment\\decoration\\furniture\\lab\\arasaka_control_panel\\arasaka_control_panel_a.mesh": [
+   [
+    -4.501,
+    -0.005,
+    0
+   ],
+   [
+    0.003,
+    1.05,
+    1.336
+   ]
+  ],
+  "base\\environment\\decoration\\furniture\\lobby\\arasaka_lobby_desk\\arasaka_lobby_desk_a.mesh": [
+   [
+    -1.844,
+    -1.007,
+    0
+   ],
+   [
+    1.739,
+    0.914,
+    0.8
+   ]
+  ],
+  "base\\environment\\decoration\\furniture\\office\\arasaka_office_chair\\arasaka_office_chair_a.mesh": [
+   [
+    -0.245,
+    -0.253,
+    0
+   ],
+   [
+    0.245,
+    0.241,
+    0.95
+   ]
+  ],
+  "base\\environment\\decoration\\furniture\\office\\arasaka_office_cupboard\\arasaka_office_cupboard_a_left_a.mesh": [
+   [
+    -0.003,
+    -0.008,
+    0
+   ],
+   [
+    1.003,
+    0.502,
+    1.104
+   ]
+  ],
+  "base\\environment\\decoration\\furniture\\office\\arasaka_office_table\\arasaka_office_table.mesh": [
+   [
+    -2.003,
+    -0.751,
+    0
+   ],
+   [
+    2.003,
+    0.751,
+    0.802
+   ]
+  ],
+  "base\\environment\\decoration\\furniture\\office\\corpo_office_chair\\corpo_office_chair_a.mesh": [
+   [
+    -0.456,
+    -0.57,
+    0
+   ],
+   [
+    0.456,
+    0.427,
+    1.195
+   ]
+  ],
+  "base\\environment\\decoration\\furniture\\office\\neomilitarism_office_desk\\neomilitarism_office_desk_c.mesh": [
+   [
+    -1.356,
+    -0.788,
+    0
+   ],
+   [
+    1.35,
+    0.788,
+    0.81
+   ]
+  ],
+  "base\\environment\\decoration\\furniture\\office\\rich_office_chair\\rich_office_chair_a.mesh": [
+   [
+    -0.359,
+    -0.389,
+    -0.009
+   ],
+   [
+    0.38,
+    0.389,
+    1.216
+   ]
+  ],
+  "base\\environment\\decoration\\furniture\\outdoor\\outdoor_bench\\outdoor_bench_a.mesh": [
+   [
+    -1,
+    -0.3,
+    0
+   ],
+   [
+    1,
+    0.298,
+    1.1
+   ]
+  ],
+  "base\\environment\\decoration\\misc\\music\\piano\\piano_a.mesh": [
+   [
+    -0.982,
+    -1.148,
+    0
+   ],
+   [
+    0.988,
+    1.336,
+    2.095
+   ]
+  ],
+  "base\\environment\\decoration\\public_utility\\vents\\ventilation_shaft_02\\ventilation_shaft_02_a.mesh": [
+   [
+    -0.39,
+    -0.99,
+    -0.39
+   ],
+   [
+    0.39,
+    0.99,
+    0.39
+   ]
+  ],
+  "base\\environment\\decoration\\public_utility\\vents\\ventilation_shaft_02\\ventilation_shaft_02_g.mesh": [
+   [
+    -0.39,
+    -0.66,
+    -0.39
+   ],
+   [
+    0.66,
+    0.66,
+    0.39
+   ]
+  ],
+  "base\\environment\\decoration\\public_utility\\vents\\ventilation_shaft_02\\ventilation_shaft_02_i.mesh": [
+   [
+    -0.39,
+    -0.012,
+    -0.39
+   ],
+   [
+    0.39,
+    0.192,
+    0.39
+   ]
+  ],
+  "base\\environment\\decoration\\recreation\\games\\dollhouse_casino_table_black_jack\\dollhouse_casino_table_blackjack_01_b.mesh": [
+   [
+    -1.533,
+    0,
+    0.001
+   ],
+   [
+    1.535,
+    1.246,
+    0.807
+   ]
+  ],
+  "base\\environment\\decoration\\recreation\\games\\poker_table_device\\poker_table_device.mesh": [
+   [
+    -1.496,
+    -0.777,
+    0
+   ],
+   [
+    1.496,
+    0.777,
+    0.821
+   ]
+  ],
+  "base\\environment\\decoration\\recreation\\sports\\billiard_table\\billiard_table_a.mesh": [
+   [
+    -1.585,
+    -0.875,
+    -0.002
+   ],
+   [
+    1.585,
+    0.875,
+    0.837
+   ]
+  ],
+  "base\\environment\\decoration\\small_shops\\kiosks\\kiosk_medium\\kiosk_umbrella_a.mesh": [
+   [
+    -1.595,
+    -2.142,
+    -0.025
+   ],
+   [
+    3.402,
+    2.142,
+    0.567
+   ]
+  ],
+  "base\\environment\\decoration\\textiles\\carpet\\neokitsch_carpet\\neokitsch_carpet_a.mesh": [
+   [
+    -1,
+    -1,
+    0
+   ],
+   [
+    1,
+    1,
+    0.013
+   ]
+  ],
+  "base\\environment\\terrain\\desert_rocks_set_a\\desert_rocks_set_a_large_a.mesh": [
+   [
+    -5.809,
+    -1.915,
+    -0.375
+   ],
+   [
+    6.832,
+    4.805,
+    7.57
+   ]
+  ],
+  "base\\environment\\terrain\\desert_rocks_set_a\\desert_rocks_set_a_large_b.mesh": [
+   [
+    -5.218,
+    -5.023,
+    -0.139
+   ],
+   [
+    5.649,
+    4.358,
+    6.994
+   ]
+  ],
+  "base\\environment\\terrain\\desert_rocks_set_a\\desert_rocks_set_a_ledge_a.mesh": [
+   [
+    -1.291,
+    -0.463,
+    -0.02
+   ],
+   [
+    1.286,
+    0.489,
+    0.928
+   ]
+  ],
+  "base\\environment\\terrain\\desert_rocks_set_a\\desert_rocks_set_a_pillar_b.mesh": [
+   [
+    -4.957,
+    -4.007,
+    -0.006
+   ],
+   [
+    3.327,
+    3.635,
+    20.379
+   ]
+  ],
+  "base\\environment\\terrain\\desert_rocks_set_a\\desert_rocks_set_a_small_a.mesh": [
+   [
+    -1.212,
+    -0.942,
+    -0.017
+   ],
+   [
+    1.234,
+    0.721,
+    1.407
+   ]
+  ],
+  "base\\environment\\terrain\\desert_rocks_set_a\\desert_rocks_set_a_w220_h110.mesh": [
+   [
+    -1.171,
+    -0.717,
+    -0.037
+   ],
+   [
+    1.075,
+    0.618,
+    1.283
+   ]
+  ],
+  "base\\environment\\vegetation\\grass\\lawn\\lawn_cir_1m_grass.mesh": [
+   [
+    -0.601,
+    -0.622,
+    -0.185
+   ],
+   [
+    0.591,
+    0.625,
+    0.209
+   ]
+  ],
+  "base\\environment\\vegetation\\grass\\malva\\malva_round_big.mesh": [
+   [
+    -0.685,
+    -0.652,
+    -0.012
+   ],
+   [
+    0.566,
+    0.605,
+    0.127
+   ]
+  ],
+  "base\\environment\\vegetation\\grass\\malva\\malva_single_med.mesh": [
+   [
+    -0.227,
+    -0.426,
+    -0.01
+   ],
+   [
+    0.469,
+    0.363,
+    0.119
+   ]
+  ],
+  "base\\environment\\vegetation\\jungle\\philodendron\\philodendron_low.mesh": [
+   [
+    -0.706,
+    -0.854,
+    -0.093
+   ],
+   [
+    0.859,
+    0.735,
+    0.861
+   ]
+  ],
+  "base\\environment\\vegetation\\jungle\\philodendron\\philodendron_low_cluster.mesh": [
+   [
+    -1.009,
+    -0.918,
+    -0.143
+   ],
+   [
+    1.206,
+    1.202,
+    0.666
+   ]
+  ],
+  "base\\environment\\vegetation\\jungle\\philodendron\\philodendron_med.mesh": [
+   [
+    -1.084,
+    -1.16,
+    -0.245
+   ],
+   [
+    1.097,
+    1.074,
+    1.223
+   ]
+  ],
+  "base\\environment\\vegetation\\jungle\\ramon\\ramon_big.mesh": [
+   [
+    -13.571,
+    -12.023,
+    -1.088
+   ],
+   [
+    12.022,
+    10.842,
+    32.028
    ]
   ]
  }

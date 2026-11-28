@@ -46,6 +46,12 @@ SP_PATH = os.path.join(os.path.dirname(os.path.abspath(world_path)), R28["file"]
 spd = json.loads(open(SP_PATH, "rb").read().decode("utf-8-sig")) if SP_PATH and os.path.exists(SP_PATH) else None
 s_added, s_elements, s_collisions = ((spd["Changes"]["Added"], spd["Changes"]["Elements"], spd["Changes"]["Collisions"]) if spd
                                      else ({}, {}, {}))
+# r29: NCART is a project of its own (its lines, stations, entrances' stairs and booths, the booths' real doors)
+NC29 = (R29.get("ncart") or {})
+NC_PATH = os.path.join(os.path.dirname(os.path.abspath(world_path)), NC29["file"]) if NC29.get("file") else None
+ncd = json.loads(open(NC_PATH, "rb").read().decode("utf-8-sig")) if NC_PATH and os.path.exists(NC_PATH) else None
+n_added, n_elements, n_collisions = ((ncd["Changes"]["Added"], ncd["Changes"]["Elements"], ncd["Changes"]["Collisions"]) if ncd
+                                     else ({}, {}, {}))
 fails = 0
 checks = 0
 
@@ -440,6 +446,27 @@ def in_sector(sid, x, y, z):
     return (s_["a0"] <= th <= s_["a1"] or s_["a0"] <= th + 360.0 <= s_["a1"]) and s_["r0"] <= r <= s_["r1"] and s_["z0"] <= z <= s_["z1"]
 
 
+def _in_sec(s_, x, y, z):
+    if s_["kind"] == "box":
+        return s_["x0"] <= x <= s_["x1"] and s_["y0"] <= y <= s_["y1"] and s_["z0"] <= z <= s_["z1"]
+    if s_["kind"] == "cyl":
+        return math.hypot(x - s_["x"], y - s_["y"]) <= s_["r"] and s_["z0"] <= z <= s_["z1"]
+    if s_["kind"] == "obox":
+        return in_obox(s_, x, y) and s_["z0"] <= z <= s_["z1"]
+    th = math.degrees(math.atan2(y - CY, x - CX))
+    r = math.hypot(x - CX, y - CY)
+    return (s_["a0"] <= th <= s_["a1"] or s_["a0"] <= th + 360.0 <= s_["a1"]) and s_["r0"] <= r <= s_["r1"] and s_["z0"] <= z <= s_["z1"]
+
+
+_NCE_SECS = [s_ for s_ in L["sectors"] if str(s_["id"]).startswith("NCE")]
+
+
+def in_nce(x, y, z):
+    """r29b: inside an NCART entrance (its booth over the stairs' opening, or its hall) -- the room's floor is open there
+    on purpose; the r29 section checks those floors itself."""
+    return any(_in_sec(s_, x, y, z) for s_ in _NCE_SECS)
+
+
 def tile_centre(o):
     x, y, z = design(o["Transform"]["Position"])                      # the pivot is the tile's +X +Y corner
     sc = o["Transform"]["Scale"]
@@ -663,7 +690,7 @@ th = -74.75
 while th < 254.8:
     for r in (225.6, 227.0, 228.6):
         x, y = P(th, r)
-        if not floor_under((x, y, PF1)):
+        if not floor_under((x, y, PF1)) and not in_nce(x, y, PF1 + 1.0):
             pr_floor.append(round(th, 2))
     lane = []
     for r in (225.6, 227.0, 228.6):
@@ -1011,7 +1038,7 @@ for s in L["sectors"]:
     if s["id"] not in _uniq:
         _uniq.append(s["id"])
 _scr_want = [u_ for u_ in _uniq if u_ not in ("LX", "CN", "VP", "VH", "VS", "T3B", "SHB", "T3C", "SHC", "WL")
-             and not (u_.startswith("NC") and u_[2:3] in ("S", "R"))]   # r29: the NCART's stations and car are hidden: no screens   # r28c: WL shares C0's   # r28: docks 2 and 3 share T3's and SH's   # r20: the wall is full; LX gave its screen to W2C (r21: CN shares L4's; r22: the VIP rooms W2C's)
+             and not (u_.startswith("NC") and u_[2:3] in ("S", "R", "E"))]   # r29: the NCART's stations and car are hidden: no screens   # r28c: WL shares C0's   # r28: docks 2 and 3 share T3's and SH's   # r20: the wall is full; LX gave its screen to W2C (r21: CN shares L4's; r22: the VIP rooms W2C's)
 # r28b: six screens in the middle of the fourth row are the CCTV's (CCTV1..6): penthouses PH13..PH18 gave theirs
 _cctv_scr = ["CCTV%d" % i_ for i_ in range(1, 7)] if (L.get("r28b") or {}).get("cctv") else []
 if _cctv_scr:
@@ -1295,15 +1322,16 @@ ok("red runners on the four bridges that had none", len(RN) == 4 and all(r_["til
 # ------------------------------------------------------------------------------------------------ r17
 print("== r17: a real door in every doorway")
 R17 = L.get("r17") or {}
-DR = R17.get("doors") or []
+DR_ALL = R17.get("doors") or []
+DR = [dd for dd in DR_ALL if dd.get("src") != "ncart"]          # r29b: the NCART booths' doors are checked with NCART
 FT = R17.get("fittings") or {}
 FR = FT.get("frame") or {}
 _door_els = {oid: e for oid, e in list(elements.items()) + list(s_elements.items()) if e["Properties"].get("Kind") == 5}
 ok("716 doors in the layout, 716 door elements in the world (r18: the maintenance level's 5; r20: the Galleria's end walls "
    "onto the casino, D706 and D707; r21: the club's end wall onto Cloud Nine, D708; r22: the VIP rooms', D709..D711; r25: "
    "the Sky Port's hatch, D712; r28: docks 2 and 3's gates and hatches, D713..D716, in the Sky Port's project)",
-   len(DR) == 716 and len(_door_els) == 716,
-   (len(DR), len(_door_els)))
+   len(DR) == 716 and len(_door_els) == 716 and len(DR_ALL) == 716 + len([dd for dd in DR_ALL if dd.get("src") == "ncart"]),
+   (len(DR), len(_door_els), len(DR_ALL)))
 _kinds17 = {}
 for dd in DR:
     _kinds17[dd["kind"]] = _kinds17.get(dd["kind"], 0) + 1
@@ -2206,7 +2234,8 @@ def _hall_sector(th, r):
 
 
 _wrong = [(round(th, 1), r) for th in [CA0 + 0.3 + 2.0 * k for k in range(165)] for r in (c_rin(th) + 0.4, 278.0, CRO - 0.4)
-          if sector_at(*(P(th, r) + (CF + 1.0,))) != _hall_sector(th, r)]
+          if sector_at(*(P(th, r) + (CF + 1.0,))) != _hall_sector(th, r)
+          and not str(sector_at(*(P(th, r) + (CF + 1.0,)))).startswith("NCE")]          # r29b: inside an NCART booth
 ok("everywhere in the hall is sector W2C, but the VIP rooms (r22) (first match)", not _wrong, _wrong[:3])
 _STRUCT = ("floor collision", "ceiling collision")
 
@@ -2231,7 +2260,7 @@ while th < CA1 - 0.2:
     for r in (c_rin(th) + 0.3, (c_rin(th) + CAI0) / 2.0, CAI0 + 0.5, 278.0, CAI1 - 0.5, 284.0, 289.0, CRO - 0.3):
         q = P(th, r)
         fb = floor_c(q + (CF,))
-        if not fb or not any(abs(box_parts(c_)[2] + box_parts(c_)[5] - CF) < 0.011 for c_ in fb):
+        if (not fb or not any(abs(box_parts(c_)[2] + box_parts(c_)[5] - CF) < 0.011 for c_ in fb)) and not in_nce(*(q + (CF + 1.0,))):
             _nofloor.append((round(th, 2), r))
         if not hits_c(q + (CF + CH + 0.05,), lambda n_: n_.endswith("ceiling collision")):
             _noceil.append((round(th, 2), r))
@@ -4870,6 +4899,143 @@ if _xd29 is not None:
 _miss29 = sorted(k_ for k_, v_ in _pm29.items() if v_ not in _allpaths29)
 _miss29 += sorted(_mkey29(c_["model"]) for c_ in XM29.get("train", []) + XM29.get("strands", []) if c_["model"] not in _allpaths29)
 ok("every r29 prop model the games show is placed in a project (so its package carries it)", not _miss29, _miss29)
+
+# ------------------------------------------------------------------------------------------------ r29b: NCART
+print("== r29: NCART -- four hidden lines, 24 stations, a real staircase and door at each")
+NCL = NC29.get("lines") or []
+NCS_ = NC29.get("stations") or []
+NCE_ = NC29.get("entrances") or {}
+ok("NCART: a project of its own, loaded", ncd is not None, NC_PATH)
+ok("four lines (Palace, Ring, Resort, Penthouse) with 6, 7, 6 and 5 stations",
+   [(l_["id"], len(l_["stations"])) for l_ in NCL] == [("PL", 6), ("RL", 7), ("RS", 6), ("PH", 5)],
+   [(l_["id"], len(l_["stations"])) for l_ in NCL])
+ok("24 stations, each with its entrance", len(NCS_) == 24 and all(s_.get("entrance") for s_ in NCS_) and len(NCE_) == 24,
+   (len(NCS_), len(NCE_)))
+ok("the ring lines' platforms on their outer side (under the ring rooms), the others' inner",
+   all(s_["side"] == ("out" if s_["line"] in ("RL", "RS") else "in") for s_ in NCS_), [(s_["id"], s_["side"]) for s_ in NCS_][:4])
+NGRID = {}
+for c in n_collisions.values():
+    x, y, z, hx, hy, hz, a = box_parts(c)
+    rr = math.hypot(hx, hy)
+    for gx in range(int((x - rr) // 10), int((x + rr) // 10) + 1):
+        for gy in range(int((y - rr) // 10), int((y + rr) // 10) + 1):
+            NGRID.setdefault((gx, gy), []).append(c)
+
+
+def hits_n(pt, name_ok=None):
+    """NCART's collision boxes at pt."""
+    return [c for c in NGRID.get((int(pt[0] // 10), int(pt[1] // 10)), []) if in_obb(c, pt) and (name_ok is None or name_ok(c["Name"]))]
+
+
+def hits_all(pt, name_ok=None):
+    return hits(pt, name_ok) + hits_c(pt, name_ok) + hits_n(pt, name_ok)
+
+
+_ncdoors = [dd for dd in DR_ALL if dd.get("src") == "ncart"]
+ok("24 NCART doors in the palace's door list (server/doors.lua: one door for everyone), D717..D740, passages, unguarded",
+   len(_ncdoors) == 24 and [dd["id"] for dd in _ncdoors] == ["D%03d" % k_ for k_ in range(717, 741)]
+   and all(dd["kind"] == "passage" and not dd["guard"] for dd in _ncdoors), [dd["id"] for dd in _ncdoors][:3])
+ok("each entrance's door is its own (record and door list agree)",
+   sorted(e_["door"] for e_ in NCE_.values()) == sorted(dd["id"] for dd in _ncdoors))
+_bad_nd = []
+for dd in _ncdoors:
+    e = n_elements.get(dd["element"])
+    if not e:
+        _bad_nd.append((dd["id"], "no element"))
+        continue
+    pr, dp = e["Properties"], e["Properties"].get("Door") or {}
+    want = FT["narrow"] if dd["fitting"] == "narrow" else FT["solid"]
+    pos = design(e["Transform"]["Position"])
+    dyaw = (yaw_of(e) - dd["yaw"] + 180.0) % 360.0 - 180.0
+    if pr.get("Resource") != want or pr.get("ResourceExtension") != ".ent" or pr.get("Kind") != 5:
+        _bad_nd.append((dd["id"], "resource", pr.get("Resource")))
+    elif (dp.get("DoorType"), dp.get("InitialState"), dp.get("Opening"), dp.get("ClosesAutomatically"), dp.get("Decorative")) != \
+            ("INTERACTIVE", "CLOSED", "SLIDING_HORIZONTALLY", False, False):
+        _bad_nd.append((dd["id"], "door", dp))
+    elif math.hypot(pos[0] - dd["x"], pos[1] - dd["y"]) > 0.01 or abs(pos[2] - dd["z"]) > 0.01 or abs(dyaw) > 0.05:
+        _bad_nd.append((dd["id"], "place", pos, round(dyaw, 3)))
+    elif e["Name"] != "door %s %s" % (dd["id"], dd["name"]):
+        _bad_nd.append((dd["id"], "name", e["Name"]))
+ok("every NCART door is the game's Door device (interactive, shut, sliding, no auto-close), named, at its place", not _bad_nd,
+   _bad_nd[:3])
+_bad_way, _bad_fl, _bad_tr = [], [], []
+_NOTWALL = lambda n_: not (n_.endswith(("floor collision", "step collision", "landing collision", "ceiling collision", "lid collision"))
+                           or "floor collision" in n_)
+for dd in _ncdoors:
+    ux, uy = math.cos(math.radians(dd["yaw"])), math.sin(math.radians(dd["yaw"]))
+    W = 1.48 if dd["fitting"] == "narrow" else 2.9
+    for k_ in (-(W / 2.0 - 0.25), 0.0, W / 2.0 - 0.25):
+        for dz in (0.5, 1.4, 2.0):
+            pt = (dd["cx"] + ux * k_, dd["cy"] + uy * k_, dd["z"] + dz)
+            b_ = [c_["Name"] for c_ in hits_all(pt) if _NOTWALL(c_["Name"])]
+            if b_:
+                _bad_way.append((dd["id"], round(k_, 2), dz, b_[:1]))
+    for sg in (-1, 1):
+        pt = (dd["cx"] + dd["nx"] * 0.7 * sg, dd["cy"] + dd["ny"] * 0.7 * sg, dd["z"] - 0.05)
+        if not hits_all(pt, lambda n_: "floor collision" in n_ or n_.endswith(("landing collision", "step collision"))):
+            _bad_fl.append((dd["id"], sg))
+    if not hits_all((dd["cx"], dd["cy"], dd["z"] + (dd["h"] + 3.2) / 2.0 + 0.3)):
+        _bad_tr.append(dd["id"])
+ok("the way through every NCART door is clear (0.5, 1.4, 2 m up, across its width)", not _bad_way, _bad_way[:3])
+ok("floor on both sides of every NCART door (the room's; the booth's or hall's)", not _bad_fl, _bad_fl[:3])
+ok("a wall over every NCART door (collision): nobody climbs over it", not _bad_tr, _bad_tr[:3])
+# the stairs: one collision box per step, rising evenly from the platform to the room's floor, nothing over the steps
+_bad_st, _bad_head, _bad_hole = [], [], []
+_steps_by = {}
+for c in n_collisions.values():
+    if c["Name"].endswith(" stair step collision"):
+        _steps_by.setdefault(c["Name"][:-len(" stair step collision")], []).append(c)
+for s_ in NCS_:
+    E_ = s_["entrance"]
+    nm_ = "ncart %s" % s_["name"].lower()
+    boxes = _steps_by.get(nm_, [])
+    want = E_["stairs"]["steps"]
+    tops = sorted(round(box_parts(c)[2] + box_parts(c)[5], 3) for c in boxes)
+    z_p, z_f = s_["platform"]["z"], E_["booth"][2]
+    rise = (z_f - z_p) / want if want else 0.0
+    if len(boxes) != want or abs(tops[0] - (z_p + rise)) > 0.01 or abs(tops[-1] - z_f) > 0.01 or rise > 0.222 or \
+            any(abs((b_ - a_) - rise) > 0.01 for a_, b_ in zip(tops, tops[1:])):
+        _bad_st.append((s_["id"], len(boxes), want, tops[:1], tops[-1:], round(rise, 3)))
+        continue
+    for c in boxes:
+        x, y, z, hx, hy, hz, a = box_parts(c)
+        top = z + hz
+        if top > z_f - 0.01:
+            continue
+        # 0.4 .. 2.0 m over the step: nothing of anyone's but the stairs' own walls' side
+        for dz in (0.4, 1.0, 1.9):
+            b_ = [c_["Name"] for c_ in hits_all((x, y, top + dz)) if not c_["Name"].endswith(("step collision", "landing collision"))]
+            if b_:
+                _bad_head.append((s_["id"], round(top - z_p, 2), dz, b_[:1]))
+                break
+        if _bad_head and _bad_head[-1][0] == s_["id"]:
+            break
+    # the room's floor is open over the top of the stairs (its collision cut round the hole)
+    top_box = max(boxes, key=lambda c: box_parts(c)[2])
+    x, y, z, hx, hy, hz, a = box_parts(top_box)
+    if hits((x, y, z_f - 0.5), lambda n_: "floor collision" in n_) or hits_c((x, y, z_f - 0.5), lambda n_: "floor collision" in n_):
+        _bad_hole.append(s_["id"])
+ok("every staircase: a box per step (60..100 steps), each rise the same and at most 0.22 m, platform to the room's floor",
+   not _bad_st, _bad_st[:3])
+ok("headroom over every step (0.4, 1.0, 1.9 m): no collision of the room's or the stairs' enclosure", not _bad_head, _bad_head[:3])
+ok("the room's floor opened over every staircase's top (its collision cut)", not _bad_hole, _bad_hole[:3])
+# sectors: each station's NCS, each entrance's NCE first where it stands (the booth's top landing, the stairs' foot)
+_bad_sec = []
+for s_ in NCS_:
+    E_ = s_["entrance"]
+    sb = first_sector(E_["booth"][0], E_["booth"][1], E_["booth"][2] + 1.0)
+    sf = first_sector(E_["foot"][0], E_["foot"][1], E_["foot"][2] + 1.0)
+    if sb != E_["sector"] or sf != s_["sector"]:
+        _bad_sec.append((s_["id"], sb, sf))
+ok("sectors: the booth (or hall) is its NCE, the stairs' foot its station's NCS (first match)", not _bad_sec, _bad_sec[:3])
+_gates = sum(1 for e in n_elements.values() if e["Name"].endswith(" gate") and e["Name"].startswith("ncart "))
+ok("NCART turnstiles at every staircase's foot (24)", _gates == 24, _gates)
+_bad_rm = [(k_, g_) for k_, v_ in NCE_.items() for g_ in (v_.get("removed") or [])
+           if any(w_ in g_.lower() for w_ in ("slot", "game table", "roulette", "blackjack", "poker", "craps", "baccarat", " bar collision"))]
+ok("nothing of a game's or a bar's made room for a booth", not _bad_rm, _bad_rm[:3])
+ok("the NCART project under NCWE Studio's 64 MiB (%.2f MiB)" % (os.path.getsize(NC_PATH) / 1048576.0 if NC_PATH else 0),
+   NC_PATH and os.path.getsize(NC_PATH) < 64 * 1048576)
+
 
 print("== r17: the project's size")
 _size = os.path.getsize(world_path)
