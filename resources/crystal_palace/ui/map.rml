@@ -1,0 +1,51 @@
+<rml>
+<head>
+    <title>Palace map</title>
+    <link type="text/rcss" href="nui://open77/open77.rcss"/>
+    <style>
+        body, #root { width: 100%; height: 100%; }
+        #shade { position: absolute; left: 0dp; top: 0dp; right: 0dp; bottom: 0dp; background-color: #02060ccc; }
+        #frame { position: absolute; left: 50%; top: 50%; width: 1120dp; height: 860dp; margin-left: -560dp; margin-top: -430dp;
+                 flex-direction: row; }
+        #mapbox { position: relative; width: 860dp; height: 860dp; background-color: #06101c; border-width: 2dp; border-color: #1b2a3d; }
+        #mapimg { position: absolute; left: 0dp; top: 0dp; width: 100%; height: 100%; }
+        #here { position: absolute; width: 22dp; height: 22dp; margin-left: -11dp; margin-top: -11dp; border-radius: 11dp;
+                background-color: #ff4d5e; border-width: 3dp; border-color: #f2f6f8; }
+        #heretext { position: absolute; margin-left: 16dp; margin-top: -26dp; padding: 2dp 8dp; background-color: #ff4d5ee6;
+                    font-family: "Chakra Petch"; font-size: 15dp; color: #f2f6f8; letter-spacing: 2dp; }
+        #side { flex: 1; margin-left: 22dp; flex-direction: column; }
+        #brand { display: block; font-family: "Chakra Petch"; font-size: 30dp; color: #f2f6f8; letter-spacing: 4dp; }
+        #sub { display: block; font-family: "Roboto Mono"; font-size: 11dp; color: #9aa6b4; letter-spacing: 3dp; margin-bottom: 14dp; }
+        .lvl { display: block; font-family: "Chakra Petch"; font-size: 17dp; color: #c9d3dc; padding: 7dp 10dp; margin-bottom: 3dp;
+               background-color: #0e1a2a; }
+        .lvl:hover { background-color: #18283c; }
+        .lvl.cur { background-color: #22384f; color: #ffd34d; border-left-width: 3dp; border-color: #ffd34d; }
+        .lvl.you { color: #ff8a9a; }
+        #where { display: block; font-family: "Roboto Mono"; font-size: 12dp; color: #8affc1; letter-spacing: 1dp; margin-top: 12dp; }
+        #keys { display: block; font-family: "Roboto Mono"; font-size: 11dp; color: #9aa6b4; letter-spacing: 2dp; margin-top: 16dp; }
+    </style>
+</head>
+<body data-model="map">
+<div id="root" data-if="open">
+    <div id="shade"></div>
+    <div id="frame">
+        <div id="mapbox">
+            <img id="mapimg" data-attr-src="img"/>
+            <div data-if="youHere">
+                <div id="here" data-style-left="hx + '%'" data-style-top="hy + '%'"></div>
+                <span id="heretext" data-style-left="hx + '%'" data-style-top="hy + '%'">YOU ARE HERE</span>
+            </div>
+        </div>
+        <div id="side">
+            <span id="brand">PALACE MAP</span>
+            <span id="sub">CRYSTAL PALACE  -  EVERY LEVEL</span>
+            <div data-for="lv, i : levels">
+                <span class="lvl" data-class-cur="i == cur" data-class-you="i == you" data-event-click="level(i)">{{lv.name}}</span>
+            </div>
+            <span id="where">{{where}}</span>
+            <span id="keys">UP / DOWN  level     ESC  close</span>
+        </div>
+    </div>
+</div>
+</body>
+</rml>

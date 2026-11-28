@@ -762,6 +762,7 @@ exec(open("build29_dome.py").read())    # r29: the Sky Deck's glass dome; the He
 exec(open("build29_xmas.py").read())    # r29: the Sky Deck's Christmas tree, its presents, dais and track -- a project of its own
 exec(open("build29_pool.py").read())    # r29: pool tables in the chill areas (8-ball: crystal_palace_games)
 exec(open("build29_ncart.py").read())   # r29: NCART, the Palace Line -- a hidden rail loop under the casino, six stations
+exec(open("build29_maps.py").read())    # r29: the palace's map boards (the map itself: gen_maps.py from the layout)
 exec(open("build5_shift.py").read())
 p.save(dst)
 CASINO_P.save(_casino_path)

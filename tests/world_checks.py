@@ -5139,6 +5139,46 @@ ok("each spur built (track, walls, ceiling, skin, top and underside: 8 pieces a 
    all(v_ >= 8 * 20 for v_ in _tube_n.values()), _tube_n)
 ok("the link train: one unit; the lift's speeds set", (NLF.get("train") or {}).get("units") == 1
    and all(k_ in (NLF.get("speed") or {}) for k_ in ("spur", "lift", "traverse", "dwell")), NLF.get("speed"))
+# r29: the palace's map boards (build29_maps.py, in NCART's project; the map's pictures: gen_maps.py)
+print("== r29: the palace's map boards")
+MPB = (R29.get("maps") or {})
+_boards = MPB.get("boards") or []
+ok("22 map boards: two in each of the ten walkways and bridges (by the lifts and at the far end), two on the Sky Deck",
+   len(_boards) == 22 and sum(1 for b_ in _boards if b_["sector"] == "T1") == 2
+   and all(sum(1 for b_ in _boards if b_["sector"] == w_) == 2 for w_ in ("C1", "C2", "C3", "C4", "C5", "C7", "C8", "C9", "CE", "CW")),
+   [(b_["id"], b_["sector"]) for b_ in _boards][:4])
+_bad_b = []
+for b_ in _boards:
+    x_, y_, z_ = b_["x"], b_["y"], b_["z"]
+    if first_sector(x_ + b_["fx"] * 1.0, y_ + b_["fy"] * 1.0, z_ + 1.0) not in (b_["sector"], "CD"):
+        _bad_b.append((b_["id"], "sector", first_sector(x_ + b_["fx"] * 1.0, y_ + b_["fy"] * 1.0, z_ + 1.0)))
+    if not floor_under((x_ + b_["fx"] * 0.8, y_ + b_["fy"] * 0.8, z_)):
+        _bad_b.append((b_["id"], "no floor in front"))
+    if not hits_n((x_ - b_["fx"] * 0.1, y_ - b_["fy"] * 0.1, z_ + 1.5), lambda n_: n_.endswith("map board collision")):
+        _bad_b.append((b_["id"], "no collision"))
+    # nothing in front of it to read it from, 1.2 m out (knee and chest), the lane past it clear
+    for dz_ in (0.6, 1.5):
+        st_ = blocked((x_ + b_["fx"] * 1.2, y_ + b_["fy"] * 1.2, z_ + dz_)) + [c_["Name"] for c_ in hits_n((x_ + b_["fx"] * 1.2,
+                                                                                                   y_ + b_["fy"] * 1.2, z_ + dz_))]
+        if st_:
+            _bad_b.append((b_["id"], "in front", st_[:1]))
+_bnames = {}
+for o_ in list(n_added.values()) + list(n_elements.values()):
+    nm_ = o_.get("Name") or ""
+    if nm_.startswith("map "):
+        k_ = nm_.split(" map")[0]
+        _bnames.setdefault(k_, set()).add(nm_[len(k_):].strip())
+_missing = [k_ for k_, v_ in _bnames.items() if not {"map board", "map", "map light"} <= v_ or not any(t_.startswith("map title") for t_ in v_)]
+ok("every board on its floor, in its walkway (or the Sky Deck), solid, readable from 1.2 m with nothing in the way",
+   not _bad_b, _bad_b[:4])
+ok("every board has its panel, the metro map board on it, PALACE MAP over it and a light", len(_bnames) == 22 and not _missing,
+   (len(_bnames), _missing[:3]))
+_lv = MPB.get("levels") or []
+_res_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "resources", "crystal_palace", "ui", "maps")
+ok("eight map levels, each with its picture's world box round the axis (and the picture in the resource)",
+   len(_lv) == 8 and all(abs((l_["bounds"][0] + l_["bounds"][2]) / 2.0 - CX) < 0.01 and abs((l_["bounds"][1] + l_["bounds"][3]) / 2.0 - CY) < 0.01
+                         for l_ in _lv) and all(os.path.exists(os.path.join(_res_dir, l_["id"] + ".png")) for l_ in _lv),
+   [l_["id"] for l_ in _lv])
 ok("the NCART project under NCWE Studio's 64 MiB (%.2f MiB)" % (os.path.getsize(NC_PATH) / 1048576.0 if NC_PATH else 0),
    NC_PATH and os.path.getsize(NC_PATH) < 64 * 1048576)
 

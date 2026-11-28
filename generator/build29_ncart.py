@@ -526,11 +526,11 @@ p.mesh(CAR_BODY, (_rx, _ry, _rpz), yaw=_ryaw, app="yellow", name="ncart ride car
 for _part in CAR_PARTS:
     p.mesh(_part, (_rx, _ry, _rpz), yaw=_ryaw, name="ncart ride car part")
 _rn = outw(NC_RIDE_TH)
-for _off, _rot in ((3.6, 0.0), (-3.6, 180.0)):            # the tunnel's two walls, 3.6 m either side of the car's middle
+for _off, _rotN in ((3.6, 0.0), (-3.6, 180.0)):            # the tunnel's two walls, 3.6 m either side of the car's middle
     for _k in range(5):
         _sc = -12.0 + 6.0 * _k
         _wx, _wy = _rx + _rn[0] * _off + _ru[0] * _sc, _ry + _rn[1] * _off + _ru[1] * _sc
-        p.mesh(MK % "wall_l600_h800_a", (_wx, _wy, _RZ - 2.0), yaw=(_mN.degrees(_mN.atan2(_ru[1], _ru[0])) + _rot) % 360.0,
+        p.mesh(MK % "wall_l600_h800_a", (_wx, _wy, _RZ - 2.0), yaw=(_mN.degrees(_mN.atan2(_ru[1], _ru[0])) + _rotN) % 360.0,
                name="ncart ride tunnel wall")
 for _k in range(5):
     for _off in (-3.6, 2.4):

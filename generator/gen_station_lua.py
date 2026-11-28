@@ -286,6 +286,29 @@ if XM:
     emit("        },")
     emit("        headlamp = { forward = %s, up = %s }," % (num(float(XM["headlamp"]["forward"])), num(float(XM["headlamp"]["up"]))))
     emit("    },")
+MP = (L.get("r29") or {}).get("maps")
+if MP:
+    emit("    -- r29: the palace's map (client/maps.lua, ui/map.rml; the pictures: gen_maps.py): each level's heights (world z) and")
+    emit("    -- the world box its picture covers (+y up), its picture; the map boards (a board's face's middle, facing fx, fy)")
+    emit("    maps = {")
+    emit("        levels = {")
+    for lv_ in MP["levels"]:
+        b_ = lv_["bounds"]
+        x0_, y0_, _ = w(b_[0], b_[1], 0.0)
+        x1_, y1_, _ = w(b_[2], b_[3], 0.0)
+        emit("            { id = %s, name = %s, z0 = %s, z1 = %s, floor = %s, image = %s," % (
+            json.dumps(lv_["id"]), json.dumps(lv_["name"]), num(round(lv_["z0"] + sz, 3)), num(round(lv_["z1"] + sz, 3)),
+            num(round(lv_["floor"] + sz, 3)), json.dumps("ui/maps/%s.png" % lv_["id"])))
+        emit("              bounds = { x0 = %s, y0 = %s, x1 = %s, y1 = %s } }," % tuple(num(round(v_, 3)) for v_ in (x0_, y0_, x1_, y1_)))
+    emit("        },")
+    emit("        boards = {")
+    for b_ in MP["boards"]:
+        bx_, by_, bz_ = w(b_["x"], b_["y"], b_["z"])
+        emit("            { id = %s, where = %s, x = %s, y = %s, z = %s, fx = %s, fy = %s }," % (
+            json.dumps(b_["id"]), json.dumps(b_["where"]), num(round(bx_, 3)), num(round(by_, 3)), num(round(bz_, 3)),
+            num(round(float(b_["fx"]), 6)), num(round(float(b_["fy"]), 6))))
+    emit("        },")
+    emit("    },")
 NC = (L.get("r29") or {}).get("ncart")
 if NC:
     def xyz(p_, n=3):

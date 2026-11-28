@@ -434,7 +434,9 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
                              ("client ncart (r29: the trains, the platforms' prompt, the destinations' list, the ride strip)",
                               "ncart_client_test.lua", ("shared/ncart.lua", "client/clock.lua", "client/ncart.lua")),
                              ("client ncart (r29: a game without props)", "ncart_client_test.lua",
-                              ("shared/ncart.lua", "client/clock.lua", "client/ncart.lua"))):
+                              ("shared/ncart.lua", "client/clock.lua", "client/ncart.lua")),
+                             ("client map (r29: the palace's map at its boards and /palacemap)", "maps_client_test.lua",
+                              ("client/maps.lua",))):
     lua = runtime()
     if "no weather authority" in title:
         lua.execute("AUTHORITY = false")
@@ -481,6 +483,7 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
         lua.execute("BRENDAN_MODE = 'pageaudio'")
     if "its sounds with Web Audio" in title:
         lua.execute("AIRLOCK_CLIENT_MODE = 'pageaudio'")
+    lua.execute("RESOURCE_DIR = %s" % json.dumps(os.path.abspath(res)))
     load(lua, os.path.join(res, "shared/station.lua"), "shared/station.lua")
     if title.startswith("server"):
         load(lua, os.path.join(res, "shared/config.lua"), "shared/config.lua")
@@ -494,7 +497,7 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
     logname = title.split(" ")[0] + ("-audio-" + (audio_mode or "brendanpage") if title.startswith("client audio") else
                                       "-scanners" if "scanners" in title else "-cctv-view" if "cctv view" in title else "-cctv" if "cctv" in title else "-airlock" if "airlock" in title else "-ncdoors" if "ncdoors" in title else "-doors" if "doors" in title else "-medbay" if "medbay" in title else
                                       "-terrarium" if "terrarium" in title else "-brendan" if "brendan" in title else
-                                      "-xmas" if "xmas" in title else "-ncart" if "ncart" in title else "-clock" if "clock (" in title else "") + ("-noauth" if "no weather" in title else "") + (
+                                      "-xmas" if "xmas" in title else "-ncart" if "ncart" in title else "-map" if "client map" in title else "-clock" if "clock (" in title else "") + ("-noauth" if "no weather" in title else "") + (
         "-noanswer" if "does not answer" in title else "-noprops" if "without props" in title else "-nopage" if "without WebUI" in title else
         "-novoice" if "brendan.voice = false" in title else "-noclips" if "without his voice file" in title else
         "-noaudio" if "without the audio API, Brendan" in title else

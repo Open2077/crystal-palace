@@ -44,6 +44,8 @@ client_script "client/clock.lua"
 client_script "client/xmas.lua"
 -- r29: NCART in the game: the trains, the platforms' prompt, the destinations' list, the ride strip
 client_script "client/ncart.lua"
+-- r29: the palace's map at its map boards (and /palacemap): one picture a level, a "you are here" marker
+client_script "client/maps.lua"
 client_script "client/brendan.lua"
 client_script "client/airlock.lua"
 client_script "client/scanners.lua"
@@ -54,7 +56,7 @@ client_script "client/cctv.lua"
 -- r26: the airlock's sounds (the announcer, Windows' text-to-speech made a PA; the vent, the release and the seal,
 -- synthesized); r26b: each game plays them on the server's cue (client/airlock.lua); r26c: Brendan's voice -- every line he
 -- says has its clip (server/brendan_voice.lua), played at the machine by each game near (client/brendan.lua)
-files { "ui/monitor.rml", "ui/zone.rml", "ui/cctv.rml", "ui/ncart.rml", "audio/brendan/*.mp3",
+files { "ui/monitor.rml", "ui/zone.rml", "ui/cctv.rml", "ui/ncart.rml", "ui/map.rml", "ui/maps/*.png", "audio/brendan/*.mp3",
         "audio/airlock_vent.mp3", "audio/airlock_release.mp3", "audio/airlock_seal.mp3",
         "audio/airlock_pressure_zira.mp3", "audio/airlock_welcome_zira.mp3", "audio/airlock_departure_zira.mp3",
         "audio/airlock_pressure_david.mp3", "audio/airlock_welcome_david.mp3", "audio/airlock_departure_david.mp3",
