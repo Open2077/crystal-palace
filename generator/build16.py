@@ -96,6 +96,22 @@ for _v in list(globals().values()):
 if _os16.path.exists(_os16.path.join("models", "asset_bounds.json")):
     for _k, (_mn, _mx) in _json16.load(open(_os16.path.join("models", "asset_bounds.json")))["assets"].items():
         ASSET_BOUNDS16.setdefault(_k, (tuple(_mn), tuple(_mx)))
+# r29c: a custom mesh's entry is kept under the id it had when it was measured, but every re-import in NCWE Studio gives
+# the mesh a new id (models/ids.json): the same bounds serve its current path, so the vents, the collisions and the
+# NCART entrances' planner keep seeing it (r29b's re-imports had left eleven of them unknown)
+import re as _re16
+_ids16 = _json16.load(open(_os16.path.join("models", "ids.json")))["meshes"] \
+    if _os16.path.exists(_os16.path.join("models", "ids.json")) else {}
+_alias16 = []
+for _k, _b in list(ASSET_BOUNDS16.items()):
+    _mm = _re16.match(r"ncwe\\custom\\(.+)_[0-9a-f]{6}\\", _k)
+    if _mm and _mm.group(1) in _ids16:
+        _cur = "ncwe\\custom\\%s\\%s.mesh" % (_ids16[_mm.group(1)], _ids16[_mm.group(1)])
+        if _cur not in ASSET_BOUNDS16:
+            ASSET_BOUNDS16[_cur] = _b
+            _alias16.append(_mm.group(1))
+print("build16: bounds: %d custom mesh(es) measured under an older id, now under their current one: %s"
+      % (len(_alias16), ", ".join(sorted(_alias16)) or "none"))
 
 exec(open("build16_fix.py").read())
 exec(open("build16_decor.py").read())

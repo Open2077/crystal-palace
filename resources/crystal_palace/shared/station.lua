@@ -1660,11 +1660,11 @@ CrystalPalace.layout = {
     xmas = {
         x = -14981.5, y = 10496.5, floor = 15416, daisR = 7.4, trackR = 6, railTop = 15416.41, starZ = 15435.02, speed = 1.15,
         train = {
-            { model = "ncwe\\custom\\cp_xmas_loco_a4150e\\cp_xmas_loco_a4150e.mesh", length = 2.3 },
-            { model = "ncwe\\custom\\cp_xmas_tender_b9ef99\\cp_xmas_tender_b9ef99.mesh", length = 1.2 },
-            { model = "ncwe\\custom\\cp_xmas_car_gondola_e4c020\\cp_xmas_car_gondola_e4c020.mesh", length = 1.5 },
-            { model = "ncwe\\custom\\cp_xmas_car_coach_0dfed1\\cp_xmas_car_coach_0dfed1.mesh", length = 1.5 },
-            { model = "ncwe\\custom\\cp_xmas_car_caboose_f44236\\cp_xmas_car_caboose_f44236.mesh", length = 1.4 },
+            { model = "ncwe\\custom\\cp_xmas_loco_466364\\cp_xmas_loco_466364.mesh", length = 2.3 },
+            { model = "ncwe\\custom\\cp_xmas_tender_28109d\\cp_xmas_tender_28109d.mesh", length = 1.2 },
+            { model = "ncwe\\custom\\cp_xmas_car_gondola_077d6c\\cp_xmas_car_gondola_077d6c.mesh", length = 1.5 },
+            { model = "ncwe\\custom\\cp_xmas_car_coach_cf797e\\cp_xmas_car_coach_cf797e.mesh", length = 1.5 },
+            { model = "ncwe\\custom\\cp_xmas_car_caboose_c38ded\\cp_xmas_car_caboose_c38ded.mesh", length = 1.4 },
         },
         strands = {
             { color = "red", model = "ncwe\\custom\\cp_xmas_bulbs_red_e74405\\cp_xmas_bulbs_red_e74405.mesh" },
