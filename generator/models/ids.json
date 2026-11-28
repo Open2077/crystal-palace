@@ -191,7 +191,14 @@
     "cp_xmas_tender": "cp_xmas_tender_0a888a",
     "cp_xmas_car_gondola": "cp_xmas_car_gondola_5c3420",
     "cp_xmas_car_coach": "cp_xmas_car_coach_2acc53",
-    "cp_xmas_car_caboose": "cp_xmas_car_caboose_cc84b6"
+    "cp_xmas_car_caboose": "cp_xmas_car_caboose_cc84b6",
+    "cp_xmas_cane_giant": "cp_xmas_cane_giant_5224fd",
+    "cp_xmas_nutcracker_red": "cp_xmas_nutcracker_red_83a7d8",
+    "cp_xmas_nutcracker_blue": "cp_xmas_nutcracker_blue_ffcbd6",
+    "cp_xmas_presents_giant": "cp_xmas_presents_giant_72179b",
+    "cp_xmas_bauble_giant_red": "cp_xmas_bauble_giant_red_3f2fa6",
+    "cp_xmas_bauble_giant_gold": "cp_xmas_bauble_giant_gold_c525e6",
+    "cp_xmas_bauble_giant_green": "cp_xmas_bauble_giant_green_c571b1"
   },
   "effects": {
     "cp_snowfall": "cp_snowfall_39d982",

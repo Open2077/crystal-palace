@@ -58,7 +58,9 @@ for _k in range(_NF):
     p.box((XMAS_C[0] + 7.3 * _m29.cos(_am), XMAS_C[1] + 7.3 * _m29.sin(_am), XMAS_FLOOR + 0.55), (0.3, _ch, 1.1),
           yaw=_m29.degrees(_am), name="christmas dais fence collision")
 # the tree's trunk and the dais's top (anyone who gets in: the train's height is clear above it)
-p.box((XMAS_C[0], XMAS_C[1], XMAS_FLOOR + 0.15), (14.4, 14.4, 0.3), name="christmas dais collision")
+# (two squares inscribed in the round dais, turned 45 deg on each other: an octagon -- no step beyond its rim)
+for _yw in (0.0, 45.0):
+    p.box((XMAS_C[0], XMAS_C[1], XMAS_FLOOR + 0.15), (10.46, 10.46, 0.3), yaw=_yw, name="christmas dais collision")
 p.box((XMAS_C[0], XMAS_C[1], XMAS_FLOOR + 6.0), (1.0, 1.0, 12.0), name="christmas tree trunk collision")
 # lights: warm glows inside the canopy, the star's, three spots from the dome's frame onto the tree
 for _k, (_z, _r, _a) in enumerate(((3.0, 1.6, 20), (5.5, 1.2, 140), (8.0, 1.0, 260), (10.5, 0.8, 30), (13.0, 0.6, 160),
@@ -85,6 +87,129 @@ XMAS_PACKED = ["cp_xmas_loco", "cp_xmas_tender", "cp_xmas_car_gondola", "cp_xmas
 for _k, _key in enumerate(XMAS_PACKED):
     p.mesh(custom29(_key), (XMAS_C[0] + 1.5 + 0.3 * _k, XMAS_C[1], XMAS_FLOOR + 0.06), scale=0.01,
            name="christmas props pack " + _key[8:].replace("_", " "))
+
+# ---- the Sky Deck dressed for Christmas (the owner, 2026-11-27: "also add giant candy canes and giant nutcracker around
+# the tree area and maybe sky deck make the sky deck look more like christmas"; models/m_xmas2.py): giant candy canes
+# round the dais's open side, two giant nutcrackers at its sides greeting the lifts, two more by the south gate, giant
+# presents, giant baubles hanging from the dome, snow falling under it, coloured lights round its wall. Every spot is
+# checked clear (the station's and the Sky Port's collision boxes and pieces, and what is placed here before it).
+p.folder("CP Christmas Sky Deck (r29)", "#C8102E")
+_occ29 = []                                                     # (x, y, r): what this section has placed
+
+
+def _blocks29(x, y, r, z0, z1):
+    """What stands within r of (x, y) between z0 and z1 (collision boxes, pieces' pivots, this section's)?"""
+    for prj in (_MAIN29, SKYPORT_P, XMAS_P):
+        for o_ in prj.collisions.values():
+            nm_ = o_.get("Name") or ""
+            if "floor" in nm_ or "ceiling" in nm_ or "dome" in nm_ or nm_.startswith("christmas sky deck"):
+                continue
+            cx_, cy_, cz_ = obj_pos(o_)
+            h_ = o_["Shapes"][0]["HalfExtents"]
+            if cz_ + h_["Z"] < z0 or cz_ - h_["Z"] > z1 or _m29.hypot(cx_ - x, cy_ - y) > 40.0:
+                continue
+            a_ = _m29.radians(obj_yaw(o_))
+            lx_ = (x - cx_) * _m29.cos(a_) + (y - cy_) * _m29.sin(a_)
+            ly_ = -(x - cx_) * _m29.sin(a_) + (y - cy_) * _m29.cos(a_)
+            if _m29.hypot(max(abs(lx_) - h_["X"], 0.0), max(abs(ly_) - h_["Y"], 0.0)) < r:
+                return nm_
+        for o_ in list(prj.added.values()) + list(prj.elements.values()):
+            nm_ = o_.get("Name") or ""
+            if any(s_ in nm_ for s_ in ("floor", "runner", "ceiling", "dome", "light", "glow", "spot")) or nm_.startswith("christmas sky deck"):
+                continue
+            px_, py_, pz_ = obj_pos(o_)
+            if z0 - 0.5 <= pz_ <= z1 and _m29.hypot(px_ - x, py_ - y) < r:
+                return nm_
+    for (ox_, oy_, or_) in _occ29:
+        if _m29.hypot(ox_ - x, oy_ - y) < r + or_:
+            return "this section's"
+    return None
+
+
+def _xmas_place29(key, cands, r, h, name, yaw_of, coll=None):
+    """The first clear spot of cands [(x, y)]: the piece, its collision; (x, y) or None (logged)."""
+    for (x_, y_) in cands:
+        why_ = _blocks29(x_, y_, r, XMAS_FLOOR + 0.05, XMAS_FLOOR + h)
+        if why_ is None:
+            yw_ = yaw_of(x_, y_)
+            p.mesh(custom29(key), (x_, y_, XMAS_FLOOR), yaw=yw_, name="christmas sky deck " + name)
+            for (cx_, cy_, cz_, sx_, sy_, sz_) in (coll or [(0.0, 0.0, h / 2.0, 2 * r * 0.75, 2 * r * 0.75, h)]):
+                c_, s_ = _m29.cos(_m29.radians(yw_)), _m29.sin(_m29.radians(yw_))
+                p.box((x_ + cx_ * c_ - cy_ * s_, y_ + cx_ * s_ + cy_ * c_, XMAS_FLOOR + cz_), (sx_, sy_, sz_), yaw=yw_,
+                      name="christmas sky deck %s collision" % name)
+            _occ29.append((x_, y_, r))
+            XM29.setdefault("deck", []).append({"key": key, "x": round(x_, 3), "y": round(y_, 3), "yaw": round(yw_, 2)})
+            return (x_, y_)
+        _log29("christmas sky deck: %s not at (%.1f, %.1f): %s" % (name, x_, y_, why_))
+    _log29("christmas sky deck: no clear spot for %s" % name)
+    XM29.setdefault("skipped", []).append(name)
+    return None
+
+
+def _ring29(a_deg, r):
+    return (XMAS_C[0] + r * _m29.cos(_m29.radians(a_deg)), XMAS_C[1] + r * _m29.sin(_m29.radians(a_deg)))
+
+
+def _face29(tx, ty):
+    """The yaw that turns a piece's front (local +y) towards (tx, ty)."""
+    return lambda x_, y_: _m29.degrees(_m29.atan2(-(tx - x_), ty - y_)) % 360.0
+
+
+# two giant nutcrackers at the dais's sides, facing the lifts (the core's middle); two more by the south gate
+_core29 = (CX, CY)
+for _col, _ang in (("red", 132.0), ("blue", 228.0)):
+    _xmas_place29("cp_xmas_nutcracker_" + _col, [_ring29(_ang + d_, r_) for r_ in (9.6, 10.2, 9.2) for d_ in (0.0, -4.0, 4.0)],
+                  1.15, 5.9, "nutcracker " + _col, _face29(*_core29),
+                  coll=[(0.0, 0.0, 0.24, 2.0, 2.0, 0.48), (0.0, 0.0, 3.0, 1.4, 1.1, 5.0)])
+for _col, _sx in (("blue", -1.0), ("red", 1.0)):                # the south gate (dock 1's gangway at the deck's south)
+    _xmas_place29("cp_xmas_nutcracker_" + _col, [(CX + _sx * d_, CY - 21.0 - e_) for d_ in (9.0, 10.5, 12.0, 7.5) for e_ in (0.0, 1.5, -1.5)],
+                  1.15, 5.9, "nutcracker gate " + _col, _face29(CX, CY - 40.0),
+                  coll=[(0.0, 0.0, 0.24, 2.0, 2.0, 0.48), (0.0, 0.0, 3.0, 1.4, 1.1, 5.0)])
+# giant candy canes round the dais's open side (the hook leaning outwards), and a pair at the west side of the deck
+for _ang in (0.0, 52.0, 104.0, 256.0, 308.0):
+    _xmas_place29("cp_xmas_cane_giant", [_ring29(_ang + d_, 9.3) for d_ in (0.0, 5.0, -5.0, 10.0, -10.0)], 0.45, 4.6,
+                  "candy cane", lambda x_, y_: _m29.degrees(_m29.atan2(y_ - XMAS_C[1], x_ - XMAS_C[0])) % 360.0,
+                  coll=[(0.0, 0.0, 2.2, 0.36, 0.36, 4.4)])
+for _sy in (-1.0, 1.0):
+    _xmas_place29("cp_xmas_cane_giant", [(CX - 24.0 - e_, CY + _sy * (6.0 + d_)) for d_ in (0.0, 2.0, 4.0) for e_ in (0.0, 2.0, -2.0)],
+                  0.45, 4.6, "candy cane west", lambda x_, y_: _m29.degrees(_m29.atan2(y_ - CY, x_ - CX)) % 360.0,
+                  coll=[(0.0, 0.0, 2.2, 0.36, 0.36, 4.4)])
+# giant presents between the canes, and by the west canes
+for _ang in (26.0, 334.0, 78.0):
+    _xmas_place29("cp_xmas_presents_giant", [_ring29(_ang + d_, r_) for r_ in (11.3, 12.0) for d_ in (0.0, 6.0, -6.0)], 1.5, 2.9,
+                  "presents", _face29(*XMAS_C), coll=[(0.0, 0.0, 1.0, 1.7, 1.7, 2.0)])
+_xmas_place29("cp_xmas_presents_giant", [(CX - 26.0 - e_, CY + d_) for d_ in (0.0, 2.0, -2.0) for e_ in (0.0, 1.5)], 1.5, 2.9,
+              "presents west", _face29(CX, CY), coll=[(0.0, 0.0, 1.0, 1.7, 1.7, 2.0)])
+# giant baubles hanging from the dome (each cord's top on the glass), half as big again as the model (2.5 m across on a 9 m
+# cord): red, gold, green in turn; the outer ring lowest (9..10 m over the deck by the wall)
+_BAUB29 = []
+_bl29 = [(14.0, 40.0), (14.0, 160.0), (14.0, 280.0), (20.0, 100.0), (20.0, 220.0), (20.0, 340.0)]
+_bl29 += [(26.0, 10.0 + 60.0 * k_) for k_ in range(6)] + [(30.0, 25.0 + 45.0 * k_) for k_ in range(8)]
+for _k, (_r, _a) in enumerate(_bl29):
+    _bx, _by = P(_a, _r)
+    if _m29.hypot(_bx - XMAS_C[0], _by - XMAS_C[1]) < 7.5:
+        continue                                                # not over the tree
+    _bz = SD_Z0 + _m29.sqrt(SD_R ** 2 - _r ** 2) - 0.05
+    assert _bz - 1.5 * 7.85 > XMAS_FLOOR + 8.0, ("a bauble too low", _r, _a)
+    p.mesh(custom29("cp_xmas_bauble_giant_" + ("red", "gold", "green")[_k % 3]), (_bx, _by, _bz), yaw=_a, scale=1.5,
+           name="christmas sky deck giant bauble")
+    _BAUB29.append([round(_bx, 3), round(_by, 3), round(_bz, 3)])
+# snow falling under the dome (the Snow Realm's emitters: 24 m x 22.6 m), either side of the core
+_SNOW29 = []
+for (_dx, _dy) in ((-20.0, -11.0), (-20.0, 11.0), (24.0, -11.0), (24.0, 11.0)):
+    effect("cp_snowfall", (CX + _dx, CY + _dy, XMAS_FLOOR + 16.0), yaw=0.0, name="christmas sky deck snowfall")
+    _SNOW29.append([CX + _dx, CY + _dy])
+# coloured lights round the dome's wall: red, green, gold, warm white in turn
+_DLC29 = ((1.0, 0.12, 0.1), (0.15, 1.0, 0.25), (1.0, 0.65, 0.18), (1.0, 0.85, 0.6))
+for _k in range(24):
+    _lx, _ly = P(15.0 * _k + 7.5, SD_R - 1.4)
+    p.light((_lx, _ly, XMAS_FLOOR + 5.4), 650, 7.0, color=_DLC29[_k % 4], name="christmas sky deck wall light")
+XM29["deck_counts"] = {"nutcrackers": sum(1 for d_ in XM29.get("deck", []) if "nutcracker" in d_["key"]),
+                       "canes": sum(1 for d_ in XM29.get("deck", []) if d_["key"] == "cp_xmas_cane_giant"),
+                       "presents": sum(1 for d_ in XM29.get("deck", []) if d_["key"] == "cp_xmas_presents_giant"),
+                       "baubles": len(_BAUB29), "snowfall": len(_SNOW29), "lights": 24}
+XM29["baubles"], XM29["snowfall"] = _BAUB29, _SNOW29
+_log29("christmas sky deck: %s; skipped: %s" % (XM29["deck_counts"], XM29.get("skipped", [])))
 XMAS_P = p
 p = _MAIN29
 

@@ -4814,8 +4814,9 @@ if _xd29 is not None:
     ok("four small snowy pines on the dais (a fifth of the Snow Realm's)", len(_pines29) == 4 and
        all(abs(_scale29(o)[0] - 0.17) < 1e-9 for o in _pines29))
     _cn29 = [c_["Name"] for c_ in _xc29.values()]
-    ok("collision: the fence's 24 chords, the dais's top, the trunk", _cn29.count("christmas dais fence collision") == 24 and
-       _cn29.count("christmas dais collision") == 1 and _cn29.count("christmas tree trunk collision") == 1, len(_cn29))
+    ok("collision: the fence's 24 chords, the dais's top (an octagon: two squares inscribed in it), the trunk",
+       _cn29.count("christmas dais fence collision") == 24 and
+       _cn29.count("christmas dais collision") == 2 and _cn29.count("christmas tree trunk collision") == 1, len(_cn29))
     _en29 = [e_["Name"] for e_ in _xe29.values()]
     ok("lights: six warm glows in the canopy, the star's light, three spots from the dome's frame", _en29.count("christmas tree glow") == 6 and
        _en29.count("christmas star light") == 1 and _en29.count("christmas tree spot") == 3, sorted(set(_en29)))
