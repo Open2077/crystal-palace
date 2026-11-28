@@ -6,7 +6,7 @@
 # The kit is what deploy/windows/Deploy-CrystalPalace.ps1 uploads and what deploy.sh installs:
 #   deploy.sh  rollback.sh  tools/  resources/crystal_palace  resources/crystal_palace_world
 #   resources/crystal_palace_casino  resources/crystal_palace_lights  resources/crystal_palace_skyport (r28)
-#   resources/crystal_palace_games  SHA256SUMS
+#   resources/crystal_palace_ncart  resources/crystal_palace_xmas (r29)  resources/crystal_palace_games  SHA256SUMS
 # deploy.sh refuses a kit whose files do not match SHA256SUMS. After building, copy dist/cp-kit.tgz and
 # dist/cp-kit.tgz.sha256 next to the Windows runners (deploy/windows/) and run the .bat you want.
 set -Eeuo pipefail
@@ -51,6 +51,16 @@ have="$(sha256sum "$ROOT/resources/crystal_palace_lights/dist/crystal-palace-lig
 want="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["sha256"])' "$ROOT/resources/crystal_palace_skyport/ncwe-export.json")"
 have="$(sha256sum "$ROOT/resources/crystal_palace_skyport/dist/crystal-palace-skyport.zip" | cut -d' ' -f1)"
 [ "$want" = "$have" ] || { say "crystal-palace-skyport.zip is not the exported package (sha256 $have, ncwe-export.json says $want)"; exit 1; }
+# r29: NCART's and the Christmas set's packages (each its own NCWE world project): required -- the station list draws
+# their trains with their meshes
+PKGS29=(crystal_palace_ncart crystal_palace_xmas)
+for r in "${PKGS29[@]}"; do
+  [ -f "$ROOT/resources/$r/open77.lua" ] || { say "missing: resources/$r (export it from NCWE Studio)"; exit 1; }
+  z="$(sed -n 's/^preload_mod "\(.*\)"$/\1/p' "$ROOT/resources/$r/open77.lua" | head -n 1)"
+  want="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["sha256"])' "$ROOT/resources/$r/ncwe-export.json")"
+  have="$(sha256sum "$ROOT/resources/$r/$z" | cut -d' ' -f1)"
+  [ "$want" = "$have" ] || { say "$z is not the exported package (sha256 $have, ncwe-export.json says $want)"; exit 1; }
+done
 
 # Lua syntax check when a Lua compiler is around (luac5.4 / luac), skipped otherwise. Not the manifests: open77.lua
 # is Open77's manifest language (auto_start true ...), which is not plain Lua.
@@ -68,11 +78,13 @@ cp "$ROOT/deploy/deploy.sh" "$ROOT/deploy/rollback.sh" "$STAGE/"
 mkdir -p "$STAGE/tools" "$STAGE/resources"
 cp "$ROOT"/deploy/tools/*.py "$ROOT"/deploy/tools/*.sh "$STAGE/tools/"
 cp -R "$ROOT/resources/crystal_palace" "$ROOT/resources/crystal_palace_world" "$ROOT/resources/crystal_palace_casino" \
-      "$ROOT/resources/crystal_palace_lights" "$ROOT/resources/crystal_palace_skyport" "$ROOT/resources/crystal_palace_games" "$STAGE/resources/"
+      "$ROOT/resources/crystal_palace_lights" "$ROOT/resources/crystal_palace_skyport" "$ROOT/resources/crystal_palace_ncart" \
+      "$ROOT/resources/crystal_palace_xmas" "$ROOT/resources/crystal_palace_games" "$STAGE/resources/"
 find "$STAGE" -name '__pycache__' -prune -exec rm -rf {} +
 # a resource's data/ (its Open77.kvp store, e.g. from a local server) is the server's own: never shipped
 rm -rf "${STAGE:?}/resources/crystal_palace/data" "${STAGE:?}/resources/crystal_palace_world/data" "${STAGE:?}/resources/crystal_palace_casino/data" \
-       "${STAGE:?}/resources/crystal_palace_lights/data" "${STAGE:?}/resources/crystal_palace_skyport/data" "${STAGE:?}/resources/crystal_palace_games/data"
+       "${STAGE:?}/resources/crystal_palace_lights/data" "${STAGE:?}/resources/crystal_palace_skyport/data" "${STAGE:?}/resources/crystal_palace_games/data" \
+       "${STAGE:?}/resources/crystal_palace_ncart/data" "${STAGE:?}/resources/crystal_palace_xmas/data"
 chmod 755 "$STAGE/deploy.sh" "$STAGE/rollback.sh"
 (cd "$STAGE" && find . -type f ! -name SHA256SUMS -print0 | LC_ALL=C sort -z | xargs -0 sha256sum > SHA256SUMS)
 
@@ -85,5 +97,7 @@ casino="$(sed -n 's/^version "\(.*\)"/\1/p' "$ROOT/resources/crystal_palace_casi
 lights="$(sed -n 's/^version "\(.*\)"/\1/p' "$ROOT/resources/crystal_palace_lights/open77.lua")"
 skyport="$(sed -n 's/^version "\(.*\)"/\1/p' "$ROOT/resources/crystal_palace_skyport/open77.lua")"
 games="$(sed -n 's/^version "\(.*\)"/\1/p' "$ROOT/resources/crystal_palace_games/open77.lua")"
-say "crystal_palace $version + crystal_palace_world $world + crystal_palace_casino $casino + crystal_palace_lights $lights + crystal_palace_skyport $skyport + crystal_palace_games $games: $(wc -l < "$STAGE/SHA256SUMS") files"
+ncart="$(sed -n 's/^version "\(.*\)"/\1/p' "$ROOT/resources/crystal_palace_ncart/open77.lua")"
+xmas="$(sed -n 's/^version "\(.*\)"/\1/p' "$ROOT/resources/crystal_palace_xmas/open77.lua")"
+say "crystal_palace $version + crystal_palace_world $world + crystal_palace_casino $casino + crystal_palace_lights $lights + crystal_palace_skyport $skyport + crystal_palace_ncart $ncart + crystal_palace_xmas $xmas + crystal_palace_games $games: $(wc -l < "$STAGE/SHA256SUMS") files"
 say "$OUT/cp-kit.tgz  sha256 $(cut -d' ' -f1 "$OUT/cp-kit.tgz.sha256")"

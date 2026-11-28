@@ -48,6 +48,11 @@
 #      r28c.1: crystal_palace's left-behind line (a player moved off the station by something else -- an admin's /send,
 #      a respawn -- is put back in Night City's bucket): missing = its start handler failed, the server is put back;
 #      switched off in the config: a warning
+#      r29: crystal_palace_ncart (NCART: four hidden lines, 24 stations, the train elevator) and crystal_palace_xmas
+#      (the Sky Deck's Christmas tree, its train and the decorations) -- NCWE world packages of their own, installed
+#      and started like the Sky Port's when the kit has them; crystal_palace's NCART line (as many stations as the
+#      kit's station list has; missing = server/ncart.lua failed to load: put back); crystal_palace_games' start line
+#      names every game the kit's table list has (r29: pool too, its tables in the count)
 #   6. anything off -> puts the backup back and restarts (rollback.sh), exit 1
 set -Eeuo pipefail
 
@@ -64,7 +69,10 @@ SYSTEMCTL="${CP_SYSTEMCTL:-systemctl}"
 JOURNALCTL="${CP_JOURNALCTL:-journalctl}"
 DOTNET="${CP_DOTNET:-/opt/dotnet/dotnet}"
 WAIT_SECONDS="${CP_WAIT_SECONDS:-300}"
-RESOURCES=(crystal_palace_world crystal_palace_casino crystal_palace_lights crystal_palace_skyport crystal_palace crystal_palace_games)
+# r29: NCART's and the Christmas set's own world packages, when the kit has them (after the Sky Port's)
+EXTRA_PKGS=()
+for r in crystal_palace_ncart crystal_palace_xmas; do [ -f "$KIT/resources/$r/open77.lua" ] && EXTRA_PKGS+=("$r"); done
+RESOURCES=(crystal_palace_world crystal_palace_casino crystal_palace_lights crystal_palace_skyport ${EXTRA_PKGS[@]+"${EXTRA_PKGS[@]}"} crystal_palace crystal_palace_games)
 # Sent to players' games on purpose (client scripts, no dependencies). Everything else must stay server only.
 CLIENT_OK=(crystal_palace crystal_palace_games)
 
@@ -83,7 +91,11 @@ started_count() { { grep -a -oE '\[resource:[^]]+\] started generation=' || true
 [ "$(id -u)" = 0 ] || fail "run it with sudo"
 log "Crystal Palace deploy -- kit=$KIT target=$TARGET unit=$UNIT host=$(hostname)"
 KIT_DOORS="$(grep -c '{ id = "D[0-9]' "$KIT/resources/crystal_palace/shared/station.lua" || true)"
-KIT_TABLES="$(grep -cE '^      id = "[GL][0-9]{3}",' "$KIT/resources/crystal_palace_games/shared/tables.lua" || true)"
+KIT_TABLES="$(grep -cE '^      id = "([GL][0-9]{3}|P[0-9]{2})",' "$KIT/resources/crystal_palace_games/shared/tables.lua" || true)"
+# r29: the games the kit's table list has (pool joined the five card and dice games), as the start line names them
+KIT_GAMES="$({ grep -oE '^      game = "[a-z]+",' "$KIT/resources/crystal_palace_games/shared/tables.lua" || true; } | sed -E 's/.*"([a-z]+)".*/\1/' | sort -u | paste -sd, - | sed 's/,/, /g')"
+# r29: NCART's stations (the station list's ncart.stations)
+KIT_NCART_STATIONS="$(grep -cE '^            NC[0-9]+ = \{ line = ' "$KIT/resources/crystal_palace/shared/station.lua" || true)"
 # r22: the VIP rooms -- their tables (vip = true in the table list) and their sectors (guard "vip" in the station list)
 KIT_VIP_TABLES="$(grep -cE '^      vip = true,' "$KIT/resources/crystal_palace_games/shared/tables.lua" || true)"
 KIT_VIP_SECTORS="$(grep -E '^ *\{ id = "[A-Z][A-Z0-9]*", name = ' "$KIT/resources/crystal_palace/shared/station.lua" | grep -vE '\{ id = "D[0-9]{3}"' | grep -c 'guard = "vip"' || true)"
@@ -100,6 +112,10 @@ KIT_AIRLOCKS="$({ grep -vE '^[[:space:]]*--' "$KIT/resources/crystal_palace/shar
 log "kit: casino package $(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(d["sha256"][:16], d["bytes"], "bytes, exported", d["exportedUtc"])' "$KIT/resources/crystal_palace_casino/ncwe-export.json")"
 log "kit: accent lights package (r24) $(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(d["sha256"][:16], d["bytes"], "bytes,", d["changes"]["Added"], "strips,", d["changes"]["Elements"], "glows, exported", d["exportedUtc"])' "$KIT/resources/crystal_palace_lights/ncwe-export.json")"
 log "kit: Sky Port package (r28) $(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(d["sha256"][:16], d["bytes"], "bytes,", d["changes"]["Added"], "meshes,", d["changes"]["Elements"], "elements, exported", d["exportedUtc"])' "$KIT/resources/crystal_palace_skyport/ncwe-export.json")"
+for r in ${EXTRA_PKGS[@]+"${EXTRA_PKGS[@]}"}; do
+  log "kit: $r package (r29) $(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(d["sha256"][:16], d["bytes"], "bytes,", d["changes"]["Added"], "meshes,", d["changes"]["Elements"], "elements, exported", d["exportedUtc"])' "$KIT/resources/$r/ncwe-export.json")"
+done
+[ "${KIT_NCART_STATIONS:-0}" -gt 0 ] && log "kit: NCART (r29): ${KIT_NCART_STATIONS} stations in its station list; games in the table list: ${KIT_GAMES}"
 # r28: the Sky Port's docks (the station list's skyport docks: each with its checkpoint)
 KIT_DOCKS="$(grep -cE '^            \{ n = [0-9]+, rot = [0-9.]+, gate = "D[0-9]{3}"' "$KIT/resources/crystal_palace/shared/station.lua" || true)"
 # r28b: the palace's CCTV (the station list's cctv: its cameras, and the dome's video-wall screens they are shown on)
@@ -117,6 +133,14 @@ for r in "${CLIENT_OK[@]}"; do
   grep -Eq '^[[:space:]]*client_script' "$KIT/resources/$r/open77.lua" || fail "$r has no client_script; it would be refused as a client resource"
 done
 log "client resources in the kit: ${CLIENT_OK[*]} (no dependencies)"
+# r29: the station list's NCART and Christmas set draw their trains with meshes from their own world packages: a kit
+# without those packages would install a palace whose games cannot draw them -- nothing is changed
+if [ "${KIT_NCART_STATIONS:-0}" -gt 0 ] && [ ! -f "$KIT/resources/crystal_palace_ncart/open77.lua" ]; then
+  fail "the kit's station list has NCART (${KIT_NCART_STATIONS} stations) but the kit has no crystal_palace_ncart package -- nothing changed"
+fi
+if grep -qE '^    xmas = \{' "$KIT/resources/crystal_palace/shared/station.lua" && [ ! -f "$KIT/resources/crystal_palace_xmas/open77.lua" ]; then
+  fail "the kit's station list has the Christmas set but the kit has no crystal_palace_xmas package -- nothing changed"
+fi
 ( cd "$KIT" && sha256sum --quiet -c SHA256SUMS ) || fail "kit files do not match SHA256SUMS -- copy the kit again"
 # r26d: every file crystal_palace's manifest declares for players' games (files, web_files) is in the kit: a game that
 # joins downloads them -- web/audio.js plays the palace's sounds (Brendan's voice, the airlock) on Brendan's page
@@ -343,6 +367,11 @@ NEED_AIRLOCK=0; [ -f "$KIT/resources/crystal_palace/server/airlock.lua" ] && NEE
 NEED_CCTV=0; [ -f "$KIT/resources/crystal_palace/server/cctv.lua" ] && NEED_CCTV=1; cctvline=""; provline=""
 # r28b.2: and the CCTV view's (kits with server/cctv_view.lua; it logs 2 s after the resource starts)
 NEED_VIEW=0; [ -f "$KIT/resources/crystal_palace/server/cctv_view.lua" ] && NEED_VIEW=1; viewline=""
+# r29: NCART's line (kits with server/ncart.lua) and the extra packages' start lines
+NEED_NCART=0; [ -f "$KIT/resources/crystal_palace/server/ncart.lua" ] && NEED_NCART=1; ncartline=""
+declare -A PKG_SEEN=()
+pkgs_seen() { local r; for r in ${EXTRA_PKGS[@]+"${EXTRA_PKGS[@]}"}; do [ -n "${PKG_SEEN[$r]:-}" ] || return 1; done; return 0; }
+pkgs_look() { local r; for r in ${EXTRA_PKGS[@]+"${EXTRA_PKGS[@]}"}; do [ -n "${PKG_SEEN[$r]:-}" ] || PKG_SEEN[$r]="$(grep -a -m1 -E "\[resource:$r\] (started|failed)" <<<"$1" || true)"; done; }
 while [ "$(date +%s)" -lt "$deadline" ]; do
   sleep 3
   # a server that cannot start at all exits with one line (r24, seen on the copy: "Server startup failed: Resource
@@ -369,11 +398,13 @@ while [ "$(date +%s)" -lt "$deadline" ]; do
   [ -n "$cctvline" ] || cctvline="$(grep -a -m1 -E '\[crystal_palace\] cctv: (on|OFF \(config\.cctv\.enabled\)) -- [0-9]+ camera\(s\)' <<<"$out" || true)"
   [ -n "$provline" ] || provline="$(grep -a -m1 -E "\[resource:$CCTV_PROVIDER\] (started|failed)" <<<"$out" || true)"
   [ -n "$viewline" ] || viewline="$(grep -a -m1 -E '\[crystal_palace\] cctv view: (on|OFF \(config\.cctv\.view\.enabled\)) -- [0-9]+ camera\(s\)' <<<"$out" || true)"
+  [ -n "$ncartline" ] || ncartline="$(grep -a -m1 -E '\[crystal_palace\] ncart: [0-9.]+: [0-9]+ lines, [0-9]+ stations' <<<"$out" || true)"
+  pkgs_look "$out"
   if [ -n "$listening" ] && [ -n "$world" ] && [ -n "$casino" ] && [ -n "$lights" ] && [ -n "$skyport" ] && [ -n "$travel" ] && [ -n "$station" ] && [ -n "$sky" ] && [ -n "$hotel" ] \
      && [ -n "$lifts" ] && [ -n "$doors" ] && [ -n "$games" ] && [ -n "$gamesline" ] \
      && { [ "$NEED_BRENDAN" = 0 ] || [ -n "$brendanline" ]; } && { [ "$NEED_AIRLOCK" = 0 ] || [ -n "$airlockline" ]; } \
      && { [ "$NEED_CCTV" = 0 ] || [ -n "$cctvline" ]; } && { [ "$CCTV_ENABLE" = 0 ] || [ -n "$provline" ]; } \
-     && { [ "$NEED_VIEW" = 0 ] || [ -n "$viewline" ]; }; then break; fi
+     && { [ "$NEED_VIEW" = 0 ] || [ -n "$viewline" ]; } && { [ "$NEED_NCART" = 0 ] || [ -n "$ncartline" ]; } && pkgs_seen; then break; fi
   # the server starts resources in resources.load order and STOPS at the first one that fails: no point waiting
   if grep -a -q -E '\[(ERR|FTL)\] Automatic resource start failed' <<<"$out"; then
     log "the server reported a resource that failed to start -- not waiting any longer"; break
@@ -425,12 +456,15 @@ case "$cctvline" in *"cctv: on -- "*)
   done ;;
 esac
 [ -n "$cctvsetup" ] || cctvsetup="$(grep -a -m1 -E '\[crystal_palace\] cctv: setting up FAILED: ' <<<"$out" || true)"
+[ -n "$ncartline" ] || ncartline="$(grep -a -m1 -E '\[crystal_palace\] ncart: [0-9.]+: [0-9]+ lines, [0-9]+ stations' <<<"$out" || true)"
+pkgs_look "$out"
 AFTER_STARTED="$(started_count <<<"$out")"
 log "listening : ${listening:-<not seen>}"
 log "world     : ${world:-<not seen>}"
 log "casino    : ${casino:-<not seen>}"
 log "lights    : ${lights:-<not seen>}"
 log "sky port  : ${skyport:-<not seen>}"
+for r in ${EXTRA_PKGS[@]+"${EXTRA_PKGS[@]}"}; do log "$r: ${PKG_SEEN[$r]:-<not seen>}"; done
 log "travel    : ${travel:-<not seen>}"
 log "station   : ${station:-<not seen>}"
 log "sky       : ${sky:-<not seen>}"
@@ -457,6 +491,7 @@ log "cctv      : ${cctvline:-<not seen>}"
 [ "$CCTV_ENABLE" = 0 ] || log "cctv svc  : ${provline:-<not seen>}"
 log "cctv set up: ${cctvsetup:-<not seen>}"
 [ "$NEED_VIEW" = 0 ] || log "cctv view : ${viewline:-<not seen>}"
+[ "$NEED_NCART" = 0 ] || log "ncart     : ${ncartline:-<not seen>}"
 log "games     : ${games:-<not seen>}"
 log "tables    : ${gamesline:-<not seen>}"
 log "resources started: $AFTER_STARTED (before: $BEFORE_STARTED)"
@@ -470,13 +505,14 @@ fi
 # Lua errors are logged as "[INF] [resource:<name>] script error: ..." (and load/reload failures as [ERR]) -- any
 # from the station's resources undo the deploy. Checked before the modules' own start lines (r25): a module that
 # failed to load shows its error here, not only its missing line below.
-errs="$(grep -a -E '\[resource:crystal_palace(_world|_casino|_lights|_skyport|_games)?\] script error|\[(ERR|FTL)\] \[resource:crystal_palace(_world|_casino|_lights|_skyport|_games)?\]' <<<"$out" | redact || true)"
+errs="$(grep -a -E '\[resource:crystal_palace(_world|_casino|_lights|_skyport|_ncart|_xmas|_games)?\] script error|\[(ERR|FTL)\] \[resource:crystal_palace(_world|_casino|_lights|_skyport|_ncart|_xmas|_games)?\]' <<<"$out" | redact || true)"
 [ -z "$errs" ] || { printf '%s\n' "$errs" | tail -n 20 | sed 's/^/    | /'; put_back "the station's resources logged errors (lines above)"; }
 [ -n "$listening" ] || put_back "the server did not report listening within ${WAIT_SECONDS}s"
 grep -q 'started' <<<"$world" || put_back "crystal_palace_world did not start"
 grep -q 'started' <<<"$casino" || put_back "crystal_palace_casino did not start"
 grep -q 'started' <<<"$lights" || put_back "crystal_palace_lights did not start"
 grep -q 'started' <<<"$skyport" || put_back "crystal_palace_skyport did not start"
+for r in ${EXTRA_PKGS[@]+"${EXTRA_PKGS[@]}"}; do grep -q 'started' <<<"${PKG_SEEN[$r]:-}" || put_back "$r did not start"; done
 grep -q 'started' <<<"$travel" || put_back "crystal_palace did not start"
 grep -q 'started' <<<"$games" || put_back "crystal_palace_games did not start"
 # the table games' start line names how many tables they run: no line = it failed to load; another count = another
@@ -491,8 +527,15 @@ if [ "${KIT_VIP_TABLES:-0}" -gt 0 ]; then
   [ "${RUN_VIP_TABLES:-x}" = "$KIT_VIP_TABLES" ] || put_back "crystal_palace_games keeps ${RUN_VIP_TABLES:-?} tables for VIP members, the kit's table list has $KIT_VIP_TABLES"
 fi
 case "$gamesline" in *MISSING*) put_back "crystal_palace_games could not load every game: MISSING${gamesline##*MISSING}" ;; esac
-grep -q 'games: baccarat, blackjack, craps, poker, roulette' <<<"$gamesline" \
-  || put_back "crystal_palace_games does not name all five games in its start line: ${gamesline##*games: }"
+grep -qF "games: ${KIT_GAMES}" <<<"$gamesline" \
+  || put_back "crystal_palace_games does not name every game of the kit's table list (${KIT_GAMES}) in its start line: ${gamesline##*games: }"
+# r29: NCART's module logs its lines and stations when it loads: no line = server/ncart.lua failed; another count =
+# another station list than the kit's
+if [ "$NEED_NCART" = 1 ]; then
+  [ -n "$ncartline" ] || put_back "crystal_palace's NCART module did not log its start line (server/ncart.lua failed to load?)"
+  RUN_NCART_STATIONS="$(sed -n 's/.* ncart: [0-9.]*: [0-9]* lines, \([0-9][0-9]*\) stations.*/\1/p' <<<"$ncartline" | head -n 1)"
+  [ "${RUN_NCART_STATIONS:-x}" = "$KIT_NCART_STATIONS" ] || put_back "NCART runs ${RUN_NCART_STATIONS:-?} stations, the kit's station list has $KIT_NCART_STATIONS"
+fi
 # crystal_palace's own start line comes from its onResourceStart handler: no line = the handler failed.
 [ -n "$station" ] || put_back "crystal_palace did not log its own start line (its start handler failed?)"
 # the Grand Hotel's module (server/hotel.lua) logs its room count when it loads: no line = it failed to load.
@@ -693,7 +736,7 @@ for r in "${RESOURCES[@]}"; do
 done
 reqline="$(grep -a -E 'Required mods: [0-9]+ declared' <<<"$out" | tail -n 1 || true)"
 log "required  : ${reqline:-<not seen>}"
-warns="$(grep -a -E '\[WRN\] \[resource:crystal_palace(_world|_casino|_lights|_skyport|_games)?\]' <<<"$out" | redact || true)"
+warns="$(grep -a -E '\[WRN\] \[resource:crystal_palace(_world|_casino|_lights|_skyport|_ncart|_xmas|_games)?\]' <<<"$out" | redact || true)"
 [ -z "$warns" ] || { log "warnings from the station's resources (kept, worth a look):"; printf '%s\n' "$warns" | tail -n 10 | sed 's/^/    | /'; }
 # The players' games hold the space sky themselves (crystal_palace's client script). A server-side sky for the
 # station's bucket is a bonus on servers with a weather API; without it nothing else changes.

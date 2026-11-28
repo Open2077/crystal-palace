@@ -1815,6 +1815,71 @@ dependency) next to `crystal_palace`.
    commands, and a summary of the house every 5 minutes (`summary: 3 table(s) open, 5 player(s) seated, ...; staked
    ..., paid back ... (house +...)`); in each game's Open77 log what that game showed and asked, and why.
 
+### NCART (r29)
+
+From the server owner: "NCART rail with full trains and a working rail system, hidden in empty spots, with hidden
+entrances", then "connect the levels", "real staircase down with real doors" and "make the track go underneath the
+walkway inbetween levels". The world's part is its own NCWE package, `crystal_palace_ncart`
+(`generator/build29_ncart*.py`); the running part is `crystal_palace`'s `shared/ncart.lua`, `server/ncart.lua`,
+`client/ncart.lua` and `ui/ncart.rml`.
+
+1. **Four lines, 24 stations**, each a closed loop round the palace's axis in a void under a floor: the Palace Line
+   under the Galleria Casino (6 stations), the Ring Line under the casino ring (7), the Resort Line under the resort
+   ring (6) and the Penthouse Line under the penthouses (5). A station is a metro kit platform 60 m long with its
+   ceiling, benches, timetables, the city's route map, a vending machine, its name over the track in lit letters and
+   the tunnel's mouths at both ends; the tunnels between stations are dark.
+2. **The trains** run on the server's clock (`server/clock.lua` answers each game's question for it): every line's
+   trains (two of the city's NCART units coupled) go round at 20 m/s, stop 20 s at every station and keep an even
+   spacing (`shared/ncart.lua` is the timetable, the same on both sides). A game draws only the trains near its
+   player (props, lights on, no collision).
+3. **Riding**: on a platform while a train stands there, **E** (or `/ncart <station>`) opens the station picker
+   (`ui/ncart.rml`, NativeUI); the player sits in a car -- a hidden car in its own dark tunnel inside the Palace
+   Line's loop, the shuttle's method -- for the train's real time between the two stations times 0.5 (20 to 110 s),
+   then stands up on the destination's platform. A ride to another line goes by **the train elevator**: the four
+   lines' spurs run under the south walkways to a lift shaft by the core, which takes the train from line to line.
+4. **The entrances** (24, a real staircase and a real door each, doors D717..D740 in the palace's door list): the
+   ring lines' stairs run straight out from the platform to a booth against the ring's outer wall; the casino's to a
+   booth against the casino's glass; Grand Hotel East and West come up in halls at the wings' far ends; **the
+   Penthouse Line's** (r29b) rise in a shaft at the platform's end -- ten flights in two lanes either side of a
+   spine wall, behind the hub's inner wall -- into a penthouse unit that is now the station's hall (units 3, 12, 21,
+   30 and 37: the unit's real front door on the promenade, NCART's signs inside and out, a lounge and an office in
+   glass, benches facing the stars, a map board). The door at the foot of every staircase opens onto the platform,
+   the turnstiles in front of it, EXIT over it.
+5. **Logged** as `[crystal_palace] ncart: ...`: the server's start line (`ncart: 0.24.0: 4 lines, 24 stations, ...;
+   the train elevator joins 4 lines`), every ride (who, from, to, how long, the train), every refusal and why; each
+   game's own lines in its Open77 log (the trains it drew, the prompt, the picker, the ride). `/cp_ncart` (server) and
+   `/cp_ncart_client` (a game) print the state. Settings: `config.ncart`.
+
+### The palace map (r29)
+
+One picture a level (8 levels, drawn from the build's layout by `generator/gen_maps.py`: every sector with its name,
+the walkways and bridges, the lifts, NCART's entrances in their line's colour, the map boards), in
+`ui/maps/*.png` and `docs/MAP.md`. 27 map boards stand round the palace (two in every walkway and bridge, two on the
+Sky Deck, one in each Penthouse Line hall): in front of one a prompt says **Palace map - E**; **E** opens the map
+(`ui/map.rml`, NativeUI) at the player's level with a marker where they stand; UP/DOWN or a click shows another
+level, ESC (or E) closes it, walking away closes it. `/palacemap` opens it anywhere on the station. Logged as
+`[crystal_palace] map: ...`; `/cp_map` prints the state.
+
+### Christmas on the Sky Deck (r29)
+
+From the server owner: "a big detailed christmas tree with lights, presents and a moving red train", then "giant
+candy canes and nutcrackers" and "make the sky deck look more like christmas". A package of its own,
+`crystal_palace_xmas` (`generator/build29_xmas.py`, the models in `generator/models/m_xmas.py` and `m_xmas2.py`):
+an 18 m tree on a round dais on the Sky Deck's east floor, presents under it, a brass fence, a toy station and a
+snowy tunnel on the track; giant candy canes, nutcrackers and presents round it, baubles hanging from the dome,
+snow falling under it and coloured lights round its wall. **The train** (a red 4-4-0, its tender, a gondola full of
+presents, a lit coach and a caboose; r29b: rebuilt in detail -- spoked wheels, trucks, rods, a real cab, railings,
+wreaths) and **four light strands** (red, green, blue, gold) are each game's props (`client/xmas.lua`): the train
+goes round at 1.15 m/s on the server's clock (every game sees it at the same place), the strands switch in
+patterns. Logged as `[crystal_palace] xmas: ...`; `/cp_xmas` prints the state.
+
+### Pool (r29)
+
+Seven pool tables in the chill areas (P01..P07: the Sky Lounge, the nightclub, Cloud Nine and the Private Salon's
+VIP table), with brass lamps and cue stands, played as 8-ball through `crystal_palace_games` (1.2.0): the server
+simulates every shot (`shared/pool.lua`: the balls, the cushions, the pockets, spin) and runs the rules
+(`server/pool.lua`: the break, turns, fouls, ball in hand, practice), the players' games replay it on the felt.
+
 ## Logs and troubleshooting
 
 Everything the resource does is logged with a `[crystal_palace]` prefix. Look for `travel`, `guard:`, `left behind:`, `hotel:`,
@@ -2648,6 +2713,15 @@ crystal-palace/
 
 ## Known limits and what still needs an in-game check
 
+- **New in r29, to check in game: NCART, the map, Christmas, pool.** Checked in NCWE Studio (the stations, the
+  entrances and their halls, the train elevator, the boards, the tree and its train) and with the world checks (646:
+  every staircase's steps and headroom, the doors' ways and floors, the halls' floors round their stairs, nothing of
+  the Penthouse Line in the hub's open middle); the running parts tested against stand-ins for Open77's props,
+  anchors, NativeUI and the server (the timetable, boarding, the picker, seated rides, the train elevator, the map's
+  levels and marker, the Christmas train and strands, 8-ball with bots playing whole games). Not yet seen in a game:
+  a ride (the posture in the hidden car, the sway), the trains as props at a platform, the train elevator's ride, the
+  map's NativeUI page, the Christmas train going round, a game of pool. The custom models re-imported in r29b (boxes,
+  bars and tubes that drew inside out: the spa's and the Snow Realm's pieces too) need one look in game.
 - **New in r28c.1, to check on a server: players left behind.** Tested against the server stand-in (29 checks) and
   against what the server's other resources do (opx_infinity's `Server.Place` keeps the bucket a player is in; Open77's
   `routingBuckets.setPlayer`); not yet seen on a server: a player sent from the station to the city put back in bucket 0
@@ -2891,6 +2965,7 @@ crystal-palace/
 
 | Kit | World | Resource | Highlights |
 |---|---|---|---|
+| r29 | 1.0.29 + casino 1.0.3 + lights 1.0.5 + skyport 1.0.0 + ncart 1.0.0 + xmas 1.0.0 | 0.24.0 + games 1.2.0 | From the server owner's lists. **NCART**: four hidden lines and 24 stations under the palace's floors, trains on the server's clock, seated rides, a train elevator joining the lines under the south walkways, a real staircase and a real door at every entrance (r29b: the Penthouse Line's in station halls in five penthouse units, nothing left in the hub's open middle). **The palace map**: a picture of every level, 27 map boards, `/palacemap`. **Christmas on the Sky Deck**: an 18 m tree, presents, a red train going round it (rebuilt in detail in r29b), giant candy canes and nutcrackers, baubles, snow. **Pool**: 8-ball at seven tables. **The Sky Deck's glass dome**; the Head Admin Dome 25 m higher. r29b also fixes the custom models' boxes, bars and tubes that drew inside out (their near faces missing). |
 | r28c.1 | 1.0.28 + casino 1.0.2 + lights 1.0.4 + skyport 1.0.0 (r28c) | 0.23.1 + games 1.1.0 | From the server owner: "when i try to fit a sandy at ripperdoc clinic it says get closer to chair when im right on the chair". A player an admin `/send`s from the station to the city -- or who respawns at a hospital after dying on the station -- kept the station's bucket (77), where nothing of the city answered them, and the ripperdoc's chair checks the bucket. The server now puts a player off the station in one of the palace's buckets back in Night City's bucket on its second look (2 to 4 s after the move), each one logged and counted (`left behind:`); the palace's own flights and the join spawn's put-backs are left to them. 2448 checks. |
 | r28c | 1.0.28 + casino 1.0.2 + lights 1.0.4 + skyport 1.0.0 | 0.23.0 + games 1.1.0 | From the server owner: "lets add 3rd elevator to the main elevator core". **The West Lift**: a third lift in the main core, its shaft against the North Lift's back beside the Grand Lift, at the Grand Lift's six public stops (the Palace Cinema up to the Sky Port / Sky Deck), waiting at the Sky Deck; an entrance, glass, a surround and a sill at each landing, the floors, roofs and walkway ends round it cut back, sector `WL`; shared by everyone like the other seven (two points on its shaft, as the Grand Lift has). The CCTV wall's screens numbered left to right. World 1.0.28, lights 1.0.4. |
 | r28b.2 | 1.0.27 + casino 1.0.2 + lights 1.0.3 + skyport 1.0.0 | 0.22.0 + games 1.1.0 | From the server owner: "turning the cctv off is not a proper fix i want the cctv showing". The CCTV view: E at the dome's CCTV screens puts any of the 16 cameras full screen in any game -- the player's own view at the lens (Open77's scripted camera), so a game whose remote camera renderer is off sees them too; LEFT / RIGHT switch, E or BACKSPACE leave; for a far camera the body waits by it hidden, non-solid, held still and out of proximity voice, and comes back. Each camera's body spot found in the finished world (`generator/cctv_bodies.py`). 2393 checks. |
