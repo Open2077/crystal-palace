@@ -1,11 +1,13 @@
 resource "crystal_palace"
-version "0.23.1"
+version "0.24.0"
 auto_start true
 
 -- The station's geometry (shared/station.lua, generated with the world build) runs on both sides: the server logs and
 -- guards by sector, the players' games hold the space sky and report their sector. It must keep NO dependency: the
 -- client refuses a dependency that has no client scripts, and that refusal stops every join.
 shared_script "shared/station.lua"
+-- r29: NCART's timetable (the trains every game draws and the server boards from one clock)
+shared_script "shared/ncart.lua"
 server_script "shared/config.lua"
 server_script "server/main.lua"
 server_script "server/spawn.lua"
@@ -23,6 +25,8 @@ server_script "server/cctv_view.lua"
 server_script "server/terrarium.lua"
 -- r29: the palace's clock for the games' trains (the Christmas train, NCART)
 server_script "server/clock.lua"
+-- r29: NCART rides (r29b: to the other lines by the train elevator)
+server_script "server/ncart.lua"
 server_script "server/brendan_lines.lua"
 server_script "server/brendan_voice.lua"
 server_script "server/brendan.lua"
@@ -38,6 +42,8 @@ client_script "client/terrarium.lua"
 -- r29: the server's clock in the game, then the Sky Deck's Christmas tree alive (its train, strands and glows)
 client_script "client/clock.lua"
 client_script "client/xmas.lua"
+-- r29: NCART in the game: the trains, the platforms' prompt, the destinations' list, the ride strip
+client_script "client/ncart.lua"
 client_script "client/brendan.lua"
 client_script "client/airlock.lua"
 client_script "client/scanners.lua"
@@ -48,7 +54,7 @@ client_script "client/cctv.lua"
 -- r26: the airlock's sounds (the announcer, Windows' text-to-speech made a PA; the vent, the release and the seal,
 -- synthesized); r26b: each game plays them on the server's cue (client/airlock.lua); r26c: Brendan's voice -- every line he
 -- says has its clip (server/brendan_voice.lua), played at the machine by each game near (client/brendan.lua)
-files { "ui/monitor.rml", "ui/zone.rml", "ui/cctv.rml", "audio/brendan/*.mp3",
+files { "ui/monitor.rml", "ui/zone.rml", "ui/cctv.rml", "ui/ncart.rml", "audio/brendan/*.mp3",
         "audio/airlock_vent.mp3", "audio/airlock_release.mp3", "audio/airlock_seal.mp3",
         "audio/airlock_pressure_zira.mp3", "audio/airlock_welcome_zira.mp3", "audio/airlock_departure_zira.mp3",
         "audio/airlock_pressure_david.mp3", "audio/airlock_welcome_david.mp3", "audio/airlock_departure_david.mp3",

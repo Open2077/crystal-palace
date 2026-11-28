@@ -1,0 +1,546 @@
+-- Crystal Palace (server): NCART rides (r29; r29b: the train elevator between the lines).
+--
+-- The trains run on the timetable of shared/ncart.lua from this server's wall clock (server/clock.lua gives every game
+-- the same clock, so the trains a player sees are the ones this file reckons with). A player on a platform where a train
+-- stands asks to ride (crystal_palace:ncart:board from client/ncart.lua's destinations list, or /ncart <station>):
+--   * the platform, the train and the destination are checked (a train that left a moment ago still counts: graceS);
+--   * the ride is planned: the same line -- the stations the train passes, its real time; another line -- the line to
+--     its junction, the spur under the walkway, the train elevator, the other spur, the other line (shared/ncart.lua);
+--     the ride lasts that real time times config.ncart.rideScale, between rideMinS and rideMaxS;
+--   * the player is taken into the hidden car (layout.ncart.ride, sector NCR) and sat down in a free seat of its 28
+--     (Open77.animations.playAt, the chair posture; a refusal right after the move is tried again; no seat: standing);
+--   * their game is told what to show (crystal_palace:ncart:ride: the stops or the legs, the times), the legs come up as
+--     notifications, a little sway at departure and in the train elevator;
+--   * at the end they stand up and step out on the destination's platform (CrystalPalace.travel, faded);
+--   * walking out of the car (carMisses looks in a row), leaving the server or the resource stopping ends a ride: one
+--     who walked off is set down at the destination all the same.
+-- Every step of every ride is logged as "[crystal_palace] ncart: ride #n ..." with the player, the stations and the
+-- reasons; /cp_ncart prints the trains, the rides and the counts.
+local VERSION = "0.24.0"
+local cfg = CrystalPalace.config
+local ncfg = cfg.ncart or {}
+local log, notify, fmtPos = CrystalPalace.log, CrystalPalace.notify, CrystalPalace.fmtPos
+local NC = CrystalPalace.ncart
+local LY = CrystalPalace.layout and CrystalPalace.layout.ncart
+
+local rides = {}            -- playerId -> ride
+local lastRide = {}         -- playerId -> GetGameTimer() when their last ride ended
+local finished = {}         -- the last 20 rides
+local seatOf = {}           -- seat index -> ride
+local nextId = 1
+local stats = { asked = 0, refused = 0, started = 0, arrived = 0, walkedOff = 0, left = 0, failed = 0 }
+local noteOnce = {}
+
+local function nlog(fmt, ...)
+    log("ncart: " .. fmt, ...)
+end
+
+local function once(key, fmt, ...)
+    if noteOnce[key] then return end
+    noteOnce[key] = true
+    nlog(fmt, ...)
+end
+
+-- ------------------------------------------------------------------ the clock and the stations
+local function wallT()
+    if type(Open77) == "table" and type(Open77.time) == "table" and type(Open77.time.unix) == "function" then
+        local ok, v = pcall(Open77.time.unix)
+        if ok and type(v) == "number" then return v - NC.EPOCH, true end
+    end
+    once("noclock", "this server has no Open77.time.unix: the timetable runs on os.time() (the games may disagree)")
+    return os.time() - NC.EPOCH, false
+end
+
+local function stationOf(text)
+    if type(text) ~= "string" then return nil end
+    local t = text:upper():gsub("%s+", "")
+    if NC.stations[t] then return t end
+    local want = text:lower():gsub("[^%w]", "")
+    for id, st in pairs(NC.stations) do
+        if st.name:lower():gsub("[^%w]", "") == want then return id end
+    end
+    local found = nil
+    for id, st in pairs(NC.stations) do                     -- a unique beginning of a name
+        if want ~= "" and st.name:lower():gsub("[^%w]", ""):sub(1, #want) == want then
+            if found then return nil end
+            found = id
+        end
+    end
+    return found
+end
+
+local function dist3(p, q)
+    return math.sqrt((p.x - q.x) ^ 2 + (p.y - q.y) ^ 2 + (p.z - q.z) ^ 2)
+end
+
+--- the station whose platform the player stands on (its boarding point within boardRadius, boardDz up or down)
+local function platformOf(pos)
+    local best, bd = nil, math.huge
+    for id, st in pairs(NC.stations) do
+        local b = st.def.board
+        local dh = math.sqrt((pos.x - b.x) ^ 2 + (pos.y - b.y) ^ 2)
+        if dh <= (tonumber(ncfg.boardRadius) or 14.0) and math.abs(pos.z - b.z) <= (tonumber(ncfg.boardDz) or 3.5) and dh < bd then
+            best, bd = id, dh
+        end
+    end
+    return best, bd
+end
+CrystalPalace.ncartPlatformOf = platformOf
+
+-- ------------------------------------------------------------------ seats in the hidden car
+local SEATS = {}
+for i, s in ipairs(LY and LY.seats or {}) do
+    local h = math.rad(tonumber(s.heading) or 0)
+    local fx, fy = -math.sin(h), math.cos(h)                   -- where a seat facing `heading` looks
+    local fwd, up = tonumber(ncfg.forward) or 0.40, tonumber(ncfg.up) or 0.05
+    SEATS[i] = { n = i, x = s.x, y = s.y, z = s.z, heading = s.heading,
+                 anchor = { x = s.x + fx * fwd, y = s.y + fy * fwd, z = s.z + up },
+                 aisle = { x = s.x + fx * 1.0, y = s.y + fy * 1.0, z = s.z + 0.05, heading = s.heading } }
+end
+
+local function takeSeat(r)
+    for i = 1, #SEATS do
+        if not seatOf[i] then seatOf[i] = r return i end
+    end
+    return nil
+end
+
+local function freeSeat(r)
+    if r.seat and seatOf[r.seat] == r then seatOf[r.seat] = nil end
+    r.seat = nil
+end
+
+local SIT_AGAIN = { player_unavailable = true, player_not_ready = true, position_unavailable = true,
+    transition_in_progress = true, anchor_move_refused = true, anchor_too_far = true, actor_busy = true }
+
+local function sitDown(r)
+    if rides[r.player] ~= r or not r.seat or r.ended then return end
+    local A = Open77.animations
+    if type(A) ~= "table" or type(A.playAt) ~= "function" then
+        once("nosit", "this server has no Open77.animations.playAt: riders ride standing")
+        return
+    end
+    r.sitTries = (r.sitTries or 0) + 1
+    local s = SEATS[r.seat]
+    local okCall, state, err = pcall(A.playAt, r.player, "chair", { x = s.anchor.x, y = s.anchor.y, z = s.anchor.z }, s.heading,
+        { loop = true, durationMs = math.max(1000, math.min(600000, math.floor((r.seconds + 30) * 1000))) })
+    if okCall and type(state) == "table" and state.playbackId ~= nil then
+        r.playback = tostring(state.playbackId)
+        TriggerClientEvent("crystal_palace:seat", r.player, { seated = true, seat = "NCART " .. r.seat })
+        nlog("ride #%d: player %d sits down in seat %d of the car (chair at %s, facing %.0f; playback %s)", r.id, r.player,
+            r.seat, fmtPos(s.anchor), s.heading, r.playback)
+        return
+    end
+    local reason = tostring(okCall and (err or state) or state)
+    if SIT_AGAIN[reason:match("^[%w_]+") or ""] and r.sitTries < (tonumber(ncfg.sitTries) or 4) then
+        nlog("ride #%d: player %d cannot sit down yet (%s): trying again in 1.5 s (%d/%d)", r.id, r.player, reason,
+            r.sitTries, tonumber(ncfg.sitTries) or 4)
+        SetTimeout(1500, function() sitDown(r) end)
+        return
+    end
+    nlog("ride #%d: player %d could not sit down (%s): riding standing", r.id, r.player, reason)
+end
+
+local function standUp(r, why)
+    local h = r.playback
+    r.playback = nil
+    if h and type(Open77.animations) == "table" and type(Open77.animations.stopAt) == "function" then
+        local okCall, ok, err = pcall(Open77.animations.stopAt, h)
+        if not okCall or not ok then
+            nlog("ride #%d: player %d's chair posture %s did not stop (%s): %s", r.id, r.player, h, why,
+                tostring(okCall and err or ok))
+        else
+            nlog("ride #%d: player %d stands up (%s)", r.id, r.player, why)
+        end
+    end
+    if h then TriggerClientEvent("crystal_palace:seat", r.player, { seated = false, why = why }) end
+    freeSeat(r)
+end
+
+AddEventHandler("onPlayerAnimationChanged", function(playerId, state)
+    local id = tonumber(playerId)
+    local r = id and rides[id]
+    if not r or not r.playback then return end
+    if type(state) == "string" and type(json) == "table" and type(json.decode) == "function" then
+        local okD, decoded = pcall(json.decode, state)
+        state = okD and decoded or nil
+    end
+    if type(state) ~= "table" or state.active ~= false then return end
+    if state.playbackId ~= nil and tostring(state.playbackId) ~= r.playback then return end
+    local reason = tostring(state.reason or "?")
+    r.playback = nil
+    TriggerClientEvent("crystal_palace:seat", id, { seated = false, why = reason })
+    local again = (reason == "anchor_unreached" or reason == "animation_interrupted" or reason == "animation_refused")
+        and (r.sitTries or 0) < (tonumber(ncfg.sitTries) or 4)
+    nlog("ride #%d: player %d is no longer seated (%s)%s", r.id, id, reason, again and ": sitting them down again" or "")
+    if again then SetTimeout(1000, function() sitDown(r) end) end
+end)
+
+-- ------------------------------------------------------------------ the ride
+local function record(r, outcome)
+    finished[#finished + 1] = { id = r.id, player = r.player, from = r.from, to = r.to, outcome = outcome,
+                                seconds = (GetGameTimer() - r.started) / 1000 }
+    if #finished > 20 then table.remove(finished, 1) end
+end
+
+local function over(r, outcome)
+    if rides[r.player] == r then rides[r.player] = nil end
+    r.ended = true
+    lastRide[r.player] = GetGameTimer()
+    standUp(r, outcome)
+    record(r, outcome)
+    TriggerClientEvent("crystal_palace:ncart:ride", r.player, { op = "end", id = r.id, why = outcome })
+end
+
+local function fx(r, name, strength, duration)
+    if ncfg.fx == false then return end
+    if type(Open77.effects) ~= "table" or type(Open77.effects.screen) ~= "function" then
+        once("nofx", "this server has no Open77.effects.screen: rides run without the sway")
+        return
+    end
+    local okCall, ok, reason = pcall(Open77.effects.screen, r.player, name, { strength = strength, duration = duration })
+    if not okCall or not ok then
+        nlog("ride #%d: the sway for player %d not shown: %s", r.id, r.player, tostring(okCall and reason or ok))
+    end
+end
+
+local function inCar(r)
+    local pos = Open77.players.position(r.player)
+    if not pos then return true, nil, nil end                   -- no position for a moment: not counted as leaving
+    local car = LY.ride
+    local d = math.sqrt((pos.x - car.x) ^ 2 + (pos.y - car.y) ^ 2 + (pos.z - car.z) ^ 2)
+    local _, sector = CrystalPalace.describe(pos)
+    return (sector and sector.id == car.sector) or d <= (tonumber(ncfg.carRadius) or 16.0), pos, d
+end
+
+local function stepOut(r, why)
+    local st = NC.stations[r.to]
+    local a = st.def.arrive
+    local dest = { pos = { x = a.x, y = a.y, z = a.z, heading = a.heading }, bucket = cfg.bucket,
+                   label = "NCART " .. st.name }
+    local tries = 0
+    local function go()
+        if not Open77.players.get(r.player) then
+            nlog("ride #%d: player %d is gone before stepping out", r.id, r.player)
+            return
+        end
+        tries = tries + 1
+        local okT, refused = CrystalPalace.travel(r.player, dest, "ncart ride #" .. r.id .. " " .. why, function(placed, reason)
+            if placed then
+                nlog("ride #%d: player %d stepped out at %s (%s) after %.1f s", r.id, r.player, st.name, r.to,
+                    (GetGameTimer() - r.started) / 1000)
+                notify(r.player, "success", "NCART: " .. st.name .. ". Mind the gap.", 6000)
+            elseif tries < 2 then
+                nlog("ride #%d: player %d could not step out at %s (%s): trying again in 3 s", r.id, r.player, st.name,
+                    tostring(reason))
+                SetTimeout(3000, go)
+            else
+                stats.failed = stats.failed + 1
+                nlog("ride #%d: player %d could NOT be set down at %s: %s", r.id, r.player, st.name, tostring(reason))
+                notify(r.player, "error", "NCART: the doors would not open at " .. st.name .. ". Try /" ..
+                    (ncfg.command or "ncart") .. " again.")
+            end
+        end)
+        if not okT then
+            if tries < 2 then
+                nlog("ride #%d: stepping out at %s refused (%s): trying again in 3 s", r.id, st.name, tostring(refused))
+                SetTimeout(3000, go)
+            else
+                stats.failed = stats.failed + 1
+                nlog("ride #%d: player %d could NOT be set down at %s: %s", r.id, r.player, st.name, tostring(refused))
+            end
+        end
+    end
+    go()
+end
+
+--- the ride's milestones on its own clock (seconds since it started): { at, kind, text }
+local function milestones(r)
+    local out, scale = {}, r.seconds / r.plan.seconds
+    local p = r.plan
+    local to = NC.stations[r.to]
+    if p.same then
+        local ln = NC.lines[to.line]
+        local t, k, n = 0.0, NC.stations[r.from].index, #ln.stops
+        while k ~= to.index do
+            local e = ln.events[2 * k]
+            t = t + (e.t1 - e.t0)
+            k = (k % n) + 1
+            if k ~= to.index then
+                out[#out + 1] = { at = t * scale, kind = "stop", text = ln.stops[k].name }
+                t = t + NC.dwell
+            end
+        end
+    else
+        local t = 0.0
+        for i, g in ipairs(p.legs) do
+            if i > 1 then
+                local text
+                if g.what == "spur" then
+                    text = ("Under the %s"):format(g.name)
+                elseif g.what == "lift" then
+                    text = ("Train elevator: %s to the %s"):format(g.up and "up" or "down", NC.lines[g.to].name)
+                else
+                    text = ("The %s"):format(g.name)
+                end
+                out[#out + 1] = { at = t * scale, kind = g.what, text = text, up = g.up }
+            end
+            t = t + g.seconds
+        end
+    end
+    return out
+end
+
+local function run(r)
+    local t0 = GetGameTimer()
+    local marks = r.marks
+    local next = 1
+    local from, to = NC.stations[r.from], NC.stations[r.to]
+    fx(r, "drunk", 0.15, 2)
+    notify(r.player, "info", ("NCART: doors closing. %s"):format(#marks > 0 and ("Next: " .. marks[1].text) or ("Next: " .. to.name)), 5000)
+    local misses = 0
+    while rides[r.player] == r do
+        Wait(1000)
+        if rides[r.player] ~= r then return end
+        if not Open77.players.get(r.player) then
+            stats.left = stats.left + 1
+            nlog("ride #%d: player %d left the server during the ride", r.id, r.player)
+            over(r, "player left the server")
+            return
+        end
+        local el = (GetGameTimer() - t0) / 1000
+        while next <= #marks and el >= marks[next].at do
+            local m = marks[next]
+            nlog("ride #%d: player %d at %.1f s: %s", r.id, r.player, el, m.text)
+            if m.kind == "stop" then
+                notify(r.player, "info", ("NCART: %s"):format(m.text), 4000)
+            else
+                notify(r.player, "info", ("NCART: %s"):format(m.text), 5000)
+                if m.kind == "lift" then fx(r, "drunk", 0.2, 4) end
+            end
+            next = next + 1
+        end
+        local aboard, pos, d = inCar(r)
+        if aboard then
+            misses = 0
+        else
+            misses = misses + 1
+            if misses >= (tonumber(ncfg.carMisses) or 2) then
+                stats.walkedOff = stats.walkedOff + 1
+                nlog("ride #%d: player %d walked out of the car at %.1f s (%s, %.0f m from it): set down at %s", r.id,
+                    r.player, el, fmtPos(pos), d or -1, to.name)
+                over(r, "walked out of the car")
+                stepOut(r, "walked off")
+                return
+            end
+        end
+        if el >= r.seconds then
+            stats.arrived = stats.arrived + 1
+            nlog("ride #%d: player %d arrives at %s (%s) after %.1f s (the train's real time %.1f s)", r.id, r.player,
+                to.name, r.to, el, r.plan.seconds)
+            notify(r.player, "info", ("NCART: %s. Doors opening."):format(to.name), 4000)
+            fx(r, "drunk", 0.12, 2)
+            over(r, "arrived")
+            Wait(math.max(0, tonumber(ncfg.standMs) or 1200))
+            stepOut(r, "arrival")
+            return
+        end
+    end
+end
+
+--- a player asks to ride from the platform they stand on to `toText`. Returns true, or false and why.
+local function board(playerId, toText, fromText, via)
+    playerId = tonumber(playerId)
+    stats.asked = stats.asked + 1
+    local function refuse(why)
+        stats.refused = stats.refused + 1
+        nlog("player %d's ride (%s) refused: %s", playerId or -1, tostring(via), why)
+        if playerId then
+            TriggerClientEvent("crystal_palace:ncart:refused", playerId, { why = why })
+            notify(playerId, "warning", "NCART: " .. why, 5000)
+        end
+        return false, why
+    end
+    if not NC.ok then return refuse("NCART is not in this build") end
+    if not playerId or playerId == 0 then return refuse("in game only") end
+    if rides[playerId] then return refuse("already riding (ride #" .. rides[playerId].id .. ")") end
+    local since = lastRide[playerId] and (GetGameTimer() - lastRide[playerId]) or math.huge
+    if since < (tonumber(ncfg.cooldownMs) or 4000) then return refuse("one moment: the doors are still closing") end
+    local to = stationOf(toText)
+    if not to then return refuse(("no station called %q"):format(tostring(toText))) end
+    local pos = Open77.players.position(playerId)
+    if not pos then return refuse("no position yet") end
+    local from, away = platformOf(pos)
+    if fromText then
+        local asked = stationOf(fromText)
+        if asked and asked ~= from then
+            return refuse(("you are not on the %s platform"):format(NC.stations[asked].name))
+        end
+    end
+    if not from then return refuse("stand on an NCART platform to board") end
+    if from == to then return refuse("you are already at " .. NC.stations[to].name) end
+    local T = wallT()
+    local k, left, doors = NC.dwellingAt(from, T)
+    if not k then
+        local kk, leftAgo = NC.dwellingAt(from, T - (tonumber(ncfg.graceS) or 3.0))
+        if kk then
+            k, left = kk, 0
+            nlog("player %d pressed in time for the train that just left %s (train %d)", playerId, from, kk)
+        else
+            local w = NC.nextArrival(from, T)
+            return refuse(("no train at the platform: the next one in %d s"):format(math.ceil(w or 0)))
+        end
+    end
+    local plan, why = NC.plan(from, to)
+    if not plan then return refuse(tostring(why)) end
+    local seconds = math.max(tonumber(ncfg.rideMinS) or 20.0,
+        math.min(tonumber(ncfg.rideMaxS) or 110.0, plan.seconds * (tonumber(ncfg.rideScale) or 0.5)))
+    local r = { id = nextId, player = playerId, from = from, to = to, plan = plan, seconds = seconds, train = k,
+                started = GetGameTimer(), via = via }
+    nextId = nextId + 1
+    r.marks = milestones(r)
+    rides[playerId] = r
+    r.seat = takeSeat(r)
+    stats.started = stats.started + 1
+    local fs, ts = NC.stations[from], NC.stations[to]
+    nlog("ride #%d: player %d boards train %d of the %s at %s (%s, %.1f m from the boarding point; it leaves in %.1f s) for "
+        .. "%s (%s, the %s): %s, the train's real time %.1f s, the ride %.1f s; seat %s (%s)", r.id, playerId, k,
+        NC.lines[fs.line].name, fs.name, from, away or -1, left or 0, ts.name, to, NC.lines[ts.line].name,
+        plan.same and ("%d stop%s on the way"):format(#plan.stops, #plan.stops == 1 and "" or "s") or
+            ("%d legs by the train elevator"):format(#plan.legs), plan.seconds, seconds, tostring(r.seat or "none"), via)
+    -- what the game shows
+    local stops = {}
+    for _, m in ipairs(r.marks) do stops[#stops + 1] = { at = math.floor(m.at * 10 + 0.5) / 10, text = m.text, kind = m.kind } end
+    TriggerClientEvent("crystal_palace:ncart:ride", playerId, {
+        op = "start", id = r.id, from = from, to = to, fromName = fs.name, toName = ts.name, line = fs.line,
+        toLine = ts.line, seconds = seconds, stops = stops, same = plan.same })
+    -- into the car: the seat's aisle (no seat: the car's middle)
+    local s = r.seat and SEATS[r.seat] or nil
+    local spot = s and s.aisle or { x = LY.ride.x, y = LY.ride.y, z = LY.ride.z + 0.05, heading = LY.ride.yaw }
+    local okT, refused = CrystalPalace.travel(playerId, { pos = spot, bucket = cfg.bucket, label = "the NCART car" },
+        "ncart ride #" .. r.id .. " boarding", function(placed, reason)
+            if rides[playerId] ~= r then return end
+            if not placed then
+                stats.failed = stats.failed + 1
+                nlog("ride #%d: player %d could not be taken aboard: %s", r.id, playerId, tostring(reason))
+                notify(playerId, "error", "NCART: boarding failed (" .. tostring(reason) .. ")")
+                over(r, "boarding failed: " .. tostring(reason))
+                return
+            end
+            r.boarded = GetGameTimer()
+            sitDown(r)
+            CreateThread(function() run(r) end)
+        end, { settleMs = 12000 })
+    if not okT then
+        stats.failed = stats.failed + 1
+        rides[playerId] = nil
+        freeSeat(r)
+        record(r, "boarding refused: " .. tostring(refused))
+        TriggerClientEvent("crystal_palace:ncart:ride", playerId, { op = "end", id = r.id, why = "boarding refused" })
+        return refuse("boarding refused: " .. tostring(refused))
+    end
+    return true
+end
+CrystalPalace.ncartBoard = board
+
+RegisterNetEvent("crystal_palace:ncart:board", function(msg)
+    local id = tonumber(source)
+    if not id then return end
+    if type(msg) ~= "table" or type(msg.to) ~= "string" or #msg.to > 40 or (msg.from ~= nil and type(msg.from) ~= "string") then
+        nlog("player %d sent a malformed ride request: dropped", id)
+        return
+    end
+    board(id, msg.to, msg.from, "the destinations list")
+end)
+
+RegisterCommand(ncfg.command or "ncart", function(src, args)
+    local id = tonumber(src)
+    if not id or id == 0 then
+        nlog("/%s is for players on a platform; the console has /cp_ncart", ncfg.command or "ncart")
+        return
+    end
+    local want = table.concat(type(args) == "table" and args or {}, " ")
+    if want == "" then
+        local pos = Open77.players.position(id)
+        local here = pos and platformOf(pos)
+        local names = {}
+        for _, lid in ipairs(NC.order) do
+            for _, stp in ipairs(NC.lines[lid].stops) do names[#names + 1] = stp.id .. " " .. stp.name end
+        end
+        notify(id, "info", ("NCART%s: /%s <station>  --  %s"):format(here and (" at " .. NC.stations[here].name) or "",
+            ncfg.command or "ncart", table.concat(names, ", ")), 12000)
+        return
+    end
+    board(id, want, nil, "/" .. (ncfg.command or "ncart"))
+end, false)
+
+AddEventHandler("playerDropped", function()
+    local id = tonumber(source)
+    local r = id and rides[id]
+    if r then
+        stats.left = stats.left + 1
+        nlog("ride #%d: player %d dropped during the ride", r.id, id)
+        over(r, "player dropped")
+    end
+    if id then lastRide[id] = nil end
+end)
+
+AddEventHandler("onResourceStop", function(name)
+    if name ~= GetCurrentResourceName() then return end
+    for _, r in pairs(rides) do
+        nlog("ride #%d: the resource stops during player %d's ride: stepping them out at %s", r.id, r.player, r.to)
+        standUp(r, "the resource stopped")
+    end
+end)
+
+--- the trains of every line now, the rides, the counts
+function CrystalPalace.ncartStatus()
+    local T, server = wallT()
+    local out = { ("NCART %s on %s (T %.1f): rides asked %d, refused %d, started %d, arrived %d, walked off %d, left %d, failed %d")
+        :format(VERSION, server and "the server's wall clock" or "os.time()", T, stats.asked, stats.refused, stats.started,
+            stats.arrived, stats.walkedOff, stats.left, stats.failed) }
+    for _, lid in ipairs(NC.order) do
+        local ln = NC.lines[lid]
+        local parts = {}
+        for k = 1, ln.trains do
+            local tr = NC.trainAt(lid, k, T)
+            parts[#parts + 1] = ("%d %s %s %.0fs"):format(k, tr.state == "dwell" and "at" or "to", NC.stations[tr.station].name, tr.left)
+        end
+        out[#out + 1] = ("  %s (%d stops, a lap %.0f s, a train every %.0f s): %s"):format(ln.name, #ln.stops, ln.cycle,
+            ln.headway, table.concat(parts, "; "))
+    end
+    local n = 0
+    for _, r in pairs(rides) do
+        n = n + 1
+        out[#out + 1] = ("  ride #%d: player %d %s -> %s, %.0f of %.0f s, seat %s"):format(r.id, r.player, r.from, r.to,
+            (GetGameTimer() - r.started) / 1000, r.seconds, tostring(r.seat or "-"))
+    end
+    for i = math.max(1, #finished - 4), #finished do
+        local f = finished[i]
+        out[#out + 1] = ("  done #%d: player %d %s -> %s: %s after %.0f s"):format(f.id, f.player, f.from, f.to, f.outcome, f.seconds)
+    end
+    return out, n
+end
+
+RegisterCommand("cp_ncart", function(src)
+    local lines = CrystalPalace.ncartStatus()
+    for _, l in ipairs(lines) do nlog("%s", l) end
+    local id = tonumber(src)
+    if id and id > 0 then notify(id, "info", lines[1], 8000) end
+end, false)
+
+if not NC.ok then
+    nlog("%s: this build's layout has no NCART: rides are off", VERSION)
+else
+    local n = 0
+    for _ in pairs(NC.stations) do n = n + 1 end
+    local L = NC.lift
+    nlog("%s: %d lines, %d stations, %d seats in the car (sector %s); trains %.0f m/s, %.1f m/s2, %.0f s at a stop; rides "
+        .. "x%.2f between %.0f and %.0f s; the train elevator %s", VERSION, #NC.order, n, #SEATS, LY.ride.sector, NC.speed,
+        NC.accel, NC.dwell, tonumber(ncfg.rideScale) or 0.5, tonumber(ncfg.rideMinS) or 20, tonumber(ncfg.rideMaxS) or 110,
+        L and ("joins " .. #NC.order .. " lines (landings " .. table.concat((function()
+            local t = {}
+            for _, lid in ipairs(NC.order) do t[#t + 1] = ("%s %.1f"):format(lid, L.landings[lid] or -1) end
+            return t
+        end)(), ", ") .. ")") or "is not in this build")
+end

@@ -427,7 +427,14 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
                              ("client xmas (r29: the server does not answer at first)", "xmas_client_test.lua",
                               ("client/clock.lua", "client/xmas.lua")),
                              ("client xmas (r29: a game without props)", "xmas_client_test.lua",
-                              ("client/clock.lua", "client/xmas.lua"))):
+                              ("client/clock.lua", "client/xmas.lua")),
+                             ("server ncart (r29: NCART rides -- the timetable, boarding, the hidden car, r29b's train elevator)",
+                              "ncart_server_test.lua",
+                              ("shared/config.lua", "server/main.lua", "shared/ncart.lua", "server/ncart.lua")),
+                             ("client ncart (r29: the trains, the platforms' prompt, the destinations' list, the ride strip)",
+                              "ncart_client_test.lua", ("shared/ncart.lua", "client/clock.lua", "client/ncart.lua")),
+                             ("client ncart (r29: a game without props)", "ncart_client_test.lua",
+                              ("shared/ncart.lua", "client/clock.lua", "client/ncart.lua"))):
     lua = runtime()
     if "no weather authority" in title:
         lua.execute("AUTHORITY = false")
@@ -437,6 +444,7 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
     if "without props" in title:
         lua.execute("TERRARIUM_MODE = 'noprops'")
         lua.execute("XMAS_MODE = 'noprops'")
+        lua.execute("NCART_MODE = 'noprops'")
     if "without a wall clock" in title:
         lua.execute("CLOCK_SERVER_MODE = 'nounix'")
     if "without WebUI" in title:
@@ -486,7 +494,7 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
     logname = title.split(" ")[0] + ("-audio-" + (audio_mode or "brendanpage") if title.startswith("client audio") else
                                       "-scanners" if "scanners" in title else "-cctv-view" if "cctv view" in title else "-cctv" if "cctv" in title else "-airlock" if "airlock" in title else "-ncdoors" if "ncdoors" in title else "-doors" if "doors" in title else "-medbay" if "medbay" in title else
                                       "-terrarium" if "terrarium" in title else "-brendan" if "brendan" in title else
-                                      "-xmas" if "xmas" in title else "-clock" if "clock (" in title else "") + ("-noauth" if "no weather" in title else "") + (
+                                      "-xmas" if "xmas" in title else "-ncart" if "ncart" in title else "-clock" if "clock (" in title else "") + ("-noauth" if "no weather" in title else "") + (
         "-noanswer" if "does not answer" in title else "-noprops" if "without props" in title else "-nopage" if "without WebUI" in title else
         "-novoice" if "brendan.voice = false" in title else "-noclips" if "without his voice file" in title else
         "-noaudio" if "without the audio API, Brendan" in title else

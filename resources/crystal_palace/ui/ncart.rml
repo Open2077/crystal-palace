@@ -1,0 +1,75 @@
+<rml>
+<head>
+    <title>NCART</title>
+    <link type="text/rcss" href="nui://open77/open77.rcss"/>
+    <style>
+        body, #root { width: 100%; height: 100%; pointer-events: none; }
+        /* the destinations' list (mode "pick"): a panel on the right, the line colours as chips */
+        #pick { position: absolute; right: 64dp; top: 12%; width: 470dp; pointer-events: auto; background-color: #07101cf2;
+                border-left-width: 4dp; border-color: #e8b04a; padding: 18dp 20dp 14dp 20dp; }
+        #brandrow { flex-direction: row; align-items: center; }
+        #logo { font-family: "Chakra Petch"; font-size: 30dp; color: #f2f6f8; letter-spacing: 4dp; }
+        #sub { font-family: "Roboto Mono"; font-size: 11dp; color: #9aa6b4; letter-spacing: 3dp; margin-left: 12dp; }
+        #here { display: block; font-family: "Chakra Petch"; font-size: 20dp; color: #f2f6f8; margin-top: 8dp; }
+        #doors { display: block; font-family: "Roboto Mono"; font-size: 12dp; color: #8affc1; letter-spacing: 2dp; margin-top: 2dp; }
+        #doors.late { color: #ff8a5c; }
+        #list { margin-top: 12dp; max-height: 430dp; overflow-y: auto; }
+        .group { display: block; font-family: "Roboto Mono"; font-size: 11dp; color: #9aa6b4; letter-spacing: 3dp; margin: 8dp 0dp 3dp 0dp; }
+        .row { flex-direction: row; align-items: center; padding: 5dp 8dp; margin-bottom: 2dp; background-color: #0e1a2a; }
+        .row:hover { background-color: #18283c; }
+        .row.sel { background-color: #22384f; border-left-width: 3dp; border-color: #f2f6f8; }
+        .chip { width: 10dp; height: 22dp; margin-right: 10dp; }
+        .name { font-family: "Chakra Petch"; font-size: 17dp; color: #f2f6f8; flex: 1; }
+        .eta { font-family: "Roboto Mono"; font-size: 12dp; color: #c9a45c; letter-spacing: 1dp; }
+        .via { font-family: "Roboto Mono"; font-size: 10dp; color: #9aa6b4; margin-left: 8dp; }
+        #keys { display: block; font-family: "Roboto Mono"; font-size: 11dp; color: #9aa6b4; letter-spacing: 2dp; margin-top: 10dp; }
+        /* the ride (mode "ride"): a strip at the top of the screen */
+        #ride { position: absolute; left: 0dp; right: 0dp; top: 34dp; align-items: center; }
+        #ridebox { width: 640dp; background-color: #07101ce6; padding: 10dp 18dp 12dp 18dp; border-top-width: 3dp; border-color: #e8b04a; }
+        #rideline { flex-direction: row; align-items: center; }
+        #ridelogo { font-family: "Chakra Petch"; font-size: 18dp; color: #f2f6f8; letter-spacing: 3dp; margin-right: 12dp; }
+        #ridewhat { font-family: "Roboto Mono"; font-size: 12dp; color: #9aa6b4; letter-spacing: 2dp; flex: 1; }
+        #rideeta { font-family: "Roboto Mono"; font-size: 13dp; color: #c9a45c; letter-spacing: 1dp; }
+        #route { display: block; font-family: "Chakra Petch"; font-size: 22dp; color: #f2f6f8; margin-top: 4dp; }
+        #now { display: block; font-family: "Chakra Petch"; font-size: 15dp; color: #8affc1; margin-top: 2dp; }
+        #bar { height: 6dp; background-color: #1b2a3d; margin-top: 8dp; }
+        #fill { height: 6dp; background-color: #e8b04a; }
+    </style>
+</head>
+<body data-model="ncart">
+<div id="root">
+    <div id="pick" class="col" data-if="mode == 'pick'" data-style-border-color="color">
+        <div id="brandrow">
+            <span id="logo">NCART</span>
+            <span id="sub">CRYSTAL PALACE TRANSIT</span>
+        </div>
+        <span id="here">{{here}}</span>
+        <span id="doors" data-class-late="late">{{doors}}</span>
+        <div id="list" class="col">
+            <div data-for="row, i : rows" class="col">
+                <span class="group" data-if="row.group != ''">{{row.group}}</span>
+                <div class="row" data-class-sel="i == sel" data-event-click="pick(i)">
+                    <div class="chip" data-style-background-color="row.color"></div>
+                    <span class="name">{{row.name}}</span>
+                    <span class="eta">{{row.eta}}</span>
+                    <span class="via" data-if="row.via != ''">{{row.via}}</span>
+                </div>
+            </div>
+        </div>
+        <span id="keys">UP / DOWN  choose     ENTER  ride     ESC  close</span>
+    </div>
+    <div id="ride" class="col" data-if="mode == 'ride'">
+        <div id="ridebox" class="col" data-style-border-color="color">
+            <div id="rideline">
+                <span id="ridelogo">NCART</span>
+                <span id="ridewhat">{{what}}</span>
+                <span id="rideeta">{{eta}}</span>
+            </div>
+            <span id="route">{{route}}</span>
+            <span id="now">{{now}}</span>
+            <div id="bar"><div id="fill" data-style-width="pct + '%'" data-style-background-color="color"></div></div>
+        </div>
+    </div>
+</div>
+</body>
+</rml>

@@ -5033,6 +5033,112 @@ ok("NCART turnstiles at every staircase's foot (24)", _gates == 24, _gates)
 _bad_rm = [(k_, g_) for k_, v_ in NCE_.items() for g_ in (v_.get("removed") or [])
            if any(w_ in g_.lower() for w_ in ("slot", "game table", "roulette", "blackjack", "poker", "craps", "baccarat", " bar collision"))]
 ok("nothing of a game's or a bar's made room for a booth", not _bad_rm, _bad_rm[:3])
+# r29b: the train elevator -- the four lines joined: spurs under the south walkways, a lift beside them by the core
+print("== r29b: NCART's train elevator -- the spurs under the walkways, the shaft by the core")
+NLF = NC29.get("lift") or {}
+_sp = NLF.get("spurs") or {}
+_land = NLF.get("landings") or {}
+ok("four spurs (Penthouse, Ring, Palace, Resort), their landings in that order upwards",
+   sorted(_sp) == ["PH", "PL", "RL", "RS"] and _land.get("PH", 0) < _land.get("RL", 0) < _land.get("PL", 0) < _land.get("RS", 0),
+   _land)
+_fl_bot = {}
+for lid_, sp_ in _sp.items():
+    _fb = [box_parts(c_) for c_ in collisions.values() if c_["Name"] == sp_["walkway"] + " floor collision"]
+    _fl_bot[lid_] = min(b_[2] - b_[5] for b_ in _fb) if _fb else None
+ok("each spur's top right under its walkway's floor at its landing (0.04..0.2 m under the floor's collision)",
+   all(_fl_bot[l_] is not None and 0.04 <= _fl_bot[l_] - (_land[l_] + 5.0) <= 0.2 for l_ in _sp),
+   {l_: (_land.get(l_), _fl_bot.get(l_)) for l_ in _sp})
+_st_th = {}
+for s_ in NCS_:
+    _st_th.setdefault(s_["line"], []).append(s_["th"])
+_bad_j = []
+for lid_, sp_ in _sp.items():
+    j_ = sp_["junction"]
+    R0_ = next(l_["r"] for l_ in NCL if l_["id"] == lid_)
+    half_ = math.degrees(math.asin(45.0 / R0_))
+    if j_["off"] > 0.2:
+        _bad_j.append((lid_, "off its line", j_["off"]))
+    for th_ in _st_th.get(lid_, []):
+        if abs(((j_["th"] - th_ + 180.0) % 360.0) - 180.0) < half_ + 1.0:
+            _bad_j.append((lid_, "in a station", th_))
+    if abs(sp_["path"][0][2] - next(l_["z"]["deck"] for l_ in NCL if l_["id"] == lid_)) > 1e-3:
+        _bad_j.append((lid_, "not at its loop's deck"))
+ok("each spur leaves its loop on the loop's line, at its deck, clear of the line's stations", not _bad_j, _bad_j)
+# the tube's way: nothing of the palace's (any project but NCART's own) inside it, end to end
+_bad_t = {}
+_grade = 0.0
+for lid_, sp_ in _sp.items():
+    P_ = sp_["path"]
+    for i in range(len(P_) - 1):
+        a_, b_ = P_[i], P_[i + 1]
+        dx_, dy_ = b_[0] - a_[0], b_[1] - a_[1]
+        Lh_ = math.hypot(dx_, dy_)
+        if Lh_ < 1e-6:
+            continue
+        _grade = max(_grade, abs(b_[2] - a_[2]) / Lh_)
+        nx_, ny_ = -dy_ / Lh_, dx_ / Lh_
+        for k in range(int(Lh_ / 2.0) + 1):
+            f_ = k / max(1, int(Lh_ / 2.0))
+            x_, y_, z_ = a_[0] + dx_ * f_, a_[1] + dy_ * f_, a_[2] + (b_[2] - a_[2]) * f_
+            for t_ in (-2.6, 0.0, 2.6):
+                for dz_ in (0.4, 2.5, 4.6):
+                    pt_ = (x_ + nx_ * t_, y_ + ny_ * t_, z_ + dz_)
+                    for c_ in hits(pt_) + hits_c(pt_):
+                        _bad_t.setdefault(lid_, []).append((c_["Name"], round(x_, 1), round(y_, 1), round(z_ + dz_, 1)))
+ok("nothing of the palace in any spur's tube (every 2 m, 9 points across it)", not _bad_t,
+   {k_: (len(v_), v_[0]) for k_, v_ in _bad_t.items()})
+ok("the spurs climb at most 10 %% (%.2f %%)" % (_grade * 100.0), _grade <= 0.1 + 0.002)
+_bad_u = []
+for lid_, sp_ in _sp.items():
+    for x_, y_, z_ in sp_["path"]:
+        if y_ > CY - 200.0 and (abs(x_ - NLF["bay"]["x_spur"]) > 0.01 or z_ + 5.0 > _fl_bot[lid_] - 0.04):
+            _bad_u.append((lid_, x_, y_, z_))
+    if sp_["path"][-1][:2] != [NLF["bay"]["x_spur"], NLF["bay"]["y1"]]:
+        _bad_u.append((lid_, "ends at", sp_["path"][-1]))
+ok("inside r 200 every spur runs on the walkways' axis under its walkway's floor, to its bay's end by the shaft", not _bad_u,
+   _bad_u[:3])
+SHF = NLF.get("shaft") or {}
+def _xy_extent(c_):
+    x_, y_, z_, hx_, hy_, hz_, a_ = box_parts(c_)
+    ex_ = abs(hx_ * math.cos(a_)) + abs(hy_ * math.sin(a_))
+    ey_ = abs(hx_ * math.sin(a_)) + abs(hy_ * math.cos(a_))
+    return x_ - ex_, x_ + ex_, y_ - ey_, y_ + ey_
+
+
+_wglass = [_xy_extent(c_) for c_ in collisions.values() if c_["Name"].endswith(" glass collision") and c_["Name"].startswith(
+    tuple(sp_["walkway"] for sp_ in _sp.values()))]
+_wglass = [e_ for e_ in _wglass if e_[2] <= (NLF.get("shaft") or {}).get("y1", 0) and e_[3] >= (NLF.get("shaft") or {}).get("y0", 0)]
+_glass_x = max([e_[1] for e_ in _wglass] or [float("inf")])
+ok("the shaft beside the walkways (their glass's collision ends at x %.2f, the shaft starts at %.2f)" % (_glass_x, SHF.get("x0", 0)),
+   SHF and SHF["x0"] >= _glass_x + 0.2)
+ok("the shaft from under the lowest bay (%.2f) to under the resort walkway's floor (%.2f < %.2f)" % (
+    SHF.get("z0", 0), SHF.get("z1", 0), _fl_bot.get("RS") or 0),
+   SHF and SHF["z0"] < min(_land.values()) - 0.75 and SHF["z1"] < (_fl_bot.get("RS") or 0) + 0.95 and SHF["z1"] > max(_land.values()) + 5.0)
+_bad_s = []
+z_ = SHF.get("z0", 0) + 0.5
+while SHF and z_ < SHF["z1"] - 0.3:
+    for fx_ in (0.15, 0.5, 0.85):
+        for fy_ in (0.1, 0.5, 0.9):
+            pt_ = (SHF["x0"] + (SHF["x1"] - SHF["x0"]) * fx_, SHF["y0"] + (SHF["y1"] - SHF["y0"]) * fy_, z_)
+            for c_ in hits(pt_) + hits_c(pt_):
+                _bad_s.append((c_["Name"], round(z_, 1)))
+    z_ += 2.0
+ok("nothing of the palace inside the shaft (every 2 m up, 9 points across)", not _bad_s, _bad_s[:3])
+_west = [o_ for o_ in n_added.values() if o_["Name"] == "ncart train elevator shaft west"]
+_bad_w = []
+for o_ in _west:
+    zz_ = design(o_["Transform"]["Position"])[2]
+    h_ = 4.001 * o_["Transform"]["Scale"]["Z"]
+    for l_, zl_ in _land.items():
+        if zz_ < zl_ + 5.0 - 0.01 and zz_ + h_ > zl_ - 0.75 + 0.01:
+            _bad_w.append((l_, round(zz_, 2), round(h_, 2)))
+ok("the shaft's west face open at every landing (the bays run into it)", _west and not _bad_w, (len(_west), _bad_w[:3]))
+_tube_n = {lid_: sum(1 for o_ in n_added.values() if o_["Name"].startswith("ncart %s train elevator spur" % l_["name"].lower()))
+           for lid_ in _sp for l_ in NCL if l_["id"] == lid_}
+ok("each spur built (track, walls, ceiling, skin, top and underside: 8 pieces a chord at least)",
+   all(v_ >= 8 * 20 for v_ in _tube_n.values()), _tube_n)
+ok("the link train: one unit; the lift's speeds set", (NLF.get("train") or {}).get("units") == 1
+   and all(k_ in (NLF.get("speed") or {}) for k_ in ("spur", "lift", "traverse", "dwell")), NLF.get("speed"))
 ok("the NCART project under NCWE Studio's 64 MiB (%.2f MiB)" % (os.path.getsize(NC_PATH) / 1048576.0 if NC_PATH else 0),
    NC_PATH and os.path.getsize(NC_PATH) < 64 * 1048576)
 

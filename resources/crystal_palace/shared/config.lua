@@ -78,6 +78,28 @@ CrystalPalace.config = {
     -- only when it was on, so another resource's setting is never changed).
     landing = { guardMs = 12000, everyMs = 250, dropM = 3.0, nearM = 8.0, maxPins = 3, fallShield = true },
 
+    -- r29: NCART -- four hidden lines (shared/ncart.lua: the timetable every game draws its trains from, on the
+    -- server's clock). A player on a platform with a train standing there boards with E (client/ncart.lua: the
+    -- destinations' list) or /ncart <station>: they are taken into the line's hidden car, sat down (the chair posture),
+    -- ride while the overlay shows the stops (and, to another line, r29b's train elevator), stand up and step out on
+    -- the destination's platform. The ride lasts the train's real time scaled by rideScale, between rideMinS and rideMaxS.
+    ncart = {
+        command = "ncart",             -- /ncart <station id or name>: board from the platform you stand on (everyone)
+        boardRadius = 14.0,            -- this close to a station's boarding point (and within boardDz up or down) boards
+        boardDz = 3.5,
+        graceS = 3.0,                  -- a train that left this long ago still takes a player who pressed E in time
+        rideScale = 0.5,               -- a ride takes the train's real time times this ...
+        rideMinS = 20.0,               -- ... at least this ...
+        rideMaxS = 110.0,              -- ... at most this
+        cooldownMs = 4000,             -- per player, between the end of a ride and the next
+        carRadius = 16.0,              -- during a ride, further than this from the hidden car (and out of sector NCR) is
+        carMisses = 2,                 -- ... leaving it: after this many looks in a row the ride ends at its destination
+        sitTries = 4,                  -- the chair posture asked again this many times (a fresh move is refused a moment)
+        forward = 0.40, up = 0.05,     -- the posture's chair: in front of the seat's pivot, over the car's floor
+        standMs = 1200,                -- between standing up and stepping out
+        fx = true,                     -- a little sway at departure and in the train elevator (Open77.effects.screen)
+    },
+
     shuttle = {
         command = "shuttle",           -- open to every player
         aliases = { "cp_shuttle" },    -- the same command under another name (in case another resource owns /shuttle)

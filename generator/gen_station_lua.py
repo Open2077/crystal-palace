@@ -286,6 +286,94 @@ if XM:
     emit("        },")
     emit("        headlamp = { forward = %s, up = %s }," % (num(float(XM["headlamp"]["forward"])), num(float(XM["headlamp"]["up"]))))
     emit("    },")
+NC = (L.get("r29") or {}).get("ncart")
+if NC:
+    def xyz(p_, n=3):
+        x_, y_, z_ = w(p_[0], p_[1], p_[2])
+        return "x = %s, y = %s, z = %s" % (num(round(x_, n)), num(round(y_, n)), num(round(z_, n)))
+    emit("    -- r29: NCART (shared/ncart.lua, server/ncart.lua, client/ncart.lua): four hidden lines, each a closed loop the trains")
+    emit("    -- run round counter-clockwise (verts in world x, y; s = metres along the loop from its first vertex); the stations")
+    emit("    -- (s: the platform's middle; board: where E boards on the platform; arrive: where a ride ends, facing out of the")
+    emit("    -- track; sector: the platform's NCS sector); the hidden car riders sit in (sector NCR) and its seats; the trains'")
+    emit("    -- make-up; the timing; r29b: the train elevator joining the lines (spurs from each loop under the south walkways to")
+    emit("    -- a lift beside them by the core: the junction's s on its loop, the spur's path from there in world x, y, z).")
+    emit("    ncart = {")
+    tm_ = NC["timing"]
+    emit("        timing = { speed = %s, accel = %s, dwell = %s, doorsClose = %s }," % (
+        num(float(tm_["speed"])), num(float(tm_["accel"])), num(float(tm_["dwell"])), num(float(tm_["doors_close"]))))
+    tr_ = NC["train"]
+    emit("        train = { units = %d, unitLen = %s, gap = %s, front = %s, back = %s, appearance = %s, halfWidth = %s, height = %s," % (
+        tr_["units"], num(float(tr_["unit_len"])), num(float(tr_["gap"])), num(float(tr_["front"])), num(float(tr_["back"])),
+        json.dumps(tr_["appearance"]), num(float(tr_["half_width"])), num(float(tr_["height"]))))
+    emit("            parts = { %s } }," % ", ".join(json.dumps(m_) for m_ in tr_["parts"]))
+    emit("        lines = {")
+    for ln_ in NC["lines"]:
+        z_ = ln_["z"]
+        emit("            { id = %s, name = %s, color = %s, loop = %s, trains = %d, deck = %s, train = %s, plat = %s," % (
+            json.dumps(ln_["id"]), json.dumps(ln_["name"]), json.dumps(ln_["color"]), num(round(float(ln_["loop"]), 3)),
+            ln_["trains"], num(round(z_["deck"] + sz, 3)), num(round(z_["train"] + sz, 3)), num(round(z_["plat"] + sz, 3))))
+        emit("              stations = { %s }," % ", ".join(json.dumps(s_) for s_ in ln_["stations"]))
+        vv_ = []
+        for x_, y_ in ln_["verts"]:
+            wx_, wy_, _ = w(x_, y_, 0.0)
+            vv_.append("{ %s, %s }" % (num(round(wx_, 3)), num(round(wy_, 3))))
+        emit("              verts = {")
+        for k_ in range(0, len(vv_), 6):
+            emit("                  %s," % ", ".join(vv_[k_:k_ + 6]))
+        emit("              } },")
+    emit("        },")
+    emit("        stations = {")
+    for st_ in NC["stations"]:
+        b_ = st_["board"]
+        a_ = st_["arrive"]
+        e_ = st_.get("entrance") or {}
+        emit("            %s = { line = %s, name = %s, s = %s, sector = %s, th = %s," % (
+            st_["id"], json.dumps(st_["line"]), json.dumps(st_["name"]), num(round(float(st_["s"]), 3)), json.dumps(st_["sector"]),
+            num(float(st_["th"]))))
+        emit("                board = { %s }, arrive = { %s, heading = %s }," % (
+            xyz(b_), xyz(a_), num(float(a_[3]))))
+        if e_.get("door_pos"):
+            emit("                door = { id = %s, %s, heading = %s }, booth = %s }," % (
+                json.dumps(e_.get("door")), xyz(e_["door_pos"]), num(float(e_["door_pos"][3])), json.dumps(e_.get("sector"))))
+        else:
+            emit("            },")
+    emit("        },")
+    rd_ = NC["ride"]
+    emit("        ride = { %s, yaw = %s, sector = %s }," % (xyz((rd_["x"], rd_["y"], rd_["z"])), num(float(rd_["yaw"])),
+                                                         json.dumps(rd_["sector"])))
+    emit("        seats = {")
+    for st_ in NC["seats"]:
+        emit("            { %s, heading = %s }," % (xyz(st_), num(float(st_[3]))))
+    emit("        },")
+    LF = NC.get("lift")
+    if LF:
+        sh_ = LF["shaft"]
+        x0_, y0_, z0_ = w(sh_["x0"], sh_["y0"], sh_["z0"])
+        x1_, y1_, z1_ = w(sh_["x1"], sh_["y1"], sh_["z1"])
+        bx_, by_, _ = w(LF["bay"]["x_spur"], LF["bay"]["y"], 0.0)
+        lx_, _, _ = w(LF["bay"]["x_lift"], 0.0, 0.0)
+        sp_ = LF["speed"]
+        emit("        lift = {")
+        emit("            shaft = { x0 = %s, y0 = %s, z0 = %s, x1 = %s, y1 = %s, z1 = %s }," % tuple(
+            num(round(v_, 3)) for v_ in (x0_, y0_, z0_, x1_, y1_, z1_)))
+        emit("            bay = { x = %s, y = %s, liftX = %s },   -- a train in a bay stands here (its middle); the traverser takes it to liftX" % (
+            num(round(bx_, 3)), num(round(by_, 3)), num(round(lx_, 3))))
+        emit("            landings = { %s }," % ", ".join("%s = %s" % (k_, num(round(v_ + sz, 3))) for k_, v_ in sorted(LF["landings"].items(), key=lambda kv: kv[1])))
+        emit("            speed = { spur = %s, accel = %s, traverse = %s, lift = %s, liftAccel = %s, dwell = %s }," % (
+            num(float(sp_["spur"])), num(float(sp_["accel"])), num(float(sp_["traverse"])), num(float(sp_["lift"])),
+            num(float(sp_["lift_accel"])), num(float(sp_["dwell"]))))
+        emit("            spurs = {")
+        for lid_, s2_ in sorted(LF["spurs"].items()):
+            emit("                %s = { junction = %s, length = %s, stop = %s, walkway = %s, path = {" % (
+                lid_, num(round(float(s2_["junction"]["loop_s"]), 3)), num(round(float(s2_["length"]), 3)),
+                num(round(float(s2_["stop"]), 3)), json.dumps(s2_["walkway"])))
+            pp_ = ["{ %s }" % xyz(q_, 2) for q_ in s2_["path"]]
+            for k_ in range(0, len(pp_), 4):
+                emit("                    %s," % ", ".join(pp_[k_:k_ + 4]))
+            emit("                } },")
+        emit("            },")
+        emit("        },")
+    emit("    },")
 emit("}")
 emit("""
 local layout = CrystalPalace.layout
