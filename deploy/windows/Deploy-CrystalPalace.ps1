@@ -115,12 +115,18 @@ try {
     Say "confirmed: LIVE"
   }
 
-  Say "1/2 upload: type the password of $User@$Server when asked" "Yellow"
+  Say "1/2 upload: your SSH login to $User@$Server (your key, or its password if it asks)" "Yellow"
   & scp -o StrictHostKeyChecking=accept-new "$payload" "${User}@${Server}:/tmp/cp-kit.tgz"
-  if ($LASTEXITCODE -ne 0) { throw "upload failed (scp exit $LASTEXITCODE)" }
+  if ($LASTEXITCODE -ne 0) {
+    if ($LASTEXITCODE -eq 255) {
+      Say "The server did not let this PC log in (Permission denied: your SSH key was not accepted, or no key was offered)." "Red"
+      Say "Nothing was uploaded or changed. Check that  ssh $User@$Server  logs you in from PowerShell (your key loaded), then run this again." "Red"
+    }
+    throw "upload failed (scp exit $LASTEXITCODE)"
+  }
   Say "uploaded to /tmp/cp-kit.tgz"
 
-  Say "2/2 deploy: the password again for the login, then the same password for sudo (1-3 minutes per server)" "Yellow"
+  Say "2/2 deploy: the SSH login again, then your sudo password on the server (1-3 minutes per server)" "Yellow"
   & ssh -t -o StrictHostKeyChecking=accept-new "${User}@${Server}" $remote
   if ($LASTEXITCODE -ne 0) {
     throw "deploy.sh reported a failure (exit $LASTEXITCODE): read the lines above -- the server that failed was put back; with -Where Both, live is only touched after staging passed"
