@@ -82,7 +82,10 @@ try {
     if ($answer.Trim().ToUpper() -ne "LIVE") { throw "stopped, nothing changed (you typed '$answer')" }
   }
   Say "type the password for the login, then the same password for sudo" "Yellow"
-  & ssh -t -o StrictHostKeyChecking=accept-new "${User}@${Server}" $remote
+  # r29: your key when this PC has one the server takes, else the server's password prompt (when it allows passwords)
+  $auth = @("-o", "PreferredAuthentications=publickey,keyboard-interactive,password", "-o", "PasswordAuthentication=yes",
+            "-o", "KbdInteractiveAuthentication=yes", "-o", "NumberOfPasswordPrompts=3")
+  & ssh -t -o StrictHostKeyChecking=accept-new @auth "${User}@${Server}" $remote
   if ($LASTEXITCODE -ne 0) { throw "rollback.sh reported a failure (exit $LASTEXITCODE): read the lines above" }
   $ok = $true
   Say "DONE: $Name is back as it was before the newest Crystal Palace deploy." "Green"

@@ -115,19 +115,23 @@ try {
     Say "confirmed: LIVE"
   }
 
-  Say "1/2 upload: your SSH login to $User@$Server (your key, or its password if it asks)" "Yellow"
-  & scp -o StrictHostKeyChecking=accept-new "$payload" "${User}@${Server}:/tmp/cp-kit.tgz"
+  Say "1/2 upload: log in to $User@$Server -- type the server's password when it asks (a loaded SSH key logs in without asking)" "Yellow"
+  # r29: your key when this PC has one the server takes, else the server's password prompt (when the server allows
+  # password logins) -- set here so an ssh config that turns passwords off for this host does not stop the prompt
+  $auth = @("-o", "PreferredAuthentications=publickey,keyboard-interactive,password", "-o", "PasswordAuthentication=yes",
+            "-o", "KbdInteractiveAuthentication=yes", "-o", "NumberOfPasswordPrompts=3")
+  & scp -o StrictHostKeyChecking=accept-new @auth "$payload" "${User}@${Server}:/tmp/cp-kit.tgz"
   if ($LASTEXITCODE -ne 0) {
     if ($LASTEXITCODE -eq 255) {
-      Say "The server did not let this PC log in (Permission denied: your SSH key was not accepted, or no key was offered)." "Red"
-      Say "Nothing was uploaded or changed. Check that  ssh $User@$Server  logs you in from PowerShell (your key loaded), then run this again." "Red"
+      Say "The server did not let this PC log in. Nothing was uploaded or changed." "Red"
+      Say "If it said  Permission denied (publickey)  without asking for a password, the server takes SSH keys only: load the key that logs you in (ssh-add), then run this again." "Red"
     }
     throw "upload failed (scp exit $LASTEXITCODE)"
   }
   Say "uploaded to /tmp/cp-kit.tgz"
 
-  Say "2/2 deploy: the SSH login again, then your sudo password on the server (1-3 minutes per server)" "Yellow"
-  & ssh -t -o StrictHostKeyChecking=accept-new "${User}@${Server}" $remote
+  Say "2/2 deploy: log in again (the same password), then your sudo password on the server (1-3 minutes per server)" "Yellow"
+  & ssh -t -o StrictHostKeyChecking=accept-new @auth "${User}@${Server}" $remote
   if ($LASTEXITCODE -ne 0) {
     throw "deploy.sh reported a failure (exit $LASTEXITCODE): read the lines above -- the server that failed was put back; with -Where Both, live is only touched after staging passed"
   }
