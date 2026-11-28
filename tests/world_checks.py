@@ -1010,7 +1010,8 @@ _uniq = []
 for s in L["sectors"]:
     if s["id"] not in _uniq:
         _uniq.append(s["id"])
-_scr_want = [u_ for u_ in _uniq if u_ not in ("LX", "CN", "VP", "VH", "VS", "T3B", "SHB", "T3C", "SHC", "WL")]   # r28c: WL shares C0's   # r28: docks 2 and 3 share T3's and SH's   # r20: the wall is full; LX gave its screen to W2C (r21: CN shares L4's; r22: the VIP rooms W2C's)
+_scr_want = [u_ for u_ in _uniq if u_ not in ("LX", "CN", "VP", "VH", "VS", "T3B", "SHB", "T3C", "SHC", "WL")
+             and not (u_.startswith("NC") and u_[2:3] in ("S", "R"))]   # r29: the NCART's stations and car are hidden: no screens   # r28c: WL shares C0's   # r28: docks 2 and 3 share T3's and SH's   # r20: the wall is full; LX gave its screen to W2C (r21: CN shares L4's; r22: the VIP rooms W2C's)
 # r28b: six screens in the middle of the fourth row are the CCTV's (CCTV1..6): penthouses PH13..PH18 gave theirs
 _cctv_scr = ["CCTV%d" % i_ for i_ in range(1, 7)] if (L.get("r28b") or {}).get("cctv") else []
 if _cctv_scr:

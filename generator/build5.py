@@ -761,6 +761,7 @@ exec(open("build28c.py").read())        # r28c: the West Lift -- a third lift in
 exec(open("build29_dome.py").read())    # r29: the Sky Deck's glass dome; the Head Admin Dome 25 m higher
 exec(open("build29_xmas.py").read())    # r29: the Sky Deck's Christmas tree, its presents, dais and track -- a project of its own
 exec(open("build29_pool.py").read())    # r29: pool tables in the chill areas (8-ball: crystal_palace_games)
+exec(open("build29_ncart.py").read())   # r29: NCART, the Palace Line -- a hidden rail loop under the casino, six stations
 exec(open("build5_shift.py").read())
 p.save(dst)
 CASINO_P.save(_casino_path)
@@ -772,7 +773,7 @@ print("lights project:", dict(LIGHTS_P.count), "| added", len(LIGHTS_P.added), "
 SKYPORT_P.save(_skyport_path)
 print("sky port project:", dict(SKYPORT_P.count), "| added", len(SKYPORT_P.added), "elements", len(SKYPORT_P.elements),
       "collisions", len(SKYPORT_P.collisions), "| %.2f MiB" % (SKYPORT_P.saved_bytes / 1048576.0))
-for _xp_name, _xp_var, _xp_path in (("christmas", "XMAS_P", "_xmas_path"),):   # r29: the projects of their own
+for _xp_name, _xp_var, _xp_path in (("christmas", "XMAS_P", "_xmas_path"), ("ncart", "NCART_P", "_ncart_path")):   # r29
     _xp = globals().get(_xp_var)
     if _xp is not None:
         _xp.save(globals()[_xp_path])
