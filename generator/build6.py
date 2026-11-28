@@ -198,9 +198,11 @@ def wall_plate_at(text, th_wall, side, F, r, z_off=PLATE_Z, scale=2.2, app=PLATE
 # ================================================================== C6 North Lift
 p.folder("CP C6 North Lift", "#F2C14E")
 SR_F1 = 4395.0     # r15 (kit r15): the Staff Residences round the spire under the Sky Deck (build14_staff.py)
-NORTH_LIFT = lift_mega("North Lift", GLB_X, GLB_Y, 180, SL_Z, (
-    (SL_Z, "Food Hall - Arms Market"), (SPOKE_U_Z, "Grand Hotel"), (SR_F1, "Staff Residences (staff only)"),
-    (DECK_Z, "Sky Port - Sky Deck"), (ADMIN_Z, "Head Admin Dome (staff only)")), speed=20, start=3)
+TH_Z = 3950.0      # r30: the Holo Opera House's stop -- the bridge north through the stem's waist (build30_theater.py)
+NORTH_LIFT = lift_mega("North Lift", GLB_X, GLB_Y, 180, TH_Z, (
+    (TH_Z, "Holo Opera House"), (SL_Z, "Food Hall - Arms Market"), (SPOKE_U_Z, "Grand Hotel"),
+    (SR_F1, "Staff Residences (staff only)"), (DECK_Z, "Sky Port - Sky Deck"), (ADMIN_Z, "Head Admin Dome (staff only)")),
+    speed=20, start=4)
 
 # portals on the spire's faces where the two lifts let people out: r8 (build8.py) builds airlock gates on the spire's
 # facets instead of the r6c pylons and signs that stood on a flat line in front of them
@@ -616,7 +618,7 @@ sector_lb = dict(id="LB", name="Casino back office", kind="ring", a0=-129.0, a1=
                  z0=ZL - 2.0, z1=FL + OFF_H + 0.5, guard="staff")
 SECTORS.insert(0, sector_lb)
 north = [
-    dict(id="C6", name="North Lift", kind="cyl", x=GLB_X, y=GLB_Y, r=4.5, z0=SL_Z - 6.0, z1=ADMIN_Z + 9.0),
+    dict(id="C6", name="North Lift", kind="cyl", x=GLB_X, y=GLB_Y, r=4.5, z0=TH_Z - 6.0, z1=ADMIN_Z + 9.0),
     dict(id="C7", name="North walkway (casino ring)", kind="box", x0=XB0 - 1.0, x1=XB1 + 1.0, y0=YB_DOOR - 0.3,
          y1=YN_GLASS - 1.6, z0=SL_Z - 2.0, z1=SL_Z + 11.0),
     dict(id="C8", name="North walkway (resort ring)", kind="box", x0=XB0 - 1.0, x1=XU1 + 1.0, y0=YB_DOOR - 0.3,
@@ -653,7 +655,7 @@ HOTEL_LAYOUT = {"rooms": {str(n): HOTEL_ROOMS[n] for n in sorted(HOTEL_ROOMS)}, 
                 "rows": {"in": [412.0, 421.0], "out": [425.0, 437.0]}, "floor": FU, "height": HZ_N,
                 "suites": {"sector": "U4", "r_max": 427.0}}
 NORTH_INFO = {"lift": {"x": GLB_X, "y": GLB_Y, "floors": [f["Height"] for f in NORTH_LIFT["Floors"]],
-                       "names": [f["Name"] for f in NORTH_LIFT["Floors"]], "base_z": SL_Z}}
+                       "names": [f["Name"] for f in NORTH_LIFT["Floors"]], "base_z": TH_Z}}      # r30: from the opera's stop
 print("r6c build6: +%d meshes, +%d lights, +%d collisions, %d hotel rooms, %d sectors" % (
     len(p.added) - SIX["meshes"], p.count["lights"] - SIX["lights"], len(p.collisions) - SIX["collisions"], ROOM_COUNT[0],
     len(SECTORS)))

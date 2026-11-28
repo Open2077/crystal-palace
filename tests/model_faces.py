@@ -25,7 +25,8 @@ MODELS_DIR = os.path.join(HERE, "..", "generator", "models")
 sys.path.insert(0, MODELS_DIR)
 from meshkit import Mesh  # noqa: E402
 
-MODULES = ["m_xmas", "m_xmas2", "m_pool", "m_skydome", "m_dome", "m_snow", "m_snowman", "m_spa", "m_rotunda"]
+MODULES = ["m_xmas", "m_xmas2", "m_pool", "m_skydome", "m_dome", "m_snow", "m_snowman", "m_spa", "m_rotunda", "m_theater",
+           "m_cradles"]
 LIMITS = {   # model: (largest hole share, why it may show some)
     "cp_fire_pit": (0.008, "the stone ring flattened where it meets the floor (seen only from under the floor)"),
     "cp_ice_crystals": (0.002, "the crystals' feet at the floor"),
@@ -87,6 +88,33 @@ VIEWS = {
                             ((0.0, 0.0, 1.5), (3.0, 0.0, 1.0)), ((0.0, 0.0, 1.5), (-3.0, 0.0, 1.0)),
                             ((0.0, 0.0, 1.5), (0.0, 0.0, 3.0)), ((0.0, 4.2, 1.2), (0.0, 0.0, 1.0))]),
 }
+
+
+# r30: the Holo Opera House (m_theater): its hall, tiers, stage and foyer are seen only from inside (the round wall's
+# back, the tiers' wall side, the stage house's outside are hidden in the building); the eyes below stand where people
+# do: the stalls, the tiers' corridors and rows, a box, the stage, the foyer, the stair towers and their passages
+_TH_HALL = [((0.0, -36.0, 1.6), (0.0, 40.0, 10.0)), ((0.0, -36.0, 1.6), (-40.0, 0.0, 5.0)), ((0.0, -36.0, 1.6), (40.0, 0.0, 5.0)),
+            ((0.0, -36.0, 1.6), (0.0, 0.0, 48.0)), ((0.0, 15.0, -2.4), (0.0, -40.0, 10.0)), ((0.0, 15.0, -2.4), (-40.0, 0.0, 12.0)),
+            ((0.0, 15.0, -2.4), (40.0, 0.0, 12.0)), ((-25.0, -5.0, -0.2), (30.0, 10.0, 20.0)), ((-40.3, 0.0, 10.45), (40.0, 0.0, 10.0)),
+            ((-40.3, 0.0, 10.45), (-38.0, 25.0, 10.0)), ((-40.3, 0.0, 10.45), (-38.0, -25.0, 10.0)), ((0.0, -36.5, 29.0), (0.0, 40.0, 10.0)),
+            ((0.0, -40.3, 31.4), (30.0, -20.0, 31.0)), ((30.5, 23.5, 17.0), (-10.0, 30.0, 6.0)), ((30.5, 23.5, 17.0), (0.0, 0.0, 17.0)),
+            ((0.0, 44.0, -0.8), (0.0, -40.0, 15.0)), ((0.0, 44.0, -0.8), (-40.0, 0.0, 20.0)), ((0.0, 44.0, -0.8), (40.0, 0.0, 20.0))]
+_TH_STAGE = _TH_HALL[:8] + [((0.0, 44.0, -0.8), (0.0, 62.0, 20.0)), ((0.0, 44.0, -0.8), (36.0, 44.0, 20.0)),
+                            ((0.0, 44.0, -0.8), (-36.0, 44.0, 20.0)), ((0.0, 44.0, -0.8), (0.0, 44.0, 56.0)),
+                            ((20.0, 58.0, 1.0), (-20.0, 30.0, 10.0))]
+_TH_FOYER = [((0.0, -62.0, 1.7), (0.0, -44.0, 3.0)), ((0.0, -62.0, 1.7), (40.0, -50.0, 8.0)), ((0.0, -62.0, 1.7), (-40.0, -50.0, 8.0)),
+             ((0.0, -46.0, 1.7), (0.0, -64.0, 10.0)), ((0.0, -54.0, 1.7), (0.0, -54.0, 20.0)), ((38.0, -37.5, 1.7), (38.0, -37.5, 34.0)),
+             ((33.6, -42.4, 1.7), (40.0, -33.0, 6.0)), ((33.6, -32.6, 10.45), (40.0, -42.0, 9.0)), ((33.6, -32.6, 10.45), (30.0, -29.0, 10.0)),
+             ((31.3, -30.4, 10.45), (34.0, -33.0, 10.0)), ((-33.6, -32.6, 24.45), (-40.0, -42.0, 22.0)), ((40.0, -40.0, 29.5), (34.0, -33.0, 31.0))]
+for _k in ("cp_th_tiers", "cp_th_hall", "cp_th_proscenium"):
+    VIEWS[_k] = ("interior", _TH_HALL)
+_TH_ROOM = ("cp_th_hall", "cp_th_tiers", "cp_th_proscenium", "cp_th_curtains", "cp_th_stage", "cp_th_foyer", "cp_th_exterior")
+SCENES = {k: _TH_ROOM for k in _TH_ROOM}           # seen together (the foyer's doors open into the hall, the bridge's into
+                                                   # the foyer: the outside is seen with what is in it)
+VIEWS["cp_th_stage"] = ("interior", _TH_STAGE)
+VIEWS["cp_th_foyer"] = ("interior", _TH_FOYER)
+for _k in ("cp_th_seats_stalls_a", "cp_th_seats_stalls_b", "cp_th_seats_tiers_a", "cp_th_seats_tiers_b"):
+    VIEWS[_k] = ("above",)
 
 
 def tri_soup(m):
@@ -152,7 +180,9 @@ def _raster(sx, sy, sd, T, ok, seen_ok, shade, res, persp):
                 w0 = ((xb[chunk][:, None] - cx) * (yc[chunk][:, None] - cy) - (xc[chunk][:, None] - cx) * (yb[chunk][:, None] - cy)) / ar
                 w1 = ((xc[chunk][:, None] - cx) * (ya[chunk][:, None] - cy) - (xa[chunk][:, None] - cx) * (yc[chunk][:, None] - cy)) / ar
                 w2 = 1.0 - w0 - w1
-                ins = valid & (w0 >= -1e-9) & (w1 >= -1e-9) & (w2 >= -1e-9)
+                # r30: a little slack on the edges -- two triangles sharing an edge through a pixel's centre both
+                # missed it by rounding (cracks along a quad's diagonal read as holes behind a landing's underside)
+                ins = valid & (w0 >= -1e-5) & (w1 >= -1e-5) & (w2 >= -1e-5)
                 dep = w0 * da[chunk][:, None] + w1 * db[chunk][:, None] + w2 * dc[chunk][:, None]
                 if persp:
                     dep = 1.0 / np.maximum(dep, 1e-9)
@@ -196,6 +226,9 @@ def render_ortho(P, T, dbl, cam, res):
 
 
 def render_persp(P, T, dbl, eye, target, res, fov=100.0):
+    """r30: triangles crossing the near plane are clipped to it (they were dropped whole: a wall or underside right by an
+    eye -- the opera house's tiers seen from their own corridors -- vanished and what lay behind it showed as holes).
+    The pieces keep their triangle's id, front/back and shade."""
     eye = np.asarray(eye, float)
     d = np.asarray(target, float) - eye
     d /= np.linalg.norm(d)
@@ -203,22 +236,54 @@ def render_persp(P, T, dbl, eye, target, res, fov=100.0):
     r = np.cross(d, up)
     r /= np.linalg.norm(r)
     u = np.cross(r, d)
-    V = P - eye
+    near = 0.05
+    A, B, C = T[:, 0], T[:, 1], T[:, 2]
+    fn = np.cross(P[B] - P[A], P[C] - P[A])
+    fl = np.linalg.norm(fn, axis=1)
+    to_eye = eye - P[A]
+    seen_ok = ((fn * to_eye).sum(axis=1) > 0) | dbl
+    shade = np.abs((fn * to_eye).sum(axis=1)) / np.maximum(fl * np.linalg.norm(to_eye, axis=1), 1e-12)
+    Zv = (P - eye) @ d
+    zin = Zv > near
+    full = zin[A] & zin[B] & zin[C]
+    part = (zin[A] | zin[B] | zin[C]) & ~full & (fl > 1e-12)
+    newP, newT, newid = [], [], []
+    base = len(P)
+    for t in np.where(part)[0]:
+        poly = [P[i] for i in T[t]]
+        zs = [Zv[i] for i in T[t]]
+        out = []
+        for k in range(3):
+            pa, pb, za, zb = poly[k], poly[(k + 1) % 3], zs[k], zs[(k + 1) % 3]
+            if za > near:
+                out.append(pa)
+            if (za > near) != (zb > near):
+                f = (near + 1e-6 - za) / (zb - za)
+                out.append(pa + (pb - pa) * f)
+        for k in range(1, len(out) - 1):
+            i0 = base + len(newP)
+            newP += [out[0], out[k], out[k + 1]]
+            newT.append((i0, i0 + 1, i0 + 2))
+            newid.append(t)
+    keep = np.where(full)[0]
+    ids = np.concatenate([keep, np.array(newid, dtype=np.int64)]) if newid else keep
+    if newP:
+        P2 = np.vstack([P, np.array(newP)])
+        T2 = np.vstack([T[keep], np.array(newT, dtype=np.int64)])
+    else:
+        P2, T2 = P, T[keep]
+    V = P2 - eye
     X, Y, Z = V @ r, V @ u, V @ d
     f = (res / 2.0) / math.tan(math.radians(fov) / 2)
-    near = 0.05
     Zs = np.maximum(Z, near)
     sx = res / 2.0 + f * X / Zs
     sy = res / 2.0 + f * Y / Zs
     sd = 1.0 / Zs
-    A, B, C = T[:, 0], T[:, 1], T[:, 2]
-    fn = np.cross(P[B] - P[A], P[C] - P[A])
-    fl = np.linalg.norm(fn, axis=1)
-    ok = (fl > 1e-12) & (Z[A] > near) & (Z[B] > near) & (Z[C] > near)
-    to_eye = eye - P[A]
-    seen_ok = ((fn * to_eye).sum(axis=1) > 0) | dbl
-    shade = np.abs((fn * to_eye).sum(axis=1)) / np.maximum(fl * np.linalg.norm(to_eye, axis=1), 1e-12)
-    return _raster(sx, sy, sd, T, ok, seen_ok, shade, res, True)
+    ok = fl[ids] > 1e-12
+    zf, zbk, tbk, shf = _raster(sx, sy, sd, T2, ok, seen_ok[ids], shade[ids], res, True)
+    if len(ids):
+        tbk = np.where(tbk >= 0, ids[np.maximum(tbk, 0)], -1)
+    return zf, zbk, tbk, shf
 
 
 def cameras(P, key, ndir=48):
@@ -230,7 +295,7 @@ def cameras(P, key, ndir=48):
     Rxy = float(np.hypot(P[:, 0] - c[0], P[:, 1] - c[1]).max())
     out = []
     min_elev = {"allround": -90.0, "above": 5.0, "backdrop": -15.0, "below": -90.0}.get(kind, -5.0)
-    for cam in directions(ndir):
+    for cam in (directions(ndir) if kind != "interior" else []):     # r30: an interior is only seen from within
         elev = math.degrees(math.asin(max(-1.0, min(1.0, cam[2]))))
         if elev < min_elev or (kind == "below" and elev > -5.0):
             continue
@@ -254,7 +319,7 @@ def cameras(P, key, ndir=48):
                 if hi[2] - floor > 4.0:   # tall: also look up at the top
                     out.append(("eye", (eye, np.array([c[0], c[1], hi[2] - 0.3])),
                                 math.degrees(math.atan2(hi[2] - 0.3 - eye_z, dist))))
-    if kind == "inside":
+    if kind in ("inside", "interior"):
         for eye, tgt in pol[1]:
             out.append(("eye", (np.array(eye), np.array(tgt)), 0.0))
     return out
@@ -262,16 +327,31 @@ def cameras(P, key, ndir=48):
 
 
 
-def holes(m, key, res, ndir):
+def holes(m, key, res, ndir, scene=None):
+    """The share of pixels where a back face of a one-sided material is the nearest surface. scene: other models seen
+    together with this one (r30: the opera house's hall, tiers, proscenium, curtains and stage are seen as one room:
+    each hides the others' backs) -- they hide its faces, only its own back faces count."""
     P, T, dbl, mat_of = tri_soup(m)
+    own = len(T)
+    if scene:
+        Ps, Ts, ds, ms = [P], [T], [dbl], [mat_of]
+        off = len(P)
+        for o in scene:
+            P2, T2, d2, m2 = tri_soup(o)
+            Ps.append(P2)
+            Ts.append(T2 + off)
+            ds.append(d2)
+            ms.append(m2)
+            off += len(P2)
+        P, T, dbl, mat_of = np.concatenate(Ps), np.concatenate(Ts), np.concatenate(ds), np.concatenate(ms)
     tot_h = tot_c = 0
     by_mat = {}
-    for kind, cam, elev in cameras(P, key, ndir):
+    for kind, cam, elev in cameras(tri_soup(m)[0], key, ndir):
         if kind == "ortho":
             zf, zbk, tbk, shf = render_ortho(P, T, dbl, cam, res)
         else:
             zf, zbk, tbk, shf = render_persp(P, T, dbl, cam[0], cam[1], res)
-        hole = np.isfinite(zbk) & (zbk < zf - 0.002)
+        hole = np.isfinite(zbk) & (zbk < zf - 0.002) & (tbk >= 0) & (tbk < own)
         tot_h += int(hole.sum())
         tot_c += int((np.isfinite(zf) | np.isfinite(zbk)).sum())
         for t in tbk[hole]:
@@ -290,13 +370,15 @@ def main():
     fails = n = 0
     print("== models: winding and culled views (res %d, %d directions + eye height)" % (a.res, a.dirs))
     for modname in MODULES:
-        for key, m in models_of(modname).items():
+        mods = models_of(modname)
+        for key, m in mods.items():
             if only and key not in only:
                 continue
             n += 1
             wd = winding_disagreements(m)
             wl = WINDING_LIMITS.get(key, 0)
-            share, px, by_mat = holes(m, key, a.res, a.dirs)
+            scene = [mods[k] for k in SCENES.get(key, ()) if k in mods and k != key]
+            share, px, by_mat = holes(m, key, a.res, a.dirs, scene)
             lim, why = LIMITS.get(key, (0.0005, ""))
             ok = wd <= wl and share <= lim
             fails += not ok

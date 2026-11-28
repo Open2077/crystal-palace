@@ -112,7 +112,7 @@ end
 -- boot
 TriggerEvent("onResourceStart", "crystal_palace")
 H.run(H.now + 10)
-check("starts and logs the layout", H.find("started 0%.24%.0: build r29") ~= nil, H.logs[1])
+check("starts and logs the layout", H.find("started 0%.25%.0: build r30") ~= nil, H.logs[1])
 -- r22: the guards and the sectors each holds (the deploy kit checks the VIP rooms' guard and that none is unset)
 check("logs its guards: the VIP rooms' guard holds the three VIP rooms, every guarded sector has settings",
     H.find("guards: crew 1 %(eject%), dome 3 %(eject%), maintenance 1 %(eject%), residences 11 %(eject%), staff 2 %(warn%), vip 3 %(out%)$") ~= nil
@@ -1054,8 +1054,9 @@ check("r15: the Snow Realm is open to everyone (logged, nobody moved)", H.find("
     H.find("guard: player 90", r0) == nil and sectorId(90) == "L10", sectorId(90))
 local nl
 for _, l_ in ipairs(cfg.lifts.list) do if l_.key == "north" then nl = l_ end end
-check("r15: the North Lift stops at the Staff Residences, and still starts at the Sky Deck", nl and #nl.floors == 5 and
-    nl.floors[3] == 15395.0 and nl.names[3]:find("Staff Residences") ~= nil and nl.names[nl.start + 1] == "Sky Port - Sky Deck")
+check("r15: the North Lift stops at the Staff Residences, and still starts at the Sky Deck (r30: and goes down to the Holo "
+    .. "Opera House)", nl and #nl.floors == 6 and nl.floors[1] == 14950.0 and nl.names[1] == "Holo Opera House" and
+    nl.floors[4] == 15395.0 and nl.names[4]:find("Staff Residences") ~= nil and nl.names[nl.start + 1] == "Sky Port - Sky Deck")
 local srb = sec("SR")
 at(91, { x = (srb.x0 + srb.x1) / 2, y = srb.y0 + 6.0, z = 15395.05 }, cfg.bucket)
 check("r15: the residences' bridge is SR", sectorId(91) == "SR", sectorId(91))

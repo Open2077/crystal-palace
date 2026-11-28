@@ -211,12 +211,13 @@ for c in cfg_lifts:
         if best > 224.0 and not (c["key"] == "grand" and name == "Head Admin Dome"):
             reach.append((c["name"], name, best))
     # its first point keeps riders to both ends -- r18: but the Grand Lift's maintenance stop, 10 m under the cinema's, is
-    # its second point's (a ride from the top leaves Open77's 275 m for its last 9 m; the game finishes it on its own)
-    lo = zs[1] if c["key"] == "grand" else zs[0]
+    # its second point's (a ride from the top leaves Open77's 275 m for its last 9 m; the game finishes it on its own);
+    # r30: so is the North Lift's Holo Opera House stop (its last 3 m)
+    lo = zs[1] if c["key"] in ("grand", "north") else zs[0]
     if abs(zs[-1] - pts[0]) > 274.0 or abs(lo - pts[0]) > 274.0:
         reach.append((c["name"], "first point holds riders at both ends", pts[0]))
 ok("every lift landing gets the lift's state from one of its points (the Grand Lift's Dome: riders only); the first point "
-   "keeps riders to both ends (the Grand Lift: the cinema to the Dome)", not reach, reach)
+   "keeps riders to both ends (the Grand Lift: the cinema to the Dome; the North Lift: the Food Hall to the Dome)", not reach, reach)
 report("sectors (%d)" % len(L["sectors"]), {i + 1: r for i, r in enumerate(results)})
 
 # ---------------------------------------------------------------------------------------------- the airlock's sounds (r26)
@@ -443,6 +444,15 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
                               "ncart_client_test.lua", ("shared/ncart.lua", "client/clock.lua", "client/ncart.lua")),
                              ("client ncart (r29: a game without props)", "ncart_client_test.lua",
                               ("shared/ncart.lua", "client/clock.lua", "client/ncart.lua")),
+                             ("server ncart in the train (r30: the rider in the real train -- the schedule, the body moved "
+                              "with the car, the train elevator's car, the change of trains, the fallback to the car, skip, a "
+                              "lost view)", "ncart_train_server_test.lua",
+                              ("shared/config.lua", "server/main.lua", "shared/ncart.lua", "server/ncart.lua")),
+                             ("client ncart in the train (r30: the view in the car, its interior, the views, skip, the train "
+                              "elevator's car, the fade at the change, a lost view)", "ncart_train_client_test.lua",
+                              ("shared/ncart.lua", "client/clock.lua", "client/ncart.lua")),
+                             ("client ncart in the train (r30: a game without scripted cameras)", "ncart_train_client_test.lua",
+                              ("shared/ncart.lua", "client/clock.lua", "client/ncart.lua")),
                              ("client map (r29: the palace's map at its boards and /palacemap)", "maps_client_test.lua",
                               ("client/maps.lua",))):
     lua = runtime()
@@ -487,6 +497,8 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
         lua.execute("CCTV_MODE = 'missing'")
     if "cctv view" in title and "without scripted cameras" in title:
         lua.execute("CCTV_CLIENT_MODE = 'nocamera'")
+    if "ncart in the train" in title and "without scripted cameras" in title:
+        lua.execute("NCART_TRAIN_MODE = 'nocamera'")
     if "his voice with Web Audio" in title:
         lua.execute("BRENDAN_MODE = 'pageaudio'")
     if "its sounds with Web Audio" in title:
@@ -505,7 +517,7 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
     logname = title.split(" ")[0] + ("-audio-" + (audio_mode or "brendanpage") if title.startswith("client audio") else
                                       "-scanners" if "scanners" in title else "-cctv-view" if "cctv view" in title else "-cctv" if "cctv" in title else "-airlock" if "airlock" in title else "-ncdoors" if "ncdoors" in title else "-doors" if "doors" in title else "-medbay" if "medbay" in title else
                                       "-terrarium" if "terrarium" in title else "-brendan" if "brendan" in title else
-                                      "-xmas" if "xmas" in title else "-ncart" if "ncart" in title else "-map" if "client map" in title else "-clock" if "clock (" in title else "") + ("-noauth" if "no weather" in title else "") + (
+                                      "-xmas" if "xmas" in title else ("-ncart-train" if "in the train" in title else "-ncart") if "ncart" in title else "-map" if "client map" in title else "-clock" if "clock (" in title else "") + ("-noauth" if "no weather" in title else "") + (
         "-noanswer" if "does not answer" in title else "-noprops" if "without props" in title else "-nopage" if "without WebUI" in title else
         "-novoice" if "brendan.voice = false" in title else "-noclips" if "without his voice file" in title else
         "-noaudio" if "without the audio API, Brendan" in title else

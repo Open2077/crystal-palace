@@ -180,7 +180,7 @@ H.run(H.now + 3000)
 check("r23 client: the layout has the Terrarium's animals: 3 snakes of 12 frames, 4 iguanas",
     #W.snakes == 3 and #W.iguanas == 4 and #W.snakes[1].frames == 12 and #W.snakes[2].frames == 12 and #W.snakes[3].frames == 12,
     { #W.snakes, #W.iguanas })
-check("r23 client: start line names the snakes", H.find("terrarium: 0%.24%.0: 3 snakes %(S1 python, S2 boa, S3 boa%), 4 iguanas") ~= nil,
+check("r23 client: start line names the snakes", H.find("terrarium: 0%.25%.0: 3 snakes %(S1 python, S2 boa, S3 boa%), 4 iguanas") ~= nil,
     H.logs[1])
 check("r23 client: far from the Terrarium nothing is made and the clock is not asked", log.created == 0 and clockAsks() == 0)
 stand(EDGE)

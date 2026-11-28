@@ -6,7 +6,8 @@
 # The kit is what deploy/windows/Deploy-CrystalPalace.ps1 uploads and what deploy.sh installs:
 #   deploy.sh  rollback.sh  tools/  resources/crystal_palace  resources/crystal_palace_world
 #   resources/crystal_palace_casino  resources/crystal_palace_lights  resources/crystal_palace_skyport (r28)
-#   resources/crystal_palace_ncart  resources/crystal_palace_xmas (r29)  resources/crystal_palace_games  SHA256SUMS
+#   resources/crystal_palace_ncart  resources/crystal_palace_xmas (r29)  resources/crystal_palace_theater (r30)
+#   resources/crystal_palace_games  SHA256SUMS
 # deploy.sh refuses a kit whose files do not match SHA256SUMS. After building, copy dist/cp-kit.tgz and
 # dist/cp-kit.tgz.sha256 next to the Windows runners (deploy/windows/) and run the .bat you want.
 set -Eeuo pipefail
@@ -52,8 +53,8 @@ want="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["sha256"]
 have="$(sha256sum "$ROOT/resources/crystal_palace_skyport/dist/crystal-palace-skyport.zip" | cut -d' ' -f1)"
 [ "$want" = "$have" ] || { say "crystal-palace-skyport.zip is not the exported package (sha256 $have, ncwe-export.json says $want)"; exit 1; }
 # r29: NCART's and the Christmas set's packages (each its own NCWE world project): required -- the station list draws
-# their trains with their meshes
-PKGS29=(crystal_palace_ncart crystal_palace_xmas)
+# their trains with their meshes; r30: the Holo Opera House's (the North Lift's first stop opens onto it)
+PKGS29=(crystal_palace_ncart crystal_palace_xmas crystal_palace_theater)
 for r in "${PKGS29[@]}"; do
   [ -f "$ROOT/resources/$r/open77.lua" ] || { say "missing: resources/$r (export it from NCWE Studio)"; exit 1; }
   z="$(sed -n 's/^preload_mod "\(.*\)"$/\1/p' "$ROOT/resources/$r/open77.lua" | head -n 1)"
@@ -79,12 +80,14 @@ mkdir -p "$STAGE/tools" "$STAGE/resources"
 cp "$ROOT"/deploy/tools/*.py "$ROOT"/deploy/tools/*.sh "$STAGE/tools/"
 cp -R "$ROOT/resources/crystal_palace" "$ROOT/resources/crystal_palace_world" "$ROOT/resources/crystal_palace_casino" \
       "$ROOT/resources/crystal_palace_lights" "$ROOT/resources/crystal_palace_skyport" "$ROOT/resources/crystal_palace_ncart" \
-      "$ROOT/resources/crystal_palace_xmas" "$ROOT/resources/crystal_palace_games" "$STAGE/resources/"
+      "$ROOT/resources/crystal_palace_xmas" "$ROOT/resources/crystal_palace_theater" "$ROOT/resources/crystal_palace_games" \
+      "$STAGE/resources/"
 find "$STAGE" -name '__pycache__' -prune -exec rm -rf {} +
 # a resource's data/ (its Open77.kvp store, e.g. from a local server) is the server's own: never shipped
 rm -rf "${STAGE:?}/resources/crystal_palace/data" "${STAGE:?}/resources/crystal_palace_world/data" "${STAGE:?}/resources/crystal_palace_casino/data" \
        "${STAGE:?}/resources/crystal_palace_lights/data" "${STAGE:?}/resources/crystal_palace_skyport/data" "${STAGE:?}/resources/crystal_palace_games/data" \
-       "${STAGE:?}/resources/crystal_palace_ncart/data" "${STAGE:?}/resources/crystal_palace_xmas/data"
+       "${STAGE:?}/resources/crystal_palace_ncart/data" "${STAGE:?}/resources/crystal_palace_xmas/data" \
+       "${STAGE:?}/resources/crystal_palace_theater/data"
 chmod 755 "$STAGE/deploy.sh" "$STAGE/rollback.sh"
 (cd "$STAGE" && find . -type f ! -name SHA256SUMS -print0 | LC_ALL=C sort -z | xargs -0 sha256sum > SHA256SUMS)
 
@@ -99,5 +102,6 @@ skyport="$(sed -n 's/^version "\(.*\)"/\1/p' "$ROOT/resources/crystal_palace_sky
 games="$(sed -n 's/^version "\(.*\)"/\1/p' "$ROOT/resources/crystal_palace_games/open77.lua")"
 ncart="$(sed -n 's/^version "\(.*\)"/\1/p' "$ROOT/resources/crystal_palace_ncart/open77.lua")"
 xmas="$(sed -n 's/^version "\(.*\)"/\1/p' "$ROOT/resources/crystal_palace_xmas/open77.lua")"
-say "crystal_palace $version + crystal_palace_world $world + crystal_palace_casino $casino + crystal_palace_lights $lights + crystal_palace_skyport $skyport + crystal_palace_ncart $ncart + crystal_palace_xmas $xmas + crystal_palace_games $games: $(wc -l < "$STAGE/SHA256SUMS") files"
+theater="$(sed -n 's/^version "\(.*\)"/\1/p' "$ROOT/resources/crystal_palace_theater/open77.lua")"
+say "crystal_palace $version + crystal_palace_world $world + crystal_palace_casino $casino + crystal_palace_lights $lights + crystal_palace_skyport $skyport + crystal_palace_ncart $ncart + crystal_palace_xmas $xmas + crystal_palace_theater $theater + crystal_palace_games $games: $(wc -l < "$STAGE/SHA256SUMS") files"
 say "$OUT/cp-kit.tgz  sha256 $(cut -d' ' -f1 "$OUT/cp-kit.tgz.sha256")"

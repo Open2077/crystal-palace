@@ -1,4 +1,5 @@
-"""deploy_rehearsal (r29.1): the deploy kit's deploy.sh and rollback.sh run end to end, for real, against a stand-in server.
+"""deploy_rehearsal (r29.1, r30): the deploy kit's deploy.sh and rollback.sh run end to end, for real, against a stand-in
+server.
 
 r29's first Staging deploy put itself back: deploy.sh counted 764 doors in the kit's station list (r29's NCART stations
 name their entrances' doors a second time) where the server counts 740. The checks before it ran each piece alone; this
@@ -7,14 +8,16 @@ runs the whole kit the way the Windows runner does on the server, as root, with 
   * a server folder: server.jsonc (resources.load), package-manifest.json, ArchiveXL, Open77.Server (it answers
     --check-config), the palace's earlier resources and 74 other resources, and server.log with the earlier run;
   * systemctl (deploy.sh's CP_SYSTEMCTL): `cat` gives a unit whose output goes to that server.log, `restart` appends a
-    new run to it a moment later -- the start lines r29 logged on the real Staging server (tests/fixtures/
-    deploy_r29_staging_start.log, its address masked) when the kit's crystal_palace is installed, the earlier run
-    otherwise (the put-back);
+    new run to it a moment later -- when the kit's crystal_palace is installed, the start lines r29 logged on the real
+    Staging server (tests/fixtures/deploy_r29_staging_start.log, its name and address masked) carried forward to r30 (its
+    version, build and sectors, NCART's ride in the train, the opera house's package started: new_run); the earlier
+    run, r29's as it was, otherwise (the put-back);
   * the server's status and resource-set queries (CP_QUERY_URL): a small HTTP server on 127.0.0.1.
 
-Cases: the kit as built goes in (exit 0, every package installed and listed, nothing put back); a server whose doors
-differ from the kit's list is put back (the earlier resources and server.jsonc restored byte for byte, the rollback's
-own checks passed); a package that does not start is put back; a server with a player on it is left alone.
+Cases: the kit as built goes in over r29 (exit 0, every package installed and listed, nothing put back); a server whose
+doors differ from the kit's list is put back (the earlier resources and server.jsonc restored byte for byte, the opera
+house's package taken out, the rollback's own checks passed); a package that does not start (r30: the opera house's)
+is put back; a server with a player on it is left alone.
 
 usage: python3 tests/deploy_rehearsal.py [cp-kit.tgz]     (default: dist/cp-kit.tgz, built by deploy/build-kit.sh)
 """
@@ -33,9 +36,11 @@ import threading
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 FIXTURE = os.path.join(HERE, "fixtures", "deploy_r29_staging_start.log")
-OTHERS = ["xb_res_%02d" % i for i in range(1, 74)] + ["open77_remote_camera"]          # 74: 80 resources with the palace's 6
+OTHERS = ["xb_res_%02d" % i for i in range(1, 74)] + ["open77_remote_camera"]          # 74: 82 resources with the palace's 8
+# r30: the server runs r29 (NCART's and the Christmas set's packages with it); the kit adds the opera house's
 PALACE_BEFORE = ["crystal_palace_world", "crystal_palace_casino", "crystal_palace_lights", "crystal_palace_skyport",
-                 "crystal_palace", "crystal_palace_games"]
+                 "crystal_palace_ncart", "crystal_palace_xmas", "crystal_palace", "crystal_palace_games"]
+NEW_PKGS = ["crystal_palace_theater"]
 results = []
 
 
@@ -71,8 +76,24 @@ def started_lines(names, t="2026-11-28 18:28:33.900"):
     return "\n".join("%s +00:00 [INF] [resource:%s] started generation=1" % (t, n) for n in names)
 
 
+def r29_run():
+    return open(FIXTURE, encoding="utf-8").read().replace("@@OTHER_RESOURCES@@", started_lines(OTHERS))
+
+
+# r30's start lines where they differ from r29's (as the r30 server logs them in tests/run_tests.py's runs)
+R30_NCART = ("rides x0.50 between 20 and 110 s;", "rides in the train (the body moved every 2000 ms) (in the car x0.50 "
+             "between 20 and 110 s);")
+
+
 def new_run(mutate=None):
-    text = open(FIXTURE, encoding="utf-8").read().replace("@@OTHER_RESOURCES@@", started_lines(OTHERS))
+    """What the kit's crystal_palace logs as it starts: r29's start lines carried forward to r30."""
+    text = r29_run()
+    for a, b in (("0.24.0", "0.25.0"), ("build r29", "build r30"), (", 167 sectors,", ", 169 sectors,"), R30_NCART,
+                 ("2026-11-28 18:28:34.210 +00:00 [INF] [resource:crystal_palace_world] started generation=1",
+                  "2026-11-28 18:28:34.194 +00:00 [INF] [resource:crystal_palace_theater] started generation=1\n"
+                  "2026-11-28 18:28:34.210 +00:00 [INF] [resource:crystal_palace_world] started generation=1")):
+        assert text.count(a) >= 1, a
+        text = text.replace(a, b)
     for a, b in (mutate or []):
         assert a in text, a
         text = text.replace(a, b)
@@ -80,13 +101,8 @@ def new_run(mutate=None):
 
 
 def old_run():
-    """What the earlier palace logged (the put-back's restart, and the run before the deploy): its own versions, no
-    NCART and Christmas packages."""
-    text = new_run()
-    text = "\n".join(l for l in text.splitlines() if not re.search(r"\[resource:crystal_palace_(ncart|xmas)\] started", l)
-                     and "] ncart: " not in l)
-    return text.replace("0.24.0", "0.23.1").replace("build r29", "build r28c").replace("(r29)", "(r28c)") \
-        .replace("1.2.0 (tables r29)", "1.1.0 (tables r28)") + "\n"
+    """What the earlier palace (r29) logged: the put-back's restart, and the run before the deploy."""
+    return r29_run() + "\n"
 
 
 def sha(path):
@@ -106,7 +122,7 @@ def make_server(w, kit):
         m = os.path.join(res, n, "open77.lua")
         s = open(m).read()
         s = re.sub(r'^version "([0-9]+)\.([0-9]+)\.([0-9]+)"', lambda mm: 'version "%s.%s.%d"' % (
-            mm.group(1), mm.group(2), max(0, int(mm.group(3)) - 1)) if n != "crystal_palace" else 'version "0.23.1"', s, flags=re.M)
+            mm.group(1), mm.group(2), max(0, int(mm.group(3)) - 1)) if n != "crystal_palace" else 'version "0.24.0"', s, flags=re.M)
         open(m, "w").write(s)
     server_jsonc = {
         "identity": {"name": "Open77 Staging"},
@@ -168,7 +184,9 @@ def rehearse(name, kit_tgz, mutate=None, players=0):
     open(sc, "w").write(SYSTEMCTL)
     os.chmod(sc, 0o755)
     before = {p: sha(os.path.join(target, p)) for p in ("server.jsonc", "resources/crystal_palace/open77.lua",
-                                                         "resources/crystal_palace_world/open77.lua")}
+                                                         "resources/crystal_palace_world/open77.lua",
+                                                         "resources/crystal_palace_ncart/open77.lua",
+                                                         "resources/crystal_palace_xmas/open77.lua")}
     Stub.players = players
     httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Stub)
     th = threading.Thread(target=httpd.serve_forever, daemon=True)
@@ -190,7 +208,7 @@ def main():
     if os.geteuid() != 0:
         print("== deploy rehearsal: needs root (deploy.sh refuses otherwise), skipped")
         return 0
-    print("== deploy rehearsal (r29.1): the kit's deploy.sh and rollback.sh, end to end against a stand-in server")
+    print("== deploy rehearsal (r29.1, r30): the kit's deploy.sh and rollback.sh, end to end against a stand-in server")
     print("   kit: %s (sha256 %s)" % (kit_tgz, sha(kit_tgz)[:16]))
 
     # 1. the kit as built goes in
@@ -201,11 +219,16 @@ def main():
     have = re.search(r'^version "(.*)"', open(os.path.join(target, "resources", "crystal_palace", "open77.lua")).read(), re.M).group(1)
     check("...the kit's crystal_palace %s is installed" % kit_v, have == kit_v, have)
     load = open(os.path.join(target, "server.jsonc")).read()
-    check("...the NCART and Christmas packages installed and in resources.load",
+    check("...the NCART, Christmas and (r30) opera house packages installed and in resources.load",
           all(os.path.isfile(os.path.join(target, "resources", r, "open77.lua")) and '"%s"' % r in load
-              for r in ("crystal_palace_ncart", "crystal_palace_xmas")))
+              for r in ["crystal_palace_ncart", "crystal_palace_xmas"] + NEW_PKGS))
+    _tv = re.search(r'^version "(.*)"', open(os.path.join(w, "kit", "resources", "crystal_palace_theater", "open77.lua")).read(), re.M)
+    check("...the opera house's package (crystal_palace_theater %s) listed and seen starting" % (_tv and _tv.group(1)),
+          "kit: crystal_palace_theater package" in out and "crystal_palace_theater: " in out
+          and re.search(r"crystal_palace_theater: .*\[resource:crystal_palace_theater\] started", out),
+          re.findall(r".*crystal_palace_theater.*", out)[:4])
     for want in ("doors: 740 door(s) on the station", "NCART", "players connected: 0", "check-config: exit 0 (valid)",
-                 "resources started: 82 (before: 80)", "Required mods: 6 declared"):
+                 "resources started: 83 (before: 82)", "Required mods: 7 declared"):
         check("...the deploy log has '%s'" % want, want in out)
     check("...every world package served is the kit's (no warning about a package)",
           "as a required mod: players may not get it" not in out and "serves another" not in out,
@@ -222,16 +245,22 @@ def main():
           re.findall(r"PUTTING IT BACK: .*", out))
     check("...the put-back passes its own checks", "[rollback] done:" in out, out[-1200:])
     after = {p: sha(os.path.join(target, p)) for p in before}
-    check("...server.jsonc and the earlier crystal_palace and world are back byte for byte", after == before,
-          [p for p in before if before[p] != after[p]])
-    check("...the NCART and Christmas packages taken out again",
-          not any(os.path.exists(os.path.join(target, "resources", r)) for r in ("crystal_palace_ncart", "crystal_palace_xmas")))
+    check("...server.jsonc and the earlier crystal_palace, world, NCART and Christmas packages are back byte for byte",
+          after == before, [p for p in before if before[p] != after[p]])
+    check("...the opera house's package (new in the kit) taken out again",
+          not any(os.path.exists(os.path.join(target, "resources", r)) for r in NEW_PKGS)
+          and '"crystal_palace_theater"' not in open(os.path.join(target, "server.jsonc")).read())
 
-    # 3. a package that does not start: put back
-    code, out, target, before, w = rehearse("xmas", kit_tgz, mutate=[(
-        "[resource:crystal_palace_xmas] started generation=1", "[resource:crystal_palace_xmas] failed: stand-in")])
-    check("the Christmas package not starting: deploy.sh fails and puts the server back",
-          code != 0 and "PUTTING IT BACK" in out and "[rollback] done:" in out, re.findall(r"PUTTING IT BACK: .*", out))
+    # 3. a package that does not start: put back (r30: the opera house's, new in the kit)
+    code, out, target, before, w = rehearse("theater", kit_tgz, mutate=[(
+        "[resource:crystal_palace_theater] started generation=1", "[resource:crystal_palace_theater] failed: stand-in")])
+    check("the opera house's package not starting: deploy.sh fails and puts the server back",
+          code != 0 and "PUTTING IT BACK: crystal_palace_theater did not start" in out and "[rollback] done:" in out,
+          re.findall(r"PUTTING IT BACK: .*", out))
+    after = {p: sha(os.path.join(target, p)) for p in before}
+    check("...r29 back as it was (server.jsonc, crystal_palace, the world, NCART, Christmas), the opera's package out",
+          after == before and not os.path.exists(os.path.join(target, "resources", "crystal_palace_theater")),
+          [p for p in before if before[p] != after[p]])
 
     # 4. somebody on the server: left alone
     code, out, target, before, w = rehearse("players", kit_tgz, players=1)

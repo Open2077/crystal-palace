@@ -514,6 +514,8 @@ for _spec in NC_LINE_SPECS:
 
 # ---- r29b: the train elevator joining the four lines (spurs under the south walkways, a shaft by the core)
 exec(open("build29_ncart_lift.py").read())
+# ---- r30: the floor under every track (the ride in the real train keeps the rider's body there)
+exec(open("build30_ncart_floor.py").read())
 
 # ---- r29b: the entrances are the stations' own now (build29_ncart_entr.py: stairs, booths, real doors); r29's staff
 # doors on the walls and their lift lobbies are gone
@@ -611,6 +613,7 @@ R29_LAYOUT["ncart"] = {
     "ride": {"x": round(_rx, 3), "y": round(_ry, 3), "z": _RZ, "yaw": round(_ryaw, 2), "sector": "NCR"},
     "train": NC_TRAIN, "timing": {"speed": 20.0, "accel": 1.2, "dwell": 20.0, "doors_close": 4.0},
     "lift": NCL_REC,
+    "floor": {k_: v_ for k_, v_ in NCF.items() if k_ != "lines"},
     "counts": {"troughs": _nt, "meshes": len(NCART_P.added), "elements": len(NCART_P.elements),
                "collisions": len(NCART_P.collisions), "doors": len(NCE["doors"]),
                "removed": sum(len(g_) for w_, g_ in NCE["removed"]), "floor_cut": dict(NCE_CUT)},

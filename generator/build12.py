@@ -412,15 +412,24 @@ GL_ROOMS = {D1_Z: ("Palace Cinema bridge", 4.5), SPOKE_L_Z: ("casino ring walkwa
             SPOKE_U_Z: ("resort ring walkway", 8.6), D3_Z: ("Sky Garden bridge", 4.5), DECK_Z: ("Sky Deck", 7.0),
             ADMIN_Z: ("Head Admin Dome", 7.9)}
 NL_ROOMS = {SPOKE_L_Z: ("north casino walkway", 8.8), SPOKE_U_Z: ("north resort walkway", 8.6), DECK_Z: ("Sky Deck", 7.0),
-            ADMIN_Z: ("Head Admin Dome", 7.9), SR_F1: ("Staff Residences bridge", 4.5)}       # r15: the residences' stop
+            ADMIN_Z: ("Head Admin Dome", 7.9), SR_F1: ("Staff Residences bridge", 4.5),       # r15: the residences' stop
+            TH_Z: ("Opera bridge", 4.6)}                                                   # r30: the Holo Opera House
 for z_ in GLL["stops"]:
     lift_entrance(GLL, z_, "GRAND LIFT", CYAN, GL_ROOMS[z_][1], GL_ROOMS[z_][0])
 # r22: the Staff Residences' bridge (build14) is built after this: its glass (XB0..XB1, like the north walkways') given here
 _SR_BRIDGE = [(XB0 - 0.3, XB0, NLL["y"] - 2.0, NLL["y"] + 40.0, SR_F1, SR_F1 + 4.5, "Staff Residences bridge glass (build14)"),
               (XB1, XB1 + 0.3, NLL["y"] - 2.0, NLL["y"] + 40.0, SR_F1, SR_F1 + 4.5, "Staff Residences bridge glass (build14)")]
+# r30: the Opera bridge (build30_theater) is built after this too: 11 m wide on the door's middle (th_geom.BRIDGE_W: the
+# portal's column on the call panel's side needs 5 m and more), glass 4.6 m high
+OP_BRIDGE_HW = 5.5
+_OP_BRIDGE = [(door_point(NLL)[0] - OP_BRIDGE_HW - 0.3, door_point(NLL)[0] - OP_BRIDGE_HW, NLL["y"] - 2.0, NLL["y"] + 40.0, TH_Z,
+               TH_Z + 4.6, "Opera bridge glass (build30)"),
+              (door_point(NLL)[0] + OP_BRIDGE_HW, door_point(NLL)[0] + OP_BRIDGE_HW + 0.3, NLL["y"] - 2.0, NLL["y"] + 40.0, TH_Z,
+               TH_Z + 4.6, "Opera bridge glass (build30)")]
 for z_ in NLL["stops"]:
-    lift_entrance(NLL, z_, "NORTH LIFT", VIOLET, NL_ROOMS[z_][1], NL_ROOMS[z_][0], extra=_SR_BRIDGE if abs(z_ - SR_F1) < 1e-6 else ())
-assert len(ENTRANCES) == len(GLL["stops"]) + len(NLL["stops"]) == 12, len(ENTRANCES)   # r15: 11 + the residences
+    lift_entrance(NLL, z_, "NORTH LIFT", VIOLET, NL_ROOMS[z_][1], NL_ROOMS[z_][0],
+                  extra=_SR_BRIDGE if abs(z_ - SR_F1) < 1e-6 else _OP_BRIDGE if abs(z_ - TH_Z) < 1e-6 else ())
+assert len(ENTRANCES) == len(GLL["stops"]) + len(NLL["stops"]) == 13, len(ENTRANCES)   # r15: 11 + the residences; r30: the opera
 R12_INFO["entrances"] = ENTRANCES
 # the dome's HEAD ADMIN and STAFF ONLY signs hung on the spire (r 8.35): they go up on the Grand Lift's shaft, above
 # its portal, facing the people it brings up

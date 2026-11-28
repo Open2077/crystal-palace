@@ -13,10 +13,18 @@
 --     or ESC to close. The choice goes to the server (crystal_palace:ncart:board), which takes the player into the car;
 --     a game without NativeUI is told to use /ncart <station>;
 --   * the ride: the server's crystal_palace:ncart:ride drives a strip at the top of the screen -- the route, the stop
---     the train passes or the leg it is on (the spur under the walkway, the train elevator), the time left.
+--     the train passes or the leg it is on (the spur under the walkway, the train elevator), the time left;
+--   * r30, the ride in the real train (the server's mode "train"): this game reckons the ride from the same timetable
+--     (shared/ncart.lua: NC.rideSchedule, NC.rideAt) and puts its view in the rider's car -- a scripted camera
+--     (Open77.camera) in this game's own copy of the car's interior (the city's metro car, ue_metro_train_01.ent, inside
+--     the train's last car), the avatar hidden (players.local.visibility); in the train elevator its own car runs the
+--     spur, the lift and the other spur; the change into the other line's train is under a fade (screen.effects). V
+--     changes the view (a seat, the aisle, the front window, outside behind the car), E twice skips to the destination.
+--     The answer goes back to the server (crystal_palace:ncart:view: ok, or why not -- it then rides in the hidden car);
+--     a view the game loses for good is told (crystal_palace:ncart:lost).
 -- Logged as "[crystal_palace] ncart: ..." in the game's Open77 log: the start line, the trains coming out and going in,
 -- the prompt, the list, every ride, every failure (at most once a minute each); /cp_ncart_client prints the state.
-local VERSION = "0.24.0"
+local VERSION = "0.25.0"
 local NEAR_M = 170.0              -- the trains come out this close to a station's boarding point ...
 local FAR_M = 200.0               -- ... and go in beyond this
 local TRAIN_R = 260.0             -- a train's props exist while its middle is this close to the player
@@ -25,6 +33,15 @@ local SCAN_MS, STEP_MS = 500, 40
 local CLOCK_WAIT_MS = 4000
 local RIDE_SCALE, RIDE_MIN, RIDE_MAX = 0.5, 20.0, 110.0   -- the list's estimate (the server's config decides the ride)
 local DOC = "ui/ncart.rml"
+-- r30: the ride in the real train
+local INTERIOR = "base\\open_world\\metro\\ue_metro\\entities\\appearances\\ue_metro_train_01.ent"
+local INT_AHEAD, INT_UP = 0.92, 0.48   -- its pivot this far ahead of its middle, this far over the train's (its floor is the platform's)
+local VIEWS = { "a seat", "the aisle", "the front window", "outside" }
+-- the train elevator's deck under the car while it is in the bay, on the traverser and in the lift (an Arasaka floor
+-- tile, its pivot at its +x +y corner, stretched to 6 x 24 m)
+local LIFT_DECK = "base\\environment\\architecture\\common\\int\\int_mlt_jp_arasaka_a\\int_mlt_jp_arasaka_a_floor_a_l600.mesh"
+local SKIP_MS = 4000                   -- E again within this skips to the destination
+local LOST_AFTER = 3                   -- the view taken back this many times in a row and not regained: lost
 
 local NC = CrystalPalace and CrystalPalace.ncart
 local LY = CrystalPalace and CrystalPalace.layout and CrystalPalace.layout.ncart
@@ -84,17 +101,10 @@ local TR = LY and LY.train or {}
 local PITCH = (tonumber(TR.unitLen) or 20.747) + (tonumber(TR.gap) or 0.5)
 local OFF = ((tonumber(TR.back) or 9.706) - (tonumber(TR.front) or 11.041)) / 2.0
 
---- unit u (0 leads) of a train whose middle is s along its line: x, y, yaw (the model's nose along its local +y)
+--- unit u (0 leads) of a train whose middle is s along its line: the props' x, y, yaw (the model's nose along its local +y)
 local function unitAt(lineId, s, u)
-    local units = tonumber(TR.units) or 2
-    local sm = s + ((units - 1) / 2.0 - u) * PITCH
-    local ax, ay = NC.pointAt(lineId, sm - 6.5)
-    local bx, by = NC.pointAt(lineId, sm + 6.5)
-    local dx, dy = bx - ax, by - ay
-    local l = math.sqrt(dx * dx + dy * dy)
-    if l < 1e-6 then dx, dy, l = 1, 0, 1 end
-    dx, dy = dx / l, dy / l
-    return (ax + bx) / 2 + dx * OFF, (ay + by) / 2 + dy * OFF, (NC.atan2d(dy, dx) - 90.0) % 360
+    local _, _, _, px, py, yaw = NC.unitAt(lineId, s, u)
+    return px, py, yaw
 end
 
 local function trainOut(key, lineId, s)
@@ -249,7 +259,7 @@ local function doc()
     local ok, d, why = pcall(Open77.ui.create, {
         document = DOC, layer = "menu", zIndex = 30, visible = false,
         models = { ncart = { mode = "", color = "#E8B04A", here = "", doors = "", late = false, rows = {}, sel = 0,
-                             what = "", eta = "", route = "", now = "", pct = 0 } },
+                             what = "", eta = "", route = "", now = "", pct = 0, keys = "" } },
         events = { ncart = { "pick" } },
     })
     if not ok or not d then uiWhy = tostring(ok and why or d) log("the NCART screen could not be made: %s", uiWhy) return nil end
@@ -361,9 +371,263 @@ end
 local function rideText(r, el)
     local nowText, nextText = ("Leaving %s"):format(r.fromName), nil
     for _, m in ipairs(r.stops or {}) do
-        if el >= m.at then nowText = m.kind == "stop" and ("Passing " .. m.text) or m.text else nextText = m.text break end
+        if el >= m.at then
+            if m.kind == "stop" then nowText = (r.mode == "train" and "Calling at " or "Passing ") .. m.text else nowText = m.text end
+        else
+            nextText = m.text
+            break
+        end
     end
     return nowText, nextText
+end
+
+-- ------------------------------------------------------------------ r30: the ride in the real train
+local function camApi()
+    local C = type(Open77) == "table" and Open77.camera or nil
+    if type(C) ~= "table" or type(C.create) ~= "function" or type(C.activate) ~= "function"
+        or type(C.setTransform) ~= "function" then return nil end
+    return C
+end
+
+local puppetHidden = false
+local function hidePuppet(hide)
+    local P = type(Open77) == "table" and Open77.players or nil
+    if type(P) ~= "table" or type(P.setLocalPuppetVisible) ~= "function" or hide == puppetHidden then return end
+    local ok, res, why = pcall(P.setLocalPuppetVisible, not hide)
+    if ok and res ~= false then
+        puppetHidden = hide
+    else
+        log("the avatar could not be %s: %s", hide and "hidden" or "shown again", tostring(ok and why or res))
+    end
+end
+
+local function fade(why)
+    local SC = type(Open77) == "table" and Open77.screen or nil
+    if type(SC) ~= "table" or type(SC.transition) ~= "function" then return end
+    local ok, id, err = pcall(SC.transition, "fade", { durationMs = 400, holdMs = 250, fadeInMs = 450 })
+    if not ok or not id then failed("the fade (" .. why .. ")", ok and err or id) end
+end
+
+--- where the view is for view n in the car at pose p: the eye and a point it looks at
+local function viewOf(r, p, T)
+    local h = math.rad(p.hdg)
+    local fx, fy = math.cos(h), math.sin(h)                  -- ahead
+    local rx, ry = math.sin(h), -math.cos(h)                 -- to the right
+    local floor = p.z + 0.10
+    local v = r.view or 1
+    if v == 1 then                                           -- a seat on the right, looking across and a little ahead
+        local ex, ey = p.x - fx * 3.0 + rx * 1.25, p.y - fy * 3.0 + ry * 1.25
+        local c, sn = math.cos(math.rad(20)), math.sin(math.rad(20))
+        return { x = ex, y = ey, z = floor + 1.15 }, { x = ex + (-rx * c + fx * sn) * 10, y = ey + (-ry * c + fy * sn) * 10,
+                                                        z = floor + 1.0 }
+    elseif v == 2 then                                       -- standing in the aisle at the back, looking along the car
+        local ex, ey = p.x - fx * 7.5, p.y - fy * 7.5
+        return { x = ex, y = ey, z = floor + 1.62 }, { x = ex + fx * 20, y = ey + fy * 20, z = floor + 0.6 }
+    elseif v == 3 then                                       -- the front window: the train's (its first car's) nose
+        local nx, ny, nh = p.x, p.y, p.hdg
+        if not p.link and p.line and p.k then
+            local tr = NC.trainAt(p.line, p.k, T)
+            nx, ny, nh = NC.unitAt(p.line, tr.s, 0)
+        end
+        local nr = math.rad(nh)
+        local ax, ay = math.cos(nr), math.sin(nr)
+        local half = (tonumber(TR.unitLen) or 20.747) / 2.0 - 0.9
+        local ex, ey = nx + ax * half, ny + ay * half
+        return { x = ex, y = ey, z = floor + 2.1 }, { x = ex + ax * 30, y = ey + ay * 30, z = floor + 1.1 }
+    end
+    local back = (tonumber(TR.unitLen) or 20.747) / 2.0 + 13.0   -- outside, behind the rider's car
+    local ex, ey = p.x - fx * back, p.y - fy * back
+    return { x = ex, y = ey, z = floor + 2.5 }, { x = p.x + fx * 2.0, y = p.y + fy * 2.0, z = floor + 1.4 }
+end
+
+local function propPut(id, x, y, z, yaw)
+    local ok, done, why = pcall(PR.setTransform, id, { position = { x = x, y = y, z = z }, yaw = yaw })
+    if not ok or done == false then failed("moving the ride's car", ok and why or done) end
+end
+
+--- this game's own car round the rider: the interior (always), the shell of one unit while it runs alone (the train
+--- elevator's legs)
+local function carsAt(r, p)
+    local h = math.rad(p.hdg)
+    local fx, fy = math.cos(h), math.sin(h)
+    local yaw = (p.hdg - 90.0) % 360
+    if propsOk and not r.interior and not r.noInterior then
+        local ok, id, why = pcall(PR.create, { model = INTERIOR, kind = "prop", position = { x = p.x, y = p.y, z = p.z + INT_UP },
+                                               yaw = yaw, collision = false })
+        if ok and id then
+            r.interior = id
+            log("ride #%s: the car's interior is out (%s)", tostring(r.id), tostring(id))
+        else
+            r.noInterior = true
+            failed("making the car's interior", ok and why or id)
+        end
+    end
+    if r.interior then propPut(r.interior, p.x + fx * INT_AHEAD, p.y + fy * INT_AHEAD, p.z + INT_UP, yaw) end
+    local inLift = p.kind == "bay" or p.kind == "traverse" or p.kind == "lift"
+    if inLift and propsOk then
+        local rx, ry = math.sin(h), -math.cos(h)
+        local dx, dy, dz = p.x + rx * 3.0 + fx * 12.0, p.y + ry * 3.0 + fy * 12.0, p.z - (r.sch.dtrain or 0.58)
+        if not r.deck and not r.noDeck then
+            local ok, id, why = pcall(PR.create, { model = LIFT_DECK, position = { x = dx, y = dy, z = dz }, yaw = yaw,
+                                                   scale = { x = 1.0, y = 4.0, z = 1.0 }, appearance = "darkgrey_ep1",
+                                                   collision = false })
+            if ok and id then r.deck = id else r.noDeck = true failed("making the train elevator's deck", ok and why or id) end
+        end
+        if r.deck then propPut(r.deck, dx, dy, dz, yaw) end
+    elseif r.deck then
+        pcall(PR.remove, r.deck)
+        r.deck = nil
+    end
+    if p.link and propsOk then
+        if not r.shell then
+            r.shell = {}
+            for _, part in ipairs(TR.parts or {}) do
+                local ok, id, why = pcall(PR.create, { model = part, position = { x = p.x, y = p.y, z = p.z }, yaw = yaw,
+                                                       appearance = TR.appearance, collision = false })
+                if ok and id then r.shell[#r.shell + 1] = id else failed("making the train elevator's car", ok and why or id) end
+            end
+            log("ride #%s: the car runs alone now (%s): %d props", tostring(r.id), p.kind, #r.shell)
+        end
+        for _, id in ipairs(r.shell) do propPut(id, p.x + fx * OFF, p.y + fy * OFF, p.z, yaw) end
+    elseif r.shell then
+        for _, id in ipairs(r.shell) do pcall(PR.remove, id) end
+        r.shell = nil
+        log("ride #%s: the car is in a train again", tostring(r.id))
+    end
+end
+
+local function carsIn(r)
+    if r.interior then pcall(PR.remove, r.interior) r.interior = nil end
+    if r.deck then pcall(PR.remove, r.deck) r.deck = nil end
+    if r.shell then
+        for _, id in ipairs(r.shell) do pcall(PR.remove, id) end
+        r.shell = nil
+    end
+end
+
+local function hold(C, r)
+    local st = type(C.cameras) == "function" and C.cameras() or nil
+    return type(st) == "table" and st.held and st.activeCamera == r.cam
+end
+
+local function activate(C, r, blend)
+    local last
+    for _ = 1, 6 do
+        local ok, res, why = pcall(C.activate, r.cam, { blendMs = blend or 0 })
+        if ok and res then return true end
+        last = tostring(ok and why or res)
+        if not last:find("camera_unavailable", 1, true) then break end
+        Wait(150)
+    end
+    return false, last
+end
+
+--- the view back to the player, this game's cars gone, the avatar seen
+local function trainOff(r, why)
+    if not r or r.off then return end
+    r.off = true
+    local C = camApi()
+    if C and r.cam then
+        if hold(C, r) and type(C.deactivate) == "function" then pcall(C.deactivate, { blendMs = (why == "arrived" or why == "skipped to the destination") and 500 or 0 }) end
+        if type(C.destroy) == "function" then pcall(C.destroy, r.cam) end
+    end
+    r.cam = nil
+    carsIn(r)
+    hidePuppet(false)
+    log("ride #%s: the view in the train let go (%s) after %.0f s, %d time(s) taken back, view %s", tostring(r.id),
+        tostring(why), (nowMs() - r.at) / 1000, r.retaken or 0, VIEWS[r.view or 1])
+end
+
+local function trainLoop(r)
+    local C = camApi()
+    local lastCheck, misses = 0, 0
+    local joinAt = nil
+    if not r.sch.same then
+        for i = #r.sch.legs, 1, -1 do
+            if r.sch.legs[i].kind == "line" then joinAt = r.sch.legs[i].t0 break end
+        end
+    end
+    while S.ride == r and not r.off and not S.stopped do
+        local T = clockT()
+        local okP, p = pcall(NC.rideAt, r.sch, T)
+        if okP and p then
+            r.pose = p
+            carsAt(r, p)
+            local eye, aim = viewOf(r, p, T)
+            local ok1, res1, why1 = pcall(C.setTransform, r.cam, eye)
+            if not ok1 or res1 == false then failed("moving the view", ok1 and why1 or res1) end
+            if type(C.lookAt) == "function" then
+                local ok2, res2, why2 = pcall(C.lookAt, r.cam, aim)
+                if not ok2 or res2 == false then failed("aiming the view", ok2 and why2 or res2) end
+            end
+            if joinAt and not r.faded and T >= joinAt - 0.45 then
+                r.faded = true
+                fade("the change of trains")
+                log("ride #%s: changing into train %s of the %s", tostring(r.id), tostring(r.sch.k2), NC.lines[NC.stations[r.to].line].name)
+            end
+        else
+            failed("reckoning the ride", p)
+        end
+        if nowMs() - lastCheck >= 500 then
+            lastCheck = nowMs()
+            if not hold(C, r) then
+                local ok, why = activate(C, r, 0)
+                if ok then
+                    r.retaken = (r.retaken or 0) + 1
+                    misses = 0
+                    log("ride #%s: the view was taken back into the car (%d)", tostring(r.id), r.retaken)
+                else
+                    misses = misses + 1
+                    if misses >= LOST_AFTER then
+                        log("ride #%s: the view is lost (%s)", tostring(r.id), tostring(why))
+                        TriggerServerEvent("crystal_palace:ncart:lost", { id = r.id, why = tostring(why) })
+                        trainOff(r, "lost: " .. tostring(why))
+                        return
+                    end
+                end
+            end
+            if T > r.sch.T1 + 30.0 then                   -- the server's end never came: let go here
+                log("ride #%s: no word from the server %.0f s after the arrival: letting go", tostring(r.id), T - r.sch.T1)
+                trainOff(r, "no end from the server")
+                S.ride = nil
+                return
+            end
+        end
+        Wait(CrystalPalace.frameMs or 0)
+    end
+end
+
+--- the server's start of a ride in the train: true, or false and why
+local function trainOn(r, msg)
+    local C = camApi()
+    if not C then return false, "this game has no scripted cameras (Open77.camera)" end
+    if not propsOk then log("ride #%s: no props in this game: the view rides without the car's interior", tostring(r.id)) end
+    local sch, why = NC.rideSchedule(msg.from, msg.to, tonumber(msg.k), tonumber(msg.Tb))
+    if not sch then return false, "no ride: " .. tostring(why) end
+    if math.abs((sch.T1 - sch.Tb) - (tonumber(msg.seconds) or 0)) > 0.5 then
+        log("ride #%s: this game reckons %.1f s, the server %.1f s", tostring(r.id), sch.T1 - sch.Tb, tonumber(msg.seconds) or -1)
+    end
+    r.sch, r.view = sch, S.lastView or 1
+    local T = clockT()
+    local p = NC.rideAt(sch, T)
+    local eye, aim = viewOf(r, p, T)
+    local ok, id, err = pcall(C.create, { position = eye, lookAt = aim, fov = 72 })
+    if not ok or not id then return false, "create: " .. tostring(ok and err or id) end
+    r.cam = id
+    carsAt(r, p)
+    local okA, whyA = activate(C, r, 0)
+    if not okA then
+        if type(C.destroy) == "function" then pcall(C.destroy, id) end
+        r.cam = nil
+        carsIn(r)
+        return false, "activate: " .. tostring(whyA)
+    end
+    hidePuppet(true)
+    CreateThread(function() trainLoop(r) end)
+    log("ride #%s: in train %s of the %s (%s, %d legs, %.0f s), view %s", tostring(r.id), tostring(msg.k),
+        NC.lines[NC.stations[msg.from].line].name, sch.same and "the same line" or ("then train " .. tostring(sch.k2) ..
+        " of the " .. NC.lines[NC.stations[msg.to].line].name), #sch.legs, sch.T1 - sch.Tb, VIEWS[r.view])
+    return true
 end
 
 RegisterNetEvent("crystal_palace:ncart:ride", function(msg)
@@ -371,25 +635,48 @@ RegisterNetEvent("crystal_palace:ncart:ride", function(msg)
     if msg.op == "start" then
         closePick("the ride starts")
         setPrompt(nil, 0)
+        if S.ride and S.ride.mode == "train" then trainOff(S.ride, "a new start (" .. tostring(msg.mode) .. ")") end
         S.ride = { id = msg.id, from = msg.from, to = msg.to, fromName = tostring(msg.fromName), toName = tostring(msg.toName),
                    line = msg.line, toLine = msg.toLine, seconds = tonumber(msg.seconds) or 30, stops = msg.stops or {},
-                   at = nowMs() }
+                   at = nowMs(), mode = msg.mode == "train" and "train" or "car" }
         local r = S.ride
-        log("ride #%s: %s -> %s, %.0f s (%d marks)", tostring(r.id), r.fromName, r.toName, r.seconds, #r.stops)
+        log("ride #%s: %s -> %s, %.0f s (%d marks), %s", tostring(r.id), r.fromName, r.toName, r.seconds, #r.stops,
+            r.mode == "train" and "in the train" or "in the hidden car")
         local d = doc()
         if d then
             local what = NC.lines[r.line] and NC.lines[r.line].name:upper() or "NCART"
             if r.toLine and r.toLine ~= r.line and NC.lines[r.toLine] then what = what .. "  >  " .. NC.lines[r.toLine].name:upper() end
             pcall(function()
                 d:merge("ncart", { mode = "ride", color = hexColor(r.line), what = what, route = r.fromName .. "  >  " .. r.toName,
-                                   now = "Doors closing", eta = "", pct = 0 })
+                                   now = "Doors closing", eta = "", pct = 0,
+                                   keys = r.mode == "train" and ("V  VIEW (%s)     E E  SKIP TO %s"):format(
+                                       VIEWS[S.lastView or 1]:upper(), r.toName:upper()) or "" })
                 d:show()
             end)
         end
+        if r.mode == "train" then
+            CreateThread(function()
+                local okRun, ok, why = pcall(trainOn, r, msg)
+                if not okRun then ok, why = false, "raised: " .. tostring(ok) end
+                if S.ride ~= r then
+                    if ok then trainOff(r, "ended before it began") end
+                    return
+                end
+                TriggerServerEvent("crystal_palace:ncart:view", { id = r.id, ok = ok, why = ok and ("view: " .. VIEWS[r.view or 1]) or why })
+                if not ok then
+                    log("ride #%s: cannot ride in the train here (%s): the server takes over", tostring(r.id), tostring(why))
+                    r.mode = "car"
+                    if ui then pcall(function() ui:merge("ncart", { keys = "" }) end) end
+                end
+            end)
+        end
     elseif msg.op == "end" then
-        if S.ride then log("ride #%s over: %s", tostring(S.ride.id), tostring(msg.why)) end
+        if S.ride then
+            log("ride #%s over: %s", tostring(S.ride.id), tostring(msg.why))
+            if S.ride.mode == "train" then trainOff(S.ride, tostring(msg.why)) end
+        end
         S.ride = nil
-        if ui and not S.pick then pcall(function() ui:merge("ncart", { mode = "" }) ui:hide() end) end
+        if ui and not S.pick then pcall(function() ui:merge("ncart", { mode = "", keys = "" }) ui:hide() end) end
     end
 end)
 
@@ -402,8 +689,9 @@ CreateThread(function()
         Wait(250)
         local r = S.ride
         if r and ui then
-            local el = (nowMs() - r.at) / 1000
+            local el = (r.mode == "train" and r.sch) and (clockT() - r.sch.Tb) or (nowMs() - r.at) / 1000
             local nowText, nextText = rideText(r, el)
+            if r.skipArm and nowMs() - r.skipArm < SKIP_MS then nowText, nextText = "E again: skip to " .. r.toName, nil end
             local left = math.max(0, r.seconds - el)
             pcall(function()
                 ui:merge("ncart", { now = nowText .. (nextText and ("     Next: " .. nextText) or ""), pct = math.min(100, el / r.seconds * 100),
@@ -416,6 +704,17 @@ end)
 -- ------------------------------------------------------------------ the key
 local function onUse()
     if S.pick then choose(S.pick.sel) return end
+    local r = S.ride
+    if r and r.mode == "train" and not r.off then
+        if r.skipArm and nowMs() - r.skipArm < SKIP_MS then
+            r.skipArm = nil
+            log("ride #%s: E twice: skipping to %s", tostring(r.id), r.toName)
+            TriggerServerEvent("crystal_palace:ncart:skip", { id = r.id })
+        else
+            r.skipArm = nowMs()
+        end
+        return
+    end
     if S.ride or not S.promptFor then return end
     local T = clockT()
     local k, left, doors = NC.dwellingAt(S.promptFor, T)
@@ -426,10 +725,22 @@ local function onUse()
     openPick(S.promptFor, T)
 end
 
+local function onView()
+    local r = S.ride
+    if not (r and r.mode == "train" and not r.off) then return end
+    r.view = (r.view or 1) % #VIEWS + 1
+    S.lastView = r.view
+    log("ride #%s: the view: %s", tostring(r.id), VIEWS[r.view])
+    if ui then pcall(function() ui:merge("ncart", { keys = ("V  VIEW (%s)     E E  SKIP TO %s"):format(VIEWS[r.view]:upper(),
+        r.toName:upper()) }) end) end
+end
+
 local keyState = "no RegisterKeyMapping in this game"
 if type(RegisterKeyMapping) == "function" then
     local ok, res, why = pcall(RegisterKeyMapping, "cp_ncart_use", "NCART: board / choose your stop", "E", onUse)
     keyState = (ok and res) and "E ok" or ("E refused (" .. tostring(ok and why or res) .. ")")
+    local okV, resV, whyV = pcall(RegisterKeyMapping, "cp_ncart_view", "NCART: change the view in the train", "V", onView)
+    keyState = keyState .. ((okV and resV) and ", V ok" or (", V refused (" .. tostring(okV and whyV or resV) .. ")"))
 end
 
 -- ------------------------------------------------------------------ the loop
@@ -440,7 +751,8 @@ function S.describe()
     return ("%s; %s; %d trains out; props made %d, removed %d, failed %d, moves %d; prompt %s; list %s; ride %s"):format(
         S.near and ("near " .. NC.stations[S.near].name) or "away from the stations", server and "the server's clock" or
         "this game's own clock", n, S.stats.made, S.stats.removed, S.stats.failed, S.stats.moves,
-        S.promptFor or "-", S.pick and S.pick.from or "-", S.ride and (S.ride.from .. ">" .. S.ride.to) or "-")
+        S.promptFor or "-", S.pick and S.pick.from or "-", S.ride and (S.ride.from .. ">" .. S.ride.to .. " " .. (S.ride.mode == "train"
+            and ("in the train, view " .. VIEWS[S.ride.view or 1] .. (S.ride.pose and (", " .. S.ride.pose.kind) or "")) or "in the car")) or "-")
 end
 
 if not NC or not NC.ok then
@@ -454,6 +766,17 @@ else
     CreateThread(function()
         local waitedFrom, lastStep = nil, 0
         while not S.stopped do
+            local rr = S.ride
+            while rr and rr.mode == "train" and rr.sch and not rr.off and propsOk and not S.stopped do
+                if nowMs() - lastStep >= STEP_MS then
+                    lastStep = nowMs()
+                    local T2 = clockT()
+                    local okP, p = pcall(NC.rideAt, rr.sch, T2)
+                    if okP and p then stepTrains(p.x, p.y, p.z, T2) end
+                end
+                Wait(CrystalPalace.frameMs or 0)
+                rr = S.ride
+            end
             local px, py, pz = here()
             local sid, d = nil, math.huge
             if px then sid, d = nearestStation(px, py, pz, FAR_M) end
@@ -523,6 +846,7 @@ end
 AddEventHandler("onResourceStop", function(name)
     if name ~= GetCurrentResourceName() then return end
     S.stopped = true
+    if S.ride and S.ride.mode == "train" then trainOff(S.ride, "the resource stopped") end
     allIn("the resource stopped")
     setPrompt(nil, 0)
     closePick("the resource stopped")

@@ -16,10 +16,14 @@ import numpy as np
 
 
 class Material:
-    def __init__(self, name, color, rough=0.6, metal=0.0, emissive=None, double=False, alpha=1.0, texture=None):
+    def __init__(self, name, color, rough=0.6, metal=0.0, emissive=None, double=False, alpha=1.0, texture=None,
+                 emissive_map=False):
         self.name, self.color, self.rough, self.metal = name, tuple(color), rough, metal
         self.emissive, self.double, self.alpha = emissive, double, alpha
         self.texture = texture      # r21: PNG bytes for the base colour (glTF baseColorTexture, UV set 0), or None
+        # r30: the texture also masks the glow (glTF emissiveTexture): only its bright parts shine, as the stars of a
+        # night sky do, instead of the whole surface glowing in the emissive colour
+        self.emissive_map = bool(emissive_map)
 
 
 class Mesh:
@@ -140,6 +144,8 @@ class Mesh:
                 images.append({"bufferView": len(views) - 1, "mimeType": "image/png", "name": m.name})
                 textures.append({"source": len(images) - 1, "sampler": 0})
                 md["pbrMetallicRoughness"]["baseColorTexture"] = {"index": len(textures) - 1, "texCoord": 0}
+                if m.emissive_map and m.emissive is not None:
+                    md["emissiveTexture"] = {"index": len(textures) - 1, "texCoord": 0}
             materials.append(md)
         while len(bin_) % 4:
             bin_.append(0)

@@ -1,4 +1,4 @@
-# Crystal Palace sector map (r29)
+# Crystal Palace sector map (r30)
 
 Every area of the palace has a short sector id. The id shows up in three places:
 
@@ -88,7 +88,9 @@ x +0 y +15500 z +11000. The game and the logs use world coordinates; the build s
 | SR7 | Staff Residence 7 (Jade Garden) | angle -10..30 deg, r 42..83, z 4393..4409 | a staff residence; staff only (moved back to the Sky Deck) |
 | SR8 | Staff Residence 8 (Midnight Violet) | angle 30..70 deg, r 42..83, z 4393..4409 | a staff residence; staff only (moved back to the Sky Deck) |
 | SP | Staff promenade | angle -180..180 deg, r 36..42, z 4393..4402 | staff only (moved back to the Sky Deck) |
-| C6 | North Lift | r < 4 around (-15003.8, -4999.5), z 4049..4460 | the North Lift's cabin |
+| C6 | North Lift | r < 4 around (-15003.8, -4999.5), z 3944..4460 | the North Lift's cabin |
+| OB | Opera bridge | x -15010..-14998, y -4996..-4939, z 3948..3957 |  |
+| OH | Holo Opera House | x -15050..-14958, y -4939..-4809, z 3943..4014 |  |
 | C7 | North walkway (casino ring) | x -15008..-14998, y -4997..-4590, z 4053..4066 |  |
 | C8 | North walkway (resort ring) | x -15008..-14990, y -4997..-4590, z 4190..4202 |  |
 | L9 | Arms Market | angle 51..84 deg, r 410..438, z 4040..4066 | shooting range at the far end (51..57.5) |
@@ -199,6 +201,7 @@ south, where the Grand Lift's walkways run. Ring L is the casino ring (floor 404
 
 ## North Lift stops
 
+- Holo Opera House -- floor 3950.0 (world z 14950.0)
 - Food Hall - Arms Market -- floor 4055.0 (world z 15055.0)
 - Grand Hotel -- floor 4192.0 (world z 15192.0)
 - Staff Residences (staff only) -- floor 4395.0 (world z 15395.0)

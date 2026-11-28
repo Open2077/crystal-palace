@@ -53,6 +53,9 @@
 #      and started like the Sky Port's when the kit has them; crystal_palace's NCART line (as many stations as the
 #      kit's station list has; missing = server/ncart.lua failed to load: put back); crystal_palace_games' start line
 #      names every game the kit's table list has (r29: pool too, its tables in the count)
+#      r30: crystal_palace_theater (the Holo Opera House, the North Lift's new first stop) -- an NCWE world package
+#      of its own, installed and started like NCART's when the kit has it (required when the kit's station list has the
+#      opera's sector)
 #   6. anything off -> puts the backup back and restarts (rollback.sh), exit 1
 set -Eeuo pipefail
 
@@ -69,9 +72,10 @@ SYSTEMCTL="${CP_SYSTEMCTL:-systemctl}"
 JOURNALCTL="${CP_JOURNALCTL:-journalctl}"
 DOTNET="${CP_DOTNET:-/opt/dotnet/dotnet}"
 WAIT_SECONDS="${CP_WAIT_SECONDS:-300}"
-# r29: NCART's and the Christmas set's own world packages, when the kit has them (after the Sky Port's)
+# r29: NCART's and the Christmas set's own world packages, when the kit has them (after the Sky Port's); r30: the Holo
+# Opera House's
 EXTRA_PKGS=()
-for r in crystal_palace_ncart crystal_palace_xmas; do [ -f "$KIT/resources/$r/open77.lua" ] && EXTRA_PKGS+=("$r"); done
+for r in crystal_palace_ncart crystal_palace_xmas crystal_palace_theater; do [ -f "$KIT/resources/$r/open77.lua" ] && EXTRA_PKGS+=("$r"); done
 RESOURCES=(crystal_palace_world crystal_palace_casino crystal_palace_lights crystal_palace_skyport ${EXTRA_PKGS[@]+"${EXTRA_PKGS[@]}"} crystal_palace crystal_palace_games)
 # Sent to players' games on purpose (client scripts, no dependencies). Everything else must stay server only.
 CLIENT_OK=(crystal_palace crystal_palace_games)
@@ -115,7 +119,7 @@ log "kit: casino package $(python3 -c 'import json,sys;d=json.load(open(sys.argv
 log "kit: accent lights package (r24) $(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(d["sha256"][:16], d["bytes"], "bytes,", d["changes"]["Added"], "strips,", d["changes"]["Elements"], "glows, exported", d["exportedUtc"])' "$KIT/resources/crystal_palace_lights/ncwe-export.json")"
 log "kit: Sky Port package (r28) $(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(d["sha256"][:16], d["bytes"], "bytes,", d["changes"]["Added"], "meshes,", d["changes"]["Elements"], "elements, exported", d["exportedUtc"])' "$KIT/resources/crystal_palace_skyport/ncwe-export.json")"
 for r in ${EXTRA_PKGS[@]+"${EXTRA_PKGS[@]}"}; do
-  log "kit: $r package (r29) $(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(d["sha256"][:16], d["bytes"], "bytes,", d["changes"]["Added"], "meshes,", d["changes"]["Elements"], "elements, exported", d["exportedUtc"])' "$KIT/resources/$r/ncwe-export.json")"
+  log "kit: $r package (r29/r30) $(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(d["sha256"][:16], d["bytes"], "bytes,", d["changes"]["Added"], "meshes,", d["changes"]["Elements"], "elements, exported", d["exportedUtc"])' "$KIT/resources/$r/ncwe-export.json")"
 done
 [ "${KIT_NCART_STATIONS:-0}" -gt 0 ] && log "kit: NCART (r29): ${KIT_NCART_STATIONS} stations in its station list; games in the table list: ${KIT_GAMES}"
 # r28: the Sky Port's docks (the station list's skyport docks: each with its checkpoint)
@@ -142,6 +146,11 @@ if [ "${KIT_NCART_STATIONS:-0}" -gt 0 ] && [ ! -f "$KIT/resources/crystal_palace
 fi
 if grep -qE '^    xmas = \{' "$KIT/resources/crystal_palace/shared/station.lua" && [ ! -f "$KIT/resources/crystal_palace_xmas/open77.lua" ]; then
   fail "the kit's station list has the Christmas set but the kit has no crystal_palace_xmas package -- nothing changed"
+fi
+# r30: the opera house (its sector OH, the North Lift's first stop) is its own world package: without it the lift would
+# open onto a bridge to nothing
+if grep -qE '\{ id = "OH", name = "Holo Opera House"' "$KIT/resources/crystal_palace/shared/station.lua" && [ ! -f "$KIT/resources/crystal_palace_theater/open77.lua" ]; then
+  fail "the kit's station list has the Holo Opera House but the kit has no crystal_palace_theater package -- nothing changed"
 fi
 ( cd "$KIT" && sha256sum --quiet -c SHA256SUMS ) || fail "kit files do not match SHA256SUMS -- copy the kit again"
 # r26d: every file crystal_palace's manifest declares for players' games (files, web_files) is in the kit: a game that
@@ -507,7 +516,7 @@ fi
 # Lua errors are logged as "[INF] [resource:<name>] script error: ..." (and load/reload failures as [ERR]) -- any
 # from the station's resources undo the deploy. Checked before the modules' own start lines (r25): a module that
 # failed to load shows its error here, not only its missing line below.
-errs="$(grep -a -E '\[resource:crystal_palace(_world|_casino|_lights|_skyport|_ncart|_xmas|_games)?\] script error|\[(ERR|FTL)\] \[resource:crystal_palace(_world|_casino|_lights|_skyport|_ncart|_xmas|_games)?\]' <<<"$out" | redact || true)"
+errs="$(grep -a -E '\[resource:crystal_palace(_world|_casino|_lights|_skyport|_ncart|_xmas|_theater|_games)?\] script error|\[(ERR|FTL)\] \[resource:crystal_palace(_world|_casino|_lights|_skyport|_ncart|_xmas|_theater|_games)?\]' <<<"$out" | redact || true)"
 [ -z "$errs" ] || { printf '%s\n' "$errs" | tail -n 20 | sed 's/^/    | /'; put_back "the station's resources logged errors (lines above)"; }
 [ -n "$listening" ] || put_back "the server did not report listening within ${WAIT_SECONDS}s"
 grep -q 'started' <<<"$world" || put_back "crystal_palace_world did not start"
@@ -738,7 +747,7 @@ for r in "${RESOURCES[@]}"; do
 done
 reqline="$(grep -a -E 'Required mods: [0-9]+ declared' <<<"$out" | tail -n 1 || true)"
 log "required  : ${reqline:-<not seen>}"
-warns="$(grep -a -E '\[WRN\] \[resource:crystal_palace(_world|_casino|_lights|_skyport|_ncart|_xmas|_games)?\]' <<<"$out" | redact || true)"
+warns="$(grep -a -E '\[WRN\] \[resource:crystal_palace(_world|_casino|_lights|_skyport|_ncart|_xmas|_theater|_games)?\]' <<<"$out" | redact || true)"
 [ -z "$warns" ] || { log "warnings from the station's resources (kept, worth a look):"; printf '%s\n' "$warns" | tail -n 10 | sed 's/^/    | /'; }
 # The players' games hold the space sky themselves (crystal_palace's client script). A server-side sky for the
 # station's bucket is a bonus on servers with a weather API; without it nothing else changes.

@@ -188,7 +188,9 @@ def _map_reach(s_):
     return s_["r1"]
 
 
-for lv_ in MAP_LEVELS:
+def _map_level_bounds(lv_, boards):
+    """A level's picture: a square round the axis just big enough for its sectors (but the lifts') and its boards.
+    (r30: a function -- build30_theater.py sizes the opera's level the same way.)"""
     reach_ = 40.0
     for s_ in SECTORS:
         if s_["id"] in ("C0", "C6", "WL") or s_["id"].startswith(("NCS", "NCR")):
@@ -196,11 +198,15 @@ for lv_ in MAP_LEVELS:
         if s_["z1"] < lv_["z0"] or s_["z0"] > lv_["z1"]:
             continue
         reach_ = max(reach_, _map_reach(s_))
-    for b_ in MAP_BOARDS:
+    for b_ in boards:
         if lv_["z0"] <= b_["z"] <= lv_["z1"]:
             reach_ = max(reach_, _mM.hypot(b_["x"] - CX, b_["y"] - CY))
     h_ = round(reach_ * 1.12 + 30.0, 1)
-    lv_["bounds"] = [CX - h_, CY - h_, CX + h_, CY + h_]
+    return [CX - h_, CY - h_, CX + h_, CY + h_]
+
+
+for lv_ in MAP_LEVELS:
+    lv_["bounds"] = _map_level_bounds(lv_, MAP_BOARDS)
 p = _MAINN
 R29_LAYOUT["maps"] = {"levels": MAP_LEVELS, "bounds": MAP_BOUNDS, "boards": [{k_: v_ for k_, v_ in b_.items() if k_ != "th"}
                                                                             for b_ in MAP_BOARDS]}

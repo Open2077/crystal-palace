@@ -48,7 +48,7 @@ if _sp is not None:
             skyport_moved[key] += 1
     print("shift: the sky port project moved", skyport_moved)
 # r29: the projects of their own (the Christmas tree, NCART) move with the palace too
-_r29p = [globals().get(n_) for n_ in ("XMAS_P", "NCART_P") if globals().get(n_) is not None]
+_r29p = [globals().get(n_) for n_ in ("XMAS_P", "NCART_P", "THEATER_P") if globals().get(n_) is not None]   # r30: the opera
 for _xp in _r29p:
     _xpm = {"added": 0, "elements": 0, "collisions": 0}
     for table, key in ((_xp.added, "added"), (_xp.elements, "elements"), (_xp.collisions, "collisions")):
@@ -87,5 +87,5 @@ with open(os.path.join(out_dir, os.path.splitext(os.path.basename(dst))[0] + ".l
                 "r25": globals().get("R25_LAYOUT"), "r26": globals().get("R26_LAYOUT"),
                 "r26b": globals().get("R26B_LAYOUT"), "r27": globals().get("R27_LAYOUT"),
                 "r28": globals().get("R28_LAYOUT"), "r28b": globals().get("R28B_LAYOUT"),
-                "r28c": globals().get("R28C_LAYOUT"), "r29": globals().get("R29_LAYOUT")},
+                "r28c": globals().get("R28C_LAYOUT"), "r29": globals().get("R29_LAYOUT"), "r30": globals().get("R30_LAYOUT")},
                f_, indent=1)

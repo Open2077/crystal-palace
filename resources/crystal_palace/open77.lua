@@ -1,5 +1,5 @@
 resource "crystal_palace"
-version "0.24.0"
+version "0.25.0"
 auto_start true
 
 -- The station's geometry (shared/station.lua, generated with the world build) runs on both sides: the server logs and
@@ -93,9 +93,13 @@ web_ui_auto_create false
 -- players.local.visibility (the watcher's own avatar off their screen meanwhile); the server (server/cctv_view.lua) takes the
 -- watcher's body to a far camera's spot: players.life.visibility (hidden from the other games), players.life.ghost
 -- (non-solid), players.life.freeze (held still) and voice.manage (out of proximity voice there; back afterwards).
+-- r30: NCART's ride in the real train uses the same levers (server/ncart.lua: the rider's body hidden, non-solid, held
+-- still and moved along with the car by players.teleport; client/ncart.lua: camera.script for the view in the car,
+-- players.local.visibility for the avatar, world.props for its own car's interior) and screen.effects (the fade over
+-- the change of trains).
 permissions { "players.teleport", "players.life.read", "players.life.falldamage", "players.animations.control",
               "players.screenfx", "world.environment", "network.events", "acl.read", "perspective.policy",
               "world.elevators", "elevators.read", "ui.vanilla.hud", "world.doors", "input.actions",
               "players.stats.apply", "players.damage.apply", "world.props", "audio.network", "world.effects",
               "audio.play", "camera.script", "players.local.visibility", "players.life.visibility", "players.life.ghost",
-              "players.life.freeze", "voice.manage" }
+              "players.life.freeze", "voice.manage", "screen.effects" }

@@ -15,7 +15,8 @@
   folders, installs crystal_palace_world (the NCWE station package), crystal_palace_casino (r20: the Galleria
   Casino's package), crystal_palace_lights (r24: the accent strip lights' package), crystal_palace_skyport (r28: the round
   Sky Deck, its three docks and arrival checkpoints), crystal_palace_ncart and crystal_palace_xmas (r29: NCART's and
-  the Christmas set's packages) and crystal_palace (shuttle, Sky Port,
+  the Christmas set's packages), crystal_palace_theater (r30: the Holo Opera House's package) and crystal_palace
+  (shuttle, Sky Port,
   space sky, sectors, Grand Hotel), validates with --check-config, restarts the server and checks both
   started with no errors. Anything off puts that server back by itself.
   Full log on the server: /var/log/crystal-palace/   Local log: deploy-<where>-<time>.log next to this file.

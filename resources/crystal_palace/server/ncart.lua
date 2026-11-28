@@ -14,9 +14,20 @@
 --   * at the end they stand up and step out on the destination's platform (CrystalPalace.travel, faded);
 --   * walking out of the car (carMisses looks in a row), leaving the server or the resource stopping ends a ride: one
 --     who walked off is set down at the destination all the same.
+-- r30 (config.ncart.ride = "train", the default): the player rides IN the real train instead -- its last car, every
+-- station on the way, the train's real time; to another line that car runs up the turnout's spur, through the train
+-- elevator and down the other spur, and the rider changes into the next train of that line at its turnout
+-- (shared/ncart.lua: NC.rideSchedule). The game puts its view in the car (client/ncart.lua: a scripted camera in its
+-- own copy of the car's interior) and says so (crystal_palace:ncart:view); the server hides the body from the other
+-- games (players.life.visibility), makes it non-solid (players.life.ghost), holds it still (players.life.freeze) and
+-- moves it along with the car every hopMs (players.teleport, no fade: the world streams round the body, and Open77
+-- keeps a scripted camera within 250 m of it) onto the floor under the track (the world's "ncart ride floor" boxes).
+-- At the destination the body is set down on the platform (faded), seen, solid and free again, then the game's view
+-- comes back to it. E twice in the ride skips to the destination; a game that cannot take the view (no scripted
+-- camera, the view held by another resource, no answer in ackMs) rides in the hidden car as before.
 -- Every step of every ride is logged as "[crystal_palace] ncart: ride #n ..." with the player, the stations and the
 -- reasons; /cp_ncart prints the trains, the rides and the counts.
-local VERSION = "0.24.0"
+local VERSION = "0.25.0"
 local cfg = CrystalPalace.config
 local ncfg = cfg.ncart or {}
 local log, notify, fmtPos = CrystalPalace.log, CrystalPalace.notify, CrystalPalace.fmtPos
@@ -24,11 +35,17 @@ local NC = CrystalPalace.ncart
 local LY = CrystalPalace.layout and CrystalPalace.layout.ncart
 
 local rides = {}            -- playerId -> ride
+local trainStart              -- r30: below
 local lastRide = {}         -- playerId -> GetGameTimer() when their last ride ended
 local finished = {}         -- the last 20 rides
 local seatOf = {}           -- seat index -> ride
 local nextId = 1
-local stats = { asked = 0, refused = 0, started = 0, arrived = 0, walkedOff = 0, left = 0, failed = 0 }
+local stats = { asked = 0, refused = 0, started = 0, arrived = 0, walkedOff = 0, left = 0, failed = 0, inTrain = 0,
+                inCar = 0, fellBack = 0, skipped = 0, lost = 0, hops = 0, hopFails = 0 }
+local RIDE_MODE = (ncfg.ride == "car") and "car" or "train"
+local HOP_MS = math.max(500, math.floor(tonumber(ncfg.hopMs) or 2000))
+local ACK_MS = math.max(1000, math.floor(tonumber(ncfg.ackMs) or 6000))
+local LEAD_S = tonumber(ncfg.leadS) or 1.0
 local noteOnce = {}
 
 local function nlog(fmt, ...)
@@ -213,15 +230,23 @@ local function inCar(r)
     return (sector and sector.id == car.sector) or d <= (tonumber(ncfg.carRadius) or 16.0), pos, d
 end
 
-local function stepOut(r, why)
+local function stepOut(r, why, after)
     local st = NC.stations[r.to]
     local a = st.def.arrive
     local dest = { pos = { x = a.x, y = a.y, z = a.z, heading = a.heading }, bucket = cfg.bucket,
                    label = "NCART " .. st.name }
     local tries = 0
+    local function done(placed)
+        if after then
+            local f = after
+            after = nil
+            f(placed)
+        end
+    end
     local function go()
         if not Open77.players.get(r.player) then
             nlog("ride #%d: player %d is gone before stepping out", r.id, r.player)
+            done(false)
             return
         end
         tries = tries + 1
@@ -230,6 +255,7 @@ local function stepOut(r, why)
                 nlog("ride #%d: player %d stepped out at %s (%s) after %.1f s", r.id, r.player, st.name, r.to,
                     (GetGameTimer() - r.started) / 1000)
                 notify(r.player, "success", "NCART: " .. st.name .. ". Mind the gap.", 6000)
+                done(true)
             elseif tries < 2 then
                 nlog("ride #%d: player %d could not step out at %s (%s): trying again in 3 s", r.id, r.player, st.name,
                     tostring(reason))
@@ -239,6 +265,7 @@ local function stepOut(r, why)
                 nlog("ride #%d: player %d could NOT be set down at %s: %s", r.id, r.player, st.name, tostring(reason))
                 notify(r.player, "error", "NCART: the doors would not open at " .. st.name .. ". Try /" ..
                     (ncfg.command or "ncart") .. " again.")
+                done(false)
             end
         end)
         if not okT then
@@ -248,6 +275,7 @@ local function stepOut(r, why)
             else
                 stats.failed = stats.failed + 1
                 nlog("ride #%d: player %d could NOT be set down at %s: %s", r.id, r.player, st.name, tostring(refused))
+                done(false)
             end
         end
     end
@@ -348,6 +376,228 @@ local function run(r)
     end
 end
 
+-- ------------------------------------------------------------------ the ride in the hidden car (r29; the fallback)
+local function carSeconds(r)
+    return math.max(tonumber(ncfg.rideMinS) or 20.0,
+        math.min(tonumber(ncfg.rideMaxS) or 110.0, r.plan.seconds * (tonumber(ncfg.rideScale) or 0.5)))
+end
+
+local function carStart(r)
+    local playerId, plan = r.player, r.plan
+    r.mode = "car"
+    r.seconds = carSeconds(r)
+    r.marks = milestones(r)
+    r.seat = takeSeat(r)
+    stats.inCar = stats.inCar + 1
+    local fs, ts = NC.stations[r.from], NC.stations[r.to]
+    nlog("ride #%d: player %d boards train %d of the %s at %s (%s, %.1f m from the boarding point; it leaves in %.1f s) for "
+        .. "%s (%s, the %s): %s, the train's real time %.1f s, the ride %.1f s; seat %s (%s)", r.id, playerId, r.train,
+        NC.lines[fs.line].name, fs.name, r.from, r.away or -1, r.left or 0, ts.name, r.to, NC.lines[ts.line].name,
+        plan.same and ("%d stop%s on the way"):format(#plan.stops, #plan.stops == 1 and "" or "s") or
+            ("%d legs by the train elevator"):format(#plan.legs), plan.seconds, r.seconds, tostring(r.seat or "none"), r.via)
+    local stops = {}
+    for _, m in ipairs(r.marks) do stops[#stops + 1] = { at = math.floor(m.at * 10 + 0.5) / 10, text = m.text, kind = m.kind } end
+    TriggerClientEvent("crystal_palace:ncart:ride", playerId, {
+        op = "start", mode = "car", id = r.id, from = r.from, to = r.to, fromName = fs.name, toName = ts.name, line = fs.line,
+        toLine = ts.line, seconds = r.seconds, stops = stops, same = plan.same })
+    local s = r.seat and SEATS[r.seat] or nil
+    local spot = s and s.aisle or { x = LY.ride.x, y = LY.ride.y, z = LY.ride.z + 0.05, heading = LY.ride.yaw }
+    local okT, refused = CrystalPalace.travel(playerId, { pos = spot, bucket = cfg.bucket, label = "the NCART car" },
+        "ncart ride #" .. r.id .. " boarding", function(placed, reason)
+            if rides[playerId] ~= r then return end
+            if not placed then
+                stats.failed = stats.failed + 1
+                nlog("ride #%d: player %d could not be taken aboard: %s", r.id, playerId, tostring(reason))
+                notify(playerId, "error", "NCART: boarding failed (" .. tostring(reason) .. ")")
+                over(r, "boarding failed: " .. tostring(reason))
+                return
+            end
+            r.boarded = GetGameTimer()
+            sitDown(r)
+            CreateThread(function() run(r) end)
+        end, { settleMs = 12000 })
+    if not okT then
+        stats.failed = stats.failed + 1
+        rides[playerId] = nil
+        freeSeat(r)
+        record(r, "boarding refused: " .. tostring(refused))
+        TriggerClientEvent("crystal_palace:ncart:ride", playerId, { op = "end", id = r.id, why = "boarding refused" })
+        nlog("player %d's ride (%s) refused: boarding refused: %s", playerId, tostring(r.via), tostring(refused))
+        notify(playerId, "warning", "NCART: boarding refused: " .. tostring(refused), 5000)
+        return false
+    end
+    return true
+end
+
+-- ------------------------------------------------------------------ r30: the ride in the real train
+local function call(name, fn, ...)
+    if type(fn) ~= "function" then return false, "this server has no " .. name end
+    local okCall, res, why = pcall(fn, ...)
+    if not okCall then return false, name .. " raised " .. tostring(res) end
+    if res == false or res == nil then return false, name .. ": " .. tostring(why) end
+    return true
+end
+
+--- the body out of the other games' sight, non-solid, held still (each lever's refusal logged; the ride goes on)
+local function holdBody(r)
+    local P, notes = Open77.players, {}
+    local ok, why = call("players.setVisible", P.setVisible, r.player, false)
+    r.hidden = ok
+    if not ok then notes[#notes + 1] = "not hidden (" .. why .. ")" end
+    ok, why = call("players.setGhosted", P.setGhosted, r.player, true, { autoClear = false })
+    r.ghost = ok
+    if not ok then notes[#notes + 1] = "not ghosted (" .. why .. ")" end
+    ok, why = call("players.setFrozen", P.setFrozen, r.player, true)
+    r.frozen = ok
+    if not ok then notes[#notes + 1] = "not held still (" .. why .. ")" end
+    return notes
+end
+
+--- the body seen, solid and free again
+local function freeBody(r)
+    local P, notes = Open77.players, {}
+    if r.frozen then
+        local ok, why = call("players.setFrozen", P.setFrozen, r.player, false)
+        if ok then r.frozen = false else notes[#notes + 1] = "still held (" .. why .. ")" end
+    end
+    if r.ghost then
+        local ok, why = call("players.setGhosted", P.setGhosted, r.player, false)
+        if ok then r.ghost = false else notes[#notes + 1] = "still non-solid (" .. why .. ")" end
+    end
+    if r.hidden then
+        local ok, why = call("players.setVisible", P.setVisible, r.player, true)
+        if ok then r.hidden = false else notes[#notes + 1] = "still hidden (" .. why .. ")" end
+    end
+    return notes
+end
+
+--- the body moved along with the car: onto the floor under the track where the car will be in LEAD_S (in the train
+--- elevator: the bay's floor of the landing nearer the car)
+local function hop(r)
+    if r.hopBusy then
+        r.hopSkipped = (r.hopSkipped or 0) + 1
+        return
+    end
+    local p = NC.rideAt(r.sched, wallT() + LEAD_S)
+    local dest = { x = p.x, y = p.y, z = p.floorZ + 0.05 }
+    if p.kind == "bay" or p.kind == "traverse" or p.kind == "lift" then dest.x, dest.y = NC.lift.bay.x, NC.lift.bay.y end
+    r.hopBusy = true
+    local okCall, pending, why = pcall(Open77.players.teleport, r.player, dest, { fade = false, timeoutMs = 8000 })
+    if not okCall or not pending then
+        r.hopBusy = false
+        r.hopFails = (r.hopFails or 0) + 1
+        stats.hopFails = stats.hopFails + 1
+        local reason = tostring(okCall and why or pending)
+        if (r.hopFails or 0) <= 3 then
+            nlog("ride #%d: player %d's body could not be moved with the car (%s, %s): %s", r.id, r.player, p.kind,
+                fmtPos(dest), reason)
+        end
+        return
+    end
+    r.lastHop = { kind = p.kind, at = dest }
+    CreateThread(function()
+        local res, err = pending:await()
+        r.hopBusy = false
+        if res then
+            r.hops = (r.hops or 0) + 1
+            stats.hops = stats.hops + 1
+        elseif rides[r.player] == r and not r.ending then
+            r.hopFails = (r.hopFails or 0) + 1
+            stats.hopFails = stats.hopFails + 1
+            if r.hopFails <= 3 then
+                nlog("ride #%d: player %d's body did not settle with the car (%s, %s): %s", r.id, r.player, p.kind,
+                    fmtPos(dest), tostring(err))
+            end
+        end
+    end)
+end
+
+--- the end of a ride in the train: the body set down on the destination's platform (faded), seen, solid and free again,
+--- then the game's view given back (op end)
+local function trainEnd(r, outcome, place)
+    if r.ending then return end
+    r.ending = true
+    local function finish(placed)
+        local notes = freeBody(r)
+        nlog("ride #%d: player %d's ride in the train is over (%s): %d moves with the car (%d failed, %d skipped)%s%s", r.id,
+            r.player, outcome, r.hops or 0, r.hopFails or 0, r.hopSkipped or 0,
+            placed == false and "; NOT set down at the destination" or "",
+            #notes > 0 and (" -- " .. table.concat(notes, "; ")) or "")
+        over(r, outcome)
+    end
+    if place and Open77.players.get(r.player) then
+        stepOut(r, outcome, finish)
+    else
+        finish(nil)
+    end
+end
+
+local function trainRun(r)
+    local t0 = GetGameTimer()
+    while rides[r.player] == r and r.ack == nil and GetGameTimer() - t0 < ACK_MS do Wait(100) end
+    if rides[r.player] ~= r or r.ending then return end
+    if r.ack ~= true then
+        stats.fellBack = stats.fellBack + 1
+        local notes = freeBody(r)
+        nlog("ride #%d: player %d's game cannot ride in the train (%s): the hidden car instead%s", r.id, r.player,
+            r.ack == false and tostring(r.ackWhy) or ("no answer in " .. ACK_MS .. " ms"),
+            #notes > 0 and (" -- " .. table.concat(notes, "; ")) or "")
+        carStart(r)
+        return
+    end
+    stats.inTrain = stats.inTrain + 1
+    nlog("ride #%d: player %d's game rides in the train (%s); the body follows the car every %d ms", r.id, r.player,
+        tostring(r.ackWhy or "its view in the car"), HOP_MS)
+    fx(r, "drunk", 0.12, 2)
+    local marks, nextM = r.marks, 1
+    local to = NC.stations[r.to]
+    notify(r.player, "info", ("NCART: doors closing. %s  (E twice: skip to %s)"):format(
+        #marks > 0 and ("Next: " .. marks[1].text) or ("Next: " .. to.name), to.name), 6000)
+    local lastHop = -math.huge
+    while rides[r.player] == r and not r.ending do
+        if not Open77.players.get(r.player) then
+            stats.left = stats.left + 1
+            nlog("ride #%d: player %d left the server during the ride", r.id, r.player)
+            over(r, "player left the server")
+            return
+        end
+        local T = wallT()
+        local el = T - r.sched.Tb
+        while nextM <= #marks and el >= marks[nextM].at do
+            local m = marks[nextM]
+            nlog("ride #%d: player %d at %.1f s: %s", r.id, r.player, el, m.text)
+            notify(r.player, "info", ("NCART: %s"):format(m.text), m.kind == "stop" and 4000 or 5000)
+            if m.kind == "lift" then fx(r, "drunk", 0.2, 4) end
+            nextM = nextM + 1
+        end
+        if T >= r.sched.T1 then
+            stats.arrived = stats.arrived + 1
+            nlog("ride #%d: player %d arrives at %s (%s) in train %d after %.1f s (the timetable's %.1f s)", r.id, r.player,
+                to.name, r.to, r.sched.k2 or r.train, (GetGameTimer() - r.started) / 1000, r.seconds)
+            notify(r.player, "info", ("NCART: %s. Doors opening."):format(to.name), 4000)
+            trainEnd(r, "arrived", true)
+            return
+        end
+        if GetGameTimer() - lastHop >= HOP_MS then
+            lastHop = GetGameTimer()
+            hop(r)
+        end
+        Wait(250)
+    end
+end
+
+function trainStart(r)
+    local fs, ts = NC.stations[r.from], NC.stations[r.to]
+    local stops = {}
+    for _, m in ipairs(r.marks) do stops[#stops + 1] = { at = math.floor(m.at * 10 + 0.5) / 10, text = m.text, kind = m.kind } end
+    local notes = holdBody(r)
+    if #notes > 0 then nlog("ride #%d: player %d's body: %s", r.id, r.player, table.concat(notes, "; ")) end
+    TriggerClientEvent("crystal_palace:ncart:ride", r.player, {
+        op = "start", mode = "train", id = r.id, from = r.from, to = r.to, fromName = fs.name, toName = ts.name,
+        line = fs.line, toLine = ts.line, k = r.train, Tb = r.Tb, seconds = r.seconds, stops = stops, same = r.plan.same })
+    CreateThread(function() trainRun(r) end)
+end
+
 --- a player asks to ride from the platform they stand on to `toText`. Returns true, or false and why.
 local function board(playerId, toText, fromText, via)
     playerId = tonumber(playerId)
@@ -393,51 +643,30 @@ local function board(playerId, toText, fromText, via)
     end
     local plan, why = NC.plan(from, to)
     if not plan then return refuse(tostring(why)) end
-    local seconds = math.max(tonumber(ncfg.rideMinS) or 20.0,
-        math.min(tonumber(ncfg.rideMaxS) or 110.0, plan.seconds * (tonumber(ncfg.rideScale) or 0.5)))
-    local r = { id = nextId, player = playerId, from = from, to = to, plan = plan, seconds = seconds, train = k,
-                started = GetGameTimer(), via = via }
+    local r = { id = nextId, player = playerId, from = from, to = to, plan = plan, train = k, started = GetGameTimer(),
+                via = via, Tb = T, left = left, away = away }
+    local sch, swhy = nil, nil
+    if RIDE_MODE == "train" then
+        sch, swhy = NC.rideSchedule(from, to, k, T)
+        if not sch then nlog("player %d: no ride in the train from %s to %s (%s): the hidden car instead", playerId, from, to,
+            tostring(swhy)) end
+    end
     nextId = nextId + 1
-    r.marks = milestones(r)
     rides[playerId] = r
-    r.seat = takeSeat(r)
     stats.started = stats.started + 1
     local fs, ts = NC.stations[from], NC.stations[to]
-    nlog("ride #%d: player %d boards train %d of the %s at %s (%s, %.1f m from the boarding point; it leaves in %.1f s) for "
-        .. "%s (%s, the %s): %s, the train's real time %.1f s, the ride %.1f s; seat %s (%s)", r.id, playerId, k,
-        NC.lines[fs.line].name, fs.name, from, away or -1, left or 0, ts.name, to, NC.lines[ts.line].name,
-        plan.same and ("%d stop%s on the way"):format(#plan.stops, #plan.stops == 1 and "" or "s") or
-            ("%d legs by the train elevator"):format(#plan.legs), plan.seconds, seconds, tostring(r.seat or "none"), via)
-    -- what the game shows
-    local stops = {}
-    for _, m in ipairs(r.marks) do stops[#stops + 1] = { at = math.floor(m.at * 10 + 0.5) / 10, text = m.text, kind = m.kind } end
-    TriggerClientEvent("crystal_palace:ncart:ride", playerId, {
-        op = "start", id = r.id, from = from, to = to, fromName = fs.name, toName = ts.name, line = fs.line,
-        toLine = ts.line, seconds = seconds, stops = stops, same = plan.same })
-    -- into the car: the seat's aisle (no seat: the car's middle)
-    local s = r.seat and SEATS[r.seat] or nil
-    local spot = s and s.aisle or { x = LY.ride.x, y = LY.ride.y, z = LY.ride.z + 0.05, heading = LY.ride.yaw }
-    local okT, refused = CrystalPalace.travel(playerId, { pos = spot, bucket = cfg.bucket, label = "the NCART car" },
-        "ncart ride #" .. r.id .. " boarding", function(placed, reason)
-            if rides[playerId] ~= r then return end
-            if not placed then
-                stats.failed = stats.failed + 1
-                nlog("ride #%d: player %d could not be taken aboard: %s", r.id, playerId, tostring(reason))
-                notify(playerId, "error", "NCART: boarding failed (" .. tostring(reason) .. ")")
-                over(r, "boarding failed: " .. tostring(reason))
-                return
-            end
-            r.boarded = GetGameTimer()
-            sitDown(r)
-            CreateThread(function() run(r) end)
-        end, { settleMs = 12000 })
-    if not okT then
-        stats.failed = stats.failed + 1
-        rides[playerId] = nil
-        freeSeat(r)
-        record(r, "boarding refused: " .. tostring(refused))
-        TriggerClientEvent("crystal_palace:ncart:ride", playerId, { op = "end", id = r.id, why = "boarding refused" })
-        return refuse("boarding refused: " .. tostring(refused))
+    if sch then
+        r.mode, r.sched, r.seconds, r.marks = "train", sch, sch.T1 - T, sch.marks
+        nlog("ride #%d: player %d boards train %d of the %s at %s (%s, %.1f m from the boarding point; it leaves in %.1f s) for "
+            .. "%s (%s, the %s): %s, in the train: %.1f s (%s)", r.id, playerId, k, NC.lines[fs.line].name, fs.name, from,
+            away or -1, left or 0, ts.name, to, NC.lines[ts.line].name,
+            plan.same and ("%d stop%s on the way"):format(#plan.stops, #plan.stops == 1 and "" or "s") or
+                ("by the train elevator, changing to train %d of the %s"):format(sch.k2 or 0, NC.lines[ts.line].name),
+            r.seconds, via)
+        trainStart(r)
+    else
+        r.mode = "car"
+        carStart(r)
     end
     return true
 end
@@ -451,6 +680,44 @@ RegisterNetEvent("crystal_palace:ncart:board", function(msg)
         return
     end
     board(id, msg.to, msg.from, "the destinations list")
+end)
+
+-- r30: the game's word on its view in the train (ok, or why not), a skip to the destination (E twice), a view lost
+local function rideOf(id, msg, what)
+    local r = id and rides[id]
+    if type(msg) ~= "table" or not r or r.mode ~= "train" or tonumber(msg.id) ~= r.id then
+        nlog("player %d sent a stray ncart %s (%s): dropped", id or -1, what, type(msg) == "table" and tostring(msg.id) or type(msg))
+        return nil
+    end
+    return r
+end
+
+RegisterNetEvent("crystal_palace:ncart:view", function(msg)
+    local id = tonumber(source)
+    local r = rideOf(id, msg, "view answer")
+    if not r or r.ack ~= nil then return end
+    r.ack = msg.ok == true
+    r.ackWhy = type(msg.why) == "string" and msg.why:sub(1, 160) or nil
+end)
+
+RegisterNetEvent("crystal_palace:ncart:skip", function(msg)
+    local id = tonumber(source)
+    local r = rideOf(id, msg, "skip")
+    if not r or not r.ack or r.ending then return end
+    stats.skipped = stats.skipped + 1
+    nlog("ride #%d: player %d skips to %s (%s) after %.1f s of %.1f", r.id, id, NC.stations[r.to].name, r.to,
+        (GetGameTimer() - r.started) / 1000, r.seconds)
+    trainEnd(r, "skipped to the destination", true)
+end)
+
+RegisterNetEvent("crystal_palace:ncart:lost", function(msg)
+    local id = tonumber(source)
+    local r = rideOf(id, msg, "lost view")
+    if not r or r.ending then return end
+    stats.lost = stats.lost + 1
+    local why = type(msg.why) == "string" and msg.why:sub(1, 160) or "?"
+    nlog("ride #%d: player %d's game lost its view in the train (%s)", r.id, id, why)
+    trainEnd(r, "the view was lost: " .. why, not why:find("player_died", 1, true))
 end)
 
 RegisterCommand(ncfg.command or "ncart", function(src, args)
@@ -496,9 +763,11 @@ end)
 --- the trains of every line now, the rides, the counts
 function CrystalPalace.ncartStatus()
     local T, server = wallT()
-    local out = { ("NCART %s on %s (T %.1f): rides asked %d, refused %d, started %d, arrived %d, walked off %d, left %d, failed %d")
+    local out = { ("NCART %s on %s (T %.1f): rides asked %d, refused %d, started %d, arrived %d, walked off %d, left %d, failed %d"
+        .. "; rides %s: in the train %d, in the car %d (fell back %d), skipped %d, views lost %d, body moves %d (%d failed)")
         :format(VERSION, server and "the server's wall clock" or "os.time()", T, stats.asked, stats.refused, stats.started,
-            stats.arrived, stats.walkedOff, stats.left, stats.failed) }
+            stats.arrived, stats.walkedOff, stats.left, stats.failed, RIDE_MODE == "train" and "in the train" or "in the car",
+            stats.inTrain, stats.inCar, stats.fellBack, stats.skipped, stats.lost, stats.hops, stats.hopFails) }
     for _, lid in ipairs(NC.order) do
         local ln = NC.lines[lid]
         local parts = {}
@@ -512,8 +781,10 @@ function CrystalPalace.ncartStatus()
     local n = 0
     for _, r in pairs(rides) do
         n = n + 1
-        out[#out + 1] = ("  ride #%d: player %d %s -> %s, %.0f of %.0f s, seat %s"):format(r.id, r.player, r.from, r.to,
-            (GetGameTimer() - r.started) / 1000, r.seconds, tostring(r.seat or "-"))
+        out[#out + 1] = ("  ride #%d: player %d %s -> %s, %.0f of %.0f s, %s"):format(r.id, r.player, r.from, r.to,
+            (GetGameTimer() - r.started) / 1000, r.seconds or 0, r.mode == "train" and ("in the train (%s, %d moves)"):format(
+                r.ack == nil and "waiting for the game" or (r.ack and "its view" or "no view"), r.hops or 0)
+                or ("seat " .. tostring(r.seat or "-")))
     end
     for i = math.max(1, #finished - 4), #finished do
         local f = finished[i]
@@ -536,8 +807,9 @@ else
     for _ in pairs(NC.stations) do n = n + 1 end
     local L = NC.lift
     nlog("%s: %d lines, %d stations, %d seats in the car (sector %s); trains %.0f m/s, %.1f m/s2, %.0f s at a stop; rides "
-        .. "x%.2f between %.0f and %.0f s; the train elevator %s", VERSION, #NC.order, n, #SEATS, LY.ride.sector, NC.speed,
-        NC.accel, NC.dwell, tonumber(ncfg.rideScale) or 0.5, tonumber(ncfg.rideMinS) or 20, tonumber(ncfg.rideMaxS) or 110,
+        .. "%s (in the car x%.2f between %.0f and %.0f s); the train elevator %s", VERSION, #NC.order, n, #SEATS, LY.ride.sector,
+        NC.speed, NC.accel, NC.dwell, RIDE_MODE == "train" and ("in the train (the body moved every " .. HOP_MS .. " ms)") or
+            "in the hidden car", tonumber(ncfg.rideScale) or 0.5, tonumber(ncfg.rideMinS) or 20, tonumber(ncfg.rideMaxS) or 110,
         L and ("joins " .. #NC.order .. " lines (landings " .. table.concat((function()
             local t = {}
             for _, lid in ipairs(NC.order) do t[#t + 1] = ("%s %.1f"):format(lid, L.landings[lid] or -1) end

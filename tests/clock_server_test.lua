@@ -42,7 +42,7 @@ end
 local function ask(from, msg) H.deliver("crystal_palace:clock", from, msg) H.run(H.now + 10) end
 
 H.run(H.now + 1000)
-check("r29 clock server: up at start (logged)", H.find("clock: 0%.24%.0: the palace's clock answers the games %(crystal_palace:clock%)") ~= nil)
+check("r29 clock server: up at start (logged)", H.find("clock: 0%.25%.0: the palace's clock answers the games %(crystal_palace:clock%)") ~= nil)
 
 if MODE == "nounix" then
     local before = #H.sent
@@ -56,13 +56,13 @@ end
 
 -- 1. a game asks: the server's wall clock comes back with the game's own time and number
 local before = #H.sent
-ask(3, { t = 12.25, n = 1, v = "0.24.0" })
+ask(3, { t = 12.25, n = 1, v = "0.25.0" })
 local a = answers(3, before)
 check("r29 clock server: a game's question is answered with the server's clock, its time and its number",
     #a == 1 and math.abs(a[1].payload.unix - (UNIX0 + a[1].at / 1000)) < 1e-6 and a[1].payload.t == 12.25 and a[1].payload.n == 1,
     a[1] and a[1].payload)
 check("r29 clock server: the player's first question is logged with the game's version",
-    H.find("clock: player 3's game %(0%.24%.0%) asked for the clock: answered 1795300%d+%.%d+") ~= nil)
+    H.find("clock: player 3's game %(0%.25%.0%) asked for the clock: answered 1795300%d+%.%d+") ~= nil)
 -- 2. at most one answer a second per player
 before = #H.sent
 H.run(H.now + 300)
@@ -76,8 +76,8 @@ check("r29 clock server: ...one a second later does", #a3 == 1 and a3[1].payload
 check("r29 clock server: only the first question of a player is logged", H.count("clock: player 3's game") == 1)
 -- 3. other players on their own; malformed questions dropped
 before = #H.sent
-ask(4, { t = 2.0, n = 1, v = "0.24.0" })
-ask(5, { t = 7.0, n = 1, v = "0.24.0" })
+ask(4, { t = 2.0, n = 1, v = "0.25.0" })
+ask(5, { t = 7.0, n = 1, v = "0.25.0" })
 check("r29 clock server: other players are answered on their own", #answers(4, before) == 1 and #answers(5, before) == 1)
 before = #H.sent
 ask(6, nil)
@@ -93,7 +93,7 @@ check("r29 clock server: an answer the platform refuses is logged with its reaso
 -- 5. a player who leaves is forgotten
 for _, fn in ipairs(H.handlers["playerDropped"] or {}) do source = 3 fn() end
 before = #H.sent
-ask(3, { t = 20.0, n = 1, v = "0.24.0" })
+ask(3, { t = 20.0, n = 1, v = "0.25.0" })
 check("r29 clock server: a player who left and came back is answered at once and logged again",
     #answers(3, before) == 1 and H.count("clock: player 3's game") == 2)
 -- 6. a summary line once answers have been given (every 10 minutes)

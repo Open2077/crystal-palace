@@ -83,8 +83,16 @@ CrystalPalace.config = {
     -- destinations' list) or /ncart <station>: they are taken into the line's hidden car, sat down (the chair posture),
     -- ride while the overlay shows the stops (and, to another line, r29b's train elevator), stand up and step out on
     -- the destination's platform. The ride lasts the train's real time scaled by rideScale, between rideMinS and rideMaxS.
+    -- r30: ride = "train" -- they ride IN the real train instead (its last car, every stop, the train's real time; to
+    -- another line up the turnout's spur, through the train elevator and into the next train of that line): the game's
+    -- view in the car, the body hidden, non-solid, held still and moved along with the car every hopMs; a game that
+    -- cannot take the view (or does not answer in ackMs) rides in the hidden car. E twice in the ride skips to the end.
     ncart = {
         command = "ncart",             -- /ncart <station id or name>: board from the platform you stand on (everyone)
+        ride = "train",                -- r30: "train" (in the real train) or "car" (r29's hidden car, the scaled time)
+        hopMs = 2000,                  -- r30: in the train, the body is moved along with the car this often ...
+        leadS = 1.0,                   -- ... to where the car will be this many seconds later
+        ackMs = 6000,                  -- r30: a game that has not taken the view in the car by then rides in the hidden car
         boardRadius = 14.0,            -- this close to a station's boarding point (and within boardDz up or down) boards
         boardDz = 3.5,
         graceS = 3.0,                  -- a train that left this long ago still takes a player who pressed E in time
@@ -297,7 +305,7 @@ CrystalPalace.config = {
         sweepMs = 1000,                -- how often everyone's position is checked against the rooms
     },
 
-    -- The station's seven lifts (server/lifts.lua, client/lifts.lua). In Cyberpunk a lift runs in each player's own
+    -- The station's eight lifts (server/lifts.lua, client/lifts.lua). In Cyberpunk a lift runs in each player's own
     -- game: one player calls it and only their game sees it come. The server ADOPTS each lift (Open77's network
     -- elevators): from then on it owns the lift's state in the station's bucket and every game near the lift shows the
     -- same cabin, trip and doors. A lift is adopted by its engine hash, which only a game can read: every game on the
@@ -333,13 +341,25 @@ CrystalPalace.config = {
                         "Sky Garden", "Sky Port - Sky Deck", "Head Admin Dome" },
               anchors = {
                   { z = 15192.0, name = "the Sky Deck end", want = { zMin = 15380, zMax = 15470, nearM = 18 } },
-                  { z = 15130.0, name = "the Palace Cinema end", want = { zMin = 14895, zMax = 14965, nearM = 80 } },
+                  -- r30: zMax 14940 (was 14965): the Opera bridge (14948, the North Lift's) starts 4 m off; a crowd
+                  -- at the opera no longer holds this lift at the cinema end (the Sky Deck's players keep it)
+                  { z = 15130.0, name = "the Palace Cinema end", want = { zMin = 14895, zMax = 14940, nearM = 80 } },
               } },
-            { key = "north", name = "North Lift", x = -15003.82, y = 10500.5, yaw = 180, speed = 20, start = 3,
-              floors = { 15055.0, 15192.0, 15395.0, 15416.0, 15451.0 },
-              names = { "Food Hall - Arms Market", "Grand Hotel", "Staff Residences (staff only)", "Sky Port - Sky Deck",
-                        "Head Admin Dome" },
-              anchors = { { z = 15240.5 } } },
+            -- r30: its new first stop is the Holo Opera House (14950: the Opera bridge north to the opera's door), so
+            -- its shaft is 501 m tall -- too tall for one point. Its first point (where it rests: the Sky Deck end)
+            -- reaches every landing but the opera's (278 m: a ride down to the opera leaves Open77's 275 m for its last
+            -- 3 m -- the game finishes it on its own and gets the lift back once the riders pull the point down); a
+            -- player on the Opera bridge or in the opera's foyer (95 m across, 14935..14990) pulls it 78 m down to the
+            -- opera end, which reaches the opera's landing from 103 m across and keeps riders up to the Sky Deck (the
+            -- Head Admin Dome, staff only, is out of reach from there); it moves only while the lift stands still
+            { key = "north", name = "North Lift", x = -15003.82, y = 10500.5, yaw = 180, speed = 20, start = 4,
+              floors = { 14950.0, 15055.0, 15192.0, 15395.0, 15416.0, 15451.0 },
+              names = { "Holo Opera House", "Food Hall - Arms Market", "Grand Hotel", "Staff Residences (staff only)",
+                        "Sky Port - Sky Deck", "Head Admin Dome" },
+              anchors = {
+                  { z = 15228.0, name = "the Sky Deck end", want = { zMin = 15380, zMax = 15470, nearM = 18 } },
+                  { z = 15150.0, name = "the opera end", want = { zMin = 14935, zMax = 14990, nearM = 95 } },
+              } },
             { key = "spoke", name = "Spoke lift", x = -14997.5, y = 10078.5, yaw = 180, speed = 6, start = 0,
               floors = { 15042.02, 15055.0 }, names = { "Casino ring", "Grand Lift walkway" },
               anchors = { { z = 15048.5 } } },
@@ -363,7 +383,7 @@ CrystalPalace.config = {
               names = { "Palace Cinema - Penthouses", "Casino Ring", "Galleria", "Resort Ring", "Sky Garden", "Sky Port - Sky Deck" },
               anchors = {
                   { z = 15192.0, name = "the Sky Deck end", want = { zMin = 15380, zMax = 15445, nearM = 18 } },
-                  { z = 15130.0, name = "the Palace Cinema end", want = { zMin = 14895, zMax = 14965, nearM = 80 } },
+                  { z = 15130.0, name = "the Palace Cinema end", want = { zMin = 14895, zMax = 14940, nearM = 80 } },   -- r30: as the Grand Lift's
               } },
         },
     },

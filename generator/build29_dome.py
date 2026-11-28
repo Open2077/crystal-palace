@@ -216,14 +216,14 @@ _log29("the Grand and North Lifts' shafts 25 m taller: %s" % SHAFT29)
 # their stops at the dome
 _ELEV29 = {e_["Name"]: e_ for e_ in p.d["Changes"]["Elevators"].values()}
 STOPS29 = {}
-for _nm, _fi in (("Grand Lift", 7), ("North Lift", 4)):
+for _nm, _fi in (("Grand Lift", 7), ("North Lift", 5)):          # r30: the North Lift's opera stop is its first
     _fl = _ELEV29[_nm]["Floors"][_fi]
     assert _fl["Name"].startswith("Head Admin Dome"), (_nm, _fl["Name"])
     _old = _fl["Height"]
     _fl["Height"] = round(_old + DOME_RAISE, 4)
     STOPS29[_nm] = [_old, _fl["Height"]]
 assert _ELEV29["Grand Lift"] is grand, "the Grand Lift's elevator is not build5's"
-NORTH_INFO["lift"]["floors"][4] = _ELEV29["North Lift"]["Floors"][4]["Height"]
+NORTH_INFO["lift"]["floors"][5] = _ELEV29["North Lift"]["Floors"][5]["Height"]
 R18_LAYOUT["lift"]["stops"] = [(s_ + DOME_RAISE if abs(s_ - ADMIN_Z_OLD) < 1e-6 else s_) for s_ in R18_LAYOUT["lift"]["stops"]]
 _log29("the dome's stops: %s" % STOPS29)
 

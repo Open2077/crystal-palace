@@ -324,8 +324,8 @@ srv.start()
 run(200)
 ok("boot: the start line names 8 lifts and network elevators on", srv.find("lifts: 8 station lifts, network elevators on") is not None,
    srv.line("lifts: 8 station"))
-ok("boot: one reach line per point (10: the Grand Lift and the West Lift have two)", srv.count("lifts: .- point %d/%d ") == 10,
-   srv.count("lifts: .- point %d/%d "))
+ok("boot: one reach line per point (11: the Grand Lift, the North Lift (r30) and the West Lift have two)",
+   srv.count("lifts: .- point %d/%d ") == 11, srv.count("lifts: .- point %d/%d "))
 gl1 = srv.line("lifts: Grand Lift %(8 floors%) point 1/2")
 ok("boot: the Grand Lift's first point reaches the Sky Deck from 21 m across and holds the cinema for riders, not the "
    "maintenance level (284 m)",
@@ -335,9 +335,15 @@ gl2 = srv.line("lifts: Grand Lift %(8 floors%) point 2/2")
 ok("boot: its second point (r18: z 15130) reaches the maintenance level and the cinema; the Sky Deck and the Dome out",
    gl2 and "Maintenance (staff only) in within 37 m" in gl2 and "Palace Cinema - Penthouses in within 75 m" in gl2
    and "Sky Garden in within" in gl2 and "Sky Port - Sky Deck OUT of reach" in gl2 and "Head Admin Dome OUT of reach" in gl2, gl2)
-nl = srv.line("lifts: North Lift %%(%d floors%%) point 1/1" % len(NORTH["floors"]))
-ok("boot: the North Lift reaches all %d of its landings from one point" % len(NORTH["floors"]),
-   nl and nl.count(" in within ") == len(NORTH["floors"]), nl)
+# r30: the North Lift's new first stop, the Holo Opera House (14950), makes its shaft 501 m tall: two points
+nl1 = srv.line("lifts: North Lift %%(%d floors%%) point 1/2 the Sky Deck end z 15228%%.0" % len(NORTH["floors"]))
+ok("boot: the North Lift's first point (the Sky Deck end, z 15228) reaches every landing but the opera's (278 m)",
+   nl1 and "Holo Opera House OUT of reach (278 m)" in nl1 and "Head Admin Dome in within 30 m" in nl1
+   and nl1.count(" in within ") == len(NORTH["floors"]) - 1, nl1)
+nl2 = srv.line("lifts: North Lift %%(%d floors%%) point 2/2 the opera end z 15150%%.0" % len(NORTH["floors"]))
+ok("boot: its second point (the opera end, z 15150) reaches the opera from 103 m, holds the Sky Deck for riders; the Dome out",
+   nl2 and "Holo Opera House in within 103 m" in nl2 and "Sky Port - Sky Deck riders only (kept within 70 m)" in nl2
+   and "Head Admin Dome OUT of reach (301 m)" in nl2 and nl2.count(" in within ") == 3, nl2)
 # r28c: the West Lift (the Grand Lift's six public stops, the cinema to the Sky Deck) has the Grand Lift's two points
 wl1 = srv.line("lifts: West Lift %(6 floors%) point 1/2")
 ok("boot: the West Lift's first point reaches the Sky Deck from 21 m across and holds the cinema for its riders",
@@ -364,8 +370,8 @@ run(5000)
 eg, en = srv.lift_of(GRAND["engine"]), srv.lift_of(NORTH["engine"])
 ok("resort ring: the Grand Lift is adopted at its first point, at the floor the game loaded it at",
    eg and abs(eg["z"] - 15192.0) < 0.01 and eg["x"] == GRAND["x"] and eg["floorCount"] == NGL and eg["activeFloor"] == CASINO, eg)
-ok("resort ring: the North Lift is adopted at mid-shaft, at its start floor (the Sky Deck)",
-   en and abs(en["z"] - 15240.5) < 0.01 and en["activeFloor"] == NORTH["start"], en)
+ok("resort ring: the North Lift is adopted at its first point (r30: the Sky Deck end, z 15228), at its start floor (the Sky Deck)",
+   en and abs(en["z"] - 15228.0) < 0.01 and en["activeFloor"] == NORTH["start"], en)
 ok("resort ring: the adoption line names the hash, the game and the point",
    srv.find("lifts: Grand Lift adopted as elevator %d+: 0x00C0FFEE000000A0 from player 1's game %(0%.0 m across") is not None,
    srv.line("lifts: Grand Lift adopted"))
@@ -497,7 +503,7 @@ ok("both ends: when the cinema end is free it goes to the player at the top",
 m5 = srv.nlogs()
 g3 = Game(srv, 3)
 games.append(g3)
-srv.place(3, *landing(NORTH, 1, off=-6.0))       # the Grand Hotel's North Lift landing
+srv.place(3, *landing(NORTH, 2, off=-6.0))       # the Grand Hotel's North Lift landing (r30: the third, under the opera's)
 srv.lua.execute("FAKE.deaf[3] = true")       # player 3's game never receives a state
 run(15000)
 ok("missing: a game within reach that never gets a lift's state is logged",
@@ -588,7 +594,7 @@ old_ids = (srv.lift_of(GRAND["engine"])["id"], srv.lift_of(NORTH["engine"])["id"
 srv = new_server()
 srv.place(1, *landing(GRAND, GARDEN, off=40.0))
 srv.place(2, *landing(GRAND, SKYPORT))
-srv.place(3, *landing(NORTH, 1, off=-6.0))
+srv.place(3, *landing(NORTH, 2, off=-6.0))
 srv.place(4, *landing(GRAND, RESORT))
 srv.start()
 run(500)
@@ -651,6 +657,19 @@ run(500)
 ok("released: a release this resource did not ask for is logged", srv.find("lifts: North Lift %(elevator %d+%) was released by the server", m10) is not None)
 run(4000)
 ok("released: and adopted again", srv.lift_of(NORTH["engine"]) is not None and srv.lift_of(NORTH["engine"])["id"] != eid)
+
+# ================================================================================================ 13b. the opera end (r30)
+# player 1 still stands by the North Lift's new first landing, the Holo Opera House's (14950, on the Opera bridge): the
+# North Lift sits at its opera end (z 15150) and that game has it; the Grand Lift and the West Lift, side by side with it
+# (their cinema ends' players: 14895..14940), are not held down by the opera's crowd -- they rest at the Sky Deck end
+run(3000)
+en6 = srv.lift_of(NORTH["engine"])
+ok("opera: a player on the Opera bridge has the North Lift, its point at the opera end (z 15150)",
+   en6 is not None and abs(en6["z"] - 15150.0) < 0.01 and srv.visible(1, en6["id"]), (en6, srv.line("North Lift adopted", m10)))
+eg6, ew6 = srv.lift_of(GRAND["engine"]), srv.lift_of(WEST["engine"])
+ok("opera: ...which does not hold the Grand Lift or the West Lift at their cinema ends: both rest at the Sky Deck end (z 15192)",
+   eg6 is not None and ew6 is not None and abs(eg6["z"] - 15192.0) < 0.01 and abs(ew6["z"] - 15192.0) < 0.01,
+   (eg6 and eg6["z"], ew6 and ew6["z"], srv.line("Grand Lift: point moved", m10)))
 
 # ================================================================================================ 14. a game without the lift loaded
 m11 = srv.nlogs()

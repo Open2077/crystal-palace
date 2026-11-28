@@ -740,6 +740,7 @@ exec(open("build11.py").read())        # r11 (kit r12b): the space backdrop as f
 exec(open("build12.py").read())        # r12 (kit r13): the lift area rebuilt, holo fish round the rings, red runners, art
 exec(open("build13.py").read())        # r13 (kit r14): the Penthouses -- 40 mansions round the cinema level, its promenade, lobby and bridges
 exec(open("build14.py").read())        # r14 (kit r15): the Snow Realm, the Staff Residences, the dome's server room and monitoring office, the cinema level's rotunda
+exec(open("build30_bridge.py").read())  # r30: the Opera bridge from the North Lift's new first stop (the house: build30_theater)
 exec(open("build16.py").read())        # r16 (kit r16): the owner's fix list -- fixes, landings, decor, collisions
 exec(open("build17.py").read())        # r17 (kit r17): real doors in every doorway, the Snow Realm's glass roof
 exec(open("build18.py").read())        # r18 (kit r18): the maintenance level under the cinema level, the Grand Lift's 8th stop
@@ -763,6 +764,8 @@ exec(open("build29_xmas.py").read())    # r29: the Sky Deck's Christmas tree, it
 exec(open("build29_pool.py").read())    # r29: pool tables in the chill areas (8-ball: crystal_palace_games)
 exec(open("build29_ncart.py").read())   # r29: NCART, the Palace Line -- a hidden rail loop under the casino, six stations
 exec(open("build29_maps.py").read())    # r29: the palace's map boards (the map itself: gen_maps.py from the layout)
+exec(open("build30_theater.py").read())  # r30: the Holo Opera House -- a project of its own, the North Lift's first stop
+exec(open("build30_cradles.py").read())  # r30: support cradles under the Sky Port's three shuttles
 exec(open("build5_shift.py").read())
 p.save(dst)
 CASINO_P.save(_casino_path)
@@ -774,7 +777,8 @@ print("lights project:", dict(LIGHTS_P.count), "| added", len(LIGHTS_P.added), "
 SKYPORT_P.save(_skyport_path)
 print("sky port project:", dict(SKYPORT_P.count), "| added", len(SKYPORT_P.added), "elements", len(SKYPORT_P.elements),
       "collisions", len(SKYPORT_P.collisions), "| %.2f MiB" % (SKYPORT_P.saved_bytes / 1048576.0))
-for _xp_name, _xp_var, _xp_path in (("christmas", "XMAS_P", "_xmas_path"), ("ncart", "NCART_P", "_ncart_path")):   # r29
+for _xp_name, _xp_var, _xp_path in (("christmas", "XMAS_P", "_xmas_path"), ("ncart", "NCART_P", "_ncart_path"),   # r29
+                                     ("theater", "THEATER_P", "_th_path")):                                     # r30
     _xp = globals().get(_xp_var)
     if _xp is not None:
         _xp.save(globals()[_xp_path])

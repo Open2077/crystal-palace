@@ -34,6 +34,7 @@
         #now { display: block; font-family: "Chakra Petch"; font-size: 15dp; color: #8affc1; margin-top: 2dp; }
         #bar { height: 6dp; background-color: #1b2a3d; margin-top: 8dp; }
         #fill { height: 6dp; background-color: #e8b04a; }
+        #ridekeys { display: block; font-family: "Roboto Mono"; font-size: 11dp; color: #9aa6b4; letter-spacing: 2dp; margin-top: 6dp; }
     </style>
 </head>
 <body data-model="ncart">
@@ -68,6 +69,7 @@
             <span id="route">{{route}}</span>
             <span id="now">{{now}}</span>
             <div id="bar"><div id="fill" data-style-width="pct + '%'" data-style-background-color="color"></div></div>
+            <span id="ridekeys" data-if="keys != ''">{{keys}}</span>
         </div>
     </div>
 </div>

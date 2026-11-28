@@ -198,7 +198,19 @@
     "cp_xmas_presents_giant": "cp_xmas_presents_giant_790061",
     "cp_xmas_bauble_giant_red": "cp_xmas_bauble_giant_red_0006a6",
     "cp_xmas_bauble_giant_gold": "cp_xmas_bauble_giant_gold_94d32e",
-    "cp_xmas_bauble_giant_green": "cp_xmas_bauble_giant_green_1b8313"
+    "cp_xmas_bauble_giant_green": "cp_xmas_bauble_giant_green_1b8313",
+    "cp_th_proscenium": "cp_th_proscenium_5dd361",
+    "cp_th_curtains": "cp_th_curtains_db8fce",
+    "cp_th_stage": "cp_th_stage_4449db",
+    "cp_th_hall": "cp_th_hall_6e2be5",
+    "cp_th_foyer": "cp_th_foyer_65bef4",
+    "cp_th_tiers": "cp_th_tiers_fd00ec",
+    "cp_th_exterior": "cp_th_exterior_1cab29",
+    "cp_th_seats_stalls_a": "cp_th_seats_stalls_a_058cc4",
+    "cp_th_seats_stalls_b": "cp_th_seats_stalls_b_ebd4ac",
+    "cp_th_seats_tiers_a": "cp_th_seats_tiers_a_907ab8",
+    "cp_th_seats_tiers_b": "cp_th_seats_tiers_b_0534fe",
+    "cp_skyport_cradles": "cp_skyport_cradles_037623_d02564"
   },
   "effects": {
     "cp_snowfall": "cp_snowfall_39d982",

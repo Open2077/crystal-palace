@@ -70,6 +70,21 @@ station with `/palacemap`; a marker shows where you are. North (+y) is up.
 
 Map boards here: M01 (Bridge to the Palace Cinema (the lifts' end)), M02 (Bridge to the Palace Cinema (the far end)), M11 (Bridge to the Penthouses (the lifts' end)), M12 (Bridge to the Penthouses (the far end)), M17 (East bridge (cinema level) (the lifts' end)), M18 (East bridge (cinema level) (the far end)), M19 (West bridge (cinema level) (the lifts' end)), M20 (West bridge (cinema level) (the far end)), M23 (NCART hall (Penthouses South-East)), M24 (NCART hall (Penthouses East)), M25 (NCART hall (Penthouse Lobby)), M26 (NCART hall (Penthouses West)), M27 (NCART hall (Penthouses South-West)).
 
+## Holo Opera House
+
+![Holo Opera House](maps/opera.png)
+
+| Id | Area | Notes |
+|---|---|---|
+| C0 | Grand Lift |  |
+| C6 | North Lift |  |
+| OB | Opera bridge |  |
+| OH | Holo Opera House |  |
+| W1 | Palace Cinema |  |
+| WL | West Lift |  |
+
+Map boards here: M28 (Opera bridge (the lift's end)), M29 (Opera bridge (the opera's end)).
+
 ## Casino Ring
 
 ![Casino Ring](maps/ringL.png)

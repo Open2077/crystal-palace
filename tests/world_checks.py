@@ -38,6 +38,10 @@ _WS28C = R28C.get("shaft") or {}
 # r29: the Head Admin Dome 25 m higher over the Sky Deck's glass dome (generator/build29_dome.py)
 R29 = L.get("r29") or {}
 RAISE29 = float((R29.get("dome") or {}).get("raise", 0.0))
+# r30: the Holo Opera House (generator/build30_theater.py: a project of its own, crystal_palace_theater.ncwe; the Opera
+# bridge and the North Lift's stop at 3950 are the palace's), the Sky Port's docking berths (build30_cradles.py) and
+# NCART's ride floor (build30_ncart_floor.py)
+R30 = L.get("r30") or {}
 
 
 def _in_west_shaft(x, y):
@@ -51,6 +55,11 @@ NC29 = (R29.get("ncart") or {})
 NC_PATH = os.path.join(os.path.dirname(os.path.abspath(world_path)), NC29["file"]) if NC29.get("file") else None
 ncd = json.loads(open(NC_PATH, "rb").read().decode("utf-8-sig")) if NC_PATH and os.path.exists(NC_PATH) else None
 n_added, n_elements, n_collisions = ((ncd["Changes"]["Added"], ncd["Changes"]["Elements"], ncd["Changes"]["Collisions"]) if ncd
+                                     else ({}, {}, {}))
+# r30: the Holo Opera House is a project of its own (crystal_palace_theater.ncwe), moved by the same shift
+TH_PATH = os.path.join(os.path.dirname(os.path.abspath(world_path)), R30["file"]) if R30.get("file") else None
+thd = json.loads(open(TH_PATH, "rb").read().decode("utf-8-sig")) if TH_PATH and os.path.exists(TH_PATH) else None
+t_added, t_elements, t_collisions = ((thd["Changes"]["Added"], thd["Changes"]["Elements"], thd["Changes"]["Collisions"]) if thd
                                      else ({}, {}, {}))
 fails = 0
 checks = 0
@@ -349,7 +358,8 @@ def covers_glass(o, p, depth=0.35):
 
 
 for nm, lx, ly, yaw, stops in (("Grand Lift", GLX, GLY, 0.0, [3908.0, 3918.0, 4055.0, 4116.0, 4192.0, 4250.0, 4416.0, 4426.0 + RAISE29]),   # r18: the maintenance level
-                               ("North Lift", NLX, NLY, 180.0, [4055.0, 4192.0, 4395.0, 4416.0, 4426.0 + RAISE29])):   # r15: the residences; r29: the dome
+                               ("North Lift", NLX, NLY, 180.0, ([3950.0] if R30 else []) +             # r30: the opera
+                                [4055.0, 4192.0, 4395.0, 4416.0, 4426.0 + RAISE29])):   # r15: the residences; r29: the dome
     front = [o for o in added.values() if o["Name"] == nm + " shaft front"]
     parts = {k: sum(1 for o in added.values() if o["Name"] == nm + " shaft " + k) for k in ("front", "side", "back", "roof", "pit")}
     ok("%s: its own shaft (front, sides, back, roof, pit)" % nm, all(v > 0 for v in parts.values()), parts)
@@ -416,7 +426,8 @@ print("== red runners")
 runs = [o for o in list(added.values()) + list(s_added.values()) if o["Name"].endswith(" red runner")]   # r28: the Sky Port's in its project
 names_ = sorted({o["Name"] for o in runs})
 length = sum(max(o["Transform"]["Scale"]["X"], o["Transform"]["Scale"]["Y"]) * 6.0 for o in runs)
-ok("red runners: %d runs, %.0f m (r16: four more bridges)" % (len(names_), length), len(names_) == 13 and length > 2600.0, names_)
+ok("red runners: %d runs, %.0f m (r16: four more bridges; r30: the Opera bridge's)" % (len(names_), length),
+   len(names_) == 13 + (1 if R30 else 0) and length > 2600.0 + (50.0 if R30 else 0.0), names_)
 ok("every runner tile wears the Mikoshi red floor", all(o["Mesh"]["Appearance"] == "mikoshi_red" for o in runs))
 SECT = {s_["id"]: s_ for s_ in L["sectors"]}
 
@@ -475,7 +486,7 @@ def tile_centre(o):
 
 off = [tuple(round(c, 1) for c in tile_centre(o)) for o in runs     # (L1, L7: the two mezzanines at the rings' glass)
        if not any(in_sector(sid, *tile_centre(o)) for sid in ("C1", "C2", "C3", "C4", "C5", "C7", "C8", "T1", "T3", "L1", "L7",
-                                                              "C9", "CE", "CW", "CD", "SR"))]
+                                                              "C9", "CE", "CW", "CD", "SR") + (("OB",) if R30 else ()))]
 ok("every runner tile lies on a walkway, a bridge, a mezzanine, the gangway or the Sky Deck", not off, off[:3])
 in_shaft = [o["Name"] for o in runs if math.hypot(tile_centre(o)[0] - GLX, tile_centre(o)[1] - GLY) < 3.6 or
             math.hypot(tile_centre(o)[0] - NLX, tile_centre(o)[1] - NLY) < 3.6]
@@ -1044,6 +1055,7 @@ for s in L["sectors"]:
     if s["id"] not in _uniq:
         _uniq.append(s["id"])
 _scr_want = [u_ for u_ in _uniq if u_ not in ("LX", "CN", "VP", "VH", "VS", "T3B", "SHB", "T3C", "SHC", "WL")
+             + (("UX", "OB") if R30 else ())        # r30: UX gave its screen to the opera house (OH), the Opera bridge shares it
              and not (u_.startswith("NC") and u_[2:3] in ("S", "R", "E"))]   # r29: the NCART's stations and car are hidden: no screens   # r28c: WL shares C0's   # r28: docks 2 and 3 share T3's and SH's   # r20: the wall is full; LX gave its screen to W2C (r21: CN shares L4's; r22: the VIP rooms W2C's)
 # r28b: six screens in the middle of the fourth row are the CCTV's (CCTV1..6): penthouses PH13..PH18 gave theirs
 _cctv_scr = ["CCTV%d" % i_ for i_ in range(1, 7)] if (L.get("r28b") or {}).get("cctv") else []
@@ -1097,7 +1109,8 @@ ok("the cut runs the cabin's length (31.8 m) and height", SC and abs((SC["box"][
 
 print("== r16: glass and metal at the lift landings")
 LD = R16.get("landings", []) + ([(L.get("r18") or {}).get("landing")] if (L.get("r18") or {}).get("landing") else [])   # r18: the maintenance stop
-ok("17 landings dressed (Grand Lift 8, North Lift 5, the north spoke lifts 2, the spoke lift 2)", len(LD) == 17 and
+ok("%d landings dressed (Grand Lift 8, North Lift %d, the north spoke lifts 2, the spoke lift 2)" % (len(LD), 6 if R30 else 5),
+   len(LD) == 17 + (1 if R30 else 0) and
    sorted(set(r_["lift"] for r_ in LD)) == ["Grand Lift", "North Lift", "North spoke lifts", "Spoke lift"], len(LD))
 ok("every landing: glass panes beside its door, a post at every pane edge (r20: or, at a door's edge, the door's own jamb)",
    all(r_["panes"] >= 2 and r_["posts"] + r_.get("door_edge_posts", 0) >= r_["panes"] + len(r_["zones"]) for r_ in LD),
@@ -1164,7 +1177,7 @@ for dr_ in _doors16:
         _bad_floor.append((dr_[0], dr_[1], dr_[2], res_["start"], res_["edges"][:2]))
 _n_doors = len(_doors16)
 ok("in front of every lift door (%d): floor, and no edge into a drop within 9 m (a player's reach counted)" % _n_doors,
-   _n_doors == 19 + (6 if R28C else 0) and not _bad_floor, _bad_floor[:3])      # r18: + the maintenance stop; r28c: + 6
+   _n_doors == 19 + (6 if R28C else 0) + (1 if R30 else 0) and not _bad_floor, _bad_floor[:3])   # r18: + the maintenance stop; r28c: + 6; r30: + the opera
 
 print("== r16: decor")
 DC = R16.get("decor") or {}
@@ -2822,7 +2835,8 @@ for pn in _panels:
                     _cover.append((pn["lift"], pn["floor"], hit_[0]))
 _cover = sorted(set(_cover))
 ok("every one of the lifts' %d call panels clear: nothing in front of it within 0.9 m (r21: a portal column or a door "
-   "post at 19 of them)" % len(_panels), len(_panels) == 23 + (6 if R28C else 0) and not _cover, _cover[:4])   # r28c: + 6
+   "post at 19 of them)" % len(_panels), len(_panels) == 23 + (6 if R28C else 0) + (1 if R30 else 0) and not _cover,
+   _cover[:4])   # r28c: + 6; r30: + the opera
 _POR = R22.get("portals") or []
 _pbad = []
 for e in _POR:
@@ -2830,7 +2844,7 @@ for e in _POR:
     if not (ilo_ - lo_ > 0.59 and hi_ - ihi_ > 0.59 and -ilo_ >= -e["panel"] + 0.2 + 0.1 + 0.04 - 1e-3):
         _pbad.append((e["lift"], e["z"], e["columns"]))
 ok("the Grand Lift's and the North Lift's portals (%d): the panel side's column outside the panel's window and its frame"
-   % len(_POR), len(_POR) == 13 and not _pbad, _pbad[:3])
+   % len(_POR), len(_POR) == 13 + (1 if R30 else 0) and not _pbad, _pbad[:3])       # r30: + the opera
 # the columns themselves: on a floor, clear of every other box and mesh (r20's stood in the walkways' glass)
 _colbad = []
 for o in added.values():
@@ -2858,8 +2872,10 @@ for o in added.values():
                 _colbad.append((o["Name"], round(z0_, 1), "no floor"))
 _colbad = sorted(set(_colbad))
 _ncol28c = sum(len(e_["column_sides"]) for e_ in R28C.get("entrances", []))
-ok("every portal column on a floor and clear of glass, walls and everything else (26%s)" % (" + the West Lift's %d" % _ncol28c if R28C else ""),
-   sum(1 for o in added.values() if o["Name"].endswith(" portal column")) == 26 + _ncol28c and not _colbad, _colbad[:4])
+ok("every portal column on a floor and clear of glass, walls and everything else (%d%s)" % (26 + (2 if R30 else 0),
+   " + the West Lift's %d" % _ncol28c if R28C else ""),
+   sum(1 for o in added.values() if o["Name"].endswith(" portal column")) == 26 + (2 if R30 else 0) + _ncol28c and not _colbad,
+   _colbad[:4])   # r30: + the opera's two
 _bins_near = []
 for o in added.values():
     if o["Name"] != "trash can":
@@ -4772,10 +4788,12 @@ if _D29:
        [p_ for p_ in _ccut29 if not inside_cut(*p_)])
     _gl29 = [e_ for e_ in ch["Elevators"].values() if e_["Name"] == "Grand Lift"][0]
     _nl29 = [e_ for e_ in ch["Elevators"].values() if e_["Name"] == "North Lift"][0]
-    ok("the lifts stop at the raised dome: the Grand Lift at 543 (world %.1f), the North Lift at 396" % (_gl29["Position"]["Z"] + 543.0),
-       _gl29["Floors"][-1]["Height"] == 518.0 + RAISE29 and _nl29["Floors"][-1]["Height"] == 371.0 + RAISE29 and
-       abs(_gl29["Position"]["Z"] - SZ + 543.0 - AZ29) < 1e-6 and abs(_nl29["Position"]["Z"] - SZ + 396.0 - AZ29) < 1e-6 and
-       L["north_lift"]["floors"][-1] == 396.0 and L["grand_lift"]["floors"][-1] == 543.0)
+    _nltop29 = 396.0 + (105.0 if R30 else 0.0)          # r30: the North Lift's foot 105 m lower, at the opera (3950)
+    ok("the lifts stop at the raised dome: the Grand Lift at 543 (world %.1f), the North Lift at %.0f" % (
+       _gl29["Position"]["Z"] + 543.0, _nltop29),
+       _gl29["Floors"][-1]["Height"] == 518.0 + RAISE29 and _nl29["Floors"][-1]["Height"] == _nltop29 and
+       abs(_gl29["Position"]["Z"] - SZ + 543.0 - AZ29) < 1e-6 and abs(_nl29["Position"]["Z"] - SZ + _nltop29 - AZ29) < 1e-6 and
+       L["north_lift"]["floors"][-1] == _nltop29 and L["grand_lift"]["floors"][-1] == 543.0)
     _sec29 = {s_["id"]: (s_["z0"], s_["z1"]) for s_ in L["sectors"]}
     ok("sectors: T2 %s, T2S %s, T2M %s; T1 up to %.1f; the lifts' cabins C0, C6 to %.1f" % (
         _sec29.get("T2"), _sec29.get("T2S"), _sec29.get("T2M"), _sec29["T1"][1], _sec29["C0"][1]),
@@ -4934,8 +4952,22 @@ def hits_n(pt, name_ok=None):
     return [c for c in NGRID.get((int(pt[0] // 10), int(pt[1] // 10)), []) if in_obb(c, pt) and (name_ok is None or name_ok(c["Name"]))]
 
 
+TGRID = {}
+for c in t_collisions.values():
+    x, y, z, hx, hy, hz, a = box_parts(c)
+    rr = math.hypot(hx, hy)
+    for gx in range(int((x - rr) // 10), int((x + rr) // 10) + 1):
+        for gy in range(int((y - rr) // 10), int((y + rr) // 10) + 1):
+            TGRID.setdefault((gx, gy), []).append(c)
+
+
+def hits_t(pt, name_ok=None):
+    """r30: the opera house's collision boxes at pt."""
+    return [c for c in TGRID.get((int(pt[0] // 10), int(pt[1] // 10)), []) if in_obb(c, pt) and (name_ok is None or name_ok(c["Name"]))]
+
+
 def hits_all(pt, name_ok=None):
-    return hits(pt, name_ok) + hits_c(pt, name_ok) + hits_n(pt, name_ok)
+    return hits(pt, name_ok) + hits_c(pt, name_ok) + hits_n(pt, name_ok) + hits_t(pt, name_ok)
 
 
 _ncdoors = [dd for dd in DR_ALL if dd.get("src") == "ncart"]
@@ -5211,12 +5243,13 @@ ok("the link train: one unit; the lift's speeds set", (NLF.get("train") or {}).g
 print("== r29: the palace's map boards")
 MPB = (R29.get("maps") or {})
 _boards = MPB.get("boards") or []
-ok("27 map boards: two in each of the ten walkways and bridges (by the lifts and at the far end), two on the Sky Deck, "
-   "one in each of the five NCART halls on the penthouse level (r29b)",
-   len(_boards) == 27 and sum(1 for b_ in _boards if b_["sector"] == "T1") == 2
+_walks29 = ("C1", "C2", "C3", "C4", "C5", "C7", "C8", "C9", "CE", "CW") + (("OB",) if R30 else ())   # r30: the Opera bridge
+ok("%d map boards: two in each of the %d walkways and bridges (by the lifts and at the far end), two on the Sky Deck, "
+   "one in each of the five NCART halls on the penthouse level (r29b)" % (len(_boards), len(_walks29)),
+   len(_boards) == 7 + 2 * len(_walks29) and sum(1 for b_ in _boards if b_["sector"] == "T1") == 2
    and sorted(b_["sector"] for b_ in _boards if b_["sector"].startswith("NCH")) == ["NCH%d" % k_ for k_ in range(20, 25)]
-   and all(sum(1 for b_ in _boards if b_["sector"] == w_) == 2 for w_ in ("C1", "C2", "C3", "C4", "C5", "C7", "C8", "C9", "CE", "CW")),
-   [(b_["id"], b_["sector"]) for b_ in _boards][:4])
+   and all(sum(1 for b_ in _boards if b_["sector"] == w_) == 2 for w_ in _walks29),
+   sorted(set(b_["sector"] for b_ in _boards)))
 _bad_b = []
 for b_ in _boards:
     x_, y_, z_ = b_["x"], b_["y"], b_["z"]
@@ -5224,16 +5257,18 @@ for b_ in _boards:
         _bad_b.append((b_["id"], "sector", first_sector(x_ + b_["fx"] * 1.0, y_ + b_["fy"] * 1.0, z_ + 1.0)))
     if not floor_under((x_ + b_["fx"] * 0.8, y_ + b_["fy"] * 0.8, z_)):
         _bad_b.append((b_["id"], "no floor in front"))
-    if not hits_n((x_ - b_["fx"] * 0.1, y_ - b_["fy"] * 0.1, z_ + 1.5), lambda n_: n_.endswith("map board collision")):
+    # (r30: the Opera bridge's two are in the opera house's project)
+    if not (hits_n((x_ - b_["fx"] * 0.1, y_ - b_["fy"] * 0.1, z_ + 1.5), lambda n_: n_.endswith("map board collision")) or
+            hits_t((x_ - b_["fx"] * 0.1, y_ - b_["fy"] * 0.1, z_ + 1.5), lambda n_: n_.endswith("map board collision"))):
         _bad_b.append((b_["id"], "no collision"))
     # nothing in front of it to read it from, 1.2 m out (knee and chest), the lane past it clear
     for dz_ in (0.6, 1.5):
-        st_ = blocked((x_ + b_["fx"] * 1.2, y_ + b_["fy"] * 1.2, z_ + dz_)) + [c_["Name"] for c_ in hits_n((x_ + b_["fx"] * 1.2,
-                                                                                                   y_ + b_["fy"] * 1.2, z_ + dz_))]
+        _q = (x_ + b_["fx"] * 1.2, y_ + b_["fy"] * 1.2, z_ + dz_)
+        st_ = blocked(_q) + [c_["Name"] for c_ in hits_n(_q) + hits_t(_q)]
         if st_:
             _bad_b.append((b_["id"], "in front", st_[:1]))
 _bnames = {}
-for o_ in list(n_added.values()) + list(n_elements.values()):
+for o_ in list(n_added.values()) + list(n_elements.values()) + list(t_added.values()) + list(t_elements.values()):
     nm_ = o_.get("Name") or ""
     if nm_.startswith("map "):
         k_ = nm_.split(" map")[0]
@@ -5241,17 +5276,352 @@ for o_ in list(n_added.values()) + list(n_elements.values()):
 _missing = [k_ for k_, v_ in _bnames.items() if not {"map board", "map", "map light"} <= v_ or not any(t_.startswith("map title") for t_ in v_)]
 ok("every board on its floor, in its walkway (or the Sky Deck), solid, readable from 1.2 m with nothing in the way",
    not _bad_b, _bad_b[:4])
-ok("every board has its panel, the metro map board on it, PALACE MAP over it and a light", len(_bnames) == 27 and not _missing,
+ok("every board has its panel, the metro map board on it, PALACE MAP over it and a light", len(_bnames) == len(_boards) and not _missing,
    (len(_bnames), _missing[:3]))
 _lv = MPB.get("levels") or []
 _res_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "resources", "crystal_palace", "ui", "maps")
-ok("eight map levels, each with its picture's world box round the axis (and the picture in the resource)",
-   len(_lv) == 8 and all(abs((l_["bounds"][0] + l_["bounds"][2]) / 2.0 - CX) < 0.01 and abs((l_["bounds"][1] + l_["bounds"][3]) / 2.0 - CY) < 0.01
+ok("%d map levels (r30: the opera's), each with its picture's world box round the axis (and the picture in the resource)" % len(_lv),
+   [l_["id"] for l_ in _lv] == ["cinema"] + (["opera"] if R30 else []) + ["ringL", "galleria", "ringU", "skygarden", "residences",
+                                                                       "skydeck", "dome"] and all(abs((l_["bounds"][0] + l_["bounds"][2]) / 2.0 - CX) < 0.01 and abs((l_["bounds"][1] + l_["bounds"][3]) / 2.0 - CY) < 0.01
                          for l_ in _lv) and all(os.path.exists(os.path.join(_res_dir, l_["id"] + ".png")) for l_ in _lv),
    [l_["id"] for l_ in _lv])
 ok("the NCART project under NCWE Studio's 64 MiB (%.2f MiB)" % (os.path.getsize(NC_PATH) / 1048576.0 if NC_PATH else 0),
    NC_PATH and os.path.getsize(NC_PATH) < 64 * 1048576)
 
+
+# ------------------------------------------------------------------------------------------------ r30
+if R30:
+    print("== r30: the Holo Opera House (a project of its own), the Opera bridge, the North Lift's opera stop")
+    TH30, BR30 = R30.get("theater") or {}, R30.get("bridge") or {}
+    _thsz = os.path.getsize(TH_PATH) if TH_PATH and os.path.exists(TH_PATH) else 0
+    ok("the opera house: its own project (%s), loaded, under NCWE Studio's 64 MiB (%.2f MiB)" % (R30.get("file"), _thsz / 1048576.0),
+       thd is not None and 0 < _thsz < 64 * 1048576)
+    _c30 = TH30.get("counts") or {}
+    ok("its project as built: %d meshes, %d elements, %d collision boxes (the layout's counts)" % (
+       len(t_added), len(t_elements), len(t_collisions)),
+       _c30 == {"meshes": len(t_added), "elements": len(t_elements), "collisions": len(t_collisions)}, _c30)
+    _fr30 = tuple(TH30.get("frame") or (0.0, 0.0, 0.0))
+    _bad30 = []
+    for m_ in TH30.get("models") or []:
+        os_ = [o_ for o_ in t_added.values() if ("\\%s_" % m_) in ((o_.get("Mesh") or {}).get("Path") or "")]
+        if len(os_) != 1 or max(abs(a_ - b_) for a_, b_ in zip(design(os_[0]["Transform"]["Position"]), _fr30)) > 1e-3:
+            _bad30.append((m_, len(os_)))
+    ok("its %d models (the hull, the foyer, the hall, the tiers, the proscenium, the curtains, the stage, the seats), each "
+       "placed once at the theater's frame" % len(TH30.get("models") or []), len(TH30.get("models") or []) == 11 and not _bad30,
+       _bad30[:3])
+    _se30 = TH30.get("seats") or {}
+    ok("%s seats: %s in the stalls, %s in four horseshoe tiers, %s in the boxes" % (
+       _se30.get("total"), _se30.get("stalls"), _se30.get("tiers"), _se30.get("boxes")),
+       _se30.get("total") == sum(_se30.get(k_, 0) for k_ in ("stalls", "tiers", "boxes")) and _se30.get("total", 0) >= 9000
+       and len(TH30.get("tiers") or []) == 4, _se30)
+    # exact box tests (pitched slabs too) over every project the game loads there
+    _tb30 = _wk.boxes_of(t_collisions.values(), (SX, SY, SZ))
+    _ob30 = (_wboxes + _tb30 + _wk.boxes_of(s_collisions.values(), (SX, SY, SZ)) + _wk.boxes_of(c_collisions.values(), (SX, SY, SZ))
+             + _wk.boxes_of(n_collisions.values(), (SX, SY, SZ)))
+    _ix30 = _wk.BoxIndex(_ob30, 2.0)
+
+    def _at30(pt_, pad_=0.0):
+        return [b_ for b_ in _ix30.at(pt_[0], pt_[1]) if b_.contains(pt_, pad_)]
+
+    _tierbad = []
+    for tz_ in TH30.get("tiers") or []:
+        n_ = sum(1 for b_ in _tb30 if b_.name == "opera tier corridor floor collision" and abs(b_.hi[2] - tz_) < 0.02)
+        if n_ < 20:
+            _tierbad.append((tz_, n_))
+    ok("every tier's corridor has its floor at its height (%s)" % ", ".join("%.2f" % z_ for z_ in TH30.get("tiers") or []),
+       TH30.get("tiers") and not _tierbad, _tierbad)
+    ST30, HO30 = TH30.get("stage") or {}, TH30.get("holo") or {}
+    _hz30 = HO30.get("z", 0.0)
+
+    def _top_at30(x_, y_, z_):
+        """the floor's top at (x, y) is z (within 3 cm): solid just under it, nothing just over it"""
+        return bool(_at30((x_, y_, z_ - 0.03))) and not _at30((x_, y_, z_ + 0.03))
+
+    _nofl30 = []
+    if ST30:
+        # behind the proscenium's wall (2 m thick) wall to wall, and under its opening (54 m) from its face
+        for i_ in range(25):
+            x_ = ST30["x"][0] + 1.0 + (ST30["x"][1] - ST30["x"][0] - 2.0) * i_ / 24.0
+            for j_ in range(12):
+                y_ = ST30["y"][0] + 2.5 + (ST30["y"][1] - ST30["y"][0] - 3.5) * j_ / 11.0
+                if not _top_at30(x_, y_, _hz30):
+                    _nofl30.append((round(x_, 1), round(y_, 1)))
+        for i_ in range(19):
+            x_ = HO30.get("x", 0.0) - (HO30.get("stage_w", 0.0) / 2.0 - 0.5) * (1.0 - i_ / 9.0)
+            for y_ in (ST30["y"][0] + 0.5, ST30["y"][0] + 1.5):
+                if not _top_at30(x_, y_, _hz30):
+                    _nofl30.append((round(x_, 1), round(y_, 1)))
+    ok("the stage: one level floor (%.1f) from the proscenium to the cyclorama, wall to wall (%.0f x %.1f m; 338 points)" % (
+       _hz30, (ST30.get("x") or [0, 0])[1] - (ST30.get("x") or [0, 0])[0], (ST30.get("y") or [0, 0])[1] - (ST30.get("y") or [0, 0])[0]),
+       ST30 and not _nofl30, _nofl30[:3])
+    ok("the hologram's spot (%.2f, %.2f) on the stage's floor, in the middle of the opening, %.0f m from the front" % (
+       HO30.get("x", 0), HO30.get("y", 0), HO30.get("y", 0) - (ST30.get("y") or [0])[0]),
+       HO30 and _top_at30(HO30["x"], HO30["y"], _hz30) and abs(HO30["x"] - (ST30["x"][0] + ST30["x"][1]) / 2.0) < 0.01
+       and ST30["y"][0] + 10.0 < HO30["y"] < ST30["y"][1] - 10.0 and HO30.get("height") == 30.0)
+    # the owner's 30 m hologram walks and dances there: nothing solid (any project) over the opening's width and the
+    # stage's depth, from the floor up 40 m (the opening's top), every 2 m
+    _hw30 = HO30.get("stage_w", 0.0) / 2.0 - 0.3
+    _room30, _nroom = [], 0
+    if HO30 and ST30:
+        x_ = HO30["x"] - _hw30
+        while x_ <= HO30["x"] + _hw30 + 1e-6:
+            y_ = ST30["y"][0] + 0.3
+            while y_ <= ST30["y"][1] - 0.3 + 1e-6:
+                z_ = _hz30 + 0.3
+                while z_ <= _hz30 + HO30.get("clear_above", 0.0) - 0.3 + 1e-6:
+                    _nroom += 1
+                    for b_ in _at30((x_, y_, z_)):
+                        _room30.append((b_.name, round(x_, 1), round(y_, 1), round(z_, 1)))
+                    z_ += 2.0
+                y_ += 2.0
+            x_ += 2.0
+    ok("room for the 30 m hologram: nothing solid over the stage, %.0f m wide, %.1f m deep and %.0f m up (%d points)" % (
+       HO30.get("stage_w", 0), HO30.get("stage_d", 0), HO30.get("clear_above", 0), _nroom),
+       _nroom > 5000 and not _room30 and HO30.get("clear_above", 0) >= HO30.get("height", 99) + 5.0, _room30[:3])
+    _po30 = [b_ for b_ in _tb30 if b_.name == "opera proscenium over the opening collision"]
+    ok("the proscenium's opening %.0f m wide and %.0f m high over the stage" % tuple(ST30.get("opening") or (0, 0)),
+       len(_po30) == 1 and abs(_po30[0].lo[2] - (_hz30 + (ST30.get("opening") or [0, 0])[1])) < 0.05,
+       [round(b_.lo[2], 2) for b_ in _po30])
+    # nothing of the palace (or the casino's, NCART's, the Sky Port's projects) inside the round hall (R 42), up to 48 m
+    _hall30 = []
+    for r_ in (0.0, 10.0, 20.0, 30.0, 38.0, 41.0):
+        for k_ in range(0, 360, 12 if r_ else 360):
+            x_ = _fr30[0] + r_ * math.cos(math.radians(k_))
+            y_ = _fr30[1] + r_ * math.sin(math.radians(k_))
+            for dz_ in (2.0, 10.0, 20.0, 30.0, 40.0, 48.0):
+                pt_ = (x_, y_, _fr30[2] + dz_)
+                for c_ in hits(pt_) + hits_c(pt_) + hits_n(pt_):
+                    _hall30.append((c_["Name"], round(x_, 1), round(y_, 1), round(pt_[2], 1)))
+    ok("nothing of the palace's other projects inside the round hall (R 41, 2..48 m over the foyer's floor)", not _hall30,
+       _hall30[:3])
+    # the walk: from the North Lift's opera door over the bridge, through the hull's door, into the foyer -- one floor
+    # at 3950, sealed (no edge into a drop: glass and the house's walls all round)
+    FO30 = TH30.get("foyer") or {}
+    if BR30 and FO30:
+        _poly30 = [(BR30["x"][0], BR30["y"][0]), (BR30["x"][1], BR30["y"][0]), (FO30["x"][1], FO30["y"][0]),
+                   (FO30["x"][1], FO30["y"][1]), (FO30["x"][0], FO30["y"][1]), (FO30["x"][0], FO30["y"][0])]
+        _xm30 = (BR30["x"][0] + BR30["x"][1]) / 2.0
+        _wa30 = _wk.audit_floor(_wboxes + _tb30, (NLX, BR30["y"][0] + 1.5), BR30["z"], _poly30, cell=0.25)
+        _wb30 = _wk.audit_floor(_wboxes + _tb30, tuple(L["points"]["opera"][:2]), BR30["z"], _poly30, cell=0.25)
+        _need30 = 0.6 * ((BR30["x"][1] - BR30["x"][0]) * (BR30["y"][1] - BR30["y"][0])
+                         + (FO30["x"][1] - FO30["x"][0]) * (FO30["y"][1] - FO30["y"][0])) / 0.0625
+        ok("a walk from the North Lift's door over the bridge into the foyer: one floor (%d cells of 0.25 m), the lift's door "
+           "and the foyer's middle on it" % _wa30["reachable"],
+           _wa30["start"] == "floor" and _wb30["start"] == "floor" and _wa30["reachable"] == _wb30["reachable"] > _need30,
+           (_wa30["start"], _wa30["reachable"], _wb30["start"], _wb30["reachable"], int(_need30)))
+        ok("...sealed: no edge into a drop anywhere on the bridge or in the foyer (we are in space)", not _wa30["edges"],
+           _wa30["edges"][:2])
+        _eg30 = []
+        for xa_, xb_ in BR30.get("end_glass") or []:
+            x_ = xa_ + 0.15
+            while x_ < xb_ - 0.15 + 1e-6:
+                for dz_ in (0.5, 2.0, 4.0):
+                    if not any("glass collision" in b_.name for b_ in _at30((x_, BR30["y"][0] - 0.1, BR30["z"] + dz_))):
+                        _eg30.append((round(x_, 2), dz_))
+                x_ += 0.2
+        ok("the bridge's start beside the shaft closed with glass on both sides (r30c: flush with the shaft's front, behind "
+           "the portal's columns)", BR30.get("end_glass") and not _eg30, _eg30[:3])
+        _wst30 = BR30.get("waist") or {}
+        _fb30 = [b_ for b_ in _wboxes if b_.name == "Opera bridge floor collision"]
+        _lb30 = [b_ for b_ in _wboxes if b_.name == "Opera bridge lid collision"]
+        ok("the bridge through the stem's waist: its floor (from %.2f) over the lower flank (%.1f), its lid's collision (to "
+           "%.2f) under the upper (%.1f)" % (min([b_.lo[2] for b_ in _fb30] or [0]), (_wst30.get("lower_flank") or [0])[0],
+                                              max([b_.hi[2] for b_ in _lb30] or [0]), (_wst30.get("upper_flank") or [0])[0]),
+           _fb30 and _lb30 and min(b_.lo[2] for b_ in _fb30) > _wst30["lower_flank"][0] + 0.5
+           and max(b_.hi[2] for b_ in _lb30) < _wst30["upper_flank"][0] - 0.2)
+    _nl30 = [e_ for e_ in ch["Elevators"].values() if e_["Name"] == "North Lift"]
+    ok("the North Lift's first stop: the Holo Opera House at %.0f, its foot" % TH30.get("lift_stop", 0),
+       len(_nl30) == 1 and abs(_nl30[0]["Position"]["Z"] - SZ - TH30.get("lift_stop", -1)) < 1e-6
+       and _nl30[0]["Floors"][0]["Height"] == 0.0 and _nl30[0]["Floors"][0]["Name"] == "Holo Opera House")
+    _sec30 = [s_["id"] for s_ in L["sectors"]]
+    ok("sectors OB (the Opera bridge) and OH (the opera house) right after the North Lift's cabin (C6): the bridge is OB; the "
+       "foyer, the hall and the stage OH",
+       "OB" in _sec30 and "OH" in _sec30 and _sec30.index("OB") == _sec30.index("C6") + 1 and _sec30.index("OH") == _sec30.index("C6") + 2
+       and BR30 and first_sector((BR30["x"][0] + BR30["x"][1]) / 2.0, (BR30["y"][0] + BR30["y"][1]) / 2.0, BR30["z"] + 1.0) == "OB"
+       and first_sector(L["points"]["opera"][0], L["points"]["opera"][1], L["points"]["opera"][2] + 1.0) == "OH"
+       and first_sector(_fr30[0], _fr30[1], _fr30[2] + 1.0) == "OH" and first_sector(HO30["x"], HO30["y"], _hz30 + 1.0) == "OH")
+    _mo30 = L["r15"]["monitoring"]
+    _mon30 = TH30.get("monitoring") or {}
+    _oh30 = [s_ for s_ in _mo30["screens"] if s_["id"] == "OH"]
+    _lab30 = ([], [])
+    if _oh30:
+        _t30 = math.radians(_oh30[0]["th"])
+        _lx30, _ly30 = CX + (_mo30["r"] - 0.04) * math.cos(_t30), CY + (_mo30["r"] - 0.04) * math.sin(_t30)
+        _lab30 = tuple(sorted((o_.get("Name") or "")[len("monitoring label "):] for o_ in added.values()
+                              if (o_.get("Name") or "").startswith("monitoring label ")
+                              and math.hypot(design(o_["Transform"]["Position"])[0] - _lx30, design(o_["Transform"]["Position"])[1] - _ly30) < 0.6
+                              and abs(design(o_["Transform"]["Position"])[2] - (_oh30[0]["z"] + dz_)) < 0.002) for dz_ in (-0.115, -0.2))
+    ok("the video wall: the opera house's screen, labelled OH / HOLO OPERA HOUSE (ring U's unbuilt stretch, UX, gave it up; "
+       "the Opera bridge shares it)",
+       len(_oh30) == 1 and _mon30.get("screen_from") == "UX" and _mon30.get("shared") == ["OB"]
+       and abs(_oh30[0]["th"] - _mon30.get("th", 0)) < 1e-6 and not any(s_["id"] in ("UX", "OB") for s_ in _mo30["screens"])
+       and _lab30[0] == sorted("OH") and _lab30[1] == sorted("HOLOOPERAHOUSE"), (_oh30, _lab30))
+    _pt30 = L["points"].get("opera_stage") or [0, 0, 0, 0]
+    ok("the layout's points: opera (the foyer's middle) and opera_stage (the hologram's spot, facing the hall)",
+       "opera" in L["points"] and max(abs(a_ - b_) for a_, b_ in zip(_pt30[:3], (HO30["x"], HO30["y"], _hz30))) < 0.01
+       and _pt30[3] == HO30.get("heading") and FO30 and FO30["x"][0] < L["points"]["opera"][0] < FO30["x"][1]
+       and FO30["y"][0] < L["points"]["opera"][1] < FO30["y"][1], (_pt30, L["points"].get("opera")))
+
+CR30 = R30.get("cradles") or {}
+if CR30:
+    print("== r30: the Sky Port's docking berths")
+    _br30 = [o_ for o_ in added.values() if o_["Name"] == "sky port docking berths"]
+    ok("one model for the three berths (cp_skyport_cradles), at the station's axis (%.1f, %.1f, %.1f)" % tuple(CR30["origin"]),
+       len(_br30) == 1 and "\\cp_skyport_cradles_" in _br30[0]["Mesh"]["Path"]
+       and max(abs(a_ - b_) for a_, b_ in zip(design(_br30[0]["Transform"]["Position"]), CR30["origin"])) < 1e-3
+       and abs(CR30["origin"][0] - CX) < 1e-6 and abs(CR30["origin"][1] - CY) < 1e-6, [o_["Mesh"]["Path"] for o_ in _br30])
+    _fl30 = [e_ for e_ in elements.values() if (e_.get("Name") or "").endswith(" tower flood")]
+    _bc30 = [e_ for e_ in elements.values() if (e_.get("Name") or "").endswith(" tower beacon")]
+    ok("its lights: a floodlight on each tower's boom over the ship and a red beacon on each tower's top (%d + %d)" % (
+       len(_fl30), len(_bc30)),
+       len(_fl30) == 12 and len(_bc30) == 6 and CR30.get("lights") == {"flood": 12, "beacon": 6}
+       and all(e_["Properties"].get("Intensity") == 3200.0 for e_ in _fl30)
+       and sorted(e_["Name"] for e_ in _bc30) == sorted("dock %d %s tower beacon" % (n_, t_) for n_ in (1, 2, 3) for t_ in ("aft", "fwd")))
+    _pad30, _foot30, _walk30 = [], [], []
+    for n_, dk_ in sorted(CR30["docks"].items()):
+        for k_, c_ in dk_["clamps"].items():
+            if not all(0.04 <= v_ <= 0.4 for v_ in c_["pad_into_hull"]):
+                _pad30.append((n_, k_, c_["pad_into_hull"]))
+            if not c_["footing"][0] < c_["footing"][1] < c_["pad_top"]:
+                _foot30.append((n_, k_, c_["footing"], c_["pad_top"]))
+        for k_, t_ in dk_["towers"].items():
+            if not all(0.04 <= v_ <= 0.4 for v_ in t_["arm_into_hull"] + t_["top_into_hull"]):
+                _pad30.append((n_, k_, t_["arm_into_hull"], t_["top_into_hull"]))
+            if not t_["footing"][0] < t_["footing"][1]:
+                _foot30.append((n_, k_, t_["footing"]))
+        # nobody walks there: no clamp or tower (its foot to its top) inside a sector of the palace
+        if not dk_.get("ship"):
+            _walk30.append((n_, "the layout has no ship frame"))
+            continue
+        (px_, py_), (ax_, ay_) = dk_["ship"]["p"], dk_["ship"]["axis"]
+        for k_, c_ in dk_["clamps"].items():
+            t_, e_ = (float(v_) for v_ in k_.split(","))
+            x_, y_ = px_ + ax_ * t_ - ay_ * e_ - SX, py_ + ay_ * t_ + ax_ * e_ - SY
+            for z_ in (c_["footing"][1] + 1.0, (c_["footing"][1] + c_["pad_top"]) / 2.0, c_["pad_top"] - 0.5):
+                if first_sector(x_, y_, z_ - SZ):
+                    _walk30.append((n_, k_, first_sector(x_, y_, z_ - SZ)))
+        for k_, t_ in dk_["towers"].items():
+            x_, y_ = t_["centre"][0] - SX, t_["centre"][1] - SY
+            z_ = t_["footing"][1] - SZ
+            while z_ <= CR30["origin"][2] + 66.0:            # to the model's top (65.9 m over its origin)
+                if first_sector(x_, y_, z_):
+                    _walk30.append((n_, k_, first_sector(x_, y_, z_)))
+                z_ += 3.0
+    ok("every clamp's pad and every arm's and top clamp's pads bear on the ship's hull (0.04..0.4 m into it, NCWE's rays)",
+       not _pad30 and sum(len(d_["clamps"]) for d_ in CR30["docks"].values()) == 15
+       and sum(len(d_["towers"]) for d_ in CR30["docks"].values()) == 6, _pad30[:3])
+    ok("every clamp's and tower's footing down into the station's dish (attached at both ends)", not _foot30, _foot30[:3])
+    ok("nobody walks there: no clamp or tower in any of the palace's sectors (the Sky Deck, the gangways, the ships' cabins)",
+       not _walk30, _walk30[:3])
+    _bcol30 = [c_["Name"] for c_ in collisions.values() if any(w_ in c_["Name"].lower() for w_ in ("berth", "cradle", "clamp"))]
+    ok("...and nothing solid of them (no collision)", not _bcol30, _bcol30[:3])
+
+NF30 = NC29.get("floor") or {}
+if NF30:
+    print("== r30: NCART's ride floor (under every track, for the ride in the real train)")
+    _rf30 = [c_ for c_ in n_collisions.values() if c_["Name"] == "ncart ride floor"]
+    ok("%d ride floor boxes: %d under the loops' chords, %d under the spurs' pieces, %d over the bays (as built)" % (
+       len(_rf30), NF30.get("loop", 0), NF30.get("spur", 0), NF30.get("bay", 0)),
+       len(_rf30) == NF30.get("loop", 0) + NF30.get("spur", 0) + NF30.get("bay", 0)
+       and NF30.get("loop") == sum(len(l_["verts"]) for l_ in NCL) and NF30.get("bay") == 4, len(_rf30))
+    _rfb30 = _wk.boxes_of(_rf30, (SX, SY, SZ))
+    _rix30 = _wk.BoxIndex(_rfb30, 2.0)
+
+    def _rf_top(x_, y_, z_):
+        """the ride floor's top at (x, y) is z (within 3 cm)"""
+        return (any(b_.contains((x_, y_, z_ - 0.03)) for b_ in _rix30.at(x_, y_))
+                and not any(b_.contains((x_, y_, z_ + 0.03)) for b_ in _rix30.at(x_, y_)))
+
+    _lbad30 = []
+    for l_ in NCL:
+        V_, dk_ = l_["verts"], l_["z"]["deck"]
+        for i_ in range(len(V_)):
+            a_, b_ = V_[i_], V_[(i_ + 1) % len(V_)]
+            for f_ in (0.002, 0.5, 0.998):
+                x_, y_ = a_[0] + (b_[0] - a_[0]) * f_, a_[1] + (b_[1] - a_[1]) * f_
+                if not _rf_top(x_, y_, dk_):
+                    _lbad30.append((l_["id"], i_, f_))
+        if not dk_ < l_["z"]["plat"] - 0.5:
+            _lbad30.append((l_["id"], "deck", dk_, "platform", l_["z"]["plat"]))
+    ok("under every chord of the four loops: the floor's top the line's deck, end to end (and under its platforms' level)",
+       not _lbad30, _lbad30[:3])
+    _sbad30 = []
+    for lid_, sp_ in sorted((NLF.get("spurs") or {}).items()):
+        P_ = sp_["path"]
+        for a_, b_ in zip(P_, P_[1:]):
+            if math.hypot(b_[0] - a_[0], b_[1] - a_[1]) < 0.05:
+                continue
+            for f_ in (0.01, 0.5, 0.99):
+                q_ = [a_[k_] + (b_[k_] - a_[k_]) * f_ for k_ in range(3)]
+                if not _rf_top(*q_):
+                    _sbad30.append((lid_, [round(v_, 2) for v_ in q_]))
+    ok("under every piece of the four spurs: the floor follows the deck as it climbs (pitched with it, r30c)", not _sbad30,
+       _sbad30[:3])
+    _bbad30 = []
+    for lid_, zl_ in sorted((NLF.get("landings") or {}).items()):
+        for dx_ in (-1.0, 0.0, 1.0):
+            for dy_ in (-11.0, 0.0, 11.0):
+                if not _rf_top(NLF["bay"]["x_spur"] + dx_, NLF["bay"]["y"] + dy_, zl_):
+                    _bbad30.append((lid_, dx_, dy_))
+    ok("over each landing's bay: a floor at the landing, where the body waits while the car rides the lift", not _bbad30,
+       _bbad30[:3])
+    # the ride itself: the server holds a rider's hidden body on the floor under the car (server/ncart.lua's hop: where
+    # the car will be in leadS, z the floor's + 0.05; in the train elevator the bay's at the landing nearer the car).
+    # Every ride from every station to every other, every 2 s: a floor just under the body, room over it.
+    _sh30 = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "resources", "crystal_palace", "shared")
+    try:
+        from lupa.lua54 import LuaRuntime as _LR30
+    except ImportError:
+        _LR30 = None
+    if _LR30 and os.path.exists(os.path.join(_sh30, "ncart.lua")):
+        _lua30 = _LR30(unpack_returned_tuples=True)
+        for f_ in ("station.lua", "config.lua", "ncart.lua"):
+            _lua30.execute(open(os.path.join(_sh30, f_), encoding="utf-8").read())
+        _lead30 = float(_lua30.eval("CrystalPalace.config.ncart.leadS or 1.0"))
+        _samp30 = _lua30.eval('''function(a, b, Tb, step, lead)
+            local NC = CrystalPalace.ncart
+            local sch, err = NC.rideSchedule(a, b, 1, Tb)
+            if not sch then return nil, err end
+            local out = {}
+            local T = Tb
+            while T <= sch.T1 do
+                local p = NC.rideAt(sch, T + lead)
+                local x, y = p.x, p.y
+                if p.kind == "bay" or p.kind == "traverse" or p.kind == "lift" then x, y = NC.lift.bay.x, NC.lift.bay.y end
+                out[#out + 1] = { x, y, p.floorZ, p.kind }
+                T = T + step
+            end
+            return out, sch.T1 - Tb
+        end''')
+        _ids30 = sorted(_lua30.eval("CrystalPalace.ncart.stations").keys(), key=lambda s_: int(str(s_)[2:]))
+        _rbad30, _rroom30, _nr30, _ns30, _kinds30, _long30 = [], [], 0, 0, set(), 0.0
+        for a_ in _ids30:
+            for b_ in _ids30:
+                if a_ == b_:
+                    continue
+                res_, dur_ = _samp30(a_, b_, 1795300000.0, 2.0, _lead30)
+                if res_ is None:
+                    _rbad30.append((a_, b_, dur_))
+                    continue
+                _nr30 += 1
+                _long30 = max(_long30, dur_)
+                for q_ in res_.values():
+                    x_, y_, zf_, kd_ = q_[1] - SX, q_[2] - SY, q_[3] - SZ, q_[4]
+                    _ns30 += 1
+                    _kinds30.add(kd_)
+                    if not _rf_top(x_, y_, zf_):
+                        _rbad30.append((a_, b_, kd_, round(x_, 1), round(y_, 1), round(zf_, 2)))
+                    for dz_ in (0.35, 0.9, 1.7):
+                        for b2_ in _at30((x_, y_, zf_ + 0.05 + dz_)) if TH30 else []:
+                            _rroom30.append((a_, b_, kd_, b2_.name, round(zf_ + dz_, 1)))
+        ok("every ride (%d: every station to every other), every 2 s (%d points, legs %s): the rider's held body on the ride's "
+           "floor (the longest ride %.0f s)" % (_nr30, _ns30, ",".join(sorted(_kinds30)), _long30),
+           _nr30 == len(_ids30) * (len(_ids30) - 1) and _ns30 > 10000 and not _rbad30
+           and {"line", "spur", "bay", "lift"} <= _kinds30, _rbad30[:3])
+        ok("...with room over it (nothing solid 0.4..1.75 m over the floor, of any project)", not _rroom30,
+           sorted(set(_rroom30))[:3])
+    else:
+        print("  (lupa or shared/ncart.lua not found: the rides are not checked against the floor here)")
 
 print("== r17: the project's size")
 _size = os.path.getsize(world_path)
