@@ -628,5 +628,12 @@ if os.path.exists(world):
         sys.stdout.write(r.stderr)
 else:
     print("== world project: %s not found, skipped" % world)
+# ---------------------------------------------------------------------------------------------- custom models (r29c)
+# every model the generator imports into NCWE, drawn as the game draws it (back faces culled): no holes, no inside-out
+r = subprocess.run([sys.executable, os.path.join(here, "model_faces.py")], capture_output=True, text=True)
+sys.stdout.write(r.stdout)
+if r.returncode != 0:
+    failures += max(1, sum(1 for line in r.stdout.splitlines() if line.startswith("  FAIL")))
+    sys.stdout.write(r.stderr[-3000:])
 print("\n%s" % ("ALL PASS" if failures == 0 else "%d FAILED" % failures))
 sys.exit(1 if failures else 0)
