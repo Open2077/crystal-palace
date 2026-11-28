@@ -44,6 +44,16 @@ PH_BANDS = (230.0, 240.0, 250.0, 260.0, 270.0)
 PH_MANSIONS = [(k + 1, CIN_E + PH_W * k, CIN_E + PH_W * (k + 1)) for k in range(20)] + \
               [(k + 21, PH_LOBBY[1] + PH_W * k, PH_LOBBY[1] + PH_W * (k + 1)) for k in range(20)]
 assert abs(PH_MANSIONS[19][2] - PH_LOBBY[0]) < 1e-9 and abs(PH_MANSIONS[-1][2] - CIN_W) < 1e-9
+# r29b (the owner, 2026-11-28: "the entrances to the ncart on the cinema ring is sticking out the side of the ring and
+# is visible on the inner side of ring ... for the cinema ring ncart entrances we can remove some of the penthouses to
+# fit the entrances without taking up hall space how it looks now looks hidious"): five of the forty units are the
+# Penthouse Line's station halls. Each keeps the unit's shell -- its floor, ceiling, party walls, glass and its real
+# front door on the promenade -- with nothing of a home in it; NCART's stairs come up through its floor from the
+# platform's end right under it (build29_ncart_entr.py, kind "unit"), and the hall's dressing is NCART's (its project).
+# Unit -> its station (the station's id and name, as NC_LINE_SPECS has them).
+PH_NCART_HALLS = {3: ("NC20", "Penthouses South-East"), 12: ("NC21", "Penthouses East"), 21: ("NC22", "Penthouse Lobby"),
+                  30: ("NC23", "Penthouses West"), 37: ("NC24", "Penthouses South-West")}
+PH_HALL_SID = lambda k: "NCH" + PH_NCART_HALLS[k][0][2:]          # the hall's sector: NCH20 .. NCH24
 PH_DOOR_W, PH_DOOR_H = 3.0, 2.45      # r17: a real door's opening (r13..r16: 3.2 x 4.2 with a light curtain)
 PH_GOLD = (1.0, 0.78, 0.42)
 PH_BRIDGE_TH = (0.0, 90.0, 180.0)  # east, north, west bridges arrive on the promenade here
@@ -494,13 +504,18 @@ for k, a, b in PH_MANSIONS:
     for sgn in (-1.0, 1.0):    # gold light pylons either side of the door
         put(ARA_GLOW, mm_ + sgn * (_m.degrees((PH_DOOR_W / 2.0 + 0.55) / R_PO)), R_PO - 0.06, PH_F1 + 0.1,
             scale=(0.2, 1.0, (PH_DOOR_H + 0.4) / 8.0), anchor=(-1.5, 0.2, 0.0), app="emissive", name="penthouse door pylon")
-    plate_polar("PH %02d" % k, mm_, R_PO - 0.08, PH_F1 + PH_DOOR_H + 0.75, facing="in", scale=1.35, app=GLOW,
-                name="penthouse door number")
+    if k in PH_NCART_HALLS:     # r29b: an NCART hall -- its name over the door (NCART's signs beside it: build29)
+        plate_polar("NCART", mm_, R_PO - 0.08, PH_F1 + PH_DOOR_H + 0.75, facing="in", scale=1.35, app=GLOW,
+                    name="ncart hall door sign")
+    else:
+        plate_polar("PH %02d" % k, mm_, R_PO - 0.08, PH_F1 + PH_DOOR_H + 0.75, facing="in", scale=1.35, app=GLOW,
+                    name="penthouse door number")
     lo, hi = PH_DOORS[k]
     xa, ya = P(lo, R_PO)
     xb, yb = P(hi, R_PO)
     light_curtain(xa, ya, xb, yb, PH_F1, _m.hypot(xb - xa, yb - ya) + 0.05, PH_DOOR_H, "ep1_yellow_a_dim", "penthouse door curtain")
-    light(mm_, R_PO - 1.4, PH_F1 + PH_DOOR_H + 0.3, 800, 6, color=th_t["accent"], name="penthouse door light")
+    light(mm_, R_PO - 1.4, PH_F1 + PH_DOOR_H + 0.3, 800, 6, color=(0.83, 0.42, 0.83) if k in PH_NCART_HALLS else th_t["accent"],
+          name="penthouse door light")
 for lo_, hi_ in PH_MOUTHS:     # over each bridge mouth, read from the promenade: the way back to the lifts
     plate_polar("GRAND LIFT", (lo_ + hi_) / 2.0, R_PI + 0.12, PH_F1 + 5.05, facing="out", scale=1.2, app=GLOW, name="promenade lift sign")
 plate_polar("PP", CIN_E + 0.6, R_PO - 0.08, PH_F1 + 2.4, facing="in", scale=2.0, name="plate PP")
@@ -565,7 +580,53 @@ PH_LAYOUT = {"levels": [PH_F1, PH_F2, PH_TOP], "radii": [R_PI, R_PO, R_MO], "lob
 _mcount = {"pools": 0, "cars": 0, "beds": 0, "treads": 0}
 
 
+def ncart_hall_shell(k, a, b):
+    """r29b: unit k as an NCART station hall -- the shell only (a mansion's floor, ceiling, party walls, glass and front
+    door, both floors' height open: 12.6 m), in the promenade's finish. NCART's stairs, signs and furniture: build29."""
+    sid = PH_HALL_SID(k)
+    stid, stnm = PH_NCART_HALLS[k]
+    p.folder("CP %s NCART hall (%s)" % (sid, stnm), "#D36BD3")
+    F1, TOP = PH_F1, PH_TOP
+    edges = [a + (b - a) * i / PH_NSEG for i in range(PH_NSEG + 1)]
+    for i in range(PH_NSEG):
+        s0, s1 = edges[i], edges[i + 1]
+        for j, (r0, r1) in enumerate(zip(PH_BANDS, PH_BANDS[1:])):
+            r0x, r1x = r0 - (0.1 if j == 0 else 0.0), r1 + (0.25 if j == 3 else 0.0)
+            polar_tile(s0, s1, r0x, r1x, F1, "floor", "mikoshi_white", sid + " floor")
+            polar_tile(s0, s1, r0x, r1x, TOP, "light", "dim", sid + " ceiling")
+        mm_, ln_ = (s0 + s1) / 2.0, chord(R_MO + 0.25, s1 - s0) + 0.05
+        box_polar(mm_, (R_PO - 0.1 + R_MO + 0.25) / 2.0, F1 - 1.0, F1, ln_, R_MO + 0.25 - R_PO + 0.1, sid + " floor collision")
+        box_polar(mm_, (R_PO + R_MO) / 2.0, TOP, TOP + 1.0, ln_, R_MO - R_PO + 0.3, sid + " lid collision")
+    radial_wall(a, F1, TOP - F1, +1, r0=R_PO, r1=R_MO, name=sid + " party wall", a=AR_WALL_LONG)
+    radial_wall(b, F1, TOP - F1, -1, r0=R_PO, r1=R_MO, name=sid + " party wall", a=AR_WALL_LONG)
+    dlo, dhi = PH_DOORS[k]
+    n0 = len(p.added)
+    for lo, hi in ((a, dlo), (dhi, b)):
+        arc_wall(lo, hi, R_PO + 0.02, F1, wall_rows(AR_WALL_LONG, TOP - F1, 4.2), True, name=sid + " front wall")
+    arc_wall(dlo, dhi, R_PO + 0.02, F1 + PH_DOOR_H, wall_rows(AR_WALL_LONG, TOP - F1 - PH_DOOR_H, 4.2), True,
+             name=sid + " front wall")
+    _o13 = outw((dlo + dhi) / 2.0)
+    DOORWAYS.append({"src": "ncart hall", "name": sid + " entrance", "pa": P(dlo, R_PO + 0.02), "pb": P(dhi, R_PO + 0.02),
+                     "z0": F1, "h": PH_DOOR_H, "face": (_o13[0], _o13[1]), "ids": _new_ids(n0)})
+    arc_wall(a, b, R_MO, F1, [(GLASS, 6.3), (GLASS, 6.3)], False, name=sid + " glass")
+    # two glass rooms in the corners on the glass, where a mansion's side bedrooms were: NCART's lounge (CW) and the
+    # station's office (CCW), each with a real door from the hall's window side -- r17 numbers the palace's doors in
+    # the order they are built, and these two take the bedrooms' numbers (no other door's id changes)
+    v1, v2 = edges[1], edges[4]
+    for th_p in (v1, v2):
+        for tw in (+1, -1):
+            radial_wall(th_p, F1, TOP - F1, tw, r0=260.0, r1=R_MO, door=(261.0, 264.0, 2.45),
+                        name=sid + (" lounge" if th_p == v1 else " office"), a=AR_WALL_LONG)
+    arc_wall(a, v1, 260.0, F1, [(GLASS, 6.3), (GLASS, 6.3)], True, name=sid + " lounge glass")
+    arc_wall(v2, b, 260.0, F1, [(GLASS, 6.3), (GLASS, 6.3)], True, name=sid + " office glass")
+    m = (a + b) / 2.0
+    PH_LAYOUT.setdefault("ncart_halls", []).append({"id": sid, "n": k, "station": stid, "name": stnm, "a0": round(a, 4),
+                                                    "a1": round(b, 4), "door": [round(c, 3) for c in lxy(m, 0.0, R_PO + 1.5)] + [F1]})
+
+
 def mansion(k, a, b):
+    if k in PH_NCART_HALLS:          # r29b: an NCART station hall, not a home
+        return ncart_hall_shell(k, a, b)
     sid = "PH%02d" % k
     th = PH_THEMES[(k - 1) % len(PH_THEMES)]
     m = (a + b) / 2.0
@@ -807,8 +868,9 @@ def mansion(k, a, b):
 for k, a, b in PH_MANSIONS:
     mansion(k, a, b)
 PH_LAYOUT["stair_tops"] = PH_STAIRS          # r22
-R13_LOG.append("mansions: %d (pools %d, supercars %d, beds %d, stair treads %d, stair tops %d)" %
-               (len(PH_MANSIONS), _mcount["pools"], _mcount["cars"], _mcount["beds"], _mcount["treads"], len(PH_STAIRS)))
+R13_LOG.append("mansions: %d (pools %d, supercars %d, beds %d, stair treads %d, stair tops %d); NCART halls: %d (units %s)" %
+               (len(PH_MANSIONS) - len(PH_NCART_HALLS), _mcount["pools"], _mcount["cars"], _mcount["beds"], _mcount["treads"],
+                len(PH_STAIRS), len(PH_NCART_HALLS), ", ".join(str(k_) for k_ in sorted(PH_NCART_HALLS))))
 
 # =============================================================================================== 7. the hull cut out of all of it
 # Every cut box splits the station mesh's triangles along its faces, and the game takes at most 65,535 vertices in one
@@ -887,6 +949,11 @@ sector("CW", "West bridge (cinema level)", "box", x0=X_W_END - 0.3, x1=DK_X0 - 0
 sector("PL", "Penthouse lobby", "ring", a0=PH_LOBBY[0], a1=PH_LOBBY[1], r0=R_PO - 0.2, r1=R_MO + 1.0, z0=PH_F1 - 2.0,
        z1=PH_TOP + 1.0)
 for k, a, b in PH_MANSIONS:
+    if k in PH_NCART_HALLS:      # r29b: the hall (its stairs' head is the station's entrance sector, NCE.., inserted first)
+        # (one sector a unit, as before: the monitoring office's video wall shows one screen a sector, in order)
+        sector(PH_HALL_SID(k), "NCART hall (%s)" % PH_NCART_HALLS[k][1], "ring", a0=a, a1=b, r0=R_PO - 0.2, r1=R_MO + 1.0,
+               z0=PH_F1 - 2.0, z1=PH_TOP + 1.0)
+        continue
     sector("PH%02d" % k, "Penthouse %d (%s)" % (k, PH_THEMES[(k - 1) % len(PH_THEMES)]["name"]), "ring", a0=a, a1=b,
            r0=R_PO - 0.2, r1=R_MO + 1.0, z0=PH_F1 - 2.0, z1=PH_TOP + 1.0)
 sector("PP", "Penthouse promenade", "ring", a0=CIN_E, a1=CIN_W, r0=R_PI - 0.5, r1=R_PO - 0.2, z0=PH_F1 - 2.0,

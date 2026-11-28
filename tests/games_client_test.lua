@@ -93,7 +93,7 @@ run(1700)
 check("the screen is made (menu layer, 1920x1080, transparent, visible) and hello goes to the server", page ~= nil
     and page.opts.layer == "menu" and page.opts.entry == "web/index.html" and page.opts.visible == true and lastSent("cp_games:hello") ~= nil)
 check("E is the key for sitting down and the cashier (rebindable)", keys.cp_games_use and keys.cp_games_use.key == "E")
-server("cp_games:hello", { version = "1.1.0", wallet = { chips = 12345, topup = true, daily = 10000 } })
+server("cp_games:hello", { version = "1.2.0", wallet = { chips = 12345, topup = true, daily = 10000 } })
 check("messages wait for the screen to say it is ready", pageSent("wallet") == nil)
 page:emit("ui:ready")
 check("ready: init, then what waited", pageSent("init") ~= nil and pageSent("wallet") ~= nil and pageSent("wallet").chips == 12345)

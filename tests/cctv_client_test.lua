@@ -113,7 +113,7 @@ local function stand(x, y, z) me.x, me.y, me.z = x, y, z end
 
 H.run(H.now + 500)
 check("r28b.2 cctv client: the start line names the cameras, the prompt's place, the camera API, the overlay and the keys",
-    H.find("cctv: 0%.23%.1 ready: " .. #CAMS .. " camera%(s%), the prompt at %-15%d+%.%d %d+%.%d 154%d%d%.%d, scripted cameras "
+    H.find("cctv: 0%.24%.0 ready: " .. #CAMS .. " camera%(s%), the prompt at %-15%d+%.%d %d+%.%d 154%d%d%.%d, scripted cameras "
         .. (NOCAM and "NOT available %(no Open77%.camera%.create%)" or "available") .. ", the overlay NativeUI, keys E ok, RIGHT ok, LEFT ok, BACKSPACE ok") ~= nil,
     H.logs[#H.logs])
 check("r28b.2 cctv client: four rebindable keys (watch E, next RIGHT, previous LEFT, leave BACKSPACE)",
@@ -126,7 +126,7 @@ H.run(H.now + 600)
 press("cp_cctv_watch")
 check("r28b.2 cctv client: away from the dome's screens: no prompt, and E asks nothing", #live("cctv-prompt") == 0 and #asks == 0)
 -- in front of the CCTV screens: the prompt (Watch the CCTV, E); E asks the server to start
-stand(sx + nx * 3.0, sy + ny * 3.0, 15426.05)
+stand(sx + nx * 3.0, sy + ny * 3.0, sz - 2.135)     -- the dome's floor (r29: 25 m higher), 2.135 m under the screens
 H.run(H.now + 600)
 local pr = live("cctv-prompt")[1]
 check("r28b.2 cctv client: 3 m in front of the CCTV screens: the prompt shows (Watch the CCTV, the E key) in front of them",
@@ -222,7 +222,7 @@ check("r28b.2 cctv client: close: the avatar shown again, the overlay down, the 
     H.find("cctv: view closed %(they left %(key%)%): 3 camera%(s%) shown this session, 1 refused, 1 lost") ~= nil,
     (select(2, H.find("view closed"))))
 -- in front of the screens again: the prompt comes back
-stand(sx + nx * 3.0, sy + ny * 3.0, 15426.05)
+stand(sx + nx * 3.0, sy + ny * 3.0, sz - 2.135)     -- the dome's floor (r29: 25 m higher), 2.135 m under the screens
 H.run(H.now + 600)
 check("r28b.2 cctv client: back at the screens after leaving: the prompt again", #live("cctv-prompt") == 1)
 check("r28b.2 cctv client: no errors", (H.errors or 0) == 0, H.errors)

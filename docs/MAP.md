@@ -23,9 +23,13 @@ station with `/palacemap`; a marker shows where you are. North (+y) is up.
 | NCE22 | NCART Penthouse Lobby entrance | NCART entrance |
 | NCE23 | NCART Penthouses West entrance | NCART entrance |
 | NCE24 | NCART Penthouses South-West entrance | NCART entrance |
+| NCH20 | NCART hall (Penthouses South-East) | NCART station hall |
+| NCH21 | NCART hall (Penthouses East) | NCART station hall |
+| NCH22 | NCART hall (Penthouse Lobby) | NCART station hall |
+| NCH23 | NCART hall (Penthouses West) | NCART station hall |
+| NCH24 | NCART hall (Penthouses South-West) | NCART station hall |
 | PH01 | Penthouse 1 (Arasaka Noir) |  |
 | PH02 | Penthouse 2 (Konpeki White) |  |
-| PH03 | Penthouse 3 (Gold Empire) |  |
 | PH04 | Penthouse 4 (Jade Garden) |  |
 | PH05 | Penthouse 5 (Midnight Violet) |  |
 | PH06 | Penthouse 6 (Arasaka Noir) |  |
@@ -34,7 +38,6 @@ station with `/palacemap`; a marker shows where you are. North (+y) is up.
 | PH09 | Penthouse 9 (Jade Garden) |  |
 | PH10 | Penthouse 10 (Midnight Violet) |  |
 | PH11 | Penthouse 11 (Arasaka Noir) |  |
-| PH12 | Penthouse 12 (Konpeki White) |  |
 | PH13 | Penthouse 13 (Gold Empire) |  |
 | PH14 | Penthouse 14 (Jade Garden) |  |
 | PH15 | Penthouse 15 (Midnight Violet) |  |
@@ -43,7 +46,6 @@ station with `/palacemap`; a marker shows where you are. North (+y) is up.
 | PH18 | Penthouse 18 (Gold Empire) |  |
 | PH19 | Penthouse 19 (Jade Garden) |  |
 | PH20 | Penthouse 20 (Midnight Violet) |  |
-| PH21 | Penthouse 21 (Arasaka Noir) |  |
 | PH22 | Penthouse 22 (Konpeki White) |  |
 | PH23 | Penthouse 23 (Gold Empire) |  |
 | PH24 | Penthouse 24 (Jade Garden) |  |
@@ -52,14 +54,12 @@ station with `/palacemap`; a marker shows where you are. North (+y) is up.
 | PH27 | Penthouse 27 (Konpeki White) |  |
 | PH28 | Penthouse 28 (Gold Empire) |  |
 | PH29 | Penthouse 29 (Jade Garden) |  |
-| PH30 | Penthouse 30 (Midnight Violet) |  |
 | PH31 | Penthouse 31 (Arasaka Noir) |  |
 | PH32 | Penthouse 32 (Konpeki White) |  |
 | PH33 | Penthouse 33 (Gold Empire) |  |
 | PH34 | Penthouse 34 (Jade Garden) |  |
 | PH35 | Penthouse 35 (Midnight Violet) |  |
 | PH36 | Penthouse 36 (Arasaka Noir) |  |
-| PH37 | Penthouse 37 (Konpeki White) |  |
 | PH38 | Penthouse 38 (Gold Empire) |  |
 | PH39 | Penthouse 39 (Jade Garden) |  |
 | PH40 | Penthouse 40 (Midnight Violet) |  |
@@ -68,7 +68,7 @@ station with `/palacemap`; a marker shows where you are. North (+y) is up.
 | W1 | Palace Cinema |  |
 | WL | West Lift |  |
 
-Map boards here: M01 (Bridge to the Palace Cinema (the lifts' end)), M02 (Bridge to the Palace Cinema (the far end)), M11 (Bridge to the Penthouses (the lifts' end)), M12 (Bridge to the Penthouses (the far end)), M17 (East bridge (cinema level) (the lifts' end)), M18 (East bridge (cinema level) (the far end)), M19 (West bridge (cinema level) (the lifts' end)), M20 (West bridge (cinema level) (the far end)).
+Map boards here: M01 (Bridge to the Palace Cinema (the lifts' end)), M02 (Bridge to the Palace Cinema (the far end)), M11 (Bridge to the Penthouses (the lifts' end)), M12 (Bridge to the Penthouses (the far end)), M17 (East bridge (cinema level) (the lifts' end)), M18 (East bridge (cinema level) (the far end)), M19 (West bridge (cinema level) (the lifts' end)), M20 (West bridge (cinema level) (the far end)), M23 (NCART hall (Penthouses South-East)), M24 (NCART hall (Penthouses East)), M25 (NCART hall (Penthouse Lobby)), M26 (NCART hall (Penthouses West)), M27 (NCART hall (Penthouses South-West)).
 
 ## Casino Ring
 

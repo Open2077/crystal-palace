@@ -1,8 +1,8 @@
 -- Crystal Palace (client): the palace's map (r29).
 --
 -- The map is one picture a level (ui/maps/<level>.png, drawn from the build's layout by generator/gen_maps.py: every
--- sector and its name, the walkways, the lifts, NCART's entrances, the map boards). The world has 22 map boards (in every
--- walkway near both its ends, two on the Sky Deck: layout.maps.boards). Near one (BOARD_R, its front) a prompt card says
+-- sector and its name, the walkways, the lifts, NCART's entrances, the map boards). The world has 27 map boards (in every
+-- walkway near both its ends, two on the Sky Deck, one in each Penthouse Line station hall: layout.maps.boards). Near one (BOARD_R, its front) a prompt card says
 -- "Palace map  -  E"; E opens the map (ui/map.rml, NativeUI, focused) at the player's level with a "you are here" marker
 -- that follows them; UP/DOWN or a click on a level shows another, ESC (or E again) closes it. /palacemap opens it
 -- anywhere on the station. A game without NativeUI is told so once.

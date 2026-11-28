@@ -54,12 +54,13 @@ def beam(mesh, mat, a, b, up, w, d, caps=True, offset=0.0):
     c = [(-hw, -hd), (hw, -hd), (hw, hd), (-hw, hd)]
     ra = [a + s * x + up * y for x, y in c]
     rb = [b + s * x + up * y for x, y in c]
+    # r29b: wound counter-clockwise seen from outside (they were the other way: every beam drew inside out in the game)
     for k in range(4):
         k2 = (k + 1) % 4
-        quad(mesh, mat, ra[k], ra[k2], rb[k2], rb[k])
+        quad(mesh, mat, ra[k], rb[k], rb[k2], ra[k2])
     if caps:
-        quad(mesh, mat, ra[3], ra[2], ra[1], ra[0])
-        quad(mesh, mat, rb[0], rb[1], rb[2], rb[3])
+        quad(mesh, mat, ra[0], ra[1], ra[2], ra[3])
+        quad(mesh, mat, rb[3], rb[2], rb[1], rb[0])
 
 
 def tube(mesh, mat, pts, r, n=8, closed=False, smooth=True):
@@ -93,7 +94,7 @@ def tube(mesh, mat, pts, r, n=8, closed=False, smooth=True):
         for k in range(n):
             k2 = (k + 1) % n
             a0, a1, b0, b1 = i * n + k, i * n + k2, i2 * n + k, i2 * n + k2
-            tris += [(a0, b0, b1), (a0, b1, a1)]
+            tris += [(a0, b1, b0), (a0, a1, b1)]      # r29b: counter-clockwise from outside (they wound inwards)
     mesh.add(mat, pos, nrm, tris)
 
 

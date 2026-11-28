@@ -520,13 +520,17 @@ ok("backrests only (0.66 m deep)", all(abs(c["Shapes"][0]["Size"]["X"] - 0.33) <
 print("== penthouses")
 PHL = L.get("penthouses") or {}
 MS = PHL.get("mansions") or []
+NCH_ = PHL.get("ncart_halls") or []                   # r29b: five units are the Penthouse Line's station halls
+NCH_UNITS = {h_["n"]: h_ for h_ in NCH_}
 PF1, PF2, PTOP = (PHL.get("levels") or [0.0, 0.0, 0.0])
-ok("40 mansions in the layout, PH01..PH40", [m_["id"] for m_ in MS] == ["PH%02d" % k for k in range(1, 41)],
-   [m_["id"] for m_ in MS][:3])
+ok("35 mansions in the layout (PH01..PH40 but the five units that are NCART's halls: 3, 12, 21, 30, 37)",
+   [m_["id"] for m_ in MS] == ["PH%02d" % k for k in range(1, 41) if k not in NCH_UNITS] and sorted(NCH_UNITS) == [3, 12, 21, 30, 37]
+   and [h_["id"] for h_ in sorted(NCH_, key=lambda h_: h_["n"])] == ["NCH20", "NCH21", "NCH22", "NCH23", "NCH24"],
+   ([m_["id"] for m_ in MS][:3], sorted(NCH_UNITS)))
 ok("levels: ground floor at the cinema stop (3918), upper floor 6.3 m up, ceiling 12.6 m up",
    (PF1, PF2, PTOP) == (3918.0, 3924.3, 3930.6), PHL.get("levels"))
-_sp = [(m_["a0"], m_["a1"]) for m_ in MS]
-ok("the mansions fill -75..86 and 94..255 edge to edge (the cinema and the lobby between)",
+_sp = [(m_["a0"], m_["a1"]) for m_ in sorted(MS + NCH_, key=lambda m_: m_["n"])]
+ok("the mansions and the halls fill -75..86 and 94..255 edge to edge (the cinema and the lobby between)",
    len(_sp) == 40 and abs(_sp[0][0] + 75.0) < 1e-6 and abs(_sp[19][1] - 86.0) < 1e-3 and abs(_sp[20][0] - 94.0) < 1e-3
    and abs(_sp[39][1] - 255.0) < 1e-3 and all(abs(_sp[i][1] - _sp[i + 1][0]) < 1e-6 for i in list(range(19)) + list(range(20, 39))),
    _sp[:2])
@@ -534,7 +538,8 @@ _w_in = [2 * 230.0 * math.sin(math.radians((b_ - a_) / 2.0)) for a_, b_ in _sp]
 _w_out = [2 * 270.0 * math.sin(math.radians((b_ - a_) / 2.0)) for a_, b_ in _sp]
 ok("each about 32 m wide at its door and 38 m at its glass, 40 m deep (2 floors: 2,800 m2)",
    all(31.5 < a_ < 33.0 for a_ in _w_in) and all(37.5 < b_ < 38.5 for b_ in _w_out), (round(_w_in[0], 2), round(_w_out[0], 2)))
-ok("three looks out of five have an indoor pool (24 of 40)", sum(1 for m_ in MS if m_["pool"]) == 24)
+ok("three looks out of five have an indoor pool (24 of 40 units, 22 of the 35 mansions)",
+   sum(1 for m_ in MS if m_["pool"]) == 22, sum(1 for m_ in MS if m_["pool"]))
 
 by, eby, cby = {}, {}, {}
 for table, dst_ in ((added, by), (elements, eby), (collisions, cby)):
@@ -754,8 +759,9 @@ for nm_, pts in (("the promenade (floor to lid)", ring_samples(-75, 255, 224.2, 
 gl_ = [e for e in d["Changes"]["Elevators"].values() if e.get("Name") == "Grand Lift"]
 ok("the Grand Lift's stop at the cinema level is called Palace Cinema - Penthouses (r18: the second, after Maintenance)",
    len(gl_) == 1 and gl_[0]["Floors"][1]["Name"] == "Palace Cinema - Penthouses" and gl_[0]["Floors"][0]["Name"] == "Maintenance (staff only)")
-ok("sectors: PP, PL, CD, C9, CE, CW and PH01..PH40",
-   all(s_ in SECT for s_ in ["PP", "PL", "CD", "C9", "CE", "CW"] + ["PH%02d" % k for k in range(1, 41)]))
+ok("sectors: PP, PL, CD, C9, CE, CW, the 35 mansions' PHnn and the five halls' NCH20..NCH24",
+   all(s_ in SECT for s_ in ["PP", "PL", "CD", "C9", "CE", "CW"] + ["PH%02d" % k for k in range(1, 41) if k not in NCH_UNITS]
+       + ["NCH%d" % k for k in range(20, 25)]) and not any("PH%02d" % k in SECT for k in NCH_UNITS))
 ok("every mansion's door point lies in its own sector",
    all(in_sector(m_["id"], m_["door"][0], m_["door"][1], m_["door"][2] + 1.0) for m_ in MS))
 SHAFTS = (("the Grand Lift", -15000.01, -14992.99, -5003.51, -4997.28), ("the North Lift", -15007.01, -14999.99, -5002.22, -4995.99))
@@ -1335,12 +1341,13 @@ ok("716 doors in the layout, 716 door elements in the world (r18: the maintenanc
 _kinds17 = {}
 for dd in DR:
     _kinds17[dd["kind"]] = _kinds17.get(dd["kind"], 0) + 1
-ok("by kind: 500 hotel rooms, 4 back offices, 11 suites, 9 staff rooms (r18: 4 on the maintenance level), 2 server rooms, 48 homes (40 Penthouses, 8 Staff "
-   "Residences), 96 bedrooms, 3 saunas, 2 cinema doors, 23 gates (14 between the ring's sections, the Sky Port's, r20: the "
-   "casino's two, r21: Cloud Nine's, r25: the Sky Port's hatch, r28: docks 2 and 3's gates and hatches), 15 passages "
-   "(7 bridge and spoke openings, 8 bridge mouths), 3 VIP doors (r22)",
-   _kinds17 == {"hotel room": 500, "office": 4, "suite": 11, "staff room": 9, "server room": 2, "home": 48, "bedroom": 96,
-                "sauna": 3, "cinema": 2, "gate": 23, "passage": 15, "vip": 3}, _kinds17)
+ok("by kind: 500 hotel rooms, 4 back offices, 11 suites, 9 staff rooms (r18: 4 on the maintenance level), 2 server rooms, 43 homes (35 Penthouses, 8 Staff "
+   "Residences), 86 bedrooms, 3 saunas, 2 cinema doors, 33 gates (14 between the ring's sections, the Sky Port's, r20: the "
+   "casino's two, r21: Cloud Nine's, r25: the Sky Port's hatch, r28: docks 2 and 3's gates and hatches; r29b: the five NCART "
+   "halls' lounge and office doors), 20 passages (7 bridge and spoke openings, 8 bridge mouths, r29b: the five NCART halls' "
+   "front doors), 3 VIP doors (r22)",
+   _kinds17 == {"hotel room": 500, "office": 4, "suite": 11, "staff room": 9, "server room": 2, "home": 43, "bedroom": 86,
+                "sauna": 3, "cinema": 2, "gate": 33, "passage": 20, "vip": 3}, _kinds17)
 _bad_el = []
 for dd in DR:
     e = elements.get(dd["element"]) or s_elements.get(dd["element"])    # r28: docks 2 and 3's in the Sky Port's project
@@ -3008,13 +3015,13 @@ for h_ in _SRL["homes"]:
                            [_lxy22(mm, u_, v_) for u_, v_ in ((6.0, 47.0), (17.0, 47.0), (17.0, 63.0), (6.0, 63.0))])
     if res_["start"] != "floor" or res_["edges"] or res_["reachable"] < 3000:
         _stair_bad.append((h_["id"], res_["start"], res_["reachable"], res_["edges"][:1]))
-ok("all 48 mansions (40 Penthouses, 8 Staff Residences): from the top of the stairs the landing runs onto the upper "
+ok("all 43 mansions (35 Penthouses, 8 Staff Residences): from the top of the stairs the landing runs onto the upper "
    "floor, and nowhere round the stairwell can you walk off an edge (r21: a 0.2-1.8 m hole at the top of every one)",
-   len(_PHL["mansions"]) == 40 and len(_SRL["homes"]) == 8 and not _stair_bad, _stair_bad[:3])
+   len(_PHL["mansions"]) == 35 and len(_SRL["homes"]) == 8 and not _stair_bad, _stair_bad[:3])
 _st_tops = R22.get("stair_tops") or {}
 _nbal = sum(1 for o in added.values() if o["Name"].endswith(" stair balustrade"))
 ok("glass down the stairs' open sides: %d balustrade panels (a Penthouse's one side, a Residence's both)" % _nbal,
-   _nbal >= 40 * 8 + 8 * 16 and _st_tops == {"penthouses": 40, "residences": 8}, (_nbal, _st_tops))
+   _nbal >= 35 * 8 + 8 * 16 and _st_tops == {"penthouses": 35, "residences": 8}, (_nbal, _st_tops))
 _ledge = []
 for h_ in _SRL["homes"]:
     mm = (h_["a0"] + h_["a1"]) / 2.0
@@ -4972,7 +4979,8 @@ for dd in _ncdoors:
                 _bad_way.append((dd["id"], round(k_, 2), dz, b_[:1]))
     for sg in (-1, 1):
         pt = (dd["cx"] + dd["nx"] * 0.7 * sg, dd["cy"] + dd["ny"] * 0.7 * sg, dd["z"] - 0.05)
-        if not hits_all(pt, lambda n_: "floor collision" in n_ or n_.endswith(("landing collision", "step collision"))):
+        # (r29b: the Penthouse Line's doors are at their stairs' foot on the platform: its slab is the floor both sides)
+        if not hits_all(pt, lambda n_: "floor collision" in n_ or n_.endswith(("landing collision", "step collision", " platform collision"))):
             _bad_fl.append((dd["id"], sg))
     if not hits_all((dd["cx"], dd["cy"], dd["z"] + (dd["h"] + 3.2) / 2.0 + 0.3)):
         _bad_tr.append(dd["id"])
@@ -5033,6 +5041,66 @@ ok("NCART turnstiles at every staircase's foot (24)", _gates == 24, _gates)
 _bad_rm = [(k_, g_) for k_, v_ in NCE_.items() for g_ in (v_.get("removed") or [])
            if any(w_ in g_.lower() for w_ in ("slot", "game table", "roulette", "blackjack", "poker", "craps", "baccarat", " bar collision"))]
 ok("nothing of a game's or a bar's made room for a booth", not _bad_rm, _bad_rm[:3])
+# r29b (the owner, 2026-11-28: the Penthouse Line's booths and stairs "sticking out the side of the ring and ... visible on
+# the inner side of ring"; "we can remove some of the penthouses to fit the entrances"): each station's stairs rise in a
+# shaft at its platform's end behind the hub's inner wall (r 230.5..231) into a penthouse unit that is now its hall
+_phst = [s_ for s_ in NCS_ if s_["line"] == "PH"]
+ok("the Penthouse Line's five entrances are station halls in penthouse units (kind unit), each with its shaft's stairs",
+   len(_phst) == 5 and all(s_["entrance"]["kind"] == "unit" and s_["entrance"].get("hall") == "NCH" + s_["id"][2:]
+                           and s_["entrance"]["stairs"]["steps"] == 100 and s_["entrance"]["stairs"].get("switchback")
+                           for s_ in _phst), [(s_["id"], s_["entrance"]["kind"]) for s_ in _phst])
+_atrium = []
+for tbl_ in (n_added, n_elements, n_collisions):
+    for o_ in tbl_.values():
+        nm_ = o_.get("Name") or ""
+        if not nm_.startswith(("ncart penthouses", "ncart penthouse lobby")) or "promenade" in nm_:
+            continue
+        x_, y_, z_ = design(o_["Transform"]["Position"])
+        r_ = math.hypot(x_ - CX, y_ - CY)
+        # under the promenade's floor the hub's inner wall (r 230.5..231) is the edge; at the hall's floor and over it
+        # the promenade's outer wall (r 230: the hall's signs on its inside face)
+        if (r_ < 231.5 and 3880.0 < z_ < 3917.0) or (r_ < 229.95 and z_ >= 3917.0):
+            _atrium.append((nm_, round(math.hypot(x_ - CX, y_ - CY), 2), round(z_, 2)))
+ok("nothing of the Penthouse Line's stations stands in the hub's open middle (under the promenade every piece 231.5 m out "
+   "or more; at the halls' floor behind the promenade's wall, but the signs on the promenade beside the halls' doors)",
+   not _atrium, _atrium[:3])
+_prom_booth = [o_["Name"] for o_ in n_added.values() if (o_.get("Name") or "").startswith(("ncart penthouses", "ncart penthouse lobby"))
+               and " booth" in o_["Name"]]
+ok("no NCART booth on the penthouse promenade any more (r29b's first entrances)", not _prom_booth, _prom_booth[:3])
+_hall_bad = []
+_NCHL = {h_["station"]: h_ for h_ in NCH_}
+for s_ in _phst:
+    h_ = _NCHL.get(s_["id"])
+    E_ = s_["entrance"]
+    if not h_:
+        _hall_bad.append((s_["id"], "no hall"))
+        continue
+    ox_, oy_ = s_["o"]
+    ux_, uy_ = s_["u"]
+    nx_, ny_ = s_["n"]
+    s0_, s1_ = E_["shaft"]["s"]
+    t0_, t1_ = E_["shaft"]["t"]
+    for i_ in range(9):
+        th_ = h_["a0"] + 0.35 + (h_["a1"] - h_["a0"] - 0.7) * i_ / 8.0
+        for r_ in (231.0, 234.5, 237.0, 239.5, 244.0, 252.0, 258.0, 262.5, 267.5):
+            x_, y_ = P(th_, r_)
+            ss_ = (x_ - ox_) * ux_ + (y_ - oy_) * uy_
+            tt_ = (x_ - ox_) * nx_ + (y_ - oy_) * ny_
+            in_hole = s0_ + 1.3 + 0.12 < ss_ < s1_ - 0.12 and t0_ + 0.12 < tt_ < t1_ - 0.12
+            near_hole = s0_ + 1.3 - 0.4 < ss_ < s1_ + 0.4 and t0_ - 0.4 < tt_ < t1_ + 0.4
+            fl_ = floor_under((x_, y_, PF1))
+            if in_hole and fl_:
+                _hall_bad.append((s_["id"], "floor over the stairs", round(th_, 2), r_))
+            elif not near_hole and not fl_:
+                _hall_bad.append((s_["id"], "no floor", round(th_, 2), r_))
+    rails_ = sum(1 for o_ in n_added.values() if o_.get("Name") == "ncart %s stair head railing" % s_["name"].lower())
+    if rails_ < 5:
+        _hall_bad.append((s_["id"], "railings", rails_))
+    hd_ = [d_ for d_ in DR_ALL if d_["id"] == E_.get("hall_door")]
+    if len(hd_) != 1 or hd_[0]["kind"] != "passage" or hd_[0]["name"] != h_["id"] + " entrance":
+        _hall_bad.append((s_["id"], "front door", E_.get("hall_door")))
+ok("each hall: its floor everywhere but over its stairs (open there, glass round), its real front door on the promenade",
+   not _hall_bad, _hall_bad[:4])
 # r29b: the train elevator -- the four lines joined: spurs under the south walkways, a lift beside them by the core
 print("== r29b: NCART's train elevator -- the spurs under the walkways, the shaft by the core")
 NLF = NC29.get("lift") or {}
@@ -5143,8 +5211,10 @@ ok("the link train: one unit; the lift's speeds set", (NLF.get("train") or {}).g
 print("== r29: the palace's map boards")
 MPB = (R29.get("maps") or {})
 _boards = MPB.get("boards") or []
-ok("22 map boards: two in each of the ten walkways and bridges (by the lifts and at the far end), two on the Sky Deck",
-   len(_boards) == 22 and sum(1 for b_ in _boards if b_["sector"] == "T1") == 2
+ok("27 map boards: two in each of the ten walkways and bridges (by the lifts and at the far end), two on the Sky Deck, "
+   "one in each of the five NCART halls on the penthouse level (r29b)",
+   len(_boards) == 27 and sum(1 for b_ in _boards if b_["sector"] == "T1") == 2
+   and sorted(b_["sector"] for b_ in _boards if b_["sector"].startswith("NCH")) == ["NCH%d" % k_ for k_ in range(20, 25)]
    and all(sum(1 for b_ in _boards if b_["sector"] == w_) == 2 for w_ in ("C1", "C2", "C3", "C4", "C5", "C7", "C8", "C9", "CE", "CW")),
    [(b_["id"], b_["sector"]) for b_ in _boards][:4])
 _bad_b = []
@@ -5171,7 +5241,7 @@ for o_ in list(n_added.values()) + list(n_elements.values()):
 _missing = [k_ for k_, v_ in _bnames.items() if not {"map board", "map", "map light"} <= v_ or not any(t_.startswith("map title") for t_ in v_)]
 ok("every board on its floor, in its walkway (or the Sky Deck), solid, readable from 1.2 m with nothing in the way",
    not _bad_b, _bad_b[:4])
-ok("every board has its panel, the metro map board on it, PALACE MAP over it and a light", len(_bnames) == 22 and not _missing,
+ok("every board has its panel, the metro map board on it, PALACE MAP over it and a light", len(_bnames) == 27 and not _missing,
    (len(_bnames), _missing[:3]))
 _lv = MPB.get("levels") or []
 _res_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "resources", "crystal_palace", "ui", "maps")

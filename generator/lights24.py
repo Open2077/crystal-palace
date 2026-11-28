@@ -80,7 +80,7 @@ WALL_ASSETS = {
         ((-2.02, 0.0, 0.0), (0.02, 0.25, 3.8), 0.2, 0.2),
 }
 # walls of private rooms and of odd little rooms get no floor line
-WALL_SKIP = re.compile(r"^(room party wall|PH\d+ |SR\d+ |cabin |suite wall|party wall|changing room|office |range lane|"
+WALL_SKIP = re.compile(r"^(room party wall|PH\d+ |SR\d+ |NCH\d+ front wall|cabin |suite wall|party wall|changing room|office |range lane|"
                        r"sauna|cash cage|lap pool|maintenance (janitor|restroom|toilet)|galleria casino cashier|"
                        r"shuttle)")
 

@@ -110,7 +110,7 @@ end
 -- 1. at NCX: hello at start, nothing else
 H.run(H.now + 2000)
 check("r17 client: hello at start with the door count and the backend", serverEvents[1] and serverEvents[1].name == "crystal_palace:doors:hello" and
-    serverEvents[1].payload.doors == #L.doors and #L.doors == 716 and serverEvents[1].payload.backend == "available")
+    serverEvents[1].payload.doors == #L.doors and #L.doors == 740 and serverEvents[1].payload.backend == "available")
 check("r17 client: off the station nothing is looked at", calls.setOpen == 0 and calls.setLocked == 0)
 
 -- 2. on the station by a hotel room door: hello again, the snapshot, doors found and matched by place

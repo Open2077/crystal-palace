@@ -93,6 +93,14 @@ for s in L["sectors"]:
         r = (s["r0"] + s["r1"]) / 2
         p = (cx + r * math.cos(th), cy + r * math.sin(th), s["z0"] + 3.5)
     got = sector_at(p[0] + sx, p[1] + sy, p[2] + sz)
+    if got != s["id"] and str(got).startswith("NCE") and s["kind"] not in ("box", "obox", "cyl"):
+        # r29b: an NCART entrance's booth or hall (its sector goes first) stands at this ring section's middle (NC8 in L1,
+        # NC15 in U1, NC19's hall in UX): the section's own space a few degrees round from it
+        for dth in (3.0, -3.0, 6.0, -6.0):
+            th2 = th + math.radians(dth)
+            got = sector_at(cx + r * math.cos(th2) + sx, cy + r * math.sin(th2) + sy, p[2] + sz)
+            if not str(got).startswith("NCE"):
+                break
     ok("centre of %s resolves to %s" % (s["id"], s["id"]), got == s["id"], got)
 pts = L["points"]
 for name, want in (("skyport_arrival", "T1"), ("cabin_spot", "SH"), ("old_arrival", "L1")):

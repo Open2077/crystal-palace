@@ -688,6 +688,8 @@ def plan_entrance(LN, S):
             E = plan_radial(LN, S, spec, z_p, z_f)
         elif spec["kind"] == "along":
             E = plan_along(LN, S, spec, z_p, z_f)
+        elif spec["kind"] == "unit":          # r29b: the Penthouse Line (build29_ncart_unit.py)
+            E = plan_unit(LN, S, spec, z_p, z_f)
         else:
             E = plan_hall(LN, S, spec, z_p, z_f)
     finally:
@@ -993,6 +995,8 @@ def build_entrance(LN, S, E):
         out = build_radial(LN, S, E, nm)
     elif E["kind"] == "along":
         out = build_along(LN, S, E, nm)
+    elif E["kind"] == "unit":
+        out = build_unit(LN, S, E, nm)
     else:
         out = build_hall(LN, S, E, nm)
     NCE["stations"][S.id] = out

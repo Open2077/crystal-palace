@@ -328,15 +328,15 @@ CrystalPalace.config = {
         toPlayer = true,               -- lift lines about a player's game also go to that game's log
         list = {
             { key = "grand", name = "Grand Lift", x = -14996.18, y = 10500.0, yaw = 0, speed = 20, start = 2,
-              floors = { 14908.0, 14918.0, 15055.0, 15116.0, 15192.0, 15250.0, 15416.0, 15426.0 },
+              floors = { 14908.0, 14918.0, 15055.0, 15116.0, 15192.0, 15250.0, 15416.0, 15451.0 },   -- r29: the dome 25 m up
               names = { "Maintenance (staff only)", "Palace Cinema - Penthouses", "Casino Ring", "Galleria", "Resort Ring",
                         "Sky Garden", "Sky Port - Sky Deck", "Head Admin Dome" },
               anchors = {
-                  { z = 15192.0, name = "the Sky Deck end", want = { zMin = 15380, zMax = 15445, nearM = 18 } },
+                  { z = 15192.0, name = "the Sky Deck end", want = { zMin = 15380, zMax = 15470, nearM = 18 } },
                   { z = 15130.0, name = "the Palace Cinema end", want = { zMin = 14895, zMax = 14965, nearM = 80 } },
               } },
             { key = "north", name = "North Lift", x = -15003.82, y = 10500.5, yaw = 180, speed = 20, start = 3,
-              floors = { 15055.0, 15192.0, 15395.0, 15416.0, 15426.0 },
+              floors = { 15055.0, 15192.0, 15395.0, 15416.0, 15451.0 },
               names = { "Food Hall - Arms Market", "Grand Hotel", "Staff Residences (staff only)", "Sky Port - Sky Deck",
                         "Head Admin Dome" },
               anchors = { { z = 15240.5 } } },

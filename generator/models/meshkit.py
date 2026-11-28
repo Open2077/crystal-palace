@@ -262,7 +262,10 @@ def box(mesh, mat, c, size, yaw=0.0):
     tri = []
     for a, b, cc, d in faces:
         tri += [(a, b, cc), (a, cc, d)]
-    mesh.add_flat(mat, corners, tri)
+    # r29b: the faces above wind clockwise seen from outside -- every box drew inside out in the game (its near faces
+    # culled, its far faces seen from within: the Christmas train's cab and frames "missing"). Flipped: counter-clockwise
+    # from outside, the glTF front face, normals outward.
+    mesh.add_flat(mat, corners, tri, flip=True)
 
 
 def torus(center, R, r, nu=24, nv=10, axis_z=True):

@@ -81,7 +81,7 @@ def door_kind(src, name):
         return "hotel room" if name.startswith("room ") or name == "hotel room" else "office"
     if src == "radial":
         return "bedroom" if " bedroom" in name else "gate"
-    if src in ("cut", "mouth"):
+    if src in ("cut", "mouth", "ncart hall"):      # r29b: an NCART station hall's front door (a penthouse unit's)
         return "passage"
     if src in ("penthouse", "residence"):
         return "home"

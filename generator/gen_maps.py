@@ -38,7 +38,7 @@ def kind_of(s):
     sid = s["id"]
     if sid in ("C0", "C6", "WL"):
         return "lift"
-    if sid.startswith("NCE"):
+    if sid.startswith(("NCE", "NCH")):                # r29b: NCH = the Penthouse Line's station halls
         return "ncart"
     if sid.startswith(("NCS", "NCR")):
         return None                                   # the platforms and the hidden car are not on the public map
@@ -257,7 +257,7 @@ for lv in MAPS["levels"]:
         if s["id"] in done:
             continue
         done.add(s["id"])
-        note = "staff only" if kind_of(s) == "staff" else ("NCART entrance" if s["id"].startswith("NCE") else "")
+        note = "staff only" if kind_of(s) == "staff" else ("NCART entrance" if s["id"].startswith("NCE") else ("NCART station hall" if s["id"].startswith("NCH") else ""))
         md.append("| %s | %s | %s |" % (s["id"], s.get("name") or "", note))
     nb = [b_ for b_ in MAPS["boards"] if lv["z0"] <= b_["z"] <= lv["z1"]]
     if nb:

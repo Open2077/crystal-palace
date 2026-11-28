@@ -108,7 +108,7 @@ end
 
 -- the resource starts with the player at NCX
 H.run(H.now + 2000)
-check("client logs ready with the build", H.find("client 0%.23%.1 ready: build") ~= nil)
+check("client logs ready with the build", H.find("client 0%.24%.0 ready: build") ~= nil)
 local function firstEvent(name) for _, e in ipairs(serverEvents) do if e.name == name then return e end end end
 check("client says hello to the server", firstEvent("crystal_palace:hello") ~= nil)
 check("r17: a client without the door backend says so and still says hello to the doors",

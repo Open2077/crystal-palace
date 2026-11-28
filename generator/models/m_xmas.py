@@ -766,132 +766,451 @@ def decor():
 
 
 # ---------------------------------------------------------------------------------------------- the train
-def _wheel(m, c, r, axis_y=True, mat=BLACK, rim=SILVER):
-    p0 = np.array(c) + np.array([0, -0.025, 0])
-    p1 = np.array(c) + np.array([0, 0.025, 0])
-    frustum_smooth(m, mat, p0, p1, r, r, n=16)
-    frustum_smooth(m, rim, p0 - np.array([0, 0.004, 0]), p1 + np.array([0, 0.004, 0]), r * 0.35, r * 0.35, n=10)
+# r29b (the owner, 2026-11-28: "fix the wheels on the train under the christmas tree also part of the trains frame and
+# cabin are missing on some carts fix make it look super high detailed"): the boxes and bars wound inside out (fixed in
+# meshkit.box / kit29.beam / kit29.tube), and the train itself rebuilt in detail -- spoked wheels with tyres, flanges,
+# hubs and axles; the cars and the tender on arch-bar trucks; the loco with cylinders, crossheads and rods, handrails,
+# a proper cab with framed windows and an arched roof, lamps, a wreath on the smokebox door; the coach with framed
+# windows, doors, end platforms with railings and a clerestory roof; the caboose with its cupola, ladders and railings.
+IRON = Material("xmas_iron", (0.05, 0.05, 0.055), rough=0.45, metal=0.7)
+WREATH = Material("xmas_wreath_green", (0.02, 0.16, 0.05), rough=0.85)
+GLASS_DARK = Material("xmas_glass_dark", (0.10, 0.12, 0.14), rough=0.05, metal=0.2)
+
+
+def _addo(m, mat, pos, nrm, tri):
+    """Triangles wound to agree with the normals given (counter-clockwise seen from the side they face)."""
+    P = np.asarray(pos, dtype=np.float64).reshape(-1, 3)
+    N = np.asarray(nrm, dtype=np.float64).reshape(-1, 3)
+    out = []
+    for a, b, c in tri:
+        n = np.cross(P[b] - P[a], P[c] - P[a])
+        out.append((a, c, b) if np.dot(n, N[a] + N[b] + N[c]) < 0 else (a, b, c))
+    m.add(mat, P, N, out)
+
+
+def _ring_y(m, mat, cx, cz, ro, ri, y0, y1, n=24, a0=0.0, a1=360.0):
+    """A ring (or, ri = 0, a disc) round an axle along y at (cx, cz), from y0 to y1: its outer band, inner band and both
+    faces, hard edges. a0..a1 (degrees, in the x-z plane from +x towards +z) for a sector."""
+    full = abs(a1 - a0 - 360.0) < 1e-9
+    nn = n if full else n + 1
+    angs = [math.radians(a0 + (a1 - a0) * k / n) for k in range(nn)]
+    d = [(math.cos(a), math.sin(a)) for a in angs]
+    segs = [(k, (k + 1) % nn) for k in range(n)] if full else [(k, k + 1) for k in range(n)]
+
+    def band(r, sg):
+        pos, nrm, tri = [], [], []
+        for dx, dz in d:
+            pos += [(cx + r * dx, y0, cz + r * dz), (cx + r * dx, y1, cz + r * dz)]
+            nrm += [(sg * dx, 0, sg * dz)] * 2
+        for k, k2 in segs:
+            tri += [(2 * k, 2 * k2, 2 * k2 + 1), (2 * k, 2 * k2 + 1, 2 * k + 1)]
+        _addo(m, mat, pos, nrm, tri)
+    band(ro, 1.0)
+    if ri > 1e-6:
+        band(ri, -1.0)
+    for yy, sg in ((y0, -1.0), (y1, 1.0)):
+        pos, nrm, tri = [], [], []
+        if ri > 1e-6:
+            for dx, dz in d:
+                pos += [(cx + ri * dx, yy, cz + ri * dz), (cx + ro * dx, yy, cz + ro * dz)]
+            for k, k2 in segs:
+                tri += [(2 * k, 2 * k2, 2 * k2 + 1), (2 * k, 2 * k2 + 1, 2 * k + 1)]
+        else:
+            pos.append((cx, yy, cz))
+            for dx, dz in d:
+                pos.append((cx + ro * dx, yy, cz + ro * dz))
+            for k, k2 in segs:
+                tri.append((0, 1 + k, 1 + k2))
+        nrm = [(0, sg, 0)] * len(pos)
+        _addo(m, mat, pos, nrm, tri)
+    if not full:          # a sector's two cut ends
+        for a in (angs[0], angs[-1]):
+            dx, dz = math.cos(a), math.sin(a)
+            p0, p1 = (cx + ri * dx, y0, cz + ri * dz), (cx + ro * dx, y0, cz + ro * dz)
+            p2, p3 = (cx + ro * dx, y1, cz + ro * dz), (cx + ri * dx, y1, cz + ri * dz)
+            sg = -1.0 if a == angs[0] else 1.0
+            nr = (-dz * sg, 0, dx * sg)
+            _addo(m, mat, [p0, p1, p2, p3], [nr] * 4, [(0, 1, 2), (0, 2, 3)])
 
 
 def _cyl_x(m, mat, x0, x1, z, r, n=20, caps=(True, True)):
     frustum_smooth(m, mat, (x0, 0, z), (x1, 0, z), r, r, n=n, caps=caps)
 
 
+def _cyl_y(m, mat, cx, cz, r, y0, y1, n=12):
+    frustum_smooth(m, mat, (cx, y0, cz), (cx, y1, cz), r, r, n=n)
+
+
+def _spoked(m, c, r, inner, mat=TRAIN_RED, rim=GOLD, spokes=10, w=0.045, counterweight=False):
+    """A spoked wheel round an axle along y at c: the tyre (steel), the rim, spokes, the hub and its cap, the flange
+    on the track's inner side (inner: the sign of y towards the rails' middle), a counterweight on drivers."""
+    cx, cy, cz = c
+    y0, y1 = cy - w / 2, cy + w / 2
+    _ring_y(m, STEEL, cx, cz, r, r * 0.90, y0, y1, n=28)                      # the tyre
+    _ring_y(m, mat, cx, cz, r * 0.90, r * 0.80, y0 + 0.004, y1 - 0.004, n=28)  # the rim
+    fy = (y0 - 0.012, y0) if inner < 0 else (y1, y1 + 0.012)
+    _ring_y(m, STEEL, cx, cz, r * 1.08, r * 0.84, fy[0], fy[1], n=28)          # the flange
+    for k in range(spokes):
+        a = 2 * math.pi * (k + 0.5) / spokes
+        dx, dz = math.cos(a), math.sin(a)
+        beam(m, mat, (cx + r * 0.20 * dx, cy, cz + r * 0.20 * dz), (cx + r * 0.82 * dx, cy, cz + r * 0.82 * dz),
+             (0, 1, 0), r * 0.075, w * 0.55)
+    _ring_y(m, mat, cx, cz, r * 0.24, 0.0, y0 + 0.002, y1 - 0.002, n=16)       # the hub
+    _ring_y(m, rim, cx, cz, r * 0.13, 0.0, y0 - 0.006, y1 + 0.006, n=12)       # its cap
+    if counterweight:
+        _ring_y(m, mat, cx, cz, r * 0.80, r * 0.45, y0 + 0.006, y1 - 0.006, n=10, a0=20.0, a1=160.0)   # opposite the pin
+
+
+def _axle(m, cx, cz, r_w, g):
+    _cyl_y(m, IRON, cx, cz, r_w * 0.16, -g + 0.03, g - 0.03, n=10)
+
+
+def _truck(m, x, g, r=0.12, wb=0.22, mat=BLACK, wheel=BLACK, rim=SILVER):
+    """An arch-bar truck centred at x: two axles (wb apart), spoked wheels, side frames outside them with journal boxes
+    and springs, a bolster across."""
+    for xa in (x - wb / 2, x + wb / 2):
+        _axle(m, xa, r, r, g)
+        for sg in (-1, 1):
+            _spoked(m, (xa, sg * g, r), r, -sg, mat=wheel, rim=rim, spokes=8, w=0.04)
+    for sg in (-1, 1):
+        yf = sg * (g + 0.055)
+        beam(m, mat, (x - wb / 2 - 0.07, yf, r + 0.07), (x + wb / 2 + 0.07, yf, r + 0.07), (0, 0, 1), 0.03, 0.025)  # top bar
+        beam(m, mat, (x - wb / 2 - 0.04, yf, r - 0.03), (x - 0.06, yf, r - 0.07), (0, 0, 1), 0.03, 0.02)          # arch
+        beam(m, mat, (x - 0.06, yf, r - 0.07), (x + 0.06, yf, r - 0.07), (0, 0, 1), 0.03, 0.02)
+        beam(m, mat, (x + 0.06, yf, r - 0.07), (x + wb / 2 + 0.04, yf, r - 0.03), (0, 0, 1), 0.03, 0.02)
+        for xa in (x - wb / 2, x + wb / 2):
+            box(m, mat, (xa, yf, r), (0.07, 0.045, 0.08))                                 # journal box
+            box(m, rim, (xa, yf + sg * 0.024, r), (0.04, 0.004, 0.04))                   # its lid
+        for dx in (-0.025, 0.025):                                                        # bolster springs
+            frustum_smooth(m, rim, (x + dx, yf, r - 0.06), (x + dx, yf, r + 0.05), 0.014, 0.014, n=8)
+    box(m, mat, (x, 0, r + 0.075), (0.10, 2 * g + 0.14, 0.04))                            # the bolster
+
+
+def _coupler(m, x, z, sg):
+    box(m, IRON, (x, 0, z), (0.10, 0.05, 0.045))
+    box(m, IRON, (x + sg * 0.06, 0, z), (0.03, 0.09, 0.06))                               # the knuckle
+    box(m, SILVER, (x + sg * 0.078, 0, z), (0.006, 0.05, 0.03))
+
+
+def _rail(m, mat, pts, r=0.008, posts=True, post_down=0.0):
+    """A handrail along pts on posts at its corners (each post down post_down to its foot)."""
+    tube(m, mat, pts, r, n=8)
+    if posts and post_down > 0:
+        for p in pts:
+            tube(m, mat, [(p[0], p[1], p[2]), (p[0], p[1], p[2] - post_down)], r * 0.9, n=6)
+
+
+def _window(m, c, w, h, normal_y, frame=GOLD, glass=WINDOW, t=0.012):
+    """A framed window on a side wall facing y (normal_y +-1) at c: the lit pane, a frame round it, a sill."""
+    cx, cy, cz = c
+    box(m, glass, (cx, cy, cz), (w, 0.006, h))
+    for dz in (-h / 2 - t / 2, h / 2 + t / 2):
+        box(m, frame, (cx, cy + normal_y * 0.004, cz + dz), (w + 2 * t, 0.012, t))
+    for dx in (-w / 2 - t / 2, w / 2 + t / 2):
+        box(m, frame, (cx + dx, cy + normal_y * 0.004, cz), (t, 0.012, h))
+    box(m, frame, (cx, cy + normal_y * 0.006, cz), (0.008, 0.008, h))                     # the mullion
+    box(m, frame, (cx, cy + normal_y * 0.012, cz - h / 2 - t - 0.006), (w + 2 * t + 0.02, 0.024, 0.012))   # sill
+
+
+def _arched_roof(m, mat, x0, x1, z_eave, half_w, rise, t=0.025, n=7, trim=None):
+    """An arched roof from x0 to x1: n slats over the arc from one eave to the other (half_w out, rise up)."""
+    R = (half_w ** 2 + rise ** 2) / (2 * rise)
+    phi = math.asin(half_w / R)
+    zc = z_eave + rise - R
+    for k in range(n):
+        p0, p1 = -phi + 2 * phi * k / n, -phi + 2 * phi * (k + 1) / n
+        pm = (p0 + p1) / 2
+        y, z = R * math.sin(pm), zc + R * math.cos(pm)
+        up = (0, math.sin(pm), math.cos(pm))
+        beam(m, mat, (x0, y, z), (x1, y, z), up, 2 * R * math.sin((p1 - p0) / 2) + 0.004, t)
+    if trim:
+        for sg in (-1, 1):
+            beam(m, trim, (x0, sg * half_w, z_eave - 0.008), (x1, sg * half_w, z_eave - 0.008), (0, 0, 1), 0.02, 0.016)
+
+
+def _wreath(m, c, r, normal_x=1.0):
+    """A small wreath facing x: a ring of fir knots, red berries, a red bow at the bottom."""
+    cx, cy, cz = c
+    rng = np.random.default_rng(int(abs(cy * 1000 + cz * 100)) + 7)
+    for k in range(22):
+        a = 2 * math.pi * k / 22
+        ball(m, WREATH, (cx, cy + r * math.cos(a), cz + r * math.sin(a)), r * 0.30, nu=8, nv=6)
+        if k % 3 == 0:
+            ball(m, TAIL_LAMP, (cx + normal_x * r * 0.22, cy + r * 1.05 * math.cos(a + 0.2), cz + r * 1.05 * math.sin(a + 0.2)),
+                 r * 0.07, nu=6, nv=4)
+    for sg in (-1, 1):
+        box(m, LACQUER, (cx + normal_x * r * 0.25, cy + sg * r * 0.28, cz - r * 0.95), (0.012, r * 0.5, r * 0.3), yaw=0)
+    box(m, LACQUER, (cx + normal_x * r * 0.27, cy, cz - r * 1.25), (0.012, r * 0.12, r * 0.55))
+
+
 def loco():
-    """The locomotive: a red 4-4-0, 2.25 m long, front +x, z 0 the rail tops."""
+    """The locomotive: a red 4-4-0 in detail, 2.3 m long, front +x, z 0 the rail tops."""
     m = Mesh("cp_xmas_loco")
     g = GAUGE / 2 + 0.035
-    box(m, BLACK, (0.0, 0, 0.22), (2.0, 0.42, 0.10))                       # frame
-    for sgn in (-1, 1):                                                     # running boards with a gold line
-        box(m, BLACK, (0.05, sgn * 0.30, 0.42), (1.55, 0.12, 0.025))
-        box(m, GOLD, (0.05, sgn * 0.362, 0.425), (1.55, 0.006, 0.012))
-        for x in (-0.28, 0.22):                                             # two big drivers a side
-            _wheel(m, (x, sgn * g, 0.21), 0.21, mat=TRAIN_RED, rim=GOLD)
-            frustum_smooth(m, BLACK, (x - 0.21, sgn * g, 0.21), (x + 0.21, sgn * g, 0.21), 0.212, 0.212, n=16, caps=(False, False)) if False else None
-        for x in (0.66, 0.90):                                              # the pilot truck
-            _wheel(m, (x, sgn * g, 0.12), 0.12)
-        beam(m, SILVER, (-0.28, sgn * (g + 0.04), 0.24), (0.22, sgn * (g + 0.04), 0.24), (0, sgn, 0), 0.03, 0.02)   # rod
-        _cyl_x(m, BLACK, 0.62, 0.95, 0.30, 0.09, n=12)                     # cylinder (both sides share)
-    _cyl_x(m, TRAIN_RED, -0.45, 0.80, 0.58, 0.24, n=24)                    # the boiler
-    for x in (-0.30, 0.05, 0.40, 0.72):                                     # gold bands
-        _cyl_x(m, GOLD, x, x + 0.035, 0.58, 0.247, n=24, caps=(False, False))
-    _cyl_x(m, BLACK, 0.80, 1.03, 0.58, 0.255, n=24)                         # the smokebox
-    frustum_smooth(m, GOLD, (1.03, 0, 0.58), (1.045, 0, 0.58), 0.20, 0.20, n=24)   # its door's ring
-    frustum_smooth(m, BLACK, (1.045, 0, 0.58), (1.06, 0, 0.58), 0.17, 0.12, n=24)
-    # the chimney: flared, black with a gold rim
-    lathe(m, BLACK, [(0.07, 0.0), (0.06, 0.12), (0.075, 0.26), (0.11, 0.34)], n=16, center=(0.90, 0, 0.78))
-    lathe(m, GOLD, [(0.11, 0.34), (0.118, 0.37)], n=16, center=(0.90, 0, 0.78))
-    # the steam dome and the bell (gold)
-    lathe(m, GOLD, [(0.11, 0.0), (0.11, 0.08), (0.08, 0.15), (0.0, 0.18)], n=16, center=(0.30, 0, 0.78))
-    lathe(m, GOLD, [(0.06, 0.0), (0.05, 0.05), (0.03, 0.09), (0.0, 0.1)], n=12, center=(0.58, 0, 0.80))
-    # the headlamp
-    box(m, BLACK, (0.96, 0, 0.94), (0.16, 0.16, 0.15))
-    frustum_smooth(m, LAMP, (1.04, 0, 0.94), (1.05, 0, 0.94), 0.055, 0.055, n=12)
-    # the cowcatcher: gold bars sloping to the rails
-    for k in range(7):
-        yv = -0.24 + 0.08 * k
-        beam(m, GOLD, (1.05, yv, 0.30), (1.32, yv * 0.6, 0.05), (1, 0, 1), 0.025, 0.025)
-    box(m, TRAIN_RED, (1.06, 0, 0.32), (0.06, 0.62, 0.08))
-    # the cab
-    box(m, TRAIN_RED, (-0.72, 0, 0.72), (0.58, 0.66, 0.62))
-    for sgn in (-1, 1):
-        box(m, WINDOW, (-0.70, sgn * 0.332, 0.86), (0.30, 0.01, 0.20))
-    box(m, WINDOW, (-0.42, 0, 0.88), (0.01, 0.44, 0.16))
-    box(m, BLACK, (-0.72, 0, 1.06), (0.74, 0.78, 0.05))                    # its roof
-    box(m, GOLD, (-0.72, 0, 1.03), (0.62, 0.70, 0.015))
-    box(m, GOLD, (-0.72, 0, 0.42), (0.60, 0.68, 0.025))
+    # ---- the frame, the buffer beams, the running boards with a gold line and their handrails
+    for sg in (-1, 1):
+        beam(m, BLACK, (-1.00, sg * 0.15, 0.23), (1.02, sg * 0.15, 0.23), (0, 0, 1), 0.04, 0.12)     # frame plates
+    box(m, TRAIN_RED, (1.04, 0, 0.30), (0.06, 0.64, 0.10))                                         # front buffer beam
+    box(m, GOLD, (1.075, 0, 0.30), (0.006, 0.58, 0.02))
+    box(m, BLACK, (-1.02, 0, 0.26), (0.06, 0.60, 0.10))                                            # rear beam
+    _coupler(m, 1.10, 0.24, 1)
+    _coupler(m, -1.08, 0.24, -1)
+    for sg in (-1, 1):
+        box(m, BLACK, (-0.04, sg * 0.30, 0.42), (1.32, 0.13, 0.025))
+        box(m, GOLD, (-0.04, sg * 0.367, 0.425), (1.32, 0.006, 0.014))
+        for x in (-0.55, -0.05, 0.45):                                                       # board brackets
+            beam(m, BLACK, (x, sg * 0.18, 0.30), (x, sg * 0.35, 0.41), (1, 0, 0), 0.02, 0.012)
+        _rail(m, GOLD, [(-0.42, sg * 0.262, 0.74), (0.86, sg * 0.262, 0.74)], r=0.007)            # boiler handrail
+        for x in (-0.30, 0.10, 0.50, 0.82):
+            tube(m, GOLD, [(x, sg * 0.25, 0.74), (x, sg * 0.235, 0.70)], 0.005, n=6)              # its stanchions
+    # ---- drivers (spoked, counterweighted) and the pilot truck; rods, crossheads, guides, cylinders
+    for sg in (-1, 1):
+        for x in (-0.28, 0.22):
+            _spoked(m, (x, sg * g, 0.21), 0.21, -sg, mat=TRAIN_RED, rim=GOLD, spokes=12, w=0.05, counterweight=True)
+            frustum_smooth(m, SILVER, (x, sg * g, 0.09), (x, sg * (g + 0.06), 0.09), 0.016, 0.016, n=8)  # crank pin
+            box(m, GOLD, (x, sg * (g + 0.032), 0.21 - 0.12), (0.03, 0.012, 0.03))                # crank pin boss
+        for x in (0.66, 0.90):
+            _spoked(m, (x, sg * g, 0.12), 0.12, -sg, mat=BLACK, rim=SILVER, spokes=8, w=0.04)
+        yr = sg * (g + 0.045)
+        beam(m, SILVER, (-0.28, yr, 0.09), (0.22, yr, 0.09), (0, sg, 0), 0.035, 0.016)             # the coupling rod
+        beam(m, SILVER, (0.22, yr + sg * 0.018, 0.09), (0.56, yr + sg * 0.018, 0.345), (0, sg, 0), 0.03, 0.016)  # main rod
+        box(m, SILVER, (0.56, yr + sg * 0.018, 0.345), (0.08, 0.03, 0.05))                         # crosshead
+        for dz in (-0.035, 0.035):
+            beam(m, SILVER, (0.50, yr + sg * 0.018, 0.345 + dz), (0.66, yr + sg * 0.018, 0.345 + dz), (0, 0, 1), 0.015, 0.012)
+        for x in (0.64, 0.98):
+            frustum_smooth(m, GOLD, (x - 0.008, sg * 0.278, 0.345), (x + 0.008, sg * 0.278, 0.345), 0.098, 0.098, n=16)
+        frustum_smooth(m, BLACK, (0.64, sg * 0.278, 0.345), (0.98, sg * 0.278, 0.345), 0.09, 0.09, n=16)    # the cylinder
+        box(m, BLACK, (0.81, sg * 0.278, 0.475), (0.30, 0.13, 0.07))                                    # steam chest
+        box(m, GOLD, (0.81, sg * 0.345, 0.475), (0.30, 0.006, 0.012))
+    for x in (0.66, 0.90):
+        _axle(m, x, 0.12, 0.12, g)
+    for x in (-0.28, 0.22):
+        _axle(m, x, 0.21, 0.21, g)
+    for sg in (-1, 1):                                                                              # brake shoes
+        for x in (-0.28, 0.22):
+            beam(m, IRON, (x - 0.24, sg * g, 0.16), (x - 0.23, sg * g, 0.28), (1, 0, 0), 0.03, 0.025)
+    # ---- the boiler: bands, domes, bell, whistle, sand pipes, the smokebox and its door with a wreath
+    _cyl_x(m, TRAIN_RED, -0.45, 0.80, 0.58, 0.24, n=32)
+    for x in (-0.38, -0.12, 0.14, 0.40, 0.66):
+        _cyl_x(m, GOLD, x, x + 0.03, 0.58, 0.247, n=32, caps=(False, False))
+    _cyl_x(m, BLACK, 0.80, 1.03, 0.58, 0.255, n=32)
+    frustum_smooth(m, GOLD, (1.03, 0, 0.58), (1.045, 0, 0.58), 0.215, 0.215, n=32)               # the door's ring
+    frustum_smooth(m, BLACK, (1.045, 0, 0.58), (1.06, 0, 0.58), 0.19, 0.14, n=32)                # the door
+    for dz in (-0.07, 0.07):                                                                       # hinge straps
+        box(m, GOLD, (1.058, -0.05, 0.58 + dz), (0.01, 0.20, 0.018))
+    _cyl_x(m, GOLD, 1.06, 1.10, 0.58, 0.018, n=10)                                                 # the dart
+    _wreath(m, (1.095, 0.0, 0.60), 0.085)
+    lathe(m, BLACK, [(0.075, 0.0), (0.062, 0.12), (0.078, 0.26), (0.115, 0.34)], n=20, center=(0.90, 0, 0.78))
+    lathe(m, GOLD, [(0.115, 0.34), (0.124, 0.37), (0.10, 0.375)], n=20, center=(0.90, 0, 0.78))
+    lathe(m, GOLD, [(0.115, 0.0), (0.115, 0.09), (0.085, 0.16), (0.0, 0.19)], n=20, center=(0.32, 0, 0.78))   # steam dome
+    lathe(m, TRAIN_RED, [(0.095, 0.0), (0.095, 0.07), (0.07, 0.12), (0.0, 0.14)], n=18, center=(-0.05, 0, 0.78))  # sand dome
+    for sg in (-1, 1):                                                                             # sand pipes
+        tube(m, GOLD, [(-0.05, sg * 0.07, 0.86), (-0.03, sg * 0.20, 0.80), (-0.01, sg * 0.256, 0.58), (0.01, sg * 0.256, 0.433)],
+             0.009, n=6)
+    for sg in (-1, 1):                                                                             # the bell's yoke
+        beam(m, GOLD, (0.58, sg * 0.07, 0.80), (0.58, sg * 0.07, 0.93), (1, 0, 0), 0.015, 0.015)
+    beam(m, GOLD, (0.58, -0.07, 0.93), (0.58, 0.07, 0.93), (0, 0, 1), 0.015, 0.015)
+    lathe(m, GOLD, [(0.065, 0.0), (0.055, 0.04), (0.035, 0.09), (0.0, 0.10)], n=16, center=(0.58, 0, 0.81))
+    lathe(m, BRASS, [(0.015, 0.0), (0.015, 0.08), (0.025, 0.10), (0.0, 0.11)], n=10, center=(0.10, 0, 0.82))   # whistle
+    # ---- the headlamp (its glass at x 1.05, z 0.94: build29_xmas's headlamp light), marker lamps, number boards
+    box(m, BLACK, (0.95, 0, 0.94), (0.18, 0.17, 0.16))
+    box(m, GOLD, (0.95, 0, 1.03), (0.20, 0.19, 0.02))
+    frustum_smooth(m, GOLD, (1.04, 0, 0.94), (1.05, 0, 0.94), 0.068, 0.068, n=16)
+    frustum_smooth(m, LAMP, (1.05, 0, 0.94), (1.056, 0, 0.94), 0.056, 0.056, n=16)
+    for sg in (-1, 1):
+        box(m, BLACK, (0.98, sg * 0.26, 0.72), (0.05, 0.05, 0.06))
+        box(m, LAMP if sg > 0 else TAIL_LAMP, (1.007, sg * 0.26, 0.72), (0.004, 0.03, 0.03))
+        box(m, CREAM, (0.88, sg * 0.10, 1.00), (0.10, 0.006, 0.05))                                # number boards
+    # ---- the pilot (cowcatcher): gold bars to the rails, its frame
+    for k in range(9):
+        yv = -0.26 + 0.065 * k
+        beam(m, GOLD, (1.06, yv, 0.30), (1.33, yv * 0.55, 0.04), (1, 0, 1), 0.022, 0.022)
+    beam(m, GOLD, (1.33, -0.15, 0.04), (1.33, 0.15, 0.04), (0, 0, 1), 0.025, 0.02)
+    box(m, TRAIN_RED, (1.08, 0, 0.33), (0.07, 0.64, 0.05))
+    # ---- the cab: walls with framed windows, an arched roof, steps, a handrail at its door
+    cx0, cx1 = -1.00, -0.42
+    for sg in (-1, 1):
+        box(m, TRAIN_RED, ((cx0 + cx1) / 2, sg * 0.32, 0.56), (cx1 - cx0, 0.025, 0.30))           # below the windows
+        box(m, TRAIN_RED, ((cx0 + cx1) / 2, sg * 0.32, 1.00), (cx1 - cx0, 0.025, 0.06))           # over them
+        for x, w in ((cx0 + 0.03, 0.06), (-0.71, 0.04), (cx1 - 0.03, 0.06)):
+            box(m, TRAIN_RED, (x, sg * 0.32, 0.84), (w, 0.025, 0.26))                              # pillars
+        _window(m, (-0.835, sg * 0.326, 0.84), 0.186, 0.236, sg, glass=GLASS_DARK)
+        _window(m, (-0.585, sg * 0.326, 0.84), 0.186, 0.236, sg, glass=GLASS_DARK)
+        box(m, GOLD, ((cx0 + cx1) / 2, sg * 0.334, 0.71), (cx1 - cx0, 0.006, 0.014))
+        _rail(m, GOLD, [(cx0 + 0.02, sg * 0.35, 0.50), (cx0 + 0.02, sg * 0.35, 0.92)], r=0.007)
+        for z in (0.12, 0.26):                                                                     # steps
+            box(m, BLACK, (cx0 + 0.06, sg * 0.30, z), (0.10, 0.10, 0.015))
+        beam(m, BLACK, (cx0 + 0.02, sg * 0.35, 0.10), (cx0 + 0.02, sg * 0.35, 0.40), (1, 0, 0), 0.015, 0.01)
+    box(m, TRAIN_RED, (cx1, 0, 0.56), (0.025, 0.64, 0.30))                                         # its front wall
+    for sg in (-1, 1):
+        box(m, TRAIN_RED, (cx1, sg * 0.27, 0.84), (0.025, 0.10, 0.26))
+        box(m, GLASS_DARK, (cx1 + 0.004, sg * 0.15, 0.86), (0.006, 0.14, 0.18))                   # front spectacles
+        box(m, GOLD, (cx1 + 0.012, sg * 0.15, 0.86), (0.008, 0.16, 0.20))
+    box(m, TRAIN_RED, (cx1, 0, 1.00), (0.025, 0.64, 0.06))
+    box(m, TRAIN_RED, (cx1, 0, 0.895), (0.025, 0.16, 0.15))                                         # over the boiler
+    box(m, BLACK, ((cx0 + cx1) / 2, 0, 0.415), (cx1 - cx0 + 0.04, 0.66, 0.03))                    # the cab floor
+    _arched_roof(m, BLACK, cx0 - 0.06, cx1 + 0.05, 1.03, 0.37, 0.07, t=0.02, n=7, trim=GOLD)
+    box(m, BLACK, (-0.455, 0, 0.50), (0.012, 0.14, 0.10))                                        # the firebox door
+    for dy in (-0.07, 0.07):                                                                       # the gauges
+        frustum_smooth(m, BRASS, (-0.452, dy, 0.70), (-0.46, dy, 0.70), 0.035, 0.035, n=12)
     return m
 
 
 def tender():
     m = Mesh("cp_xmas_tender")
     g = GAUGE / 2 + 0.035
-    box(m, BLACK, (0, 0, 0.22), (1.1, 0.42, 0.08))
-    box(m, TRAIN_RED, (0, 0, 0.50), (1.15, 0.64, 0.50))
-    box(m, GOLD, (0, 0, 0.75), (1.17, 0.66, 0.03))
-    box(m, GOLD, (0, 0, 0.27), (1.17, 0.66, 0.025))
+    box(m, BLACK, (0, 0, 0.255), (1.12, 0.46, 0.05))                                                # underframe
+    for sg in (-1, 1):
+        beam(m, BLACK, (-0.56, sg * 0.20, 0.235), (0.56, sg * 0.20, 0.235), (0, 0, 1), 0.04, 0.07)
+    _truck(m, -0.28, g, r=0.12, wb=0.22)
+    _truck(m, 0.28, g, r=0.12, wb=0.22)
+    box(m, TRAIN_RED, (0, 0, 0.53), (1.15, 0.64, 0.50))                                             # the tank
+    box(m, GOLD, (0, 0, 0.78), (1.17, 0.66, 0.03))
+    box(m, GOLD, (0, 0, 0.29), (1.17, 0.66, 0.025))
+    for sg in (-1, 1):                                                                              # the flared coal boards
+        box(m, TRAIN_RED, (0.13, sg * 0.335, 0.86), (0.86, 0.02, 0.14))
+        box(m, GOLD, (0.13, sg * 0.335, 0.935), (0.88, 0.03, 0.012))
+        for x in (-0.48, -0.24, 0.0, 0.24, 0.48):                                                    # rivet strips
+            box(m, GOLD, (x, sg * 0.322, 0.53), (0.012, 0.006, 0.44))
+        _rail(m, GOLD, [(0.58, sg * 0.30, 0.40), (0.58, sg * 0.30, 0.74)], r=0.007)
+        _rail(m, GOLD, [(-0.58, sg * 0.30, 0.40), (-0.58, sg * 0.30, 0.74)], r=0.007)
+    box(m, TRAIN_RED, (0.555, 0, 0.86), (0.04, 0.69, 0.14))
     rng = np.random.default_rng(2921)
-    for k in range(40):                                                     # the coal heap
-        ball(m, COAL, (rng.uniform(-0.45, 0.45), rng.uniform(-0.24, 0.24), 0.78 + rng.uniform(0.0, 0.07)),
-             rng.uniform(0.05, 0.09), nu=6, nv=4)
-    for sgn in (-1, 1):
-        for x in (-0.38, -0.18, 0.18, 0.38):
-            _wheel(m, (x, sgn * g, 0.12), 0.12)
-    box(m, BLACK, (0.60, 0, 0.22), (0.10, 0.06, 0.05))                     # couplers
-    box(m, BLACK, (-0.60, 0, 0.22), (0.10, 0.06, 0.05))
+    for k in range(60):                                                                             # the coal heap
+        ball(m, COAL, (rng.uniform(-0.05, 0.50), rng.uniform(-0.27, 0.27), 0.80 + rng.uniform(0.0, 0.10)),
+             rng.uniform(0.04, 0.08), nu=6, nv=4)
+    lathe(m, BLACK, [(0.13, 0.0), (0.13, 0.04), (0.0, 0.05)], n=20, center=(-0.38, 0, 0.795))      # water hatch
+    box(m, GOLD, (-0.38, 0.12, 0.85), (0.04, 0.02, 0.02))
+    for k in range(5):                                                                              # the ladder (back)
+        box(m, GOLD, (-0.585, 0.16, 0.36 + 0.09 * k), (0.012, 0.10, 0.01))
+    for yy in (0.11, 0.21):
+        box(m, GOLD, (-0.585, yy, 0.55), (0.012, 0.012, 0.44))
+    for sg in (-1, 1):
+        box(m, BLACK, (-0.59, sg * 0.25, 0.66), (0.05, 0.06, 0.07))
+        box(m, TAIL_LAMP, (-0.617, sg * 0.25, 0.66), (0.004, 0.035, 0.035))
+    _wreath(m, (-0.60, -0.12, 0.60), 0.07, normal_x=-1.0)
+    _coupler(m, 0.60, 0.24, 1)
+    _coupler(m, -0.60, 0.24, -1)
     return m
 
 
 def car(kind):
     """A car behind the tender: "gondola" (green, full of presents), "coach" (red, lit windows), "caboose" (red, a cupola,
-    a red tail lamp). 1.45 m long, front +x."""
+    red tail lamps). 1.45 m long, front +x, on two arch-bar trucks."""
     m = Mesh("cp_xmas_car_" + kind)
     g = GAUGE / 2 + 0.035
-    box(m, BLACK, (0, 0, 0.22), (1.40, 0.42, 0.08))
-    for sgn in (-1, 1):
-        for x in (-0.48, -0.30, 0.30, 0.48):
-            _wheel(m, (x, sgn * g, 0.12), 0.12)
-    box(m, BLACK, (0.76, 0, 0.22), (0.10, 0.06, 0.05))
-    box(m, BLACK, (-0.76, 0, 0.22), (0.10, 0.06, 0.05))
+    L = 1.25 if kind == "caboose" else 1.45
+    box(m, BLACK, (0, 0, 0.255), (L - 0.02, 0.46, 0.05))                                           # underframe
+    for sg in (-1, 1):
+        beam(m, BLACK, (-L / 2 + 0.01, sg * 0.21, 0.24), (L / 2 - 0.01, sg * 0.21, 0.24), (0, 0, 1), 0.035, 0.06)
+    for yy in (-0.10, 0.10):                                                                        # truss rods
+        tube(m, IRON, [(-L / 2 + 0.1, yy, 0.23), (-0.18, yy, 0.16), (0.18, yy, 0.16), (L / 2 - 0.1, yy, 0.23)], 0.007, n=6)
+    box(m, IRON, (0.05, 0.05, 0.20), (0.12, 0.08, 0.06))                                            # brake cylinder
+    _truck(m, -L / 2 + 0.30, g, r=0.12, wb=0.22)
+    _truck(m, L / 2 - 0.30, g, r=0.12, wb=0.22)
+    _coupler(m, L / 2 + 0.04, 0.24, 1)
+    _coupler(m, -L / 2 - 0.04, 0.24, -1)
     if kind == "gondola":
-        box(m, TRAIN_GREEN, (0, 0, 0.30), (1.45, 0.66, 0.06))
-        for sgn in (-1, 1):
-            box(m, TRAIN_GREEN, (0, sgn * 0.31, 0.50), (1.45, 0.04, 0.40))
-        for sgn in (-1, 1):
-            box(m, TRAIN_GREEN, (sgn * 0.705, 0, 0.50), (0.04, 0.62, 0.40))
-        for sgn in (-1, 1):
-            box(m, GOLD, (0, sgn * 0.333, 0.71), (1.47, 0.01, 0.02))
+        box(m, TRAIN_GREEN, (0, 0, 0.30), (1.45, 0.66, 0.05))
+        for sg in (-1, 1):
+            box(m, TRAIN_GREEN, (0, sg * 0.31, 0.50), (1.45, 0.04, 0.40))
+            for x in (-0.60, -0.36, -0.12, 0.12, 0.36, 0.60):                                      # the side stakes
+                box(m, TRAIN_GREEN, (x, sg * 0.335, 0.50), (0.035, 0.012, 0.40))
+                box(m, GOLD, (x, sg * 0.342, 0.32), (0.03, 0.004, 0.03))
+            box(m, GOLD, (0, sg * 0.333, 0.71), (1.47, 0.012, 0.025))
+            box(m, GOLD, (0, sg * 0.333, 0.31), (1.47, 0.012, 0.02))
+        for sg in (-1, 1):
+            box(m, TRAIN_GREEN, (sg * 0.705, 0, 0.50), (0.04, 0.62, 0.40))
+            box(m, GOLD, (sg * 0.728, 0, 0.71), (0.012, 0.64, 0.025))
+            _rail(m, GOLD, [(sg * 0.735, -0.2, 0.62), (sg * 0.735, 0.2, 0.62)], r=0.007)
         tex = paper_textures()
         rng = np.random.default_rng(2922)
         keys = list(tex)
         for i, (x, y, s) in enumerate(((-0.42, -0.1, 0.34), (-0.05, 0.12, 0.38), (0.36, -0.08, 0.32), (0.10, -0.14, 0.24),
-                                       (-0.30, 0.15, 0.22))):
+                                       (-0.30, 0.15, 0.22), (0.52, 0.14, 0.20))):
             k = keys[i % len(keys)]
             mat = Material("xmas_paper_" + k, (1, 1, 1), rough=0.55, texture=tex[k])
-            present(m, mat, RIBBONS[PAPER_RIBBON[k]], (x, y, 0.33 + s / 2), (s, s * 0.9, s), rng.uniform(0, 40))
+            present(m, mat, RIBBONS[PAPER_RIBBON[k]], (x, y, 0.325 + s / 2), (s, s * 0.9, s), rng.uniform(0, 40))
     elif kind == "coach":
-        box(m, TRAIN_RED, (0, 0, 0.58), (1.45, 0.64, 0.62))
-        for sgn in (-1, 1):
-            box(m, CREAM, (0, sgn * 0.322, 0.70), (1.45, 0.006, 0.22))
-            for x in (-0.48, -0.16, 0.16, 0.48):
-                box(m, WINDOW, (x, sgn * 0.327, 0.70), (0.22, 0.006, 0.16))
-        lathe(m, BLACK, [(0.0, 0.0), (0.36, 0.0)], n=4, center=(0, 0, 0.90)) if False else None
-        box(m, BLACK, (0, 0, 0.92), (1.52, 0.72, 0.05))
-        box(m, GOLD, (0, 0, 0.29), (1.47, 0.66, 0.025))
+        bx0, bx1 = -0.62, 0.62
+        box(m, TRAIN_RED, (0, 0, 0.30), (1.45, 0.66, 0.05))                                         # the floor
+        for sg in (-1, 1):
+            box(m, TRAIN_RED, (0, sg * 0.31, 0.43), (bx1 - bx0, 0.03, 0.22))                       # below the windows
+            box(m, TRAIN_RED, (0, sg * 0.31, 0.86), (bx1 - bx0, 0.03, 0.10))                       # over them
+            xs = [-0.45, -0.15, 0.15, 0.45]
+            edges = [bx0] + [x_ + sgn_ * 0.10 for x_ in xs for sgn_ in (-1, 1)] + [bx1]
+            for a_, b_ in zip(edges[0::2], edges[1::2]):                                              # the piers
+                box(m, TRAIN_RED, ((a_ + b_) / 2, sg * 0.31, 0.665), (b_ - a_, 0.03, 0.29))
+            for x_ in xs:
+                _window(m, (x_, sg * 0.327, 0.665), 0.19, 0.24, sg)
+            box(m, CREAM, (0, sg * 0.327, 0.52), (bx1 - bx0, 0.004, 0.035))
+            box(m, GOLD, (0, sg * 0.329, 0.83), (bx1 - bx0, 0.004, 0.014))
+        for sx in (-1, 1):                                                                          # the ends: a door each
+            xe = sx * bx1
+            for sg in (-1, 1):
+                box(m, TRAIN_RED, (xe, sg * 0.21, 0.635), (0.03, 0.20, 0.62))
+            box(m, TRAIN_RED, (xe, 0, 0.90), (0.03, 0.22, 0.10))
+            box(m, LACQUER, (xe + sx * 0.005, 0, 0.58), (0.02, 0.21, 0.52))                         # the door
+            box(m, WINDOW, (xe + sx * 0.017, 0, 0.70), (0.004, 0.12, 0.16))
+            box(m, GOLD, (xe + sx * 0.02, 0.07, 0.56), (0.008, 0.015, 0.03))                      # its handle
+            _wreath(m, (xe + sx * 0.03, 0.0, 0.86), 0.05, normal_x=sx)
+            box(m, BLACK, (sx * 0.68, 0, 0.30), (0.12, 0.66, 0.03))                                  # the end platform
+            for sg in (-1, 1):                                                                      # its railings
+                _rail(m, GOLD, [(xe, sg * 0.31, 0.62), (sx * 0.735, sg * 0.31, 0.62), (sx * 0.735, sg * 0.12, 0.62)],
+                      r=0.007, post_down=0.30)
+                for z in (0.10, 0.21):                                                              # steps
+                    box(m, BLACK, (sx * 0.70, sg * 0.30, z), (0.10, 0.08, 0.012))
+                beam(m, BLACK, (sx * 0.74, sg * 0.34, 0.06), (sx * 0.74, sg * 0.34, 0.30), (1, 0, 0), 0.012, 0.008)
+        _arched_roof(m, BLACK, bx0 - 0.10, bx1 + 0.10, 0.92, 0.36, 0.05, t=0.02, n=7, trim=GOLD)
+        box(m, TRAIN_RED, (0, 0, 1.01), (1.00, 0.30, 0.07))                                         # the clerestory
+        for sg in (-1, 1):
+            for k in range(8):
+                box(m, WINDOW, (-0.44 + 0.125 * k, sg * 0.151, 1.01), (0.07, 0.004, 0.035))
+        _arched_roof(m, BLACK, -0.53, 0.53, 1.045, 0.18, 0.025, t=0.015, n=5)
+        for sx in (-1, 1):
+            box(m, BLACK, (sx * 0.645, 0.25, 0.80), (0.04, 0.05, 0.06))
+            box(m, LAMP, (sx * 0.667, 0.25, 0.80), (0.004, 0.03, 0.03))
     else:  # caboose
-        box(m, TRAIN_RED, (0, 0, 0.58), (1.25, 0.64, 0.62))
-        for sgn in (-1, 1):
-            for x in (-0.32, 0.32):
-                box(m, WINDOW, (x, sgn * 0.322, 0.70), (0.2, 0.006, 0.16))
-        box(m, BLACK, (0, 0, 0.92), (1.35, 0.72, 0.05))
-        box(m, TRAIN_RED, (-0.10, 0, 1.08), (0.50, 0.50, 0.28))                       # the cupola
-        for sgn in (-1, 1):
-            box(m, WINDOW, (-0.10, sgn * 0.252, 1.10), (0.32, 0.006, 0.12))
-        box(m, BLACK, (-0.10, 0, 1.24), (0.60, 0.60, 0.04))
-        box(m, TRAIN_RED, (0.67, 0, 0.32), (0.12, 0.70, 0.05))                        # the platforms
-        box(m, TRAIN_RED, (-0.67, 0, 0.32), (0.12, 0.70, 0.05))
-        box(m, TAIL_LAMP, (-0.72, 0.24, 0.62), (0.03, 0.08, 0.10))
-        box(m, GOLD, (0, 0, 0.29), (1.27, 0.66, 0.025))
+        bx0, bx1 = -0.45, 0.45
+        box(m, TRAIN_RED, (0, 0, 0.30), (1.25, 0.66, 0.05))
+        for sg in (-1, 1):
+            box(m, TRAIN_RED, (0, sg * 0.31, 0.43), (bx1 - bx0, 0.03, 0.22))
+            box(m, TRAIN_RED, (0, sg * 0.31, 0.86), (bx1 - bx0, 0.03, 0.10))
+            for a_, b_ in ((bx0, -0.42), (-0.22, 0.22), (0.42, bx1)):
+                box(m, TRAIN_RED, ((a_ + b_) / 2, sg * 0.31, 0.665), (b_ - a_, 0.03, 0.29))
+            for x_ in (-0.32, 0.32):
+                _window(m, (x_, sg * 0.327, 0.665), 0.19, 0.22, sg)
+            box(m, GOLD, (0, sg * 0.329, 0.54), (bx1 - bx0, 0.004, 0.014))
+        for sx in (-1, 1):
+            xe = sx * bx1
+            for sg in (-1, 1):
+                box(m, TRAIN_RED, (xe, sg * 0.21, 0.635), (0.03, 0.20, 0.62))
+            box(m, TRAIN_RED, (xe, 0, 0.90), (0.03, 0.22, 0.10))
+            box(m, LACQUER, (xe + sx * 0.005, 0, 0.58), (0.02, 0.21, 0.52))
+            box(m, WINDOW, (xe + sx * 0.017, 0, 0.70), (0.004, 0.12, 0.16))
+            box(m, BLACK, (sx * 0.54, 0, 0.30), (0.18, 0.66, 0.03))                                 # the platforms
+            for sg in (-1, 1):
+                _rail(m, GOLD, [(xe, sg * 0.31, 0.62), (sx * 0.62, sg * 0.31, 0.62), (sx * 0.62, sg * 0.12, 0.62)],
+                      r=0.007, post_down=0.30)
+                for z in (0.10, 0.21):
+                    box(m, BLACK, (sx * 0.57, sg * 0.30, z), (0.10, 0.08, 0.012))
+            for k in range(6):                                                                      # a ladder to the roof
+                box(m, GOLD, (xe + sx * 0.03, -0.20, 0.42 + 0.09 * k), (0.01, 0.10, 0.01))
+            for yy in (-0.25, -0.15):
+                box(m, GOLD, (xe + sx * 0.03, yy, 0.66), (0.01, 0.012, 0.52))
+        _arched_roof(m, BLACK, bx0 - 0.08, bx1 + 0.08, 0.92, 0.36, 0.05, t=0.02, n=7, trim=GOLD)
+        box(m, TRAIN_RED, (-0.10, 0, 1.09), (0.48, 0.50, 0.26))                                     # the cupola
+        for sg in (-1, 1):
+            for x_ in (-0.21, 0.01):
+                _window(m, (x_, sg * 0.252, 1.10), 0.12, 0.10, sg)
+        for sx in (-1, 1):
+            box(m, WINDOW, (-0.10 + sx * 0.242, 0, 1.10), (0.004, 0.18, 0.09))
+        _arched_roof(m, BLACK, -0.38, 0.18, 1.22, 0.29, 0.035, t=0.02, n=5, trim=GOLD)
+        lathe(m, BLACK, [(0.03, 0.0), (0.03, 0.16), (0.05, 0.20), (0.0, 0.21)], n=12, center=(0.30, 0.12, 0.95))  # stack
+        for sg in (-1, 1):                                                                          # the tail lamps
+            box(m, BLACK, (-0.665, sg * 0.25, 0.70), (0.05, 0.05, 0.07))
+            box(m, TAIL_LAMP, (-0.692, sg * 0.25, 0.70), (0.004, 0.035, 0.04))
+        _wreath(m, (-0.48, 0.0, 0.86), 0.05, normal_x=-1.0)
     return m
 
 

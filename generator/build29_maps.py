@@ -167,6 +167,15 @@ for th_ in [k_ * 7.5 for k_ in range(48)]:
         _sd_n += 1
         break
 assert _sd_n == 2, ("map boards: no spot on the Sky Deck", _sd_n)
+# r29b: one in each of the Penthouse Line's station halls, on its CW party wall (build29_ncart_unit.py chose the spot)
+for _sid_, _st_ in sorted(NCE["stations"].items()):
+    _mb_ = _st_.get("map_board")
+    if not _mb_:
+        continue
+    map_board(_mb_["x"], _mb_["y"], _mb_["z"], _mb_["fx"], _mb_["fy"], "map %s" % _mb_["sector"])
+    MAP_BOARDS.append({"id": "M%02d" % (len(MAP_BOARDS) + 1), "where": _mb_["where"], "x": _mb_["x"], "y": _mb_["y"],
+                       "z": _mb_["z"], "fx": _mb_["fx"], "fy": _mb_["fy"], "sector": _mb_["sector"]})
+    _mb_log.append("%s (%s)" % (_mb_["sector"], _sid_))
 # each level's picture: a square round the axis just big enough for its sectors (and its boards)
 def _map_reach(s_):
     k = s_["kind"]

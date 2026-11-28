@@ -9,7 +9,7 @@
 -- The models (cards, chips, dice, the ball, the dealer button, the pucks, the roulette layout and the baccarat felt)
 -- come with the casino's packages (crystal_palace_casino and crystal_palace_world): nothing to preload here.
 resource "crystal_palace_games"
-version "1.1.0"
+version "1.2.0"
 auto_start true
 
 -- the tables (generated with the world build), the rules, the settings: both sides

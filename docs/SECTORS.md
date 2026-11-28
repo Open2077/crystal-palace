@@ -1,4 +1,4 @@
-# Crystal Palace sector map (r29b-dev)
+# Crystal Palace sector map (r29)
 
 Every area of the palace has a short sector id. The id shows up in three places:
 
@@ -14,11 +14,11 @@ x +0 y +15500 z +11000. The game and the logs use world coordinates; the build s
 
 | Id | Area | Where (design frame) | Notes |
 |---|---|---|---|
-| NCE24 | NCART Penthouses South-West entrance | 41 x 5 m box round (-15181.8, -5140.5) turned -50 deg, z 3898..3922 |  |
-| NCE23 | NCART Penthouses West entrance | 41 x 5 m box round (-15218.9, -4930.1) turned -110 deg, z 3898..3922 |  |
-| NCE22 | NCART Penthouse Lobby entrance | 41 x 5 m box round (-15008.5, -4770.4) turned 180 deg, z 3898..3922 |  |
-| NCE21 | NCART Penthouses East entrance | 41 x 5 m box round (-14772.3, -4969.2) turned 100 deg, z 3898..3922 |  |
-| NCE20 | NCART Penthouses South-East entrance | 41 x 5 m box round (-14893.2, -5203.4) turned 30 deg, z 3898..3922 |  |
+| NCE24 | NCART Penthouses South-West entrance | 6 x 6 m box round (-15158.9, -5176.3) turned -50 deg, z 3898..3921 |  |
+| NCE23 | NCART Penthouses West entrance | 6 x 6 m box round (-15233.0, -4954.6) turned -109 deg, z 3898..3921 |  |
+| NCE22 | NCART Penthouse Lobby entrance | 6 x 6 m box round (-15032.9, -4764.9) turned 180 deg, z 3898..3921 |  |
+| NCE21 | NCART Penthouses East entrance | 6 x 6 m box round (-14774.2, -4926.8) turned 100 deg, z 3898..3921 |  |
+| NCE20 | NCART Penthouses South-East entrance | 6 x 6 m box round (-14860.6, -5192.1) turned 28 deg, z 3898..3921 |  |
 | NCE19 | NCART Grand Hotel West hall | angle -159..-154 deg, r 410..438, z 4191..4196 |  |
 | NCE19 | NCART Grand Hotel West hall's stairs | 4 x 14 m box round (-15393.2, -5169.2) turned 113 deg, z 4179..4191 |  |
 | NCE18 | NCART Grand Hotel Lobby entrance | 4 x 16 m box round (-15010.2, -4570.9) turned 0 deg, z 4179..4196 |  |
@@ -121,10 +121,10 @@ x +0 y +15500 z +11000. The game and the logs use world coordinates; the build s
 | NCS17 | NCART Grand Hotel East station | 73 x 17 m box round (-14591.0, -5081.4) turned -101 deg, z 4176..4186 |  |
 | NCS18 | NCART Grand Hotel Lobby station | 73 x 17 m box round (-15000.0, -4582.9) turned 0 deg, z 4176..4186 |  |
 | NCS19 | NCART Grand Hotel West station | 73 x 17 m box round (-15383.1, -5164.8) turned 113 deg, z 4176..4186 |  |
-| NCS20 | NCART Penthouses South-East station | 73 x 17 m box round (-14881.8, -5204.7) turned 30 deg, z 3895..3905 |  |
+| NCS20 | NCART Penthouses South-East station | 73 x 17 m box round (-14889.0, -5208.7) turned 28 deg, z 3895..3905 |  |
 | NCS21 | NCART Penthouses East station | 73 x 17 m box round (-14767.3, -4959.0) turned 100 deg, z 3895..3905 |  |
 | NCS22 | NCART Penthouse Lobby station | 73 x 17 m box round (-15000.0, -4763.7) turned 180 deg, z 3895..3905 |  |
-| NCS23 | NCART Penthouses West station | 73 x 17 m box round (-15222.1, -4919.2) turned -110 deg, z 3895..3905 |  |
+| NCS23 | NCART Penthouses West station | 73 x 17 m box round (-15223.5, -4923.1) turned -109 deg, z 3895..3905 |  |
 | NCS24 | NCART Penthouses South-West station | 73 x 17 m box round (-15181.0, -5151.9) turned -50 deg, z 3895..3905 |  |
 | NCR | NCART car | 31 x 8 m box round (-15189.2, -4810.8) turned -135 deg, z 4096..4104 |  |
 | LX | Ring L (unbuilt stretch) | angle -180..180 deg, r 410..438, z 4040..4066 | parts of ring L nobody has built yet |
@@ -142,7 +142,7 @@ x +0 y +15500 z +11000. The game and the logs use world coordinates; the build s
 | PL | Penthouse lobby | angle 86..94 deg, r 230..271, z 3916..3932 |  |
 | PH01 | Penthouse 1 (Arasaka Noir) | angle -75..-67 deg, r 230..271, z 3916..3932 |  |
 | PH02 | Penthouse 2 (Konpeki White) | angle -67..-59 deg, r 230..271, z 3916..3932 |  |
-| PH03 | Penthouse 3 (Gold Empire) | angle -59..-51 deg, r 230..271, z 3916..3932 |  |
+| NCH20 | NCART hall (Penthouses South-East) | angle -59..-51 deg, r 230..271, z 3916..3932 |  |
 | PH04 | Penthouse 4 (Jade Garden) | angle -51..-43 deg, r 230..271, z 3916..3932 |  |
 | PH05 | Penthouse 5 (Midnight Violet) | angle -43..-35 deg, r 230..271, z 3916..3932 |  |
 | PH06 | Penthouse 6 (Arasaka Noir) | angle -35..-27 deg, r 230..271, z 3916..3932 |  |
@@ -151,7 +151,7 @@ x +0 y +15500 z +11000. The game and the logs use world coordinates; the build s
 | PH09 | Penthouse 9 (Jade Garden) | angle -11..-3 deg, r 230..271, z 3916..3932 |  |
 | PH10 | Penthouse 10 (Midnight Violet) | angle -3..6 deg, r 230..271, z 3916..3932 |  |
 | PH11 | Penthouse 11 (Arasaka Noir) | angle 6..14 deg, r 230..271, z 3916..3932 |  |
-| PH12 | Penthouse 12 (Konpeki White) | angle 14..22 deg, r 230..271, z 3916..3932 |  |
+| NCH21 | NCART hall (Penthouses East) | angle 14..22 deg, r 230..271, z 3916..3932 |  |
 | PH13 | Penthouse 13 (Gold Empire) | angle 22..30 deg, r 230..271, z 3916..3932 |  |
 | PH14 | Penthouse 14 (Jade Garden) | angle 30..38 deg, r 230..271, z 3916..3932 |  |
 | PH15 | Penthouse 15 (Midnight Violet) | angle 38..46 deg, r 230..271, z 3916..3932 |  |
@@ -160,7 +160,7 @@ x +0 y +15500 z +11000. The game and the logs use world coordinates; the build s
 | PH18 | Penthouse 18 (Gold Empire) | angle 62..70 deg, r 230..271, z 3916..3932 |  |
 | PH19 | Penthouse 19 (Jade Garden) | angle 70..78 deg, r 230..271, z 3916..3932 |  |
 | PH20 | Penthouse 20 (Midnight Violet) | angle 78..86 deg, r 230..271, z 3916..3932 |  |
-| PH21 | Penthouse 21 (Arasaka Noir) | angle 94..102 deg, r 230..271, z 3916..3932 |  |
+| NCH22 | NCART hall (Penthouse Lobby) | angle 94..102 deg, r 230..271, z 3916..3932 |  |
 | PH22 | Penthouse 22 (Konpeki White) | angle 102..110 deg, r 230..271, z 3916..3932 |  |
 | PH23 | Penthouse 23 (Gold Empire) | angle 110..118 deg, r 230..271, z 3916..3932 |  |
 | PH24 | Penthouse 24 (Jade Garden) | angle 118..126 deg, r 230..271, z 3916..3932 |  |
@@ -169,14 +169,14 @@ x +0 y +15500 z +11000. The game and the logs use world coordinates; the build s
 | PH27 | Penthouse 27 (Konpeki White) | angle 142..150 deg, r 230..271, z 3916..3932 |  |
 | PH28 | Penthouse 28 (Gold Empire) | angle 150..158 deg, r 230..271, z 3916..3932 |  |
 | PH29 | Penthouse 29 (Jade Garden) | angle 158..166 deg, r 230..271, z 3916..3932 |  |
-| PH30 | Penthouse 30 (Midnight Violet) | angle 166..174 deg, r 230..271, z 3916..3932 |  |
+| NCH23 | NCART hall (Penthouses West) | angle 166..174 deg, r 230..271, z 3916..3932 |  |
 | PH31 | Penthouse 31 (Arasaka Noir) | angle 174..183 deg, r 230..271, z 3916..3932 |  |
 | PH32 | Penthouse 32 (Konpeki White) | angle 183..191 deg, r 230..271, z 3916..3932 |  |
 | PH33 | Penthouse 33 (Gold Empire) | angle 191..199 deg, r 230..271, z 3916..3932 |  |
 | PH34 | Penthouse 34 (Jade Garden) | angle 199..207 deg, r 230..271, z 3916..3932 |  |
 | PH35 | Penthouse 35 (Midnight Violet) | angle 207..215 deg, r 230..271, z 3916..3932 |  |
 | PH36 | Penthouse 36 (Arasaka Noir) | angle 215..223 deg, r 230..271, z 3916..3932 |  |
-| PH37 | Penthouse 37 (Konpeki White) | angle 223..231 deg, r 230..271, z 3916..3932 |  |
+| NCH24 | NCART hall (Penthouses South-West) | angle 223..231 deg, r 230..271, z 3916..3932 |  |
 | PH38 | Penthouse 38 (Gold Empire) | angle 231..239 deg, r 230..271, z 3916..3932 |  |
 | PH39 | Penthouse 39 (Jade Garden) | angle 239..247 deg, r 230..271, z 3916..3932 |  |
 | PH40 | Penthouse 40 (Midnight Violet) | angle 247..255 deg, r 230..271, z 3916..3932 |  |
