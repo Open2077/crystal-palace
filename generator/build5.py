@@ -758,6 +758,7 @@ exec(open("build27.py").read())         # r27: the Sky Port's two doors are Cyno
 exec(open("build28.py").read())         # r28: the Sky Deck a circle, three docks 120 degrees apart, NCX arrival checkpoints -- the Sky Port a project of its own
 exec(open("build28b.py").read())        # r28b: the palace's CCTV -- security cameras round the palace, six CCTV screens on the dome's video wall
 exec(open("build28c.py").read())        # r28c: the West Lift -- a third lift in the main core, the Grand Lift's six public stops
+exec(open("build29_dome.py").read())    # r29: the Sky Deck's glass dome; the Head Admin Dome 25 m higher
 exec(open("build5_shift.py").read())
 p.save(dst)
 CASINO_P.save(_casino_path)

@@ -35,6 +35,9 @@ R28 = L.get("r28") or {}
 # r28c: the West Lift, a third lift in the main core (generator/build28c.py)
 R28C = L.get("r28c") or {}
 _WS28C = R28C.get("shaft") or {}
+# r29: the Head Admin Dome 25 m higher over the Sky Deck's glass dome (generator/build29_dome.py)
+R29 = L.get("r29") or {}
+RAISE29 = float((R29.get("dome") or {}).get("raise", 0.0))
 
 
 def _in_west_shaft(x, y):
@@ -297,7 +300,7 @@ for k in range(48):
 miss = [p for p in col if not inside_cut(*p)]
 ok("the column round the lifts is cut away (%d samples, r <= 32.4, z 3913..4441.3)" % len(col), not miss,
    "%d outside, e.g. %s" % (len(miss), [tuple(round(c, 2) for c in m) for m in miss[:3]]))
-keep = [(CX + 9.5, CY, 3905.0), (CX, CY + 9.5, 3890.0), (CX + 8.0, CY, 4450.0), (CX, CY - 8.0, 4500.0),
+keep = [(CX + 9.5, CY, 3905.0), (CX, CY + 9.5, 3890.0), (CX + 8.0, CY, 4450.0 + RAISE29), (CX, CY - 8.0, 4500.0),
         (CX + 45.0, CY, 4060.0), (CX - 50.0, CY, 4130.0), (CX, CY + 60.0, 4250.0), (CX + 44.0, CY, 3925.0)]
 ok("the stem, the spire, the hub's discs (r >= 45) and the lower rim stay", not any(inside_cut(*p) for p in keep),
    [p for p in keep if inside_cut(*p)])
@@ -339,8 +342,8 @@ def covers_glass(o, p, depth=0.35):
             and z0 - 1e-3 <= p[2] <= z0 + 6.0 * sc["Z"] + 1e-3)
 
 
-for nm, lx, ly, yaw, stops in (("Grand Lift", GLX, GLY, 0.0, [3908.0, 3918.0, 4055.0, 4116.0, 4192.0, 4250.0, 4416.0, 4426.0]),   # r18: the maintenance level
-                               ("North Lift", NLX, NLY, 180.0, [4055.0, 4192.0, 4395.0, 4416.0, 4426.0])):   # r15: the residences
+for nm, lx, ly, yaw, stops in (("Grand Lift", GLX, GLY, 0.0, [3908.0, 3918.0, 4055.0, 4116.0, 4192.0, 4250.0, 4416.0, 4426.0 + RAISE29]),   # r18: the maintenance level
+                               ("North Lift", NLX, NLY, 180.0, [4055.0, 4192.0, 4395.0, 4416.0, 4426.0 + RAISE29])):   # r15: the residences; r29: the dome
     front = [o for o in added.values() if o["Name"] == nm + " shaft front"]
     parts = {k: sum(1 for o in added.values() if o["Name"] == nm + " shaft " + k) for k in ("front", "side", "back", "roof", "pit")}
     ok("%s: its own shaft (front, sides, back, roof, pit)" % nm, all(v > 0 for v in parts.values()), parts)
@@ -945,7 +948,7 @@ ok("the bridge's sector comes before the North Lift's (first match wins)", _orde
 ok("a residence's door point is in its own sector", all(in_sector(h["id"], *(L_((h["a0"] + h["a1"]) / 2.0, 0.0, 44.0) + (SR_F1_ + 1.0,)))
                                                         for h in _homes))
 
-ADMIN_Z_ = 4426.0
+ADMIN_Z_ = 4426.0 + RAISE29
 print("== r15: sectors (first match wins)")
 
 
@@ -983,7 +986,7 @@ ok("every new area is its own sector where a player stands (%d points)" % len(_w
 
 print("== r15: the dome's server room and monitoring office")
 SV = R15.get("server_room") or {}
-ADMIN_Z_ = 4426.0
+ADMIN_Z_ = 4426.0 + RAISE29
 ok("68 red server racks in four rows, each row with its collision", cnt("server rack") == 68 and sum(
     1 for c in collisions.values() if c["Name"] == "server rack collision") == 4, cnt("server rack"))
 _tread = sorted(box_parts(c)[2] + box_parts(c)[5] for c in collisions.values() if c["Name"] == "server room stair tread collision")
@@ -1090,6 +1093,10 @@ _r18lift = (L.get("r18") or {}).get("lift") or {}
 if "Grand Lift" in SI:       # r18: the shaft's new stretch down to the maintenance level has its own inside skin and lines
     SI["Grand Lift"]["skin"] += _r18lift.get("inside_skin", 0)
     SI["Grand Lift"]["corner_lights"] += _r18lift.get("inside_corner_lights", 0)
+for _nm29, _kinds29 in ((R29.get("dome") or {}).get("shaft_copies") or {}).items():   # r29: the shafts' 25 m more
+    if _nm29 in SI:
+        SI[_nm29]["skin"] += _kinds29.get("inside", 0)
+        SI[_nm29]["corner_lights"] += _kinds29.get("inside corner light", 0)
 for nm in ("Grand Lift", "North Lift"):
     n_mods = sum(1 for o in added.values() if o["Name"] in (nm + " shaft front", nm + " shaft side", nm + " shaft back")
                  and o["Mesh"]["Path"].endswith("int_mlt_jp_arasaka_a_wall_a_l600.mesh"))
@@ -1464,7 +1471,7 @@ ok("the level: its floor 10 m under the Palace Cinema's stop (3908, world 14908)
 _gl = gl_[0]
 ok("the Grand Lift: 8 floors, the elevator standing at the maintenance stop (world z 14908), still starting at the Casino Ring",
    len(_gl["Floors"]) == 8 and abs(_gl["Position"]["Z"] - (3908.0 + SZ)) < 1e-6 and _gl["StartFloor"] == 2
-   and _gl["Floors"][2]["Name"] == "Casino Ring" and [f["Height"] for f in _gl["Floors"]] == [0.0, 10.0, 147.0, 208.0, 284.0, 342.0, 508.0, 518.0]
+   and _gl["Floors"][2]["Name"] == "Casino Ring" and [f["Height"] for f in _gl["Floors"]] == [0.0, 10.0, 147.0, 208.0, 284.0, 342.0, 508.0, 518.0 + RAISE29]
    and all(f.get("Door", True) for f in _gl["Floors"]), [(f["Height"], f["Name"]) for f in _gl["Floors"]])
 ok("the layout's grand_lift: base z 3908, eight heights and names", L["grand_lift"]["base_z"] == 3908.0 and
    len(L["grand_lift"]["floors"]) == 8 and L["grand_lift"]["names"][0] == "Maintenance (staff only)", L["grand_lift"])
@@ -4633,6 +4640,120 @@ if R28C:
                     break
         ok("no accent line inside the shaft (%d cut back round it, %.1f m out)" % (R28C["strips"]["strips"], R28C["strips"]["metres_out"]),
            not _in_sh and R28C["strips"]["strips"] > 0, _in_sh[:3])
+
+print("== r29: the Sky Deck's glass dome; the Head Admin Dome 25 m higher")
+_D29 = R29.get("dome") or {}
+ok("the layout records r29's dome: the admin dome raised 25 m, the glass R 33 from the wall's top (4423.0) to the crown",
+   RAISE29 == 25.0 and (_D29.get("glass") or {}).get("r") == 33.0 and (_D29.get("glass") or {}).get("springing") == 4423.0,
+   _D29.get("glass"))
+if _D29:
+    AZ29 = 4426.0 + RAISE29
+    _g29 = _D29["glass"]
+    ok("the glass meets the raised floor's rim (r %.1f at %.2f, the floor at %.1f)" % (_g29["crown_r"], _g29["crown_z"], AZ29),
+       AZ29 - 0.6 < _g29["crown_z"] < AZ29 and abs(math.hypot(_g29["crown_r"], _g29["crown_z"] - 4423.0) - 33.0) < 1e-3)
+    _roof29 = [o["Name"] for t_ in ((added, s_added) if spd is not None else (added,)) for o in t_.values()
+               if o["Name"] in ("sky deck glass roof", "sky deck roof collar")]
+    _roof29 += [c["Name"] for c in collisions.values() if c["Name"] == "sky deck glass roof collision"]
+    ok("the flat glass roof is gone (the station's, the Sky Port's, its collision, the collar round the shafts)", not _roof29,
+       len(_roof29))
+    _dm29 = sorted((o["Name"], tuple(round(v, 3) for v in design(o["Transform"]["Position"])), o["Mesh"]["Path"].split("\\")[-1])
+                   for o in added.values() if o["Name"].startswith("sky deck dome "))
+    ok("the dome's glass, frame and crown, once each, at the axis on the wall's top", [n_ for n_, _, _ in _dm29] ==
+       ["sky deck dome crown", "sky deck dome frame", "sky deck dome glass"] and all(
+           pt_ == (CX, CY, 4423.0) and m_.startswith(n_.replace("sky deck dome ", "cp_skydome_")) for n_, pt_, m_ in _dm29), _dm29)
+    # nothing of the old dome left between the old floor and the new one (but the shafts going on up and the West Lift's top)
+    _left29 = []
+    for t_ in (added, elements, collisions) + ((l_added,) if ld is not None else ()):
+        for o in t_.values():
+            nm_ = o.get("Name") or ""
+            if nm_.startswith(("Grand Lift shaft", "North Lift shaft", "West Lift", "sky deck dome")):
+                continue
+            x_, y_, z_ = design(o["Transform"]["Position"])
+            if 4424.5 <= z_ < AZ29 - 1.6 and math.hypot(x_ - CX, y_ - CY) < 19.6:
+                _left29.append((nm_, round(z_, 2)))
+    ok("nothing of the Head Admin Dome left at its old height (r < 19.6, z 4424.5..%.1f)" % (AZ29 - 1.6), not _left29, _left29[:4])
+    _at29 = {}
+    for nm_, z_want in (("dome floor", AZ29), ("dome cap", 4441.5 + RAISE29), ("server room floor", 4434.01 + RAISE29),
+                        ("head admin desk", AZ29), ("monitoring desk", AZ29)):
+        zs_ = sorted({round(design(o["Transform"]["Position"])[2], 2) for o in added.values() if o["Name"] == nm_})
+        _at29[nm_] = (zs_[:2], z_want)
+    ok("the dome's floor, cap, server room and desks %.0f m up (floor %.1f, cap %.1f)" % (RAISE29, AZ29, 4441.5 + RAISE29),
+       all(v_[0] and abs(v_[0][0] - v_[1]) < 0.06 for v_ in _at29.values()), _at29)
+    _d700 = [d_ for d_ in (R17.get("doors") or []) if d_["id"] == "D700"]
+    ok("the server room's door D700 with it (layout z %.2f)" % (_d700[0]["z"] if _d700 else 0), _d700 and abs(_d700[0]["z"] - (4434.01 + RAISE29)) < 1e-3)
+    for nm in ("Grand Lift", "North Lift"):
+        cols29 = {}
+        for o in added.values():
+            if o["Name"] in (nm + " shaft front", nm + " shaft side", nm + " shaft back", nm + " shaft inside") and \
+                    o["Mesh"]["Path"].endswith("int_mlt_jp_arasaka_a_wall_a_l600.mesh") and abs(o["Transform"]["Rotation"]["X"]) < 1e-6:
+                x_, y_, z_ = design(o["Transform"]["Position"])
+                key_ = (o["Name"], round(x_, 2), round(y_, 2), round(yaw_of(o)), round(o["Transform"]["Scale"]["X"], 3))
+                cols29.setdefault(key_, []).append((z_, z_ + 4.001 * o["Transform"]["Scale"]["Z"]))
+        gaps29, n29 = [], 0
+        for key_, iv_ in cols29.items():
+            iv_.sort()
+            if not any(a_ <= 4423.0 + 1e-3 < b_ for a_, b_ in iv_):
+                continue
+            n29 += 1
+            top_ = 4423.0
+            for a_, b_ in iv_:
+                if b_ <= top_:
+                    continue
+                if a_ > top_ + 0.03:
+                    break
+                top_ = max(top_, b_)
+            if top_ < AZ29 - 0.05:
+                gaps29.append((key_[0], key_[1], key_[2], round(top_, 2)))
+        ok("%s: its shaft's walls go on up through the dome, every face's every column closed 4423.0..%.1f (%d columns)" % (nm, AZ29, n29),
+           not gaps29 and n29 >= 12, gaps29[:3])
+        lines29 = {}
+        for o in added.values():
+            if o["Name"] in (nm + " shaft corner light", nm + " shaft inside corner light"):
+                x_, y_, z_ = design(o["Transform"]["Position"])
+                lines29.setdefault((o["Name"], round(x_, 2), round(y_, 2)), []).append((z_, z_ + 8.0 * o["Transform"]["Scale"]["Z"]))
+        short29 = []
+        for key_, iv_ in lines29.items():
+            top_ = max(b_ for _, b_ in iv_)
+            iv_.sort()
+            run_ = iv_[0][1]
+            for a_, b_ in iv_[1:]:
+                if a_ > run_ + 0.05:
+                    break
+                run_ = max(run_, b_)
+            if run_ < 4433.95 + RAISE29 - 0.05:
+                short29.append((key_, round(run_, 2), round(top_, 2)))
+        ok("%s: its corner lines run on unbroken to the raised roof (%.2f)" % (nm, 4433.95 + RAISE29), not short29 and len(lines29) == 16,
+           (len(lines29), short29[:2]))
+    _ccut29 = [(CX + 6.0, CY, 4455.0), (CX - 6.0, CY + 3.0, 4466.2), (CX, CY - 8.5, 4462.0), (CX + 30.0, CY, 4460.0)]
+    ok("the core's cut reaches the raised cap (%.2f): the spire's foot rests on it" % _D29.get("cut_top", 0),
+       all(inside_cut(*p_) for p_ in _ccut29) and not inside_cut(CX + 8.0, CY, 4467.5) and abs(_D29.get("cut_top", 0) - 4466.45) < 1e-6,
+       [p_ for p_ in _ccut29 if not inside_cut(*p_)])
+    _gl29 = [e_ for e_ in ch["Elevators"].values() if e_["Name"] == "Grand Lift"][0]
+    _nl29 = [e_ for e_ in ch["Elevators"].values() if e_["Name"] == "North Lift"][0]
+    ok("the lifts stop at the raised dome: the Grand Lift at 543 (world %.1f), the North Lift at 396" % (_gl29["Position"]["Z"] + 543.0),
+       _gl29["Floors"][-1]["Height"] == 518.0 + RAISE29 and _nl29["Floors"][-1]["Height"] == 371.0 + RAISE29 and
+       abs(_gl29["Position"]["Z"] - SZ + 543.0 - AZ29) < 1e-6 and abs(_nl29["Position"]["Z"] - SZ + 396.0 - AZ29) < 1e-6 and
+       L["north_lift"]["floors"][-1] == 396.0 and L["grand_lift"]["floors"][-1] == 543.0)
+    _sec29 = {s_["id"]: (s_["z0"], s_["z1"]) for s_ in L["sectors"]}
+    ok("sectors: T2 %s, T2S %s, T2M %s; T1 up to %.1f; the lifts' cabins C0, C6 to %.1f" % (
+        _sec29.get("T2"), _sec29.get("T2S"), _sec29.get("T2M"), _sec29["T1"][1], _sec29["C0"][1]),
+       _sec29["T2"] == (4450.0, 4470.0) and _sec29["T2M"] == (4450.0, 4459.0) and abs(_sec29["T2S"][0] - 4458.01) < 1e-6 and
+       _sec29["T1"][1] == 4445.0 and _sec29["C0"][1] == 4460.0 and _sec29["C6"][1] == 4460.0)
+    _pt29 = L["points"]
+    ok("the dome's points: its entry %.2f, the server room %.2f, the operations desk %.2f" % (
+        _pt29["dome_entry"][2], _pt29["server_room"][2], _pt29["monitor_desk"][2]),
+       abs(_pt29["dome_entry"][2] - (AZ29 + 0.05)) < 1e-6 and abs(_pt29["server_room"][2] - (4434.06 + RAISE29)) < 1e-6 and
+       abs(_pt29["monitor_desk"][2] - (AZ29 + 0.05)) < 1e-6 and L["dome"][2] == AZ29 and L["admin_box"][2] == AZ29)
+    _mo29 = (R15.get("monitoring") or {})
+    ok("the monitoring office's screens, desks and the CCTV screens with it",
+       all(AZ29 < sc_["z"] < AZ29 + 6.0 for sc_ in _mo29.get("screens", [])) and all(abs(d_["z"] - AZ29) < 1e-6 for d_ in _mo29.get("desks", []))
+       and all(AZ29 < sc_["z"] < AZ29 + 6.0 for sc_ in ((L.get("r28b") or {}).get("cctv") or {}).get("screens", [])))
+    _up29 = sum(1 for e_ in elements.values() if e_["Name"] == "sky deck dome uplight")
+    ok("lights: %d uplights at the columns, 8 crown lights and 8 glows under the crown; the deck's 8 downlights kept" % _up29,
+       _up29 == _D29.get("uplights") and _up29 >= 12 and
+       sum(1 for e_ in elements.values() if e_["Name"] == "sky deck dome crown light") == 8 and
+       sum(1 for e_ in elements.values() if e_["Name"] == "sky deck dome crown glow") == 8 and
+       sum(1 for e_ in elements.values() if e_["Name"] == "sky deck downlight") == 8)
 
 print("== r17: the project's size")
 _size = os.path.getsize(world_path)
