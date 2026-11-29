@@ -27,7 +27,7 @@
 -- camera, the view held by another resource, no answer in ackMs) rides in the hidden car as before.
 -- Every step of every ride is logged as "[crystal_palace] ncart: ride #n ..." with the player, the stations and the
 -- reasons; /cp_ncart prints the trains, the rides and the counts.
-local VERSION = "0.25.0"
+local VERSION = "0.25.1"
 local cfg = CrystalPalace.config
 local ncfg = cfg.ncart or {}
 local log, notify, fmtPos = CrystalPalace.log, CrystalPalace.notify, CrystalPalace.fmtPos
@@ -46,6 +46,15 @@ local RIDE_MODE = (ncfg.ride == "car") and "car" or "train"
 local HOP_MS = math.max(500, math.floor(tonumber(ncfg.hopMs) or 2000))
 local ACK_MS = math.max(1000, math.floor(tonumber(ncfg.ackMs) or 6000))
 local LEAD_S = tonumber(ncfg.leadS) or 1.0
+-- r30.1 (the owner, riding it: "the view is bobbing", "if i skip ahead it teleports me and i start falling in space
+-- underneath the palace"): the body is set ON the floor under the track (0.01 m over it, not 0.05: no drop at every
+-- move), and not moved while the car stands where it already is; at the ride's end the body is seen and solid again
+-- BEFORE it is let go (r30 let it go first: a body still non-solid fell through the platform) and the game's view lets
+-- go under a fade before the move to the platform, a move with the car still in flight lands first, and the landing
+-- on the platform is watched (a body that sinks is put back on it)
+local HOP_UP = 0.01                -- the body's feet this far over the floor under the track
+local HOP_STILL_M = 1.5            -- the car this close to the body's last place: no move
+local RELEASE_MS = math.max(200, math.floor(tonumber(ncfg.releaseMs) or 800))   -- seen and solid, then this long before it is let go
 local noteOnce = {}
 
 local function nlog(fmt, ...)
@@ -267,7 +276,7 @@ local function stepOut(r, why, after)
                     (ncfg.command or "ncart") .. " again.")
                 done(false)
             end
-        end)
+        end, { guard = true })                        -- r30.1: its landing watched however short the move
         if not okT then
             if tries < 2 then
                 nlog("ride #%d: stepping out at %s refused (%s): trying again in 3 s", r.id, st.name, tostring(refused))
@@ -453,21 +462,35 @@ local function holdBody(r)
     return notes
 end
 
---- the body seen, solid and free again
-local function freeBody(r)
+--- r30.1: the body seen and solid again, still held where it is (first: a body let go while it is still non-solid
+--- falls through the floor under it)
+local function solidBody(r)
     local P, notes = Open77.players, {}
-    if r.frozen then
-        local ok, why = call("players.setFrozen", P.setFrozen, r.player, false)
-        if ok then r.frozen = false else notes[#notes + 1] = "still held (" .. why .. ")" end
+    if r.hidden then
+        local ok, why = call("players.setVisible", P.setVisible, r.player, true)
+        if ok then r.hidden = false else notes[#notes + 1] = "still hidden (" .. why .. ")" end
     end
     if r.ghost then
         local ok, why = call("players.setGhosted", P.setGhosted, r.player, false)
         if ok then r.ghost = false else notes[#notes + 1] = "still non-solid (" .. why .. ")" end
     end
-    if r.hidden then
-        local ok, why = call("players.setVisible", P.setVisible, r.player, true)
-        if ok then r.hidden = false else notes[#notes + 1] = "still hidden (" .. why .. ")" end
+    return notes
+end
+
+--- the body let go (after solidBody, once the game has made it solid)
+local function unholdBody(r)
+    local notes = {}
+    if r.frozen then
+        local ok, why = call("players.setFrozen", Open77.players.setFrozen, r.player, false)
+        if ok then r.frozen = false else notes[#notes + 1] = "still held (" .. why .. ")" end
     end
+    return notes
+end
+
+--- the body seen, solid and free again at once (it is not moved: a stop, a game that cannot ride in the train)
+local function freeBody(r)
+    local notes = solidBody(r)
+    for _, n in ipairs(unholdBody(r)) do notes[#notes + 1] = n end
     return notes
 end
 
@@ -479,8 +502,14 @@ local function hop(r)
         return
     end
     local p = NC.rideAt(r.sched, wallT() + LEAD_S)
-    local dest = { x = p.x, y = p.y, z = p.floorZ + 0.05 }
+    local dest = { x = p.x, y = p.y, z = p.floorZ + HOP_UP }
     if p.kind == "bay" or p.kind == "traverse" or p.kind == "lift" then dest.x, dest.y = NC.lift.bay.x, NC.lift.bay.y end
+    local last = r.lastHop and r.lastHop.at
+    if last and r.lastHop.kind == p.kind and
+        math.sqrt((dest.x - last.x) ^ 2 + (dest.y - last.y) ^ 2 + (dest.z - last.z) ^ 2) < HOP_STILL_M then
+        r.hopsStill = (r.hopsStill or 0) + 1       -- the car stands (a station, the bay): the body stays where it is
+        return                                     -- (a new part of the ride -- the bay, the lift -- always moves it)
+    end
     r.hopBusy = true
     local okCall, pending, why = pcall(Open77.players.teleport, r.player, dest, { fade = false, timeoutMs = 8000 })
     if not okCall or not pending then
@@ -517,19 +546,36 @@ end
 local function trainEnd(r, outcome, place)
     if r.ending then return end
     r.ending = true
-    local function finish(placed)
-        local notes = freeBody(r)
-        nlog("ride #%d: player %d's ride in the train is over (%s): %d moves with the car (%d failed, %d skipped)%s%s", r.id,
-            r.player, outcome, r.hops or 0, r.hopFails or 0, r.hopSkipped or 0,
-            placed == false and "; NOT set down at the destination" or "",
-            #notes > 0 and (" -- " .. table.concat(notes, "; ")) or "")
-        over(r, outcome)
-    end
-    if place and Open77.players.get(r.player) then
-        stepOut(r, outcome, finish)
-    else
-        finish(nil)
-    end
+    CreateThread(function()
+        -- 1. a move with the car still in flight lands first (two moves at once: the body ends where the later engine
+        --    request puts it, and the move to the platform never settles)
+        local t0 = GetGameTimer()
+        while r.hopBusy and GetGameTimer() - t0 < 4000 do Wait(50) end
+        local waited = GetGameTimer() - t0
+        -- 2. the body seen and solid again while it is still held on the floor under the track, and the game's view
+        --    told to let go under a fade (its player sees black, then their own eyes on the platform)
+        local notes = solidBody(r)
+        TriggerClientEvent("crystal_palace:ncart:release", r.player, { id = r.id, why = outcome, place = place and true or false })
+        nlog("ride #%d: player %d's ride in the train ends (%s): the body seen and solid again%s, the view let go; %s in %d ms",
+            r.id, r.player, outcome, #notes > 0 and (" (" .. table.concat(notes, "; ") .. ")") or "",
+            place and "stepping out at " .. NC.stations[r.to].name or "let go", RELEASE_MS + math.floor(waited))
+        Wait(RELEASE_MS)
+        -- 3. the move to the platform (faded, its landing watched), then the body let go
+        local function finish(placed)
+            local n2 = unholdBody(r)
+            for _, n in ipairs(n2) do notes[#notes + 1] = n end
+            nlog("ride #%d: player %d's ride in the train is over (%s): %d moves with the car (%d failed, %d skipped, %d not "
+                .. "needed: the car stood)%s%s", r.id, r.player, outcome, r.hops or 0, r.hopFails or 0, r.hopSkipped or 0,
+                r.hopsStill or 0, placed == false and "; NOT set down at the destination" or "",
+                #notes > 0 and (" -- " .. table.concat(notes, "; ")) or "")
+            over(r, outcome)
+        end
+        if place and Open77.players.get(r.player) then
+            stepOut(r, outcome, finish)
+        else
+            finish(nil)
+        end
+    end)
 end
 
 local function trainRun(r)
@@ -538,7 +584,9 @@ local function trainRun(r)
     if rides[r.player] ~= r or r.ending then return end
     if r.ack ~= true then
         stats.fellBack = stats.fellBack + 1
-        local notes = freeBody(r)
+        local notes = solidBody(r)
+        Wait(RELEASE_MS)
+        for _, n in ipairs(unholdBody(r)) do notes[#notes + 1] = n end
         nlog("ride #%d: player %d's game cannot ride in the train (%s): the hidden car instead%s", r.id, r.player,
             r.ack == false and tostring(r.ackWhy) or ("no answer in " .. ACK_MS .. " ms"),
             #notes > 0 and (" -- " .. table.concat(notes, "; ")) or "")
@@ -548,7 +596,6 @@ local function trainRun(r)
     stats.inTrain = stats.inTrain + 1
     nlog("ride #%d: player %d's game rides in the train (%s); the body follows the car every %d ms", r.id, r.player,
         tostring(r.ackWhy or "its view in the car"), HOP_MS)
-    fx(r, "drunk", 0.12, 2)
     local marks, nextM = r.marks, 1
     local to = NC.stations[r.to]
     notify(r.player, "info", ("NCART: doors closing. %s  (E twice: skip to %s)"):format(
@@ -567,7 +614,6 @@ local function trainRun(r)
             local m = marks[nextM]
             nlog("ride #%d: player %d at %.1f s: %s", r.id, r.player, el, m.text)
             notify(r.player, "info", ("NCART: %s"):format(m.text), m.kind == "stop" and 4000 or 5000)
-            if m.kind == "lift" then fx(r, "drunk", 0.2, 4) end
             nextM = nextM + 1
         end
         if T >= r.sched.T1 then
@@ -757,6 +803,16 @@ AddEventHandler("onResourceStop", function(name)
     for _, r in pairs(rides) do
         nlog("ride #%d: the resource stops during player %d's ride: stepping them out at %s", r.id, r.player, r.to)
         standUp(r, "the resource stopped")
+        if r.mode == "train" and not r.ended then
+            -- r30.1: no time left to wait -- seen and solid first, then free, and moved to the destination's platform
+            local notes = freeBody(r)
+            local a = NC.stations[r.to].def.arrive
+            local okC, pending, why = pcall(Open77.players.teleport, r.player, { x = a.x, y = a.y, z = a.z },
+                { heading = a.heading, fade = true, timeoutMs = 12000 })
+            nlog("ride #%d: player %d's body seen, solid and free again%s; moved to %s: %s", r.id, r.player,
+                #notes > 0 and (" (" .. table.concat(notes, "; ") .. ")") or "", NC.stations[r.to].name,
+                (okC and pending) and "asked" or ("REFUSED: " .. tostring(okC and why or pending)))
+        end
     end
 end)
 

@@ -88,7 +88,7 @@ R30_NCART = ("rides x0.50 between 20 and 110 s;", "rides in the train (the body 
 def new_run(mutate=None):
     """What the kit's crystal_palace logs as it starts: r29's start lines carried forward to r30."""
     text = r29_run()
-    for a, b in (("0.24.0", "0.25.0"), ("build r29", "build r30"), (", 167 sectors,", ", 169 sectors,"), R30_NCART,
+    for a, b in (("0.24.0", "0.25.1"), ("build r29", "build r30"), (", 167 sectors,", ", 169 sectors,"), R30_NCART,
                  ("2026-11-28 18:28:34.210 +00:00 [INF] [resource:crystal_palace_world] started generation=1",
                   "2026-11-28 18:28:34.194 +00:00 [INF] [resource:crystal_palace_theater] started generation=1\n"
                   "2026-11-28 18:28:34.210 +00:00 [INF] [resource:crystal_palace_world] started generation=1")):

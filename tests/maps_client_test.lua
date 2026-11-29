@@ -52,7 +52,7 @@ local S = CrystalPalace.mapClient
 
 H.run(H.now + 500)
 check("r29 map: the start line (levels, boards, NativeUI, card, key, /palacemap)", H.find(
-    "map: 0%.25%.0: 9 levels, 29 map boards; the map NativeUI; the prompt card; key E ok; /palacemap") ~= nil)
+    "map: 0%.25%.1: 9 levels, 29 map boards; the map NativeUI; the prompt card; key E ok; /palacemap") ~= nil)
 check("r29 map: away from the boards no prompt", count(cards) == 0)
 
 -- 1. in front of a board in the casino ring's spoke walkway (C1, by the lifts)

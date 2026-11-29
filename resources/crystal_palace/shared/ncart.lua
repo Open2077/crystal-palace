@@ -14,7 +14,7 @@
 --   ride to the line's train elevator junction, the spur under the walkway, the lift, the other spur, the other line.
 -- Pure Lua: no native is called here. Both sides load it after shared/station.lua.
 CrystalPalace = CrystalPalace or {}
-local NC = { VERSION = "0.25.0", EPOCH = 1790000000, ok = false, lines = {}, stations = {}, order = {} }
+local NC = { VERSION = "0.25.1", EPOCH = 1790000000, ok = false, lines = {}, stations = {}, order = {} }
 CrystalPalace.ncart = NC
 local LY = CrystalPalace.layout and CrystalPalace.layout.ncart
 NC.layout = LY

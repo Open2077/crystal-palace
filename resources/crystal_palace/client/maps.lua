@@ -8,7 +8,7 @@
 -- anywhere on the station. A game without NativeUI is told so once.
 -- Logged as "[crystal_palace] map: ..." in the game's Open77 log: the start line, the boards' prompt, the map opened and
 -- closed (the level, why), every failure (at most once a minute each); /cp_map prints the state.
-local VERSION = "0.25.0"
+local VERSION = "0.25.1"
 local BOARD_R, BOARD_DZ = 4.5, 3.0
 local SCAN_MS = 300
 local DOC = "ui/map.rml"

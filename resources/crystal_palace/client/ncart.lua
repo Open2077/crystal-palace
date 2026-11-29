@@ -24,7 +24,7 @@
 --     a view the game loses for good is told (crystal_palace:ncart:lost).
 -- Logged as "[crystal_palace] ncart: ..." in the game's Open77 log: the start line, the trains coming out and going in,
 -- the prompt, the list, every ride, every failure (at most once a minute each); /cp_ncart_client prints the state.
-local VERSION = "0.25.0"
+local VERSION = "0.25.1"
 local NEAR_M = 170.0              -- the trains come out this close to a station's boarding point ...
 local FAR_M = 200.0               -- ... and go in beyond this
 local TRAIN_R = 260.0             -- a train's props exist while its middle is this close to the player
@@ -401,12 +401,15 @@ local function hidePuppet(hide)
     end
 end
 
-local function fade(why)
+local function fade(why, holdMs)
     local SC = type(Open77) == "table" and Open77.screen or nil
-    if type(SC) ~= "table" or type(SC.transition) ~= "function" then return end
-    local ok, id, err = pcall(SC.transition, "fade", { durationMs = 400, holdMs = 250, fadeInMs = 450 })
-    if not ok or not id then failed("the fade (" .. why .. ")", ok and err or id) end
+    if type(SC) ~= "table" or type(SC.transition) ~= "function" then return false end
+    local ok, id, err = pcall(SC.transition, "fade", { durationMs = holdMs and 300 or 400, holdMs = holdMs or 250, fadeInMs = 450 })
+    if not ok or not id then failed("the fade (" .. why .. ")", ok and err or id) return false end
+    return true
 end
+local RELEASE_FADE_MS = 300            -- r30.1: the end of the ride: black after this long, then the view lets go (a cut)
+local RELEASE_HOLD_MS = 2600           -- ... black this long while the server moves the body to the platform
 
 --- where the view is for view n in the car at pose p: the eye and a point it looks at
 local function viewOf(r, p, T)
@@ -523,19 +526,93 @@ local function activate(C, r, blend)
 end
 
 --- the view back to the player, this game's cars gone, the avatar seen
-local function trainOff(r, why)
+local function viewReport(r, final)
+    local m = r.vm
+    if not m or m.n == 0 then return end
+    log("ride #%s: the view %s: %d frame(s), off the set place by at most %.2f m (in height %.2f m); %d jump(s) over "
+        .. "0.5 m (%d right after the body moved, %d body move(s)); the largest frame step %.2f m", tostring(r.id),
+        final and "over the whole ride" or ("over the last %.0f s"):format((nowMs() - m.since) / 1000), m.n, m.maxD, m.maxDz,
+        m.jumps, m.jumpsAtMove, m.moves, m.maxStep)
+    if not final then r.vm = { n = 0, maxD = 0, maxDz = 0, jumps = 0, jumpsAtMove = 0, moves = 0, maxStep = 0, since = nowMs(),
+                               all = m.all } end
+end
+
+local function trainOff(r, why, cut)
     if not r or r.off then return end
     r.off = true
     local C = camApi()
     if C and r.cam then
-        if hold(C, r) and type(C.deactivate) == "function" then pcall(C.deactivate, { blendMs = (why == "arrived" or why == "skipped to the destination") and 500 or 0 }) end
+        if hold(C, r) and type(C.deactivate) == "function" then
+            pcall(C.deactivate, { blendMs = (not cut and (why == "arrived" or why == "skipped to the destination")) and 500 or 0 })
+        end
         if type(C.destroy) == "function" then pcall(C.destroy, r.cam) end
     end
     r.cam = nil
     carsIn(r)
     hidePuppet(false)
-    log("ride #%s: the view in the train let go (%s) after %.0f s, %d time(s) taken back, view %s", tostring(r.id),
-        tostring(why), (nowMs() - r.at) / 1000, r.retaken or 0, VIEWS[r.view or 1])
+    log("ride #%s: the view in the train let go (%s%s) after %.0f s, %d time(s) taken back, view %s", tostring(r.id),
+        tostring(why), cut and ", a cut under the fade" or "", (nowMs() - r.at) / 1000, r.retaken or 0, VIEWS[r.view or 1])
+    if r.vm and r.vm.all then
+        local a = r.vm.all
+        log("ride #%s: the view over the whole ride: %d frame(s), off the set place by at most %.2f m (in height %.2f m); "
+            .. "%d jump(s) over 0.5 m (%d right after the body moved, %d body move(s)); the largest frame step %.2f m",
+            tostring(r.id), a.n, a.maxD, a.maxDz, a.jumps, a.jumpsAtMove, a.moves, a.maxStep)
+    end
+end
+
+--- r30.1: where the view really was (Open77.camera.view, the game's last camera) against where this game put it, and
+--- the body's moves: what makes a view bob or jump shows in the log (every 10 s, and for the whole ride)
+local function viewMeasure(r, C, eye, prevEye)
+    if type(C.view) ~= "function" then return end
+    local okV, v = pcall(C.view)
+    local vp = okV and type(v) == "table" and type(v.position) == "table" and v.position or nil
+    if not vp or type(vp.x) ~= "number" then return end
+    if not r.vm then
+        local z = { n = 0, maxD = 0, maxDz = 0, jumps = 0, jumpsAtMove = 0, moves = 0, maxStep = 0 }
+        r.vm = { n = 0, maxD = 0, maxDz = 0, jumps = 0, jumpsAtMove = 0, moves = 0, maxStep = 0, since = nowMs(), all = z }
+    end
+    local m, a = r.vm, r.vm.all
+    -- the game's camera of the last frame is the place set this frame or the one before
+    local function off(e)
+        if not e then return math.huge, math.huge end
+        local dx, dy, dz = vp.x - e.x, vp.y - e.y, vp.z - e.z
+        return math.sqrt(dx * dx + dy * dy + dz * dz), math.abs(dz)
+    end
+    local d1, z1 = off(eye)
+    local d2, z2 = off(prevEye)
+    local d, dz = math.min(d1, d2), (d1 <= d2) and z1 or z2
+    local step = 0.0
+    if r.viewSkip and r.viewSkip > 0 then
+        r.viewSkip = r.viewSkip - 1                    -- V changed the view: these frames' step is the change itself
+    elseif r.lastView then
+        local dx, dy, dz2 = vp.x - r.lastView.x, vp.y - r.lastView.y, vp.z - r.lastView.z
+        step = math.sqrt(dx * dx + dy * dy + dz2 * dz2)
+    end
+    r.lastView = { x = vp.x, y = vp.y, z = vp.z }
+    local bx, by, bz = here()
+    local moved = false
+    if bx and r.lastBody then
+        local dx, dy, dz3 = bx - r.lastBody.x, by - r.lastBody.y, bz - r.lastBody.z
+        if dx * dx + dy * dy + dz3 * dz3 > 4.0 then moved = true end
+    end
+    if bx then r.lastBody = { x = bx, y = by, z = bz } end
+    r.vframe = (r.vframe or 0) + 1                   -- frames measured in this ride (the windows' counts restart)
+    if moved then r.bodyMovedAt = r.vframe end
+    local atMove = r.bodyMovedAt ~= nil and r.vframe - r.bodyMovedAt <= 2
+    for _, t in ipairs({ m, a }) do
+        t.n = t.n + 1
+        if d < math.huge then
+            if d > t.maxD then t.maxD = d end
+            if dz > t.maxDz then t.maxDz = dz end
+            if d > 0.5 then
+                t.jumps = t.jumps + 1
+                if atMove then t.jumpsAtMove = t.jumpsAtMove + 1 end
+            end
+        end
+        if step > t.maxStep then t.maxStep = step end
+        if moved then t.moves = t.moves + 1 end
+    end
+    if nowMs() - m.since >= 10000 then viewReport(r, false) end
 end
 
 local function trainLoop(r)
@@ -560,6 +637,12 @@ local function trainLoop(r)
                 local ok2, res2, why2 = pcall(C.lookAt, r.cam, aim)
                 if not ok2 or res2 == false then failed("aiming the view", ok2 and why2 or res2) end
             end
+            if joinAt and not r.joined and T >= joinAt then
+                r.joined = true
+                r.viewSkip = 3                             -- the change of trains: a cut under the fade, not a jump
+            end
+            viewMeasure(r, C, eye, r.prevEye)
+            r.prevEye = eye
             if joinAt and not r.faded and T >= joinAt - 0.45 then
                 r.faded = true
                 fade("the change of trains")
@@ -680,6 +763,24 @@ RegisterNetEvent("crystal_palace:ncart:ride", function(msg)
     end
 end)
 
+-- r30.1: the server ends the ride in the train (arrived, skipped, the view lost): the screen goes black, the view lets go
+-- of the car (a cut, under the black), the server moves the body to the platform under its own fade
+RegisterNetEvent("crystal_palace:ncart:release", function(msg)
+    local r = S.ride
+    if type(msg) ~= "table" or not r or r.mode ~= "train" or tostring(msg.id) ~= tostring(r.id) then
+        log("a stray ride end from the server (%s): dropped", type(msg) == "table" and tostring(msg.id) or type(msg))
+        return
+    end
+    if r.off or r.releasing then return end
+    r.releasing = true
+    local faded = msg.place ~= false and fade("the ride's end", RELEASE_HOLD_MS)
+    log("ride #%s: the server ends the ride (%s): %s", tostring(r.id), tostring(msg.why),
+        faded and "black, then the view lets go" or "the view lets go")
+    SetTimeout(faded and RELEASE_FADE_MS or 0, function()
+        if S.ride == r or S.ride == nil then trainOff(r, tostring(msg.why), true) end
+    end)
+end)
+
 RegisterNetEvent("crystal_palace:ncart:refused", function(msg)
     log("the server refused the ride: %s", tostring(type(msg) == "table" and msg.why or msg))
 end)
@@ -730,6 +831,7 @@ local function onView()
     if not (r and r.mode == "train" and not r.off) then return end
     r.view = (r.view or 1) % #VIEWS + 1
     S.lastView = r.view
+    r.viewSkip = 3                       -- the view's measure: the step to the new view (a frame or two late) is no jump
     log("ride #%s: the view: %s", tostring(r.id), VIEWS[r.view])
     if ui then pcall(function() ui:merge("ncart", { keys = ("V  VIEW (%s)     E E  SKIP TO %s"):format(VIEWS[r.view]:upper(),
         r.toName:upper()) }) end) end

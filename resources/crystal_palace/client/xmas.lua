@@ -14,7 +14,7 @@
 -- Logged as "[crystal_palace] xmas: ..." in the game's Open77 log: the props made and removed and why, the clock (the
 -- server's or, while it has not answered, the game's own), every failure (at most once a minute each), a summary every
 -- SUMMARY_MS while near. /cp_xmas prints the state.
-local VERSION = "0.25.0"
+local VERSION = "0.25.1"
 local NEAR_M, FAR_M = 90.0, 110.0
 local SCAN_MS = 500
 local STEP_MS = 30                 -- the train and the lamp move this often while near (every other frame at 60)

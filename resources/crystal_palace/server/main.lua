@@ -11,7 +11,7 @@
 local cfg = CrystalPalace.config
 local layout = CrystalPalace.layout
 local RESOURCE = GetCurrentResourceName()
-local VERSION = "0.25.0"
+local VERSION = "0.25.1"
 
 local function log(fmt, ...)
     print(("[crystal_palace] " .. fmt):format(...))
@@ -276,7 +276,8 @@ function CrystalPalace.landingOf(playerId) return landing[tonumber(playerId) or 
 --- started, or false, reason.
 --- onDone(placed|nil, reason) runs when it is over. opts.fade (default true), opts.settleMs: the player's game's own
 --- budget to settle the body (the platform's teleport timeoutMs, 1000..30000; default 30000 for a move further than
---- FAR_M or from an unknown place -- it streams a whole new area -- else 12000).
+--- FAR_M or from an unknown place -- it streams a whole new area -- else 12000). opts.guard (r30.1): the landing is
+--- watched (and fall damage off meanwhile) however short the move -- NCART's step out of the train onto a platform.
 local function travel(playerId, where, why, onDone, opts)
     playerId = tonumber(playerId)
     if not playerId then return false, "invalid_player" end
@@ -289,6 +290,7 @@ local function travel(playerId, where, why, onDone, opts)
     local from = Open77.players.position(playerId)
     local dist = from and CrystalPalace.distance(from, dest) or nil
     local far = dist == nil or dist > FAR_M
+    local guarded = far or (opts and opts.guard == true)
     local settleMs = math.floor(tonumber(opts and opts.settleMs) or (far and 30000 or 12000))
     settleMs = math.max(1000, math.min(30000, settleMs))
     -- a landing still being watched ends here; its fall shield carries over to a new move across the map
@@ -297,8 +299,8 @@ local function travel(playerId, where, why, onDone, opts)
     local shield = false
     if prev and prev.shield then
         prev.shield = false
-        if far then shield = true else shieldOff(playerId) end
-    elseif far then
+        if guarded then shield = true else shieldOff(playerId) end
+    elseif guarded then
         shield = shieldOn(playerId)
     end
     local started = GetGameTimer()
@@ -345,7 +347,7 @@ local function travel(playerId, where, why, onDone, opts)
             tostring(placed.state), fmtPos(placed), okB and tostring(nowBucket) or "?", (CrystalPalace.describe(placed)))
         skyFor(playerId, bucket == cfg.bucket, "arrived at " .. label)
         remember({ player = playerId, to = label, ok = true, state = placed.state, ms = ms, why = why })
-        if far and (tonumber(lcfg.guardMs) or 12000) > 0 then
+        if guarded and (tonumber(lcfg.guardMs) or 12000) > 0 then
             watchLanding(playerId, dest, bucket, label, shield)
         elseif shield then
             shieldOff(playerId)

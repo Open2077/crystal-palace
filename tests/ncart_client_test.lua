@@ -112,10 +112,10 @@ local function nowT() return U0 + H.now / 1000 - NC.EPOCH end
 H.run(H.now + 1000)
 if MODE == "noprops" then
     check("r29 ncart client (no props): the start line says the trains are not shown", H.find(
-        "ncart: 0%.25%.0: 4 lines, 24 stations; trains NOT shown %(no Open77%.props%); the list NativeUI; the prompt card; key E ok") ~= nil)
+        "ncart: 0%.25%.1: 4 lines, 24 stations; trains NOT shown %(no Open77%.props%); the list NativeUI; the prompt card; key E ok") ~= nil)
 else
     check("r29 ncart client: the start line (lines, stations, props, NativeUI, card, key)", H.find(
-        "ncart: 0%.25%.0: 4 lines, 24 stations; trains as this game's props; the list NativeUI; the prompt card; key E ok") ~= nil)
+        "ncart: 0%.25%.1: 4 lines, 24 stations; trains as this game's props; the list NativeUI; the prompt card; key E ok") ~= nil)
 end
 check("r29 ncart client: far from the stations nothing is made and the clock is not asked", count(props) == 0 and count(cards) == 0
     and asks("crystal_palace:clock") == 0)

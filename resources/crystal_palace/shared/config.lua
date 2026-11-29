@@ -93,6 +93,7 @@ CrystalPalace.config = {
         hopMs = 2000,                  -- r30: in the train, the body is moved along with the car this often ...
         leadS = 1.0,                   -- ... to where the car will be this many seconds later
         ackMs = 6000,                  -- r30: a game that has not taken the view in the car by then rides in the hidden car
+        releaseMs = 800,               -- r30.1: at the end, the body seen and solid again this long before it is moved and let go
         boardRadius = 14.0,            -- this close to a station's boarding point (and within boardDz up or down) boards
         boardDz = 3.5,
         graceS = 3.0,                  -- a train that left this long ago still takes a player who pressed E in time
@@ -105,7 +106,8 @@ CrystalPalace.config = {
         sitTries = 4,                  -- the chair posture asked again this many times (a fresh move is refused a moment)
         forward = 0.40, up = 0.05,     -- the posture's chair: in front of the seat's pivot, over the car's floor
         standMs = 1200,                -- between standing up and stepping out
-        fx = true,                     -- a little sway at departure and in the train elevator (Open77.effects.screen)
+        fx = false,                    -- r30.1: off (riders saw it as the view bobbing); true: a little sway at departure and
+                                       -- in the train elevator in the hidden car (Open77.effects.screen); never in the train
     },
 
     shuttle = {

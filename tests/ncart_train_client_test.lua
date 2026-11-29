@@ -109,10 +109,18 @@ if MODE ~= "nocamera" then
             view.activations = view.activations + 1
             return true
         end,
-        deactivate = function()
+        deactivate = function(o)
             view.held, view.active = false, nil
             view.deactivations = view.deactivations + 1
+            view.lastOff = o
             return true
+        end,
+        view = function()                    -- r30.1: what the game's camera shows (the set place, plus view.off: a bob)
+            local c = view.active and cams[view.active]
+            if not c then return nil end
+            local o = view.off or { x = 0, y = 0, z = 0 }
+            return { position = { x = c.pos.x + o.x, y = c.pos.y + o.y, z = c.pos.z + o.z }, forward = { x = 1, y = 0, z = 0 },
+                     fov = c.fov or 60 }
         end,
         destroy = function(id)
             cams[id] = nil
@@ -183,7 +191,7 @@ local function d3(a, b) return math.sqrt((a.x - b.x) ^ 2 + (a.y - b.y) ^ 2 + (a.
 
 H.run(H.now + 1000)
 check("r30 ncart client: the start line (the V key too)", H.find(
-    "ncart: 0%.25%.0: 4 lines, 24 stations; trains as this game's props; the list NativeUI; the prompt card; key E ok, V ok") ~= nil)
+    "ncart: 0%.25%.1: 4 lines, 24 stations; trains as this game's props; the list NativeUI; the prompt card; key E ok, V ok") ~= nil)
 -- onto Table Games' platform: the clock is asked, the trains come out
 local b = N.stations.NC2.board
 player.x, player.y, player.z = b.x, b.y, b.z
@@ -225,6 +233,15 @@ check("r30 ncart client: the view rides with the car (a seat: 3 m back, 1.25 m r
     and cam.moves > 1000, { d = d3(cam.pos, seatEye(p)), moves = cam.moves })
 int = byModel("ue_metro_train_01.ent")
 check("r30 ncart client: ...and so does the car's interior", #int == 1 and math.abs(int[1].pos.x - (p.x + math.cos(math.rad(p.hdg)) * 0.92)) < 0.8)
+check("r30.1 ncart client: the view measured every frame, said every 10 s (a steady view: on the set place, no jumps)", H.find(
+    "ride #11: the view over the last 1%d s: %d+ frame%(s%), off the set place by at most 0%.00 m %(in height 0%.00 m%); 0 jump%(s%) "
+    .. "over 0%.5 m %(0 right after the body moved, 0 body move%(s%)%)") ~= nil)
+-- a bob of 0.8 m for 3 frames while the body is moved 30 m (as a move with the car would): counted, and at the move
+view.off = { x = 0, y = 0, z = 0.8 }
+player.x = player.x + 30
+H.run(H.now + 3 * 16)
+view.off = nil
+H.run(H.now + 100)
 local kOwn = 0
 for _, pr in pairs(props) do if pr.model:find("public_train_a", 1, true) and math.sqrt((pr.pos.x - p.x) ^ 2 + (pr.pos.y - p.y) ^ 2) < 15 then kOwn = kOwn + 1 end end
 check("r30 ncart client: the real trains are out round the car (its own train's parts at it), wherever the body is",
@@ -244,11 +261,28 @@ keys.cp_ncart_use.fn()
 H.run(H.now + 100)
 local sk = lastSent("crystal_palace:ncart:skip")
 check("r30 ncart client: E twice: the server is asked to skip", sk and sk.payload.id == 11 and H.find("ride #11: E twice: skipping to Champagne Bar") ~= nil)
+-- r30.1: the server ends the ride first (before it moves the body to the platform), then says it is over
+local fades0 = #fades
+local function release(msg) for _, fn in ipairs(H.net["crystal_palace:ncart:release"] or {}) do fn(msg) end end
+release({ id = 11, why = "skipped to the destination", place = true })
+H.run(H.now + 100)
+check("r30.1 ncart client: the server ends the ride: black (held while the body is moved), the view still in the car (logged)",
+    #fades == fades0 + 1 and fades[#fades].kind == "fade" and fades[#fades].opts.holdMs == 2600 and view.held and H.find(
+    "ride #11: the server ends the ride %(skipped to the destination%): black, then the view lets go") ~= nil, #fades - fades0)
+H.run(H.now + 400)
+check("r30.1 ncart client: ...then the view lets go of the car under the black (a cut), the camera and the interior gone, the "
+    .. "avatar seen (logged)", view.deactivations == 1 and view.lastOff and view.lastOff.blendMs == 0 and count(cams) == 0 and
+    #byModel("ue_metro") == 0 and puppet.visible == true and H.find("ride #11: the view in the train let go %(skipped to the "
+    .. "destination, a cut under the fade%) after %d+ s, 0 time%(s%) taken back, view the aisle") ~= nil, view.lastOff)
+check("r30.1 ncart client: the view over the whole ride said (the bob counted, at the body's move)", H.find(
+    "ride #11: the view over the whole ride: %d+ frame%(s%), off the set place by at most 0%.80 m %(in height 0%.80 m%); [1-3] "
+    .. "jump%(s%) over 0%.5 m %([1-3] right after the body moved, 1 body move%(s%)%); the largest frame step 0%.8%d m") ~= nil)
+release({ id = 11, why = "skipped to the destination", place = true })
 start({ op = "end", id = 11, why = "skipped to the destination" })
 H.run(H.now + 300)
-check("r30 ncart client: the end: the view given back (blended), the camera and the interior gone, the avatar seen (logged)",
-    view.deactivations == 1 and count(cams) == 0 and #byModel("ue_metro") == 0 and puppet.visible == true and
-    d.model.mode == "" and H.find("ride #11: the view in the train let go %(skipped to the destination%) after %d+ s, 0 time%(s%) taken back, view the aisle") ~= nil)
+check("r30 ncart client: the end: the ride over (the view let go once), the strip gone (logged)",
+    view.deactivations == 1 and count(cams) == 0 and puppet.visible == true and d.model.mode == "" and
+    H.find("ride #11 over: skipped to the destination") ~= nil, view.deactivations)
 
 -- 2. another line: Champagne Bar -> Resort Lobby (the train elevator's car runs alone, a fade at the change)
 b = N.stations.NC5.board
@@ -295,6 +329,10 @@ H.run(H.now + 300)
 sch = startFor(13, "NC15", "NC16")
 H.run(H.now + 2000)
 check("r30 ncart client: a third ride in the train", view.held and puppet.visible == false)
+for _, fn in ipairs(H.net["crystal_palace:ncart:release"] or {}) do fn({ id = 99, why = "arrived", place = true }) end
+H.run(H.now + 500)
+check("r30.1 ncart client: a ride end for another ride: logged, dropped (the view kept)", view.held and H.find(
+    "a stray ride end from the server %(99%): dropped") ~= nil)
 for _, fn in ipairs(H.handlers["onResourceStop"] or {}) do fn("crystal_palace") end
 H.run(H.now + 300)
 check("r30 ncart client: the resource stopping gives the view back (logged)", not view.held and puppet.visible == true and

@@ -127,7 +127,7 @@ local function near(p, q, r) return math.sqrt((p.x - q.x) ^ 2 + (p.y - q.y) ^ 2 
 
 H.run(H.now + 500)
 check("r29 ncart server: the start line (lines, stations, seats, timing, the train elevator)", H.find(
-    "ncart: 0%.25%.0: 4 lines, 24 stations, 28 seats in the car %(sector NCR%); trains 20 m/s, 1%.2 m/s2, 20 s at a stop; rides "
+    "ncart: 0%.25%.1: 4 lines, 24 stations, 28 seats in the car %(sector NCR%); trains 20 m/s, 1%.2 m/s2, 20 s at a stop; rides "
     .. "in the hidden car %(in the car x0%.50 between 20 and 110 s%); the train elevator joins 4 lines %(landings PL ") ~= nil)
 check("r29 ncart shared: four lines in loop order with their stations, a timetable each", NC.ok and #NC.order == 4 and
     #NC.lines.PL.stops == 6 and #NC.lines.RL.stops == 7 and #NC.lines.RS.stops == 6 and #NC.lines.PH.stops == 5 and
@@ -187,7 +187,7 @@ check("r29 ncart server: aboard: moved into the hidden car (bucket 77) and sat d
     and P[1].bucket == 77 and H.find("ncart: ride #1: player 1 sits down in seat 1 of the car") ~= nil)
 check("r29 ncart server: the seat's third person on (crystal_palace:seat)", #events("crystal_palace:seat", 1, s0) >= 1 and
     events("crystal_palace:seat", 1, s0)[1].payload.seated == true)
-check("r29 ncart server: doors closing, the next stop said, a little sway", lastNote(1):find("NCART: doors closing%. Next: Starlight Lounge") ~= nil)
+check("r29 ncart server: doors closing, the next stop said", lastNote(1):find("NCART: doors closing%. Next: Starlight Lounge") ~= nil)
 H.run(H.now + math.floor(rideS * 1000) - 500)
 check("r29 ncart server: the stops passed are said (Starlight Lounge, Cashier)", H.find("ncart: ride #1: player 1 at %d+%.%d s: Starlight Lounge") ~= nil
     and H.find("ncart: ride #1: player 1 at %d+%.%d s: Cashier") ~= nil)
@@ -222,8 +222,9 @@ for _, e in ipairs(H.sent) do if e.fx then fx0 = fx0 + 1 end end
 H.run(H.now + settleMs + math.floor(rideS * 1000) + 3000 + settleMs)
 local fx1 = 0
 for _, e in ipairs(H.sent) do if e.fx then fx1 = fx1 + 1 end end
-check("r29 ncart server: the train elevator said and swayed", H.find("ncart: ride #2: player 1 at %d+%.%d s: Train elevator: up to the Resort Line") ~= nil
-    and fx1 > fx0)
+check("r30.1 ncart server: the train elevator said, no sway (config.ncart.fx is off: riders saw it as the view bobbing)",
+    H.find("ncart: ride #2: player 1 at %d+%.%d s: Train elevator: up to the Resort Line") ~= nil and fx1 == fx0 and fx0 == 0,
+    { before = fx0, after = fx1 })
 check("r29 ncart server: ...and stepped out at Resort Lobby", near(P[1].pos, N.stations.NC15.arrive, 0.01) and
     H.find("ncart: ride #2: player 1 stepped out at Resort Lobby %(NC15%)") ~= nil)
 
@@ -285,7 +286,7 @@ check("r29 ncart server: the freed seat is taken again (seat 1)", H.find("ncart:
 H.command("cp_ncart", 0, {})
 H.run(H.now + 100)
 check("r29 ncart server: /cp_ncart prints the counts, each line's trains and the rides", H.find(
-    "ncart: NCART 0%.25%.0 on the server's wall clock %(T %d+%.%d%): rides asked %d+, refused %d+, started 5, arrived 2, walked off 1, left 1, failed 0") ~= nil
+    "ncart: NCART 0%.25%.1 on the server's wall clock %(T %d+%.%d%): rides asked %d+, refused %d+, started 5, arrived 2, walked off 1, left 1, failed 0") ~= nil
     and H.find("ncart:   Ring Line %(7 stops, a lap %d+ s, a train every %d+ s%): 1 ") ~= nil and H.find("ncart:   ride #5: player 5 NC12 %-> NC13") ~= nil)
 H.command("ncart", 1, {})
 H.run(H.now + 100)

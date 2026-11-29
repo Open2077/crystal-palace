@@ -115,7 +115,7 @@ end
 walkTo(-1400, 120, 20)
 H.run(H.now + 3000)
 check("r29 xmas: the start line names the tree, the train and the show", H.find(
-    "xmas: 0%.25%.0: the Christmas tree at %-14981%.5 10496%.5: a 5%-car train round r 6%.0 at 1%.15 m/s, 4 coloured strands, 4 glows") ~= nil)
+    "xmas: 0%.25%.1: the Christmas tree at %-14981%.5 10496%.5: a 5%-car train round r 6%.0 at 1%.15 m/s, 4 coloured strands, 4 glows") ~= nil)
 check("r29 xmas: far from the tree nothing is made and the clock is not asked", count(props) == 0 and asks("crystal_palace:clock") == 0)
 
 -- 2. the player walks onto the Sky Deck (the arrival point, ~21 m from the tree)

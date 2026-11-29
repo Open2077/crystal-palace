@@ -6,7 +6,7 @@
 -- question is dropped. Logged as "[crystal_palace] terrarium: ..." -- the first question of each player, a summary
 -- every SUMMARY_MS when anything was asked.
 local log = CrystalPalace.log
-local VERSION = "0.25.0"
+local VERSION = "0.25.1"
 local SUMMARY_MS = 600000
 
 local lastAsk = {}         -- playerId -> GetGameTimer() of their last answered question
