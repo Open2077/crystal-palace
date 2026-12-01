@@ -3015,6 +3015,15 @@ crystal-palace/
 
 ## Known limits and what still needs an in-game check
 
+- **New in r32, to check in game: NCART's second track.** Checked with the world checks (both tracks of every loop
+  clear of every project's collisions every 2 m, B's troughs and ride floor, every ride on the far track's train
+  every 2 s) and in NCWE Studio (700 rays along track B's station straights, by the spurs and through the tunnels:
+  nothing in the way; the hull's main part 65,518 vertices after the new cut); the timetable, the boarding, the
+  refusals, the doors' track, the drawing on track B, the boards and the prompt tested against stand-ins. Not yet seen
+  in a game: the far track's train standing across from the platform, a ride on it, the Ring and Resort spurs' new
+  level stretch beside track B. Riders still do not see one another inside a train: each rider's body is hidden for
+  the ride and moved under the car, and the game has no way yet to move a seated stand-in with a train (a local
+  mannequin, `Open77.puppets.createLocal`, stands where it is made).
 - **New in r30, to check in game: the opera house, the ride in the train, the berths.** Seen in NCWE Studio (the
   bridge, the foyer, the hall, the tiers and boxes, the stage, the hull, the berths round the three ships) and
   checked by the world checks (the walk from the North Lift's door to the foyer on one sealed floor, the stage's
