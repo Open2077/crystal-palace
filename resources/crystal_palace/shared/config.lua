@@ -90,7 +90,12 @@ CrystalPalace.config = {
     ncart = {
         command = "ncart",             -- /ncart <station id or name>: board from the platform you stand on (everyone)
         ride = "train",                -- r30: "train" (in the real train) or "car" (r29's hidden car, the scaled time)
-        hopMs = 2000,                  -- r30: in the train, the body is moved along with the car this often ...
+        -- r31: who moves the rider's body in the train: "client" (the rider's own game, every frame, its view riding on
+        -- the body -- smooth) or "server" (this server every hopMs, as r30.1; a game that cannot move its body gets this)
+        body = "client",
+        watchM = 40.0,                 -- r31: the game moves the body: one found further than this from the car ...
+        watchMisses = 3,               -- ... this many seconds in a row, and the server moves it from then on
+        hopMs = 2000,                  -- r30: in the train, the body is moved along with the car this often (by the server) ...
         leadS = 1.0,                   -- ... to where the car will be this many seconds later
         ackMs = 6000,                  -- r30: a game that has not taken the view in the car by then rides in the hidden car
         releaseMs = 800,               -- r30.1: at the end, the body seen and solid again this long before it is moved and let go
@@ -108,6 +113,13 @@ CrystalPalace.config = {
         standMs = 1200,                -- between standing up and stepping out
         fx = false,                    -- r30.1: off (riders saw it as the view bobbing); true: a little sway at departure and
                                        -- in the train elevator in the hidden car (Open77.effects.screen); never in the train
+        -- r31: a seat for every rider: each car has perSide seats a side (2 x 14 = 28 a car, 56 a train of two), the first
+        -- y0 m from the car's middle (towards its tail), dy apart, x m out from the aisle; the rider's view sits there,
+        -- turned yaw degrees towards the aisle. A train with no seat free (in the car the ride needs) refuses the ride.
+        seats = { perSide = 14, x = 1.25, y0 = -8.0, dy = 1.0, yaw = 70.0 },
+        doorsMs = 200,                 -- r31: the server reads every station's doors this often and sends each change
+        sounds = true,                 -- r31: the game's own NCART sounds (each game: client/ncart_fx.lua)
+        screens = true,                -- r31: the station boards' and the car's screens drawn by each game (Open77.screens)
     },
 
     shuttle = {

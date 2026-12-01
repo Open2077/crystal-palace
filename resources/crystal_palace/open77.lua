@@ -1,5 +1,5 @@
 resource "crystal_palace"
-version "0.25.1"
+version "0.26.0"
 auto_start true
 
 -- The station's geometry (shared/station.lua, generated with the world build) runs on both sides: the server logs and
@@ -44,6 +44,9 @@ client_script "client/clock.lua"
 client_script "client/xmas.lua"
 -- r29: NCART in the game: the trains, the platforms' prompt, the destinations' list, the ride strip
 client_script "client/ncart.lua"
+-- r31: the platforms and the car come alive: the platform screen doors' leaves and the doors on the server's word, the
+-- station boards' and the car's screens (Open77.screens: world.props), the game's own NCART sounds (world.effects)
+client_script "client/ncart_fx.lua"
 -- r29: the palace's map at its map boards (and /palacemap): one picture a level, a "you are here" marker
 client_script "client/maps.lua"
 client_script "client/brendan.lua"
@@ -56,7 +59,7 @@ client_script "client/cctv.lua"
 -- r26: the airlock's sounds (the announcer, Windows' text-to-speech made a PA; the vent, the release and the seal,
 -- synthesized); r26b: each game plays them on the server's cue (client/airlock.lua); r26c: Brendan's voice -- every line he
 -- says has its clip (server/brendan_voice.lua), played at the machine by each game near (client/brendan.lua)
-files { "ui/monitor.rml", "ui/zone.rml", "ui/cctv.rml", "ui/ncart.rml", "ui/map.rml", "ui/maps/*.png", "audio/brendan/*.mp3",
+files { "ui/monitor.rml", "ui/zone.rml", "ui/cctv.rml", "ui/ncart.rml", "ui/ncart_board.rml", "ui/ncart_car.rml", "ui/map.rml", "ui/maps/*.png", "audio/brendan/*.mp3",
         "audio/airlock_vent.mp3", "audio/airlock_release.mp3", "audio/airlock_seal.mp3",
         "audio/airlock_pressure_zira.mp3", "audio/airlock_welcome_zira.mp3", "audio/airlock_departure_zira.mp3",
         "audio/airlock_pressure_david.mp3", "audio/airlock_welcome_david.mp3", "audio/airlock_departure_david.mp3",
@@ -96,10 +99,12 @@ web_ui_auto_create false
 -- r30: NCART's ride in the real train uses the same levers (server/ncart.lua: the rider's body hidden, non-solid, held
 -- still and moved along with the car by players.teleport; client/ncart.lua: camera.script for the view in the car,
 -- players.local.visibility for the avatar, world.props for its own car's interior) and screen.effects (the fade over
--- the change of trains).
+-- the change of trains). r31: player.travel -- the rider's own game moves the body with the car every frame
+-- (client/ncart.lua: Open77.travel.teleport, the view riding on the body); players.controls -- the mouse kept from turning the
+-- body meanwhile (Open77.players.freezeRotation).
 permissions { "players.teleport", "players.life.read", "players.life.falldamage", "players.animations.control",
               "players.screenfx", "world.environment", "network.events", "acl.read", "perspective.policy",
               "world.elevators", "elevators.read", "ui.vanilla.hud", "world.doors", "input.actions",
               "players.stats.apply", "players.damage.apply", "world.props", "audio.network", "world.effects",
               "audio.play", "camera.script", "players.local.visibility", "players.life.visibility", "players.life.ghost",
-              "players.life.freeze", "voice.manage", "screen.effects" }
+              "players.life.freeze", "voice.manage", "screen.effects", "player.travel", "players.controls" }

@@ -1,0 +1,54 @@
+<rml>
+<head>
+    <title>NCART board</title>
+    <link type="text/rcss" href="nui://open77/open77.rcss"/>
+    <style>
+        /* r31: an NCART station board, drawn on the platform's timetable screens (Open77.screens, 1280 x 536: dp = 0.5 px).
+           client/ncart_fx.lua fills the model "board" every half second from the server's clock and its word on the doors. */
+        body, #root { width: 100%; height: 100%; background-color: #05090f; }
+        #root { flex-direction: column; }
+        #bar { height: 22dp; }
+        #head { flex-direction: row; align-items: center; padding: 18dp 44dp 0dp 44dp; }
+        #logo { font-family: "Chakra Petch"; font-size: 64dp; color: #f2f6f8; letter-spacing: 10dp; }
+        #line { font-family: "Chakra Petch"; font-size: 52dp; color: #f2f6f8; margin-left: 30dp; flex: 1; }
+        #clock { font-family: "Roboto Mono"; font-size: 52dp; color: #9aa6b4; letter-spacing: 4dp; }
+        #station { display: block; font-family: "Chakra Petch"; font-size: 96dp; color: #f2f6f8; padding: 6dp 44dp 0dp 44dp; }
+        #rows { flex-direction: row; padding: 16dp 44dp 0dp 44dp; align-items: flex-end; }
+        #nextbox { flex-direction: column; flex: 1; }
+        .label { font-family: "Roboto Mono"; font-size: 34dp; color: #9aa6b4; letter-spacing: 6dp; }
+        #next { font-family: "Chakra Petch"; font-size: 210dp; color: #e8b04a; }
+        #next.now { color: #8affc1; }
+        #side { flex-direction: column; align-items: flex-end; }
+        #state { font-family: "Chakra Petch"; font-size: 64dp; color: #8affc1; }
+        #state.closing { color: #ff8a5c; }
+        #state.away { color: #9aa6b4; }
+        #then { font-family: "Roboto Mono"; font-size: 48dp; color: #c9a45c; margin-top: 12dp; }
+        #track { height: 14dp; margin: 18dp 44dp 0dp 44dp; background-color: #1b2a3d; }
+        #fill { height: 14dp; }
+        #foot { display: block; font-family: "Roboto Mono"; font-size: 28dp; color: #66717e; letter-spacing: 3dp; padding: 14dp 44dp 0dp 44dp; }
+    </style>
+</head>
+<body data-model="board">
+<div id="root">
+    <div id="bar" data-style-background-color="color"></div>
+    <div id="head">
+        <span id="logo">NCART</span>
+        <span id="line">{{line}}</span>
+        <span id="clock">{{clock}}</span>
+    </div>
+    <span id="station">{{station}}</span>
+    <div id="rows">
+        <div id="nextbox">
+            <span class="label">NEXT TRAIN</span>
+            <span id="next" data-class-now="now">{{next}}</span>
+        </div>
+        <div id="side">
+            <span id="state" data-class-closing="closing" data-class-away="away">{{state}}</span>
+            <span id="then">{{after}}</span>
+        </div>
+    </div>
+    <div id="track"><div id="fill" data-style-width="pct + '%'" data-style-background-color="color"></div></div>
+    <span id="foot">{{foot}}</span>
+</div>
+</body>
+</rml>

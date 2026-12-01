@@ -34,7 +34,8 @@ def plan_hall(LN, S, spec, z_p, z_f):
     slope = 2.0 * zs / 3.0
     return {"kind": "hall", "s_k": s_k, "n": n, "zs": zs, "land_after": la, "run": run, "slope": slope,
             "t_foot": t_top - run, "t_top": t_top, "t_end": t_end, "t_op": t_top - nce_open_len(n, zs, la), "t_wall": t_wall,
-            "gap": (s_k - NCE_HALF - 0.2, s_k + NCE_HALF + 0.2), "remove": [], "removed_names": []}
+            "gap": (s_k - NCE_HALF - 0.2, s_k + NCE_HALF + 0.2), "remove": [], "removed_names": [],
+            "turn": nce_turn_side(s_k)}                         # r31: the last flight's way along the platform
 
 
 def _arc_floor(a0, a1, rows, z, nm, app="mikoshi_white", ceiling=False):
@@ -163,7 +164,7 @@ def build_hall(LN, S, E, nm):
     p.folder("CP NCART %s %s %s hall (r29b)" % (LN["name"], S.id, S.name), LN["color"])
     hole_s = nce_box_obb(S, E["s_k"] - half, E["s_k"] + half, E["t_op"], E["t_top"])
     cut = nce_cut_floor(p, hole_s, z_f, S.name)
-    run, a_top, z_top = nce_flight(F, E["t_foot"], c, z_p, E["n"], E["zs"], E["land_after"], nm, rails=True)
+    run, a_top, z_top, TB = nce_turned_bottom(S, E, F, c, z_p, nm)      # r31: the last flight turned along the platform
     assert abs(z_top - z_f) < 1e-6
     t_b = NC_BACK_T + 0.2
     for sg in (-1, 1):
@@ -177,7 +178,7 @@ def build_hall(LN, S, E, nm):
     nce_wall(S.xy(E["s_k"] - half - NCE_SKIN, NC_BACK_T), S.xy(E["s_k"] + half + NCE_SKIN, NC_BACK_T), z_c8 - 0.05,
              LN["z"]["ceil"] + 0.35 - z_c8, (-S.N[0], -S.N[1]), nm + " stair lintel", collision=False)
     for k_ in range(8):
-        a_l = E["t_foot"] + 1.5 + 6.0 * k_
+        a_l = E["t_foot"] + 4.5 + 6.0 * k_                    # r31: from the landing up
         zl = z_p + (a_l - E["t_foot"]) * E["slope"] + NCE_HEAD - 0.35
         if a_l > E["t_top"] or zl > z_f - 0.4:
             break
@@ -211,9 +212,9 @@ def build_hall(LN, S, E, nm):
         lx_, ly_ = P(th_d + toward_d * _mH.degrees(0.6 / r_l), r_l)
         p.light((lx_, ly_, z_f + 2.9), 220, 3.5, color=lc, name=nm + " hall door lamp")
     nce_cut_strips((dx_, dy_, FRAME_OUTER / 2.0 + 0.05, 0.6, outw(th_d)[0], outw(th_d)[1]), z_f, S.name)
-    nce_gate(S, E["s_k"], E["t_foot"] - 1.6, z_p, nm)
+    nce_gate(S, TB["s_gate"], TB["t_mid"], z_p, nm, along_s=True)       # r31: at the turned flight's foot
     # the record and the sector (the hall and the stairs under it)
-    fx, fy = S.xy(E["s_k"], E["t_foot"] - 0.6)
+    fx, fy = S.xy(TB["s_foot"] + TB["turn"] * 0.6, TB["t_mid"])
     bx, by = S.xy(E["s_k"], (E["t_top"] + E["t_end"]) / 2.0)
     ox, oy = dx_ - into[0] * 1.2, dy_ - into[1] * 1.2
     sec = {"id": "NCE" + S.id[2:], "name": "NCART %s hall" % S.name, "kind": "ring", "a0": round(min(a0, a1), 3),
@@ -228,10 +229,15 @@ def build_hall(LN, S, E, nm):
     out = {"kind": "hall", "sector": sec["id"], "door": did,
            "door_pos": [round(ox, 3), round(oy, 3), round(z_f, 3), round(heading_of(into), 2)],
            "booth": [round(bx, 3), round(by, 3), round(z_f, 3), round(heading_of((-S.N[0], -S.N[1])), 2)],
-           "foot": [round(fx, 3), round(fy, 3), round(z_p, 3), round(heading_of((-S.N[0], -S.N[1])), 2)],
+           "foot": [round(fx, 3), round(fy, 3), round(z_p, 3), round(heading_of(TB["foot_way"]), 2)],
+           "keep": [round(TB["keep"][0], 3), round(TB["keep"][1], 3)],
            "stairs": {"sections": E["n"], "steps": E["n"] * 10, "rise": round(E["H"], 3),
                       "slope_deg": round(_mH.degrees(_mH.atan(E["slope"])), 1), "landings": len(E["land_after"]),
-                      "run": round(E["run"], 2)},
+                      "run": round(E["run"], 2),
+                      "turn": {"side": TB["turn"], "landing_t": [round(TB["t0"], 3), round(TB["t1"], 3)],
+                               "landing_z": round(TB["z1"], 3), "gate_s": round(TB["s_gate"], 3),
+                               "flight_s": [round(min(TB["s_foot"], E["s_k"] + TB["turn"] * 1.25), 3),
+                                            round(max(TB["s_foot"], E["s_k"] + TB["turn"] * 1.25), 3)]}},
            "gap": [round(E["gap"][0], 3), round(E["gap"][1], 3)], "removed": [], "floor_cut": cut,
            "hall": {"a0": a0, "a1": a1, "door_wall_pieces": len(gone), "door_wall_boxes_cut": cut_boxes}}
     _logE("%s %s: a hall over the gap %.2f..%.2f deg (the wing's corridor's end wall: %d piece(s) rebuilt round the door %s, "

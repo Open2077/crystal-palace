@@ -123,6 +123,9 @@ NC_MAP = "base\\open_world\\metro\\ue_metro\\entities\\ue_station_metro_map.ent"
 NC_GATE = "base\\open_world\\metro\\ue_metro\\entities\\ue_metro_security_gate.ent"
 NC_BENCH = B + "decoration\\furniture\\outdoor\\outdoor_bench\\outdoor_bench_a.mesh"     # its seat faces local +y
 NC_LINE_DECAL = "base\\surfaces\\textures\\decals\\road_markings\\materials\\road_markings_yellow.mi"
+# r31: the trains' make-up, here (before the stations: their platform screen doors know where a standing train's doors are)
+NC_TRAIN = {"units": 2, "unit_len": 20.747, "gap": 0.5, "front": 11.041, "back": 9.706, "parts": TRAIN_PARTS,
+            "appearance": "on", "half_width": 2.58, "height": 3.85, "pivot_over_deck": D_TRAIN}
 # the pieces' boxes in their own frames (NCWE asset_info, 2026-11-27): x0, x1, y0, y1, z0, z1. The kit's walls are
 # one face, on their local +y side (seen in Studio: from behind they are not drawn) -- turned to face the room.
 KIT = {
@@ -268,6 +271,7 @@ def line_loop(spec):
 exec(open("build29_ncart_entr.py").read())
 exec(open("build29_ncart_hall.py").read())
 exec(open("build29_ncart_unit.py").read())          # r29b: the Penthouse Line's entrances in penthouse units
+exec(open("build31_ncart_psd.py").read())           # r31: the platform screen doors, the station boards, the occluders
 
 # ---- the stations and the tunnels of every line
 NC_REC, NC_LINES_BUILT = [], []
@@ -429,11 +433,13 @@ for _spec in NC_LINE_SPECS:
         for s_g in (-15.0, 15.0):
             plate_text(_snm.upper(), *S.xy(s_g, NC_OUT_T + 0.25), Z["train_top"] + 0.6, heading_of(S.N), scale=0.9, app=GLOW,
                        name=nm + " name sign")
+        _boards = []                         # r31: the timetables' bodies and screens (each game draws our countdown on them)
         for s_t0 in NC_TIMETABLES:
             s_t = _free(s_t0, 1.1, _occ)
-            x_, y_ = S.xy(s_t, NC_BACK_T - 0.01)
-            p._element(nm + " timetable", {"Kind": 6, "Resource": NC_TIMETABLE, "Appearance": "", "ResourceExtension": ".ent"},
-                       (x_, y_, Z["plat"] + 1.9), yaw=(S.yaw + 90.0) % 360.0)
+            _boards.append(nc_board(S, s_t, Z["plat"], nm))
+        _psd = psd_build(LN, S, Z["plat"], nm)       # r31: the platform screen doors along the edge
+        if ENT.get("board"):                         # r31: a penthouse hall's board (up in the hall)
+            _boards.append(ENT["board"])
         _ms = _free(NC_MAP_S, 2.3, _occ)
         x_, y_ = S.xy(_ms, NC_BACK_T - 0.01)
         p._element(nm + " route map", {"Kind": 6, "Resource": NC_MAP, "Appearance": "default", "ResourceExtension": ".ent"},
@@ -468,7 +474,10 @@ for _spec in NC_LINE_SPECS:
             S.box(_wl[0], NC_BOX, NC_OUT_T, _wl[2], Z["ceil"], Z["ceil"] + 0.4, nm + " ceiling collision")
         # the record: where a train stops (its middle at the platform's middle), the boarding strip and where riders step
         # out (r29b: clear of the stairs' foot and its turnstiles), the entrance (its stairs, booth, door: ENT)
-        _ss = min((k_ * 0.5 for k_ in range(-50, 51)), key=lambda v_: (abs(_g0 - 1.5 - v_) < 0 or not (v_ < _g0 - 2.6 or v_ > _g1 + 2.6), abs(v_)))
+        _kp = ENT.get("keep")                        # r31: and clear of the stairs' turned last flight and its gate
+        _ss = min((k_ * 0.5 for k_ in range(-50, 51)),
+                  key=lambda v_: (not (v_ < _g0 - 2.6 or v_ > _g1 + 2.6) or (_kp is not None and _kp[0] - 1.5 < v_ < _kp[1] + 1.5),
+                                  abs(v_)))
         _bx, _by = S.xy(_ss, NC_PLAT_T0 + 1.2)
         _ex, _ey = S.xy(_ss, (NC_PLAT_T0 + NC_BACK_T) / 2.0)
         NC_REC.append({"id": _sid, "line": LN["id"], "name": _snm, "th": _sth, "s": round(S.s_mid, 3), "yaw": round(S.yaw, 3),
@@ -477,7 +486,7 @@ for _spec in NC_LINE_SPECS:
                        "platform": {"s0": -NC_PLAT_HALF, "s1": NC_PLAT_HALF, "t0": NC_PLAT_T0, "t1": NC_BACK_T, "z": Z["plat"]},
                        "board": [round(_bx, 3), round(_by, 3), round(Z["plat"], 3)],
                        "arrive": [round(_ex, 3), round(_ey, 3), round(Z["plat"], 3), round(heading_of(S.N), 2)],
-                       "entrance": ENT, "vending": _vl, "sector": "NCS" + _sid[2:]})
+                       "entrance": ENT, "vending": _vl, "sector": "NCS" + _sid[2:], "psd": _psd, "boards": _boards})
         # the station's sector (an oriented box round the platform, the lobby and the track)
         SECTORS.insert([s_["id"] for s_ in SECTORS].index("LX"), {
             "id": "NCS" + _sid[2:], "name": "NCART %s station" % _snm, "kind": "obox", "x": round(S.xy(0.0, 4.5)[0], 3),
@@ -594,9 +603,10 @@ SECTORS.insert([s_["id"] for s_ in SECTORS].index("LX"), {
     "id": "NCR", "name": "NCART car", "kind": "obox", "x": round(_rx, 3), "y": round(_ry, 3),
     "yaw": round(_mN.degrees(_mN.atan2(_ru[1], _ru[0])), 3), "hx": 15.5, "hy": 4.0, "z0": _RZ - 2.5, "z1": _RZ + 5.0})
 
-# ---- the trains (each game's props on the server's clock: shared/ncart.lua, client/ncart.lua)
-NC_TRAIN = {"units": 2, "unit_len": 20.747, "gap": 0.5, "front": 11.041, "back": 9.706, "parts": TRAIN_PARTS,
-            "appearance": "on", "half_width": 2.58, "height": 3.85, "pivot_over_deck": D_TRAIN}
+# ---- the trains (each game's props on the server's clock: shared/ncart.lua, client/ncart.lua): NC_TRAIN (r31: made
+# before the stations -- their platform screen doors know where a standing train's doors are)
+_logN("r31: platform screen doors at %d stations (%d doorways, %d glass runs); the occluders go after the map boards "
+      "(build5.py)" % (NC31_PSD["stations"], NC31_PSD["doorways"], NC31_PSD["glass"]))
 p = _MAINN
 R29_LAYOUT["ncart"] = {
     "file": os.path.basename(_ncart_path),

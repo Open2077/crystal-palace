@@ -355,6 +355,17 @@ if NC:
             num(float(st_["th"]))))
         emit("                board = { %s }, arrive = { %s, heading = %s }," % (
             xyz(b_), xyz(a_), num(float(a_[3]))))
+        if st_.get("psd"):          # r31: the station frame, its platform screen doors and its boards (client/ncart.lua)
+            ps_ = st_["psd"]
+            ox_, oy_, _ = w(st_["o"][0], st_["o"][1], 0.0)
+            emit("                frame = { o = { %s, %s }, u = { %s, %s }, n = { %s, %s } }," % tuple(
+                num(round(float(v_), 6)) for v_ in (ox_, oy_, st_["u"][0], st_["u"][1], st_["n"][0], st_["n"][1])))
+            emit("                psd = { t = %s, z = %s, h = %s, w = %s, dir = %d, doors = { %s } }," % (
+                num(float(ps_["t"])), num(round(w(None, None, float(ps_["z"]))[2], 3)), num(float(ps_["h"])),
+                num(float(ps_["w"])), int(ps_["dir"]),
+                ", ".join(num(float(d_)) for d_ in ps_["doors"])))
+            emit("                boards = { %s }," % ", ".join("{ %s, yaw = %s }" % (xyz(b2_), num(float(b2_[3])))
+                                                            for b2_ in st_.get("boards") or []))
         if e_.get("door_pos"):
             emit("                door = { id = %s, %s, heading = %s }, booth = %s }," % (
                 json.dumps(e_.get("door")), xyz(e_["door_pos"]), num(float(e_["door_pos"][3])), json.dumps(e_.get("sector"))))

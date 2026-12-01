@@ -76,16 +76,18 @@ def _ncl_at(P_, n, up, t, z):
     return (P_[0] + n[0] * t + up[0] * z, P_[1] + n[1] * t + up[1] * z, P_[2] + n[2] * t + up[2] * z)
 
 
-def ncl_tube_chord(A_, B_, nm, left=True, right=True, top_w=(NCL_HW, NCL_HW), lamp=False):
+def ncl_tube_chord(A_, B_, nm, left=True, right=True, top_w=(NCL_HW, NCL_HW), lamp=False, track=True):
     """One chord of a spur's tube from A_ to B_ (3D points on its track, the deck): the track bed, the kit's walls
     inside, the slatted ceiling, white panels outside, a matte underside and top. left/right: build that side's walls
-    (a turnout's or a bay's open side has none); top_w: the top's and the underside's reach to the left and right."""
+    (a turnout's or a bay's open side has none); top_w: the top's and the underside's reach to the left and right.
+    r31: track=False -- no track bed (a bay: its track is the lift table's, which each game moves with the car)."""
     u, n, up, L3 = _ncl_frame(A_, B_)
     mu = (-u[0], -u[1], -u[2])
     mn = (-n[0], -n[1], -n[2])
     dn = (-up[0], -up[1], -up[2])
     # the track: the city's trough, flattened (0.61 m deep), its top the deck
-    _ncl_put(TROUGH, n, mu, up, (0.0, 0.0, 1.525), A_, (1.0, L3 / 15.0, 0.2), name=nm + " track")
+    if track:
+        _ncl_put(TROUGH, n, mu, up, (0.0, 0.0, 1.525), A_, (1.0, L3 / 15.0, 0.2), name=nm + " track")
     h_in = NCL_SLATS + NCL_BOT - 0.1
     if left:
         _ncl_put(MK % "wall_l600_h800_a", mu, mn, up, (0.0, 0.2, 0.0), _ncl_at(A_, n, up, NCL_IN, -NCL_BOT + 0.1),
@@ -197,6 +199,7 @@ def _ncl_loop_s(LN, P_):
     return best[1], best[0]
 
 
+NCL_CHORDS = {}                                    # r31: each spur's chords (3D points on its deck), for build31
 NCL_FLOORS = {}
 for _lid, _wn in NCL_WALKS.items():
     _fb = [c_ for c_ in _MAINN.collisions.values() if c_.get("Name") == _wn + " floor collision"]
@@ -262,6 +265,8 @@ for LN in NC_LINES_BUILT:
         return (pts[k][0] + (pts[k + 1][0] - pts[k][0]) * f, pts[k][1] + (pts[k + 1][1] - pts[k][1]) * f)
 
     V3 = [xy_at(c_) + (z_at(c_),) for c_ in cuts]
+    # r31: the chords as built (build31_ncart_clear.py cuts the station's hull out of each one's inside)
+    NCL_CHORDS[lid] = {"V3": [tuple(v_) for v_ in V3], "s": list(cuts), "s_bay": s_bay, "s_t": s_t, "line": LN["name"]}
     nm = "ncart %s train elevator spur" % LN["name"].lower()
     p.folder("CP NCART %s train elevator spur (r29b)" % LN["name"], LN["color"])
     n_ch = 0
@@ -273,7 +278,8 @@ for LN in NC_LINES_BUILT:
         in_bay = cuts[k] >= s_bay - 1e-6
         right = not in_turnout and not in_bay
         top_w = (NCL_HW, NCL_HW + (NCL_SHAFT["x0"] - (NCL_X0 + NCL_HW)) if in_bay else NCL_HW)
-        ncl_tube_chord(A_, B_, nm, left=True, right=right, top_w=top_w, lamp=(n_ch % 4 == 1))
+        # r31: the bay's track is the lift table's (client/ncart.lua: it moves with the car onto the traverser and the lift)
+        ncl_tube_chord(A_, B_, nm, left=True, right=right, top_w=top_w, lamp=(n_ch % 4 == 1), track=not in_bay)
         n_ch += 1
     # the bay: closed at its north end (across the tube and the strip to the shaft) and the strip's south end
     zb = z_hug

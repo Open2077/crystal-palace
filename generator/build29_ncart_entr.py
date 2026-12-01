@@ -477,11 +477,82 @@ def nce_slope_ceiling(F, a0, a1, z0, z1, c0, c1, nm):
                scale=((c1 - c0) / 6.0, 1.0, L_ / n / 7.8), name=nm)
 
 
-def nce_gate(S, s, t, z, nm):
-    """The NCART turnstile gate across the way at (s, t) of a station's frame (its middle at its local x -0.23)."""
-    x_, y_ = S.xy(s + 0.23, t)
+def nce_gate(S, s, t, z, nm, along_s=False):
+    """The NCART turnstile gate across the way at (s, t) of a station's frame (its middle at its local x -0.23). r31:
+    along_s -- the way runs along the platform (the stairs' turned last flight): the gate turned a quarter, across t."""
+    if along_s:
+        x_, y_ = S.xy(s, t + 0.23)
+        yaw_ = (S.yaw + 90.0) % 360.0
+    else:
+        x_, y_ = S.xy(s + 0.23, t)
+        yaw_ = S.yaw % 360.0
     p._element(nm + " gate", {"Kind": 6, "Resource": NC_GATE, "Appearance": "default", "ResourceExtension": ".ent"},
-               (x_, y_, z), yaw=S.yaw % 360.0)
+               (x_, y_, z), yaw=yaw_)
+
+
+# r31: the ring lines' stairs (radial and hall) came straight down at the track: their foot 3.5..4.1 m from the track's
+# centre, 1..1.7 m from the edge, facing it -- "players are able to go down the stair case and hit the train ... give them
+# a turn" (the owner, 2026-11-29). Their first section (3 m on, 2*zs up) is now a landing over the same place and a last
+# flight turned a quarter, down along the platform; the sections above, the booth, the floor's opening and the enclosure
+# stay as they were. Under the landing (and the second section, to the back wall) nothing to walk into: walls on its open
+# sides, one collision box. A glass balustrade round the landing's open edges; the turnstiles at the turned flight's foot.
+NCE_TURN_IN = 0.5           # the landing's front edge this far up the old first section (the track's side)
+NCE_TURN_REACH = 1.25 + 3.0 + 1.9     # from the stairs' middle: half their width, the turned flight, its gate and a step
+
+
+def nce_turn_side(s_k, keep=()):
+    """Which way the last flight turns (+1: towards +s, -1: towards -s): towards the platform's middle, unless the flight,
+    its gate and a step beyond would run off the platform that way or over a kept span (s0, s1) of it."""
+    order = (1, -1) if s_k <= 0.0 else (-1, 1)
+    for sg in order:
+        lo, hi = sorted((s_k + sg * 1.25, s_k + sg * NCE_TURN_REACH))
+        if hi > NC_PLAT_HALF - 0.5 or lo < -NC_PLAT_HALF + 0.5:
+            continue
+        if any(not (hi <= k0 or lo >= k1) for k0, k1 in keep):
+            continue
+        return sg
+    raise AssertionError("ncart: no way for the stairs at s %.2f to turn" % s_k)
+
+
+def nce_turned_bottom(S, E, F, c, z_p, nm):
+    """The stairs from the platform with their first section turned (see above). F: the stairs' frame (along = t, across
+    = -s, c = -s_k). Returns the run (as nce_flight's: the landing first), the top's along and z, and what the record and
+    the platform's planning need: the turned flight's foot and its way, the gate, the span of the platform it takes."""
+    n, zs, sg, s_k = E["n"], E["zs"], E["turn"], E["s_k"]
+    assert n >= 2, ("ncart: one section of stairs cannot turn", S.name)
+    z1 = z_p + 2.0 * zs
+    t0, t1 = E["t_foot"] + NCE_TURN_IN, E["t_foot"] + 3.0
+    tm = (t0 + t1) / 2.0
+    # the landing where the first section was
+    nce_floor_rect(F, t0, t1, c - 1.25, c + 1.25, z1, nm + " stair turn landing")
+    # its open sides, walled to the floor (the track's side; the side away from the turn, on under the second section to
+    # the back wall; the turn's side under the second section) -- and nothing to walk into under it
+    UN, US = (S.N[0], S.N[1]), (S.U[0], S.U[1])
+    h_ = z1 - 0.02 - z_p
+    nce_wall(S.xy(s_k - 1.25, t0), S.xy(s_k + 1.25, t0), z_p, h_, (-UN[0], -UN[1]), nm + " stair turn wall")
+    s_far = s_k - sg * 1.25
+    nce_wall(S.xy(s_far, t0), S.xy(s_far, NC_BACK_T), z_p, h_, (-sg * US[0], -sg * US[1]), nm + " stair turn wall")
+    s_near = s_k + sg * 1.25
+    nce_wall(S.xy(s_near, t1), S.xy(s_near, NC_BACK_T), z_p, h_, (sg * US[0], sg * US[1]), nm + " stair turn wall")
+    S.box(s_k - 1.25, s_k + 1.25, t0, NC_BACK_T, z_p - 0.1, z1 - 0.6, nm + " stair turn fill collision")
+    # the turned flight: from its foot on the platform up along -sg*U to the landing's edge
+    s_foot = s_k + sg * (1.25 + 3.0)
+    F2 = _AxE(S.xy(s_foot, tm), (-sg * US[0], -sg * US[1]))
+    run2, a2, z2 = nce_flight(F2, 0.0, 0.0, z_p, 1, zs, [], nm + " turn", rails=True)
+    assert abs(z2 - z1) < 1e-6 and abs(a2 - 3.0) < 1e-6, (S.name, z2, z1, a2)
+    # the landing's open edges: a glass balustrade (the track's side, the side away from the turn)
+    for pa_, pb_ in ((S.xy(s_k - 1.25, t0), S.xy(s_k + 1.25, t0)), (S.xy(s_far, t0), S.xy(s_far, t1))):
+        dv = _unitN((pb_[0] - pa_[0], pb_[1] - pa_[1]))
+        chord_wall(pa_, pb_, z1, wall_rows(GLASS_RAIL, RAIL_H, RAIL_H), (-dv[1], dv[0]), name=nm + " stair turn balustrade",
+                   collision=True, coll_depth=0.08, coll_top=z1 + RAIL_H + 0.1)
+    # the sections above, from the landing's back edge (a landing after old section m is after new section m - 1)
+    la2 = [m_ - 1 for m_ in E["land_after"] if m_ - 1 >= 1]
+    run, a_top, z_top = nce_flight(F, t1, c, z1, n - 1, zs, la2, nm, rails=True)
+    run = [("landing", t0, t1, z1, z1)] + run
+    s_gate = s_k + sg * (1.25 + 3.0 + 0.9)
+    lo, hi = sorted((s_k - sg * 1.25, s_k + sg * NCE_TURN_REACH))
+    return run, a_top, z_top, {"turn": sg, "t0": t0, "t1": t1, "z1": z1, "s_foot": s_foot, "t_mid": tm, "s_gate": s_gate,
+                               "foot_way": (sg * US[0], sg * US[1]), "keep": (lo - 0.3, hi + 0.3)}
 
 
 def nce_light(F, al, ac, z, nm, intensity=700, radius=7, color=None, temp=5400):
@@ -589,6 +660,7 @@ def plan_radial(LN, S, spec, z_p, z_f):
     if best is None:
         raise AssertionError("ncart: no spot for %s's booth: %s" % (S.name, "; ".join("%.2f %s" % t_ for t_ in tried[::8])))
     best["gap"] = (best["s_k"] - NCE_HALF - 0.2, best["s_k"] + NCE_HALF + 0.2)
+    best["turn"] = nce_turn_side(best["s_k"])                 # r31: the last flight's way along the platform
     return best
 
 
@@ -838,8 +910,8 @@ def build_radial(LN, S, E, nm):
     cut = nce_cut_floor(prj, hole, z_f, S.name)
     nce_cut_strips(nce_box_obb(S, s_k - half - NCE_SKIN - 0.05, s_k + half + NCE_SKIN + 0.05, E["t_op"] - NCE_SKIN - 0.05,
                                E["t_wall"] + 0.3), z_f, S.name)
-    # the stairs: from the platform straight out, the top landing in the booth
-    run, a_top, z_top = nce_flight(F, E["t_foot"], c, z_p, E["n"], E["zs"], E["land_after"], nm, rails=True)
+    # the stairs: from the platform out, the top landing in the booth; r31: their last flight turned along the platform
+    run, a_top, z_top, TB = nce_turned_bottom(S, E, F, c, z_p, nm)
     assert abs(z_top - z_f) < 1e-6 and abs(a_top - E["t_top"]) < 1e-6, (S.name, z_top, z_f, a_top, E["t_top"])
     nce_floor_rect(F, E["t_top"], E["t_end"], c - half, c + half, z_f, nm + " booth floor")
     # the enclosure under the room's floor: tiled walls either side from the platform's back wall to the booth, a tiled
@@ -856,8 +928,8 @@ def build_radial(LN, S, E, nm):
     z_c8 = z_p + (t_w - E["t_foot"]) * E["slope"] + NCE_HEAD
     nce_wall(S.xy(s_k - half - NCE_SKIN, t_w), S.xy(s_k + half + NCE_SKIN, t_w), z_c8 - 0.05, LN["z"]["ceil"] + 0.35 - z_c8,
              (-S.N[0], -S.N[1]), nm + " stair lintel", collision=False)
-    for k_ in range(int(E["n"] * 3 // 6) + 1):           # lamps down the stairs, under their ceiling
-        a_l = E["t_foot"] + 1.5 + 6.0 * k_
+    for k_ in range(int(E["n"] * 3 // 6) + 1):           # lamps down the stairs, under their ceiling (r31: from the landing up)
+        a_l = E["t_foot"] + 4.5 + 6.0 * k_
         if a_l > E["t_top"]:
             break
         zl = z_p + (a_l - E["t_foot"]) * E["slope"] + NCE_HEAD - 0.35
@@ -870,10 +942,10 @@ def build_radial(LN, S, E, nm):
                      _hexE(LN["color"]))
     room_pt = S.xy(s_k + E["side"] * (half + NCE_SKIN + 1.2), E["t_dc"])
     rec = nce_register_door(S, E, door, room_pt)
-    # the turnstiles at the stairs' foot, on the platform
-    nce_gate(S, s_k, E["t_foot"] - 1.6, z_p, nm)
+    # the turnstiles at the turned flight's foot, on the platform (r31)
+    nce_gate(S, TB["s_gate"], TB["t_mid"], z_p, nm, along_s=True)
     # where things are (the record; the sector round the stairs and the booth)
-    fx, fy = S.xy(s_k, E["t_foot"] - 0.6)
+    fx, fy = S.xy(TB["s_foot"] + TB["turn"] * 0.6, TB["t_mid"])
     bx, by = S.xy(s_k, (E["t_top"] + E["t_end"]) / 2.0)
     ox, oy = door["c"][0] + door["out"][0] * 1.2, door["c"][1] + door["out"][1] * 1.2
     sec = {"id": "NCE" + S.id[2:], "name": "NCART %s entrance" % S.name, "kind": "obox",
@@ -884,13 +956,17 @@ def build_radial(LN, S, E, nm):
     out = {"kind": "radial", "sector": sec["id"], "door": rec["id"],
            "door_pos": [round(ox, 3), round(oy, 3), round(z_f, 3), round(heading_of((-door["out"][0], -door["out"][1])), 2)],
            "booth": [round(bx, 3), round(by, 3), round(z_f, 3), round(heading_of((-S.N[0], -S.N[1])), 2)],
-           "foot": [round(fx, 3), round(fy, 3), round(z_p, 3), round(heading_of((-S.N[0], -S.N[1])), 2)],
+           "foot": [round(fx, 3), round(fy, 3), round(z_p, 3), round(heading_of(TB["foot_way"]), 2)],
            "stairs": {"sections": E["n"], "steps": E["n"] * 10, "rise": round(E["H"], 3), "slope_deg": round(_mE.degrees(_mE.atan(E["slope"])), 1),
-                      "landings": len(E["land_after"]), "run": round(E["run"], 2)},
-           "gap": [round(E["gap"][0], 3), round(E["gap"][1], 3)], "removed": rm, "floor_cut": cut}
-    _logE("%s %s: stairs straight out from the platform (s %.2f, %d steps, %.1f deg, %d landing(s)) to a booth against the "
-          "outer wall, its door %s on the %s side; %d things made room (%s); floor cut: %d pieces" % (
-              S.id, S.name, s_k, E["n"] * 10, out["stairs"]["slope_deg"], len(E["land_after"]), rec["id"],
+                      "landings": len(E["land_after"]), "run": round(E["run"], 2),
+                      "turn": {"side": TB["turn"], "landing_t": [round(TB["t0"], 3), round(TB["t1"], 3)], "landing_z": round(TB["z1"], 3),
+                               "flight_s": [round(min(TB["s_foot"], s_k + TB["turn"] * 1.25), 3), round(max(TB["s_foot"], s_k + TB["turn"] * 1.25), 3)],
+                               "gate_s": round(TB["s_gate"], 3)}},
+           "gap": [round(E["gap"][0], 3), round(E["gap"][1], 3)], "keep": [round(TB["keep"][0], 3), round(TB["keep"][1], 3)],
+           "removed": rm, "floor_cut": cut}
+    _logE("%s %s: stairs straight out from the platform (s %.2f, %d steps, %.1f deg, %d landing(s); r31: the last flight turned "
+          "to %ss) to a booth against the outer wall, its door %s on the %s side; %d things made room (%s); floor cut: %d pieces" % (
+              S.id, S.name, s_k, E["n"] * 10, out["stairs"]["slope_deg"], len(E["land_after"]), "+" if TB["turn"] > 0 else "-", rec["id"],
               "+s" if E["side"] > 0 else "-s", len(rm), ", ".join(sorted(set(rm)))[:160], len(cut)))
     return out
 

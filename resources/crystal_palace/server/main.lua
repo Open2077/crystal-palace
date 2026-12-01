@@ -11,7 +11,7 @@
 local cfg = CrystalPalace.config
 local layout = CrystalPalace.layout
 local RESOURCE = GetCurrentResourceName()
-local VERSION = "0.25.1"
+local VERSION = "0.26.0"
 
 local function log(fmt, ...)
     print(("[crystal_palace] " .. fmt):format(...))
@@ -272,6 +272,23 @@ end
 --- Is a landing being watched for this player (the shuttle, the join spawn and the tests read it).
 function CrystalPalace.landingOf(playerId) return landing[tonumber(playerId) or -1] end
 
+--- r31: fall damage off (on = true) or back on for a player the palace carries (NCART's ride in the train). True when
+--- it was switched (off: only when it was on -- another resource's choice is not ours to give back)
+function CrystalPalace.fallShield(playerId, on)
+    playerId = tonumber(playerId)
+    if not playerId then return false end
+    if on then return shieldOn(playerId) end
+    return shieldOff(playerId)
+end
+
+--- r31: why the palace itself has this player's body somewhere they did not walk to -- the CCTV view at a camera's
+--- spot, a ride on NCART -- or nil: the guards, the hotel and the left-behind watch leave such a body alone
+function CrystalPalace.bodyAway(playerId)
+    if CrystalPalace.cctvAway and CrystalPalace.cctvAway(playerId) then return "watching the CCTV from a camera's spot" end
+    if CrystalPalace.ncartAway and CrystalPalace.ncartAway(playerId) then return "riding NCART" end
+    return nil
+end
+
 --- Move a player to "station" | "cabin" | "lobby" | "ncx" | { pos, bucket, label }. Returns true when the move
 --- started, or false, reason.
 --- onDone(placed|nil, reason) runs when it is over. opts.fade (default true), opts.settleMs: the player's game's own
@@ -379,8 +396,9 @@ CrystalPalace.allowed = allowed
 
 local guardState = {}   -- playerId -> sector id the guard last acted on
 local function guardCheck(playerId, pos, sector)
-    -- r28b.2: a body the CCTV view put by a camera is the palace's own doing (its player watches from the dome)
-    if CrystalPalace.cctvAway and CrystalPalace.cctvAway(playerId) then return end
+    -- r28b.2: a body the CCTV view put by a camera is the palace's own doing (its player watches from the dome); r31: so is
+    -- one riding NCART (its train runs under guarded rooms)
+    if CrystalPalace.bodyAway(playerId) then return end
     local guard = sector and sector.guard
     if not guard then guardState[playerId] = nil return end
     if guardState[playerId] == sector.id then return end
@@ -438,7 +456,7 @@ RegisterNetEvent("crystal_palace:sector", function(report)
         notify(id, "info", "Sky Port: shuttle CP-7 to NCX Spaceport boards here. Type /" .. cfg.shuttle.command .. ".", 7000)
     end
     guardCheck(id, pos, sector)
-    if CrystalPalace.hotelUpdate and not (CrystalPalace.cctvAway and CrystalPalace.cctvAway(id)) then
+    if CrystalPalace.hotelUpdate and not CrystalPalace.bodyAway(id) then
         CrystalPalace.hotelUpdate(id, pos, "sector report")
     end
 end)
@@ -648,7 +666,8 @@ local function lbBusy(id)
     if landing[id] then return "its landing at " .. tostring(landing[id].label) .. " watched" end
     local placing = CrystalPalace.joinPlacing and CrystalPalace.joinPlacing(id)
     if placing then return "the " .. tostring(placing) .. " placing them" end
-    if CrystalPalace.cctvAway and CrystalPalace.cctvAway(id) then return "watching the CCTV from a camera's spot" end
+    local away = CrystalPalace.bodyAway(id)
+    if away then return away end
     return nil
 end
 

@@ -1,0 +1,44 @@
+<rml>
+<head>
+    <title>NCART car</title>
+    <link type="text/rcss" href="nui://open77/open77.rcss"/>
+    <style>
+        /* r31: the screens in the rider's car (Open77.screens on the car's interior, 1280 x 400: dp = 0.37 px).
+           client/ncart_fx.lua fills the model "car" every half second from the ride's own timetable. */
+        body, #root { width: 100%; height: 100%; background-color: #05090f; }
+        #root { flex-direction: column; }
+        #bar { height: 30dp; }
+        #head { flex-direction: row; align-items: center; padding: 24dp 60dp 0dp 60dp; }
+        #logo { font-family: "Chakra Petch"; font-size: 80dp; color: #f2f6f8; letter-spacing: 12dp; }
+        #line { font-family: "Chakra Petch"; font-size: 70dp; color: #f2f6f8; margin-left: 40dp; flex: 1; }
+        #clock { font-family: "Roboto Mono"; font-size: 64dp; color: #9aa6b4; }
+        #rows { flex-direction: row; align-items: flex-end; padding: 18dp 60dp 0dp 60dp; }
+        #nextbox { flex-direction: column; flex: 1; }
+        .label { font-family: "Roboto Mono"; font-size: 46dp; color: #9aa6b4; letter-spacing: 8dp; }
+        #next { font-family: "Chakra Petch"; font-size: 150dp; color: #f2f6f8; }
+        #eta { font-family: "Chakra Petch"; font-size: 190dp; color: #e8b04a; }
+        #track { height: 22dp; margin: 26dp 60dp 0dp 60dp; background-color: #1b2a3d; }
+        #fill { height: 22dp; }
+        #route { display: block; font-family: "Roboto Mono"; font-size: 44dp; color: #9aa6b4; letter-spacing: 3dp; padding: 18dp 60dp 0dp 60dp; }
+    </style>
+</head>
+<body data-model="car">
+<div id="root">
+    <div id="bar" data-style-background-color="color"></div>
+    <div id="head">
+        <span id="logo">NCART</span>
+        <span id="line">{{line}}</span>
+        <span id="clock">{{clock}}</span>
+    </div>
+    <div id="rows">
+        <div id="nextbox">
+            <span class="label">{{label}}</span>
+            <span id="next">{{next}}</span>
+        </div>
+        <span id="eta">{{eta}}</span>
+    </div>
+    <div id="track"><div id="fill" data-style-width="pct + '%'" data-style-background-color="color"></div></div>
+    <span id="route">{{route}}</span>
+</div>
+</body>
+</rml>

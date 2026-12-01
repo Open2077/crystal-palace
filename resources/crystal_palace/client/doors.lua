@@ -37,7 +37,7 @@
 --     (crystal_palace:doors:shown), so its log says in which games each change was shown.
 -- Everything is logged as [crystal_palace] doors: ... in the game's Open77 log: the first doors found, every change it
 -- makes and why, every report, every failure (at most once a minute each), a summary every minute on the station.
-local VERSION = "0.25.1"
+local VERSION = "0.26.0"
 local SCAN_MS = 250                -- how often the doors around the player are looked at
 local NEAR_RADIUS = 45.0           -- Open77.doors.near's radius
 local MATCH_ACROSS = 0.9           -- a game door within this of a station door's place (across) is that door

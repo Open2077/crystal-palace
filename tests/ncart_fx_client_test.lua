@@ -1,0 +1,408 @@
+-- crystal_palace client: NCART's platforms and cars come alive (r31: client/ncart_fx.lua with client/ncart.lua, shared/ncart.lua,
+-- client/clock.lua). Run by run_tests.py after harness.lua and shared/station.lua. Stand-ins record Open77's local props (the
+-- trains, the leaves, the boards' panels, the car's interior), projected props (the trains' sound emitters), the world screens
+-- and their NativeUI pages, the sounds (Open77.sfx) and what the game sends the server; a "server" in the test sends every
+-- station's door changes from the timetable on its own clock (as server/ncart.lua does), and the snapshot when asked.
+-- NCART_FX_MODE: nil, or "noscreens" (a game without Open77.screens: the boards stay off, the rest works).
+local L = CrystalPalace.layout
+local N = L.ncart
+local MODE = NCART_FX_MODE
+local U0 = 1795400000.25
+local player = { x = -1400, y = 120, z = 20 }
+local props, nextId = {}, 0
+local projected = {}
+local screens, screenSeq, attaches, detaches = {}, 0, {}, {}
+local sounds, sfxSeq, stops2d = {}, 0, {}
+local sent, keys, docs = {}, {}, {}
+local cams, camSeq = {}, 0
+local view = { held = false, active = nil }
+
+local function mono() return H.now / 1000 end
+local function newDoc(o)
+    local d = { opts = o, model = {}, visible = o.visible, focused = false, handlers = {}, onModels = {} }
+    for _, m in pairs(o.models or {}) do for k, v in pairs(m) do d.model[k] = v end end
+    function d:merge(name, t) for k, v in pairs(t) do self.model[k] = v end end
+    function d:set(name, path, v) self.model[path] = v end
+    function d:show() self.visible = true end
+    function d:hide() self.visible = false end
+    function d:focus() self.focused = true return true end
+    function d:blur() self.focused = false end
+    function d:on(kind, fn) self.handlers[kind] = fn end
+    function d:onModel(name, fn) self.onModels[name] = fn end
+    function d:onEvent() end
+    function d:scrollTo() end
+    docs[#docs + 1] = d
+    return d
+end
+Open77 = {
+    time = { monotonic = mono },
+    character = { position = function() return player.x, player.y, player.z end },
+    anchors = { create = function() return "card" end, update = function() return true end, remove = function() return true end },
+    ui = { create = function(o) return newDoc(o) end },
+    props = {
+        create = function(o)
+            nextId = nextId + 1
+            local id = tostring(nextId)
+            props[id] = { model = o.model, kind = o.kind, pos = { x = o.position.x, y = o.position.y, z = o.position.z }, yaw = o.yaw,
+                          scale = o.scale, appearance = o.appearance, collision = o.collision, moves = 0 }
+            return id
+        end,
+        remove = function(id) if not props[id] then return false, "unknown_prop" end props[id] = nil return true end,
+        setTransform = function(id, t)
+            local p = props[id]
+            if not p then return false, "unknown_prop" end
+            p.pos = { x = t.position.x, y = t.position.y, z = t.position.z }
+            p.yaw = t.yaw
+            p.moves = p.moves + 1
+            return true
+        end,
+        list = function()
+            local out = {}
+            for id, p in pairs(props) do out[#out + 1] = { id = id, model = p.model, rendered = true } end
+            return out
+        end,
+        project = function(id, o)
+            local e = projected[id]
+            if not e then e = { model = o.model, n = 0 } projected[id] = e end
+            e.pos = { x = o.position.x, y = o.position.y, z = o.position.z }
+            e.n = e.n + 1
+            return true
+        end,
+        unproject = function(id) projected[id] = nil return true end,
+    },
+    vfx = {
+        resolveTarget = function(t)
+            if t.kind == "prop" and projected[t.id] then return "9" .. t.id end
+            return nil, "target_not_streamed"
+        end,
+    },
+    sfx = {
+        play = function(ev, o)
+            sfxSeq = sfxSeq + 1
+            sounds[#sounds + 1] = { ev = ev, entity = o and o.entity, at = H.now, h = "s" .. sfxSeq }
+            return "s" .. sfxSeq
+        end,
+        stop = function(h) stops2d[#stops2d + 1] = h return true end,
+        play2d = function(ev) sounds[#sounds + 1] = { ev = ev, twoD = true, at = H.now } return true end,
+    },
+    players = { setLocalPuppetVisible = function() return true end },
+    screen = { transition = function() return "fade" end },
+    camera = {
+        create = function(o) camSeq = camSeq + 1 cams[camSeq] = { pos = o.position } return camSeq end,
+        setTransform = function(id, pos) if cams[id] then cams[id].pos = pos end return true end,
+        lookAt = function() return true end,
+        activate = function(id) view.held, view.active = true, id return true end,
+        deactivate = function() view.held, view.active = false, nil return true end,
+        destroy = function(id) cams[id] = nil if view.active == id then view.held, view.active = false, nil end return true end,
+        cameras = function() return { held = view.held, holder = view.held and "crystal_palace" or nil, activeCamera = view.active } end,
+    },
+}
+if MODE ~= "noscreens" then
+    Open77.screens = {
+        create = function(o) screenSeq = screenSeq + 1 screens[screenSeq] = { opts = o, attached = {} } return screenSeq end,
+        attach = function(id, t)
+            if not screens[id] then return false, "unknown_screen" end
+            if t.localProp and not props[tostring(t.localProp)] then return false, "unknown_prop" end
+            screens[id].attached[tostring(t.localProp)] = true
+            attaches[#attaches + 1] = { id = id, target = t, at = H.now }
+            return true
+        end,
+        detach = function(id, t)
+            if screens[id] and t then screens[id].attached[tostring(t.localProp)] = nil end
+            detaches[#detaches + 1] = { id = id, target = t, at = H.now }
+            return true
+        end,
+        destroy = function(id) screens[id] = nil return true end,
+        chunks = function() return { { component = "mesh", chunk = 0, material = "screen_ui", screen = true } } end,
+    }
+end
+CrystalPalace.frameMs = 16
+function RegisterKeyMapping(cmd, label, key, fn) keys[cmd] = { label = label, key = key, fn = fn } return true end
+
+-- the server: its clock, its word on the doors (every change, from the timetable on its clock), the snapshot when asked
+local NC = nil                     -- shared/ncart.lua loads after this file: set in T.run
+local function serverT() return U0 + H.now / 1000 - NC.EPOCH end
+local srvDoors, srvSeq, srvSent = {}, 0, {}
+local function deliver(name, msg) for _, fn in ipairs(H.net[name] or {}) do fn(msg) end end
+local function doorRead(sid, T)
+    local k, left, open = NC.dwellingAt(sid, T)
+    if not k then return nil, "closed", nil end
+    return k, open and "open" or "closing", T + left
+end
+local hold = {}                    -- the test's server may say a station's doors shut whatever the timetable says
+local function serverTick()
+    local T = serverT()
+    for sid in pairs(NC.stations) do
+        local k, state, leave = doorRead(sid, T)
+        if hold[sid] then k, state, leave = nil, "closed", nil end
+        local d = srvDoors[sid]
+        if d == nil or d.state ~= state or d.k ~= k then
+            srvSeq = srvSeq + 1
+            local nd = { k = k, state = state, T = T, leave = leave or (d and d.leave), seq = srvSeq,
+                         lastLeave = (state == "closed" and d and d.leave) or nil }
+            srvDoors[sid] = nd
+            if d ~= nil then
+                local m = { st = sid, line = NC.stations[sid].line, k = nd.k, state = nd.state, T = nd.T, leave = nd.leave,
+                            lastLeave = nd.lastLeave, seq = nd.seq }
+                srvSent[#srvSent + 1] = m
+                SetTimeout(25, function() deliver("crystal_palace:ncart:doors", m) end)     -- the way over: 25 ms
+            end
+        end
+    end
+end
+CreateThread(function() while not NC do Wait(10) end while true do serverTick() Wait(50) end end)
+function TriggerServerEvent(name, payload)
+    sent[#sent + 1] = { name = name, payload = payload, at = H.now }
+    if name == "crystal_palace:clock" then
+        SetTimeout(30, function()
+            local unix = U0 + H.now / 1000
+            SetTimeout(30, function() deliver("crystal_palace:clock", { unix = unix, t = payload.t, n = payload.n }) end)
+        end)
+    elseif name == "crystal_palace:ncart:doors?" then
+        SetTimeout(40, function()
+            local all = {}
+            for sid, d in pairs(srvDoors) do
+                all[#all + 1] = { st = sid, line = NC.stations[sid].line, k = d.k, state = d.state, T = d.T, leave = d.leave,
+                                  lastLeave = d.lastLeave, seq = d.seq }
+            end
+            deliver("crystal_palace:ncart:doorsAll", { T = serverT(), doors = all })
+        end)
+    end
+    return true
+end
+
+local function count(t) local n = 0 for _ in pairs(t) do n = n + 1 end return n end
+local function byModel(pat) local out = {} for id, p in pairs(props) do if p.model:find(pat, 1, true) then p.id = id out[#out + 1] = p end end return out end
+local function soundsOf(ev, since) local out = {} for _, s in ipairs(sounds) do if s.ev == ev and s.at >= (since or 0) then out[#out + 1] = s end end return out end
+local function lastSent(name) for i = #sent, 1, -1 do if sent[i].name == name then return sent[i] end end end
+
+local T = {}
+function T.run()
+local results = {}
+local function check(name, cond, detail) results[#results + 1] = { name = name, ok = cond and true or false, detail = detail } end
+NC = CrystalPalace.ncart
+local FX = CrystalPalace.ncartFx
+local function nowT() return serverT() end
+local function frameOf(sid) return N.stations[sid].frame, N.stations[sid].psd end
+local function st(f, x, y)
+    local dx, dy = x - f.o[1], y - f.o[2]
+    return dx * f.u[1] + dy * f.u[2], dx * f.n[1] + dy * f.n[2]
+end
+
+H.run(H.now + 3000)
+check("r31 ncart fx: the start: the server asked for every station's doors (logged: screens, sounds, the emitters)",
+    lastSent("crystal_palace:ncart:doors?") ~= nil and H.find(("ncart fx: 0%%.26%%.0: asked the server for every station's doors %%(sent%%); "
+    .. "screens %s, sounds on, the emitters on"):format(MODE == "noscreens" and "not in this game" or "on")) ~= nil)
+check("r31 ncart fx: the snapshot of every station's doors taken (logged)", H.find("doors: every station's doors from the server %(24%)") ~= nil)
+
+-- 1. onto Arrivals Hall's platform (NC8, the Ring Line): the leaves, the boards, the train's sound
+local SID = "NC8"
+local b = N.stations[SID].board
+player.x, player.y, player.z = b.x, b.y, b.z
+H.run(H.now + 2000)
+local f, ps = frameOf(SID)
+local leaves = byModel("int_mlt_jp_arasaka_a_glass_wall_a_h600_l600")
+local okL = #leaves == 8
+for _, lf in ipairs(leaves) do
+    local s_, t_ = st(f, lf.pos.x, lf.pos.y)
+    local near = false
+    for _, dd in ipairs(ps.doors) do
+        if math.abs(s_ - (dd - ps.w / 2)) < 0.02 or math.abs(s_ - (dd - 0.02)) < 0.02 then near = true end
+    end
+    if not near or math.abs(t_ - (ps.t + 0.035)) > 0.01 or math.abs(lf.pos.z - ps.z) > 1e-6 or lf.collision ~= false then okL = false end
+end
+check("r31 ncart fx: at the station the platform doors' leaves come out shut: two in each of its four doorways, in the screen's "
+    .. "line (logged)", okL and H.find("the platform doors' leaves of NC8 %(Arrivals Hall%)") == nil and
+    H.find("the platform doors' leaves of Arrivals Hall %(NC8%) are out: 8 %(0 failed%); 4 doorways") ~= nil, #leaves)
+if MODE == "noscreens" then
+    check("r31 ncart fx (no screens): the boards stay off, said once; no panels", #byModel("monitor_device_c_screen_a") == 0 and
+        H.find("no Open77.screens / NativeUI in this game: the boards stay off") ~= nil)
+else
+    local panels = byModel("monitor_device_c_screen_a")
+    local okB = #panels == 2
+    for i, pnl in ipairs(panels) do
+        local bd = nil
+        for _, bb in ipairs(N.stations[SID].boards) do
+            if math.abs(pnl.pos.x - bb.x) < 0.01 and math.abs(pnl.pos.y - bb.y) < 0.01 then bd = bb end
+        end
+        if not bd or math.abs(pnl.yaw - bd.yaw) > 1e-6 or not screens[1] or not screens[1].attached[pnl.id] then okB = false end
+    end
+    check("r31 ncart fx: the boards: one screen (1280 x 536, a NativeUI page) on a panel over each of the station's two boards "
+        .. "(logged)", okB and screens[1].opts.width == 1280 and screens[1].opts.height == 536 and screens[1].opts.ui ~= nil and
+        H.find("NC8's boards show this game's countdown: 2 panel%(s%)") ~= nil and H.find("board 1 of NC8: 1 mesh chunk%(s%), 1 with a screen material") ~= nil,
+        { panels = #panels, screens = screenSeq })
+end
+
+-- wait for a train to come in: the server's word opens the doors, the leaves slide open, the board says so
+local k0 = NC.dwellingAt(SID, nowT())
+if k0 then H.run(H.now + 26000) end
+local w = NC.nextArrival(SID, nowT())
+local bd = nil
+for _, d in ipairs(docs) do if d.opts.models and d.opts.models.board then bd = d end end
+if bd and MODE ~= "noscreens" then
+    H.run(H.now + 600)
+    local w2 = NC.nextArrival(SID, nowT())
+    local mm = ("%d:%02d"):format(math.floor(math.floor(w2 + 0.5) / 60), math.floor(w2 + 0.5) % 60)
+    check("r31 ncart fx: the board counts down to the next train on the server's clock (its line, its station)",
+        bd.model.station == "Arrivals Hall" and bd.model.line == NC.lines[NC.stations[SID].line].name:upper() and
+        (bd.model.next == mm or math.abs(((tonumber(bd.model.next:match("^(%d+):")) or 0) * 60 + (tonumber(bd.model.next:match(":(%d+)$")) or 0)) - w2) <= 1.5),
+        { next = bd.model.next, want = mm, state = bd.model.state })
+end
+local soundsBefore = #sounds
+local arriveAt = H.now + math.floor(w * 1000)
+H.run(arriveAt + 100)
+local kA, leftA = NC.dwellingAt(SID, nowT())
+local L = nowT() + (leftA or 0)
+local opensAt = L - NC.dwell + NC.DOOR_DELAY
+local doorMsg = nil
+for _, m in ipairs(srvSent) do if m.st == SID and m.state == "open" then doorMsg = m end end
+check("r31 ncart fx: the train stands: the server's word (open, train, the moment it leaves) reached the game", kA and doorMsg and
+    doorMsg.k == kA and math.abs(doorMsg.leave - L) < 0.06 and FX.doors[SID] and FX.doors[SID].state == "open",
+    { k = kA, msg = doorMsg })
+local function leafOpenness()
+    local maxShift = 0
+    for _, lf in ipairs(byModel("int_mlt_jp_arasaka_a_glass_wall_a_h600_l600")) do
+        local s_ = st(f, lf.pos.x, lf.pos.y)
+        local best = math.huge
+        for _, dd in ipairs(ps.doors) do
+            for _, c in ipairs({ dd - ps.w / 2, dd - 0.02 }) do if math.abs(s_ - c) < math.abs(best) then best = s_ - c end end
+        end
+        if math.abs(best) > maxShift then maxShift = math.abs(best) end
+    end
+    return maxShift
+end
+check("r31 ncart fx: the leaves still shut until the doors open (a second after the train stops)", leafOpenness() < 0.01, leafOpenness())
+-- step to the moment the doors open, then through the slide
+local t0 = H.now
+while serverT() < opensAt + 0.02 do H.run(H.now + 16) end
+local startOpen = nil
+while H.now - t0 < 5000 do
+    if leafOpenness() > 0.01 and not startOpen then startOpen = serverT() end
+    if leafOpenness() > 1.23 then break end
+    H.run(H.now + 16)
+end
+check("r31 ncart fx: the leaves start to slide open when the server's train's doors open (within a frame and a step of it) "
+    .. "and are open 1.2 s later (each 1.24 m aside)", startOpen and math.abs(startOpen - opensAt) < 0.12 and leafOpenness() > 1.23,
+    { startOpen = startOpen, opensAt = opensAt, open = leafOpenness() })
+check("r31 ncart fx: ...logged (the platform doors open, train, on the server's word)", H.find(
+    "NC8: the platform doors open %(train " .. tostring(kA) .. ", on the server's word") ~= nil)
+if bd and MODE ~= "noscreens" then
+    H.run(H.now + 600)
+    check("r31 ncart fx: the board: NOW, DOORS OPEN and the seconds left", bd.model.next == "NOW" and bd.model.state:find("^DOORS OPEN  %d+ s$") ~= nil,
+        { next = bd.model.next, state = bd.model.state })
+end
+-- the sounds: the train's running sound stopped as it came in, the doors' open sound on it
+local doorOpen = soundsOf("dev_elevator_01_doors_open", t0 - 5000)
+local runs = soundsOf("v_metro_default_traffic_01_start")
+local runStops = soundsOf("v_metro_default_traffic_01_stop")
+check("r31 ncart fx: the trains near the player have their sound emitters (projected props) and the game's running sound on them",
+    #runs >= 1 and runs[1].entity and tostring(runs[1].entity):sub(1, 1) == "9" and count(projected) >= 1, { runs = #runs, proj = count(projected) })
+check("r31 ncart fx: the train that came in: its running sound stopped (the _stop event), the doors' open sound on it",
+    #runStops >= 1 and #doorOpen >= 1 and doorOpen[#doorOpen].entity ~= nil, { stops = #runStops, open = #doorOpen })
+-- to the closing: doorsClose before it leaves, the leaves slide shut
+local closesAt = L - NC.doorsClose
+while serverT() < closesAt + 0.02 do H.run(H.now + 16) end
+local startClose = nil
+local t1 = H.now
+while H.now - t1 < 4000 do
+    if leafOpenness() < 1.23 and not startClose then startClose = serverT() end
+    if leafOpenness() < 0.01 then break end
+    H.run(H.now + 16)
+end
+check("r31 ncart fx: doorsClose before it leaves the leaves slide shut (shut 1.2 s later), the doors' close sound",
+    startClose and math.abs(startClose - closesAt) < 0.12 and leafOpenness() < 0.01 and #soundsOf("dev_elevator_01_doors_close", t1 - 500) >= 1,
+    { startClose = startClose, closesAt = closesAt })
+if bd and MODE ~= "noscreens" then check("r31 ncart fx: the board: DOORS CLOSING", bd.model.state == "DOORS CLOSING", bd.model.state) end
+H.run(H.now + 6000)
+check("r31 ncart fx: the doors heard on time: how late each came is summed (the clock off by less than a second, none logged)",
+    FX.stats.heard > 0 and FX.stats.off == 0 and FX.stats.late.n > 0 and FX.stats.late.max < 0.2 and FX.stats.late.min > -0.01,
+    { heard = FX.stats.heard, late = FX.stats.late })
+
+-- 2. the server's word over the clock: it says the next train's doors stay shut -- they do, whatever the timetable says
+local w3 = NC.nextArrival(SID, nowT())
+hold[SID] = true
+H.run(H.now + math.floor((w3 + NC.DOOR_DELAY + 2.0) * 1000))
+local k3 = NC.dwellingAt(SID, nowT())
+check("r31 ncart fx: the server keeps the doors shut (a train stands by the timetable): the leaves stay shut",
+    k3 ~= nil and leafOpenness() < 0.01 and FX.doorsAt(SID, nowT()) == nil, { k = k3, open = leafOpenness() })
+hold[SID] = nil
+H.run(H.now + 300)
+check("r31 ncart fx: ...and when it says they open, they open (on the server's word)", leafOpenness() > 0.2 or
+    (select(2, FX.doorsAt(SID, nowT()))) ~= nil, leafOpenness())
+H.run(H.now + 30000)
+
+-- 3. the stop list's sounds (the game's own NCART menu)
+H.run(H.now + math.floor((NC.nextArrival(SID, nowT()) + 2.0) * 1000))
+local n2d = #sounds
+keys.cp_ncart_use.fn()
+H.run(H.now + 400)
+local hud = nil
+for _, d in ipairs(docs) do if d.opts.models and d.opts.models.ncart then hud = d end end
+if hud and hud.handlers.keydown then
+    hud.handlers.keydown({ key = "down" })
+    hud.handlers.keydown({ key = "escape" })
+end
+H.run(H.now + 200)
+local evs = {}
+for i = n2d + 1, #sounds do evs[#evs + 1] = sounds[i].twoD and sounds[i].ev or nil end
+check("r31 ncart fx: the stop list plays the game's NCART menu sounds: open, browse, close (2D)", table.concat(evs, ",") ==
+    "ui_metro_open,ui_metro_browse,ui_metro_close", table.concat(evs, ","))
+
+-- 4. a ride: the car's own sounds and screens
+local k4, left4 = NC.dwellingAt(SID, nowT())
+if not k4 then
+    H.run(H.now + math.floor((NC.nextArrival(SID, nowT()) + 1.5) * 1000))
+    k4, left4 = NC.dwellingAt(SID, nowT())
+end
+local to = "NC10"
+local Tb = nowT()
+local sch = NC.rideSchedule(SID, to, k4, Tb, 1)
+local stops = {}
+for _, m in ipairs(sch.marks) do stops[#stops + 1] = { at = m.at, text = m.text, kind = m.kind } end
+local n4 = #sounds
+deliver("crystal_palace:ncart:ride", { op = "start", mode = "train", id = 31, from = SID, to = to, fromName = "Arrivals Hall",
+    toName = NC.stations[to].name, line = "RL", toLine = "RL", k = k4, Tb = Tb, seconds = sch.T1 - Tb, stops = stops, same = true,
+    body = "server", unit = 1, seat = { u = 1, slot = 20, side = -1, j = 5 } })
+H.run(H.now + 1500)
+local enter = soundsOf("v_metro_ue_int_enter", 0)
+local int = byModel("ue_metro_train_01.ent")
+check("r31 ncart fx: the ride starts: the metro's own inside sound on the rider (logged); the seat said", #enter == 1 and
+    enter[1].entity == nil and H.find("ride #31: inside the car: v_metro_ue_int_enter") ~= nil and
+    H.find("ride #31: seat 6 on the left side of car 2") ~= nil, #enter)
+if MODE ~= "noscreens" then
+    local carScreen = nil
+    for id, sc in pairs(screens) do if sc.opts.height == 400 then carScreen = sc end end
+    local cd = nil
+    for _, d in ipairs(docs) do if d.opts.models and d.opts.models.car then cd = d end end
+    H.run(H.now + 600)
+    check("r31 ncart fx: the car's screens show the next stop and the time to it (a page on the interior's screens)", carScreen and
+        int[1] and carScreen.attached[int[1].id] and cd and cd.model.next ~= "" and cd.model.eta:find("^%d+:%d%d$") ~= nil and
+        cd.model.route == "ARRIVALS HALL  >  " .. NC.stations[to].name:upper(), cd and cd.model)
+end
+local dep = Tb + (left4 or 0)
+H.run(H.now + math.floor((dep - nowT() + 1.0) * 1000))
+check("r31 ncart fx: the train leaves: the metro's speed-up sound", #soundsOf("v_metro_ue_int_speed_up", 0) >= 1)
+H.run(H.now + math.floor((sch.T1 - NC.ARRIVE_S - nowT() - 3.0) * 1000))
+check("r31 ncart fx: coming into a stop: the slow-down sound (once per stop)", #soundsOf("v_metro_ue_int_slow_down", 0) >= 1)
+H.run(H.now + 6000)
+deliver("crystal_palace:ncart:release", { id = 31, why = "arrived", place = true })
+H.run(H.now + 800)
+deliver("crystal_palace:ncart:ride", { op = "end", id = 31, why = "arrived" })
+H.run(H.now + 500)
+check("r31 ncart fx: the end: the exit sound, the car's screens given back (logged)", #soundsOf("v_metro_ue_int_exit", 0) == 1
+    and H.find("ride #31: the car's sounds and screens off %(arrived%)") ~= nil and (MODE == "noscreens" or #detaches >= 1))
+
+-- 5. away from the stations: the leaves, the panels and the emitters go
+player.x, player.y, player.z = -1400, 120, 20
+H.run(H.now + 3000)
+check("r31 ncart fx: away from the stations: the leaves, the boards' panels and the sound emitters go (logged)",
+    #byModel("int_mlt_jp_arasaka_a_glass_wall_a_h600_l600") == 0 and #byModel("monitor_device_c_screen_a") == 0 and
+    count(projected) == 0 and H.find("the platform doors' leaves of NC8 go in %(the player moved on%): 8") ~= nil and
+    H.find("away from the stations: the trains go in") ~= nil, count(projected))
+H.commands.cp_ncart_fx.fn(0, {})
+check("r31 ncart fx: /cp_ncart_fx prints the state", H.find("ncart fx: 0%.26%.0: doors heard %d+ %(snapshots 1") ~= nil)
+check("r31 ncart fx: no Lua errors", (H.errors or 0) == 0, H.errors)
+return results
+end
+
+return T

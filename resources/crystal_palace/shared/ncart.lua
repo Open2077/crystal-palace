@@ -14,7 +14,7 @@
 --   ride to the line's train elevator junction, the spur under the walkway, the lift, the other spur, the other line.
 -- Pure Lua: no native is called here. Both sides load it after shared/station.lua.
 CrystalPalace = CrystalPalace or {}
-local NC = { VERSION = "0.25.1", EPOCH = 1790000000, ok = false, lines = {}, stations = {}, order = {} }
+local NC = { VERSION = "0.26.0", EPOCH = 1790000000, ok = false, lines = {}, stations = {}, order = {} }
 CrystalPalace.ncart = NC
 local LY = CrystalPalace.layout and CrystalPalace.layout.ncart
 NC.layout = LY
@@ -247,7 +247,8 @@ end
 -- ------------------------------------------------------------------ r30: riding in the real train
 -- A rider rides in the train itself (no hidden car): its last car, through the tunnels, standing at every station on
 -- the way. To another line that car leaves its train at the line's turnout (the train elevator's spur), runs up the spur
--- to the bay, the traverser takes it into the lift (a turntable: it comes out facing back down), the other spur takes
+-- to the bay, the traverser takes it into the lift (r31: no turntable -- a 20.7 m car turning in the 8 m wide shaft
+-- swept through its walls; it rides up or down facing the way it came and runs BACKWARDS down the other spur), the other spur takes
 -- it down to a hold point by the other line's turnout, and when the next train of that line passes the turnout the
 -- rider changes into its last car (a cut under a fade: the spur meets the loop facing the way the trains come from)
 -- and rides it to the destination. Both sides reckon every moment of it from the boarding
@@ -407,7 +408,7 @@ end
 --- a ride in the real train: from a platform where train k stands (or has just left) at wall time Tb, to a station.
 --- { from, to, k, Tb, T1 (the end), same, legs = { { kind, t0, t1, ... } }, marks = { { at (s from Tb), kind, text } },
 ---   dtrain (the car's pivot over its deck) } -- or nil, why
-function NC.rideSchedule(fromId, toId, k, Tb)
+function NC.rideSchedule(fromId, toId, k, Tb, unit)
     local a, b = NC.stations[fromId], NC.stations[toId]
     if not a or not b then return nil, "unknown station" end
     if fromId == toId then return nil, "the same station" end
@@ -417,6 +418,11 @@ function NC.rideSchedule(fromId, toId, k, Tb)
     local legs, marks = {}, {}
     local sch = { from = fromId, to = toId, k = k, Tb = Tb, same = (a.line == b.line), legs = legs, marks = marks,
                   dtrain = la.z - la.deck }
+    -- r31: the rider's car (its seat's): any car on the one line; the last on a ride by the train elevator (the car that
+    -- leaves the line)
+    local u = math.floor(tonumber(unit) or (NC.units - 1))
+    if not sch.same or u < 0 or u > NC.units - 1 then u = NC.units - 1 end
+    sch.unit = u
     local function mark(t, kind, text) marks[#marks + 1] = { at = t - Tb, kind = kind, text = text } end
     if sch.same then
         local Ta = NC.nextDwellAt(la.id, k, Tb, b.index)
@@ -452,7 +458,8 @@ function NC.rideSchedule(fromId, toId, k, Tb)
     legs[#legs + 1] = { kind = "spur", line = la.id, t0 = t, t1 = t + m1.T, motion = m1, d0 = 0.0, dir = 1 }
     mark(t, "spur", ("Under the %s"):format(sa.def.walkway or "walkway"))
     t = t + m1.T
-    -- 3. the bay, the traverser, the lift (a turntable), the traverser, the other bay
+    -- 3. the bay, the traverser, the lift, the traverser, the other bay (r31: the car keeps facing up the spur it came up:
+    --    it runs back down the other spur tail first -- `back` tells the view which way the car goes)
     legs[#legs + 1] = { kind = "bay", z = zA, x = bay.x, hdg = 90.0, t0 = t, t1 = t + dwell }
     t = t + dwell
     local tr = math.abs((bay.liftX or bay.x) - bay.x)
@@ -465,10 +472,10 @@ function NC.rideSchedule(fromId, toId, k, Tb)
     legs[#legs + 1] = { kind = "lift", za = zA, zb = zB, x = bay.liftX or bay.x, t0 = t, t1 = t + tL, dz = dz, a = aL, v = vL }
     mark(t, "lift", ("Train elevator: %s to the %s"):format(zB > zA and "up" or "down", lb.name))
     t = t + tL
-    legs[#legs + 1] = { kind = "traverse", z = zB, xa = bay.liftX or bay.x, xb = bay.x, hdg = 270.0, t0 = t, t1 = t + tT,
-                        a = math.min(aS, 1.0), v = vT }
+    legs[#legs + 1] = { kind = "traverse", z = zB, xa = bay.liftX or bay.x, xb = bay.x, hdg = 90.0, back = true, t0 = t,
+                        t1 = t + tT, a = math.min(aS, 1.0), v = vT }
     t = t + tT
-    legs[#legs + 1] = { kind = "bay", z = zB, x = bay.x, hdg = 270.0, t0 = t, t1 = t + dwell }
+    legs[#legs + 1] = { kind = "bay", z = zB, x = bay.x, hdg = 90.0, back = true, t0 = t, t1 = t + dwell }
     t = t + dwell
     -- 4. down the other spur to the hold point by its turnout
     local stopB = tonumber(sb.def.stop) or (sb.L - 14.0)
@@ -504,7 +511,7 @@ end
 
 --- where the rider's car is at wall time T: { x, y, z (the car's pivot: its deck + dtrain), hdg (the way its nose
 --- points, atan2 degrees), leg (index), kind, link (true in the train elevator's car), line, k, floorZ (the deck under
---- it) }
+--- it), back (r31: the car runs -- or, standing, will run -- tail first: after the train elevator, down the other spur) }
 function NC.rideAt(sch, T)
     local legs = sch.legs
     local i = 1
@@ -513,7 +520,7 @@ function NC.rideAt(sch, T)
     local dt = sch.dtrain or 0.58
     if g.kind == "line" then
         local tr = NC.trainAt(g.line, g.k, math.max(g.t0, math.min(T, g.t1)))
-        local mx, my, hdg = NC.unitAt(g.line, tr.s, NC.units - 1)
+        local mx, my, hdg = NC.unitAt(g.line, tr.s, sch.unit or (NC.units - 1))     -- r31: the rider's car
         local ln = NC.lines[g.line]
         return { x = mx, y = my, z = ln.z, hdg = hdg, leg = i, kind = "line", link = false, line = g.line, k = g.k,
                  floorZ = ln.deck, speed = tr.speed, state = tr.state, station = tr.station }
@@ -525,25 +532,47 @@ function NC.rideAt(sch, T)
             v = sp
         end
         local x, y, z, h = NC.spurPoint(g.line, d)
-        local hdg = (g.dir or -1) > 0 and h or (h + 180.0)
-        if g.kind == "hold" then hdg = h + 180.0 end
+        local hdg = h                                       -- r31: the car faces up the spur both ways (no turntable)
         return { x = x, y = y, z = z + dt, hdg = ((hdg + 180.0) % 360.0) - 180.0, leg = i, kind = g.kind, link = true,
-                 line = g.line, floorZ = z, speed = v }
+                 line = g.line, floorZ = z, speed = v, back = g.kind == "hold" or (g.dir or 1) < 0 }
     elseif g.kind == "bay" then
         return { x = g.x, y = NC.lift.bay.y, z = g.z + dt, hdg = g.hdg, leg = i, kind = "bay", link = true, floorZ = g.z,
-                 speed = 0.0 }
+                 speed = 0.0, back = g.back == true }
     elseif g.kind == "traverse" then
         local d = math.abs(g.xb - g.xa)
         local f = d > 0 and runDist(d, g.a or 1.0, g.v or 2.0, math.max(0.0, T - g.t0)) / d or 1.0
         return { x = g.xa + (g.xb - g.xa) * math.min(1.0, f), y = NC.lift.bay.y, z = g.z + dt, hdg = g.hdg, leg = i,
-                 kind = "traverse", link = true, floorZ = g.z, speed = 0.0 }
-    else                                                    -- the lift: up or down, turning half round
+                 kind = "traverse", link = true, floorZ = g.z, speed = 0.0, back = g.back == true }
+    else                                                    -- the lift: up or down (r31: not turning -- see the legs)
         local f = g.dz > 0 and runDist(g.dz, g.a, g.v, math.max(0.0, T - g.t0)) / g.dz or 1.0
         f = math.max(0.0, math.min(1.0, f))
         local z = g.za + (g.zb - g.za) * f
-        return { x = g.x, y = NC.lift.bay.y, z = z + dt, hdg = 90.0 + 180.0 * f, leg = i, kind = "lift", link = true,
+        return { x = g.x, y = NC.lift.bay.y, z = z + dt, hdg = 90.0, leg = i, kind = "lift", link = true,
                  floorZ = (f < 0.5) and g.za or g.zb, speed = 0.0, liftF = f }
     end
+end
+
+--- r31: a car's seats (shared/config.lua ncart.seats): per side, the first seat's place along the car (y0, from its
+--- middle, m; dy between them) and how far out from the aisle (x); a train's seats in all
+function NC.seatsOf()
+    local c = (CrystalPalace.config and CrystalPalace.config.ncart and CrystalPalace.config.ncart.seats) or {}
+    local per = math.max(1, math.floor(tonumber(c.perSide) or 14))
+    return { perSide = per, car = 2 * per, train = 2 * per * NC.units, x = tonumber(c.x) or 1.25,
+             y0 = tonumber(c.y0) or -8.0, dy = tonumber(c.dy) or 1.0, yaw = tonumber(c.yaw) or 70.0 }
+end
+
+--- r31: slot 1..2*perSide of a car -> side (+1 the right, -1 the left, facing the nose) and j (0 at y0)
+function NC.seatSlot(slot)
+    local per = NC.seatsOf().perSide
+    slot = math.floor(tonumber(slot) or 1)
+    return (slot <= per) and 1 or -1, (slot - 1) % per
+end
+
+--- r31: the doors of the train standing at a station, from the moment it leaves (L): when they start to open (a second
+--- after it stops), when they start to close (doorsClose before it leaves) -- the platform screen doors follow them
+NC.DOOR_DELAY = 1.0
+function NC.doorTimes(L)
+    return L - NC.dwell, L - NC.dwell + NC.DOOR_DELAY, L - NC.doorsClose, L
 end
 
 --- a line's colour as r, g, b (0..1)

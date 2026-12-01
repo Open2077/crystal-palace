@@ -763,7 +763,10 @@ exec(open("build29_dome.py").read())    # r29: the Sky Deck's glass dome; the He
 exec(open("build29_xmas.py").read())    # r29: the Sky Deck's Christmas tree, its presents, dais and track -- a project of its own
 exec(open("build29_pool.py").read())    # r29: pool tables in the chill areas (8-ball: crystal_palace_games)
 exec(open("build29_ncart.py").read())   # r29: NCART, the Palace Line -- a hidden rail loop under the casino, six stations
+exec(open("build31_ncart_clear.py").read())  # r31: the train elevator's spurs, bays and shaft cut out of the station's hull
 exec(open("build29_maps.py").read())    # r29: the palace's map boards (the map itself: gen_maps.py from the layout)
+print("build31: occluders off on %d of the NCART project's meshes (all %d of them)" % (nc31_occluders_off(NCART_P),
+                                                                                       len(NCART_P.added)))
 exec(open("build30_theater.py").read())  # r30: the Holo Opera House -- a project of its own, the North Lift's first stop
 exec(open("build30_cradles.py").read())  # r30: support cradles under the Sky Port's three shuttles
 exec(open("build5_shift.py").read())

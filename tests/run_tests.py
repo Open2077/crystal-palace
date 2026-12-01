@@ -25,6 +25,7 @@ except ImportError:
 
 res, layout_path = sys.argv[1], sys.argv[2]
 echo = "--echo" in sys.argv
+ONLY = os.environ.get("ONLY")            # r31: ONLY="ncart fx" runs only the Lua cases whose title has it (quick turns)
 here = os.path.dirname(os.path.abspath(__file__))
 L = json.load(open(layout_path))
 sx, sy, sz = L["shift"]
@@ -453,8 +454,24 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
                               ("shared/ncart.lua", "client/clock.lua", "client/ncart.lua")),
                              ("client ncart in the train (r30: a game without scripted cameras)", "ncart_train_client_test.lua",
                               ("shared/ncart.lua", "client/clock.lua", "client/ncart.lua")),
+                             ("server ncart body31 (r31: the body moved by the rider's game -- watched, taken over, given back; "
+                              "the fall shield; riding NCART leaves the body to NCART)", "ncart_body31_server_test.lua",
+                              ("shared/config.lua", "server/main.lua", "shared/ncart.lua", "server/ncart.lua")),
+                             ("server ncart seats (r31: the doors on the server's word to every game, a seat for every rider, "
+                              "a full train refused)", "ncart_seats_server_test.lua",
+                              ("shared/config.lua", "server/main.lua", "shared/ncart.lua", "server/ncart.lua")),
+                             ("client ncart ride31 (r31: the body moved by the rider's game every frame, the view on it at the "
+                              "rider's seat, the game's drawn move, refusals and the server's word, the lift table, no turning)",
+                              "ncart_ride31_client_test.lua", ("shared/config.lua", "shared/ncart.lua", "client/clock.lua", "client/ncart.lua")),
+                             ("client ncart fx (r31: the doors on the server's word, the platform screen doors' leaves, the "
+                              "boards' and the car's screens, the game's own NCART sounds)", "ncart_fx_client_test.lua",
+                              ("shared/config.lua", "shared/ncart.lua", "client/clock.lua", "client/ncart.lua", "client/ncart_fx.lua")),
+                             ("client ncart fx (r31: a game without world screens)", "ncart_fx_client_test.lua",
+                              ("shared/config.lua", "shared/ncart.lua", "client/clock.lua", "client/ncart.lua", "client/ncart_fx.lua")),
                              ("client map (r29: the palace's map at its boards and /palacemap)", "maps_client_test.lua",
                               ("client/maps.lua",))):
+    if ONLY and ONLY not in title:
+        continue
     lua = runtime()
     if "no weather authority" in title:
         lua.execute("AUTHORITY = false")
@@ -499,6 +516,8 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
         lua.execute("CCTV_CLIENT_MODE = 'nocamera'")
     if "ncart in the train" in title and "without scripted cameras" in title:
         lua.execute("NCART_TRAIN_MODE = 'nocamera'")
+    if "ncart fx" in title and "without world screens" in title:
+        lua.execute("NCART_FX_MODE = 'noscreens'")
     if "his voice with Web Audio" in title:
         lua.execute("BRENDAN_MODE = 'pageaudio'")
     if "its sounds with Web Audio" in title:
@@ -515,15 +534,20 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
     report(title, T.run())
     logs = lua.eval("H.logs")
     logname = title.split(" ")[0] + ("-audio-" + (audio_mode or "brendanpage") if title.startswith("client audio") else
+                                      "-ncart-fx" if "ncart fx" in title else "-ncart-seats" if "ncart seats" in title else
+                                      "-ncart-ride31" if "ride31" in title else "-ncart-body31" if "body31" in title else
                                       "-scanners" if "scanners" in title else "-cctv-view" if "cctv view" in title else "-cctv" if "cctv" in title else "-airlock" if "airlock" in title else "-ncdoors" if "ncdoors" in title else "-doors" if "doors" in title else "-medbay" if "medbay" in title else
                                       "-terrarium" if "terrarium" in title else "-brendan" if "brendan" in title else
-                                      "-xmas" if "xmas" in title else ("-ncart-train" if "in the train" in title else "-ncart") if "ncart" in title else "-map" if "client map" in title else "-clock" if "clock (" in title else "") + ("-noauth" if "no weather" in title else "") + (
+                                      "-xmas" if "xmas" in title else ("-ncart-fx" if "ncart fx" in title else "-ncart-seats" if "ncart seats" in title
+                                       else "-ncart-ride31" if "ride31" in title else
+                                       "-ncart-train" if "in the train" in title else "-ncart") if "ncart" in title else "-map" if "client map" in title else "-clock" if "clock (" in title else "") + ("-noauth" if "no weather" in title else "") + (
         "-noanswer" if "does not answer" in title else "-noprops" if "without props" in title else "-nopage" if "without WebUI" in title else
         "-novoice" if "brendan.voice = false" in title else "-noclips" if "without his voice file" in title else
         "-noaudio" if "without the audio API, Brendan" in title else
         "-david" if "the other voice" in title else "-noapi" if "without the sound and effects" in title else
         "-noeffects" if "without the effects API" in title else "-missing" if "not on the server at first" in title else
         "-nocamera" if "without scripted cameras" in title else "-refused" if "refuses the clip" in title else
+        "-noscreens" if "without world screens" in title else
         "-nounix" if "without a wall clock" in title else
         "-serveraudio" if "r26's Play3DSound" in title else "-noaudio" if "without the audio API" in title else
         "-pageaudio" if "with Web Audio on" in title and not title.startswith("client audio") else "") + "-test.log"
@@ -531,6 +555,10 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
         f.write("\n".join(logs[i] for i in range(1, len(logs) + 1)) + "\n")
     print("  (%d log lines in %s)" % (len(logs), logname))
 # ---------------------------------------------------------------------------------------------- the palace's sounds end to end (r26d)
+if ONLY:
+    print("\n%s" % ("ALL PASS (only: %s)" % ONLY if failures == 0 else "%d FAILED (only: %s)" % (failures, ONLY)))
+    sys.exit(1 if failures else 0)
+
 # client/audio.lua (in lupa) driving web/audio.js on the real pages in Chromium with the real clips (audio_e2e.py, when
 # Playwright is installed): ready, 3D lines panned and following the player, 2D, decode ahead, the fallbacks, every clip
 import subprocess

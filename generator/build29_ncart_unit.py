@@ -191,7 +191,7 @@ def build_unit(LN, S, E, nm):
                       "switchback": True},
            "shaft": {"s": [NCU_S0, NCU_S1], "t": [NCU_T0, NCU_T1], "r_min": round(min(
                _mU.hypot(S.xy(s_, t_)[0] - CX, S.xy(s_, t_)[1] - CY) for s_ in (lo, hi) for t_ in (t_lo, t_hi)), 3)},
-           "map_board": hall["map_board"], "gap": [NC_BOX, NC_BOX], "removed": [], "floor_cut": cut}
+           "map_board": hall["map_board"], "board": hall["board"], "gap": [NC_BOX, NC_BOX], "removed": [], "floor_cut": cut}
     _logE("%s %s: the stairs in a shaft at the platform's CCW end (s %.1f..%.1f, r %.1f..; %d flights, %d steps, %.1f deg, "
           "%d landings) up into the hall in unit %d (%s: %.1f m clear of its party walls), its door %s at the foot, the "
           "hall's front door %s; floor cut: %d" % (
@@ -299,11 +299,12 @@ def build_unit_hall(LN, S, E, nm, col):
     p._element(nm + " hall route map", {"Kind": 6, "Resource": NC_MAP, "Appearance": "default", "ResourceExtension": ".ent"},
                (mx_ - tb_[0] * 0.01, my_ - tb_[1] * 0.01, z_f + 1.35), yaw=_mU.degrees(_mU.atan2(tb_[1], tb_[0])) % 360.0)
     tx_, ty_ = P(b_u, 248.0)
-    p._element(nm + " hall timetable", {"Kind": 6, "Resource": NC_TIMETABLE, "Appearance": "", "ResourceExtension": ".ent"},
-               (tx_ - tb_[0] * 0.01, ty_ - tb_[1] * 0.01, z_f + 1.9), yaw=_mU.degrees(_mU.atan2(tb_[1], tb_[0])) % 360.0)
+    # r31: the hall's timetable a station board too (its body and screen; each game draws our countdown on it)
+    hall_board = nc_board_at(tx_ - tb_[0] * 0.01, ty_ - tb_[1] * 0.01, z_f + 1.9,
+                             _mU.degrees(_mU.atan2(tb_[1], tb_[0])) % 360.0, nm + " hall")
     # the hall's front door (build13's doorway, a real door since r17): its record, a point in front of it outside
     hdoor = [d_ for d_ in R17_LAYOUT["doors"] if d_.get("name") == sid + " entrance"]
     assert len(hdoor) == 1, ("ncart: the hall's front door", sid, len(hdoor))
     ox_, oy_ = lxy(m, 0.0, R_PO - 1.2)
-    return {"sector": sid, "door": hdoor[0]["id"], "map_board": board,
+    return {"sector": sid, "door": hdoor[0]["id"], "map_board": board, "board": hall_board,
             "door_pos": [round(ox_, 3), round(oy_, 3), round(z_f, 3), round(heading_of(o_), 2)]}

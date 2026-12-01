@@ -1,0 +1,271 @@
+-- crystal_palace client: NCART's ride in the train with the body moved by the rider's own game every frame (r31 ride31:
+-- client/ncart.lua's bodyStep / camStep / measureClient / bodyToServer, the seat the server gave, the lift table; shared/ncart.lua).
+-- Run by run_tests.py after harness.lua and shared/station.lua. A small engine stands in for the game: Open77.travel.teleport
+-- moves the body at the end of the frame (or a frame later: DELAY), the scripted camera is attached to the body (attachTo 0:
+-- the eye is the body's pose and the camera's offset turned with it) until detached, Open77.camera.view() is what the game drew
+-- (the body as it stands this frame), Open77.players.freezeRotation is recorded; the props are drawn at once.
+local L = CrystalPalace.layout
+local N = L.ncart
+local U0 = 1795500000.75
+local body = { x = -1400, y = 120, z = 20, yaw = 0 }
+local props, nextId = {}, 0
+local tps, cams, camSeq = {}, {}, 0
+local view = { held = false, active = nil, activations = 0, deactivations = 0 }
+local freeze = {}
+local sent, keys, docs = {}, {}, {}
+local ENG = { delay = 0, refuse = false }
+
+local function mono() return H.now / 1000 end
+local function onBody(b, o)
+    local t = math.rad(b.yaw)
+    local c, s = math.cos(t), math.sin(t)
+    return { x = b.x + c * o.x - s * o.y, y = b.y + s * o.x + c * o.y, z = b.z + o.z }
+end
+Open77 = {
+    time = { monotonic = mono },
+    character = { position = function() return body.x, body.y, body.z end },
+    anchors = { create = function() return "card" end, update = function() return true end, remove = function() return true end },
+    ui = {
+        create = function(o)
+            local d = { opts = o, model = {}, visible = o.visible, handlers = {} }
+            for _, m in pairs(o.models or {}) do for k, v in pairs(m) do d.model[k] = v end end
+            function d:merge(_, t) for k, v in pairs(t) do self.model[k] = v end end
+            function d:set(_, k, v) self.model[k] = v end
+            function d:show() self.visible = true end
+            function d:hide() self.visible = false end
+            function d:focus() return true end
+            function d:blur() end
+            function d:on(kind, fn) self.handlers[kind] = fn end
+            function d:onModel() end
+            function d:onEvent() end
+            function d:scrollTo() end
+            docs[#docs + 1] = d
+            return d
+        end,
+    },
+    props = {
+        create = function(o)
+            nextId = nextId + 1
+            local id = tostring(nextId)
+            props[id] = { model = o.model, pos = { x = o.position.x, y = o.position.y, z = o.position.z }, yaw = o.yaw, collision = o.collision }
+            return id
+        end,
+        remove = function(id) if not props[id] then return false, "unknown_prop" end props[id] = nil return true end,
+        setTransform = function(id, t)
+            local p = props[id]
+            if not p then return false, "unknown_prop" end
+            p.pos = { x = t.position.x, y = t.position.y, z = t.position.z }
+            p.yaw = t.yaw
+            return true
+        end,
+        list = function()
+            local out = {}
+            for id, p in pairs(props) do out[#out + 1] = { id = id, model = p.model, rendered = true } end
+            return out
+        end,
+    },
+    travel = {
+        teleport = function(x, y, z, heading)
+            if ENG.refuse then return false, "travel_unavailable_on_this_host" end
+            tps[#tps + 1] = { x = x, y = y, z = z, yaw = heading, at = H.now }
+            SetTimeout(8 + 16 * ENG.delay, function() body.x, body.y, body.z, body.yaw = x, y, z, heading end)
+            return true
+        end,
+    },
+    players = {
+        setLocalPuppetVisible = function() return true end,
+        freezeRotation = function(on) freeze[#freeze + 1] = { on = on, at = H.now } return true end,
+    },
+    screen = { transition = function() return "fade" end },
+    camera = {
+        create = function(o)
+            camSeq = camSeq + 1
+            cams[camSeq] = { attached = o.attachTo == 0, off = o.offset, rot = o.rotation, pos = o.position, fov = o.fov, at = H.now }
+            return camSeq
+        end,
+        setTransform = function(id, a, b)
+            local c = cams[id]
+            if not c then return false, "invalid_camera_id" end
+            if c.attached then c.off, c.rot = a.position, a.rotation else c.pos = { x = a.x, y = a.y, z = a.z } end
+            return true
+        end,
+        detachFrom = function(id) if cams[id] then cams[id].attached = false cams[id].detachedAt = H.now end return true end,
+        lookAt = function() return true end,
+        activate = function(id) view.held, view.active = true, id view.activations = view.activations + 1 return true end,
+        deactivate = function() view.held, view.active = false, nil view.deactivations = view.deactivations + 1 return true end,
+        destroy = function(id) cams[id] = nil if view.active == id then view.held, view.active = false, nil end return true end,
+        cameras = function() return { held = view.held, holder = view.held and "crystal_palace" or nil, activeCamera = view.active } end,
+        view = function()
+            local c = view.active and cams[view.active]
+            if not c then return nil end
+            if c.attached then return { position = onBody(body, c.off or { x = 0, y = 0, z = 0 }) } end
+            return { position = c.pos }
+        end,
+    },
+}
+CrystalPalace.frameMs = 16
+function RegisterKeyMapping(cmd, label, key, fn) keys[cmd] = { fn = fn } return true end
+function TriggerServerEvent(name, payload)
+    sent[#sent + 1] = { name = name, payload = payload, at = H.now }
+    if name == "crystal_palace:clock" then
+        SetTimeout(30, function()
+            local unix = U0 + H.now / 1000
+            SetTimeout(30, function() for _, fn in ipairs(H.net["crystal_palace:clock"] or {}) do fn({ unix = unix, t = payload.t, n = payload.n }) end end)
+        end)
+    end
+    return true
+end
+
+local function lastSent(name) for i = #sent, 1, -1 do if sent[i].name == name then return sent[i] end end end
+local function byModel(pat) local out = {} for _, p in pairs(props) do if p.model:find(pat, 1, true) then out[#out + 1] = p end end return out end
+
+local T = {}
+function T.run()
+local results = {}
+local function check(name, cond, detail) results[#results + 1] = { name = name, ok = cond and true or false, detail = detail } end
+local NC = CrystalPalace.ncart
+local function nowT() return U0 + H.now / 1000 - NC.EPOCH end
+local function deliver(name, msg) for _, fn in ipairs(H.net[name] or {}) do fn(msg) end end
+local function start(id, from, to, seat, unit)
+    local T0 = nowT()
+    local k = NC.dwellingAt(from, T0)
+    if not k then
+        H.run(H.now + math.ceil((NC.nextArrival(from, T0) + 1.5) * 1000))
+        T0 = nowT()
+        k = NC.dwellingAt(from, T0)
+    end
+    local sch = NC.rideSchedule(from, to, k, T0, unit)
+    local stops = {}
+    for _, m in ipairs(sch.marks) do stops[#stops + 1] = { at = m.at, text = m.text, kind = m.kind } end
+    deliver("crystal_palace:ncart:ride", { op = "start", mode = "train", id = id, from = from, to = to, fromName = NC.stations[from].name,
+        toName = NC.stations[to].name, line = NC.stations[from].line, toLine = NC.stations[to].line, k = k, Tb = T0,
+        seconds = sch.T1 - T0, stops = stops, same = sch.same, body = "client", unit = unit, seat = seat })
+    return sch, k
+end
+
+H.run(H.now + 1000)
+local b = N.stations.NC2.board
+body.x, body.y, body.z = b.x, b.y, b.z
+H.run(H.now + 1500)
+
+-- 1. the same line, the body moved by this game: Table Games -> Champagne Bar, the rider in seat 2 on the left of car 2
+local tps0 = #tps
+local sch = start(51, "NC2", "NC5", { u = 1, slot = 4, side = -1, j = 1 }, 1)
+H.run(H.now + 2500)
+local ack = lastSent("crystal_palace:ncart:view")
+local cam = cams[1]
+local SE = NC.seatsOf()
+local up = sch.dtrain + 0.10 - 0.01
+check("r31 ride31: the game says it moves the body (the ack: ok, a seat, body client)", ack and ack.payload.id == 51 and
+    ack.payload.ok == true and ack.payload.body == "client", ack and ack.payload)
+check("r31 ride31: the body onto the car's floor before the view goes in (a move first, logged)", #tps > tps0 and cam and
+    tps[tps0 + 1].at <= cam.at and H.find("ride #51: the body on the car's floor in %d+ ms") ~= nil)
+check("r31 ride31: the view attached to the body, at the rider's own seat (the left, the second: x -1.25, y -7, seated eyes, "
+    .. "turned 70 degrees to the aisle)", cam and cam.attached and math.abs(cam.off.x + SE.x) < 1e-6 and math.abs(cam.off.y - (SE.y0 + SE.dy)) < 1e-6
+    and math.abs(cam.off.z - (up + 1.15)) < 1e-6 and math.abs(cam.rot.yaw + SE.yaw) < 1e-6, cam and cam.off)
+check("r31 ride31: the mouse kept from turning the body", freeze[1] and freeze[1].on == true)
+-- every frame the car moves, one move of the body; none while it stands
+for _ = 1, 400 do
+    if NC.trainAt(sch.legs[1].line, sch.legs[1].k, nowT()).state ~= "dwell" then break end
+    H.run(H.now + 100)
+end
+H.run(H.now + 200)
+local frames0, t0 = #tps, H.now
+H.run(H.now + 3000)
+local p = NC.rideAt(sch, nowT())
+local movesPerFrame = (#tps - frames0) / ((H.now - t0) / 16)
+-- the body where the car is (feet on its floor, turned with it)
+local bx, by, bz = p.x, p.y, p.z - sch.dtrain + 0.01
+check("r31 ride31: while the car moves the body moves with it every frame, onto its floor, turned with it", p.state ~= "dwell" and
+    movesPerFrame > 0.9 and math.sqrt((body.x - bx) ^ 2 + (body.y - by) ^ 2) < 0.8 and math.abs(body.z - bz) < 0.05,
+    { perFrame = movesPerFrame, d = math.sqrt((body.x - bx) ^ 2 + (body.y - by) ^ 2), state = p.state })
+-- wait for the train to stand at its next stop: no moves then
+local s1 = nil
+for _ = 1, 400 do
+    local tr = NC.trainAt(sch.legs[1].line, sch.legs[1].k, nowT())
+    if tr.state == "dwell" and tr.station ~= "NC2" then s1 = tr.station break end
+    H.run(H.now + 250)
+end
+H.run(H.now + 500)
+local still0 = #tps
+H.run(H.now + 3000)
+check("r31 ride31: while the train stands at a stop the body is left still (no moves: the game brings new entities in)",
+    s1 ~= nil and #tps == still0, { stop = s1, moves = #tps - still0 })
+check("r31 ride31: the measures every 10 s: the body moved with the car, the drawn view on it (0.00 m off), the game's move of "
+    .. "the same frame", H.find("ride #51: the body over the last 1%d s: %d+ frame%(s%), moved with the car in %d+, standing in %d+, 0 "
+    .. "move%(s%) refused; the drawn view against the car: at most 0%.00 m off %(on average 0%.00 m, 0 frame%(s%) over 0%.25 m%); the "
+    .. "move the game drew: the same frame's %d+") ~= nil)
+-- the game draws the body's move a frame later: the car's props follow that move
+ENG.delay = 1
+for _ = 1, 200 do
+    if H.find("ride #51: the game draws the body's move of the frame before") then break end
+    H.run(H.now + 250)
+end
+check("r31 ride31: a game that draws the move a frame later: found (logged), the car's props put by that move",
+    H.find("ride #51: the game draws the body's move of the frame before %(%d+ of %d+ frames%): the car's props follow that move now") ~= nil)
+-- the game refuses the moves: three in a row, the server moves the body from then on (told), the view into the world
+ENG.refuse = true
+H.run(H.now + 3000)
+local bmsg = lastSent("crystal_palace:ncart:body")
+check("r31 ride31: the moves refused three times: the server is told to move the body, the view detached into the world, the "
+    .. "mouse let go (logged)", bmsg and bmsg.payload.id == 51 and bmsg.payload.mode == "server" and cams[1] and not cams[1].attached
+    and freeze[#freeze].on == false and H.find("ride #51: the server moves the body from now on %(this game's moves of the body "
+    .. "refused: travel_unavailable_on_this_host%); the server is told") ~= nil, bmsg and bmsg.payload)
+ENG.refuse = false
+local tpsR = #tps
+H.run(H.now + 2000)
+check("r31 ride31: ...and this game moves it no more", #tps == tpsR, #tps - tpsR)
+deliver("crystal_palace:ncart:release", { id = 51, why = "arrived", place = true })
+H.run(H.now + 800)
+deliver("crystal_palace:ncart:ride", { op = "end", id = 51, why = "arrived" })
+H.run(H.now + 500)
+check("r31 ride31: the end: the view let go, the ride's whole measures said", not view.held and H.find(
+    "ride #51: the body over the whole ride: %d+ frame%(s%)") ~= nil)
+
+-- 2. by the train elevator, the body moved by this game: no turning in the lift; the lift table; the server's word
+ENG.delay = 0
+b = N.stations.NC5.board
+body.x, body.y, body.z = b.x, b.y, b.z
+H.run(H.now + 6000)
+local tpsE = #tps
+sch = start(52, "NC5", "NC15", { u = 1, slot = 1, side = 1, j = 0 }, 1)
+H.run(H.now + 2500)
+local liftLeg = nil
+for _, g in ipairs(sch.legs) do if g.kind == "lift" then liftLeg = g end end
+local firstBay = nil
+for _, g in ipairs(sch.legs) do if g.kind == "bay" then firstBay = firstBay or g end end
+local track = byModel("railtrack_a_trough_single")
+local tA = NC.rideAt(sch, firstBay.t0 + 0.001)
+check("r31 ride31: the lift table waits in the Palace Line's bay before the car comes (its track's top the bay's floor, logged)",
+    #track == 1 and math.abs(track[1].pos.z - (tA.z - sch.dtrain - 0.305)) < 0.05 and H.find("ride #52: the lift table waiting in the bay") ~= nil,
+    track[1] and track[1].pos)
+H.run(H.now + math.floor((liftLeg.t0 - nowT() + 0.5) * 1000))
+local yaws, okYaw = {}, true
+local tl = H.now
+while nowT() < liftLeg.t1 - 0.5 and H.now - tl < 60000 do
+    yaws[#yaws + 1] = tps[#tps] and tps[#tps].yaw
+    H.run(H.now + 500)
+end
+for _, y in ipairs(yaws) do if y == nil or math.abs(((y - yaws[1]) + 180) % 360 - 180) > 0.01 then okYaw = false end end
+local pl = NC.rideAt(sch, nowT())
+track = byModel("railtrack_a_trough_single")
+check("r31 ride31: in the lift the body rises with the car, never turning (the same heading all the way up)", okYaw and #yaws >= 4
+    and pl.kind == "lift", { n = #yaws, first = yaws[1], last = yaws[#yaws] })
+check("r31 ride31: ...on the lift table: its track under the car (its top the car's floor)", #track == 1 and
+    math.abs(track[1].pos.z - (pl.z - sch.dtrain - 0.305)) < 0.3, track[1] and track[1].pos.z)
+check("r31 ride31: the body moved by this game through the train elevator (a move a frame while it moves)", #tps - tpsE > 500, #tps - tpsE)
+-- the server's word: it moves the body from now on (its watch found the body away)
+deliver("crystal_palace:ncart:body", { id = 52, mode = "server", why = "the body was 41 m from the car 3 times in a row" })
+H.run(H.now + 300)
+check("r31 ride31: the server's word: this game stops moving the body (not told back), the view into the world (logged)",
+    lastSent("crystal_palace:ncart:body").payload.id == 51 and H.find("ride #52: the server moves the body from now on %(the server's word: "
+    .. "the body was 41 m from the car 3 times in a row%)") ~= nil and not cams[2].attached)
+deliver("crystal_palace:ncart:release", { id = 52, why = "arrived", place = true })
+H.run(H.now + 800)
+deliver("crystal_palace:ncart:ride", { op = "end", id = 52, why = "arrived" })
+H.run(H.now + 500)
+check("r31 ride31: no Lua errors", (H.errors or 0) == 0, H.errors)
+return results
+end
+
+return T

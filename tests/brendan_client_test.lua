@@ -95,7 +95,7 @@ stand(SKY, 30, 0)
 H.run(H.now + 500)
 if BRENDAN_MODE == "nopage" then
     check("r25 (no WebUI): the start line says the menu could not be made",
-        H.find("brendan: 0%.25%.1 %-%- 16 machines, anchors available, key E, menu NOT made: no WebUI in this client") ~= nil)
+        H.find("brendan: 0%.26%.0 %-%- 16 machines, anchors available, key E, menu NOT made: no WebUI in this client") ~= nil)
     stand(SKY, 1.0, 0.5)
     H.run(H.now + 400)
     keyFn()
@@ -107,7 +107,7 @@ if BRENDAN_MODE == "nopage" then
 end
 if BRENDAN_MODE == "noaudio" then
     check("r26c (no audio API): the start line says his lines cannot be played",
-        H.find("brendan: 0%.25%.1 %-%- 16 machines, anchors available, key E, menu made, voice NOT played: no Play3DSound in this "
+        H.find("brendan: 0%.26%.0 %-%- 16 machines, anchors available, key E, menu made, voice NOT played: no Play3DSound in this "
             .. "game %(audio%.play%)$") ~= nil)
     stand(SKY, 1.5, 0.0)
     H.run(H.now + 400)
@@ -124,7 +124,7 @@ if BRENDAN_MODE == "noaudio" then
 end
 if BRENDAN_MODE == "pageaudio" then
     check("r26d: the start line: his voice on his page once it is ready (Open77's package audio until then)",
-        H.find("brendan: 0%.25%.1 %-%- 16 machines, anchors available, key E, menu made, voice plays his lines at the machine "
+        H.find("brendan: 0%.26%.0 %-%- 16 machines, anchors available, key E, menu made, voice plays his lines at the machine "
             .. "through the palace's page %(web/brendan%.html%) once it is ready %(Open77's package audio until then%)$") ~= nil)
     local evs = {}
     for ev in pairs(page.handlers) do evs[#evs + 1] = ev end
@@ -133,7 +133,7 @@ if BRENDAN_MODE == "pageaudio" then
         table.concat(evs, ",") == "act,audio:context,audio:hello,audio:log,audio:state,close,log,ui:ready", evs)
 else
     check("r25: the start line: 16 machines, the anchors, the E key, the menu made (r26c: and his voice played at the machine)",
-        H.find("brendan: 0%.25%.1 %-%- 16 machines, anchors available, key E, menu made, voice plays his lines at the machine "
+        H.find("brendan: 0%.26%.0 %-%- 16 machines, anchors available, key E, menu made, voice plays his lines at the machine "
             .. "%(Play3DSound%)$") ~= nil)
 end
 local A = (BRENDAN_MODE == "pageaudio") and H.audioPage(page, { len = fakeLen, bad = { ["audio/brendan/help_03.mp3"] = "decode_failed: bad audio" } }) or nil

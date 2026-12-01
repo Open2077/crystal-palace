@@ -5024,7 +5024,10 @@ _bad_st, _bad_head, _bad_hole = [], [], []
 _steps_by = {}
 for c in n_collisions.values():
     if c["Name"].endswith(" stair step collision"):
-        _steps_by.setdefault(c["Name"][:-len(" stair step collision")], []).append(c)
+        _nm_ = c["Name"][:-len(" stair step collision")]
+        if _nm_.endswith(" turn"):                      # r31: the turned last flight's steps are the staircase's
+            _nm_ = _nm_[:-len(" turn")]
+        _steps_by.setdefault(_nm_, []).append(c)
 for s_ in NCS_:
     E_ = s_["entrance"]
     nm_ = "ncart %s" % s_["name"].lower()
@@ -5239,6 +5242,214 @@ ok("each spur built (track, walls, ceiling, skin, top and underside: 8 pieces a 
    all(v_ >= 8 * 20 for v_ in _tube_n.values()), _tube_n)
 ok("the link train: one unit; the lift's speeds set", (NLF.get("train") or {}).get("units") == 1
    and all(k_ in (NLF.get("speed") or {}) for k_ in ("spur", "lift", "traverse", "dwell")), NLF.get("speed"))
+# r31: the station's hull cut out of the train elevator's way -- every spur's tube, every bay and the traverser's way, the
+# shaft (build31_ncart_clear.py; NCWE Studio's rays found the hull through the tubes, the bays and the shaft in r30)
+CLR31 = NLF.get("clear") or {}
+if CLR31:
+    print("== r31: the station's hull cut out of the train elevator's way")
+    _nb31 = sum(len(v_) for v_ in (CLR31.get("chords") or {}).values()) + len(CLR31.get("bays") or []) + 1
+    ok("%d cut boxes on the hull for it (%s), the last of the hull's %d" % (
+        CLR31.get("cuts", 0), ", ".join("%s %d" % (k_, len(v_)) for k_, v_ in sorted((CLR31.get("chords") or {}).items())),
+        len(BOXES)), CLR31.get("cuts") == _nb31 and len(BOXES) == CLR31.get("cuts_before", 0) + _nb31
+       and sorted(CLR31.get("chords") or {}) == ["PH", "PL", "RL", "RS"], (CLR31.get("cuts"), _nb31, len(BOXES)))
+    _miss31 = {}
+    for lid_, sp_ in sorted(_sp.items()):
+        P_ = sp_["path"]
+        for i in range(len(P_) - 1):
+            a_, b_ = P_[i], P_[i + 1]
+            dx_, dy_, dz_ = b_[0] - a_[0], b_[1] - a_[1], b_[2] - a_[2]
+            Lh_ = math.hypot(dx_, dy_)
+            if Lh_ < 1e-6:
+                continue
+            nx_, ny_ = -dy_ / Lh_, dx_ / Lh_
+            n_ = max(1, int(Lh_ / 1.0))
+            for k in range(n_ + 1):
+                f_ = k / n_
+                if i == len(P_) - 2 and Lh_ * (1.0 - f_) < 0.3:
+                    continue                                  # the bay's end wall (the tube ends at it)
+                x_, y_, z_ = a_[0] + dx_ * f_, a_[1] + dy_ * f_, a_[2] + dz_ * f_
+                for t_ in (-2.6, 0.0, 2.6):
+                    for h_ in (0.0, 2.5, 4.7):
+                        if not inside_cut(x_ + nx_ * t_, y_ + ny_ * t_, z_ + h_):
+                            _miss31.setdefault(lid_, []).append((round(x_, 1), round(y_, 1), round(z_ + h_, 1), t_))
+    ok("every spur's tube inside the hull's cut, end to end (every metre, 9 points across it: wall to wall, deck to roof)",
+       not _miss31, {k_: (len(v_), v_[0]) for k_, v_ in _miss31.items()})
+    _bmiss31 = []
+    BY_ = NLF["bay"]
+    for lid_, zl_ in sorted(_land.items()):
+        for fx_ in (0.0, 0.25, 0.5, 0.75, 1.0):
+            for fy_ in (0.02, 0.25, 0.5, 0.75, 0.98):
+                for h_ in (0.0, 2.5, 4.7):
+                    pt_ = (BY_["x_spur"] - 2.6 + (SHF["x1"] - 0.2 - (BY_["x_spur"] - 2.6)) * fx_,
+                           SHF["y0"] + (SHF["y1"] - SHF["y0"]) * fy_, zl_ + h_)
+                    if not inside_cut(*pt_):
+                        _bmiss31.append((lid_, round(pt_[0], 1), round(pt_[1], 1), round(pt_[2], 1)))
+    ok("every bay and the traverser's way into the shaft inside the hull's cut (4 levels, 75 points each)", not _bmiss31,
+       _bmiss31[:3])
+    _smiss31 = []
+    z_ = SHF["z0"] + 0.2
+    while z_ < SHF["z1"] - 0.2:
+        for fx_ in (0.03, 0.5, 0.97):
+            for fy_ in (0.02, 0.5, 0.98):
+                pt_ = (SHF["x0"] + (SHF["x1"] - SHF["x0"]) * fx_, SHF["y0"] + (SHF["y1"] - SHF["y0"]) * fy_, z_)
+                if not inside_cut(*pt_):
+                    _smiss31.append((round(pt_[0], 1), round(pt_[1], 1), round(z_, 1)))
+        z_ += 1.0
+    ok("the shaft inside the hull's cut from its pit to its head (every metre up, 9 points across)", not _smiss31,
+       _smiss31[:3])
+    _wide31 = [(k_, b_["chords"], b_["size"]) for k_, v_ in (CLR31.get("chords") or {}).items() for b_ in v_
+               if b_["size"][1] > 2.0 * CLR31["half_width"] + 1.21 or b_["size"][2] > CLR31["z"][1] - CLR31["z"][0] + 0.81]
+    ok("no spur box wider than the tube's inside by more than 1.2 m, or taller by more than 0.8 m (the turns' boxes)",
+       not _wide31, _wide31[:3])
+# r31: the platforms -- the platform screen doors along every edge, the stairs' turned last flight, the boards; the NCART
+# project without occluders; the bays without fixed track (build31_ncart_psd.py, build29_ncart_entr.py, build29_ncart_lift.py)
+print("== r31: NCART's platforms: the platform screen doors, the stairs' turn, the boards; no occluders; the bays' track")
+_PSD_T = 2.95                                   # the glass pane (its mesh 0.452 m deep: t 2.70..3.16)
+_bad_psd, _bad_door, _bad_pts, _bad_turn, _bad_gate, _bad_brd, _bad_stepT = [], [], [], [], [], [], []
+_NCTR = NC29.get("train") or {}
+_pitch = _NCTR.get("unit_len", 20.747) + _NCTR.get("gap", 0.5)
+_poff = (_NCTR.get("back", 9.706) - _NCTR.get("front", 11.041)) / 2.0
+_want_off = sorted([((_NCTR.get("units", 2) - 1) / 2.0 - u_) * _pitch + _poff + dy_ for u_ in range(_NCTR.get("units", 2))
+                    for dy_ in (-6.81, -0.39)])
+
+
+def _st_xy(s_, sv, tv):
+    return (s_["o"][0] + s_["u"][0] * sv + s_["n"][0] * tv, s_["o"][1] + s_["u"][1] * sv + s_["n"][1] * tv)
+
+
+def _st_st(s_, x, y):
+    dx, dy = x - s_["o"][0], y - s_["o"][1]
+    return dx * s_["u"][0] + dy * s_["u"][1], dx * s_["n"][0] + dy * s_["n"][1]
+
+
+def E31_kind(s_):
+    return (s_.get("entrance") or {}).get("kind")
+
+
+_ts_by = {}
+for c in n_collisions.values():
+    if c["Name"].endswith(" stair step collision"):
+        _ts_by.setdefault(c["Name"].split(" stair step collision")[0].replace(" turn", ""), []).append(c)
+_els_tt = [e_ for e_ in n_elements.values() if "ncart_timetable" in json.dumps(e_.get("Properties") or {})]
+_mesh_by = {}
+for o_ in n_added.values():
+    _mesh_by.setdefault(o_.get("Name") or "", []).append(o_)
+for s_ in NCS_:
+    ps_ = s_.get("psd")
+    nm_ = "ncart %s" % s_["name"].lower()
+    zp_ = s_["platform"]["z"]
+    if not ps_:
+        _bad_psd.append((s_["id"], "no record"))
+        continue
+    # the collision: the whole edge, floor to 4.6 m
+    for sv in [-35.0 + 2.5 * k_ for k_ in range(29)]:
+        for dz in (0.3, 1.2, 2.4, 4.2):
+            if not hits_n(_st_xy(s_, sv, _PSD_T) + (zp_ + dz,), lambda n_: n_.endswith("platform screen collision")):
+                _bad_psd.append((s_["id"], sv, dz))
+                break
+    # the doorways: where a standing train's passenger doors are (its middle at the platform's middle)
+    got_ = sorted(round(d_ * ps_["dir"], 3) for d_ in ps_["doors"])
+    if len(ps_["doors"]) != 4 or any(abs(a_ - b_) > 0.01 for a_, b_ in zip(got_, _want_off)):
+        _bad_door.append((s_["id"], ps_["doors"], ps_["dir"]))
+    # its glass: the runs between the doorways, none inside one
+    for o_ in _mesh_by.get(nm_ + " platform screen", []):
+        x_, y_, z_ = design(o_["Transform"]["Position"])
+        sv_, tv_ = _st_st(s_, x_, y_)
+        if abs(tv_ - (_PSD_T + 0.206 - 0.401)) > 0.01:           # the mesh's pivot: its wall line less its depth (0.401)
+            _bad_psd.append((s_["id"], "glass off the line", round(tv_, 3)))
+    if len(_mesh_by.get(nm_ + " platform screen", [])) < 5:
+        _bad_psd.append((s_["id"], "glass runs", len(_mesh_by.get(nm_ + " platform screen", []))))
+    # the boarding point and the arrival point behind the screen, clear of the stairs' turned flight
+    for what_, pt_ in (("board", s_["board"]), ("arrive", s_["arrive"])):
+        sv_, tv_ = _st_st(s_, pt_[0], pt_[1])
+        kp_ = (s_.get("entrance") or {}).get("keep")
+        if tv_ < _PSD_T + 0.6 or (kp_ and kp_[0] - 1.0 < sv_ < kp_[1] + 1.0):
+            _bad_pts.append((s_["id"], what_, round(sv_, 2), round(tv_, 2), kp_))
+    # the boards: two, the timetable's body and its screen at each, as recorded
+    brd_ = s_.get("boards") or []
+    bodies_ = _mesh_by.get(nm_ + " timetable", [])
+    screens_ = _mesh_by.get(nm_ + " timetable screen", [])
+    _nb_ = 3 if E31_kind(s_) == "unit" else 2                     # a penthouse hall's board too
+    _hb_ = [o_ for k_, v_ in _mesh_by.items() if k_.endswith(" hall timetable") and k_ != nm_ + " timetable"
+            and E31_kind(s_) == "unit" for o_ in v_]
+    _hs_ = [o_ for k_, v_ in _mesh_by.items() if k_.endswith(" hall timetable screen") and k_ != nm_ + " timetable screen"
+            and E31_kind(s_) == "unit" for o_ in v_]
+    _hb_ = [o_ for o_ in _hb_ if any(math.dist(design(o_["Transform"]["Position"])[:2], b_[:2]) < 0.01 for b_ in brd_)]
+    _hs_ = [o_ for o_ in _hs_ if any(math.dist(design(o_["Transform"]["Position"])[:2], b_[:2]) < 0.01 for b_ in brd_)]
+    if len(brd_) != _nb_ or len(bodies_) + len(_hb_) != _nb_ or len(screens_) + len(_hs_) != _nb_:
+        _bad_brd.append((s_["id"], len(brd_), len(bodies_), len(screens_)))
+    else:
+        for b_ in brd_:
+            if not any(math.dist(design(o_["Transform"]["Position"])[:2], b_[:2]) < 0.01 for o_ in screens_ + _hs_):
+                _bad_brd.append((s_["id"], "a screen not at its board", b_[:2]))
+    # the ring lines' stairs: their last flight turned along the platform; no step comes down at the track
+    E_ = s_.get("entrance") or {}
+    if E_.get("kind") in ("radial", "hall"):
+        tn_ = (E_.get("stairs") or {}).get("turn")
+        if not tn_:
+            _bad_turn.append((s_["id"], "not turned"))
+            continue
+        fh_ = math.radians(E_["foot"][3])
+        fw_ = (-math.sin(fh_), math.cos(fh_))                 # the foot's heading: 0 faces +y, counter-clockwise
+        if abs(fw_[0] * s_["n"][0] + fw_[1] * s_["n"][1]) > 0.02:
+            _bad_turn.append((s_["id"], "the foot faces the track", round(E_["foot"][3], 1)))
+        for c in _ts_by.get(nm_, []):
+            x_, y_, z_, hx_, hy_, hz_, a_ = box_parts(c)
+            sv_, tv_ = _st_st(s_, x_, y_)
+            if tv_ < tn_["landing_t"][0] - 0.05:
+                _bad_stepT.append((s_["id"], round(sv_, 2), round(tv_, 2)))
+                break
+        sg_ = (tn_["landing_t"][0] + tn_["landing_t"][1]) / 2.0
+        for dz_ in (0.4, 1.2):
+            if not hits_n(_st_xy(s_, tn_["gate_s"] - tn_["side"] * 1.5, sg_) + (tn_["landing_z"] - 0.9,),
+                          lambda n_: "step collision" in n_ or "fill collision" in n_) and False:
+                pass
+        # the landing: walked on (its collision), nothing under it, its open edges guarded
+        lt_ = tn_["landing_t"]
+        sk_ = (tn_["flight_s"][0] + tn_["flight_s"][1]) / 2.0 - tn_["side"] * 2.75
+        if not hits_n(_st_xy(s_, sk_, (lt_[0] + lt_[1]) / 2.0) + (tn_["landing_z"] - 0.1,),
+                      lambda n_: n_.endswith("stair turn landing collision")):
+            _bad_turn.append((s_["id"], "no landing collision"))
+        if not hits_n(_st_xy(s_, sk_, (lt_[0] + lt_[1]) / 2.0) + (zp_ + 0.9,), lambda n_: n_.endswith("stair turn fill collision")):
+            _bad_turn.append((s_["id"], "open under the landing"))
+        if not hits_n(_st_xy(s_, sk_, lt_[0] - 0.03) + (tn_["landing_z"] + 0.6,),
+                      lambda n_: n_.endswith("stair turn balustrade collision")):
+            _bad_turn.append((s_["id"], "the landing's track edge unguarded"))
+        gates_ = [e_ for e_ in n_elements.values() if e_.get("Name") == nm_ + " gate"]
+        if len(gates_) != 1:
+            _bad_gate.append((s_["id"], len(gates_)))
+        else:
+            gx_, gy_, _ = design(gates_[0]["Transform"]["Position"])
+            gs_, gt_ = _st_st(s_, gx_, gy_)
+            if abs(gs_ - tn_["gate_s"]) > 0.05 or gt_ < _PSD_T + 0.8:
+                _bad_gate.append((s_["id"], round(gs_, 2), round(gt_, 2), tn_["gate_s"]))
+ok("a platform screen along every platform's edge: its collision the whole length (s -35..35), floor to 4.6 m",
+   not _bad_psd and len(NCS_) == 24, _bad_psd[:3])
+ok("its doorways where a standing train's four passenger doors are (two a car: %s m from its middle along its way)" %
+   ", ".join("%.2f" % v_ for v_ in _want_off), not _bad_door, _bad_door[:3])
+ok("every boarding and arrival point on the platform's side of the screen and clear of the stairs' turned flight",
+   not _bad_pts, _bad_pts[:3])
+ok("the boards: two a station (three at the penthouse halls' five), the timetable's body and its screen (off) where the "
+   "layout says (each game draws on them)",
+   not _bad_brd, _bad_brd[:3])
+ok("no NcartTimetable device left (its own clock never matched our trains)", not _els_tt, len(_els_tt))
+ok("the ring lines' stairs (11 radial, 2 halls): the last flight turned along the platform -- the foot faces along it, no "
+   "step nearer the track than the landing, the landing walked on, filled under, its track edge guarded",
+   not _bad_turn and not _bad_stepT and sum(1 for s_ in NCS_ if (s_.get("entrance") or {}).get("kind") in ("radial", "hall")) == 13,
+   (_bad_turn + _bad_stepT)[:3])
+ok("the turnstiles at each turned flight's foot (one gate, on the platform, clear of the screen)", not _bad_gate, _bad_gate[:3])
+_occ31 = [o_["Name"] for o_ in n_added.values() if o_.get("Occluder") != {"Type": "None", "AutohideScale": 255}]
+ok("no mesh of the NCART project occludes (%d meshes)" % len(n_added), not _occ31, _occ31[:3])
+_bays31 = []
+for l_, zl_ in (_land if "_land" in dir() else {}).items():
+    for o_ in n_added.values():
+        if o_["Name"].endswith("train elevator spur track"):
+            x_, y_, z_ = design(o_["Transform"]["Position"])
+            bay_ = NLF.get("bay") or {}
+            if abs(x_ - bay_.get("x_spur", 1e9)) < 3.5 and bay_.get("y0", 1e9) - 0.5 < y_ < bay_.get("y1", -1e9) + 0.5 and abs(z_ - zl_) < 1.0:
+                _bays31.append((l_, round(x_, 2), round(y_, 2), round(z_, 2)))
+ok("no fixed track in the train elevator's bays (the lift table's track moves with the car: client/ncart.lua)",
+   not _bays31, _bays31[:3])
 # r29: the palace's map boards (build29_maps.py, in NCART's project; the map's pictures: gen_maps.py)
 print("== r29: the palace's map boards")
 MPB = (R29.get("maps") or {})

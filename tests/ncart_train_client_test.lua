@@ -191,7 +191,7 @@ local function d3(a, b) return math.sqrt((a.x - b.x) ^ 2 + (a.y - b.y) ^ 2 + (a.
 
 H.run(H.now + 1000)
 check("r30 ncart client: the start line (the V key too)", H.find(
-    "ncart: 0%.25%.1: 4 lines, 24 stations; trains as this game's props; the list NativeUI; the prompt card; key E ok, V ok") ~= nil)
+    "ncart: 0%.26%.0: 4 lines, 24 stations; trains as this game's props; the list NativeUI; the prompt card; key E ok, V ok") ~= nil)
 -- onto Table Games' platform: the clock is asked, the trains come out
 local b = N.stations.NC2.board
 player.x, player.y, player.z = b.x, b.y, b.z
@@ -304,16 +304,23 @@ check("r30 ncart client: up the spur the car runs alone (one unit's three parts 
 local liftL = sch.legs[5]
 H.run(H.now + math.floor(((liftL.t0 + liftL.t1) / 2 - nowT()) * 1000))
 local deck = byModel("int_mlt_jp_arasaka_a_floor_a_l600")
+local track = byModel("railtrack_a_trough_single")
 pp = NC.rideAt(sch, nowT())
-check("r30 ncart client: in the train elevator a deck rides under the car (6 x 24 m, its top under the wheels)", pp.kind == "lift"
-    and #deck == 1 and deck[1].collision == false and math.abs(deck[1].pos.z - (pp.z - sch.dtrain)) < 0.3, deck[1] and deck[1].pos)
+local fz = pp.z - sch.dtrain
+check("r31 ncart client: in the train elevator the lift table rides under the car: its track (the trough, its top the car's "
+    .. "floor) on its deck (6 x 24 m, 0.62 m under)", pp.kind == "lift" and #deck == 1 and #track == 1 and deck[1].collision == false
+    and track[1].collision == false and math.abs(deck[1].pos.z - (fz - 0.62)) < 0.3 and math.abs(track[1].pos.z - (fz - 0.305)) < 0.3,
+    { deck = deck[1] and deck[1].pos, track = track[1] and track[1].pos, fz = fz })
 local joinT = sch.legs[#sch.legs].t0
 H.run(H.now + math.floor((joinT - nowT()) * 1000) - 200)
 check("r30 ncart client: a fade just before the change of trains (logged)", #fades == fadesBefore + 1 and fades[#fades].kind == "fade"
     and H.find("ride #12: changing into train %d of the Resort Line") ~= nil, #fades - fadesBefore)
 H.run(H.now + 1500)
-check("r30 ncart client: in the Resort Line's train the car is in a train again (its own parts and the deck gone, logged)", H.find(
-    "ride #12: the car is in a train again") ~= nil and NC.rideAt(sch, nowT()).kind == "line" and #byModel("int_mlt_jp_arasaka_a_floor") == 0)
+local tk = byModel("railtrack_a_trough_single")
+check("r31 ncart client: in the Resort Line's train the car is in a train again (logged); the lift table left in the Resort Line's "
+    .. "bay (logged)", H.find("ride #12: the car is in a train again") ~= nil and NC.rideAt(sch, nowT()).kind == "line" and #tk == 1
+    and math.abs(tk[1].pos.z - (NC.lift.landings.RS - 0.305)) < 0.5 and H.find("ride #12: the lift table left in the bay") ~= nil,
+    tk[1] and tk[1].pos)
 
 -- 3. the view taken away and not given back: lost, told to the server
 view.held, view.active, view.refuse = false, nil, "camera_unavailable"

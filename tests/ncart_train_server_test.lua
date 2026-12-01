@@ -152,8 +152,8 @@ end
 
 H.run(H.now + 500)
 check("r30 ncart server: the start line says the rides are in the train", H.find(
-    "ncart: 0%.25%.1: 4 lines, 24 stations, 28 seats in the car %(sector NCR%); trains 20 m/s, 1%.2 m/s2, 20 s at a stop; rides in "
-    .. "the train %(the body moved every 2000 ms%)") ~= nil)
+    "ncart: 0%.26%.0: 4 lines, 24 stations, 28 seats in the car %(sector NCR%); trains 20 m/s, 1%.2 m/s2, 20 s at a stop; rides in "
+    .. "the train %(the body moved by the rider's game every frame; by this server every 2000 ms if not%)") ~= nil)
 
 -- the shared schedule: the same line in one leg; another line in eleven, the car's way continuous but for the change
 local sch1 = NC.rideSchedule("NC2", "NC5", 1, 5000)
@@ -185,8 +185,9 @@ check("r30 ncart shared: the change is where the Resort Line's turnout is (the j
     math.abs(((NC.trainAt("RS", sch2.k2, sch2.legs[10].t0).s - (NC.units - 1) / 2 * NC.pitch) - sj.junction + NC.lines.RS.L / 2)
         % NC.lines.RS.L - NC.lines.RS.L / 2) < 0.5 and pj.kind == "line", pj.kind)
 local pl = NC.rideAt(sch2, (sch2.legs[5].t0 + sch2.legs[5].t1) / 2)
-check("r30 ncart shared: in the lift the car goes up from the Palace Line's landing to the Resort Line's, turning",
-    pl.kind == "lift" and pl.z > NC.lift.landings.PL and pl.z < NC.lift.landings.RS + 1 and pl.hdg > 90 and pl.hdg < 270, pl.z)
+check("r31 ncart shared: in the lift the car goes up from the Palace Line's landing to the Resort Line's, not turning",
+    pl.kind == "lift" and pl.z > NC.lift.landings.PL and pl.z < NC.lift.landings.RS + 1 and math.abs(pl.hdg - 90) < 1e-6,
+    { z = pl.z, hdg = pl.hdg })
 
 -- 1. the same line in the train: Table Games (NC2) to Champagne Bar (NC5)
 onPlatform(1, "NC2")
@@ -211,7 +212,8 @@ check("r30 ncart server: nothing moves the body before the game has its view", #
 H.deliver("crystal_palace:ncart:view", 1, { id = pay.id, ok = true, why = "view: a seat" })
 H.run(H.now + 400)
 check("r30 ncart server: the game's view in the car: the ride goes on in the train (logged)", H.find(
-    "ncart: ride #1: player 1's game rides in the train %(view: a seat%); the body follows the car every 2000 ms") ~= nil)
+    "ncart: ride #1: player 1's game rides in the train %(view: a seat%); the body moved by this server every 2000 ms %(the game "
+    .. "does not move it%)") ~= nil)
 check("r30 ncart server: doors closing, the next stop, how to skip", lastNote(1):find("NCART: doors closing%. Next: Starlight Lounge  %(E twice: skip to Champagne Bar%)") ~= nil, lastNote(1))
 H.run(H.now + 9000)
 -- r30.1: each move puts the body's feet 0.01 m over the floor under the car (where it is 1 s later), never twice in the
@@ -283,8 +285,8 @@ local fxN = 0
 for _, e in ipairs(H.sent) do if e.fx then fxN = fxN + 1 end end
 check("r30.1 ncart server: no screen effects in the train (the sway at the doors and in the lift is gone)", fxN == 0, fxN)
 check("r30 ncart server: the ride's summary (moves with the car, none failed, the ones the standing car did not need)", H.find(
-    "ncart: ride #1: player 1's ride in the train is over %(arrived%): %d+ moves with the car %(0 failed, %d+ skipped, [1-9]%d* not "
-    .. "needed: the car stood%)") ~= nil)
+    "ncart: ride #1: player 1's ride in the train is over %(arrived%): the body moved by this server; %d+ moves by this server "
+    .. "%(0 failed, %d+ skipped, [1-9]%d* not needed: the car stood%)") ~= nil)
 
 -- 2. to another line in the train: Champagne Bar -> Resort Lobby (the train elevator, a change of trains)
 H.run(H.now + 4500)
@@ -402,7 +404,7 @@ check("r30 ncart server: a rider who drops: the ride ends (logged), nothing more
 H.command("cp_ncart", 0, {})
 H.run(H.now + 100)
 check("r30 ncart server: /cp_ncart prints the rides in the train and in the car, the skips, the lost views, the moves",
-    H.find("ncart: NCART 0%.25%.1 on the server's wall clock .-; rides in the train: in the train 5, in the car 2 %(fell back 2%), "
+    H.find("ncart: NCART 0%.26%.0 on the server's wall clock .-; rides in the train: in the train 5, in the car 2 %(fell back 2%), "
         .. "skipped 1, views lost 1, body moves %d+ %(0 failed%)") ~= nil)
 check("r30 ncart server: no Lua errors", (H.errors or 0) == 0, H.errors)
 return results
