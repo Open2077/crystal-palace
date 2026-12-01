@@ -33,7 +33,7 @@
 -- body is the palace's own doing: the guards, the hotel and the left-behind watch leave it alone (CrystalPalace.ncartAway).
 -- Every step of every ride is logged as "[crystal_palace] ncart: ride #n ..." with the player, the stations and the
 -- reasons; /cp_ncart prints the trains, the rides and the counts.
-local VERSION = "0.26.0"
+local VERSION = "0.28.0"
 local cfg = CrystalPalace.config
 local ncfg = cfg.ncart or {}
 local log, notify, fmtPos = CrystalPalace.log, CrystalPalace.notify, CrystalPalace.fmtPos
@@ -827,6 +827,15 @@ local function board(playerId, toText, fromText, via)
                 w and (" (in %d s)"):format(math.ceil(w + (left or 0) + 1.0)) or ""))
         end
         sch, swhy = NC.rideSchedule(from, to, k, T, seat.u)
+        if not sch and swhy == "far track" then
+            -- r32: the far track's train stays on its line; the train elevator's spur meets the near track (A)
+            local w = NC.nextArrival(from, T, 1)
+            nlog("player %d: train %d (track %s) of the %s at %s does not go to the train elevator: a ride to %s (the %s) "
+                .. "takes the near track's train (train 1, at %s in %.0f s)", playerId, k, NC.trackName(fl, k),
+                NC.lines[fl].name, from, to, NC.lines[NC.stations[to].line].name, from, w or -1)
+            return refuse(("this train stays on the %s -- for the %s take the near track's train (in %d s)"):format(
+                NC.lines[fl].name, NC.lines[NC.stations[to].line].name, math.ceil(w or 0)))
+        end
         if not sch then nlog("player %d: no ride in the train from %s to %s (%s): the hidden car instead", playerId, from, to,
             tostring(swhy)) end
         if sch and not sch.same and sch.k2 then
@@ -854,8 +863,9 @@ local function board(playerId, toText, fromText, via)
             playerId, seat.u + 1, k, side > 0 and "right" or "left", j + 1, NC.seatsOf().perSide,
             seat2 and (", and one in train %d of the %s (car %d)"):format(seat2.k, NC.lines[seat2.line].name, seat2.u + 1) or "",
             seatsTaken())
-        nlog("ride #%d: player %d boards train %d of the %s at %s (%s, %.1f m from the boarding point; it leaves in %.1f s) for "
-            .. "%s (%s, the %s): %s, in the train: %.1f s (%s)", r.id, playerId, k, NC.lines[fs.line].name, fs.name, from,
+        nlog("ride #%d: player %d boards train %d (track %s) of the %s at %s (%s, %.1f m from the boarding point; it leaves "
+            .. "in %.1f s) for %s (%s, the %s): %s, in the train: %.1f s (%s)", r.id, playerId, k, NC.trackName(fs.line, k),
+            NC.lines[fs.line].name, fs.name, from,
             away or -1, left or 0, ts.name, to, NC.lines[ts.line].name,
             plan.same and ("%d stop%s on the way"):format(#plan.stops, #plan.stops == 1 and "" or "s") or
                 ("by the train elevator, changing to train %d of the %s"):format(sch.k2 or 0, NC.lines[ts.line].name),
@@ -999,8 +1009,10 @@ local function doorRead(sid, T)
 end
 
 local function doorMsg(sid, d)
-    return { st = sid, line = NC.stations[sid].line, k = d.k, state = d.state, T = d.T, leave = d.leave,
-             lastLeave = d.lastLeave, seq = d.seq }
+    local line = NC.stations[sid].line
+    -- r32: the track the train stands on (B: the far track -- the platform screen doors stay shut) and its dwell
+    return { st = sid, line = line, k = d.k, state = d.state, T = d.T, leave = d.leave, lastLeave = d.lastLeave, seq = d.seq,
+             track = d.k and NC.trackName(line, d.k) or nil, dwell = d.k and NC.dwellOf(line, d.k) or nil }
 end
 
 CreateThread(function()
@@ -1023,8 +1035,9 @@ CreateThread(function()
                         dstats.sent = dstats.sent + 1
                         if first then
                             first = false
-                            nlog("doors: the first change sent to every game: %s's doors %s (train %s, it leaves at %.2f; "
-                                .. "read every %d ms)", sid, state, tostring(k), nd.leave or -1, DOORS_MS)
+                            nlog("doors: the first change sent to every game: %s's doors %s (train %s, track %s, it leaves "
+                                .. "at %.2f; read every %d ms)", sid, state, tostring(k),
+                                k and NC.trackName(NC.stations[sid].line, k) or "-", nd.leave or -1, DOORS_MS)
                         end
                     else
                         dstats.failed = dstats.failed + 1
@@ -1084,10 +1097,12 @@ function CrystalPalace.ncartStatus()
         local parts = {}
         for k = 1, ln.trains do
             local tr = NC.trainAt(lid, k, T)
-            parts[#parts + 1] = ("%d %s %s %.0fs"):format(k, tr.state == "dwell" and "at" or "to", NC.stations[tr.station].name, tr.left)
+            parts[#parts + 1] = ("%d (track %s) %s %s %.0fs"):format(k, tr.track or "A", tr.state == "dwell" and "at" or "to",
+                NC.stations[tr.station].name, tr.left)
         end
-        out[#out + 1] = ("  %s (%d stops, a lap %.0f s, a train every %.0f s): %s"):format(ln.name, #ln.stops, ln.cycle,
-            ln.headway, table.concat(parts, "; "))
+        out[#out + 1] = ("  %s (%d stops, a lap %.0f s, %s): %s"):format(ln.name, #ln.stops, ln.cycle,
+            ln.double and ("two tracks, a train on each, half a lap apart (B stands %.1f s a stop)"):format(NC.dwellOf(lid, 2))
+                or ("a train every %.0f s"):format(ln.headway), table.concat(parts, "; "))
     end
     local n = 0
     for _, r in pairs(rides) do
@@ -1128,4 +1143,18 @@ else
             for _, lid in ipairs(NC.order) do t[#t + 1] = ("%s %.1f"):format(lid, L.landings[lid] or -1) end
             return t
         end)(), ", ") .. ")") or "is not in this build")
+    -- r32: each line's tracks (A: the platforms'; B: the far track beside it) -- one train on each
+    local tparts = {}
+    for _, lid in ipairs(NC.order) do
+        local ln = NC.lines[lid]
+        if ln.double then
+            local B = ln.tracks[2]
+            tparts[#tparts + 1] = ("%s: A %.1f m, B %.1f m (%.1f m %s), a lap %.1f s, B stands %.2f s a stop"):format(lid,
+                ln.L, B.L, math.abs(ln.tB or 0), (ln.tB or 0) < 0 and "outside" or "inside", ln.cycle, B.dwell)
+        else
+            tparts[#tparts + 1] = ("%s: one track, %d train(s)"):format(lid, ln.trains)
+        end
+    end
+    nlog("tracks: %s; a train on each track, B's half a lap after A's; to another line: the near track's (A) train",
+        table.concat(tparts, "; "))
 end

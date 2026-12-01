@@ -473,6 +473,8 @@ case "$cctvline" in *"cctv: on -- "*)
 esac
 [ -n "$cctvsetup" ] || cctvsetup="$(grep -a -m1 -E '\[crystal_palace\] cctv: setting up FAILED: ' <<<"$out" || true)"
 [ -n "$ncartline" ] || ncartline="$(grep -a -m1 -E '\[crystal_palace\] ncart: [0-9.]+: [0-9]+ lines, [0-9]+ stations' <<<"$out" || true)"
+# r32: each palace line's two tracks (A, B), one train on each (logged right after NCART's start line)
+trackline="$(grep -a -m1 -E '\[crystal_palace\] ncart: tracks: ' <<<"$out" || true)"
 [ -n "$cityline" ] || cityline="$(grep -a -m1 -E '\[crystal_palace\] city: [0-9.]+: [0-9]+ stations, [0-9]+ lines' <<<"$out" || true)"
 pkgs_look "$out"
 AFTER_STARTED="$(started_count <<<"$out")"
@@ -509,6 +511,7 @@ log "cctv      : ${cctvline:-<not seen>}"
 log "cctv set up: ${cctvsetup:-<not seen>}"
 [ "$NEED_VIEW" = 0 ] || log "cctv view : ${viewline:-<not seen>}"
 [ "$NEED_NCART" = 0 ] || log "ncart     : ${ncartline:-<not seen>}"
+[ "$NEED_NCART" = 0 ] || log "ncart trks: ${trackline:-<not seen>}"
 [ "$NEED_CITY" = 0 ] || log "city ncart: ${cityline:-<not seen>}"
 log "games     : ${games:-<not seen>}"
 log "tables    : ${gamesline:-<not seen>}"

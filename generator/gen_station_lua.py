@@ -315,6 +315,8 @@ if NC:
         x_, y_, z_ = w(p_[0], p_[1], p_[2])
         return "x = %s, y = %s, z = %s" % (num(round(x_, n)), num(round(y_, n)), num(round(z_, n)))
     emit("    -- r29: NCART (shared/ncart.lua, server/ncart.lua, client/ncart.lua): four hidden lines, each a closed loop the trains")
+    emit("    -- (r32: each loop two tracks -- A, the platforms' (verts), and B beside it (vertsB, tB across: + inwards; a station's")
+    emit("    -- sB: B's train stands there, across from A's) -- one train on each)")
     emit("    -- run round counter-clockwise (verts in world x, y; s = metres along the loop from its first vertex); the stations")
     emit("    -- (s: the platform's middle; board: where E boards on the platform; arrive: where a ride ends, facing out of the")
     emit("    -- track; sector: the platform's NCS sector); the hidden car riders sit in (sector NCR) and its seats; the trains'")
@@ -343,6 +345,14 @@ if NC:
         emit("              verts = {")
         for k_ in range(0, len(vv_), 6):
             emit("                  %s," % ", ".join(vv_[k_:k_ + 6]))
+        if ln_.get("vertsB"):         # r32: track B beside the loop (tB across: + inwards), one train on each track
+            vb_ = []
+            for x_, y_ in ln_["vertsB"]:
+                wx_, wy_, _ = w(x_, y_, 0.0)
+                vb_.append("{ %s, %s }" % (num(round(wx_, 3)), num(round(wy_, 3))))
+            emit("              }, tB = %s, loopB = %s, vertsB = {" % (num(float(ln_["tB"])), num(round(float(ln_["loopB"]), 3))))
+            for k_ in range(0, len(vb_), 6):
+                emit("                  %s," % ", ".join(vb_[k_:k_ + 6]))
         emit("              } },")
     emit("        },")
     emit("        stations = {")
@@ -350,8 +360,9 @@ if NC:
         b_ = st_["board"]
         a_ = st_["arrive"]
         e_ = st_.get("entrance") or {}
-        emit("            %s = { line = %s, name = %s, s = %s, sector = %s, th = %s," % (
-            st_["id"], json.dumps(st_["line"]), json.dumps(st_["name"]), num(round(float(st_["s"]), 3)), json.dumps(st_["sector"]),
+        emit("            %s = { line = %s, name = %s, s = %s,%s sector = %s, th = %s," % (
+            st_["id"], json.dumps(st_["line"]), json.dumps(st_["name"]), num(round(float(st_["s"]), 3)),
+            (" sB = %s," % num(round(float(st_["sB"]), 3))) if "sB" in st_ else "", json.dumps(st_["sector"]),
             num(float(st_["th"]))))
         emit("                board = { %s }, arrive = { %s, heading = %s }," % (
             xyz(b_), xyz(a_), num(float(a_[3]))))

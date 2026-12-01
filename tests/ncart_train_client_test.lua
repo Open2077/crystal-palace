@@ -191,7 +191,7 @@ local function d3(a, b) return math.sqrt((a.x - b.x) ^ 2 + (a.y - b.y) ^ 2 + (a.
 
 H.run(H.now + 1000)
 check("r30 ncart client: the start line (the V key too)", H.find(
-    "ncart: 0%.26%.0: 4 lines, 24 stations; trains as this game's props; the list NativeUI; the prompt card; key E ok, V ok") ~= nil)
+    "ncart: 0%.28%.0: 4 lines, 24 stations; trains as this game's props; the list NativeUI; the prompt card; key E ok, V ok") ~= nil)
 -- onto Table Games' platform: the clock is asked, the trains come out
 local b = N.stations.NC2.board
 player.x, player.y, player.z = b.x, b.y, b.z

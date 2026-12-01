@@ -5731,9 +5731,9 @@ NF30 = NC29.get("floor") or {}
 if NF30:
     print("== r30: NCART's ride floor (under every track, for the ride in the real train)")
     _rf30 = [c_ for c_ in n_collisions.values() if c_["Name"] == "ncart ride floor"]
-    ok("%d ride floor boxes: %d under the loops' chords, %d under the spurs' pieces, %d over the bays (as built)" % (
-       len(_rf30), NF30.get("loop", 0), NF30.get("spur", 0), NF30.get("bay", 0)),
-       len(_rf30) == NF30.get("loop", 0) + NF30.get("spur", 0) + NF30.get("bay", 0)
+    ok("%d ride floor boxes: %d under the loops' chords (r32: %d more under track B's), %d under the spurs' pieces, %d over "
+       "the bays (as built)" % (len(_rf30), NF30.get("loop", 0), NF30.get("loopB", 0), NF30.get("spur", 0), NF30.get("bay", 0)),
+       len(_rf30) == NF30.get("loop", 0) + NF30.get("loopB", 0) + NF30.get("spur", 0) + NF30.get("bay", 0)
        and NF30.get("loop") == sum(len(l_["verts"]) for l_ in NCL) and NF30.get("bay") == 4, len(_rf30))
     _rfb30 = _wk.boxes_of(_rf30, (SX, SY, SZ))
     _rix30 = _wk.BoxIndex(_rfb30, 2.0)
@@ -5789,9 +5789,9 @@ if NF30:
         for f_ in ("station.lua", "config.lua", "ncart.lua"):
             _lua30.execute(open(os.path.join(_sh30, f_), encoding="utf-8").read())
         _lead30 = float(_lua30.eval("CrystalPalace.config.ncart.leadS or 1.0"))
-        _samp30 = _lua30.eval('''function(a, b, Tb, step, lead)
+        _samp30 = _lua30.eval('''function(a, b, Tb, step, lead, k)
             local NC = CrystalPalace.ncart
-            local sch, err = NC.rideSchedule(a, b, 1, Tb)
+            local sch, err = NC.rideSchedule(a, b, k or 1, Tb)
             if not sch then return nil, err end
             local out = {}
             local T = Tb
@@ -5805,34 +5805,128 @@ if NF30:
             return out, sch.T1 - Tb
         end''')
         _ids30 = sorted(_lua30.eval("CrystalPalace.ncart.stations").keys(), key=lambda s_: int(str(s_)[2:]))
+        _line30 = {str(k_): str(v_.line) for k_, v_ in _lua30.eval("CrystalPalace.ncart.stations").items()}
         _rbad30, _rroom30, _nr30, _ns30, _kinds30, _long30 = [], [], 0, 0, set(), 0.0
-        for a_ in _ids30:
-            for b_ in _ids30:
-                if a_ == b_:
-                    continue
-                res_, dur_ = _samp30(a_, b_, 1795300000.0, 2.0, _lead30)
-                if res_ is None:
-                    _rbad30.append((a_, b_, dur_))
-                    continue
-                _nr30 += 1
-                _long30 = max(_long30, dur_)
-                for q_ in res_.values():
-                    x_, y_, zf_, kd_ = q_[1] - SX, q_[2] - SY, q_[3] - SZ, q_[4]
-                    _ns30 += 1
-                    _kinds30.add(kd_)
-                    if not _rf_top(x_, y_, zf_):
-                        _rbad30.append((a_, b_, kd_, round(x_, 1), round(y_, 1), round(zf_, 2)))
-                    for dz_ in (0.35, 0.9, 1.7):
-                        for b2_ in _at30((x_, y_, zf_ + 0.05 + dz_)) if TH30 else []:
-                            _rroom30.append((a_, b_, kd_, b2_.name, round(zf_ + dz_, 1)))
-        ok("every ride (%d: every station to every other), every 2 s (%d points, legs %s): the rider's held body on the ride's "
-           "floor (the longest ride %.0f s)" % (_nr30, _ns30, ",".join(sorted(_kinds30)), _long30),
-           _nr30 == len(_ids30) * (len(_ids30) - 1) and _ns30 > 10000 and not _rbad30
+        _nB30 = 0
+        _pairs30 = [(a_, b_, 1) for a_ in _ids30 for b_ in _ids30 if a_ != b_]
+        # r32: the far track's train (2, on track B) too, on its own line
+        _pairs30 += [(a_, b_, 2) for a_ in _ids30 for b_ in _ids30 if a_ != b_ and _line30[a_] == _line30[b_]]
+        for a_, b_, k_ in _pairs30:
+            res_, dur_ = _samp30(a_, b_, 1795300000.0, 2.0, _lead30, k_)
+            _nB30 += 1 if k_ == 2 and res_ is not None else 0
+            if res_ is None:
+                _rbad30.append((a_, b_, dur_))
+                continue
+            _nr30 += 1
+            _long30 = max(_long30, dur_)
+            for q_ in res_.values():
+                x_, y_, zf_, kd_ = q_[1] - SX, q_[2] - SY, q_[3] - SZ, q_[4]
+                _ns30 += 1
+                _kinds30.add(kd_)
+                if not _rf_top(x_, y_, zf_):
+                    _rbad30.append((a_, b_, kd_, round(x_, 1), round(y_, 1), round(zf_, 2)))
+                for dz_ in (0.35, 0.9, 1.7):
+                    for b2_ in _at30((x_, y_, zf_ + 0.05 + dz_)) if TH30 else []:
+                        _rroom30.append((a_, b_, kd_, b2_.name, round(zf_ + dz_, 1)))
+        ok("every ride (%d: every station to every other; r32: %d of them on the far track's train, on its own line), every "
+           "2 s (%d points, legs %s): the rider's held body on the ride's floor (the longest ride %.0f s)" % (
+               _nr30, _nB30, _ns30, ",".join(sorted(_kinds30)), _long30),
+           _nr30 == len(_pairs30) and _nB30 == sum(1 for p_ in _pairs30 if p_[2] == 2) and _nB30 > 100 and _ns30 > 10000
+           and not _rbad30
            and {"line", "spur", "bay", "lift"} <= _kinds30, _rbad30[:3])
         ok("...with room over it (nothing solid 0.4..1.75 m over the floor, of any project)", not _rroom30,
            sorted(set(_rroom30))[:3])
     else:
         print("  (lupa or shared/ncart.lua not found: the rides are not checked against the floor here)")
+
+# r32 (the owner, 2026-11-30: "the server is spawning multiple cars on the same track we cant have that add another track
+# alongside the current to deffreinatiate between the two"): track B beside every loop, 6 m across from A (the platforms'),
+# one train on each (shared/ncart.lua); its troughs, its ride floor, its way clear of everything solid of every project
+if NCL and all("vertsB" in l_ for l_ in NCL):
+    print("== r32: NCART's second track (B) beside every loop, one train on each")
+
+    def _dist32(V_, x_, y_):
+        best_ = 1e9
+        for i_ in range(len(V_)):
+            a_, b_ = V_[i_], V_[(i_ + 1) % len(V_)]
+            dx_, dy_ = b_[0] - a_[0], b_[1] - a_[1]
+            l2_ = dx_ * dx_ + dy_ * dy_
+            t_ = max(0.0, min(1.0, ((x_ - a_[0]) * dx_ + (y_ - a_[1]) * dy_) / l2_)) if l2_ > 0 else 0.0
+            best_ = min(best_, math.hypot(x_ - a_[0] - dx_ * t_, y_ - a_[1] - dy_ * t_))
+        return best_
+
+    _g32 = []
+    _side32 = {s_["line"]: s_["side"] for s_ in NCS_}
+    for l_ in NCL:
+        VA_, VB_, tB_ = l_["verts"], l_["vertsB"], l_["tB"]
+        if len(VB_) != len(VA_) or abs(abs(tB_) - 6.0) > 1e-9 or (tB_ > 0) != (_side32.get(l_["id"]) == "out"):
+            _g32.append((l_["id"], "tB", tB_, len(VA_), len(VB_)))
+            continue
+        for i_, v_ in enumerate(VB_):
+            # the mitred offset: B's vertex 6 m from both of A's chords that meet at A's vertex (their lines), on its side
+            ds_ = []
+            for j_ in (i_ - 1, i_):
+                a_, b_ = VA_[j_ % len(VA_)], VA_[(j_ + 1) % len(VA_)]
+                L_ = math.hypot(b_[0] - a_[0], b_[1] - a_[1])
+                ds_.append(abs((b_[0] - a_[0]) * (v_[1] - a_[1]) - (b_[1] - a_[1]) * (v_[0] - a_[0])) / L_)
+            rA_ = math.hypot(VA_[i_][0] - CX, VA_[i_][1] - CY)
+            rB_ = math.hypot(v_[0] - CX, v_[1] - CY)
+            if max(abs(d_ - 6.0) for d_ in ds_) > 0.01 or _dist32(VA_, v_[0], v_[1]) < 5.99 or ((rB_ < rA_) != (tB_ > 0)):
+                _g32.append((l_["id"], i_, [round(d_, 3) for d_ in ds_], round(rA_, 2), round(rB_, 2)))
+                break
+        if l_["trains"] != 2:
+            _g32.append((l_["id"], "trains", l_["trains"]))
+    ok("every loop two tracks: B beside A all the way round (each of its vertices 6.00 m from both of A's chords there), inside the ring lines' loops "
+       "(their platforms outside), outside the others'; two trains a line (one on each)", not _g32, _g32[:3])
+    _trB32 = [o_ for o_ in n_added.values() if o_.get("Name") == "ncart trough B"]
+    _trA32 = [o_ for o_ in n_added.values() if o_.get("Name") == "ncart trough"]
+    _tb32 = []
+    for o_ in _trB32:
+        x_, y_, z_ = design(o_["Transform"]["Position"])
+        ln_ = min(NCL, key=lambda l_: (abs(z_ - (l_["z"]["deck"] - 1.525)), _dist32(l_["vertsB"], x_, y_)))   # the level first
+        if _dist32(ln_["vertsB"], x_, y_) > 0.02 or abs(z_ - (ln_["z"]["deck"] - 1.525)) > 0.005:
+            _tb32.append((ln_["id"], round(x_, 1), round(y_, 1), round(z_, 2)))
+    ok("track B's troughs: %d (the build's %d; track A's %d), each on B's line at the troughs' level" % (
+       len(_trB32), sum(l_["troughsB"] for l_ in NCL), len(_trA32)),
+       len(_trB32) == sum(l_["troughsB"] for l_ in NCL) and len(_trA32) == sum(l_["troughs"] for l_ in NCL) and not _tb32,
+       _tb32[:3])
+    if NF30:
+        _lb32 = []
+        for l_ in NCL:
+            V_, dk_ = l_["vertsB"], l_["z"]["deck"]
+            for i_ in range(len(V_)):
+                a_, b_ = V_[i_], V_[(i_ + 1) % len(V_)]
+                for f_ in (0.002, 0.5, 0.998):
+                    x_, y_ = a_[0] + (b_[0] - a_[0]) * f_, a_[1] + (b_[1] - a_[1]) * f_
+                    if not _rf_top(x_, y_, dk_):
+                        _lb32.append((l_["id"], i_, f_))
+        ok("the ride floor under every chord of track B (%d boxes): its top the line's deck, end to end" % NF30.get("loopB", 0),
+           NF30.get("loopB") == sum(len(l_["vertsB"]) for l_ in NCL) and not _lb32, _lb32[:3])
+    # the trains' way on both tracks: nothing solid of any project (the palace, the casino, the Sky Port, the opera house,
+    # NCART's own) where a car goes -- every 2 m, 3 across (the car's sides and middle) x 3 up (0.4, 2.5, 4.4 m over the deck)
+    if TH30:
+        _way32 = {}
+        for l_ in NCL:
+            for tk_, V_ in (("A", l_["verts"]), ("B", l_["vertsB"])):
+                dk_ = l_["z"]["deck"]
+                for i_ in range(len(V_)):
+                    a_, b_ = V_[i_], V_[(i_ + 1) % len(V_)]
+                    dx_, dy_ = b_[0] - a_[0], b_[1] - a_[1]
+                    Lh_ = math.hypot(dx_, dy_)
+                    if Lh_ < 1e-6:
+                        continue
+                    nx_, ny_ = -dy_ / Lh_, dx_ / Lh_
+                    n_ = max(1, int(Lh_ / 2.0))
+                    for k_ in range(n_ + 1):
+                        f_ = k_ / n_
+                        x_, y_ = a_[0] + dx_ * f_, a_[1] + dy_ * f_
+                        for t_ in (-2.4, 0.0, 2.4):
+                            for h_ in (0.4, 2.5, 4.4):
+                                for b2_ in _at30((x_ + nx_ * t_, y_ + ny_ * t_, dk_ + h_)):
+                                    _way32.setdefault("%s %s" % (l_["id"], tk_), []).append(
+                                        (b2_.name, round(x_, 1), round(y_, 1), t_, h_))
+        ok("the trains' way on both tracks of every loop clear of everything solid (every 2 m, the car's sides and middle, 0.4, "
+           "2.5 and 4.4 m over the deck; every project)", not _way32, {k_: (len(v_), v_[0]) for k_, v_ in sorted(_way32.items())})
 
 print("== r17: the project's size")
 _size = os.path.getsize(world_path)

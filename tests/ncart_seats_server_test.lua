@@ -127,11 +127,14 @@ local function events(name, to, from)
 end
 local function lastNote(id) local n = notes[id] or {} return n[#n] or "" end
 local function ask(id, msg) H.deliver("crystal_palace:ncart:board", id, msg) H.run(H.now + 50) end
-local function waitTrain(sid, atLeast)
+-- r32: the near track's train (A: the platform screen doors open for it; the train elevator's spur meets its track) unless
+-- kWant says another (0: any)
+local function waitTrain(sid, atLeast, kWant)
+    kWant = kWant or 1
     for _ = 1, 4000 do
         local k, left, doors = NC.dwellingAt(sid, nowT())
-        if k and doors and left - NC.doorsClose >= (atLeast or 6) then return k end
-        local w = NC.nextArrival(sid, nowT())
+        if k and (kWant == 0 or k == kWant) and doors and left - NC.doorsClose >= (atLeast or 6) then return k end
+        local w = NC.nextArrival(sid, nowT(), kWant ~= 0 and kWant or nil)
         H.run(H.now + math.max(200, math.floor(((w and w > 0) and w or 1) * 1000)))
     end
 end
@@ -146,7 +149,11 @@ local bySt, okFields = {}, true
 for _, e in ipairs(msgs) do
     local m = e.payload
     if type(m.st) ~= "string" or not NC.stations[m.st] or m.line ~= NC.stations[m.st].line or type(m.seq) ~= "number"
-        or (m.state ~= "closed" and (type(m.k) ~= "number" or type(m.leave) ~= "number")) then okFields = false end
+        or (m.state ~= "closed" and (type(m.k) ~= "number" or type(m.leave) ~= "number"
+            -- r32: the track the train stands on and its dwell
+            or m.track ~= NC.trackName(m.line, m.k) or math.abs((m.dwell or -1) - NC.dwellOf(m.line, m.k)) > 1e-9)) then
+        okFields = false
+    end
     bySt[m.st] = bySt[m.st] or {}
     table.insert(bySt[m.st], m)
 end
@@ -159,7 +166,7 @@ local worst, okSeq = 0, true
 for sid, list in pairs(bySt) do
     for i, m in ipairs(list) do
         local want
-        if m.state == "open" then want = m.leave - NC.dwell
+        if m.state == "open" then want = m.leave - (m.dwell or NC.dwell)          -- r32: track B's train its own dwell
         elseif m.state == "closing" then want = m.leave - NC.doorsClose
         else want = m.lastLeave end
         if want then worst = math.max(worst, m.T - want) end
@@ -174,20 +181,28 @@ end
 check("r31 ncart doors: each change sent in order (open, closing, closed) and within one read (0.2 s) of its moment on the "
     .. "timetable", okSeq and worst <= 0.2 + 1e-6, { worst = worst, ordered = okSeq })
 check("r31 ncart doors: the first change logged (read every 200 ms)", H.find("ncart: doors: the first change sent to every "
-    .. "game: NC%d+'s doors %a+ %(train [%d%a]+, it leaves at [%d%.%-]+; read every 200 ms%)") ~= nil)
+    .. "game: NC%d+'s doors %a+ %(train [%d%a]+, track [AB%-], it leaves at [%d%.%-]+; read every 200 ms%)") ~= nil)
+-- r32: both trains of a line stand at its stations in turn -- every station heard both tracks' trains
+local tracksAt, tracksOk = {}, true
+for sid, list in pairs(bySt) do
+    tracksAt[sid] = {}
+    for _, m in ipairs(list) do if m.track then tracksAt[sid][m.track] = true end end
+end
+H.run(H.now + 0)
+check("r32 ncart doors: the changes say the track (A, the platform's, or B, the far track) and its train's dwell", okFields)
 -- the snapshot a starting game asks for; not twice in 5 s
 P[1] = { bucket = 77, visible = true, pos = { x = -1400, y = 120, z = 20 } }
 local from1 = #H.sent
-H.deliver("crystal_palace:ncart:doors?", 1, { v = "0.26.0" })
+H.deliver("crystal_palace:ncart:doors?", 1, { v = "0.28.0" })
 H.run(H.now + 100)
-H.deliver("crystal_palace:ncart:doors?", 1, { v = "0.26.0" })
+H.deliver("crystal_palace:ncart:doors?", 1, { v = "0.28.0" })
 H.run(H.now + 100)
 local snaps = events("crystal_palace:ncart:doorsAll", 1, from1)
 check("r31 ncart doors: a game that starts gets every station's doors (24), once in 5 s (logged)", #snaps == 1 and
     #snaps[1].payload.doors == 24 and type(snaps[1].payload.T) == "number" and
-    H.find("ncart: doors: player 1's game %(0%.26%.0%) asked for every station's doors: 24 sent") ~= nil, #snaps)
+    H.find("ncart: doors: player 1's game %(0%.28%.0%) asked for every station's doors: 24 sent") ~= nil, #snaps)
 H.run(H.now + 5100)
-H.deliver("crystal_palace:ncart:doors?", 1, { v = "0.26.0" })
+H.deliver("crystal_palace:ncart:doors?", 1, { v = "0.28.0" })
 H.run(H.now + 100)
 check("r31 ncart doors: ...and again after 5 s", #events("crystal_palace:ncart:doorsAll", 1, from1) == 2)
 

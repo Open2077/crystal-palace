@@ -117,11 +117,14 @@ local function onPlatform(id, sid)
     P[id] = P[id] or { bucket = 77, visible = true }
     P[id].pos = { x = b.x, y = b.y, z = b.z }
 end
-local function waitTrain(sid, atLeast)
+-- r32: the near track's train (A: the platform screen doors open for it; the train elevator's spur meets its track) unless
+-- kWant says another (0: any)
+local function waitTrain(sid, atLeast, kWant)
+    kWant = kWant or 1
     for _ = 1, 4000 do
         local k, left, doors = NC.dwellingAt(sid, nowT())
-        if k and doors and left - NC.doorsClose >= (atLeast or 6) then return k end
-        local w = NC.nextArrival(sid, nowT())
+        if k and (kWant == 0 or k == kWant) and doors and left - NC.doorsClose >= (atLeast or 6) then return k end
+        local w = NC.nextArrival(sid, nowT(), kWant ~= 0 and kWant or nil)
         H.run(H.now + math.max(200, math.floor(((w and w > 0) and w or 1) * 1000)))
     end
 end
@@ -152,7 +155,7 @@ end
 
 H.run(H.now + 500)
 check("r30 ncart server: the start line says the rides are in the train", H.find(
-    "ncart: 0%.26%.0: 4 lines, 24 stations, 28 seats in the car %(sector NCR%); trains 20 m/s, 1%.2 m/s2, 20 s at a stop; rides in "
+    "ncart: 0%.28%.0: 4 lines, 24 stations, 28 seats in the car %(sector NCR%); trains 20 m/s, 1%.2 m/s2, 20 s at a stop; rides in "
     .. "the train %(the body moved by the rider's game every frame; by this server every 2000 ms if not%)") ~= nil)
 
 -- the shared schedule: the same line in one leg; another line in eleven, the car's way continuous but for the change
@@ -195,7 +198,7 @@ waitTrain("NC2", 8)
 local s0, l0, m0 = #H.sent, #LEVERS, #MOVES
 ask(1, { from = "NC2", to = "NC5" })
 check("r30 ncart server: the ride in the train is logged (the train, the platform, the destination, the stops, its time)",
-    H.find("ncart: ride #1: player 1 boards train %d of the Palace Line at Table Games %(NC2, %d+%.%d m from the boarding point; "
+    H.find("ncart: ride #1: player 1 boards train 1 %(track A%) of the Palace Line at Table Games %(NC2, %d+%.%d m from the boarding point; "
         .. "it leaves in %d+%.%d s%) for Champagne Bar %(NC5, the Palace Line%): 2 stops on the way, in the train: %d+%.%d s %(the "
         .. "destinations list%)") ~= nil)
 local st = events("crystal_palace:ncart:ride", 1, s0)
@@ -294,7 +297,7 @@ waitTrain("NC5", 8)
 s0, m0 = #H.sent, #MOVES
 ask(1, { from = "NC5", to = "NC15" })
 check("r30 ncart server: to the Resort Line in the train (logged: the change)", H.find(
-    "ncart: ride #2: player 1 boards train %d of the Palace Line at Champagne Bar .- for Resort Lobby %(NC15, the Resort Line%): by "
+    "ncart: ride #2: player 1 boards train 1 %(track A%) of the Palace Line at Champagne Bar .- for Resort Lobby %(NC15, the Resort Line%): by "
     .. "the train elevator, changing to train %d of the Resort Line, in the train: %d+%.%d s") ~= nil)
 st = events("crystal_palace:ncart:ride", 1, s0)
 pay = st[1] and st[1].payload or {}
@@ -404,7 +407,7 @@ check("r30 ncart server: a rider who drops: the ride ends (logged), nothing more
 H.command("cp_ncart", 0, {})
 H.run(H.now + 100)
 check("r30 ncart server: /cp_ncart prints the rides in the train and in the car, the skips, the lost views, the moves",
-    H.find("ncart: NCART 0%.26%.0 on the server's wall clock .-; rides in the train: in the train 5, in the car 2 %(fell back 2%), "
+    H.find("ncart: NCART 0%.28%.0 on the server's wall clock .-; rides in the train: in the train 5, in the car 2 %(fell back 2%), "
         .. "skipped 1, views lost 1, body moves %d+ %(0 failed%)") ~= nil)
 check("r30 ncart server: no Lua errors", (H.errors or 0) == 0, H.errors)
 return results

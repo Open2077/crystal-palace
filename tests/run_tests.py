@@ -468,6 +468,10 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
                               ("shared/config.lua", "shared/ncart.lua", "client/clock.lua", "client/ncart.lua", "client/ncart_fx.lua")),
                              ("client ncart fx (r31: a game without world screens)", "ncart_fx_client_test.lua",
                               ("shared/config.lua", "shared/ncart.lua", "client/clock.lua", "client/ncart.lua", "client/ncart_fx.lua")),
+                             ("server ncart tracks32 (r32: two tracks a line, a train on each -- never two on one track, the "
+                              "far track's train boarded and ridden on its own track, to another line from the near track's, "
+                              "the doors' track)", "ncart32_server_test.lua",
+                              ("shared/config.lua", "server/main.lua", "shared/ncart.lua", "server/ncart.lua")),
                              ("client map (r29: the palace's map at its boards and /palacemap)", "maps_client_test.lua",
                               ("client/maps.lua",)),
                              ("client city timetable (r33: NCART in Night City -- the game's own network, six lines, one train "
@@ -570,6 +574,8 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
         "-nounix" if "without a wall clock" in title else
         "-serveraudio" if "r26's Play3DSound" in title else "-noaudio" if "without the audio API" in title else
         "-pageaudio" if "with Web Audio on" in title and not title.startswith("client audio") else "") + "-test.log"
+    if "tracks32" in title:                   # r32: the palace NCART's two tracks
+        logname = "server-ncart-tracks32-test.log"
     if " city " in title:                     # r33: NCART in Night City
         logname = title.split(" ")[0] + "-city-" + title.split(" ")[2].split("(")[0] + (
             "-nocamera" if "without scripted cameras" in title else "-noprops" if "without props" in title else "") + "-test.log"

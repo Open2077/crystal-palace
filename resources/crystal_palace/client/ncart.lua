@@ -30,7 +30,7 @@
 --     the car comes out facing the way it went in and runs back down the other spur tail first (the view turns with it).
 -- Logged as "[crystal_palace] ncart: ..." in the game's Open77 log: the start line, the trains coming out and going in,
 -- the prompt, the list, every ride, every failure (at most once a minute each); /cp_ncart_client prints the state.
-local VERSION = "0.26.0"
+local VERSION = "0.28.0"
 local NEAR_M = 170.0              -- the trains come out this close to a station's boarding point ...
 local FAR_M = 200.0               -- ... and go in beyond this
 local TRAIN_R = 260.0             -- a train's props exist while its middle is this close to the player
@@ -118,17 +118,18 @@ local TR = LY and LY.train or {}
 local PITCH = (tonumber(TR.unitLen) or 20.747) + (tonumber(TR.gap) or 0.5)
 local OFF = ((tonumber(TR.back) or 9.706) - (tonumber(TR.front) or 11.041)) / 2.0
 
---- unit u (0 leads) of a train whose middle is s along its line: the props' x, y, yaw (the model's nose along its local +y)
-local function unitAt(lineId, s, u)
-    local _, _, _, px, py, yaw = NC.unitAt(lineId, s, u)
+--- unit u (0 leads) of train k (r32: its track) whose middle is s along its line: the props' x, y, yaw (the model's nose
+--- along its local +y)
+local function unitAt(lineId, s, u, k)
+    local _, _, _, px, py, yaw = NC.unitAt(lineId, s, u, k)
     return px, py, yaw
 end
 
-local function trainOut(key, lineId, s)
+local function trainOut(key, lineId, s, k)
     local ln = NC.lines[lineId]
     local ids = {}
     for u = 0, (tonumber(TR.units) or 2) - 1 do
-        local x, y, yaw = unitAt(lineId, s, u)
+        local x, y, yaw = unitAt(lineId, s, u, k)
         for _, part in ipairs(TR.parts or {}) do
             local ok, id, why = pcall(PR.create, { model = part, position = { x = x, y = y, z = ln.z }, yaw = yaw,
                                                    appearance = TR.appearance, collision = false })
@@ -141,7 +142,7 @@ local function trainOut(key, lineId, s)
             end
         end
     end
-    S.trains[key] = { line = lineId, ids = ids }
+    S.trains[key] = { line = lineId, ids = ids, k = k }
     S.stats.out = S.stats.out + 1
     return #ids
 end
@@ -164,7 +165,7 @@ local function moveTrain(key, lineId, s)
     for _, p in ipairs(t.ids) do
         local c = cache[p.u]
         if not c then
-            local x, y, yaw = unitAt(lineId, s, p.u)
+            local x, y, yaw = unitAt(lineId, s, p.u, t.k)
             c = { x = x, y = y, yaw = yaw }
             cache[p.u] = c
         end
@@ -181,17 +182,17 @@ local function stepTrains(px, py, pz, T)
         if math.abs(pz - ln.plat) < 40.0 then
             for k = 1, ln.trains do
                 local tr = NC.trainAt(lid, k, T)
-                local x, y = NC.pointAt(lid, tr.s)
+                local x, y = NC.pointAt(lid, tr.s, k)
                 if (x - px) ^ 2 + (y - py) ^ 2 <= TRAIN_R * TRAIN_R then
                     local key = lid .. k
                     want[key] = true
                     if S.trains[key] then
                         moveTrain(key, lid, tr.s)
                     else
-                        local n = trainOut(key, lid, tr.s)
-                        log("train %d of the %s comes into view (%s %s, %.0f m from the player): %d props", k, ln.name,
-                            tr.state == "dwell" and "standing at" or "running to", NC.stations[tr.station].name,
-                            math.sqrt((x - px) ^ 2 + (y - py) ^ 2), n)
+                        local n = trainOut(key, lid, tr.s, k)
+                        log("train %d (track %s) of the %s comes into view (%s %s, %.0f m from the player): %d props", k,
+                            tr.track or "A", ln.name, tr.state == "dwell" and "standing at" or "running to",
+                            NC.stations[tr.station].name, math.sqrt((x - px) ^ 2 + (y - py) ^ 2), n)
                     end
                 end
             end
@@ -237,14 +238,16 @@ local function promptPresentation(sid, T)
     local st = NC.stations[sid]
     local ln = NC.lines[st.line]
     local k, left, doors = doorsAt(sid, T)
+    local far = k and ln.double and k ~= 1                  -- r32: the far track's train (B), across from the platform's
     local sub, key
     if k and doors then
-        sub, key = ("Doors open %d s  -  E: choose your stop"):format(math.max(0, math.floor(left - NC.doorsClose))), "E"
+        sub, key = ("%sDoors open %d s  -  E: %s"):format(far and "Far track  -  " or "",
+            math.max(0, math.floor(left - NC.doorsClose)), far and "this line's stops" or "choose your stop"), "E"
     elseif k then
-        sub, key = "Doors closing", nil
+        sub, key = far and "Far track  -  doors closing" or "Doors closing", nil
     else
-        local w = NC.nextArrival(sid, T)
-        sub = ("Next train in %d s"):format(math.ceil(w or 0))
+        local w, bk = NC.nextArrival(sid, T)
+        sub = ("Next train in %d s%s"):format(math.ceil(w or 0), (ln.double and bk and bk ~= 1) and "  (far track)" or "")
     end
     return { label = ("NCART  %s  -  %s"):format(ln.name, st.name), sublabel = sub, key = key,
              color = "#F2F6F8", accent = hexColor(st.line), background = "#07101CF0" }, k and doors
@@ -322,16 +325,18 @@ local function estimate(from, to)
     return math.max(RIDE_MIN, math.min(RIDE_MAX, p.seconds * RIDE_SCALE)), p
 end
 
-local function rowsFor(from)
+local function rowsFor(from, k)
     local st = NC.stations[from]
     local rows = {}
+    -- r32: the far track's train (B) stays on its line: another line's stops are the near track's train's (A)
+    local far = NC.lines[st.line].double and k ~= nil and k ~= 1
     local function add(sid, group)
         local e, p = estimate(from, sid)
         if not e then return end
         local s2 = NC.stations[sid]
         rows[#rows + 1] = { id = sid, name = s2.name, color = hexColor(s2.line), group = group or "",
                             eta = ("%d:%02d"):format(math.floor(e / 60), math.floor(e % 60)),
-                            via = p.same and "" or "via the train elevator" }
+                            via = p.same and "" or (far and "near track's train only" or "via the train elevator") }
     end
     local ln = NC.lines[st.line]
     local n = #ln.stops
@@ -364,8 +369,9 @@ local function openPick(from, T)
         if type(Open77.notify) == "function" then pcall(Open77.notify, "NCART: type /ncart <station> to ride from here") end
         return
     end
-    local rows = rowsFor(from)
-    S.pick = { from = from, rows = rows, sel = 1, opened = nowMs() }
+    local k = doorsAt(from, T)
+    local rows = rowsFor(from, k)
+    S.pick = { from = from, rows = rows, sel = 1, opened = nowMs(), k = k }
     local st = NC.stations[from]
     local ok, err = pcall(function()
         d:merge("ncart", { mode = "pick", color = hexColor(st.line), here = st.name .. "  -  " .. NC.lines[st.line].name,
@@ -401,7 +407,8 @@ local function openPick(from, T)
             d:onModel("pick", function(i) choose((tonumber(i) or 0) + 1) end)
         end)
     end
-    log("the destinations' list open at %s: %d stations", st.name, #rows)
+    log("the destinations' list open at %s: %d stations (train %s, track %s)", st.name, #rows, tostring(k),
+        k and NC.trackName(st.line, k) or "-")
 end
 
 -- ------------------------------------------------------------------ the ride (the server says)
@@ -529,7 +536,7 @@ local function viewLocal(r, p, T)
         off, rot = { x = 0.0, y = half, z = up + 2.1 }, { yaw = 0.0, pitch = -1.91, roll = 0.0 }
         if not p.link and p.line and p.k then                -- in a train: its first car's nose, in this car's frame
             local tr = NC.trainAt(p.line, p.k, T)
-            local nx, ny, nh = NC.unitAt(p.line, tr.s, 0)
+            local nx, ny, nh = NC.unitAt(p.line, tr.s, 0, p.k)
             local h, nr = math.rad(p.hdg), math.rad(nh)
             local ex, ey = nx + math.cos(nr) * half - p.x, ny + math.sin(nr) * half - p.y
             off.x = ex * math.sin(h) - ey * math.cos(h)
@@ -707,7 +714,7 @@ local function rideTrains(r, Tr, cx, cy, cz)
             for k = 1, ln.trains do
                 local key = lid .. k
                 local tr = NC.trainAt(lid, k, Tr)
-                local x, y = NC.pointAt(lid, tr.s)
+                local x, y = NC.pointAt(lid, tr.s, k)
                 local d2 = (x - cx) ^ 2 + (y - cy) ^ 2
                 if r.own[key] or d2 <= TRAIN_R * TRAIN_R then
                     want[key] = true
@@ -716,7 +723,7 @@ local function rideTrains(r, Tr, cx, cy, cz)
                             moveTrain(key, lid, tr.s)
                         end
                     else
-                        local n = trainOut(key, lid, tr.s)
+                        local n = trainOut(key, lid, tr.s, k)
                         log("ride #%s: train %d of the %s comes into view (%.0f m from the car): %d props", tostring(r.id), k,
                             ln.name, math.sqrt(d2), n)
                     end
@@ -1417,7 +1424,9 @@ else
             if S.pick and S.pick.from ~= onPlat then closePick("the player left the platform") end
             if S.pick and ui then
                 local k, left, doors = doorsAt(S.pick.from, T)
-                local txt = k and (doors and ("Doors close in %d s"):format(math.floor(left - NC.doorsClose)) or "Doors closing")
+                local far = k and NC.lines[NC.stations[S.pick.from].line].double and k ~= 1     -- r32: the far track's
+                local txt = k and ((far and "Far track: " or "") .. (doors and ("Doors close in %d s"):format(
+                        math.floor(left - NC.doorsClose)) or "Doors closing"))
                     or ("No train: the next in %d s"):format(math.ceil(NC.nextArrival(S.pick.from, T) or 0))
                 pcall(function() ui:merge("ncart", { doors = txt, late = not (k and doors) }) end)
             end

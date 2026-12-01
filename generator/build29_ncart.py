@@ -33,18 +33,18 @@ import math as _mN
 # the spoke walkways' undersides 4187.97 at +/-90; under the penthouses 3887..3892 at r 235..250, 3896..3902 at r 265,
 # the floor 3916/3918, the cinema's 3911 at -105..-75). Each line's deck (the troughs' top) sets its heights.
 NC_LINE_SPECS = [
-    {"id": "PL", "name": "Palace Line", "where": "under the Galleria Casino", "r": 280.0, "deck": 4098.25, "trains": 3,
+    {"id": "PL", "name": "Palace Line", "where": "under the Galleria Casino", "r": 280.0, "deck": 4098.25, "trains": 2,
      "color": "#E8B04A", "stations": [("NC1", "Casino East", -66.0), ("NC2", "Table Games", -12.0),
                                      ("NC3", "Starlight Lounge", 42.0), ("NC4", "Cashier", 96.0),
                                      ("NC5", "Champagne Bar", 172.5), ("NC6", "Casino West", 240.0)],
      "side": "in", "entrance": {"kind": "along", "room": "casino", "floor": None, "face_r": 264.6, "face": "glass"}},
-    {"id": "RL", "name": "Ring Line", "where": "under ring L (the casino ring)", "r": 415.0, "deck": 4030.5, "trains": 4,
+    {"id": "RL", "name": "Ring Line", "where": "under ring L (the casino ring)", "r": 415.0, "deck": 4030.5, "trains": 2,
      "color": "#4AB0E8", "stations": [("NC7", "Nightclub", -140.0), ("NC8", "Arrivals Hall", -90.0),
                                      ("NC9", "Sky Lounge", -40.0), ("NC10", "Snow Realm", 10.0),
                                      ("NC11", "Arms Market", 67.0), ("NC12", "Food Hall", 112.0),
                                      ("NC13", "Palace Core", 156.0)],
      "side": "out", "entrance": {"kind": "radial", "room": "main", "floor": ZL + 0.02, "face_r": 436.97}},
-    {"id": "RS", "name": "Resort Line", "where": "under ring U (the resort ring)", "r": 415.0, "deck": 4179.0, "trains": 4,
+    {"id": "RS", "name": "Resort Line", "where": "under ring U (the resort ring)", "r": 415.0, "deck": 4179.0, "trains": 2,
      "color": "#6BD36B", "stations": [("NC14", "Hotel Suites", -133.0), ("NC15", "Resort Lobby", -90.0),
                                      ("NC16", "Pool Deck", -40.0), ("NC17", "Grand Hotel East", -11.25),
                                      ("NC18", "Grand Hotel Lobby", 90.0), ("NC19", "Grand Hotel West", -156.72)],
@@ -55,7 +55,7 @@ NC_LINE_SPECS = [
                                       "door_wall": "wing end wall", "door_th": -10.53, "door_r": (420.95, 424.85)},
                              "NC19": {"kind": "hall", "room": "main", "floor": ZU + 1.5, "face_r": 436.97, "gap": (-158.97, -154.47),
                                       "door_wall": "hotel wing end wall", "door_th": -158.97, "door_r": (420.95, 424.85)}}},
-    {"id": "PH", "name": "Penthouse Line", "where": "under the penthouses", "r": 245.0, "deck": 3898.0, "trains": 3,
+    {"id": "PH", "name": "Penthouse Line", "where": "under the penthouses", "r": 245.0, "deck": 3898.0, "trains": 2,
      "color": "#D36BD3", "stations": [("NC20", "Penthouses South-East", -62.0), ("NC21", "Penthouses East", 10.0),
                                      ("NC22", "Penthouse Lobby", 90.0), ("NC23", "Penthouses West", 161.0),
                                      ("NC24", "Penthouses South-West", 220.0)],
@@ -245,6 +245,41 @@ class _StN(_FrN):
         self.s_mid = LN["len"][i0] + NC_ST_LEN / 2.0                    # the platform's middle along the loop
 
 
+# r32: the second track beside every loop. The owner (2026-11-29): "the server is spawning multiple cars on the same track
+# we cant have that add another track alongside the current to deffreinatiate between the two" -- and chose a second
+# track beside each loop with the trains split between them, one train a track. Track B runs NC_B_OFF from track A
+# (centre to centre: the trains' sides 0.84 m apart) on the side away from the platforms (the platforms are A's): outside
+# the Palace and Penthouse Lines' loops, inside the Ring and Resort Lines'. Both run the same way round; a train on B
+# stands across from the platform on the far track (it is boarded with E, as every train is). The train elevator's spurs
+# stay A's (build29_ncart_lift.py): the Ring and Resort Lines' spurs cross B on the level inside the loop's tunnel.
+# Surveyed with rays in NCWE Studio (2026-12-01): ring L's and ring U's hull floor flat under B (15025.57, 15173.96; ring U's
+# underside 0.7 m over B's trains at the spoke walkways); nothing under the Penthouse Line's B for 6 m; under the Palace
+# Line's the trench's outer slope rises to 0.68 m over B's deck at its trough's outer rim (290..350 deg): below the cars'
+# floors, inside the tunnel.
+NC_B_OFF = 6.0
+
+
+def line_loop_b(V, tB):
+    """Track B: A's loop (V, counter-clockwise) offset tB across (+ inwards, the chords' N), mitred at the joins: each of
+    B's chords parallel to A's at tB (a station's chord stays straight, the same length plus a few cm). -> verts, lengths"""
+    n = len(V)
+    N = []
+    for i in range(n):
+        a, b = V[i], V[(i + 1) % n]
+        u = _unitN((b[0] - a[0], b[1] - a[1]))
+        N.append((-u[1], u[0]))
+    VB = []
+    for i in range(n):
+        n0, n1 = N[i - 1], N[i]
+        d = 1.0 + n0[0] * n1[0] + n0[1] * n1[1]
+        VB.append((V[i][0] + tB * (n0[0] + n1[0]) / d, V[i][1] + tB * (n0[1] + n1[1]) / d))
+    ln = [0.0]
+    for i in range(n):
+        a, b = VB[i], VB[(i + 1) % n]
+        ln.append(ln[-1] + _mN.hypot(b[0] - a[0], b[1] - a[1]))
+    return VB, ln
+
+
 def line_loop(spec):
     """The line's loop: a closed polyline on its radius -- each station a 90 m chord, the arcs between them chords of
     at most NC_EDGE_MAX -- counter-clockwise (the trains' way)."""
@@ -288,6 +323,17 @@ for _spec in NC_LINE_SPECS:
     for _i in range(len(LN["verts"])):
         LN["troughs"] += trough_chord(LN["verts"][_i], LN["verts"][(_i + 1) % len(LN["verts"])], Z["trough"])
     _nt += LN["troughs"]
+    # r32: track B -- outside a loop whose platforms are inside, inside one whose platforms are outside
+    LN["tB"] = -NC_B_OFF if _spec.get("side") != "out" else NC_B_OFF
+    LN["vertsB"], LN["lenB"] = line_loop_b(LN["verts"], LN["tB"])
+    LN["loopB"] = LN["lenB"][-1]
+    LN["troughsB"] = 0
+    for _i in range(len(LN["vertsB"])):
+        LN["troughsB"] += trough_chord(LN["vertsB"][_i], LN["vertsB"][(_i + 1) % len(LN["vertsB"])], Z["trough"],
+                                       name="ncart trough B")
+    _nt += LN["troughsB"]
+    _logN("%s: track B %s the loop (%.1f m across), %.1f m round, %d troughs" % (
+        LN["name"], "inside" if LN["tB"] > 0 else "outside", abs(LN["tB"]), LN["loopB"], LN["troughsB"]))
     for _sid, _snm, _sth in LN["stations"]:
         S = _StN(LN, _sid, _snm, _sth)
         E = plan_entrance(LN, S)                                    # r29b: where its staircase and booth go
@@ -333,9 +379,9 @@ for _spec in NC_LINE_SPECS:
         if _g1 - _g0 > 0.05:                                        # (r29b: kind "unit" has no doorway in it)
             S.put(MK % "wall_l600_h800_a", KIT["wall_l600_h800_a"], 180, _g0, NC_BACK_T, Z["plat"] - 2.6,
                   scale=((_g1 - _g0) / 6.0, 1.0, 2.6 / 7.8), name=nm + " back wall footing")
-        for k_ in range(12):
+        for k_ in range(12):          # r32: beyond track B (B at t -NC_B_OFF: the station frame's N is the platform's side)
             s0_ = -NC_BOX + 6.0 * k_
-            S.put(MK % "wall_l600_h800_a", KIT["wall_l600_h800_a"], 0, s0_, NC_OUT_T - 0.2, Z["trough"] - 1.6,
+            S.put(MK % "wall_l600_h800_a", KIT["wall_l600_h800_a"], 0, s0_, NC_OUT_T - NC_B_OFF - 0.2, Z["trough"] - 1.6,
                   scale=(1.0, 1.0, 1.32), name=nm + " track wall")
         # the ceiling over the platform and the track (r29b, kind "unit": open over the stairwell at the platform's end --
         # its shaft goes on up to the hall's floor -- but for a strip between the track's tiles and its track-side wall)
@@ -343,7 +389,7 @@ for _spec in NC_LINE_SPECS:
         for k_ in range(12):
             s0_ = -NC_BOX + 6.0 * k_
             in_wl = _wl is not None and s0_ >= _wl[0] - 0.25 and s0_ + 6.0 <= _wl[1] + 0.25
-            for t0_ in (NC_OUT_T, NC_OUT_T + 6.0):
+            for t0_ in (NC_OUT_T - NC_B_OFF, NC_OUT_T, NC_OUT_T + 6.0):
                 if in_wl and t0_ > NC_OUT_T:
                     continue
                 S.put(MK % "ceiling_l600_b", KIT["ceiling_l600_b"], 0, s0_, t0_, Z["ceil"], name=nm + " ceiling")
@@ -354,33 +400,35 @@ for _spec in NC_LINE_SPECS:
                 S.put(MK % "ceiling_l600_b", KIT["ceiling_l600_b"], 0, s0_, NC_OUT_T + 12.0, Z["ceil"],
                       scale=(1.0, 0.1, 1.0), name=nm + " ceiling")
         if _wl is None:
-            S.lid(-NC_BOX, NC_BOX, NC_OUT_T, NC_OUT_T + 12.6, Z["ceil"] + 0.35, nm + " ceiling lid")
+            S.lid(-NC_BOX, NC_BOX, NC_OUT_T - NC_B_OFF, NC_OUT_T + 12.6, Z["ceil"] + 0.35, nm + " ceiling lid")
         else:
             assert _wl[1] >= NC_BOX - 1e-6, ("ncart: kind unit's stairwell at the platform's +s end", _sid)
-            S.lid(-NC_BOX, _wl[0] + 0.2, NC_OUT_T, NC_OUT_T + 12.6, Z["ceil"] + 0.35, nm + " ceiling lid")
-            S.lid(_wl[0] + 0.2, NC_BOX, NC_OUT_T, _wl[2], Z["ceil"] + 0.35, nm + " ceiling lid")
+            S.lid(-NC_BOX, _wl[0] + 0.2, NC_OUT_T - NC_B_OFF, NC_OUT_T + 12.6, Z["ceil"] + 0.35, nm + " ceiling lid")
+            S.lid(_wl[0] + 0.2, NC_BOX, NC_OUT_T - NC_B_OFF, _wl[2], Z["ceil"] + 0.35, nm + " ceiling lid")
         # the ends (faced inwards): the tunnel's mouth over the track (raised NC_MOUTH_UP: the cars clear its arch), plain
         # beside it over the end walkway, a strip over the arch, a filler to the track wall; beyond each, 9 m of tunnel
         # (the chord runs straight to +/-45 m) so the trains come out of the dark
         for s_e, psi_e in ((-NC_BOX, -90), (NC_BOX, 90)):
             s0e = s_e - (0.2 if s_e > 0 else 0.0)
-            S.put(MK % "wall_hole_h800_l600_a", KIT["wall_hole_h800_l600_a"], psi_e, s0e, -3.0, Z["trough"] - 1.6 + NC_MOUTH_UP,
-                  name=nm + " tunnel mouth")
+            for t_m in (-3.0, -3.0 - NC_B_OFF):        # r32: A's mouth and B's beside it
+                S.put(MK % "wall_hole_h800_l600_a", KIT["wall_hole_h800_l600_a"], psi_e, s0e, t_m,
+                      Z["trough"] - 1.6 + NC_MOUTH_UP, name=nm + " tunnel mouth")
             S.put(MK % "wall_l600_h800_a", KIT["wall_l600_h800_a"], psi_e, s0e, 3.0, Z["plat"] - 2.6, scale=(0.95, 1.0, 1.08),
                   name=nm + " end wall")
-            S.put(MK % "wall_l600_h800_a", KIT["wall_l600_h800_a"], psi_e, s0e, NC_OUT_T, Z["trough"] - 1.6 + NC_MOUTH_UP + 8.0,
-                  scale=(1.1, 1.0, 0.25), name=nm + " end wall")
-            S.put(MK % "wall_l600_h800_a", KIT["wall_l600_h800_a"], psi_e, s0e, NC_OUT_T, Z["trough"] - 1.6,
+            S.put(MK % "wall_l600_h800_a", KIT["wall_l600_h800_a"], psi_e, s0e, NC_OUT_T - NC_B_OFF,
+                  Z["trough"] - 1.6 + NC_MOUTH_UP + 8.0, scale=(1.1 + NC_B_OFF / 6.0, 1.0, 0.25), name=nm + " end wall")
+            S.put(MK % "wall_l600_h800_a", KIT["wall_l600_h800_a"], psi_e, s0e, NC_OUT_T - NC_B_OFF, Z["trough"] - 1.6,
                   scale=(0.1, 1.0, 1.03 + NC_MOUTH_UP / 7.8), name=nm + " end wall")
             s0t = s_e if s_e > 0 else s_e - NC_STUB
             _sz = (NC_MOUTH_UP + 7.35) / 7.8                          # up to the tunnel's roof
-            S.put(MK % "wall_l600_h800_a", KIT["wall_l600_h800_a"], 0, s0t, -3.2, Z["trough"] - 1.6, scale=(NC_STUB / 6.0, 1.0, _sz),
-                  name=nm + " tunnel wall")
+            S.put(MK % "wall_l600_h800_a", KIT["wall_l600_h800_a"], 0, s0t, -3.2 - NC_B_OFF, Z["trough"] - 1.6,
+                  scale=(NC_STUB / 6.0, 1.0, _sz), name=nm + " tunnel wall")
             S.put(MK % "wall_l600_h800_a", KIT["wall_l600_h800_a"], 180, s0t, 3.0, Z["trough"] - 1.6, scale=(NC_STUB / 6.0, 1.0, _sz),
                   name=nm + " tunnel wall")
-            S.put(MK % "ceiling_l600_b", KIT["ceiling_l600_b"], 0, s0t, -3.0, Z["tun_roof"], scale=(NC_STUB / 6.0, 1.0, 1.0),
-                  name=nm + " tunnel roof")
-            S.lid(s0t, s0t + NC_STUB, -3.2, 3.2, Z["tun_roof"] + 0.35, nm + " tunnel lid")
+            for t_r in (-3.0, -3.0 - NC_B_OFF):
+                S.put(MK % "ceiling_l600_b", KIT["ceiling_l600_b"], 0, s0t, t_r, Z["tun_roof"], scale=(NC_STUB / 6.0, 1.0, 1.0),
+                      name=nm + " tunnel roof")
+            S.lid(s0t, s0t + NC_STUB, -3.2 - NC_B_OFF, 3.2, Z["tun_roof"] + 0.35, nm + " tunnel lid")
         # r29b: the entrance -- the staircase to the booth upstairs, its real door (build29_ncart_entr.py); EXIT over its way
         ENT = build_entrance(LN, S, E)
         p.folder("CP NCART %s %s %s (r29)" % (LN["name"], _sid, _snm), LN["color"])
@@ -431,8 +479,8 @@ for _spec in NC_LINE_SPECS:
             x_, y_ = S.xy(s_g, NC_BACK_T - 0.02)
             p.mesh(NC_SIGN, (x_, y_, Z["plat"] + 3.6), yaw=(S.yaw + 180.0) % 360.0, scale=0.8, name=nm + " ncart sign")
         for s_g in (-15.0, 15.0):
-            plate_text(_snm.upper(), *S.xy(s_g, NC_OUT_T + 0.25), Z["train_top"] + 0.6, heading_of(S.N), scale=0.9, app=GLOW,
-                       name=nm + " name sign")
+            plate_text(_snm.upper(), *S.xy(s_g, NC_OUT_T - NC_B_OFF + 0.25), Z["train_top"] + 0.6, heading_of(S.N), scale=0.9,
+                       app=GLOW, name=nm + " name sign")
         _boards = []                         # r31: the timetables' bodies and screens (each game draws our countdown on them)
         for s_t0 in NC_TIMETABLES:
             s_t = _free(s_t0, 1.1, _occ)
@@ -446,7 +494,7 @@ for _spec in NC_LINE_SPECS:
                    (x_, y_, Z["plat"] + 1.35), yaw=(S.yaw + 90.0) % 360.0)
         if _moved:
             _logN("%s %s: platform furniture moved clear of the stairs: %s" % (_sid, _snm, ", ".join(_moved)))
-        x_, y_ = S.xy(1.05, NC_OUT_T)                                # its board (local y -4.2..+2.1) centred on the middle
+        x_, y_ = S.xy(1.05, NC_OUT_T - NC_B_OFF)                     # its board (local y -4.2..+2.1) centred on the middle
         p.mesh(NC_LINES, (x_, y_, Z["ceil"] - 0.55), yaw=(S.yaw - 90.0) % 360.0, app="line_a", name=nm + " line board")
         # light: two rows down the platform, the track's side, the tunnel mouths' warning lamps
         for k_ in range(11):
@@ -454,8 +502,10 @@ for _spec in NC_LINE_SPECS:
             S.light(s_l, 5.3, Z["ceil"] - 0.25, 1200, 9, temp=5600, name=nm + " platform light")
             if k_ % 2 == 0:
                 S.light(s_l, -0.5, Z["ceil"] - 0.25, 700, 8, temp=5600, name=nm + " track light")
+                S.light(s_l, -0.5 - NC_B_OFF, Z["ceil"] - 0.25, 700, 8, temp=5600, name=nm + " track light")
         for s_m in (-NC_BOX + 0.6, NC_BOX - 0.6):
-            S.light(s_m, 0.0, Z["train"] + 4.0, 300, 5, color=(1.0, 0.25, 0.15), name=nm + " mouth lamp")
+            for t_m in (0.0, -NC_B_OFF):
+                S.light(s_m, t_m, Z["train"] + 4.0, 300, 5, color=(1.0, 0.25, 0.15), name=nm + " mouth lamp")
         # collision: the platform and its walkways (one slab), the edge's waist rail (a train is boarded with E, not on foot),
         # the back wall either side of the doorway, the lobby, the ends, the ceiling
         S.box(-NC_BOX, NC_BOX, NC_PLAT_T0, NC_BACK_T, Z["plat"] - 1.2, Z["plat"], nm + " platform collision")
@@ -468,10 +518,10 @@ for _spec in NC_LINE_SPECS:
         for s_e in (-NC_BOX - 0.3, NC_BOX):
             S.box(s_e, s_e + 0.3, NC_PLAT_T0 - 0.2, NC_BACK_T, Z["plat"], Z["plat"] + 5.8, nm + " end collision")
         if _wl is None:
-            S.box(-NC_BOX, NC_BOX, NC_OUT_T, NC_BACK_T + 0.3, Z["ceil"], Z["ceil"] + 0.4, nm + " ceiling collision")
+            S.box(-NC_BOX, NC_BOX, NC_OUT_T - NC_B_OFF, NC_BACK_T + 0.3, Z["ceil"], Z["ceil"] + 0.4, nm + " ceiling collision")
         else:          # r29b: open over the stairwell
-            S.box(-NC_BOX, _wl[0], NC_OUT_T, NC_BACK_T + 0.3, Z["ceil"], Z["ceil"] + 0.4, nm + " ceiling collision")
-            S.box(_wl[0], NC_BOX, NC_OUT_T, _wl[2], Z["ceil"], Z["ceil"] + 0.4, nm + " ceiling collision")
+            S.box(-NC_BOX, _wl[0], NC_OUT_T - NC_B_OFF, NC_BACK_T + 0.3, Z["ceil"], Z["ceil"] + 0.4, nm + " ceiling collision")
+            S.box(_wl[0], NC_BOX, NC_OUT_T - NC_B_OFF, _wl[2], Z["ceil"], Z["ceil"] + 0.4, nm + " ceiling collision")
         # the record: where a train stops (its middle at the platform's middle), the boarding strip and where riders step
         # out (r29b: clear of the stairs' foot and its turnstiles), the entrance (its stairs, booth, door: ENT)
         _kp = ENT.get("keep")                        # r31: and clear of the stairs' turned last flight and its gate
@@ -480,7 +530,13 @@ for _spec in NC_LINE_SPECS:
                                   abs(v_)))
         _bx, _by = S.xy(_ss, NC_PLAT_T0 + 1.2)
         _ex, _ey = S.xy(_ss, (NC_PLAT_T0 + NC_BACK_T) / 2.0)
-        NC_REC.append({"id": _sid, "line": LN["id"], "name": _snm, "th": _sth, "s": round(S.s_mid, 3), "yaw": round(S.yaw, 3),
+        # r32: track B's train stands across from A's (the station's middle projected onto B's straight chord)
+        _i0 = LN["st_edge"][_sid]
+        _ab, _bb = LN["vertsB"][_i0], LN["vertsB"][(_i0 + 1) % len(LN["vertsB"])]
+        _ub = _unitN((_bb[0] - _ab[0], _bb[1] - _ab[1]))
+        _sB = LN["lenB"][_i0] + (S.O[0] - _ab[0]) * _ub[0] + (S.O[1] - _ab[1]) * _ub[1]
+        NC_REC.append({"id": _sid, "line": LN["id"], "name": _snm, "th": _sth, "s": round(S.s_mid, 3), "sB": round(_sB, 3),
+                       "yaw": round(S.yaw, 3),
                        "o": [round(S.O[0], 3), round(S.O[1], 3)], "u": [round(S.U[0], 6), round(S.U[1], 6)],
                        "n": [round(S.N[0], 6), round(S.N[1], 6)], "side": "out" if S.out else "in",
                        "platform": {"s0": -NC_PLAT_HALF, "s1": NC_PLAT_HALF, "t0": NC_PLAT_T0, "t1": NC_BACK_T, "z": Z["plat"]},
@@ -489,8 +545,9 @@ for _spec in NC_LINE_SPECS:
                        "entrance": ENT, "vending": _vl, "sector": "NCS" + _sid[2:], "psd": _psd, "boards": _boards})
         # the station's sector (an oriented box round the platform, the lobby and the track)
         SECTORS.insert([s_["id"] for s_ in SECTORS].index("LX"), {
-            "id": "NCS" + _sid[2:], "name": "NCART %s station" % _snm, "kind": "obox", "x": round(S.xy(0.0, 4.5)[0], 3),
-            "y": round(S.xy(0.0, 4.5)[1], 3), "yaw": round(S.yaw, 3), "hx": NC_BOX + 0.5, "hy": 8.6,
+            "id": "NCS" + _sid[2:], "name": "NCART %s station" % _snm, "kind": "obox",
+            "x": round(S.xy(0.0, 4.5 - NC_B_OFF / 2.0)[0], 3), "y": round(S.xy(0.0, 4.5 - NC_B_OFF / 2.0)[1], 3),
+            "yaw": round(S.yaw, 3), "hx": NC_BOX + 0.5, "hy": 8.6 + NC_B_OFF / 2.0,
             "z0": Z["trough"] - 1.6, "z1": Z["ceil"] + 0.5})
 
 
@@ -501,21 +558,36 @@ for _spec in NC_LINE_SPECS:
     _stch = set(LN["st_edge"].values())
     _tun, _ll = 0, 0
     _szT = (Z["tun_roof"] + 0.3 - (Z["trough"] - 1.6)) / 7.8
+    # r32: one tunnel round both tracks -- each track's own wall on its far side (A's and B's chords: B's are offset, a
+    # little longer or shorter), each its own roof and lid, the lamps on the walls
+    _inB = LN["tB"] > 0                       # B inside the loop (the Ring and Resort Lines)
     for _i in range(len(LN["verts"])):
         if _i in _stch:
             continue
         C = _FrN(LN["verts"][_i], LN["verts"][(_i + 1) % len(LN["verts"])])
-        _sx = (C.L + 0.3) / 6.0
-        C.put(MK % "wall_l600_h800_a", KIT["wall_l600_h800_a"], 0, -0.15, -3.2, Z["trough"] - 1.6, scale=(_sx, 1.0, _szT),
-              name="ncart tunnel wall")
-        C.put(MK % "wall_l600_h800_a", KIT["wall_l600_h800_a"], 180, -0.15, 3.0, Z["trough"] - 1.6, scale=(_sx, 1.0, _szT),
-              name="ncart tunnel wall")
+        CB = _FrN(LN["vertsB"][_i], LN["vertsB"][(_i + 1) % len(LN["vertsB"])])
+        _sx, _sxB = (C.L + 0.3) / 6.0, (CB.L + 0.3) / 6.0
+        if _inB:                              # A's outer wall, B's inner wall
+            C.put(MK % "wall_l600_h800_a", KIT["wall_l600_h800_a"], 0, -0.15, -3.2, Z["trough"] - 1.6, scale=(_sx, 1.0, _szT),
+                  name="ncart tunnel wall")
+            CB.put(MK % "wall_l600_h800_a", KIT["wall_l600_h800_a"], 180, -0.15, 3.0, Z["trough"] - 1.6,
+                   scale=(_sxB, 1.0, _szT), name="ncart tunnel wall")
+        else:                                 # A's inner wall, B's outer wall
+            C.put(MK % "wall_l600_h800_a", KIT["wall_l600_h800_a"], 180, -0.15, 3.0, Z["trough"] - 1.6, scale=(_sx, 1.0, _szT),
+                  name="ncart tunnel wall")
+            CB.put(MK % "wall_l600_h800_a", KIT["wall_l600_h800_a"], 0, -0.15, -3.2, Z["trough"] - 1.6,
+                   scale=(_sxB, 1.0, _szT), name="ncart tunnel wall")
         C.put(MK % "ceiling_l600_b", KIT["ceiling_l600_b"], 0, -0.15, -3.0, Z["tun_roof"], scale=(_sx, 1.0, 1.0), name="ncart tunnel roof")
+        CB.put(MK % "ceiling_l600_b", KIT["ceiling_l600_b"], 0, -0.15, -3.0, Z["tun_roof"], scale=(_sxB, 1.0, 1.0),
+               name="ncart tunnel roof")
         C.lid(-0.15, C.L + 0.15, -3.2, 3.2, Z["tun_roof"] + 0.35, "ncart tunnel lid")
+        CB.lid(-0.15, CB.L + 0.15, -3.2, 3.2, Z["tun_roof"] + 0.35, "ncart tunnel lid")
         _tun += 1
         if _tun % 3 == 1:
-            C.light(C.L / 2.0, -2.7, Z["deck"] + 3.6, 260, 9, color=(0.35, 0.55, 1.0), name="ncart tunnel lamp")
-            _ll += 1
+            C.light(C.L / 2.0, -2.7 if _inB else 2.7, Z["deck"] + 3.6, 260, 9, color=(0.35, 0.55, 1.0), name="ncart tunnel lamp")
+            CB.light(CB.L / 2.0, 2.7 if _inB else -2.7, Z["deck"] + 3.6, 260, 9, color=(0.35, 0.55, 1.0),
+                     name="ncart tunnel lamp")
+            _ll += 2
     _logN("%s: tunnels: %d chords between the stations, %d lamps" % (LN["name"], _tun, _ll))
     LN["tunnel_chords"], LN["tunnel_lamps"] = _tun, _ll
 
@@ -614,6 +686,8 @@ R29_LAYOUT["ncart"] = {
                "loop": round(l_["loop"], 3), "trains": l_["trains"],
                "stations": [s_[0] for s_ in sorted(l_["stations"], key=lambda s_: s_[2])],
                "verts": [[round(x_, 3), round(y_, 3)] for x_, y_ in l_["verts"]],
+               "vertsB": [[round(x_, 3), round(y_, 3)] for x_, y_ in l_["vertsB"]], "tB": l_["tB"],
+               "loopB": round(l_["loopB"], 3), "troughsB": l_["troughsB"],
                "z": {k_: round(v_, 3) for k_, v_ in l_["z"].items()},
                "troughs": l_["troughs"], "tunnel_chords": l_["tunnel_chords"], "tunnel_lamps": l_["tunnel_lamps"]}
               for l_ in NC_LINES_BUILT],

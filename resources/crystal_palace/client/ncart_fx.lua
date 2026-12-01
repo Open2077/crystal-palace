@@ -25,7 +25,7 @@
 --     _browse, _select_destination_and_close, _close). A wrong name is silent in the game -- the log says what was played.
 --
 -- Logged as "[crystal_palace] ncart fx: ..." in the game's Open77 log; /cp_ncart_fx prints the state.
-local VERSION = "0.26.0"
+local VERSION = "0.28.0"
 local NC = CrystalPalace and CrystalPalace.ncart
 local CLK = CrystalPalace and CrystalPalace.clock
 local CFG = (CrystalPalace and CrystalPalace.config and CrystalPalace.config.ncart) or {}
@@ -91,7 +91,10 @@ end
 --- the moment of a change: an opening at the train's stop, a closing doorsClose before it leaves, a closing-to-closed as
 --- it leaves
 local function changeAt(m)
-    if m.state == "open" and m.leave then return m.leave - NC.dwell end
+    if m.state == "open" and m.leave then
+        local dw = tonumber(m.dwell) or (m.line and m.k and NC.dwellOf(m.line, tonumber(m.k))) or NC.dwell   -- r32: B's own
+        return m.leave - dw
+    end
     if m.state == "closing" and m.leave then return m.leave - NC.doorsClose end
     if m.state == "closed" and m.lastLeave then return m.lastLeave end
     return nil
@@ -148,12 +151,15 @@ function FX.doorsAt(sid, T)
     return k, st, L, "clock"
 end
 
---- how far open a station's doors are now (0 shut .. 1 open), from the moment its train leaves
+--- how far open a station's doors are now (0 shut .. 1 open), from the moment its train leaves. r32: only for the near
+--- track's train (A, along the platform): the far track's (B) stands across it -- the platform screen doors stay shut
 local function ease(x) x = math.max(0.0, math.min(1.0, x)) return x * x * (3.0 - 2.0 * x) end
 local function openness(sid, T)
     local k, st, L = FX.doorsAt(sid, T)
     if not L then return 0.0 end
-    local _, opens, closes = NC.doorTimes(L)
+    local line = NC.stations[sid].line
+    if k and NC.lines[line].double and k ~= 1 then return 0.0 end
+    local _, opens, closes = NC.doorTimes(L, k and NC.dwellOf(line, k) or nil)
     if T < opens or T >= closes + LEAF_S then return 0.0 end
     if T < opens + LEAF_S then return ease((T - opens) / LEAF_S) end
     if T < closes then return 1.0 end
@@ -259,6 +265,17 @@ local function leavesStep(sid, T)
         log("%s: the platform doors %s (train %s, on the %s's word; it leaves at %.2f, the clock reads %.2f)", sid,
             open > 0.0 and "open" or "are shut", tostring(k), src or "?", L or -1, T)
     end
+    -- r32: the far track's train at the station: its doors open across the near track, the platform's stay shut (once)
+    local k2 = FX.doorsAt(sid, T)
+    local line = NC.stations[sid].line
+    if k2 and k2 ~= 1 and NC.lines[line].double then
+        if FX.farNoted ~= sid .. k2 then
+            FX.farNoted = sid .. k2
+            log("%s: train %d stands on the far track (B): the platform doors stay shut", sid, k2)
+        end
+    elseif FX.farNoted and FX.farNoted:sub(1, #sid) == sid then
+        FX.farNoted = nil
+    end
     FX.leafOpen = open
 end
 
@@ -347,18 +364,22 @@ local function boardsStep(sid, T, server)
     local st = NC.stations[sid]
     local ln = NC.lines[st.line]
     local k, state, L, src = FX.doorsAt(sid, T)
-    local w = NC.nextArrival(sid, T) or 0
+    local w, wk = NC.nextArrival(sid, T)
+    w = w or 0
     local nextTxt, now, stTxt, closing, away
+    -- r32: which track (a double line's B -- the far track -- said on the board)
+    local function farOf(kk) return (ln and ln.double and kk and kk ~= 1) and "  ·  FAR TRACK" or "" end
     if k and state then
         nextTxt, now = "NOW", true
-        if state == "open" then stTxt = ("DOORS OPEN  %d s"):format(math.max(0, math.floor((L - NC.doorsClose) - T)))
-        else stTxt, closing = "DOORS CLOSING", true end
+        if state == "open" then stTxt = ("DOORS OPEN  %d s%s"):format(math.max(0, math.floor((L - NC.doorsClose) - T)), farOf(k))
+        else stTxt, closing = "DOORS CLOSING" .. farOf(k), true end
     else
         nextTxt, now = mmss(w), false
-        stTxt, away = (w <= 25 and "ARRIVING" or "ON ITS WAY"), w > 25
+        stTxt, away = (w <= 25 and "ARRIVING" or "ON ITS WAY") .. farOf(wk), w > 25
     end
-    local after = NC.nextArrival(sid, T + (k and ((L or T) - T) or w) + NC.dwell + 1.0)
-    local afterT = after and ((k and ((L or T) - T) or w) + NC.dwell + 1.0 + after) or nil
+    local dwNow = (k and NC.dwellOf(st.line, k)) or (wk and NC.dwellOf(st.line, wk)) or NC.dwell
+    local after = NC.nextArrival(sid, T + (k and ((L or T) - T) or w) + dwNow + 1.0)
+    local afterT = after and ((k and ((L or T) - T) or w) + dwNow + 1.0 + after) or nil
     local pct = (ln and ln.headway and ln.headway > 0) and math.floor(math.max(0, math.min(1, 1 - w / ln.headway)) * 100) or 0
     if k then pct = 100 end
     pcall(function()
@@ -492,7 +513,7 @@ local function soundsStep(px, py, pz, T, own)
                 local key = emitKey(lid, k)
                 if not (own and own[key]) then
                     local tr = NC.trainAt(lid, k, T)
-                    local x, y = NC.pointAt(lid, tr.s)
+                    local x, y = NC.pointAt(lid, tr.s, k)
                     if (x - px) ^ 2 + (y - py) ^ 2 <= SND_R * SND_R then
                         want[key] = true
                         local e = FX.emit[key]

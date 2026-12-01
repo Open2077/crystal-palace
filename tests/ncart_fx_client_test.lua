@@ -7,6 +7,7 @@
 local L = CrystalPalace.layout
 local N = L.ncart
 local MODE = NCART_FX_MODE
+CARD = nil                         -- r32: the prompt card's last presentation
 local U0 = 1795400000.25
 local player = { x = -1400, y = 120, z = 20 }
 local props, nextId = {}, 0
@@ -37,7 +38,9 @@ end
 Open77 = {
     time = { monotonic = mono },
     character = { position = function() return player.x, player.y, player.z end },
-    anchors = { create = function() return "card" end, update = function() return true end, remove = function() return true end },
+    anchors = { create = function(o) CARD = o.presentation return "card" end,
+                update = function(_, o) if o and o.presentation then CARD = o.presentation end return true end,
+                remove = function() CARD = nil return true end },
     ui = { create = function(o) return newDoc(o) end },
     props = {
         create = function(o)
@@ -142,8 +145,10 @@ local function serverTick()
                          lastLeave = (state == "closed" and d and d.leave) or nil }
             srvDoors[sid] = nd
             if d ~= nil then
-                local m = { st = sid, line = NC.stations[sid].line, k = nd.k, state = nd.state, T = nd.T, leave = nd.leave,
-                            lastLeave = nd.lastLeave, seq = nd.seq }
+                local line = NC.stations[sid].line
+                local m = { st = sid, line = line, k = nd.k, state = nd.state, T = nd.T, leave = nd.leave,
+                            lastLeave = nd.lastLeave, seq = nd.seq,
+                            track = nd.k and NC.trackName(line, nd.k) or nil, dwell = nd.k and NC.dwellOf(line, nd.k) or nil }
                 srvSent[#srvSent + 1] = m
                 SetTimeout(25, function() deliver("crystal_palace:ncart:doors", m) end)     -- the way over: 25 ms
             end
@@ -191,7 +196,7 @@ end
 
 H.run(H.now + 3000)
 check("r31 ncart fx: the start: the server asked for every station's doors (logged: screens, sounds, the emitters)",
-    lastSent("crystal_palace:ncart:doors?") ~= nil and H.find(("ncart fx: 0%%.26%%.0: asked the server for every station's doors %%(sent%%); "
+    lastSent("crystal_palace:ncart:doors?") ~= nil and H.find(("ncart fx: 0%%.28%%.0: asked the server for every station's doors %%(sent%%); "
     .. "screens %s, sounds on, the emitters on"):format(MODE == "noscreens" and "not in this game" or "on")) ~= nil)
 check("r31 ncart fx: the snapshot of every station's doors taken (logged)", H.find("doors: every station's doors from the server %(24%)") ~= nil)
 
@@ -236,7 +241,7 @@ end
 -- wait for a train to come in: the server's word opens the doors, the leaves slide open, the board says so
 local k0 = NC.dwellingAt(SID, nowT())
 if k0 then H.run(H.now + 26000) end
-local w = NC.nextArrival(SID, nowT())
+local w = NC.nextArrival(SID, nowT(), 1)       -- r32: the near track's train (A): the platform doors open for it
 local bd = nil
 for _, d in ipairs(docs) do if d.opts.models and d.opts.models.board then bd = d end end
 if bd and MODE ~= "noscreens" then
@@ -319,7 +324,7 @@ check("r31 ncart fx: the doors heard on time: how late each came is summed (the 
     { heard = FX.stats.heard, late = FX.stats.late })
 
 -- 2. the server's word over the clock: it says the next train's doors stay shut -- they do, whatever the timetable says
-local w3 = NC.nextArrival(SID, nowT())
+local w3 = NC.nextArrival(SID, nowT(), 1)     -- r32: the near track's
 hold[SID] = true
 H.run(H.now + math.floor((w3 + NC.DOOR_DELAY + 2.0) * 1000))
 local k3 = NC.dwellingAt(SID, nowT())
@@ -330,6 +335,88 @@ H.run(H.now + 300)
 check("r31 ncart fx: ...and when it says they open, they open (on the server's word)", leafOpenness() > 0.2 or
     (select(2, FX.doorsAt(SID, nowT()))) ~= nil, leafOpenness())
 H.run(H.now + 30000)
+
+-- r32: the far track's train (B) at the station: it stands on track B, 6 m across from the platform's track; the platform
+-- doors stay shut for it (logged), the board and the prompt say FAR TRACK, the list says another line's stops are the near
+-- track's train's, its doors' sound plays on it
+local function distTo(V, x, y)
+    local best = math.huge
+    for i = 1, #V do
+        local a, c = V[i], V[(i % #V) + 1]
+        local dx, dy = c[1] - a[1], c[2] - a[2]
+        local l2 = dx * dx + dy * dy
+        local t = l2 > 0 and math.max(0, math.min(1, ((x - a[1]) * dx + (y - a[2]) * dy) / l2)) or 0
+        local d = math.sqrt((x - a[1] - dx * t) ^ 2 + (y - a[2] - dy * t) ^ 2)
+        if d < best then best = d end
+    end
+    return best
+end
+local lnB = NC.lines[NC.stations[SID].line]
+do
+    if NC.dwellingAt(SID, nowT()) then H.run(H.now + 30000) end
+    local wB = NC.nextArrival(SID, nowT(), 2)
+    if bd and MODE ~= "noscreens" and wB > 3 then
+        H.run(H.now + math.floor((wB - 2.5) * 1000))
+        H.run(H.now + 600)
+        check("r32 ncart fx: the board says the next train comes in on the far track", bd.model.state:find("FAR TRACK$") ~= nil,
+            bd.model.state)
+    end
+    local sB0 = #sounds
+    H.run(H.now + math.floor((NC.nextArrival(SID, nowT(), 2) + NC.DOOR_DELAY + 2.0) * 1000))
+    local kB, leftB = NC.dwellingAt(SID, nowT())
+    local shut, maxOpen = true, 0
+    for _ = 1, 8 do
+        maxOpen = math.max(maxOpen, leafOpenness())
+        H.run(H.now + 1000)
+    end
+    if maxOpen > 0.01 then shut = false end
+    check("r32 ncart fx: train 2 stands on the far track (B): the platform doors stay shut through its dwell (logged once)",
+        kB == 2 and FX.doorsAt(SID, nowT()) == 2 and shut and H.find("NC8: train 2 stands on the far track %(B%): the platform "
+        .. "doors stay shut") ~= nil, { k = kB, open = maxOpen })
+    -- its props on track B (6 m across from A's), none on A's here
+    local onB, total = true, 0
+    for _, pr in ipairs(byModel("public_train_a")) do
+        if math.sqrt((pr.pos.x - b.x) ^ 2 + (pr.pos.y - b.y) ^ 2) < 60 then
+            total = total + 1
+            if distTo(lnB.tracks[2].verts, pr.pos.x, pr.pos.y) > 0.5 or distTo(lnB.verts, pr.pos.x, pr.pos.y) < 5.0 then onB = false end
+        end
+    end
+    check("r32 ncart fx: the far track's train is drawn on track B (every prop of it within 0.5 m of B, 6 m from A)",
+        onB and total == 6, { props = total })
+    -- its sound emitter on B, the doors' open sound on it
+    local emB = false
+    for _, e in pairs(projected) do
+        if e.pos and math.sqrt((e.pos.x - b.x) ^ 2 + (e.pos.y - b.y) ^ 2) < 40 and distTo(lnB.tracks[2].verts, e.pos.x, e.pos.y) < 0.3 then
+            emB = true
+        end
+    end
+    local opB = {}
+    for i = sB0 + 1, #sounds do if sounds[i].ev == "dev_elevator_01_doors_open" then opB[#opB + 1] = sounds[i] end end
+    check("r32 ncart fx: its sound emitter rides on track B; the doors' open sound played on it", emB and #opB >= 1 and
+        opB[1].entity ~= nil, { emitter = emB, opened = #opB })
+    if bd and MODE ~= "noscreens" then
+        H.run(H.now + 600)
+        check("r32 ncart fx: the board: NOW, DOORS OPEN and the seconds left -- FAR TRACK", bd.model.next == "NOW" and
+            bd.model.state:find("^DOORS OPEN  %d+ s  ·  FAR TRACK$") ~= nil, bd.model.state)
+    end
+    check("r32 ncart fx: the prompt: far track, the doors' seconds, E for this line's stops", CARD and CARD.key == "E" and
+        tostring(CARD.sublabel):find("^Far track  %-  Doors open %d+ s  %-  E: this line's stops$") ~= nil,
+        CARD and CARD.sublabel)
+    -- the list from the far track's train: another line's stations are the near track's train's
+    keys.cp_ncart_use.fn()
+    H.run(H.now + 400)
+    local hud2 = nil
+    for _, d in ipairs(docs) do if d.opts.models and d.opts.models.ncart then hud2 = d end end
+    local sameVia, otherVia = nil, nil
+    for _, row in ipairs(hud2 and hud2.model.rows or {}) do
+        if NC.stations[row.id].line == NC.stations[SID].line then sameVia = sameVia or row.via else otherVia = otherVia or row.via end
+    end
+    check("r32 ncart fx: the list from the far track's train: this line's stops as ever, another line's: the near track's train "
+        .. "only (logged: train 2, track B)", sameVia == "" and otherVia == "near track's train only" and
+        H.find("the destinations' list open at Arrivals Hall: 23 stations %(train 2, track B%)") ~= nil, { same = sameVia, other = otherVia })
+    if hud2 and hud2.handlers.keydown then hud2.handlers.keydown({ key = "escape" }) end
+    H.run(H.now + math.floor(((leftB or 20) + 2.0) * 1000))
+end
 
 -- 3. the stop list's sounds (the game's own NCART menu)
 H.run(H.now + math.floor((NC.nextArrival(SID, nowT()) + 2.0) * 1000))
@@ -400,7 +487,7 @@ check("r31 ncart fx: away from the stations: the leaves, the boards' panels and 
     count(projected) == 0 and H.find("the platform doors' leaves of NC8 go in %(the player moved on%): 8") ~= nil and
     H.find("away from the stations: the trains go in") ~= nil, count(projected))
 H.commands.cp_ncart_fx.fn(0, {})
-check("r31 ncart fx: /cp_ncart_fx prints the state", H.find("ncart fx: 0%.26%.0: doors heard %d+ %(snapshots 1") ~= nil)
+check("r31 ncart fx: /cp_ncart_fx prints the state", H.find("ncart fx: 0%.28%.0: doors heard %d+ %(snapshots 1") ~= nil)
 check("r31 ncart fx: no Lua errors", (H.errors or 0) == 0, H.errors)
 return results
 end

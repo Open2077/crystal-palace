@@ -12,9 +12,13 @@
 --   NC.nextArrival(station, T): seconds until the next train stands there;
 --   NC.plan(from, to): a ride -- the same line: the stations passed and the real time of the train; another line: the
 --   ride to the line's train elevator junction, the spur under the walkway, the lift, the other spur, the other line.
+-- r32: each loop two tracks side by side (layout: verts, A -- the platforms' -- and vertsB, B, across from it), one train
+-- on each: train 1 on A, train 2 on B, half a cycle apart. B's train stands across from A's at every station (the far
+-- track; boarded with E as every train is) and stands a little longer or shorter so that its cycle is A's: the trains
+-- keep their places on the clock. Only A meets the train elevator's spur: a ride to another line boards train 1.
 -- Pure Lua: no native is called here. Both sides load it after shared/station.lua.
 CrystalPalace = CrystalPalace or {}
-local NC = { VERSION = "0.26.0", EPOCH = 1790000000, ok = false, lines = {}, stations = {}, order = {} }
+local NC = { VERSION = "0.28.0", EPOCH = 1790000000, ok = false, lines = {}, stations = {}, order = {} }
 CrystalPalace.ncart = NC
 local LY = CrystalPalace.layout and CrystalPalace.layout.ncart
 NC.layout = LY
@@ -60,45 +64,62 @@ local function runTime(d, a, v)
 end
 NC.runTime = runTime
 
+--- a track: its polyline (cum: metres to each vertex, L round), its stops (s along it, in the line's order), one train's
+--- timeline round it (dwell at stop 1, run to 2, dwell at 2, ... run back to 1) with `dwell` seconds at each stop
+local function buildTrack(id, V, stopsS, dwell)
+    local cum = { 0.0 }
+    for i = 1, #V do
+        local a, b = V[i], V[(i % #V) + 1]
+        cum[i + 1] = cum[i] + math.sqrt((b[1] - a[1]) ^ 2 + (b[2] - a[2]) ^ 2)
+    end
+    local tk = { id = id, verts = V, cum = cum, L = cum[#V + 1], stops = {}, dwell = dwell }
+    for i, q in ipairs(stopsS) do tk.stops[i] = { id = q.id, s = q.s, name = q.name, index = i } end
+    local t, events = 0.0, {}
+    for i, stp in ipairs(tk.stops) do
+        local nx = tk.stops[(i % #tk.stops) + 1]
+        local d = (nx.s - stp.s) % tk.L
+        if d <= 0 then d = tk.L end
+        local tr = runTime(d, NC.accel, NC.speed)
+        events[#events + 1] = { kind = "dwell", stop = i, t0 = t, t1 = t + dwell }
+        t = t + dwell
+        events[#events + 1] = { kind = "run", from = i, to = (i % #tk.stops) + 1, t0 = t, t1 = t + tr, d = d }
+        t = t + tr
+        stp.dwellAt = events[#events - 1].t0
+    end
+    tk.events, tk.cycle = events, t
+    return tk
+end
+
 local function prepare()
     if type(LY) ~= "table" or type(LY.lines) ~= "table" or type(LY.stations) ~= "table" then return false end
     local tm = LY.timing or {}
     NC.speed, NC.accel = tonumber(tm.speed) or 16.0, tonumber(tm.accel) or 1.1
     NC.dwell, NC.doorsClose = tonumber(tm.dwell) or 24.0, tonumber(tm.doorsClose) or 4.0
     for _, def in ipairs(LY.lines) do
-        local V = def.verts
-        local cum = { 0.0 }
-        for i = 1, #V do
-            local a, b = V[i], V[(i % #V) + 1]
-            cum[i + 1] = cum[i] + math.sqrt((b[1] - a[1]) ^ 2 + (b[2] - a[2]) ^ 2)
-        end
-        local ln = { id = def.id, name = def.name, color = def.color, def = def, verts = V, cum = cum, L = cum[#V + 1],
-                     trains = tonumber(def.trains) or 1, deck = def.deck, z = def.train, plat = def.plat, stops = {} }
+        local stopsA, stopsB = {}, {}
         for _, sid in ipairs(def.stations) do
             local st = LY.stations[sid]
             if st then
-                ln.stops[#ln.stops + 1] = { id = sid, s = st.s, name = st.name }
-                NC.stations[sid] = { id = sid, line = def.id, name = st.name, s = st.s, def = st }
+                stopsA[#stopsA + 1] = { id = sid, s = st.s, sB = st.sB, name = st.name }
+                NC.stations[sid] = { id = sid, line = def.id, name = st.name, s = st.s, sB = st.sB, def = st }
             end
         end
-        table.sort(ln.stops, function(p, q) return p.s < q.s end)
-        -- the timeline of one train: dwell at stop 1, run to 2, dwell at 2, ... run back to 1
-        local t, events = 0.0, {}
-        for i, stp in ipairs(ln.stops) do
-            stp.index = i
-            NC.stations[stp.id].index = i
-            local nx = ln.stops[(i % #ln.stops) + 1]
-            local d = (nx.s - stp.s) % ln.L
-            if d <= 0 then d = ln.L end
-            local tr = runTime(d, NC.accel, NC.speed)
-            events[#events + 1] = { kind = "dwell", stop = i, t0 = t, t1 = t + NC.dwell }
-            t = t + NC.dwell
-            events[#events + 1] = { kind = "run", from = i, to = (i % #ln.stops) + 1, t0 = t, t1 = t + tr, d = d }
-            t = t + tr
-            stp.dwellAt = events[#events - 1].t0
+        table.sort(stopsA, function(p, q) return p.s < q.s end)
+        -- r32: B's stops in A's order round the loop (the same stations side by side: one index for both tracks)
+        for i, q in ipairs(stopsA) do stopsB[i] = { id = q.id, s = tonumber(q.sB) or q.s, name = q.name } end
+        local A = buildTrack("A", def.verts, stopsA, NC.dwell)
+        local ln = { id = def.id, name = def.name, color = def.color, def = def, verts = A.verts, cum = A.cum, L = A.L,
+                     trains = tonumber(def.trains) or 1, deck = def.deck, z = def.train, plat = def.plat, stops = A.stops,
+                     events = A.events, cycle = A.cycle, tracks = { A } }
+        for i, stp in ipairs(ln.stops) do NC.stations[stp.id].index = i end
+        -- r32: track B -- its train stands a little longer or shorter at each stop, so that its cycle is A's
+        if type(def.vertsB) == "table" and #def.vertsB >= 3 then
+            local B0 = buildTrack("B", def.vertsB, stopsB, NC.dwell)
+            local dw = NC.dwell + (A.cycle - B0.cycle) / #stopsB
+            ln.tracks[2] = (math.abs(dw - NC.dwell) < 1e-9) and B0 or buildTrack("B", def.vertsB, stopsB, dw)
+            ln.double, ln.tB, ln.trains = true, tonumber(def.tB) or 0.0, 2
         end
-        ln.events, ln.cycle = events, t
-        ln.headway = t / ln.trains
+        ln.headway = ln.cycle / ln.trains
         NC.lines[def.id] = ln
         NC.order[#NC.order + 1] = def.id
     end
@@ -107,9 +128,34 @@ local function prepare()
 end
 NC.ok = prepare()
 
---- the point s metres along a line's loop: x, y, the heading of the way the trains run (degrees, atan2 of +x)
-function NC.pointAt(lineId, s)
+--- r32: train k's track and its place on the clock (the seconds it runs ahead): a double line's train 1 on A, 2 on B half
+--- a cycle on; a single track's trains (an older layout) round it a headway apart
+local function trackOf(ln, k)
+    k = tonumber(k) or 1
+    if ln.double then
+        local tk = ln.tracks[(k == 2) and 2 or 1]
+        return tk, (k == 2) and (ln.cycle / 2.0) or 0.0
+    end
+    return ln.tracks[1], (k - 1) * ln.headway
+end
+NC.trackOf = trackOf
+
+--- r32: the seconds train k of a line stands at a stop; which track it runs on ("A" / "B")
+function NC.dwellOf(lineId, k)
     local ln = NC.lines[lineId]
+    if not ln then return NC.dwell end
+    return (trackOf(ln, k)).dwell
+end
+function NC.trackName(lineId, k)
+    local ln = NC.lines[lineId]
+    if not ln then return "A" end
+    return (trackOf(ln, k)).id
+end
+
+--- the point s metres along a line's loop (r32: train k's track, A without k): x, y, the heading of the way the trains
+--- run (degrees, atan2 of +x)
+function NC.pointAt(lineId, s, k)
+    local ln = trackOf(NC.lines[lineId], k)
     s = s % ln.L
     local V, cum = ln.verts, ln.cum
     local lo, hi = 1, #V
@@ -126,16 +172,17 @@ end
 --- train k (1..trains) of a line at T: { s, state = "dwell"|"run", stop (the stop it stands at or runs to),
 --- left (seconds until it leaves / arrives), doors (open), speed }
 function NC.trainAt(lineId, k, T)
-    local ln = NC.lines[lineId]
-    if not ln then return nil end
-    local tau = (T + (k - 1) * ln.headway) % ln.cycle
+    local line = NC.lines[lineId]
+    if not line then return nil end
+    local ln, ph = trackOf(line, k)
+    local tau = (T + ph) % ln.cycle
     for _, e in ipairs(ln.events) do
         if tau < e.t1 or e == ln.events[#ln.events] then
             if e.kind == "dwell" then
                 local stp = ln.stops[e.stop]
                 local left = e.t1 - tau
                 return { s = stp.s, state = "dwell", stop = e.stop, station = stp.id, left = left,
-                         doors = left > NC.doorsClose, speed = 0.0 }
+                         doors = left > NC.doorsClose, speed = 0.0, track = ln.id }
             end
             local u = tau - e.t0
             local from = ln.stops[e.from]
@@ -143,7 +190,7 @@ function NC.trainAt(lineId, k, T)
             local eps = 0.25
             local sp = (runDist(e.d, NC.accel, NC.speed, u + eps) - dd) / eps
             return { s = (from.s + dd) % ln.L, state = "run", stop = e.to, station = ln.stops[e.to].id, left = e.t1 - tau,
-                     doors = false, speed = sp }
+                     doors = false, speed = sp, track = ln.id }
         end
     end
 end
@@ -160,18 +207,21 @@ function NC.dwellingAt(stationId, T)
     return nil
 end
 
---- seconds until the next train stands at a station (0 while one does), and which
-function NC.nextArrival(stationId, T)
+--- seconds until the next train stands at a station (0 while one does), and which (r32: kOnly -- that train only)
+function NC.nextArrival(stationId, T, kOnly)
     local st = NC.stations[stationId]
     if not st then return nil end
-    local ln = NC.lines[st.line]
+    local line = NC.lines[st.line]
     local best, bk = math.huge, nil
-    local stp = ln.stops[st.index]
-    for k = 1, ln.trains do
-        local tau = (T + (k - 1) * ln.headway) % ln.cycle
-        local w = (stp.dwellAt - tau) % ln.cycle
-        if tau >= stp.dwellAt and tau < stp.dwellAt + NC.dwell then w = 0 end
-        if w < best then best, bk = w, k end
+    for k = 1, line.trains do
+        if kOnly == nil or k == kOnly then
+            local ln, ph = trackOf(line, k)
+            local stp = ln.stops[st.index]
+            local tau = (T + ph) % ln.cycle
+            local w = (stp.dwellAt - tau) % ln.cycle
+            if tau >= stp.dwellAt and tau < stp.dwellAt + ln.dwell then w = 0 end
+            if w < best then best, bk = w, k end
+        end
     end
     return best, bk
 end
@@ -264,10 +314,10 @@ NC.ARRIVE_S = 2.0                  -- a ride ends this long after its train stan
 
 --- unit u (0 leads) of a train whose middle is s along its line: the unit's middle x, y and heading (atan2 of the way
 --- the trains run), and its props' pivot x, y and yaw (the model's nose along its local +y)
-function NC.unitAt(lineId, s, u)
+function NC.unitAt(lineId, s, u, k)
     local sm = s + ((NC.units - 1) / 2.0 - u) * NC.pitch
-    local ax, ay = NC.pointAt(lineId, sm - 6.5)
-    local bx, by = NC.pointAt(lineId, sm + 6.5)
+    local ax, ay = NC.pointAt(lineId, sm - 6.5, k)
+    local bx, by = NC.pointAt(lineId, sm + 6.5, k)
     local dx, dy = bx - ax, by - ay
     local l = math.sqrt(dx * dx + dy * dy)
     if l < 1e-6 then dx, dy, l = 1, 0, 1 end
@@ -277,8 +327,9 @@ function NC.unitAt(lineId, s, u)
     return mx, my, hdg, mx + dx * NC.pivotOff, my + dy * NC.pivotOff, (hdg - 90.0) % 360
 end
 
-local function tauOf(ln, k, T)
-    return (T + (k - 1) * ln.headway) % ln.cycle
+local function tauOf(line, k, T)
+    local ln, ph = trackOf(line, k)
+    return (T + ph) % ln.cycle
 end
 
 local function evDist(e, u)
@@ -288,10 +339,11 @@ end
 
 --- the wall time at which train k of a line, from where it is at T0, has run D metres further
 function NC.timeAfter(lineId, k, T0, D)
-    local ln = NC.lines[lineId]
-    if not ln then return nil end
+    local line = NC.lines[lineId]
+    if not line then return nil end
     if D <= 0 then return T0 end
-    local tau = tauOf(ln, k, T0)
+    local tau = tauOf(line, k, T0)
+    local ln = trackOf(line, k)
     local i = 1
     while i < #ln.events and tau >= ln.events[i].t1 do i = i + 1 end
     local elapsed, left, u0 = 0.0, D, tau - ln.events[i].t0
@@ -320,8 +372,9 @@ end
 
 --- the wall time, after T0, at which train k of a line next begins to stand at stop index j
 function NC.nextDwellAt(lineId, k, T0, j)
-    local ln = NC.lines[lineId]
-    local w = (ln.stops[j].dwellAt - tauOf(ln, k, T0)) % ln.cycle
+    local line = NC.lines[lineId]
+    local ln = trackOf(line, k)
+    local w = (ln.stops[j].dwellAt - tauOf(line, k, T0)) % ln.cycle
     if w < 1e-6 then w = ln.cycle end
     return T0 + w
 end
@@ -436,6 +489,8 @@ function NC.rideSchedule(fromId, toId, k, Tb, unit)
     if type(L) ~= "table" or not sa or not sb or type(L.landings) ~= "table" or type(L.bay) ~= "table" then
         return nil, "no train elevator between the " .. la.name .. " and the " .. lb.name
     end
+    -- r32: the spurs meet track A: a ride to another line takes train 1 (the near track's)
+    if la.double and k ~= 1 then return nil, "far track" end
     local sp = L.speed or {}
     local vS, aS = tonumber(sp.spur) or 15.0, tonumber(sp.accel) or 1.0
     local vT, vL, aL = tonumber(sp.traverse) or 2.0, tonumber(sp.lift) or 8.0, tonumber(sp.liftAccel) or 1.0
@@ -493,8 +548,10 @@ function NC.rideSchedule(fromId, toId, k, Tb, unit)
     end
     local best = nil
     for kk = 1, lb.trains do
-        local Tp = passAfter(kk, t + NC.MIN_WAIT)
-        if Tp and (not best or Tp < best.Tp) then best = { k = kk, Tp = Tp } end
+        if not lb.double or kk == 1 then                    -- r32: the spur meets track A: its train
+            local Tp = passAfter(kk, t + NC.MIN_WAIT)
+            if Tp and (not best or Tp < best.Tp) then best = { k = kk, Tp = Tp } end
+        end
     end
     if not best then return nil, "the timetable has no train to join on the " .. lb.name end
     legs[#legs + 1] = { kind = "hold", line = lb.id, d = NC.HOLD, t0 = t, t1 = best.Tp }
@@ -520,7 +577,7 @@ function NC.rideAt(sch, T)
     local dt = sch.dtrain or 0.58
     if g.kind == "line" then
         local tr = NC.trainAt(g.line, g.k, math.max(g.t0, math.min(T, g.t1)))
-        local mx, my, hdg = NC.unitAt(g.line, tr.s, sch.unit or (NC.units - 1))     -- r31: the rider's car
+        local mx, my, hdg = NC.unitAt(g.line, tr.s, sch.unit or (NC.units - 1), g.k)     -- r31: the rider's car
         local ln = NC.lines[g.line]
         return { x = mx, y = my, z = ln.z, hdg = hdg, leg = i, kind = "line", link = false, line = g.line, k = g.k,
                  floorZ = ln.deck, speed = tr.speed, state = tr.state, station = tr.station }
@@ -571,8 +628,9 @@ end
 --- r31: the doors of the train standing at a station, from the moment it leaves (L): when they start to open (a second
 --- after it stops), when they start to close (doorsClose before it leaves) -- the platform screen doors follow them
 NC.DOOR_DELAY = 1.0
-function NC.doorTimes(L)
-    return L - NC.dwell, L - NC.dwell + NC.DOOR_DELAY, L - NC.doorsClose, L
+function NC.doorTimes(L, dwell)
+    dwell = tonumber(dwell) or NC.dwell                     -- r32: track B's train stands its own dwell
+    return L - dwell, L - dwell + NC.DOOR_DELAY, L - NC.doorsClose, L
 end
 
 --- a line's colour as r, g, b (0..1)

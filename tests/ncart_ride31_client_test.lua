@@ -126,11 +126,14 @@ local function check(name, cond, detail) results[#results + 1] = { name = name, 
 local NC = CrystalPalace.ncart
 local function nowT() return U0 + H.now / 1000 - NC.EPOCH end
 local function deliver(name, msg) for _, fn in ipairs(H.net[name] or {}) do fn(msg) end end
-local function start(id, from, to, seat, unit)
+local function start(id, from, to, seat, unit, kWant)
     local T0 = nowT()
+    -- r32: to another line only the near track's train (A: the spur meets its track); kWant: that train
+    if not kWant and NC.stations[from].line ~= NC.stations[to].line then kWant = 1 end
     local k = NC.dwellingAt(from, T0)
-    if not k then
-        H.run(H.now + math.ceil((NC.nextArrival(from, T0) + 1.5) * 1000))
+    for _ = 1, 20 do
+        if k and (not kWant or k == kWant) then break end
+        H.run(H.now + math.ceil((NC.nextArrival(from, T0, kWant) + 1.5) * 1000))
         T0 = nowT()
         k = NC.dwellingAt(from, T0)
     end
@@ -263,6 +266,42 @@ check("r31 ride31: the server's word: this game stops moving the body (not told 
 deliver("crystal_palace:ncart:release", { id = 52, why = "arrived", place = true })
 H.run(H.now + 800)
 deliver("crystal_palace:ncart:ride", { op = "end", id = 52, why = "arrived" })
+H.run(H.now + 500)
+-- r32: a ride in the far track's train (B): the body and the car's interior move along track B, 6 m across from A
+local function distTo(V, x, y)
+    local best = math.huge
+    for i = 1, #V do
+        local a, c = V[i], V[(i % #V) + 1]
+        local dx, dy = c[1] - a[1], c[2] - a[2]
+        local l2 = dx * dx + dy * dy
+        local t = l2 > 0 and math.max(0, math.min(1, ((x - a[1]) * dx + (y - a[2]) * dy) / l2)) or 0
+        local d = math.sqrt((x - a[1] - dx * t) ^ 2 + (y - a[2] - dy * t) ^ 2)
+        if d < best then best = d end
+    end
+    return best
+end
+body.x, body.y, body.z = b.x, b.y, b.z
+H.run(H.now + 1500)
+local schB, kB = start(53, "NC2", "NC5", { u = 1, slot = 2, side = 1, j = 1 }, 1, 2)
+H.run(H.now + 2500)
+for _ = 1, 400 do
+    if NC.trainAt("PL", 2, nowT()).state ~= "dwell" then break end
+    H.run(H.now + 100)
+end
+local worstB, nearA, nB = 0, math.huge, 0
+for _ = 1, 20 do
+    H.run(H.now + 500)
+    worstB = math.max(worstB, distTo(NC.lines.PL.tracks[2].verts, body.x, body.y))
+    nearA = math.min(nearA, distTo(NC.lines.PL.verts, body.x, body.y))
+    nB = nB + 1
+end
+local intB = byModel("ue_metro_train_01.ent")
+check("r32 ride31: in the far track's train (2) the body rides on track B (within 0.8 m of it, 5 m or more from A; worst "
+    .. ("%.2f"):format(worstB) .. " m) with the car's interior", kB == 2 and schB.legs[1].k == 2 and worstB < 0.8 and nearA >= 5.0
+    and #intB == 1 and distTo(NC.lines.PL.tracks[2].verts, intB[1].pos.x, intB[1].pos.y) < 6.0, { k = kB, worst = worstB, nearA = nearA })
+deliver("crystal_palace:ncart:release", { id = 53, why = "arrived", place = true })
+H.run(H.now + 800)
+deliver("crystal_palace:ncart:ride", { op = "end", id = 53, why = "arrived" })
 H.run(H.now + 500)
 check("r31 ride31: no Lua errors", (H.errors or 0) == 0, H.errors)
 return results

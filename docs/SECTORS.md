@@ -1,4 +1,4 @@
-# Crystal Palace sector map (r31)
+# Crystal Palace sector map (r32)
 
 Every area of the palace has a short sector id. The id shows up in three places:
 
@@ -104,30 +104,30 @@ x +0 y +15500 z +11000. The game and the logs use world coordinates; the build s
 | RC | The Palace Core | angle 141..171 deg, r 410..438, z 4040..4064 |  |
 | CQ | Crew quarters | angle 171..186 deg, r 410..438, z 4040..4047 |  |
 | CN | Cloud Nine | angle 186..210 deg, r 410..438, z 4040..4050 |  |
-| NCS1 | NCART Casino East station | 73 x 17 m box round (-14889.4, -5248.4) turned 24 deg, z 4095..4105 |  |
-| NCS2 | NCART Table Games station | 73 x 17 m box round (-14734.1, -5056.5) turned 78 deg, z 4095..4105 |  |
-| NCS3 | NCART Starlight Lounge station | 73 x 17 m box round (-14798.0, -4818.1) turned 132 deg, z 4095..4105 |  |
-| NCS4 | NCART Cashier station | 73 x 17 m box round (-15028.4, -4729.6) turned -174 deg, z 4095..4105 |  |
-| NCS5 | NCART Champagne Bar station | 73 x 17 m box round (-15269.5, -4964.5) turned -98 deg, z 4095..4105 |  |
-| NCS6 | NCART Casino West station | 73 x 17 m box round (-15135.9, -5235.4) turned -30 deg, z 4095..4105 |  |
-| NCS7 | NCART Nightclub station | 73 x 17 m box round (-15319.5, -5268.1) turned 130 deg, z 4027..4037 |  |
-| NCS8 | NCART Arrivals Hall station | 73 x 17 m box round (-15000.0, -5417.1) turned 180 deg, z 4027..4037 |  |
-| NCS9 | NCART Sky Lounge station | 73 x 17 m box round (-14680.5, -5268.1) turned -130 deg, z 4027..4037 |  |
-| NCS10 | NCART Snow Realm station | 73 x 17 m box round (-14589.3, -4927.6) turned -80 deg, z 4027..4037 |  |
-| NCS11 | NCART Arms Market station | 73 x 17 m box round (-14837.0, -4616.1) turned -23 deg, z 4027..4037 |  |
-| NCS12 | NCART Food Hall station | 73 x 17 m box round (-15156.2, -4613.3) turned 22 deg, z 4027..4037 |  |
-| NCS13 | NCART Palace Core station | 73 x 17 m box round (-15381.0, -4830.4) turned 66 deg, z 4027..4037 |  |
-| NCS14 | NCART Hotel Suites station | 73 x 17 m box round (-15284.4, -5305.0) turned 137 deg, z 4176..4186 |  |
-| NCS15 | NCART Resort Lobby station | 73 x 17 m box round (-15000.0, -5417.1) turned 180 deg, z 4176..4186 |  |
-| NCS16 | NCART Pool Deck station | 73 x 17 m box round (-14680.5, -5268.1) turned -130 deg, z 4176..4186 |  |
-| NCS17 | NCART Grand Hotel East station | 73 x 17 m box round (-14591.0, -5081.4) turned -101 deg, z 4176..4186 |  |
-| NCS18 | NCART Grand Hotel Lobby station | 73 x 17 m box round (-15000.0, -4582.9) turned 0 deg, z 4176..4186 |  |
-| NCS19 | NCART Grand Hotel West station | 73 x 17 m box round (-15383.1, -5164.8) turned 113 deg, z 4176..4186 |  |
-| NCS20 | NCART Penthouses South-East station | 73 x 17 m box round (-14889.0, -5208.7) turned 28 deg, z 3895..3905 |  |
-| NCS21 | NCART Penthouses East station | 73 x 17 m box round (-14767.3, -4959.0) turned 100 deg, z 3895..3905 |  |
-| NCS22 | NCART Penthouse Lobby station | 73 x 17 m box round (-15000.0, -4763.7) turned 180 deg, z 3895..3905 |  |
-| NCS23 | NCART Penthouses West station | 73 x 17 m box round (-15223.5, -4923.1) turned -109 deg, z 3895..3905 |  |
-| NCS24 | NCART Penthouses South-West station | 73 x 17 m box round (-15181.0, -5151.9) turned -50 deg, z 3895..3905 |  |
+| NCS1 | NCART Casino East station | 73 x 23 m box round (-14888.2, -5251.1) turned 24 deg, z 4095..4105 |  |
+| NCS2 | NCART Table Games station | 73 x 23 m box round (-14731.1, -5057.1) turned 78 deg, z 4095..4105 |  |
+| NCS3 | NCART Starlight Lounge station | 73 x 23 m box round (-14795.7, -4816.1) turned 132 deg, z 4095..4105 |  |
+| NCS4 | NCART Cashier station | 73 x 23 m box round (-15028.7, -4726.6) turned -174 deg, z 4095..4105 |  |
+| NCS5 | NCART Champagne Bar station | 73 x 23 m box round (-15272.5, -4964.1) turned -98 deg, z 4095..4105 |  |
+| NCS6 | NCART Casino West station | 73 x 23 m box round (-15137.4, -5238.0) turned -30 deg, z 4095..4105 |  |
+| NCS7 | NCART Nightclub station | 73 x 23 m box round (-15317.2, -5266.1) turned 130 deg, z 4027..4037 |  |
+| NCS8 | NCART Arrivals Hall station | 73 x 23 m box round (-15000.0, -5414.1) turned 180 deg, z 4027..4037 |  |
+| NCS9 | NCART Sky Lounge station | 73 x 23 m box round (-14682.8, -5266.1) turned -130 deg, z 4027..4037 |  |
+| NCS10 | NCART Snow Realm station | 73 x 23 m box round (-14592.2, -4928.1) turned -80 deg, z 4027..4037 |  |
+| NCS11 | NCART Arms Market station | 73 x 23 m box round (-14838.2, -4618.9) turned -23 deg, z 4027..4037 |  |
+| NCS12 | NCART Food Hall station | 73 x 23 m box round (-15155.1, -4616.1) turned 22 deg, z 4027..4037 |  |
+| NCS13 | NCART Palace Core station | 73 x 23 m box round (-15378.3, -4831.6) turned 66 deg, z 4027..4037 |  |
+| NCS14 | NCART Hotel Suites station | 73 x 23 m box round (-15282.4, -5302.8) turned 137 deg, z 4176..4186 |  |
+| NCS15 | NCART Resort Lobby station | 73 x 23 m box round (-15000.0, -5414.1) turned 180 deg, z 4176..4186 |  |
+| NCS16 | NCART Pool Deck station | 73 x 23 m box round (-14682.8, -5266.1) turned -130 deg, z 4176..4186 |  |
+| NCS17 | NCART Grand Hotel East station | 73 x 23 m box round (-14593.9, -5080.8) turned -101 deg, z 4176..4186 |  |
+| NCS18 | NCART Grand Hotel Lobby station | 73 x 23 m box round (-15000.0, -4585.9) turned 0 deg, z 4176..4186 |  |
+| NCS19 | NCART Grand Hotel West station | 73 x 23 m box round (-15380.3, -5163.6) turned 113 deg, z 4176..4186 |  |
+| NCS20 | NCART Penthouses South-East station | 73 x 23 m box round (-14887.6, -5211.3) turned 28 deg, z 3895..3905 |  |
+| NCS21 | NCART Penthouses East station | 73 x 23 m box round (-14764.3, -4958.4) turned 100 deg, z 3895..3905 |  |
+| NCS22 | NCART Penthouse Lobby station | 73 x 23 m box round (-15000.0, -4760.7) turned 180 deg, z 3895..3905 |  |
+| NCS23 | NCART Penthouses West station | 73 x 23 m box round (-15226.3, -4922.1) turned -109 deg, z 3895..3905 |  |
+| NCS24 | NCART Penthouses South-West station | 73 x 23 m box round (-15183.3, -5153.8) turned -50 deg, z 3895..3905 |  |
 | NCR | NCART car | 31 x 8 m box round (-15189.2, -4810.8) turned -135 deg, z 4096..4104 |  |
 | LX | Ring L (unbuilt stretch) | angle -180..180 deg, r 410..438, z 4040..4066 | parts of ring L nobody has built yet |
 | UX | Ring U (unbuilt stretch) | angle -180..180 deg, r 410..438, z 4188..4214 | parts of ring U nobody has built yet |

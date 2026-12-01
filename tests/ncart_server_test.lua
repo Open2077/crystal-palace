@@ -105,11 +105,14 @@ local function onPlatform(id, sid)
     P[id].pos = { x = b.x, y = b.y, z = b.z }
 end
 --- run the clock on until a train stands at sid with `atLeast` seconds of open doors left
-local function waitTrain(sid, atLeast)
+-- r32: the near track's train (A: the platform screen doors open for it; the train elevator's spur meets its track) unless
+-- kWant says another (0: any)
+local function waitTrain(sid, atLeast, kWant)
+    kWant = kWant or 1
     for _ = 1, 4000 do
         local k, left, doors = NC.dwellingAt(sid, nowT())
-        if k and doors and left - NC.doorsClose >= (atLeast or 6) then return k end
-        local w = NC.nextArrival(sid, nowT())
+        if k and (kWant == 0 or k == kWant) and doors and left - NC.doorsClose >= (atLeast or 6) then return k end
+        local w = NC.nextArrival(sid, nowT(), kWant ~= 0 and kWant or nil)
         H.run(H.now + math.max(200, math.floor(((w and w > 0) and w or 1) * 1000)))
     end
 end
@@ -127,32 +130,55 @@ local function near(p, q, r) return math.sqrt((p.x - q.x) ^ 2 + (p.y - q.y) ^ 2 
 
 H.run(H.now + 500)
 check("r29 ncart server: the start line (lines, stations, seats, timing, the train elevator)", H.find(
-    "ncart: 0%.26%.0: 4 lines, 24 stations, 28 seats in the car %(sector NCR%); trains 20 m/s, 1%.2 m/s2, 20 s at a stop; rides "
+    "ncart: 0%.28%.0: 4 lines, 24 stations, 28 seats in the car %(sector NCR%); trains 20 m/s, 1%.2 m/s2, 20 s at a stop; rides "
     .. "in the hidden car %(in the car x0%.50 between 20 and 110 s%); the train elevator joins 4 lines %(landings PL ") ~= nil)
 check("r29 ncart shared: four lines in loop order with their stations, a timetable each", NC.ok and #NC.order == 4 and
     #NC.lines.PL.stops == 6 and #NC.lines.RL.stops == 7 and #NC.lines.RS.stops == 6 and #NC.lines.PH.stops == 5 and
-    NC.lines.RS.stops[1].id == "NC19" and NC.lines.PL.cycle > 200 and NC.lines.PL.headway == NC.lines.PL.cycle / 3)
+    NC.lines.RS.stops[1].id == "NC19" and NC.lines.PL.cycle > 200 and NC.lines.PL.headway == NC.lines.PL.cycle / 2)
+-- r32: every line two tracks (A, the platforms'; B beside it), one train on each, B's lap as long as A's
+local twoOk, twoWhy = true, {}
+for _, lid in ipairs(NC.order) do
+    local ln = NC.lines[lid]
+    local B = ln.tracks and ln.tracks[2]
+    if not (ln.double and ln.trains == 2 and B and B.id == "B" and math.abs(B.cycle - ln.cycle) < 1e-6 and #B.stops == #ln.stops
+            and math.abs(math.abs(ln.tB) - 6.0) < 1e-6 and math.abs(B.dwell - NC.dwell) < 3.0) then
+        twoOk = false
+        twoWhy[#twoWhy + 1] = ("%s: double %s, trains %s, B %s, cycles %s/%s, B dwell %s"):format(lid, tostring(ln.double),
+            tostring(ln.trains), tostring(B and B.id), tostring(ln.cycle), tostring(B and B.cycle), tostring(B and B.dwell))
+    end
+    for i, stp in ipairs(ln.stops) do
+        if not B or B.stops[i].id ~= stp.id then twoOk = false twoWhy[#twoWhy + 1] = lid .. ": B's stop " .. i .. " is not A's" end
+    end
+end
+check("r32 ncart shared: every line two tracks, a train on each, B's lap A's (its stops A's, 6 m across)", twoOk,
+    table.concat(twoWhy, "; "))
 
 -- the timetable: a train's s moves on smoothly (never more than speed * dt), it stands at every stop for the dwell
 local okSmooth, worst = true, 0
 for _, lid in ipairs(NC.order) do
-    local prev = nil
-    for t = 0, 900, 0.5 do
-        local tr = NC.trainAt(lid, 1, 5000 + t)
-        if prev then
-            local d = (tr.s - prev) % NC.lines[lid].L
-            worst = math.max(worst, d)
-            if d > NC.speed * 0.5 + 0.05 then okSmooth = false end
+    for k = 1, NC.lines[lid].trains do                     -- r32: B's train as well, round its own track
+        local prev = nil
+        local L = NC.trackOf(NC.lines[lid], k).L
+        for t = 0, 900, 0.5 do
+            local tr = NC.trainAt(lid, k, 5000 + t)
+            if prev then
+                local d = (tr.s - prev) % L
+                worst = math.max(worst, d)
+                if d > NC.speed * 0.5 + 0.05 then okSmooth = false end
+            end
+            prev = tr.s
         end
-        prev = tr.s
     end
 end
 check("r29 ncart shared: the trains move smoothly (at most speed x dt in 0.5 s, worst " .. ("%.2f"):format(worst) .. " m)", okSmooth)
 local dwellOk = true
 for _, lid in ipairs(NC.order) do
     for k = 1, NC.lines[lid].trains do
-        local tr = NC.trainAt(lid, k, 7777)
-        if tr.state == "dwell" and math.abs(tr.s - NC.stations[tr.station].s) > 1e-6 then dwellOk = false end
+        for T = 7777, 7777 + NC.lines[lid].cycle, 7.0 do
+            local tr = NC.trainAt(lid, k, T)
+            local want = (k == 2 and NC.lines[lid].double) and NC.stations[tr.station].sB or NC.stations[tr.station].s
+            if tr.state == "dwell" and math.abs(tr.s - want) > 1e-6 then dwellOk = false end
+        end
     end
 end
 check("r29 ncart shared: a standing train has its middle at the platform's middle", dwellOk)
@@ -286,8 +312,9 @@ check("r29 ncart server: the freed seat is taken again (seat 1)", H.find("ncart:
 H.command("cp_ncart", 0, {})
 H.run(H.now + 100)
 check("r29 ncart server: /cp_ncart prints the counts, each line's trains and the rides", H.find(
-    "ncart: NCART 0%.26%.0 on the server's wall clock %(T %d+%.%d%): rides asked %d+, refused %d+, started 5, arrived 2, walked off 1, left 1, failed 0") ~= nil
-    and H.find("ncart:   Ring Line %(7 stops, a lap %d+ s, a train every %d+ s%): 1 ") ~= nil and H.find("ncart:   ride #5: player 5 NC12 %-> NC13") ~= nil)
+    "ncart: NCART 0%.28%.0 on the server's wall clock %(T %d+%.%d%): rides asked %d+, refused %d+, started 5, arrived 2, walked off 1, left 1, failed 0") ~= nil
+    and H.find("ncart:   Ring Line %(7 stops, a lap %d+ s, two tracks, a train on each, half a lap apart %(B stands %d+%.%d s a "
+        .. "stop%)%): 1 %(track A%) ") ~= nil and H.find("ncart:   ride #5: player 5 NC12 %-> NC13") ~= nil)
 H.command("ncart", 1, {})
 H.run(H.now + 100)
 check("r29 ncart server: /ncart alone lists the stations", lastNote(1):find("NCART at Resort Lobby: /ncart <station>  %-%-  NC1 Casino East") ~= nil, lastNote(1))

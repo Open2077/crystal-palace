@@ -132,11 +132,14 @@ local function events(name, to, from)
     end
     return out
 end
-local function waitTrain(sid, atLeast)
+-- r32: the near track's train (A: the platform screen doors open for it; the train elevator's spur meets its track) unless
+-- kWant says another (0: any)
+local function waitTrain(sid, atLeast, kWant)
+    kWant = kWant or 1
     for _ = 1, 4000 do
         local k, left, doors = NC.dwellingAt(sid, nowT())
-        if k and doors and left - NC.doorsClose >= (atLeast or 6) then return k end
-        local w = NC.nextArrival(sid, nowT())
+        if k and (kWant == 0 or k == kWant) and doors and left - NC.doorsClose >= (atLeast or 6) then return k end
+        local w = NC.nextArrival(sid, nowT(), kWant ~= 0 and kWant or nil)
         H.run(H.now + math.max(200, math.floor(((w and w > 0) and w or 1) * 1000)))
     end
 end
@@ -188,8 +191,15 @@ check("r31 body31: the game rides with its body: the server leaves it to the gam
 -- 2. the game stops moving it (a frozen game): the watch finds it away three times, this server takes over (and says so)
 gameMoves[1] = false
 local from2 = #H.sent
-H.run(H.now + 8000)
-local bw = events("crystal_palace:ncart:body", 1, from2)
+-- r32: the watch counts the body away once the car is 40 m on (a standing car first leaves the stop): up to 30 s
+local bw = {}
+for _ = 1, 30 do
+    H.run(H.now + 1000)
+    bw = events("crystal_palace:ncart:body", 1, from2)
+    if #bw > 0 then break end
+end
+H.run(H.now + 1000)
+bw = events("crystal_palace:ncart:body", 1, from2)
 check("r31 body31: the body left behind: watched away from the car 3 times (logged each), then moved by this server from then on "
     .. "(the game told)", #bw == 1 and bw[1].payload.mode == "server" and #MOVES > moves0 and H.find(
     "ride #1: player 1's body is moved by this server from now on %(every 2000 ms%): its game left it %d+ m from the car 3 times "

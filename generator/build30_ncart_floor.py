@@ -33,17 +33,19 @@ def _rampNF(a, b, width, thick, ext, name):
 p.folder("CP NCART ride floor (r30)", "#7F7F7F")
 NCF_W, NCF_T = 1.6, 0.3                          # across the track, thick (its top the deck)
 NCF = {"loop": 0, "spur": 0, "bay": 0, "lines": {}}
+NCF["loopB"] = 0
 for LN in NC_LINES_BUILT:
-    V, deck = LN["verts"], LN["z"]["deck"]
-    n0 = NCF["loop"]
-    for i in range(len(V)):
-        (ax, ay), (bx, by) = V[i], V[(i + 1) % len(V)]
-        L = _mNF.hypot(bx - ax, by - ay)
-        yaw = (_mNF.degrees(_mNF.atan2(by - ay, bx - ax)) - 90.0) % 360.0
-        p.box(((ax + bx) / 2.0, (ay + by) / 2.0, deck - NCF_T / 2.0), (NCF_W, L + 0.2, NCF_T), yaw=round(yaw, 4),
-              name="ncart ride floor")
-        NCF["loop"] += 1
-    NCF["lines"][LN["id"]] = {"loop": NCF["loop"] - n0}
+    deck = LN["z"]["deck"]
+    n0, n0B = NCF["loop"], NCF["loopB"]
+    for V, key in ((LN["verts"], "loop"), (LN["vertsB"], "loopB")):     # r32: and under track B
+        for i in range(len(V)):
+            (ax, ay), (bx, by) = V[i], V[(i + 1) % len(V)]
+            L = _mNF.hypot(bx - ax, by - ay)
+            yaw = (_mNF.degrees(_mNF.atan2(by - ay, bx - ax)) - 90.0) % 360.0
+            p.box(((ax + bx) / 2.0, (ay + by) / 2.0, deck - NCF_T / 2.0), (NCF_W, L + 0.2, NCF_T), yaw=round(yaw, 4),
+                  name="ncart ride floor")
+            NCF[key] += 1
+    NCF["lines"][LN["id"]] = {"loop": NCF["loop"] - n0, "loopB": NCF["loopB"] - n0B}
 for lid, sp in sorted(NCL_REC["spurs"].items()):
     P_ = sp["path"]
     n0 = NCF["spur"]
@@ -59,6 +61,6 @@ for lid, zl in sorted(NCL_REC["landings"].items()):
     bay = NCL_REC["bay"]
     p.box((bay["x_spur"], bay["y"], zl - NCF_T / 2.0), (NCF_W + 2.0, 24.0, NCF_T), name="ncart ride floor")
     NCF["bay"] += 1
-_logN("the ride's floor (r30): %d boxes under the loops' chords, %d under the spurs' pieces, %d over the bays (%s)" % (
-    NCF["loop"], NCF["spur"], NCF["bay"], ", ".join("%s %d+%d" % (k_, v_["loop"], v_.get("spur", 0))
-                                                     for k_, v_ in sorted(NCF["lines"].items()))))
+_logN("the ride's floor (r30): %d boxes under the loops' chords (r32: %d under track B's), %d under the spurs' pieces, %d "
+      "over the bays (%s)" % (NCF["loop"], NCF["loopB"], NCF["spur"], NCF["bay"], ", ".join(
+          "%s %d+%d+%d" % (k_, v_["loop"], v_["loopB"], v_.get("spur", 0)) for k_, v_ in sorted(NCF["lines"].items()))))

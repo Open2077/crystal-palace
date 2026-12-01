@@ -183,10 +183,10 @@ def _ncl_loop_dist(x, y, R0):
     return R0 - _mL.hypot(x - CX, y - CY)
 
 
-def _ncl_loop_s(LN, P_):
-    """The point's place along the loop (its polyline's arc length) and its distance off it."""
+def _ncl_loop_s(LN, P_, track="A"):
+    """The point's place along the loop (its polyline's arc length) and its distance off it (r32: track "B": B's)."""
     best = None
-    V = LN["verts"]
+    V, LL = (LN["verts"], LN["len"]) if track == "A" else (LN["vertsB"], LN["lenB"])
     for i in range(len(V)):
         a, b = V[i], V[(i + 1) % len(V)]
         dx, dy = b[0] - a[0], b[1] - a[1]
@@ -195,11 +195,22 @@ def _ncl_loop_s(LN, P_):
         q = (a[0] + dx * t, a[1] + dy * t)
         d = _mL.hypot(P_[0] - q[0], P_[1] - q[1])
         if best is None or d < best[0]:
-            best = (d, LN["len"][i] + _mL.sqrt(L2) * t)
+            best = (d, LL[i] + _mL.sqrt(L2) * t)
     return best[1], best[0]
 
 
+# r32: where track B runs inside a loop (the Ring and Resort Lines), the spur leaving A inwards crosses B on the level
+# inside the loop's tunnel. Its tube keeps clear of B's trains (their sides 2.58 m from B's middle, 0.25 m more): its left
+# wall only once the spur is NCLB_LEFT off A (the wall then stands where B's inner wall runs), its right wall (and the
+# lamps on it) only once NCLB_RIGHT off A; its track bed, slatted ceiling (over the trains' tops), top and underside as
+# before. B's inner wall goes between those two points (the spur passes through it there).
+NCLB_ENV = 2.58 + 0.25
+NCLB_LEFT = lambda tB: tB + NCLB_ENV - NCL_IN          # the left wall's face outside B's envelope
+NCLB_RIGHT = lambda tB: tB + NCLB_ENV + NCL_HW         # the right wall's skin outside it
+
+
 NCL_CHORDS = {}                                    # r31: each spur's chords (3D points on its deck), for build31
+NCL_CROSS = {}                                     # r32: where a spur crosses track B (the Ring and Resort Lines)
 NCL_FLOORS = {}
 for _lid, _wn in NCL_WALKS.items():
     _fb = [c_ for c_ in _MAINN.collisions.values() if c_.get("Name") == _wn + " floor collision"]
@@ -226,8 +237,13 @@ for LN in NC_LINES_BUILT:
     for i in range(1, len(pts)):
         S_.append(S_[-1] + _mL.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]))
     L_tot = S_[-1]
-    # the turnout zone: until the spur's tube is clear of the loop's (6.4 m apart, a little more)
-    s_t = next(S_[i] for i in range(len(pts)) if _ncl_loop_dist(pts[i][0], pts[i][1], R0) >= 2.0 * NCL_HW + 0.4)
+    # the turnout zone: until the spur's tube is clear of the loop's (6.4 m apart, a little more). r32: where track B runs
+    # inside the loop (the Ring and Resort Lines) the spur crosses it on the level and runs beside it a while (their
+    # straight east along the ring's base): it stays on the level until its tube's skin is clear of B's trains too
+    # (NCLB_RIGHT off A) -- climbing any sooner its deck rose into B's cars (the world checks' way of the trains, r32)
+    _tB0 = LN.get("tB", 0.0)
+    _clear0 = 2.0 * NCL_HW + 0.4 if _tB0 <= 0 else max(2.0 * NCL_HW + 0.4, NCLB_RIGHT(_tB0))
+    s_t = next(S_[i] for i in range(len(pts)) if _ncl_loop_dist(pts[i][0], pts[i][1], R0) >= _clear0)
     s_c = s_t + 5.0                                           # the climb starts here
     s_h = s_c + (z_hug - z0) / NCL_GRADE                      # ... and ends here
     assert z_hug > z0, (lid, z_hug, z0)
@@ -270,16 +286,25 @@ for LN in NC_LINES_BUILT:
     nm = "ncart %s train elevator spur" % LN["name"].lower()
     p.folder("CP NCART %s train elevator spur (r29b)" % LN["name"], LN["color"])
     n_ch = 0
+    _tB = LN.get("tB", 0.0)
+    _crossB = _tB > 0                                         # r32: the spur crosses track B (B inside the loop)
     for k in range(len(V3) - 1):
         A_, B_ = V3[k], V3[k + 1]
         sm = (cuts[k] + cuts[k + 1]) / 2.0
         mx_, my_ = xy_at(sm)
-        in_turnout = _ncl_loop_dist(mx_, my_, R0) < 2.0 * NCL_HW + 0.2
+        d_ = _ncl_loop_dist(mx_, my_, R0)
+        in_turnout = d_ < 2.0 * NCL_HW + 0.2
         in_bay = cuts[k] >= s_bay - 1e-6
         right = not in_turnout and not in_bay
+        left = True
+        if _crossB:
+            left = min(_ncl_loop_dist(V3[k][0], V3[k][1], R0), _ncl_loop_dist(V3[k + 1][0], V3[k + 1][1], R0)) >= NCLB_LEFT(_tB)
+            right = right and min(_ncl_loop_dist(V3[k][0], V3[k][1], R0),
+                                  _ncl_loop_dist(V3[k + 1][0], V3[k + 1][1], R0)) >= NCLB_RIGHT(_tB)
         top_w = (NCL_HW, NCL_HW + (NCL_SHAFT["x0"] - (NCL_X0 + NCL_HW)) if in_bay else NCL_HW)
         # r31: the bay's track is the lift table's (client/ncart.lua: it moves with the car onto the traverser and the lift)
-        ncl_tube_chord(A_, B_, nm, left=True, right=right, top_w=top_w, lamp=(n_ch % 4 == 1), track=not in_bay)
+        ncl_tube_chord(A_, B_, nm, left=left, right=right, top_w=top_w, lamp=(n_ch % 4 == 1 and (right or not _crossB)),
+                       track=not in_bay)
         n_ch += 1
     # the bay: closed at its north end (across the tube and the strip to the shaft) and the strip's south end
     zb = z_hug
@@ -298,21 +323,32 @@ for LN in NC_LINES_BUILT:
     s_nose, _ = _ncl_loop_s(LN, (pts[i_nose][0], pts[i_nose][1]))
     _stch = set(LN["st_edge"].values())
     _szT = (LN["z"]["tun_roof"] + 0.3 - (LN["z"]["trough"] - 1.6)) / 7.8
+    # r32: the inner wall the spur leaves through: A's (track B outside the loop) or, B inside, B's -- from where the spur's
+    # left wall reaches B's inner wall to where its right wall begins
+    _WV, _WL, _wtr = LN["verts"], LN["len"], "A"
+    _w_from, _w_to = s_loop, s_nose
+    if _crossB:
+        _WV, _WL, _wtr = LN["vertsB"], LN["lenB"], "B"
+        i_l = next(i for i in range(len(pts)) if _ncl_loop_dist(pts[i][0], pts[i][1], R0) >= NCLB_LEFT(_tB))
+        i_r = next(i for i in range(len(pts)) if _ncl_loop_dist(pts[i][0], pts[i][1], R0) >= NCLB_RIGHT(_tB))
+        _w_from, _ = _ncl_loop_s(LN, (pts[i_l][0], pts[i_l][1]), "B")
+        _w_to, _ = _ncl_loop_s(LN, (pts[i_r][0], pts[i_r][1]), "B")
+        NCL_CROSS[lid] = {"left_from": round(S_[i_l], 2), "right_from": round(S_[i_r], 2), "B_wall": [round(_w_from, 2), round(_w_to, 2)]}
     gone, back = [], 0
-    for i in range(len(LN["verts"])):
+    for i in range(len(_WV)):
         if i in _stch:
             continue
-        s0_, s1_ = LN["len"][i], LN["len"][i + 1]
-        if s1_ < s_loop - 1.0 or s0_ > s_nose + 1.0:
+        s0_, s1_ = _WL[i], _WL[i + 1]
+        if s1_ < _w_from - 1.0 or s0_ > _w_to + 1.0:
             continue
-        C_ = _FrN(LN["verts"][i], LN["verts"][(i + 1) % len(LN["verts"])])
+        C_ = _FrN(_WV[i], _WV[(i + 1) % len(_WV)])
         px_, py_ = C_.xy(-0.15, 3.2)                           # its inner wall's pivot (the loop's tunnel code)
         hit = [k_ for k_, o_ in p.added.items() if o_.get("Name") == "ncart tunnel wall"
                and abs(obj_pos(o_)[0] - px_) < 0.02 and abs(obj_pos(o_)[1] - py_) < 0.02]
         assert len(hit) == 1, ("ncart lift: the loop's inner wall piece", lid, i, len(hit))
         p.delete(hit[0])
         gone.append(hit[0])
-        for a_, b_ in ((s0_ - 0.15, s_loop), (s_nose, s1_ + 0.15)):        # before the junction, beyond the nose
+        for a_, b_ in ((s0_ - 0.15, _w_from), (_w_to, s1_ + 0.15)):        # before the junction, beyond the nose
             a_, b_ = max(a_, s0_ - 0.15), min(b_, s1_ + 0.15)
             if b_ - a_ > 0.3:
                 C_.put(MK % "wall_l600_h800_a", KIT["wall_l600_h800_a"], 180, a_ - s0_, 3.0, LN["z"]["trough"] - 1.6,

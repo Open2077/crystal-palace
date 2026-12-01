@@ -92,11 +92,22 @@ R33_CITY = ("2026-11-28 18:28:33.976 +00:00 [INF] [resource:crystal_palace] star
             "2026-11-28 18:28:33.976 +00:00 [INF] [resource:crystal_palace] started generation=1")
 
 
+# r32: the palace NCART's two tracks, logged right after its start line (as server/ncart.lua logs it in tests/run_tests.py's runs)
+R32_TRACKS = ("RS 15186.0, PH 14912.0)",
+              "RS 15186.0, PH 14912.0)\n"
+              "2026-11-28 18:28:33.970 +00:00 [INF] [resource:crystal_palace] [crystal_palace] ncart: tracks: PL: A 1756.8 m,"
+              " B 1794.5 m (6.0 m outside), a lap 307.0 s, B stands 19.66 s a stop; RL: A 2606.2 m, B 2568.5 m (6.0 m inside)"
+              ", a lap 387.0 s, B stands 20.27 s a stop; RS: A 2606.3 m, B 2568.6 m (6.0 m inside), a lap 348.2 s, B stands 2"
+              "0.33 s a stop; PH: A 1536.7 m, B 1574.4 m (6.0 m outside), a lap 259.8 s, B stands 19.61 s a stop; a train on "
+              "each track, B's half a lap after A's; to another line: the near track's (A) train")
+
+
 def new_run(mutate=None):
     """What the kit's crystal_palace logs as it starts: r29's start lines carried forward to r30 (r33: with NCART in
     Night City's)."""
     text = r29_run()
-    for a, b in (("0.24.0", "0.25.1"), ("build r29", "build r30"), (", 167 sectors,", ", 169 sectors,"), R30_NCART, R33_CITY,
+    for a, b in (R32_TRACKS, ("0.24.0", "0.25.1"), ("build r29", "build r30"), (", 167 sectors,", ", 169 sectors,"), R30_NCART,
+                 R33_CITY,
                  ("2026-11-28 18:28:34.210 +00:00 [INF] [resource:crystal_palace_world] started generation=1",
                   "2026-11-28 18:28:34.194 +00:00 [INF] [resource:crystal_palace_theater] started generation=1\n"
                   "2026-11-28 18:28:34.210 +00:00 [INF] [resource:crystal_palace_world] started generation=1")):
@@ -238,7 +249,9 @@ def main():
     for want in ("doors: 740 door(s) on the station", "NCART", "players connected: 0", "check-config: exit 0 (valid)",
                  "resources started: 83 (before: 82)", "Required mods: 7 declared",
                  "city ncart: 2026-11-28 18:28:33.973 +00:00 [INF] [resource:crystal_palace] [crystal_palace] city: 0.27.0: 19 "
-                 "stations, 6 lines"):
+                 "stations, 6 lines",
+                 "ncart trks: 2026-11-28 18:28:33.970 +00:00 [INF] [resource:crystal_palace] [crystal_palace] ncart: tracks: PL: "
+                 "A 1756.8 m, B 1794.5 m (6.0 m outside)"):
         check("...the deploy log has '%s'" % want, want in out)
     check("...every world package served is the kit's (no warning about a package)",
           "as a required mod: players may not get it" not in out and "serves another" not in out,
