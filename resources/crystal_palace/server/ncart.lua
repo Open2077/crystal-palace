@@ -33,7 +33,7 @@
 -- body is the palace's own doing: the guards, the hotel and the left-behind watch leave it alone (CrystalPalace.ncartAway).
 -- Every step of every ride is logged as "[crystal_palace] ncart: ride #n ..." with the player, the stations and the
 -- reasons; /cp_ncart prints the trains, the rides and the counts.
-local VERSION = "0.28.0"
+local VERSION = "0.29.0"
 local cfg = CrystalPalace.config
 local ncfg = cfg.ncart or {}
 local log, notify, fmtPos = CrystalPalace.log, CrystalPalace.notify, CrystalPalace.fmtPos
@@ -628,6 +628,16 @@ local function watchBody(r, T)
     local p = NC.rideAt(r.sched, T)
     local want = { x = p.x, y = p.y, z = p.z - (r.sched.dtrain or 0.58) }
     local d = dist3(pos, want)
+    -- r34: in a train the body may ride in any of its cars (the front window's view puts it in the first): the nearest
+    if p.kind == "line" and p.line and p.k then
+        local tr = NC.trainAt(p.line, p.k, T)
+        for u = 0, (NC.units or 1) - 1 do
+            local ux, uy = NC.unitAt(p.line, tr.s, u, p.k)
+            local w = { x = ux, y = uy, z = want.z }
+            local du = dist3(pos, w)
+            if du < d then d, want = du, w end
+        end
+    end
     r.watchN = (r.watchN or 0) + 1
     if d > (r.watchMax or 0) then r.watchMax = d end
     if d <= WATCH_M then

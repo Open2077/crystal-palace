@@ -12,10 +12,11 @@
 --     the train's doors open (NC.doorTimes: a second after it stops) and shut over LEAF_S when they start to close
 --     (doorsClose before it leaves) -- timed from the moment the server says the train leaves, on the server's clock, so
 --     every game moves them together.
---   * The boards: the station's two boards (the timetables' screens, "off" in the world package) get a panel each with
---     this game's own page on it (Open77.screens + the NativeUI document ui/ncart_board.rml): the line, the next train's
---     countdown, its doors, the one after, the clock. The car: while riding, the car's interior's screens show the next stop
---     and the time to it (ui/ncart_car.rml).
+--   * The boards: the station's two boards (r34: the game's own NCART timetable devices again in the world package) get a
+--     panel each with this game's own page on it (Open77.screens + the NativeUI document ui/ncart_board.rml): the line, the
+--     next train's countdown, its doors, the one after, the clock. The car: while riding, the car's interior's screens show
+--     the next stop and the time to it (ui/ncart_car.rml). r34: each screen is watched until it draws (else the web page
+--     web/ncart_screen.html instead; else the panels go and the station's own boards show -- never a black board).
 --   * The sounds: the game's own NCART sounds -- Wwise events read from the installed game's 2.x metro files (the metro
 --     quest phases and scenes, the audio metadata; WolvenKit CLI on the owner's PC, 2026-12-01): the city trains' running
 --     sound (v_metro_default_traffic_01_start / _stop) on every train near the player, played on a small prop moving with
@@ -25,7 +26,7 @@
 --     _browse, _select_destination_and_close, _close). A wrong name is silent in the game -- the log says what was played.
 --
 -- Logged as "[crystal_palace] ncart fx: ..." in the game's Open77 log; /cp_ncart_fx prints the state.
-local VERSION = "0.28.0"
+local VERSION = "0.29.0"
 local NC = CrystalPalace and CrystalPalace.ncart
 local CLK = CrystalPalace and CrystalPalace.clock
 local CFG = (CrystalPalace and CrystalPalace.config and CrystalPalace.config.ncart) or {}
@@ -280,26 +281,196 @@ local function leavesStep(sid, T)
 end
 
 -- ------------------------------------------------------------------ the boards and the car's screens
-local B = { doc = nil, screen = nil, why = nil, car = nil, carScreen = nil, carWhy = nil }
+-- r34 (the owner, 2026-12-01: "the ncart tv is now showing a black page"): a world screen shows black until its source
+-- draws into it, and black is all it shows when the game never takes the picture (Open77.screens: "a screen with no
+-- source, or whose page is hidden or still loading, shows black"; a source that draws nothing is cleared to black once).
+-- r31 put its panel up and never looked. Now every screen is watched (Open77.screens.list: its state and how many pictures
+-- went into it) from the moment it is put on a panel:
+--   * live with pictures (the source draws): it stays -- "the boards' screen is live" in the log;
+--   * live but no picture after SRC_WAIT_MS: the NativeUI document draws nothing here -- the same board as a web page
+--     (web/ncart_screen.html, WebUI) is tried instead, once;
+--   * never live after LIVE_WAIT_MS (the game never took the picture: its state and detail logged): the panels go, the
+--     station's own board shows (its own NCART device again, in the world package since r34) -- and this game puts up
+--     no more screens until the resource restarts (the car's screens neither): never a black board.
+local SRC_WAIT_MS = 5000       -- live, and no picture from its source this long after: the other source
+local LIVE_WAIT_MS = 15000     -- never live this long after it was put on a panel: the screens fail on this game
+local WATCH_MS = 500
+local B = { board = nil, car = nil, off = nil, okOnce = false }
+FX.screens = B
 
 local function uiApi() return type(Open77) == "table" and type(Open77.ui) == "table" and type(Open77.ui.create) == "function" end
+local function webApi()
+    if type(Open77) == "table" and type(Open77.webui) == "table" and type(Open77.webui.create) == "function" then
+        return Open77.webui.create
+    end
+    if type(WebUI) == "table" and type(WebUI.create) == "function" then return WebUI.create end
+    return nil
+end
 local function screensApi()
-    return SC and type(SC.create) == "function" and type(SC.attach) == "function" and uiApi()
+    return SC and type(SC.create) == "function" and type(SC.attach) == "function" and (uiApi() or webApi() ~= nil)
 end
 
-local function makeScreen(docPath, w, h, model, init)
-    local ok, d, why = pcall(Open77.ui.create, { document = docPath, visible = true, worldScreen = { width = w, height = h },
-                                                 models = { [model] = init } })
-    if not ok or not d then return nil, nil, "the page: " .. tostring(ok and why or d) end
-    local ok2, id, why2 = pcall(SC.create, { width = w, height = h, ui = d, brightness = 1.15, audio = false })
-    if not ok2 or not id then return d, nil, "the screen: " .. tostring(ok2 and why2 or id) end
+--- the screen's line in Open77.screens.list(): its state ("loading", "idle", "waiting_texture", "live"), detail, how many
+--- of its panels have it (applied), how many pictures went in (updates) -- or nil and why
+local function screenState(id)
+    if type(SC.list) ~= "function" then return nil, "no Open77.screens.list in this game" end
+    local ok, list = pcall(SC.list)
+    if not ok or type(list) ~= "table" then return nil, "Open77.screens.list: " .. tostring(list) end
+    for _, s in ipairs(list) do
+        if type(s) == "table" and tostring(s.id) == tostring(id) then return s end
+    end
+    return nil, "not in Open77.screens.list"
+end
+
+local function stateText(s, why)
+    if not s then return tostring(why) end
+    return ("state %s%s, on %s panel part(s) of %s, %s picture(s) in, source %s"):format(tostring(s.state),
+        (s.detail and s.detail ~= "") and (" (" .. tostring(s.detail) .. ")") or "", tostring(s.applied),
+        tostring(s.attachments), tostring(s.updates), tostring(s.source))
+end
+
+--- a web page for the screen (the NativeUI document draws nothing here): web/ncart_screen.html, its kind's layout
+local function makePage(sr)
+    local make = webApi()
+    if not make then return nil, "no WebUI in this game" end
+    local ok, page, why = pcall(make, { entry = "web/ncart_screen.html", width = sr.w, height = sr.h, fps = 4, worldScreen = true,
+                                        transparent = false, visible = true })
+    if not ok or not page then return nil, tostring(ok and why or page) end
+    pcall(page.on, page, "ncart:hello", function(m)
+        sr.pageReady = true
+        log("%s web page is up (%s)", sr.what, type(m) == "table" and tostring(m.ua or "") or "")
+        if sr.last then pcall(page.send, page, "ncart:" .. sr.kind, sr.last) end
+    end)
+    pcall(page.on, page, "ncart:log", function(m) log("%s web page: %s", sr.what, type(m) == "table" and tostring(m.text) or "?") end)
+    return page
+end
+
+--- a screen record: { kind ("board" / "car"), what, w, h, doc, page, src ("ui" / "page"), id, targets, verdict, why }
+local function makeScreen(kind, what, docPath, w, h, init)
+    local sr = { kind = kind, what = what, w = w, h = h, targets = {}, last = init }
+    if uiApi() then
+        local ok, d, why = pcall(Open77.ui.create, { document = docPath, visible = true, worldScreen = { width = w, height = h },
+                                                     models = { [kind] = init } })
+        if ok and d then sr.doc, sr.src = d, "ui" else sr.docWhy = tostring(ok and why or d) end
+    end
+    if not sr.doc then
+        local page, why = makePage(sr)
+        if not page then return nil, ("the page: %s; the NativeUI document: %s"):format(tostring(why), tostring(sr.docWhy)) end
+        sr.page, sr.src = page, "page"
+    end
+    local opts = { width = w, height = h, brightness = 1.15, audio = false }
+    if sr.src == "ui" then opts.ui = sr.doc else opts.page = sr.page end
+    local ok, id, why = pcall(SC.create, opts)
+    if not ok or not id then return nil, "the screen: " .. tostring(ok and why or id) end
+    sr.id = id
     FX.stats.screens = FX.stats.screens + 1
-    return d, id, nil
+    log("%s screen is made (%dx%d, %s)", what, w, h, sr.src == "ui" and "NativeUI" or "a web page")
+    return sr
 end
 
-local function boardsIn(why)
+local function screenSet(sr, model)
+    if not sr then return end
+    sr.last = model
+    if sr.src == "ui" and sr.doc then
+        pcall(function() sr.doc:merge(sr.kind, model) end)
+    elseif sr.page and sr.pageReady then
+        pcall(sr.page.send, sr.page, "ncart:" .. sr.kind, model)
+    end
+end
+
+local function screenAttach(sr, target)
+    local ok, done, why = pcall(SC.attach, sr.id, target)
+    if not ok or done == false then return false, tostring(ok and why or done) end
+    sr.targets[#sr.targets + 1] = target
+    sr.watchAt = sr.watchAt or nowMs()
+    return true
+end
+
+local function screenDetach(sr, target)
+    if not sr or not sr.id then return end
+    for i = #sr.targets, 1, -1 do
+        local t = sr.targets[i]
+        if not target or (t.localProp == target.localProp) then
+            pcall(SC.detach, sr.id, t)
+            table.remove(sr.targets, i)
+        end
+    end
+    if #sr.targets == 0 then sr.watchAt, sr.liveAt, sr.u0 = nil, nil, nil end
+end
+
+local boardsIn, carScreenOff
+--- the screens fail on this game: every panel gives its own look back, no more screens until the resource restarts
+local function screensFail(sr, why)
+    sr.verdict, sr.why = "failed", why
+    B.off = ("%s screen: %s"):format(sr.what, why)
+    log("%s -- the screens are off on this game: the station's own boards and the car's own screens show (until the "
+        .. "resource restarts)", B.off)
+    if B.board then screenDetach(B.board) end
+    if B.car then screenDetach(B.car) end
+    if boardsIn then boardsIn("the screens failed") end
+    if FX.ride and carScreenOff then carScreenOff(FX.ride) end
+end
+
+--- every WATCH_MS while the screen is on a panel: is the picture there? (see the header)
+local function screenWatch(sr)
+    if not sr or sr.verdict then return end
+    if not sr.watchAt or #sr.targets == 0 then sr.lastWatch = nil return end     -- (time off a panel does not count)
+    local now = nowMs()
+    if sr.lastWatch and now - sr.lastWatch < WATCH_MS then return end
+    local dt = sr.lastWatch and math.min(now - sr.lastWatch, 2000) or 0          -- the waits add up from panel to panel
+    sr.lastWatch = now
+    local s, why = screenState(sr.id)
+    if not s then
+        if type(SC.list) ~= "function" then screensFail(sr, why) end   -- nothing tells: never risk a black board
+        return
+    end
+    local up = tonumber(s.updates) or 0
+    if s.state == "live" then
+        if not sr.liveAt then
+            sr.liveAt, sr.u0 = now, up
+            if not sr.liveSaid then
+                sr.liveSaid = true
+                log("%s screen took the picture's place %d ms after it went up (%s)", sr.what, now - sr.watchAt, stateText(s))
+            end
+        end
+        if up - sr.u0 >= 3 then
+            sr.verdict = "live"
+            B.okOnce = true
+            log("%s screen is live: the %s draws on it (%s)", sr.what, sr.src == "ui" and "NativeUI document" or "web page",
+                stateText(s))
+            return
+        end
+        sr.blankMs = (sr.blankMs or 0) + dt
+        if sr.blankMs >= SRC_WAIT_MS + (sr.src == "page" and 3000 or 0) then
+            if sr.src == "ui" and not sr.triedPage then
+                sr.triedPage = true
+                local page, pwhy = makePage(sr)
+                local okS, done, swhy = false, false, nil
+                if page then okS, done, swhy = pcall(SC.setSource, sr.id, { page = page }) end
+                if page and okS and done ~= false then
+                    log("%s NativeUI document draws nothing on its screen in %d s (%s): the same as a web page instead",
+                        sr.what, SRC_WAIT_MS // 1000, stateText(s))
+                    sr.page, sr.src, sr.liveAt, sr.u0, sr.blankMs = page, "page", nil, nil, 0
+                else
+                    screensFail(sr, ("its NativeUI document draws nothing (%s) and the web page could not take over: %s"):format(
+                        stateText(s), tostring(page and (okS and swhy or done) or pwhy)))
+                end
+            else
+                screensFail(sr, ("its %s draws nothing (%s)"):format(sr.src == "ui" and "NativeUI document" or "web page",
+                    stateText(s)))
+            end
+        end
+    else
+        sr.waitMs = (sr.waitMs or 0) + dt
+        if sr.waitMs >= LIVE_WAIT_MS then
+            screensFail(sr, ("never live in %d s (%s)"):format(LIVE_WAIT_MS // 1000, stateText(s)))
+        end
+    end
+end
+
+boardsIn = function(why)
     for _, id in ipairs(FX.boardProps) do
-        if B.screen then pcall(SC.detach, B.screen, { localProp = id }) end
+        if B.board then screenDetach(B.board, { localProp = id }) end
         pcall(PR.remove, id)
     end
     if #FX.boardProps > 0 then log("the boards' panels of %s go in (%s)", tostring(FX.boardStation), why) end
@@ -309,26 +480,27 @@ end
 
 local function chunksNote(target, what)
     if type(SC.chunks) ~= "function" then return end
-    local ok, list = pcall(SC.chunks, target)
+    local ok, list, why = pcall(SC.chunks, target)
     if ok and type(list) == "table" then
         local n, scr = 0, 0
         for _, c in ipairs(list) do n = n + 1 if c.screen then scr = scr + 1 end end
         log("%s: %d mesh chunk(s), %d with a screen material", what, n, scr)
+    else
+        log("%s: its mesh chunks not told yet (%s)", what, tostring(ok and why or list))
     end
 end
 
 local function boardsOut(sid)
-    if not screensOn then return end
-    if not screensApi() then once("noscreens", "no Open77.screens / NativeUI in this game: the boards stay off") return end
-    if not B.screen and not B.why then
-        local d, id, why = makeScreen("ui/ncart_board.rml", BOARD_W, BOARD_H, "board",
+    if not screensOn or B.off then return end
+    if not screensApi() then once("noscreens", "no Open77.screens / NativeUI in this game: the boards stay the station's own") return end
+    if not B.board and not B.boardWhy then
+        local sr, why = makeScreen("board", "the station boards'", "ui/ncart_board.rml", BOARD_W, BOARD_H,
             { line = "", color = "#E8B04A", clock = "", station = "", next = "--:--", now = false, state = "", closing = false,
               away = false, after = "", pct = 0, foot = "" })
-        B.doc, B.screen, B.why = d, id, why
-        if why then log("the station boards' screen could not be made: %s", why) return end
-        log("the station boards' screen is made (%dx%d, NativeUI)", BOARD_W, BOARD_H)
+        B.board, B.boardWhy = sr, why
+        if not sr then log("the station boards' screen could not be made: %s", tostring(why)) return end
     end
-    if not B.screen then return end
+    if not B.board then return end
     local st = NC.stations[sid]
     for i, b in ipairs(st.def.boards or {}) do
         local yaw = tonumber(b.yaw) or 0.0
@@ -338,16 +510,17 @@ local function boardsOut(sid)
                                                collision = false })
         if ok and id then
             FX.boardProps[#FX.boardProps + 1] = id
-            local ok2, done, why2 = pcall(SC.attach, B.screen, { localProp = id })
-            if not ok2 or done == false then log("board %d of %s: the screen would not attach: %s", i, sid, tostring(ok2 and why2 or done))
-            elseif i == 1 then chunksNote({ localProp = id }, ("board 1 of %s"):format(sid)) end
+            local okA, whyA = screenAttach(B.board, { localProp = id })
+            if not okA then log("board %d of %s: the screen would not attach: %s", i, sid, tostring(whyA)) end
         else
             once("boardprop", "a board's panel could not be made: %s", tostring(ok and why or id))
         end
     end
     FX.boardStation = sid
+    FX.boardChunks = FX.boardProps[1] and { at = nowMs() + 3000, id = FX.boardProps[1], sid = sid } or nil
     FX.stats.boards = FX.stats.boards + 1
-    log("%s's boards show this game's countdown: %d panel(s)", sid, #FX.boardProps)
+    log("%s's boards show this game's countdown: %d panel(s)%s", sid, #FX.boardProps,
+        B.board.verdict == "live" and "" or " (the screen watched until it draws)")
 end
 
 local function mmss(s)
@@ -360,7 +533,13 @@ local function clockText()
 end
 
 local function boardsStep(sid, T, server)
-    if not B.doc or FX.boardStation ~= sid then return end
+    if not B.board or FX.boardStation ~= sid then return end
+    screenWatch(B.board)
+    if FX.boardChunks and nowMs() >= FX.boardChunks.at then       -- r34: told once the panel had time to come in
+        chunksNote({ localProp = FX.boardChunks.id }, ("board 1 of %s"):format(FX.boardChunks.sid))
+        FX.boardChunks = nil
+    end
+    if FX.boardStation ~= sid then return end                     -- the watch took the boards in
     local st = NC.stations[sid]
     local ln = NC.lines[st.line]
     local k, state, L, src = FX.doorsAt(sid, T)
@@ -382,37 +561,42 @@ local function boardsStep(sid, T, server)
     local afterT = after and ((k and ((L or T) - T) or w) + dwNow + 1.0 + after) or nil
     local pct = (ln and ln.headway and ln.headway > 0) and math.floor(math.max(0, math.min(1, 1 - w / ln.headway)) * 100) or 0
     if k then pct = 100 end
-    pcall(function()
-        B.doc:merge("board", { line = (ln and ln.name or ""):upper(), color = ln and ln.color or "#E8B04A", clock = clockText(),
-            station = st.name, next = nextTxt, now = now, state = stTxt, closing = closing == true, away = away == true,
-            after = afterT and ("THEN  " .. mmss(afterT)) or "", pct = pct,
-            foot = ("CRYSTAL PALACE TRANSIT  ·  %s"):format(server and (src == "server" and "DOORS ON THE PALACE'S WORD"
-                or "THE PALACE'S CLOCK") or "LOCAL CLOCK") })
-    end)
+    screenSet(B.board, { line = (ln and ln.name or ""):upper(), color = ln and ln.color or "#E8B04A", clock = clockText(),
+        station = st.name, next = nextTxt, now = now, state = stTxt, closing = closing == true, away = away == true,
+        after = afterT and ("THEN  " .. mmss(afterT)) or "", pct = pct,
+        foot = ("CRYSTAL PALACE TRANSIT  ·  %s"):format(server and (src == "server" and "DOORS ON THE PALACE'S WORD"
+            or "THE PALACE'S CLOCK") or "LOCAL CLOCK") })
 end
 
 --- the car's screens while riding: the next stop and the time to it
 local function carScreenOn(r)
-    if not screensOn or not r.interior then return end
+    if not screensOn or not r.interior or B.off then return end
     if not screensApi() then return end
-    if not B.carScreen and not B.carWhy then
-        local d, id, why = makeScreen("ui/ncart_car.rml", CAR_W, CAR_H, "car",
+    if not B.car and not B.carWhy then
+        local sr, why = makeScreen("car", "the car's", "ui/ncart_car.rml", CAR_W, CAR_H,
             { line = "", color = "#E8B04A", clock = "", label = "NEXT STOP", next = "", eta = "", pct = 0, route = "" })
-        B.car, B.carScreen, B.carWhy = d, id, why
-        if why then log("the car's screen could not be made: %s", why) return end
+        B.car, B.carWhy = sr, why
+        if not sr then log("the car's screen could not be made: %s", tostring(why)) return end
     end
-    if not B.carScreen then return end
-    local ok, done, why = pcall(SC.attach, B.carScreen, { localProp = r.interior })
-    if not ok or done == false then log("ride #%s: the car's screens would not take the page: %s", tostring(r.id), tostring(ok and why or done))
+    if not B.car then return end
+    local ok, why = screenAttach(B.car, { localProp = r.interior })
+    if not ok then log("ride #%s: the car's screens would not take the page: %s", tostring(r.id), tostring(why))
     else
         r.fxCarScreen = r.interior
-        log("ride #%s: the car's screens show the next stop", tostring(r.id))
-        chunksNote({ localProp = r.interior }, ("ride #%s's car"):format(tostring(r.id)))
+        log("ride #%s: the car's screens show the next stop%s", tostring(r.id),
+            B.car.verdict == "live" and "" or " (the screen watched until it draws)")
+        r.fxCarChunks = nowMs() + 3000
     end
 end
 
 local function carScreenStep(r, T)
     if not B.car or not r.fxCarScreen or not r.sch then return end
+    screenWatch(B.car)
+    if not r.fxCarScreen then return end                          -- the watch took the car's screens off
+    if r.fxCarChunks and nowMs() >= r.fxCarChunks then
+        r.fxCarChunks = nil
+        chunksNote({ localProp = r.fxCarScreen }, ("ride #%s's car"):format(tostring(r.id)))
+    end
     local sch = r.sch
     local el = T - sch.Tb
     local nextName, nextAt, label = NC.stations[sch.to].name, sch.T1 - NC.ARRIVE_S, "NEXT STOP"
@@ -425,16 +609,14 @@ local function carScreenStep(r, T)
     end
     if nextName == NC.stations[sch.to].name then label = "YOUR STOP" end
     local ln = NC.lines[NC.stations[sch.from].line]
-    pcall(function()
-        B.car:merge("car", { line = (ln and ln.name or ""):upper(), color = ln and ln.color or "#E8B04A", clock = clockText(),
-            label = label, next = nextName, eta = mmss(math.max(0, nextAt - T)),
-            pct = math.floor(math.max(0, math.min(1, el / math.max(1, sch.T1 - sch.Tb))) * 100),
-            route = ("%s  >  %s"):format(NC.stations[sch.from].name:upper(), NC.stations[sch.to].name:upper()) })
-    end)
+    screenSet(B.car, { line = (ln and ln.name or ""):upper(), color = ln and ln.color or "#E8B04A", clock = clockText(),
+        label = label, next = nextName, eta = mmss(math.max(0, nextAt - T)),
+        pct = math.floor(math.max(0, math.min(1, el / math.max(1, sch.T1 - sch.Tb))) * 100),
+        route = ("%s  >  %s"):format(NC.stations[sch.from].name:upper(), NC.stations[sch.to].name:upper()) })
 end
 
-local function carScreenOff(r)
-    if r.fxCarScreen and B.carScreen then pcall(SC.detach, B.carScreen, { localProp = r.fxCarScreen }) end
+carScreenOff = function(r)
+    if r.fxCarScreen and B.car then screenDetach(B.car, { localProp = r.fxCarScreen }) end
     r.fxCarScreen = nil
 end
 
@@ -627,13 +809,23 @@ function FX.away(why)
     for key, e in pairs(FX.emit) do emitterIn(e, why) FX.emit[key] = nil end
 end
 
+--- r34: a screen's verdict for the log: live (its source), failed (why), watched, or not made
+local function screenWord(sr, made)
+    if not sr then return made or "not made" end
+    if sr.verdict == "live" then return "live (" .. (sr.src == "ui" and "NativeUI" or "web page") .. ")" end
+    if sr.verdict == "failed" then return "failed" end
+    return sr.watchAt and "watched" or "made"
+end
+
 function FX.describe()
     local L = FX.stats.late
     return ("%s: doors heard %d (snapshots %d; late by %s; %d over a second), leaves %d out (%d moves) at %s, boards at %s "
-        .. "(screens made %d), sounds %d played (%d refused), emitters %d (resolved %d), %d now"):format(VERSION,
+        .. "(screens made %d; the boards' %s, the car's %s%s), sounds %d played (%d refused), emitters %d (resolved %d), %d now")
+        :format(VERSION,
         FX.stats.heard, FX.stats.all, L.n > 0 and ("%.3f s on average, %.3f..%.3f"):format(L.sum / L.n, L.min, L.max) or "-",
         FX.stats.off, FX.stats.leaves, FX.stats.leafMoves, tostring(FX.leafStation), tostring(FX.boardStation),
-        FX.stats.screens, FX.stats.sounds, FX.stats.soundFails, FX.stats.emitters, FX.stats.resolved,
+        FX.stats.screens, screenWord(B.board, B.boardWhy and "refused"), screenWord(B.car, B.carWhy and "refused"),
+        B.off and ("; off: " .. B.off) or "", FX.stats.sounds, FX.stats.soundFails, FX.stats.emitters, FX.stats.resolved,
         (function() local n = 0 for _ in pairs(FX.emit) do n = n + 1 end return n end)())
 end
 
@@ -657,8 +849,8 @@ end)
 AddEventHandler("onResourceStop", function(name)
     if name ~= GetCurrentResourceName() then return end
     FX.away("the resource stopped")
-    if B.screen and SC then pcall(SC.destroy, B.screen) end
-    if B.carScreen and SC then pcall(SC.destroy, B.carScreen) end
+    if B.board and B.board.id and SC then pcall(SC.destroy, B.board.id) end
+    if B.car and B.car.id and SC then pcall(SC.destroy, B.car.id) end
 end)
 
 RegisterCommand("cp_ncart_fx", function() log("%s", FX.describe()) end, false)

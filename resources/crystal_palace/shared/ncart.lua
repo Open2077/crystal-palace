@@ -18,7 +18,7 @@
 -- keep their places on the clock. Only A meets the train elevator's spur: a ride to another line boards train 1.
 -- Pure Lua: no native is called here. Both sides load it after shared/station.lua.
 CrystalPalace = CrystalPalace or {}
-local NC = { VERSION = "0.28.0", EPOCH = 1790000000, ok = false, lines = {}, stations = {}, order = {} }
+local NC = { VERSION = "0.29.0", EPOCH = 1790000000, ok = false, lines = {}, stations = {}, order = {} }
 CrystalPalace.ncart = NC
 local LY = CrystalPalace.layout and CrystalPalace.layout.ncart
 NC.layout = LY
@@ -426,9 +426,7 @@ local function spurOf(lineId)
     return out
 end
 
---- the point d metres up a line's spur (from its turnout): x, y, z (the deck), the heading up the spur
-function NC.spurPoint(lineId, d)
-    local sp = spurOf(lineId)
+local function spurXYZ(sp, d)
     local P, cum = sp.pts, sp.cum
     d = math.max(0.0, math.min(d, sp.L))
     local lo, hi = 1, #P - 1
@@ -439,7 +437,24 @@ function NC.spurPoint(lineId, d)
     local a, b = P[lo], P[lo + 1]
     local seg = cum[lo + 1] - cum[lo]
     local f = seg > 0 and (d - cum[lo]) / seg or 0
-    return a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f, a.z + (b.z - a.z) * f, atan2d(b.y - a.y, b.x - a.x)
+    return a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f, a.z + (b.z - a.z) * f
+end
+
+-- r34: the car's heading on a spur -- the chord between two points SPUR_HEAD m either side of it (as a car's bogies), not
+-- the polyline's segment: the segments' turns (5.8 deg every 4 m on the turnouts' curves) turned the car, and the rider's
+-- view on its body, in steps (the owner, 2026-12-01: "when riding in cart it still is shaking around ... on low fps")
+local SPUR_HEAD = 3.0
+local SPUR_BLEND = 6.0          -- ... and up the spur from the turnout, the line's heading turns into the spur's over 6 m
+NC.SPUR_HEAD, NC.SPUR_BLEND = SPUR_HEAD, SPUR_BLEND
+
+--- the point d metres up a line's spur (from its turnout): x, y, z (the deck), the heading up the spur
+function NC.spurPoint(lineId, d)
+    local sp = spurOf(lineId)
+    d = math.max(0.0, math.min(d, sp.L))
+    local x, y, z = spurXYZ(sp, d)
+    local ax, ay = spurXYZ(sp, d - SPUR_HEAD)
+    local bx, by = spurXYZ(sp, d + SPUR_HEAD)
+    return x, y, z, atan2d(by - ay, bx - ax)
 end
 
 local function rearBack()
@@ -510,7 +525,9 @@ function NC.rideSchedule(fromId, toId, k, Tb, unit)
     local stopA = tonumber(sa.def.stop) or (sa.L - 14.0)
     local m1 = NC.motion(stopA, vdec, 0.0, vS, aS)
     local t = Tdec
-    legs[#legs + 1] = { kind = "spur", line = la.id, t0 = t, t1 = t + m1.T, motion = m1, d0 = 0.0, dir = 1 }
+    -- r34: the car's heading on the line at the turnout (the spur's heading turns from it over its first SPUR_BLEND m)
+    local _, _, h0 = NC.unitAt(la.id, NC.trainAt(la.id, k, Tdec).s, u, k)
+    legs[#legs + 1] = { kind = "spur", line = la.id, t0 = t, t1 = t + m1.T, motion = m1, d0 = 0.0, dir = 1, h0 = h0 }
     mark(t, "spur", ("Under the %s"):format(sa.def.walkway or "walkway"))
     t = t + m1.T
     -- 3. the bay, the traverser, the lift, the traverser, the other bay (r31: the car keeps facing up the spur it came up:
@@ -590,6 +607,11 @@ function NC.rideAt(sch, T)
         end
         local x, y, z, h = NC.spurPoint(g.line, d)
         local hdg = h                                       -- r31: the car faces up the spur both ways (no turntable)
+        if g.h0 and d < SPUR_BLEND then                     -- r34: off the line's heading, not a turn at the turnout
+            local f = math.max(0.0, d / SPUR_BLEND)
+            f = f * f * (3.0 - 2.0 * f)
+            hdg = g.h0 + ((((h - g.h0) + 180.0) % 360.0) - 180.0) * f
+        end
         return { x = x, y = y, z = z + dt, hdg = ((hdg + 180.0) % 360.0) - 180.0, leg = i, kind = g.kind, link = true,
                  line = g.line, floorZ = z, speed = v, back = g.kind == "hold" or (g.dir or 1) < 0 }
     elseif g.kind == "bay" then

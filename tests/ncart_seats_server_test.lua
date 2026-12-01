@@ -193,16 +193,16 @@ check("r32 ncart doors: the changes say the track (A, the platform's, or B, the 
 -- the snapshot a starting game asks for; not twice in 5 s
 P[1] = { bucket = 77, visible = true, pos = { x = -1400, y = 120, z = 20 } }
 local from1 = #H.sent
-H.deliver("crystal_palace:ncart:doors?", 1, { v = "0.28.0" })
+H.deliver("crystal_palace:ncart:doors?", 1, { v = "0.29.0" })
 H.run(H.now + 100)
-H.deliver("crystal_palace:ncart:doors?", 1, { v = "0.28.0" })
+H.deliver("crystal_palace:ncart:doors?", 1, { v = "0.29.0" })
 H.run(H.now + 100)
 local snaps = events("crystal_palace:ncart:doorsAll", 1, from1)
 check("r31 ncart doors: a game that starts gets every station's doors (24), once in 5 s (logged)", #snaps == 1 and
     #snaps[1].payload.doors == 24 and type(snaps[1].payload.T) == "number" and
-    H.find("ncart: doors: player 1's game %(0%.28%.0%) asked for every station's doors: 24 sent") ~= nil, #snaps)
+    H.find("ncart: doors: player 1's game %(0%.29%.0%) asked for every station's doors: 24 sent") ~= nil, #snaps)
 H.run(H.now + 5100)
-H.deliver("crystal_palace:ncart:doors?", 1, { v = "0.28.0" })
+H.deliver("crystal_palace:ncart:doors?", 1, { v = "0.29.0" })
 H.run(H.now + 100)
 check("r31 ncart doors: ...and again after 5 s", #events("crystal_palace:ncart:doorsAll", 1, from1) == 2)
 

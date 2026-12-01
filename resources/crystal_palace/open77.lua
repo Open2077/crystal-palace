@@ -1,5 +1,5 @@
 resource "crystal_palace"
-version "0.28.0"
+version "0.29.0"
 auto_start true
 
 -- The station's geometry (shared/station.lua, generated with the world build) runs on both sides: the server logs and
@@ -76,7 +76,9 @@ files { "ui/monitor.rml", "ui/zone.rml", "ui/cctv.rml", "ui/ncart.rml", "ui/ncar
 -- r25: Brendan's menu (client/brendan.lua makes the page itself: a transparent layer that hides its own content);
 -- r26d: web/audio.js plays the palace's sounds on Brendan's page (client/audio.lua; web/audio.html is its own small page
 -- for a game without Brendan's); the clips come from `files` above as open77://crystal_palace/audio/...
-web_files { "web/brendan.html", "web/brendan.css", "web/brendan.js", "web/audio.html", "web/audio.js" }
+-- r34: NCART's boards and car screens as a web page, when the NativeUI documents draw nothing on a world screen
+web_files { "web/brendan.html", "web/brendan.css", "web/brendan.js", "web/audio.html", "web/audio.js", "web/ncart_screen.html",
+            "web/ncart_screen.js" }
 web_ui_auto_create false
 
 -- players.animations.control: the shuttle's seats (the chair posture); players.life.falldamage: no fall damage while a

@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<!-- r34: NCART's station boards and the car's screens as a web page -- what client/ncart_fx.lua puts on a world screen when
+     the NativeUI documents (ui/ncart_board.rml, ui/ncart_car.rml) draw nothing on this game. Two layouts, one page:
+     web/ncart_screen.js shows the board on ncart:board { line, color, clock, station, next, now, state, closing, away,
+     after, pct, foot } and the car's screen on ncart:car { line, color, clock, label, next, eta, pct, route }. Its size is
+     the screen's (1280 x 536 a board, 1280 x 400 the car): the page is drawn into the game's mesh, never over the view. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>NCART</title>
+<style>
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #05090f; color: #f2f6f8; }
+  body { font-family: "Bahnschrift", "Segoe UI", "Arial Narrow", Arial, sans-serif; }
+  .mono { font-family: "Consolas", "Cascadia Mono", "Lucida Console", monospace; }
+  .layout { display: none; flex-direction: column; width: 100%; height: 100%; box-sizing: border-box; }
+  .layout.on { display: flex; }
+  .bar { height: 11px; flex: none; background: #e8b04a; }
+  .head { display: flex; flex-direction: row; align-items: center; padding: 9px 22px 0 22px; }
+  .logo { font-weight: 700; letter-spacing: 5px; }
+  .line { flex: 1; margin-left: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .clock { color: #9aa6b4; letter-spacing: 2px; }
+  .label { color: #9aa6b4; letter-spacing: 3px; }
+  .track { margin: 9px 22px 0 22px; background: #1b2a3d; flex: none; }
+  .fill { height: 100%; width: 0%; background: #e8b04a; }
+  .foot { color: #66717e; letter-spacing: 1.5px; padding: 7px 22px 0 22px; white-space: nowrap; overflow: hidden; }
+  /* the board: 1280 x 536 */
+  #board .logo { font-size: 32px; }
+  #board .line { font-size: 26px; }
+  #board .clock { font-size: 26px; }
+  #board .station { font-size: 48px; font-weight: 600; padding: 3px 22px 0 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #board .rows { display: flex; flex-direction: row; align-items: flex-end; padding: 8px 22px 0 22px; }
+  #board .nextbox { display: flex; flex-direction: column; flex: 1; }
+  #board .label { font-size: 17px; }
+  #board .next { font-size: 105px; line-height: 1; font-weight: 700; color: #e8b04a; }
+  #board .next.now { color: #8affc1; }
+  #board .side { display: flex; flex-direction: column; align-items: flex-end; }
+  #board .state { font-size: 32px; font-weight: 600; color: #8affc1; }
+  #board .state.closing { color: #ff8a5c; }
+  #board .state.away { color: #9aa6b4; }
+  #board .then { font-size: 24px; color: #c9a45c; margin-top: 6px; }
+  #board .track { height: 7px; }
+  #board .foot { font-size: 14px; }
+  /* the car: 1280 x 400 */
+  #car .bar { height: 11px; }
+  #car .logo { font-size: 30px; }
+  #car .line { font-size: 26px; }
+  #car .clock { font-size: 24px; }
+  #car .rows { display: flex; flex-direction: row; align-items: flex-end; padding: 7px 22px 0 22px; }
+  #car .nextbox { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+  #car .label { font-size: 17px; }
+  #car .next { font-size: 56px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #car .eta { font-size: 70px; font-weight: 700; color: #e8b04a; line-height: 1; margin-left: 20px; }
+  #car .track { height: 8px; margin-top: 10px; }
+  #car .foot { font-size: 16px; color: #9aa6b4; }
+</style>
+</head>
+<body>
+<div id="board" class="layout on">
+  <div class="bar" data-k="color-bg"></div>
+  <div class="head"><span class="logo">NCART</span><span class="line" data-k="line"></span><span class="clock mono" data-k="clock"></span></div>
+  <div class="station" data-k="station"></div>
+  <div class="rows">
+    <div class="nextbox"><span class="label mono">NEXT TRAIN</span><span class="next" data-k="next">--:--</span></div>
+    <div class="side"><span class="state" data-k="state"></span><span class="then mono" data-k="after"></span></div>
+  </div>
+  <div class="track"><div class="fill" data-k="pct"></div></div>
+  <div class="foot mono" data-k="foot"></div>
+</div>
+<div id="car" class="layout">
+  <div class="bar" data-k="color-bg"></div>
+  <div class="head"><span class="logo">NCART</span><span class="line" data-k="line"></span><span class="clock mono" data-k="clock"></span></div>
+  <div class="rows">
+    <div class="nextbox"><span class="label mono" data-k="label">NEXT STOP</span><span class="next" data-k="next"></span></div>
+    <span class="eta" data-k="eta"></span>
+  </div>
+  <div class="track"><div class="fill" data-k="pct"></div></div>
+  <div class="foot mono" data-k="route"></div>
+</div>
+<script src="ncart_screen.js"></script>
+</body>
+</html>

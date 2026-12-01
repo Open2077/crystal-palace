@@ -468,6 +468,12 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
                               ("shared/config.lua", "shared/ncart.lua", "client/clock.lua", "client/ncart.lua", "client/ncart_fx.lua")),
                              ("client ncart fx (r31: a game without world screens)", "ncart_fx_client_test.lua",
                               ("shared/config.lua", "shared/ncart.lua", "client/clock.lua", "client/ncart.lua", "client/ncart_fx.lua")),
+                             ("client ncart fx (r34: a NativeUI document that draws nothing on its world screen: the web page "
+                              "instead)", "ncart_fx_client_test.lua",
+                              ("shared/config.lua", "shared/ncart.lua", "client/clock.lua", "client/ncart.lua", "client/ncart_fx.lua")),
+                             ("client ncart fx (r34: world screens that never go live: the station's own boards, never black)",
+                              "ncart_fx_client_test.lua",
+                              ("shared/config.lua", "shared/ncart.lua", "client/clock.lua", "client/ncart.lua", "client/ncart_fx.lua")),
                              ("server ncart tracks32 (r32: two tracks a line, a train on each -- never two on one track, the "
                               "far track's train boarded and ridden on its own track, to another line from the near track's, "
                               "the doors' track)", "ncart32_server_test.lua",
@@ -537,6 +543,10 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
         lua.execute("NCART_TRAIN_MODE = 'nocamera'")
     if "ncart fx" in title and "without world screens" in title:
         lua.execute("NCART_FX_MODE = 'noscreens'")
+    if "ncart fx" in title and "draws nothing on its world screen" in title:     # r34
+        lua.execute("NCART_FX_MODE = 'uiblack'")
+    if "ncart fx" in title and "never go live" in title:
+        lua.execute("NCART_FX_MODE = 'nolive'")
     if " city " in title and "without scripted cameras" in title:   # r33
         lua.execute("CITY_MODE = 'nocamera'")
     if " city " in title and "without props" in title:
@@ -571,6 +581,7 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
         "-noeffects" if "without the effects API" in title else "-missing" if "not on the server at first" in title else
         "-nocamera" if "without scripted cameras" in title else "-refused" if "refuses the clip" in title else
         "-noscreens" if "without world screens" in title else
+        "-uiblack" if "draws nothing on its world screen" in title else "-nolive" if "never go live" in title else
         "-nounix" if "without a wall clock" in title else
         "-serveraudio" if "r26's Play3DSound" in title else "-noaudio" if "without the audio API" in title else
         "-pageaudio" if "with Web Audio on" in title and not title.startswith("client audio") else "") + "-test.log"

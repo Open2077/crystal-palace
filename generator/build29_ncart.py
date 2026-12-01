@@ -677,8 +677,9 @@ SECTORS.insert([s_["id"] for s_ in SECTORS].index("LX"), {
 
 # ---- the trains (each game's props on the server's clock: shared/ncart.lua, client/ncart.lua): NC_TRAIN (r31: made
 # before the stations -- their platform screen doors know where a standing train's doors are)
-_logN("r31: platform screen doors at %d stations (%d doorways, %d glass runs); the occluders go after the map boards "
-      "(build5.py)" % (NC31_PSD["stations"], NC31_PSD["doorways"], NC31_PSD["glass"]))
+_logN("r31: platform screen doors at %d stations (%d doorways, %d glass runs, r34: %d transoms, the glass %.2f m high to the "
+      "ceiling); the occluders go after the map boards (build5.py)" % (NC31_PSD["stations"], NC31_PSD["doorways"],
+                                                                        NC31_PSD["glass"], NC31_PSD.get("transoms", 0), PSD_H))
 p = _MAINN
 R29_LAYOUT["ncart"] = {
     "file": os.path.basename(_ncart_path),

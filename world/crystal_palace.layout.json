@@ -28672,7 +28672,7 @@
      "W2C",
      "NCE1"
     ],
-    "element": "e:22f63ec20c2546b3aaa5dcf58922b139"
+    "element": "e:77d85b1c727243e6b2856ad2414fe200"
    },
    {
     "id": "D718",
@@ -28696,7 +28696,7 @@
      "W2C",
      "NCE2"
     ],
-    "element": "e:5724776a090640db8fb5f0df89fce523"
+    "element": "e:bdf3b71ff5f64eec80fa3035d647df1d"
    },
    {
     "id": "D719",
@@ -28720,7 +28720,7 @@
      "W2C",
      "NCE3"
     ],
-    "element": "e:a841760d2fc54a6482c1cf138e9923a7"
+    "element": "e:6ad57ca9ea8e4357ae49d4956f5de2ba"
    },
    {
     "id": "D720",
@@ -28744,7 +28744,7 @@
      "W2C",
      "NCE4"
     ],
-    "element": "e:17d545002f044c2695823158349575cc"
+    "element": "e:0dd99b5d248345a1807edd6de57d3527"
    },
    {
     "id": "D721",
@@ -28768,7 +28768,7 @@
      "W2C",
      "NCE5"
     ],
-    "element": "e:a4b4c0d3c1c047e59288212e85062fd0"
+    "element": "e:606d97427e2945fe97ec6fe802c4bacd"
    },
    {
     "id": "D722",
@@ -28792,7 +28792,7 @@
      "W2C",
      "NCE6"
     ],
-    "element": "e:faff7dad82d14b11aa11e27768f9b4a6"
+    "element": "e:67fc175a99fd4f0bbcc2a9b68de82600"
    },
    {
     "id": "D723",
@@ -28816,7 +28816,7 @@
      "L4",
      "NCE7"
     ],
-    "element": "e:304c7c1fdf99491e86e30dbd1c36fef6"
+    "element": "e:987dc6204d4643d8a38a1668948edf0f"
    },
    {
     "id": "D724",
@@ -28840,7 +28840,7 @@
      "L1",
      "NCE8"
     ],
-    "element": "e:c39c860216ba4e8aad92be18242b28d5"
+    "element": "e:c8123e9a41c8485b99b7ffbc0bcfe4d1"
    },
    {
     "id": "D725",
@@ -28864,7 +28864,7 @@
      "L5",
      "NCE9"
     ],
-    "element": "e:be690bb790ba452e86fb9a1015eba8e3"
+    "element": "e:c784804f30184384a309684445c25dc1"
    },
    {
     "id": "D726",
@@ -28888,7 +28888,7 @@
      "L10",
      "NCE10"
     ],
-    "element": "e:bae7c572b61247e99119502158f1fee9"
+    "element": "e:616e6496bbd34ba4b39f456f66839034"
    },
    {
     "id": "D727",
@@ -28912,7 +28912,7 @@
      "L9",
      "NCE11"
     ],
-    "element": "e:825685ed16484a9b86254b0a11bc5fde"
+    "element": "e:2f2a788ffdd3406193d994c6a28ea4a6"
    },
    {
     "id": "D728",
@@ -28936,7 +28936,7 @@
      "L8",
      "NCE12"
     ],
-    "element": "e:e2f4a4c35dbc4aff8a903261a50954db"
+    "element": "e:3e8a7a0108db46b187f41fb04c22e556"
    },
    {
     "id": "D729",
@@ -28960,7 +28960,7 @@
      "RC",
      "NCE13"
     ],
-    "element": "e:9fcd7388527044babb624ec28cf1e871"
+    "element": "e:8b64909e77b3429f91d5e5252ca7624e"
    },
    {
     "id": "D730",
@@ -28984,7 +28984,7 @@
      "U4",
      "NCE14"
     ],
-    "element": "e:bb2cf9b68c4f4616b5f282121dd4698c"
+    "element": "e:432fbd9eb53946adaa5ce4bf19cb1eb5"
    },
    {
     "id": "D731",
@@ -29008,7 +29008,7 @@
      "U1",
      "NCE15"
     ],
-    "element": "e:bc1c8a588c4e42f8a8ad9c0944454aa7"
+    "element": "e:8440afc81f6242fc9bebbc5ef3bb633c"
    },
    {
     "id": "D732",
@@ -29032,7 +29032,7 @@
      "U2",
      "NCE16"
     ],
-    "element": "e:441272fc66674785ac68f3886f912052"
+    "element": "e:032f116ecd6f4be58f48ceb2a3c331e8"
    },
    {
     "id": "D733",
@@ -29056,7 +29056,7 @@
      "HE",
      "NCE17"
     ],
-    "element": "e:8a803a93599742d79b0bc4bd715b977e"
+    "element": "e:cb6d9bc7ef374368ba367546896284a5"
    },
    {
     "id": "D734",
@@ -29080,7 +29080,7 @@
      "U6",
      "NCE18"
     ],
-    "element": "e:6e516bdaf2734d0f8be43cb877ebb154"
+    "element": "e:82e14a4a5c384f93bca9540eff0996b4"
    },
    {
     "id": "D735",
@@ -29104,7 +29104,7 @@
      "HW",
      "NCE19"
     ],
-    "element": "e:f339c26c765b4d378ad6ea53c795f929"
+    "element": "e:21ef2e47ee7b4f3c837913daf5f09bd6"
    },
    {
     "id": "D736",
@@ -29128,7 +29128,7 @@
      "NCS20",
      "NCE20"
     ],
-    "element": "e:0bc8ba27d3be4f01ad2b3fea8ed36f87"
+    "element": "e:02fa4fc20905440ea5af000dad4bcaf4"
    },
    {
     "id": "D737",
@@ -29152,7 +29152,7 @@
      "NCS21",
      "NCE21"
     ],
-    "element": "e:a2f38c3c988f4ca7b7a9e0a4c124f164"
+    "element": "e:7f4aafb8d035425fba296b959e4d435e"
    },
    {
     "id": "D738",
@@ -29176,7 +29176,7 @@
      "NCS22",
      "NCE22"
     ],
-    "element": "e:30bc44d42bfe4e31aa3f6c011ef417d0"
+    "element": "e:50fa03b9901d431a80ac5203620a3b91"
    },
    {
     "id": "D739",
@@ -29200,7 +29200,7 @@
      "NCS23",
      "NCE23"
     ],
-    "element": "e:5cb5a10dac3046e39e5e962e8211ec42"
+    "element": "e:00a6831a26ef49219146350222c403e6"
    },
    {
     "id": "D740",
@@ -29224,7 +29224,7 @@
      "NCS24",
      "NCE24"
     ],
-    "element": "e:f408da7608ed4404bd09363120fcc89f"
+    "element": "e:ae1aa79aef32473ca39a02cfd0d3fe85"
    }
   ],
   "fittings": {
@@ -67287,7 +67287,7 @@
     "floor": 4416.0,
     "plates": [
      {
-      "id": "a:7caa41b075a54a048f0b51439a77e2b9",
+      "id": "a:cbcbef53236647739ec051589f91b6ce",
       "face": "gangway",
       "angle": 0.0,
       "proud": 0.02,
@@ -67315,7 +67315,7 @@
       ]
      },
      {
-      "id": "a:08ea9ecbbd9c4deaba04b8ba088ebcb4",
+      "id": "a:15cc1151f5fb4376aa43c93f03bcd47b",
       "face": "gangway",
       "angle": 15.0,
       "proud": 0.028,
@@ -67343,7 +67343,7 @@
       ]
      },
      {
-      "id": "a:4308bd00bf87410999b2b31e62ac6262",
+      "id": "a:0b79f7aba22a44beb1e7133fdb17c5d5",
       "face": "gangway",
       "angle": 30.0,
       "proud": 0.02,
@@ -67371,7 +67371,7 @@
       ]
      },
      {
-      "id": "a:3ea102360a3c49d796b99c9e1e78ca27",
+      "id": "a:42f1a8a6b39c41f1ba02c2316c36d223",
       "face": "gangway",
       "angle": 45.0,
       "proud": 0.028,
@@ -67399,7 +67399,7 @@
       ]
      },
      {
-      "id": "a:ca8cb2b617cf4a2085946fafc14fcf5e",
+      "id": "a:45ea48eae7814b4da11583ed098b1dbd",
       "face": "gangway",
       "angle": 60.0,
       "proud": 0.02,
@@ -67427,7 +67427,7 @@
       ]
      },
      {
-      "id": "a:8477364380fa40adbdd32bbb8ad7032c",
+      "id": "a:caadcf675dba4293a2b52601cfebcdc1",
       "face": "gangway",
       "angle": 75.0,
       "proud": 0.028,
@@ -67455,7 +67455,7 @@
       ]
      },
      {
-      "id": "a:ba4b5c0b21d840ca8bd9708bb3ff2426",
+      "id": "a:14a7c2defea6460d8816b7394d737948",
       "face": "gangway",
       "angle": 90.0,
       "proud": 0.02,
@@ -67483,7 +67483,7 @@
       ]
      },
      {
-      "id": "a:5d3f35bb6ab34e11b08f10c3364bb9b6",
+      "id": "a:fa2bdd41c83840e4b9390626daf6ed27",
       "face": "gangway",
       "angle": 105.0,
       "proud": 0.028,
@@ -67511,7 +67511,7 @@
       ]
      },
      {
-      "id": "a:e80e8e5ac7f4470493fae8cacabc1230",
+      "id": "a:a5fb70202f2f467282e7f9e767bd5517",
       "face": "gangway",
       "angle": 120.0,
       "proud": 0.02,
@@ -67539,7 +67539,7 @@
       ]
      },
      {
-      "id": "a:fcb0395a39074a5c850186b311cf388d",
+      "id": "a:3a30d0f71c494f51aca62aeb552e8df9",
       "face": "gangway",
       "angle": 135.0,
       "proud": 0.028,
@@ -67567,7 +67567,7 @@
       ]
      },
      {
-      "id": "a:14127ee68f76425a8440a549f5816bc2",
+      "id": "a:b6fcc6f76d654d40b05efaf4103f1690",
       "face": "gangway",
       "angle": 150.0,
       "proud": 0.02,
@@ -67595,7 +67595,7 @@
       ]
      },
      {
-      "id": "a:f88b26a666354954907eb211d0f67e5d",
+      "id": "a:193d5da0465e4ac883dbcfe483e42446",
       "face": "gangway",
       "angle": 165.0,
       "proud": 0.028,
@@ -67623,7 +67623,7 @@
       ]
      },
      {
-      "id": "a:4c3fbbf95385400782b3387893047887",
+      "id": "a:6cabeaef558f4e3eb573b039a147c218",
       "face": "gangway",
       "angle": 180.0,
       "proud": 0.02,
@@ -67651,7 +67651,7 @@
       ]
      },
      {
-      "id": "a:3fe5b5e2c1bd4702ae16ea75ec2a8ff3",
+      "id": "a:523ceff3ef39453a9b9f50324969e1a5",
       "face": "gangway",
       "angle": 195.0,
       "proud": 0.028,
@@ -67679,7 +67679,7 @@
       ]
      },
      {
-      "id": "a:3b435ba12455493db9239a97fb3ef40e",
+      "id": "a:60393c41bd4046b990df649f85dadaf5",
       "face": "gangway",
       "angle": 210.0,
       "proud": 0.02,
@@ -67707,7 +67707,7 @@
       ]
      },
      {
-      "id": "a:e5952b2ae35b41f6ab421bd65f5f603f",
+      "id": "a:afd00e98a8da4ae89a4bc8d60230e528",
       "face": "gangway",
       "angle": 225.0,
       "proud": 0.028,
@@ -67735,7 +67735,7 @@
       ]
      },
      {
-      "id": "a:d6a7d764b0fb452aa549d363784c6c63",
+      "id": "a:77e5847da711456caad0acfcac4a80c9",
       "face": "gangway",
       "angle": 240.0,
       "proud": 0.02,
@@ -67763,7 +67763,7 @@
       ]
      },
      {
-      "id": "a:abb5c1684ae94b2896c4537589d03169",
+      "id": "a:4e48040f04f84ae1a2a36815957cf1ee",
       "face": "gangway",
       "angle": 300.0,
       "proud": 0.02,
@@ -67791,7 +67791,7 @@
       ]
      },
      {
-      "id": "a:ac2cbfc693ea4cb99304864479183ddc",
+      "id": "a:b8e45589b44f4e349e04de7bccf2e077",
       "face": "gangway",
       "angle": 315.0,
       "proud": 0.028,
@@ -67819,7 +67819,7 @@
       ]
      },
      {
-      "id": "a:c0e815f610c74a48b2d8556f9f377099",
+      "id": "a:6ca2ef9e5296407f9cedff26364be9c2",
       "face": "gangway",
       "angle": 330.0,
       "proud": 0.02,
@@ -67847,7 +67847,7 @@
       ]
      },
      {
-      "id": "a:307e4d4d12674df287de6a2f97184d46",
+      "id": "a:c49aee886acf42aaa1285e90f64f7eeb",
       "face": "gangway",
       "angle": 345.0,
       "proud": 0.028,
@@ -67875,7 +67875,7 @@
       ]
      },
      {
-      "id": "a:28f40b633dc640e8ba38e51197b36fb4",
+      "id": "a:bd8c09cc22404104bdc6e92fd90120ad",
       "face": "deck",
       "angle": 0.0,
       "proud": 0.02,
@@ -67903,7 +67903,7 @@
       ]
      },
      {
-      "id": "a:0ad89759f6ec4dae8688bd4095e9f5c7",
+      "id": "a:d92dd2dfc2ce4de4acd9a922c3389f02",
       "face": "deck",
       "angle": 15.0,
       "proud": 0.028,
@@ -67931,7 +67931,7 @@
       ]
      },
      {
-      "id": "a:fb286f2f757e4f2bac33643581a806ce",
+      "id": "a:98b6ef589e034dd1855e9c5e391d18a4",
       "face": "deck",
       "angle": 30.0,
       "proud": 0.02,
@@ -67959,7 +67959,7 @@
       ]
      },
      {
-      "id": "a:34313e886f4d4f9aa0087c8b31484c45",
+      "id": "a:d1c93664efe64d5ab08c4c5db4b7352f",
       "face": "deck",
       "angle": 45.0,
       "proud": 0.028,
@@ -67987,7 +67987,7 @@
       ]
      },
      {
-      "id": "a:3ac048dd82774ceca1d0f042ea050933",
+      "id": "a:06ebdbe241d743a681ce7e0622c53363",
       "face": "deck",
       "angle": 60.0,
       "proud": 0.02,
@@ -68015,7 +68015,7 @@
       ]
      },
      {
-      "id": "a:541fdc209b3e4ab98b16973ad0256d95",
+      "id": "a:42f5c8bc84e24f4e800abaa23b8473c5",
       "face": "deck",
       "angle": 75.0,
       "proud": 0.028,
@@ -68043,7 +68043,7 @@
       ]
      },
      {
-      "id": "a:d2f931e55882409d866853ada92073a1",
+      "id": "a:f16b3982499a474eb5861a3d3d214e75",
       "face": "deck",
       "angle": 90.0,
       "proud": 0.02,
@@ -68071,7 +68071,7 @@
       ]
      },
      {
-      "id": "a:454a3c503b65482e801f8e7991ce6da5",
+      "id": "a:8ab7a779bf824b15aa3fc1b33bb58a60",
       "face": "deck",
       "angle": 105.0,
       "proud": 0.028,
@@ -68099,7 +68099,7 @@
       ]
      },
      {
-      "id": "a:4e55fc896a38475ab8b87fb8b483b367",
+      "id": "a:b176025894a147939282103556e1de4e",
       "face": "deck",
       "angle": 120.0,
       "proud": 0.02,
@@ -68127,7 +68127,7 @@
       ]
      },
      {
-      "id": "a:140e2c27c72349908b1276e9a570bb0b",
+      "id": "a:52dd349a9af74332a6faa6e531744348",
       "face": "deck",
       "angle": 135.0,
       "proud": 0.028,
@@ -68155,7 +68155,7 @@
       ]
      },
      {
-      "id": "a:a584f69845b348b1b9513dc061f17273",
+      "id": "a:2adc77ab605b43fd8eb06a0747de5fea",
       "face": "deck",
       "angle": 150.0,
       "proud": 0.02,
@@ -68183,7 +68183,7 @@
       ]
      },
      {
-      "id": "a:b2a3ee86625c4ff2b309c98e25bba830",
+      "id": "a:3f8ca98c56814dbbb0b07bab19b4604f",
       "face": "deck",
       "angle": 165.0,
       "proud": 0.028,
@@ -68211,7 +68211,7 @@
       ]
      },
      {
-      "id": "a:31abd52f644c4e8ea8d8850e0db9d0f0",
+      "id": "a:6a22664e27164f5aa2b48d41b37e06f4",
       "face": "deck",
       "angle": 180.0,
       "proud": 0.02,
@@ -68239,7 +68239,7 @@
       ]
      },
      {
-      "id": "a:3024f2d2158d4b3190f0c45f33f26dbb",
+      "id": "a:febc93ad9fd54a36a1330ff32d76be7a",
       "face": "deck",
       "angle": 195.0,
       "proud": 0.028,
@@ -68267,7 +68267,7 @@
       ]
      },
      {
-      "id": "a:4032d84f969d4db6b5747ebdc7ebf902",
+      "id": "a:d08583ec9c7242f7a46ce61279d13a72",
       "face": "deck",
       "angle": 210.0,
       "proud": 0.02,
@@ -68295,7 +68295,7 @@
       ]
      },
      {
-      "id": "a:b6fd41cbe53a4d74af93eadbfcf5010d",
+      "id": "a:0a6cd65f41004880bd553d8f4c2496f5",
       "face": "deck",
       "angle": 225.0,
       "proud": 0.028,
@@ -68323,7 +68323,7 @@
       ]
      },
      {
-      "id": "a:eff1597d0afe4e20b1d5044514214a2e",
+      "id": "a:c75cfec98a4c4fa980e835df39b46b8e",
       "face": "deck",
       "angle": 240.0,
       "proud": 0.02,
@@ -68351,7 +68351,7 @@
       ]
      },
      {
-      "id": "a:a178c622b00f4ac19f88310bf65b4497",
+      "id": "a:5f0460b0062b49a7ba8c659b45cd123a",
       "face": "deck",
       "angle": 300.0,
       "proud": 0.02,
@@ -68379,7 +68379,7 @@
       ]
      },
      {
-      "id": "a:d019a2b45fc64006b16b8b1fe24de421",
+      "id": "a:e504fa0b41ba486b9a427aaea6f60617",
       "face": "deck",
       "angle": 315.0,
       "proud": 0.028,
@@ -68407,7 +68407,7 @@
       ]
      },
      {
-      "id": "a:4b90d6c7dab94ee2b447903042248763",
+      "id": "a:fccb48f9b1f44ca09fd351a8cb6a7a3b",
       "face": "deck",
       "angle": 330.0,
       "proud": 0.02,
@@ -68435,7 +68435,7 @@
       ]
      },
      {
-      "id": "a:4146ff69773548b39b955443932b7571",
+      "id": "a:8773aa4d22ac4f00bda8e176eceea947",
       "face": "deck",
       "angle": 345.0,
       "proud": 0.028,
@@ -68465,7 +68465,7 @@
     ],
     "corners": [
      {
-      "id": "a:39f380183112483b8449f6830a4524fa",
+      "id": "a:9e81ea092d8046558495a8bb6477f183",
       "angle": 45.0,
       "corners": [
        [
@@ -68491,7 +68491,7 @@
       ]
      },
      {
-      "id": "a:1625daf5727c406c8e546856dbf45210",
+      "id": "a:31492ccdea774d34a0b79c517ebd50d4",
       "angle": 135.0,
       "corners": [
        [
@@ -68517,7 +68517,7 @@
       ]
      },
      {
-      "id": "a:a3d9af3ec5c54c9fb7f22981004912c4",
+      "id": "a:6b4197488427487296da32af6f2ea6cf",
       "angle": 225.0,
       "corners": [
        [
@@ -68543,7 +68543,7 @@
       ]
      },
      {
-      "id": "a:fb84c87a01264125ac0db12718689205",
+      "id": "a:bfebac115aac41d297fb802c62db6c17",
       "angle": 315.0,
       "corners": [
        [
@@ -68579,7 +68579,7 @@
     "floor": 4416.0,
     "plates": [
      {
-      "id": "a:7eab9ce664534fe0960be4b27070a1ab",
+      "id": "a:23cd7b6ec72149268e5c5a34549474e9",
       "face": "gangway",
       "angle": 0.0,
       "proud": 0.02,
@@ -68607,7 +68607,7 @@
       ]
      },
      {
-      "id": "a:c3d030cae29c48f98cf67f2158e4d803",
+      "id": "a:35cf6c4117364dd7a68e06cefebf6ee6",
       "face": "gangway",
       "angle": 15.0,
       "proud": 0.028,
@@ -68635,7 +68635,7 @@
       ]
      },
      {
-      "id": "a:b9430425e58e470e8645804939c51a0a",
+      "id": "a:d08ac6ea937d4922964d86bf5b2fd1a3",
       "face": "gangway",
       "angle": 30.0,
       "proud": 0.02,
@@ -68663,7 +68663,7 @@
       ]
      },
      {
-      "id": "a:1587891ffb104309a2e5e48b00f70b0b",
+      "id": "a:6c25d7061acd46828061ce32cad23260",
       "face": "gangway",
       "angle": 45.0,
       "proud": 0.028,
@@ -68691,7 +68691,7 @@
       ]
      },
      {
-      "id": "a:83ec590438744da184e46178caf47980",
+      "id": "a:8f0a7aec887043698f38ee5102ca6ac2",
       "face": "gangway",
       "angle": 60.0,
       "proud": 0.02,
@@ -68719,7 +68719,7 @@
       ]
      },
      {
-      "id": "a:0962abef3e87405a9188ad9f340589cc",
+      "id": "a:b288260358dc45dab031ab3963f14cc7",
       "face": "gangway",
       "angle": 75.0,
       "proud": 0.028,
@@ -68747,7 +68747,7 @@
       ]
      },
      {
-      "id": "a:17cebef2acd94a9e8c3ecda9f39e1638",
+      "id": "a:848bdd3bf7bb4057a394b8343a9da01c",
       "face": "gangway",
       "angle": 90.0,
       "proud": 0.02,
@@ -68775,7 +68775,7 @@
       ]
      },
      {
-      "id": "a:30bdb494ac9748c0bde91273153906fe",
+      "id": "a:ede19be2ee574e54b44dff00626c8ee2",
       "face": "gangway",
       "angle": 105.0,
       "proud": 0.028,
@@ -68803,7 +68803,7 @@
       ]
      },
      {
-      "id": "a:4d930583a81847c391e70ff6248efae8",
+      "id": "a:e04fb49cf3ee406889d64c4f54805713",
       "face": "gangway",
       "angle": 120.0,
       "proud": 0.02,
@@ -68831,7 +68831,7 @@
       ]
      },
      {
-      "id": "a:028f7669a6fa4c80b8c406e029616267",
+      "id": "a:bf7bb64fc7d341eabc83720e7e218452",
       "face": "gangway",
       "angle": 135.0,
       "proud": 0.028,
@@ -68859,7 +68859,7 @@
       ]
      },
      {
-      "id": "a:1efd88bffa5743aa82daa0a3260ae1c4",
+      "id": "a:ea001afeb9d04959820ffba922d1bd75",
       "face": "gangway",
       "angle": 150.0,
       "proud": 0.02,
@@ -68887,7 +68887,7 @@
       ]
      },
      {
-      "id": "a:cbd868fb5de14d47bda707e66bdf8dd3",
+      "id": "a:41de4aceac364058a3adae6cf89f9501",
       "face": "gangway",
       "angle": 165.0,
       "proud": 0.028,
@@ -68915,7 +68915,7 @@
       ]
      },
      {
-      "id": "a:1537b378468c4e149b60058c39cbd43c",
+      "id": "a:8d2a0a8245444b1db443cac24598d6ba",
       "face": "gangway",
       "angle": 180.0,
       "proud": 0.02,
@@ -68943,7 +68943,7 @@
       ]
      },
      {
-      "id": "a:0670d01241d442188ac9c881018c81e4",
+      "id": "a:8e06a65f92cc45c3a7a21a3aea93f1f0",
       "face": "gangway",
       "angle": 195.0,
       "proud": 0.028,
@@ -68971,7 +68971,7 @@
       ]
      },
      {
-      "id": "a:bbaedb73efc342a5999c8b6a307c1e85",
+      "id": "a:13487fc929c2415bad75d8c44fb35f4b",
       "face": "gangway",
       "angle": 210.0,
       "proud": 0.02,
@@ -68999,7 +68999,7 @@
       ]
      },
      {
-      "id": "a:c8214d0afda84231884627972bc5f234",
+      "id": "a:0e70d4ca9fdd4a79b1963013579e02ed",
       "face": "gangway",
       "angle": 225.0,
       "proud": 0.028,
@@ -69027,7 +69027,7 @@
       ]
      },
      {
-      "id": "a:53eb76232ee846828ec57cc40c0c7933",
+      "id": "a:e4e1e33e9d4646de8387f9dd0b5e324b",
       "face": "gangway",
       "angle": 240.0,
       "proud": 0.02,
@@ -69055,7 +69055,7 @@
       ]
      },
      {
-      "id": "a:e580071c22664624831822a42130f1ea",
+      "id": "a:9a771aff98ee43d182f903343250b293",
       "face": "gangway",
       "angle": 300.0,
       "proud": 0.02,
@@ -69083,7 +69083,7 @@
       ]
      },
      {
-      "id": "a:0684a80b55fe4cc39a90ba010e299a05",
+      "id": "a:84495b92d4bd49e88032e37013acfe66",
       "face": "gangway",
       "angle": 315.0,
       "proud": 0.028,
@@ -69111,7 +69111,7 @@
       ]
      },
      {
-      "id": "a:47c0c79630af4675b9dd954bae2fb702",
+      "id": "a:e95287afc1444344a92834953f9a6117",
       "face": "gangway",
       "angle": 330.0,
       "proud": 0.02,
@@ -69139,7 +69139,7 @@
       ]
      },
      {
-      "id": "a:7399cb6cb783424a908e31ab1436ca41",
+      "id": "a:9a502926e3fa49bea670dc08119209d5",
       "face": "gangway",
       "angle": 345.0,
       "proud": 0.028,
@@ -69167,7 +69167,7 @@
       ]
      },
      {
-      "id": "a:a720c775344441bb869fd4977b039f97",
+      "id": "a:e29d824d5a8a47d1989e1f5c86d7a56a",
       "face": "deck",
       "angle": 0.0,
       "proud": 0.02,
@@ -69195,7 +69195,7 @@
       ]
      },
      {
-      "id": "a:b4ef2350908d4a74b44be77f60e77baa",
+      "id": "a:c50f946b257a4caebae728794693f71a",
       "face": "deck",
       "angle": 15.0,
       "proud": 0.028,
@@ -69223,7 +69223,7 @@
       ]
      },
      {
-      "id": "a:f75d934358b242ea9770b2d01e971ecb",
+      "id": "a:da2fed0f04964e10a36cdddfb6c8369b",
       "face": "deck",
       "angle": 30.0,
       "proud": 0.02,
@@ -69251,7 +69251,7 @@
       ]
      },
      {
-      "id": "a:5b3f98b1fe2d4df5b7c9d1383c44ea50",
+      "id": "a:96e459f0421f4e0fb5212d8abcbbf6b5",
       "face": "deck",
       "angle": 45.0,
       "proud": 0.028,
@@ -69279,7 +69279,7 @@
       ]
      },
      {
-      "id": "a:29098681747d490b84f0831f99f876dc",
+      "id": "a:b371bbdcc27b48419d500fcd9cf315b8",
       "face": "deck",
       "angle": 60.0,
       "proud": 0.02,
@@ -69307,7 +69307,7 @@
       ]
      },
      {
-      "id": "a:46b55bf7c078418cb4ffe2f465c76943",
+      "id": "a:65f1a0764b2049008b60a9d7fe9f04b5",
       "face": "deck",
       "angle": 75.0,
       "proud": 0.028,
@@ -69335,7 +69335,7 @@
       ]
      },
      {
-      "id": "a:348bccb421704a1cbd431283ee56d58a",
+      "id": "a:f3e400f1acae413dbf84f883074387c6",
       "face": "deck",
       "angle": 90.0,
       "proud": 0.02,
@@ -69363,7 +69363,7 @@
       ]
      },
      {
-      "id": "a:41ce4cec08e54a24a7c47f679a4eccff",
+      "id": "a:c7058b88abaa4977a8009348776e96b9",
       "face": "deck",
       "angle": 105.0,
       "proud": 0.028,
@@ -69391,7 +69391,7 @@
       ]
      },
      {
-      "id": "a:947b851c7f814c6abe6644939cdb645d",
+      "id": "a:5f0912f702f1464ca2df5d6fcd950a41",
       "face": "deck",
       "angle": 120.0,
       "proud": 0.02,
@@ -69419,7 +69419,7 @@
       ]
      },
      {
-      "id": "a:d3c44083a02d4ffaba3627fd70922895",
+      "id": "a:b93cfa8d486d4af2848a4d18b8a5f6d2",
       "face": "deck",
       "angle": 135.0,
       "proud": 0.028,
@@ -69447,7 +69447,7 @@
       ]
      },
      {
-      "id": "a:90a120bc489a4f2e907af56f41d32131",
+      "id": "a:f74520a7992c4205af1f260fa538c26a",
       "face": "deck",
       "angle": 150.0,
       "proud": 0.02,
@@ -69475,7 +69475,7 @@
       ]
      },
      {
-      "id": "a:3ee5554769fa4636be46f729971936d6",
+      "id": "a:2d9d27b2d85c4993a4cae8f035f751e1",
       "face": "deck",
       "angle": 165.0,
       "proud": 0.028,
@@ -69503,7 +69503,7 @@
       ]
      },
      {
-      "id": "a:74ba5a19b38b44d3ba02c0ddd59501fe",
+      "id": "a:1bf8d54c3a264f1888a1b001d354c504",
       "face": "deck",
       "angle": 180.0,
       "proud": 0.02,
@@ -69531,7 +69531,7 @@
       ]
      },
      {
-      "id": "a:8e2d7d37f65744bfb431ba8b33d2aa9a",
+      "id": "a:02cace004daf407393413da5636ca8bc",
       "face": "deck",
       "angle": 195.0,
       "proud": 0.028,
@@ -69559,7 +69559,7 @@
       ]
      },
      {
-      "id": "a:ac8ed5b082114c56887c8c67bb052611",
+      "id": "a:c2cbda6f07bb4d5390d33b5256c4671c",
       "face": "deck",
       "angle": 210.0,
       "proud": 0.02,
@@ -69587,7 +69587,7 @@
       ]
      },
      {
-      "id": "a:d544bc98e26a428ab39258bbfbf20129",
+      "id": "a:bbc0d5b454b34de9b6b221a5d6e4857f",
       "face": "deck",
       "angle": 225.0,
       "proud": 0.028,
@@ -69615,7 +69615,7 @@
       ]
      },
      {
-      "id": "a:d9785c8c8aa24ce7bf1b1d74f9d37144",
+      "id": "a:33e8ac93c3694cc3af99e5a189b669a3",
       "face": "deck",
       "angle": 240.0,
       "proud": 0.02,
@@ -69643,7 +69643,7 @@
       ]
      },
      {
-      "id": "a:efe10520b1614b42b7f15fc14f577b5e",
+      "id": "a:d50b186d7a84409f92060b3dd7a95a5b",
       "face": "deck",
       "angle": 300.0,
       "proud": 0.02,
@@ -69671,7 +69671,7 @@
       ]
      },
      {
-      "id": "a:f598e79dd14a4d73b89a4b7f1f27cc29",
+      "id": "a:9fd44a746d1f4823931e1eca920a1411",
       "face": "deck",
       "angle": 315.0,
       "proud": 0.028,
@@ -69699,7 +69699,7 @@
       ]
      },
      {
-      "id": "a:9a5d8b20d1c648c3b6911da605b5707d",
+      "id": "a:eee7a5ea2d3f42b4b7b983749d238e76",
       "face": "deck",
       "angle": 330.0,
       "proud": 0.02,
@@ -69727,7 +69727,7 @@
       ]
      },
      {
-      "id": "a:cb4fe5c33065441db23b160dbab446f7",
+      "id": "a:abb6c19320b84dddb13a2c4232cc4fc7",
       "face": "deck",
       "angle": 345.0,
       "proud": 0.028,
@@ -69757,7 +69757,7 @@
     ],
     "corners": [
      {
-      "id": "a:2595989102cf4a66ab0c6625ab129347",
+      "id": "a:352c0821c0c04553a4830be9559a8011",
       "angle": 45.0,
       "corners": [
        [
@@ -69783,7 +69783,7 @@
       ]
      },
      {
-      "id": "a:c51b74ec1e45474586aff6cc943ecedf",
+      "id": "a:d0bd8a29bb1a4f4682b065dd0793d4a0",
       "angle": 135.0,
       "corners": [
        [
@@ -69809,7 +69809,7 @@
       ]
      },
      {
-      "id": "a:7fa5d14fbb7f46acabcd601f611077af",
+      "id": "a:16956e06b7c9407aad749ef1621877c2",
       "angle": 225.0,
       "corners": [
        [
@@ -69835,7 +69835,7 @@
       ]
      },
      {
-      "id": "a:3bf0ec83adf3462798bd2b0dc54d77b3",
+      "id": "a:20c65efb07674864ad815712db958306",
       "angle": 315.0,
       "corners": [
        [
@@ -70254,11 +70254,11 @@
       ],
       "ids": [
        "a:ac80cec30346411cb2b281ef81028d38",
-       "a:80e397da19ba45838dc320d5b498ba1d"
+       "a:4d82be0d5cdb42508c53f988afe9a4ff"
       ]
      },
      {
-      "strip": "a:b5a8a6464c0e4472a0827d1e4805c615",
+      "strip": "a:e4a13ee12bf8463ab994b64c96337c85",
       "x": -15001.497,
       "was": [
        -5032.242,
@@ -70271,7 +70271,7 @@
        ]
       ],
       "ids": [
-       "a:b5a8a6464c0e4472a0827d1e4805c615"
+       "a:e4a13ee12bf8463ab994b64c96337c85"
       ]
      },
      {
@@ -70293,11 +70293,11 @@
       ],
       "ids": [
        "a:2f72c06658bb4200ab55d7093ba2c508",
-       "a:8b33f4ac73704a358391081d810c1d19"
+       "a:2d817015706a41599592b8fa1e867028"
       ]
      },
      {
-      "strip": "a:94667cceaff549bd8e13145052b4ba7b",
+      "strip": "a:7405391bbf964f80aab7fc9516c5fc31",
       "x": -14993.503,
       "was": [
        -5032.242,
@@ -70310,7 +70310,7 @@
        ]
       ],
       "ids": [
-       "a:94667cceaff549bd8e13145052b4ba7b"
+       "a:7405391bbf964f80aab7fc9516c5fc31"
       ]
      }
     ],
@@ -70318,8 +70318,8 @@
     "metres": -3.7
    },
    "signs": [
-    "a:c3ee846634654d8fb48fe5f3a63edba6",
-    "a:123c118d033d4383b8cd5b0fb393177c"
+    "a:123c118d033d4383b8cd5b0fb393177c",
+    "a:c3ee846634654d8fb48fe5f3a63edba6"
    ]
   },
   "added": {
@@ -74026,7 +74026,7 @@
   "lift": {
    "name": "West Lift",
    "key": "west",
-   "id": "l:fe2b0536b8884d0598af6ef033679ea4",
+   "id": "l:9cba29e56d0545e7896896fb9a32792c",
    "x": -15005.01,
    "y": -5005.41,
    "yaw": 90,
@@ -79501,7 +79501,8 @@
       "z": 4098.93,
       "h": 2.05,
       "w": 2.6,
-      "glassH": 2.2,
+      "glassH": 5.7,
+      "transomZ": 2.12,
       "doors": [
        -18.101,
        -11.681,
@@ -79617,7 +79618,8 @@
       "z": 4098.93,
       "h": 2.05,
       "w": 2.6,
-      "glassH": 2.2,
+      "glassH": 5.7,
+      "transomZ": 2.12,
       "doors": [
        -18.101,
        -11.681,
@@ -79740,7 +79742,8 @@
       "z": 4098.93,
       "h": 2.05,
       "w": 2.6,
-      "glassH": 2.2,
+      "glassH": 5.7,
+      "transomZ": 2.12,
       "doors": [
        -18.101,
        -11.681,
@@ -79860,7 +79863,8 @@
       "z": 4098.93,
       "h": 2.05,
       "w": 2.6,
-      "glassH": 2.2,
+      "glassH": 5.7,
+      "transomZ": 2.12,
       "doors": [
        -18.101,
        -11.681,
@@ -79983,7 +79987,8 @@
       "z": 4098.93,
       "h": 2.05,
       "w": 2.6,
-      "glassH": 2.2,
+      "glassH": 5.7,
+      "transomZ": 2.12,
       "doors": [
        -18.101,
        -11.681,
@@ -80099,7 +80104,8 @@
       "z": 4098.93,
       "h": 2.05,
       "w": 2.6,
-      "glassH": 2.2,
+      "glassH": 5.7,
+      "transomZ": 2.12,
       "doors": [
        -18.101,
        -11.681,
@@ -80230,7 +80236,8 @@
       "z": 4031.18,
       "h": 2.05,
       "w": 2.6,
-      "glassH": 2.2,
+      "glassH": 5.7,
+      "transomZ": 2.12,
       "doors": [
        -9.566,
        -3.146,
@@ -80363,7 +80370,8 @@
       "z": 4031.18,
       "h": 2.05,
       "w": 2.6,
-      "glassH": 2.2,
+      "glassH": 5.7,
+      "transomZ": 2.12,
       "doors": [
        -9.566,
        -3.146,
@@ -80496,7 +80504,8 @@
       "z": 4031.18,
       "h": 2.05,
       "w": 2.6,
-      "glassH": 2.2,
+      "glassH": 5.7,
+      "transomZ": 2.12,
       "doors": [
        -9.566,
        -3.146,
@@ -80627,7 +80636,8 @@
       "z": 4031.18,
       "h": 2.05,
       "w": 2.6,
-      "glassH": 2.2,
+      "glassH": 5.7,
+      "transomZ": 2.12,
       "doors": [
        -9.566,
        -3.146,
@@ -80758,7 +80768,8 @@
       "z": 4031.18,
       "h": 2.05,
       "w": 2.6,
-      "glassH": 2.2,
+      "glassH": 5.7,
+      "transomZ": 2.12,
       "doors": [
        -9.566,
        -3.146,
@@ -80889,7 +80900,8 @@
       "z": 4031.18,
       "h": 2.05,
       "w": 2.6,
-      "glassH": 2.2,
+      "glassH": 5.7,
+      "transomZ": 2.12,
       "doors": [
        -9.566,
        -3.146,
@@ -81020,7 +81032,8 @@
       "z": 4031.18,
       "h": 2.05,
       "w": 2.6,
-      "glassH": 2.2,
+      "glassH": 5.7,
+      "transomZ": 2.12,
       "doors": [
        -9.566,
        -3.146,
@@ -81153,7 +81166,8 @@
       "z": 4179.68,
       "h": 2.05,
       "w": 2.6,
-      "glassH": 2.2,
+      "glassH": 5.7,
+      "transomZ": 2.12,
       "doors": [
        -9.566,
        -3.146,
@@ -81286,7 +81300,8 @@
       "z": 4179.68,
       "h": 2.05,
       "w": 2.6,
-      "glassH": 2.2,
+      "glassH": 5.7,
+      "transomZ": 2.12,
       "doors": [
        -9.566,
        -3.146,
@@ -81420,7 +81435,8 @@
       "z": 4179.68,
       "h": 2.05,
       "w": 2.6,
-      "glassH": 2.2,
+      "glassH": 5.7,
+      "transomZ": 2.12,
       "doors": [
        -9.566,
        -3.146,
@@ -81557,7 +81573,8 @@
       "z": 4179.68,
       "h": 2.05,
       "w": 2.6,
-      "glassH": 2.2,
+      "glassH": 5.7,
+      "transomZ": 2.12,
       "doors": [
        -9.566,
        -3.146,
@@ -81690,7 +81707,8 @@
       "z": 4179.68,
       "h": 2.05,
       "w": 2.6,
-      "glassH": 2.2,
+      "glassH": 5.7,
+      "transomZ": 2.12,
       "doors": [
        -9.566,
        -3.146,
@@ -81827,7 +81845,8 @@
       "z": 4179.68,
       "h": 2.05,
       "w": 2.6,
-      "glassH": 2.2,
+      "glassH": 5.7,
+      "transomZ": 2.12,
       "doors": [
        -9.566,
        -3.146,
@@ -81976,7 +81995,8 @@
       "z": 3898.68,
       "h": 2.05,
       "w": 2.6,
-      "glassH": 2.2,
+      "glassH": 5.7,
+      "transomZ": 2.12,
       "doors": [
        -18.101,
        -11.681,
@@ -82131,7 +82151,8 @@
       "z": 3898.68,
       "h": 2.05,
       "w": 2.6,
-      "glassH": 2.2,
+      "glassH": 5.7,
+      "transomZ": 2.12,
       "doors": [
        -18.101,
        -11.681,
@@ -82284,7 +82305,8 @@
       "z": 3898.68,
       "h": 2.05,
       "w": 2.6,
-      "glassH": 2.2,
+      "glassH": 5.7,
+      "transomZ": 2.12,
       "doors": [
        -18.101,
        -11.681,
@@ -82438,7 +82460,8 @@
       "z": 3898.68,
       "h": 2.05,
       "w": 2.6,
-      "glassH": 2.2,
+      "glassH": 5.7,
+      "transomZ": 2.12,
       "doors": [
        -18.101,
        -11.681,
@@ -82593,7 +82616,8 @@
       "z": 3898.68,
       "h": 2.05,
       "w": 2.6,
-      "glassH": 2.2,
+      "glassH": 5.7,
+      "transomZ": 2.12,
       "doors": [
        -18.101,
        -11.681,
@@ -86747,8 +86771,8 @@
    },
    "counts": {
     "troughs": 1244,
-    "meshes": 15110,
-    "elements": 1714,
+    "meshes": 15100,
+    "elements": 1767,
     "collisions": 3849,
     "doors": 24,
     "removed": 18,

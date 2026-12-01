@@ -152,7 +152,13 @@ local function game(id)
             local r = rideOf[id]
             if g and r and r.sch then
                 local p = NC.rideAt(r.sch, nowT())
-                P[id].pos = { x = p.x, y = p.y, z = p.z - r.sch.dtrain + 0.01 }
+                if g == "first" and p.kind == "line" then  -- r34: the front window -- the body rides in the first car
+                    local tr = NC.trainAt(p.line, p.k, nowT())
+                    local fx, fy = NC.unitAt(p.line, tr.s, 0, p.k)
+                    P[id].pos = { x = fx, y = fy, z = p.z - r.sch.dtrain + 0.01 }
+                else
+                    P[id].pos = { x = p.x, y = p.y, z = p.z - r.sch.dtrain + 0.01 }
+                end
             end
             Wait(100)
         end
@@ -188,6 +194,17 @@ H.run(H.now + 40000)
 check("r31 body31: the game rides with its body: the server leaves it to the game (logged), no moves of its own",
     H.find("ride #1: player 1's game rides in the train %(view: a seat%); the body moved by its game, every frame %(watched every "
     .. "1000 ms: 40 m from the car 3 times in a row and this server moves it%)") ~= nil and #MOVES == moves0, #MOVES - moves0)
+-- r34: the front window: the game rides the body in the train's first car (21 m ahead of the rider's car): with its train,
+-- the watch leaves it alone
+local fromF, logF = #H.sent, #H.logs
+gameMoves[1] = "first"
+H.run(H.now + 12000)
+local farF = false
+for i = logF + 1, #H.logs do if H.logs[i]:find("m from the car %(line") then farF = true end end
+check("r34 body31: a body in the train's first car (the front window) is with its train: never counted away, never taken over",
+    #events("crystal_palace:ncart:body", 1, fromF) == 0 and not farF and #MOVES == moves0, { far = farF, moves = #MOVES - moves0 })
+gameMoves[1] = true
+H.run(H.now + 2000)
 -- 2. the game stops moving it (a frozen game): the watch finds it away three times, this server takes over (and says so)
 gameMoves[1] = false
 local from2 = #H.sent

@@ -155,7 +155,7 @@ end
 
 H.run(H.now + 500)
 check("r30 ncart server: the start line says the rides are in the train", H.find(
-    "ncart: 0%.28%.0: 4 lines, 24 stations, 28 seats in the car %(sector NCR%); trains 20 m/s, 1%.2 m/s2, 20 s at a stop; rides in "
+    "ncart: 0%.29%.0: 4 lines, 24 stations, 28 seats in the car %(sector NCR%); trains 20 m/s, 1%.2 m/s2, 20 s at a stop; rides in "
     .. "the train %(the body moved by the rider's game every frame; by this server every 2000 ms if not%)") ~= nil)
 
 -- the shared schedule: the same line in one leg; another line in eleven, the car's way continuous but for the change
@@ -407,7 +407,7 @@ check("r30 ncart server: a rider who drops: the ride ends (logged), nothing more
 H.command("cp_ncart", 0, {})
 H.run(H.now + 100)
 check("r30 ncart server: /cp_ncart prints the rides in the train and in the car, the skips, the lost views, the moves",
-    H.find("ncart: NCART 0%.28%.0 on the server's wall clock .-; rides in the train: in the train 5, in the car 2 %(fell back 2%), "
+    H.find("ncart: NCART 0%.29%.0 on the server's wall clock .-; rides in the train: in the train 5, in the car 2 %(fell back 2%), "
         .. "skipped 1, views lost 1, body moves %d+ %(0 failed%)") ~= nil)
 check("r30 ncart server: no Lua errors", (H.errors or 0) == 0, H.errors)
 return results

@@ -13,7 +13,7 @@ local tps, cams, camSeq = {}, {}, 0
 local view = { held = false, active = nil, activations = 0, deactivations = 0 }
 local freeze = {}
 local sent, keys, docs = {}, {}, {}
-local ENG = { delay = 0, refuse = false }
+local ENG = { delay = 0, refuse = false, camLag = 0, kick = nil }   -- r34: camLag (a view's move on the body a frame late), kick
 
 local function mono() return H.now / 1000 end
 local function onBody(b, o)
@@ -68,7 +68,9 @@ Open77 = {
         teleport = function(x, y, z, heading)
             if ENG.refuse then return false, "travel_unavailable_on_this_host" end
             tps[#tps + 1] = { x = x, y = y, z = z, yaw = heading, at = H.now }
-            SetTimeout(8 + 16 * ENG.delay, function() body.x, body.y, body.z, body.yaw = x, y, z, heading end)
+            local kick = ENG.kick                -- r34: the game puts the body this far off once (a glitch to be told)
+            ENG.kick = nil
+            SetTimeout(8 + 16 * ENG.delay, function() body.x, body.y, body.z, body.yaw = x + (kick or 0), y, z, heading end)
             return true
         end,
     },
@@ -86,7 +88,14 @@ Open77 = {
         setTransform = function(id, a, b)
             local c = cams[id]
             if not c then return false, "invalid_camera_id" end
-            if c.attached then c.off, c.rot = a.position, a.rotation else c.pos = { x = a.x, y = a.y, z = a.z } end
+            if c.attached then
+                c.sets = (c.sets or 0) + 1
+                if ENG.camLag > 0 then             -- r34: the game takes the view's new place on the body a frame late
+                    SetTimeout(16 * ENG.camLag, function() c.off, c.rot = a.position, a.rotation end)
+                else
+                    c.off, c.rot = a.position, a.rotation
+                end
+            else c.pos = { x = a.x, y = a.y, z = a.z } end
             return true
         end,
         detachFrom = function(id) if cams[id] then cams[id].attached = false cams[id].detachedAt = H.now end return true end,
@@ -198,6 +207,17 @@ check("r31 ride31: the measures every 10 s: the body moved with the car, the dra
     .. "the same frame", H.find("ride #51: the body over the last 1%d s: %d+ frame%(s%), moved with the car in %d+, standing in %d+, 0 "
     .. "move%(s%) refused; the drawn view against the car: at most 0%.00 m off %(on average 0%.00 m, 0 frame%(s%) over 0%.25 m%); the "
     .. "move the game drew: the same frame's %d+") ~= nil)
+-- r34: a frame the game drew a metre and a half off the car: told (what the ride was doing then)
+for _ = 1, 400 do
+    if NC.trainAt(sch.legs[1].line, sch.legs[1].k, nowT()).state ~= "dwell" then break end
+    H.run(H.now + 100)
+end
+H.run(H.now + 300)
+ENG.kick = 1.5
+H.run(H.now + 600)
+check("r34 ride31: a frame drawn a metre or more off the car is told (the leg, the view, the frame's time)",
+    H.find("ride #51: a frame 1%.50 m off the car %(1 of at most 6 said%): [%d.]+ s into the ride, leg 1 %(line%), view a seat, this "
+    .. "frame %d+ ms") ~= nil)
 -- the game draws the body's move a frame later: the car's props follow that move
 ENG.delay = 1
 for _ = 1, 200 do
@@ -242,6 +262,20 @@ local tA = NC.rideAt(sch, firstBay.t0 + 0.001)
 check("r31 ride31: the lift table waits in the Palace Line's bay before the car comes (its track's top the bay's floor, logged)",
     #track == 1 and math.abs(track[1].pos.z - (tA.z - sch.dtrain - 0.305)) < 0.05 and H.find("ride #52: the lift table waiting in the bay") ~= nil,
     track[1] and track[1].pos)
+-- r34: up the spur the body (and the view on it) turns smoothly: no step of the polyline's turns (5.8 deg in a frame)
+local spurLeg = nil
+for _, g in ipairs(sch.legs) do if g.kind == "spur" then spurLeg = spurLeg or g end end
+H.run(H.now + math.floor((spurLeg.t0 - nowT() - 1.0) * 1000))
+local sp0 = #tps
+H.run(H.now + math.floor((spurLeg.t1 - nowT() + 0.5) * 1000))
+local worstTurn, nTurn = 0, 0
+for i = sp0 + 2, #tps do
+    local d = math.abs(((tps[i].yaw - tps[i - 1].yaw) + 180) % 360 - 180)
+    if d > worstTurn then worstTurn = d end
+    nTurn = nTurn + 1
+end
+check("r34 ride31: off the line and up the spur the body turns smoothly: at most a degree a frame (worst "
+    .. ("%.2f"):format(worstTurn) .. " deg)", nTurn > 500 and worstTurn < 1.0, { frames = nTurn, worst = worstTurn })
 H.run(H.now + math.floor((liftLeg.t0 - nowT() + 0.5) * 1000))
 local yaws, okYaw = {}, true
 local tl = H.now
@@ -303,6 +337,49 @@ deliver("crystal_palace:ncart:release", { id = 53, why = "arrived", place = true
 H.run(H.now + 800)
 deliver("crystal_palace:ncart:ride", { op = "end", id = 53, why = "arrived" })
 H.run(H.now + 500)
+-- r34: the front window, the game taking the view's place on the body a frame late: the body rides in the train's first car
+-- (its nose ahead of the view), the view's place on it never moves while the train runs -- no shake on the curves
+ENG.camLag = 1
+b = N.stations.NC2.board
+body.x, body.y, body.z = b.x, b.y, b.z
+H.run(H.now + 1500)
+S_VIEW = nil
+local schF, kF = start(54, "NC2", "NC5", { u = 1, slot = 3, side = 1, j = 1 }, 1, 1)
+H.run(H.now + 2500)
+local camF = nil
+for id, c in pairs(cams) do if c.attached and view.active == id then camF = c end end
+for _ = 1, 2 do keys.cp_ncart_view.fn() H.run(H.now + 50) end       -- a seat -> the aisle -> the front window
+H.run(H.now + 500)
+for _ = 1, 400 do
+    if NC.trainAt("PL", kF, nowT()).state ~= "dwell" then break end
+    H.run(H.now + 100)
+end
+H.run(H.now + 1500)
+local sets0 = camF and camF.sets or 0
+local worstFirst, nF = 0, 0
+for _ = 1, 40 do
+    H.run(H.now + 250)
+    local q = tps[#tps]
+    local tr = NC.trainAt("PL", kF, nowT())
+    local fx, fy = NC.unitAt("PL", tr.s, 0, kF)
+    if q then worstFirst = math.max(worstFirst, math.sqrt((q.x - fx) ^ 2 + (q.y - fy) ^ 2)) nF = nF + 1 end
+end
+local half = (tonumber(N.train and N.train.unitLen) or 20.747) / 2.0 - 0.9
+check("r34 ride31: the front window: the body in the train's first car (within 0.6 m of its middle; worst " ..
+    ("%.2f"):format(worstFirst) .. " m), the view at its nose", camF and nF >= 30 and worstFirst < 0.6 and
+    math.abs(camF.off.y - half) < 0.01 and math.abs(camF.off.x) < 1e-6 and H.find("ride #54: the view: the front window") ~= nil,
+    { worst = worstFirst, off = camF and camF.off })
+check("r34 ride31: ...the view's place on the body never moves while the train runs (no new place in 10 s)", camF and
+    camF.sets == sets0, camF and (camF.sets - sets0))
+H.run(H.now + 8000)
+check("r34 ride31: ...and the drawn view stays on the car though the game takes the view's moves a frame late (the measures: "
+    .. "0.00 m off)", H.find("ride #54: the body over the last 1%d s: %d+ frame%(s%), moved with the car in %d+, standing in %d+, 0 "
+    .. "move%(s%) refused; the drawn view against the car: at most 0%.0%d m off") ~= nil)
+deliver("crystal_palace:ncart:release", { id = 54, why = "arrived", place = true })
+H.run(H.now + 800)
+deliver("crystal_palace:ncart:ride", { op = "end", id = 54, why = "arrived" })
+H.run(H.now + 500)
+ENG.camLag = 0
 check("r31 ride31: no Lua errors", (H.errors or 0) == 0, H.errors)
 return results
 end

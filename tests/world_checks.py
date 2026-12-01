@@ -5341,9 +5341,9 @@ for s_ in NCS_:
     if not ps_:
         _bad_psd.append((s_["id"], "no record"))
         continue
-    # the collision: the whole edge, floor to 4.6 m
+    # the collision: the whole edge, floor to 4.6 m (r34: to the ceiling, 5.7 m)
     for sv in [-35.0 + 2.5 * k_ for k_ in range(29)]:
-        for dz in (0.3, 1.2, 2.4, 4.2):
+        for dz in (0.3, 1.2, 2.4, 4.2, 5.5):
             if not hits_n(_st_xy(s_, sv, _PSD_T) + (zp_ + dz,), lambda n_: n_.endswith("platform screen collision")):
                 _bad_psd.append((s_["id"], sv, dz))
                 break
@@ -5351,37 +5351,47 @@ for s_ in NCS_:
     got_ = sorted(round(d_ * ps_["dir"], 3) for d_ in ps_["doors"])
     if len(ps_["doors"]) != 4 or any(abs(a_ - b_) > 0.01 for a_, b_ in zip(got_, _want_off)):
         _bad_door.append((s_["id"], ps_["doors"], ps_["dir"]))
-    # its glass: the runs between the doorways, none inside one
+    # its glass: the runs between the doorways, none inside one -- r34: from the floor to the ceiling (5.7 m: the mesh is 6 m
+    # tall, scaled 0.95), and a transom over each doorway from 2.12 m to the ceiling
     for o_ in _mesh_by.get(nm_ + " platform screen", []):
         x_, y_, z_ = design(o_["Transform"]["Position"])
         sv_, tv_ = _st_st(s_, x_, y_)
         if abs(tv_ - (_PSD_T + 0.206 - 0.401)) > 0.01:           # the mesh's pivot: its wall line less its depth (0.401)
             _bad_psd.append((s_["id"], "glass off the line", round(tv_, 3)))
+        sc_ = (o_["Transform"].get("Scale") or {}).get("Z", 1.0)
+        if abs(z_ - zp_) > 0.01 or abs(sc_ * 6.0 - 5.7) > 0.01:
+            _bad_psd.append((s_["id"], "glass not floor to ceiling", round(z_ - zp_, 3), round(sc_ * 6.0, 3)))
     if len(_mesh_by.get(nm_ + " platform screen", [])) < 5:
         _bad_psd.append((s_["id"], "glass runs", len(_mesh_by.get(nm_ + " platform screen", []))))
+    _tr_ = _mesh_by.get(nm_ + " platform screen transom", [])
+    _tr_s = []
+    for o_ in _tr_:
+        x_, y_, z_ = design(o_["Transform"]["Position"])
+        sv_, tv_ = _st_st(s_, x_, y_)
+        sc_ = (o_["Transform"].get("Scale") or {}).get("Z", 1.0)
+        _tr_s.append(sv_)
+        if abs(tv_ - (_PSD_T + 0.206 - 0.401)) > 0.01 or abs(z_ - (zp_ + 2.12)) > 0.01 or abs(z_ + sc_ * 6.0 - (zp_ + 5.7)) > 0.01:
+            _bad_psd.append((s_["id"], "a transom off its place", round(tv_, 3), round(z_ - zp_, 3), round(sc_ * 6.0, 3)))
+    for d_ in ps_["doors"]:
+        if not any(abs((d_ - 1.3) - sv_) < 0.01 or abs((d_ + 1.3) - sv_) < 0.01 for sv_ in _tr_s):
+            _bad_psd.append((s_["id"], "no transom over the doorway at", d_))
+    if len(_tr_) != len(ps_["doors"]):
+        _bad_psd.append((s_["id"], "transoms", len(_tr_)))
     # the boarding point and the arrival point behind the screen, clear of the stairs' turned flight
     for what_, pt_ in (("board", s_["board"]), ("arrive", s_["arrive"])):
         sv_, tv_ = _st_st(s_, pt_[0], pt_[1])
         kp_ = (s_.get("entrance") or {}).get("keep")
         if tv_ < _PSD_T + 0.6 or (kp_ and kp_[0] - 1.0 < sv_ < kp_[1] + 1.0):
             _bad_pts.append((s_["id"], what_, round(sv_, 2), round(tv_, 2), kp_))
-    # the boards: two, the timetable's body and its screen at each, as recorded
+    # the boards: two (three at a penthouse hall), as recorded -- r34: the game's own NCART timetable device at each (its own
+    # countdown under the panel each game puts over it); r31's plain body and screen ("off": black) gone
     brd_ = s_.get("boards") or []
-    bodies_ = _mesh_by.get(nm_ + " timetable", [])
-    screens_ = _mesh_by.get(nm_ + " timetable screen", [])
     _nb_ = 3 if E31_kind(s_) == "unit" else 2                     # a penthouse hall's board too
-    _hb_ = [o_ for k_, v_ in _mesh_by.items() if k_.endswith(" hall timetable") and k_ != nm_ + " timetable"
-            and E31_kind(s_) == "unit" for o_ in v_]
-    _hs_ = [o_ for k_, v_ in _mesh_by.items() if k_.endswith(" hall timetable screen") and k_ != nm_ + " timetable screen"
-            and E31_kind(s_) == "unit" for o_ in v_]
-    _hb_ = [o_ for o_ in _hb_ if any(math.dist(design(o_["Transform"]["Position"])[:2], b_[:2]) < 0.01 for b_ in brd_)]
-    _hs_ = [o_ for o_ in _hs_ if any(math.dist(design(o_["Transform"]["Position"])[:2], b_[:2]) < 0.01 for b_ in brd_)]
-    if len(brd_) != _nb_ or len(bodies_) + len(_hb_) != _nb_ or len(screens_) + len(_hs_) != _nb_:
-        _bad_brd.append((s_["id"], len(brd_), len(bodies_), len(screens_)))
-    else:
-        for b_ in brd_:
-            if not any(math.dist(design(o_["Transform"]["Position"])[:2], b_[:2]) < 0.01 for o_ in screens_ + _hs_):
-                _bad_brd.append((s_["id"], "a screen not at its board", b_[:2]))
+    _dev_ = [e_ for e_ in _els_tt if any(math.dist(design(e_["Transform"]["Position"])[:2], b_[:2]) < 0.01 and
+                                         abs(design(e_["Transform"]["Position"])[2] - b_[2]) < 0.01 for b_ in brd_)]
+    _plain_ = _mesh_by.get(nm_ + " timetable", []) + _mesh_by.get(nm_ + " timetable screen", [])
+    if len(brd_) != _nb_ or len(_dev_) != _nb_ or _plain_:
+        _bad_brd.append((s_["id"], len(brd_), len(_dev_), len(_plain_)))
     # the ring lines' stairs: their last flight turned along the platform; no step comes down at the track
     E_ = s_.get("entrance") or {}
     if E_.get("kind") in ("radial", "hall"):
@@ -5423,16 +5433,18 @@ for s_ in NCS_:
             gs_, gt_ = _st_st(s_, gx_, gy_)
             if abs(gs_ - tn_["gate_s"]) > 0.05 or gt_ < _PSD_T + 0.8:
                 _bad_gate.append((s_["id"], round(gs_, 2), round(gt_, 2), tn_["gate_s"]))
-ok("a platform screen along every platform's edge: its collision the whole length (s -35..35), floor to 4.6 m",
+ok("a platform screen along every platform's edge: its collision the whole length (s -35..35), floor to the ceiling (r34); "
+   "its glass from the floor to the ceiling (5.7 m), a glass transom over every doorway (2.12 m up to the ceiling)",
    not _bad_psd and len(NCS_) == 24, _bad_psd[:3])
 ok("its doorways where a standing train's four passenger doors are (two a car: %s m from its middle along its way)" %
    ", ".join("%.2f" % v_ for v_ in _want_off), not _bad_door, _bad_door[:3])
 ok("every boarding and arrival point on the platform's side of the screen and clear of the stairs' turned flight",
    not _bad_pts, _bad_pts[:3])
-ok("the boards: two a station (three at the penthouse halls' five), the timetable's body and its screen (off) where the "
-   "layout says (each game draws on them)",
+ok("the boards: two a station (three at the penthouse halls' five), the game's NCART timetable device where the layout says "
+   "(r34: each game draws its countdown over it, or the device's own shows -- never a black board)",
    not _bad_brd, _bad_brd[:3])
-ok("no NcartTimetable device left (its own clock never matched our trains)", not _els_tt, len(_els_tt))
+ok("r34: one NcartTimetable device a board (53), none elsewhere", len(_els_tt) == sum(len(s_.get("boards") or []) for s_ in NCS_)
+   == 53, len(_els_tt))
 ok("the ring lines' stairs (11 radial, 2 halls): the last flight turned along the platform -- the foot faces along it, no "
    "step nearer the track than the landing, the landing walked on, filled under, its track edge guarded",
    not _bad_turn and not _bad_stepT and sum(1 for s_ in NCS_ if (s_.get("entrance") or {}).get("kind") in ("radial", "hall")) == 13,

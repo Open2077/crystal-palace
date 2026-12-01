@@ -30,7 +30,7 @@
 --     the car comes out facing the way it went in and runs back down the other spur tail first (the view turns with it).
 -- Logged as "[crystal_palace] ncart: ..." in the game's Open77 log: the start line, the trains coming out and going in,
 -- the prompt, the list, every ride, every failure (at most once a minute each); /cp_ncart_client prints the state.
-local VERSION = "0.28.0"
+local VERSION = "0.29.0"
 local NEAR_M = 170.0              -- the trains come out this close to a station's boarding point ...
 local FAR_M = 200.0               -- ... and go in beyond this
 local TRAIN_R = 260.0             -- a train's props exist while its middle is this close to the player
@@ -448,6 +448,8 @@ local PROPS_WAIT_MS = 1500             -- ... and the car's interior drawn (this
 local LAG_SAMPLES = 24                 -- the drawn move: decided again every this many measured frames ...
 local LAG_SHARE = 0.75                 -- ... by the share of them that agree
 local TM_EVERY_MS = 10000              -- the ride's measures said every 10 s
+local GLITCH_M, GLITCH_MAX = 1.0, 6    -- r34: a frame whose view is this far off the car is told (this many a ride)
+local FX_EVERY_MS = 100                -- the platforms the car passes: their doors and boards this often
 
 local function camApi()
     local C = type(Open77) == "table" and Open77.camera or nil
@@ -531,18 +533,9 @@ local function viewLocal(r, p, T)
         off, rot = { x = 1.25, y = -3.0, z = up + 1.15 }, { yaw = 70.0, pitch = -0.86, roll = 0.0 }
     elseif v == 2 then                                       -- standing in the aisle at the back, looking along the car
         off, rot = { x = 0.0, y = -7.5, z = up + 1.62 }, { yaw = 0.0, pitch = -2.92, roll = 0.0 }
-    elseif v == 3 then                                       -- the front window: the train's (its first car's) nose
-        local half = (tonumber(TR.unitLen) or 20.747) / 2.0 - 0.9
+    elseif v == 3 then                                       -- the front window: the nose of the car p (r34: viewCar puts
+        local half = (tonumber(TR.unitLen) or 20.747) / 2.0 - 0.9   -- the body in the train's first car for this view)
         off, rot = { x = 0.0, y = half, z = up + 2.1 }, { yaw = 0.0, pitch = -1.91, roll = 0.0 }
-        if not p.link and p.line and p.k then                -- in a train: its first car's nose, in this car's frame
-            local tr = NC.trainAt(p.line, p.k, T)
-            local nx, ny, nh = NC.unitAt(p.line, tr.s, 0, p.k)
-            local h, nr = math.rad(p.hdg), math.rad(nh)
-            local ex, ey = nx + math.cos(nr) * half - p.x, ny + math.sin(nr) * half - p.y
-            off.x = ex * math.sin(h) - ey * math.cos(h)
-            off.y = ex * math.cos(h) + ey * math.sin(h)
-            rot.yaw = wrap180(nh - p.hdg)
-        end
     else                                                     -- outside, behind the rider's car
         local back = (tonumber(TR.unitLen) or 20.747) / 2.0 + 13.0
         off, rot = { x = 0.0, y = -back, z = up + 2.5 }, { yaw = 0.0, pitch = -2.48, roll = 0.0 }
@@ -551,6 +544,22 @@ local function viewLocal(r, p, T)
         off.x, off.y, rot.yaw = -off.x, -off.y, wrap180(rot.yaw + 180.0)
     end
     return off, rot
+end
+
+--- r34: the car the view is in: the front window (view 3) in a train is its first car's -- the body goes there, so that
+--- the view's place on the body never changes while the train runs (r31 put the body in the rider's car and moved the view
+--- on it every frame, towards the first car's nose: on the curves the game took that move a frame late -- up to a metre
+--- off the car, 9 frames in 10 s on the Penthouse Line, the owner's "still shaking around ... on low fps"). Every other
+--- view: the rider's car p.
+local function viewCar(r, p, T)
+    if (r.view or 1) ~= 3 or p.link or not p.line or not p.k or (r.sch and r.sch.unit or 0) == 0 then return p end
+    local tr = NC.trainAt(p.line, p.k, T)
+    if not tr then return p end
+    local nx, ny, nh = NC.unitAt(p.line, tr.s, 0, p.k)
+    local q = {}
+    for k, v in pairs(p) do q[k] = v end
+    q.x, q.y, q.hdg, q.unit = nx, ny, nh, 0
+    return q
 end
 
 local tablePut                                                 -- r31: the lift table (below)
@@ -849,17 +858,15 @@ end
 --- r31: which move did the game draw last frame? The view it drew (Open77.camera.view) against where each recent move put
 --- the body (and the eye on it): the same frame's (L 0), the one before (1), two before (2). The car's props are put by
 --- the move L frames back. Also how far the drawn view was from where this game drew the car (the floor's shake).
-local function measureClient(r, C)
+local function measureClient(r, C, fms)
     local fr = r.frames
     if #fr < 4 or type(C.view) ~= "function" then return end
     local okV, v = pcall(C.view)
     local vp = okV and type(v) == "table" and type(v.position) == "table" and v.position or nil
     if not vp or type(vp.x) ~= "number" then return end
     local last = fr[#fr]
-    if r.lastVp then
-        local step = d3(vp, r.lastVp)
-        if (r.viewSkip or 0) == 0 then tmAdd(r, function(m) if step > m.stepMax then m.stepMax = step end end) end
-    end
+    local step = r.lastVp and d3(vp, r.lastVp) or 0.0
+    if r.lastVp and (r.viewSkip or 0) == 0 then tmAdd(r, function(m) if step > m.stepMax then m.stepMax = step end end) end
     r.lastVp = { x = vp.x, y = vp.y, z = vp.z }
     if (r.viewSkip or 0) > 0 then
         r.viewSkip = r.viewSkip - 1
@@ -874,6 +881,15 @@ local function measureClient(r, C)
             if off > m.offMax then m.offMax = off end
             if off > 0.25 then m.over = m.over + 1 end
         end)
+        -- r34: a frame whose view was a metre or more off the car: what the ride was doing then (6 a ride at most)
+        if off >= GLITCH_M and (r.glitches or 0) < GLITCH_MAX then
+            r.glitches = (r.glitches or 0) + 1
+            local p = qd.p or {}
+            log("ride #%s: a frame %.2f m off the car (%d of at most %d said): %.1f s into the ride, leg %s (%s), view %s, "
+                .. "this frame %d ms, the view's step %.2f m; the view at %.2f %.2f %.2f, the body asked at %.2f %.2f %.2f "
+                .. "turned %.1f", tostring(r.id), off, r.glitches, GLITCH_MAX, (qd.T or 0) - (r.sch.Tb or 0), tostring(p.leg),
+                tostring(p.kind), VIEWS[r.view or 1], fms or -1, step, vp.x, vp.y, vp.z, qd.x, qd.y, qd.z, qd.yaw)
+        end
     end
     -- the drawn move
     local best, bestL, second = math.huge, nil, math.huge
@@ -906,9 +922,10 @@ local function measureClient(r, C)
 end
 
 --- r31: the body to where the car is this frame (when the car moves: a standing car's body stays put, so the game can
---- bring new entities in). true when moved (or standing), false when the move was refused
-local function bodyStep(r, TV, p, T, force)
-    local bx, by, bz, yaw = bodyOf(r, p)
+--- bring new entities in). true when moved (or standing), false when the move was refused. r34: pv, the car the view is
+--- in (viewCar: the body's place); p, the rider's car (its props follow the move)
+local function bodyStep(r, TV, p, pv, T, force)
+    local bx, by, bz, yaw = bodyOf(r, pv or p)
     local q = r.req[#r.req]
     local move = force or not q or (bx - q.x) ^ 2 + (by - q.y) ^ 2 + (bz - q.z) ^ 2 > 1e-6 or math.abs(wrap180(yaw - q.yaw)) > 0.02
     if not move then
@@ -1010,16 +1027,17 @@ local function rideFrame(r, C, TV)
         if fms > m.frameMax then m.frameMax = fms end
         if fms > 100 then m.slow = m.slow + 1 end
     end)
-    local off, rot = viewLocal(r, p, T)
+    local pv = viewCar(r, p, T)                                 -- r34: the car the view is in (the body's place)
+    local off, rot = viewLocal(r, pv, T)
     fxCall("rideFrame", r, p, T)                                -- r31: the ride's sounds, the car's screens
-    if not r.fxAt or nowMs() - r.fxAt >= 100 then               -- r31: the platforms the car passes (their doors, boards)
+    if not r.fxAt or nowMs() - r.fxAt >= FX_EVERY_MS then       -- r31: the platforms the car passes (their doors, boards)
         r.fxAt = nowMs()
         fxCall("step", p.x, p.y, p.z, T, true, r.own)
     end
     if r.body == "client" then
-        measureClient(r, C)
-        local changed = camStep(r, C, p, off, rot)
-        if not r.stopBody and not bodyStep(r, TV, p, T, changed) and (r.tpFails or 0) >= 3 then
+        measureClient(r, C, fms)
+        local changed = camStep(r, C, pv, off, rot)
+        if not r.stopBody and not bodyStep(r, TV, p, pv, T, changed) and (r.tpFails or 0) >= 3 then
             bodyToServer(r, C, "this game's moves of the body refused: " .. tostring(r.tpWhy))
         end
     end
@@ -1041,7 +1059,7 @@ local function rideFrame(r, C, TV)
         carsAt(r, prev.p)
         rideTrains(r, prev.T, prev.p.x, prev.p.y, prev.p.z)
         local prevEye = r.eye
-        camStep(r, C, p, off, rot)
+        camStep(r, C, pv, off, rot)
         viewMeasure(r, C, r.eye, prevEye)
         r.prevPose = { p = p, T = T }
     end
@@ -1079,6 +1097,7 @@ local function trainLoop(r)
                     r.retaken = (r.retaken or 0) + 1
                     misses = 0
                     log("ride #%s: the view was taken back into the car (%d)", tostring(r.id), r.retaken)
+                    r.viewSkip = math.max(r.viewSkip or 0, 2)  -- r34: the cut back in is no shake
                 else
                     misses = misses + 1
                     if misses >= LOST_AFTER then
@@ -1147,14 +1166,14 @@ local function trainOn(r, msg)
         local t0 = nowMs()
         while propsDrawn(ids) == false and nowMs() - t0 < PROPS_WAIT_MS do Wait(50) end
         local drawnMs = nowMs() - t0
-        -- the body onto the car's floor
+        -- the body onto the car's floor (r34: the floor of the car the view is in)
         T = clockT()
         p = NC.rideAt(sch, T)
-        local okB = bodyStep(r, TV, p, T, true)
+        local okB = bodyStep(r, TV, p, viewCar(r, p, T), T, true)
         if not okB then
             r.body, r.bodyWhy = "server", "this game's move of the body refused: " .. tostring(r.tpWhy)
         else
-            local bx, by, bz = bodyOf(r, p)
+            local bx, by, bz = bodyOf(r, viewCar(r, p, T))
             t0 = nowMs()
             while nowMs() - t0 < START_WAIT_MS do
                 local hx, hy, hz = here()
@@ -1162,8 +1181,9 @@ local function trainOn(r, msg)
                 Wait(CrystalPalace.frameMs or 0)
                 T = clockT()
                 p = NC.rideAt(sch, T)
-                bx, by, bz = bodyOf(r, p)
-                bodyStep(r, TV, p, T, false)
+                local pv = viewCar(r, p, T)
+                bx, by, bz = bodyOf(r, pv)
+                bodyStep(r, TV, p, pv, T, false)
             end
             local hx, hy, hz = here()
             log("ride #%s: the body on the car's floor in %d ms (%s; the car's own props drawn in %d ms)", tostring(r.id),
@@ -1172,13 +1192,14 @@ local function trainOn(r, msg)
         end
     end
     -- the view: on the body (this game moves it) or in the world (the server does)
-    local off, rot = viewLocal(r, p, T)
+    local pv0 = viewCar(r, p, T)
+    local off, rot = viewLocal(r, pv0, T)
     local ok, id, err
     if r.body == "client" then
         ok, id, err = pcall(C.create, { attachTo = 0, offset = off, rotation = rot, fov = 72 })
         if ok and id then r.camOff, r.camRot = off, rot end
     else
-        local bx, by, bz, yaw = bodyOf(r, p)
+        local bx, by, bz, yaw = bodyOf(r, pv0)
         local eye = onBody(bx, by, bz, yaw, off)
         ok, id, err = pcall(C.create, { position = eye, rotation = { yaw = wrap180(yaw + rot.yaw), pitch = rot.pitch, roll = 0.0 },
                                         fov = 72 })
@@ -1199,6 +1220,7 @@ local function trainOn(r, msg)
     if r.body == "client" then holdTurn(r, true) end
     hidePuppet(true)
     r.frameAt = nowMs()
+    r.viewSkip = math.max(r.viewSkip or 0, 2)          -- r34: the cut into the car (the game's last view was the platform's)
     fxCall("rideStart", r)                                      -- r31: the car's own sounds and screens
     CreateThread(function() trainLoop(r) end)
     log("ride #%s: in train %s of the %s (%s, %d legs, %.0f s), view %s; the body moved by %s", tostring(r.id), tostring(msg.k),
