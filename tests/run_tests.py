@@ -469,7 +469,22 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
                              ("client ncart fx (r31: a game without world screens)", "ncart_fx_client_test.lua",
                               ("shared/config.lua", "shared/ncart.lua", "client/clock.lua", "client/ncart.lua", "client/ncart_fx.lua")),
                              ("client map (r29: the palace's map at its boards and /palacemap)", "maps_client_test.lua",
-                              ("client/maps.lua",))):
+                              ("client/maps.lua",)),
+                             ("client city timetable (r33: NCART in Night City -- the game's own network, six lines, one train "
+                              "each, the journeys between every two stations)", "citycart_shared_test.lua",
+                              ("shared/citycart_data.lua", "shared/citycart.lua")),
+                             ("server city journeys (r33: NCART in Night City -- the journeys, the changes, the seats, the rider "
+                              "in the train, skip, a lost view, a silent game, a body left behind, leaving the station)",
+                              "citycart_server_test.lua", ("shared/config.lua", "server/main.lua", "shared/citycart_data.lua",
+                                                           "shared/citycart.lua", "server/citycart.lua")),
+                             ("client city trains (r33: NCART in Night City in the game -- the trains on the city's rails, the "
+                              "card, the stop list, the ride: the body with the car, the views, skip, the release, the server's "
+                              "word, a lost view)", "citycart_client_test.lua",
+                              ("shared/citycart_data.lua", "shared/citycart.lua", "client/clock.lua", "client/citycart.lua")),
+                             ("client city trains (r33: a game without scripted cameras)", "citycart_client_test.lua",
+                              ("shared/citycart_data.lua", "shared/citycart.lua", "client/clock.lua", "client/citycart.lua")),
+                             ("client city trains (r33: a game without props)", "citycart_client_test.lua",
+                              ("shared/citycart_data.lua", "shared/citycart.lua", "client/clock.lua", "client/citycart.lua"))):
     if ONLY and ONLY not in title:
         continue
     lua = runtime()
@@ -518,6 +533,10 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
         lua.execute("NCART_TRAIN_MODE = 'nocamera'")
     if "ncart fx" in title and "without world screens" in title:
         lua.execute("NCART_FX_MODE = 'noscreens'")
+    if " city " in title and "without scripted cameras" in title:   # r33
+        lua.execute("CITY_MODE = 'nocamera'")
+    if " city " in title and "without props" in title:
+        lua.execute("CITY_MODE = 'noprops'")
     if "his voice with Web Audio" in title:
         lua.execute("BRENDAN_MODE = 'pageaudio'")
     if "its sounds with Web Audio" in title:
@@ -551,6 +570,9 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
         "-nounix" if "without a wall clock" in title else
         "-serveraudio" if "r26's Play3DSound" in title else "-noaudio" if "without the audio API" in title else
         "-pageaudio" if "with Web Audio on" in title and not title.startswith("client audio") else "") + "-test.log"
+    if " city " in title:                     # r33: NCART in Night City
+        logname = title.split(" ")[0] + "-city-" + title.split(" ")[2].split("(")[0] + (
+            "-nocamera" if "without scripted cameras" in title else "-noprops" if "without props" in title else "") + "-test.log"
     with open(os.path.join(here, logname), "w") as f:
         f.write("\n".join(logs[i] for i in range(1, len(logs) + 1)) + "\n")
     print("  (%d log lines in %s)" % (len(logs), logname))

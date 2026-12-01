@@ -380,6 +380,9 @@ NEED_CCTV=0; [ -f "$KIT/resources/crystal_palace/server/cctv.lua" ] && NEED_CCTV
 NEED_VIEW=0; [ -f "$KIT/resources/crystal_palace/server/cctv_view.lua" ] && NEED_VIEW=1; viewline=""
 # r29: NCART's line (kits with server/ncart.lua) and the extra packages' start lines
 NEED_NCART=0; [ -f "$KIT/resources/crystal_palace/server/ncart.lua" ] && NEED_NCART=1; ncartline=""
+# r33: NCART in Night City -- the kit's own station count (shared/citycart_data.lua: one "Cnn = { name" a station)
+NEED_CITY=0; [ -f "$KIT/resources/crystal_palace/server/citycart.lua" ] && NEED_CITY=1; cityline=""
+KIT_CITY_STATIONS="$( { grep -o 'C[0-9][0-9] = { name' "$KIT/resources/crystal_palace/shared/citycart_data.lua" 2>/dev/null || true; } | wc -l | tr -d ' ')"
 declare -A PKG_SEEN=()
 pkgs_seen() { local r; for r in ${EXTRA_PKGS[@]+"${EXTRA_PKGS[@]}"}; do [ -n "${PKG_SEEN[$r]:-}" ] || return 1; done; return 0; }
 pkgs_look() { local r; for r in ${EXTRA_PKGS[@]+"${EXTRA_PKGS[@]}"}; do [ -n "${PKG_SEEN[$r]:-}" ] || PKG_SEEN[$r]="$(grep -a -m1 -E "\[resource:$r\] (started|failed)" <<<"$1" || true)"; done; }
@@ -410,12 +413,14 @@ while [ "$(date +%s)" -lt "$deadline" ]; do
   [ -n "$provline" ] || provline="$(grep -a -m1 -E "\[resource:$CCTV_PROVIDER\] (started|failed)" <<<"$out" || true)"
   [ -n "$viewline" ] || viewline="$(grep -a -m1 -E '\[crystal_palace\] cctv view: (on|OFF \(config\.cctv\.view\.enabled\)) -- [0-9]+ camera\(s\)' <<<"$out" || true)"
   [ -n "$ncartline" ] || ncartline="$(grep -a -m1 -E '\[crystal_palace\] ncart: [0-9.]+: [0-9]+ lines, [0-9]+ stations' <<<"$out" || true)"
+  [ -n "$cityline" ] || cityline="$(grep -a -m1 -E '\[crystal_palace\] city: [0-9.]+: [0-9]+ stations, [0-9]+ lines' <<<"$out" || true)"
   pkgs_look "$out"
   if [ -n "$listening" ] && [ -n "$world" ] && [ -n "$casino" ] && [ -n "$lights" ] && [ -n "$skyport" ] && [ -n "$travel" ] && [ -n "$station" ] && [ -n "$sky" ] && [ -n "$hotel" ] \
      && [ -n "$lifts" ] && [ -n "$doors" ] && [ -n "$games" ] && [ -n "$gamesline" ] \
      && { [ "$NEED_BRENDAN" = 0 ] || [ -n "$brendanline" ]; } && { [ "$NEED_AIRLOCK" = 0 ] || [ -n "$airlockline" ]; } \
      && { [ "$NEED_CCTV" = 0 ] || [ -n "$cctvline" ]; } && { [ "$CCTV_ENABLE" = 0 ] || [ -n "$provline" ]; } \
-     && { [ "$NEED_VIEW" = 0 ] || [ -n "$viewline" ]; } && { [ "$NEED_NCART" = 0 ] || [ -n "$ncartline" ]; } && pkgs_seen; then break; fi
+     && { [ "$NEED_VIEW" = 0 ] || [ -n "$viewline" ]; } && { [ "$NEED_NCART" = 0 ] || [ -n "$ncartline" ]; } \
+     && { [ "$NEED_CITY" = 0 ] || [ -n "$cityline" ]; } && pkgs_seen; then break; fi
   # the server starts resources in resources.load order and STOPS at the first one that fails: no point waiting
   if grep -a -q -E '\[(ERR|FTL)\] Automatic resource start failed' <<<"$out"; then
     log "the server reported a resource that failed to start -- not waiting any longer"; break
@@ -468,6 +473,7 @@ case "$cctvline" in *"cctv: on -- "*)
 esac
 [ -n "$cctvsetup" ] || cctvsetup="$(grep -a -m1 -E '\[crystal_palace\] cctv: setting up FAILED: ' <<<"$out" || true)"
 [ -n "$ncartline" ] || ncartline="$(grep -a -m1 -E '\[crystal_palace\] ncart: [0-9.]+: [0-9]+ lines, [0-9]+ stations' <<<"$out" || true)"
+[ -n "$cityline" ] || cityline="$(grep -a -m1 -E '\[crystal_palace\] city: [0-9.]+: [0-9]+ stations, [0-9]+ lines' <<<"$out" || true)"
 pkgs_look "$out"
 AFTER_STARTED="$(started_count <<<"$out")"
 log "listening : ${listening:-<not seen>}"
@@ -503,6 +509,7 @@ log "cctv      : ${cctvline:-<not seen>}"
 log "cctv set up: ${cctvsetup:-<not seen>}"
 [ "$NEED_VIEW" = 0 ] || log "cctv view : ${viewline:-<not seen>}"
 [ "$NEED_NCART" = 0 ] || log "ncart     : ${ncartline:-<not seen>}"
+[ "$NEED_CITY" = 0 ] || log "city ncart: ${cityline:-<not seen>}"
 log "games     : ${games:-<not seen>}"
 log "tables    : ${gamesline:-<not seen>}"
 log "resources started: $AFTER_STARTED (before: $BEFORE_STARTED)"
@@ -546,6 +553,12 @@ if [ "$NEED_NCART" = 1 ]; then
   [ -n "$ncartline" ] || put_back "crystal_palace's NCART module did not log its start line (server/ncart.lua failed to load?)"
   RUN_NCART_STATIONS="$(sed -n 's/.* ncart: [0-9.]*: [0-9]* lines, \([0-9][0-9]*\) stations.*/\1/p' <<<"$ncartline" | head -n 1)"
   [ "${RUN_NCART_STATIONS:-x}" = "$KIT_NCART_STATIONS" ] || put_back "NCART runs ${RUN_NCART_STATIONS:-?} stations, the kit's station list has $KIT_NCART_STATIONS"
+fi
+# r33: NCART in Night City logs its stations and lines when it loads: no line = server/citycart.lua (or its data) failed
+if [ "$NEED_CITY" = 1 ]; then
+  [ -n "$cityline" ] || put_back "crystal_palace's NCART in Night City did not log its start line (server/citycart.lua failed to load?)"
+  RUN_CITY_STATIONS="$(sed -n 's/.* city: [0-9.]*: \([0-9][0-9]*\) stations, .*/\1/p' <<<"$cityline" | head -n 1)"
+  [ "${RUN_CITY_STATIONS:-x}" = "$KIT_CITY_STATIONS" ] || put_back "NCART in Night City runs ${RUN_CITY_STATIONS:-?} stations, the kit's data has $KIT_CITY_STATIONS"
 fi
 # crystal_palace's own start line comes from its onResourceStart handler: no line = the handler failed.
 [ -n "$station" ] || put_back "crystal_palace did not log its own start line (its start handler failed?)"

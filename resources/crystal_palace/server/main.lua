@@ -286,6 +286,7 @@ end
 function CrystalPalace.bodyAway(playerId)
     if CrystalPalace.cctvAway and CrystalPalace.cctvAway(playerId) then return "watching the CCTV from a camera's spot" end
     if CrystalPalace.ncartAway and CrystalPalace.ncartAway(playerId) then return "riding NCART" end
+    if CrystalPalace.cityAway and CrystalPalace.cityAway(playerId) then return "riding NCART in Night City" end   -- r33
     return nil
 end
 

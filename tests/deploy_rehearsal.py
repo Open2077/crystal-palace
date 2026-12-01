@@ -85,10 +85,18 @@ R30_NCART = ("rides x0.50 between 20 and 110 s;", "rides in the train (the body 
              "between 20 and 110 s);")
 
 
+# r33: NCART in Night City's start line (as server/citycart.lua logs it in tests/run_tests.py's runs)
+R33_CITY = ("2026-11-28 18:28:33.976 +00:00 [INF] [resource:crystal_palace] started generation=1",
+            "2026-11-28 18:28:33.973 +00:00 [INF] [resource:crystal_palace] "
+            "[crystal_palace] city: 0.27.0: 19 stations, 6 lines: CL City Loop (loop, 9.8 km, 11 stops, every 930 s); WL Watson Line (shuttle, 5.1 km, 6 stops, every 930 s); SL Santo Domingo Line (shuttle, 9.7 km, 6 stops, every 930 s); PL Pacifica Line (shuttle, 1.4 km, 2 stops, every 145 s); AL Arasaka Line (shuttle, 0.9 km, 2 stops, every 120 s); KL Kabuki Line (shuttle, 1.2 km, 2 stops, every 134 s); the trains on the server's wall clock; seats 56 a train; the body moved by the rider's game" "\n"
+            "2026-11-28 18:28:33.976 +00:00 [INF] [resource:crystal_palace] started generation=1")
+
+
 def new_run(mutate=None):
-    """What the kit's crystal_palace logs as it starts: r29's start lines carried forward to r30."""
+    """What the kit's crystal_palace logs as it starts: r29's start lines carried forward to r30 (r33: with NCART in
+    Night City's)."""
     text = r29_run()
-    for a, b in (("0.24.0", "0.25.1"), ("build r29", "build r30"), (", 167 sectors,", ", 169 sectors,"), R30_NCART,
+    for a, b in (("0.24.0", "0.25.1"), ("build r29", "build r30"), (", 167 sectors,", ", 169 sectors,"), R30_NCART, R33_CITY,
                  ("2026-11-28 18:28:34.210 +00:00 [INF] [resource:crystal_palace_world] started generation=1",
                   "2026-11-28 18:28:34.194 +00:00 [INF] [resource:crystal_palace_theater] started generation=1\n"
                   "2026-11-28 18:28:34.210 +00:00 [INF] [resource:crystal_palace_world] started generation=1")):
@@ -228,7 +236,9 @@ def main():
           and re.search(r"crystal_palace_theater: .*\[resource:crystal_palace_theater\] started", out),
           re.findall(r".*crystal_palace_theater.*", out)[:4])
     for want in ("doors: 740 door(s) on the station", "NCART", "players connected: 0", "check-config: exit 0 (valid)",
-                 "resources started: 83 (before: 82)", "Required mods: 7 declared"):
+                 "resources started: 83 (before: 82)", "Required mods: 7 declared",
+                 "city ncart: 2026-11-28 18:28:33.973 +00:00 [INF] [resource:crystal_palace] [crystal_palace] city: 0.27.0: 19 "
+                 "stations, 6 lines"):
         check("...the deploy log has '%s'" % want, want in out)
     check("...every world package served is the kit's (no warning about a package)",
           "as a required mod: players may not get it" not in out and "serves another" not in out,
@@ -261,6 +271,18 @@ def main():
     check("...r29 back as it was (server.jsonc, crystal_palace, the world, NCART, Christmas), the opera's package out",
           after == before and not os.path.exists(os.path.join(target, "resources", "crystal_palace_theater")),
           [p for p in before if before[p] != after[p]])
+
+    # r33: NCART in Night City not starting (its start line missing): put back
+    code, out, target, before, w = rehearse("city", kit_tgz, mutate=[("[crystal_palace] city: 0.27.0: 19 stations",
+                                                                       "[crystal_palace] citx: 0.27.0: 19 stations")])
+    check("r33: NCART in Night City not logging its start: deploy.sh fails and puts the server back",
+          code != 0 and "PUTTING IT BACK: crystal_palace's NCART in Night City did not log its start line" in out and
+          "[rollback] done:" in out, re.findall(r"PUTTING IT BACK: .*", out))
+    code, out, target, before, w = rehearse("city19", kit_tgz, mutate=[("[crystal_palace] city: 0.27.0: 19 stations",
+                                                                         "[crystal_palace] city: 0.27.0: 18 stations")])
+    check("r33: ...or with another station count than the kit's data: put back",
+          code != 0 and "PUTTING IT BACK: NCART in Night City runs 18 stations, the kit's data has 19" in out,
+          re.findall(r"PUTTING IT BACK: .*", out))
 
     # 4. somebody on the server: left alone
     code, out, target, before, w = rehearse("players", kit_tgz, players=1)

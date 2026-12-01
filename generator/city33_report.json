@@ -1,0 +1,240 @@
+{
+ "period": 930.0,
+ "hooks": [
+  [
+   "17>15 at 15",
+   0.05,
+   -0.0
+  ],
+  [
+   "15>08a at 08a",
+   0.04,
+   -0.0
+  ]
+ ],
+ "lines": {
+  "CL": {
+   "name": "City Loop",
+   "kind": "loop",
+   "len": 9818.9,
+   "points": 2454,
+   "stops": [
+    "07",
+    "09b",
+    "10b",
+    "14b",
+    "13",
+    "11",
+    "12",
+    "18",
+    "06",
+    "05",
+    "16"
+   ],
+   "period": 930.0,
+   "natural": 929.5,
+   "phase": 0.0,
+   "sep": null
+  },
+  "WL": {
+   "name": "Watson Line",
+   "kind": "shuttle",
+   "len": 5093.5,
+   "points": 1274,
+   "stops": [
+    "07(turn)",
+    "03",
+    "02",
+    "01(turn)",
+    "02",
+    "03"
+   ],
+   "period": 930.0,
+   "natural": 490.5,
+   "phase": 600.0,
+   "sep": 631.8
+  },
+  "SL": {
+   "name": "Santo Domingo Line",
+   "kind": "shuttle",
+   "len": 9703.6,
+   "points": 2426,
+   "stops": [
+    "05(turn)",
+    "17",
+    "15(turn)",
+    "08a(turn)",
+    "15(turn)",
+    "17"
+   ],
+   "period": 930.0,
+   "natural": 716.8,
+   "phase": 602.0,
+   "sep": 965.8
+  },
+  "PL": {
+   "name": "Pacifica Line",
+   "kind": "shuttle",
+   "len": 1379.4,
+   "points": 344,
+   "stops": [
+    "08b(turn)",
+    "19(turn)"
+   ],
+   "period": 144.8,
+   "natural": 144.8,
+   "phase": 0.0,
+   "sep": null
+  },
+  "AL": {
+   "name": "Arasaka Line",
+   "kind": "shuttle",
+   "len": 889.0,
+   "points": 222,
+   "stops": [
+    "10a(turn)",
+    "14a(turn)"
+   ],
+   "period": 120.2,
+   "natural": 120.2,
+   "phase": 0.0,
+   "sep": null
+  },
+  "KL": {
+   "name": "Kabuki Line",
+   "kind": "shuttle",
+   "len": 1160.9,
+   "points": 290,
+   "stops": [
+    "09a(turn)",
+    "04(turn)"
+   ],
+   "period": 133.8,
+   "natural": 133.8,
+   "phase": 0.0,
+   "sep": null
+  }
+ },
+ "stations": {
+  "01": {
+   "name": "Arasaka Waterfront",
+   "lines": [
+    "WL"
+   ]
+  },
+  "02": {
+   "name": "Little China Hospital",
+   "lines": [
+    "WL"
+   ]
+  },
+  "03": {
+   "name": "Little China North",
+   "lines": [
+    "WL"
+   ]
+  },
+  "04": {
+   "name": "Little China South",
+   "lines": [
+    "KL"
+   ]
+  },
+  "05": {
+   "name": "Japantown North",
+   "lines": [
+    "CL",
+    "SL"
+   ]
+  },
+  "06": {
+   "name": "Japantown South",
+   "lines": [
+    "CL"
+   ]
+  },
+  "07": {
+   "name": "Downtown North",
+   "lines": [
+    "CL",
+    "WL"
+   ]
+  },
+  "08": {
+   "name": "Arroyo",
+   "lines": [
+    "SL",
+    "PL"
+   ]
+  },
+  "09": {
+   "name": "City Center",
+   "lines": [
+    "CL",
+    "KL"
+   ]
+  },
+  "10": {
+   "name": "Arasaka Tower",
+   "lines": [
+    "CL",
+    "AL"
+   ]
+  },
+  "11": {
+   "name": "Wellsprings",
+   "lines": [
+    "CL"
+   ]
+  },
+  "12": {
+   "name": "Glen North",
+   "lines": [
+    "CL"
+   ]
+  },
+  "13": {
+   "name": "Glen South",
+   "lines": [
+    "CL"
+   ]
+  },
+  "14": {
+   "name": "Vista del Rey",
+   "lines": [
+    "CL",
+    "AL"
+   ]
+  },
+  "15": {
+   "name": "Rancho Coronado",
+   "lines": [
+    "SL"
+   ]
+  },
+  "16": {
+   "name": "Little China Megabuilding",
+   "lines": [
+    "CL"
+   ]
+  },
+  "17": {
+   "name": "Charter Hill",
+   "lines": [
+    "SL"
+   ]
+  },
+  "18": {
+   "name": "Glen Ebunike",
+   "lines": [
+    "CL"
+   ]
+  },
+  "19": {
+   "name": "Pacifica Stadium",
+   "lines": [
+    "PL"
+   ]
+  }
+ }
+}

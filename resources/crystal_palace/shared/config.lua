@@ -122,6 +122,26 @@ CrystalPalace.config = {
         screens = true,                -- r31: the station boards' and the car's screens drawn by each game (Open77.screens)
     },
 
+    -- r33: NCART in Night City (server/citycart.lua, client/citycart.lua): the game's own NCART network, one system every
+    -- player shares -- six lines on the city's rails, one train each, on the server's clock. In a station's hall (or on
+    -- its platform) E opens the stop list; the server plans the journey (changes included) and keeps a seat in each train.
+    city = {
+        enabled = true,                -- false: no trains, no prompt, no rides (the game's own NCART is left alone either way)
+        command = "citycart",          -- /citycart <station>: ride from the station you are at (everyone)
+        body = "client",               -- who moves the rider's body in the train: "client" (its own game, every frame) or "server"
+        watchM = 40.0,                 -- the game moves the body: one found further than this from the car ...
+        watchMisses = 3,               -- ... this many seconds in a row, and the server moves it from then on
+        hopMs = 1000,                  -- the server's moves (when it moves the body) this often (no ride floor under the
+                                       -- city's trains: the viaduct catches the body 0.8 m down between two moves) ...
+        leadS = 0.5,                   -- ... to where the car will be this many seconds later
+        ackMs = 6000,                  -- a game that has not taken the view in the car by then: the server moves its body unseen
+        releaseMs = 800,               -- at a stop, the view let go this long before the body is set down in the hall
+        leaveM = 70.0,                 -- a rider waiting for a train this far from the station (hall or platform): journey over
+        waitMaxS = 1500.0,             -- no journey whose first train is further off than this
+        cooldownMs = 4000,             -- per player, between the end of a journey and the next
+        sounds = true,                 -- the game's own NCART sounds in the car and the stop list
+    },
+
     shuttle = {
         command = "shuttle",           -- open to every player
         aliases = { "cp_shuttle" },    -- the same command under another name (in case another resource owns /shuttle)
