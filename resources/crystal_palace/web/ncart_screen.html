@@ -14,44 +14,46 @@
   .mono { font-family: "Consolas", "Cascadia Mono", "Lucida Console", monospace; }
   .layout { display: none; flex-direction: column; width: 100%; height: 100%; box-sizing: border-box; }
   .layout.on { display: flex; }
-  .bar { height: 11px; flex: none; background: #e8b04a; }
-  .head { display: flex; flex-direction: row; align-items: center; padding: 9px 22px 0 22px; }
-  .logo { font-weight: 700; letter-spacing: 5px; }
-  .line { flex: 1; margin-left: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .clock { color: #9aa6b4; letter-spacing: 2px; }
-  .label { color: #9aa6b4; letter-spacing: 3px; }
-  .track { margin: 9px 22px 0 22px; background: #1b2a3d; flex: none; }
+  .bar { height: 18px; flex: none; background: #e8b04a; }
+  .head { display: flex; flex-direction: row; align-items: center; padding: 15px 37px 0 37px; }
+  .logo { font-weight: 700; letter-spacing: 8px; }
+  .line { flex: 1; margin-left: 25px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .clock { color: #9aa6b4; letter-spacing: 3px; }
+  .label { color: #9aa6b4; letter-spacing: 5px; }
+  .track { margin: 15px 37px 0 37px; background: #1b2a3d; flex: none; }
   .fill { height: 100%; width: 0%; background: #e8b04a; }
-  .foot { color: #66717e; letter-spacing: 1.5px; padding: 7px 22px 0 22px; white-space: nowrap; overflow: hidden; }
-  /* the board: 1280 x 536 */
-  #board .logo { font-size: 32px; }
-  #board .line { font-size: 26px; }
-  #board .clock { font-size: 26px; }
-  #board .station { font-size: 48px; font-weight: 600; padding: 3px 22px 0 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #board .rows { display: flex; flex-direction: row; align-items: flex-end; padding: 8px 22px 0 22px; }
+  .foot { color: #66717e; letter-spacing: 2px; padding: 10px 37px 0 37px; white-space: nowrap; overflow: hidden; }
+  /* the board: 1280 x 536 (r34: the sizes of ui/ncart_board.rml at its dp, 0.496 px) */
+  #board .logo { font-size: 54px; }
+  #board .line { font-size: 44px; }
+  #board .clock { font-size: 44px; }
+  #board .station { font-size: 81px; font-weight: 600; line-height: 1.05; padding: 5px 37px 0 37px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #board .rows { display: flex; flex-direction: row; align-items: flex-end; padding: 13px 37px 0 37px; }
   #board .nextbox { display: flex; flex-direction: column; flex: 1; }
-  #board .label { font-size: 17px; }
-  #board .next { font-size: 105px; line-height: 1; font-weight: 700; color: #e8b04a; }
+  #board .label { font-size: 29px; }
+  #board .next { font-size: 177px; line-height: 0.95; font-weight: 700; color: #e8b04a; }
   #board .next.now { color: #8affc1; }
-  #board .side { display: flex; flex-direction: column; align-items: flex-end; }
-  #board .state { font-size: 32px; font-weight: 600; color: #8affc1; }
+  #board .side { display: flex; flex-direction: column; align-items: flex-end; padding-bottom: 12px; }
+  #board .state { font-size: 48px; font-weight: 600; color: #8affc1; white-space: nowrap; }
   #board .state.closing { color: #ff8a5c; }
   #board .state.away { color: #9aa6b4; }
-  #board .then { font-size: 24px; color: #c9a45c; margin-top: 6px; }
-  #board .track { height: 7px; }
-  #board .foot { font-size: 14px; }
-  /* the car: 1280 x 400 */
-  #car .bar { height: 11px; }
-  #car .logo { font-size: 30px; }
-  #car .line { font-size: 26px; }
-  #car .clock { font-size: 24px; }
-  #car .rows { display: flex; flex-direction: row; align-items: flex-end; padding: 7px 22px 0 22px; }
+  #board .then { font-size: 36px; color: #c9a45c; margin-top: 9px; }
+  #board .track { height: 12px; }
+  #board .foot { font-size: 19px; }
+  /* the car: 1280 x 400 (ui/ncart_car.rml at its dp, 0.37 px) */
+  #car { justify-content: space-between; padding-bottom: 22px; }   /* the 400 px: the rows spread over it */
+  #car .bar { height: 15px; }
+  #car .head { padding: 12px 30px 0 30px; }
+  #car .logo { font-size: 40px; }
+  #car .line { font-size: 35px; }
+  #car .clock { font-size: 32px; }
+  #car .rows { display: flex; flex-direction: row; align-items: flex-end; padding: 0 30px; }
   #car .nextbox { display: flex; flex-direction: column; flex: 1; min-width: 0; }
-  #car .label { font-size: 17px; }
-  #car .next { font-size: 56px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #car .eta { font-size: 70px; font-weight: 700; color: #e8b04a; line-height: 1; margin-left: 20px; }
-  #car .track { height: 8px; margin-top: 10px; }
-  #car .foot { font-size: 16px; color: #9aa6b4; }
+  #car .label { font-size: 26px; }
+  #car .next { font-size: 74px; font-weight: 600; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #car .eta { font-size: 104px; font-weight: 700; color: #e8b04a; line-height: 1; margin-left: 24px; }
+  #car .track { height: 12px; margin: 0 30px; }
+  #car .foot { font-size: 26px; color: #9aa6b4; padding: 0 30px; }
 </style>
 </head>
 <body>

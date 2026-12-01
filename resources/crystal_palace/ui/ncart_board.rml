@@ -7,25 +7,25 @@
            client/ncart_fx.lua fills the model "board" every half second from the server's clock and its word on the doors. */
         body, #root { width: 100%; height: 100%; background-color: #05090f; }
         #root { flex-direction: column; }
-        #bar { height: 22dp; }
-        #head { flex-direction: row; align-items: center; padding: 18dp 44dp 0dp 44dp; }
-        #logo { font-family: "Chakra Petch"; font-size: 64dp; color: #f2f6f8; letter-spacing: 10dp; }
-        #line { font-family: "Chakra Petch"; font-size: 52dp; color: #f2f6f8; margin-left: 30dp; flex: 1; }
-        #clock { font-family: "Roboto Mono"; font-size: 52dp; color: #9aa6b4; letter-spacing: 4dp; }
-        #station { display: block; font-family: "Chakra Petch"; font-size: 96dp; color: #f2f6f8; padding: 6dp 44dp 0dp 44dp; }
-        #rows { flex-direction: row; padding: 16dp 44dp 0dp 44dp; align-items: flex-end; }
+        #bar { height: 37dp; }
+        #head { flex-direction: row; align-items: center; padding: 31dp 75dp 0dp 75dp; }
+        #logo { font-family: "Chakra Petch"; font-size: 109dp; color: #f2f6f8; letter-spacing: 17dp; }
+        #line { font-family: "Chakra Petch"; font-size: 88dp; color: #f2f6f8; margin-left: 51dp; flex: 1; }
+        #clock { font-family: "Roboto Mono"; font-size: 88dp; color: #9aa6b4; letter-spacing: 7dp; }
+        #station { display: block; font-family: "Chakra Petch"; font-size: 163dp; color: #f2f6f8; padding: 10dp 75dp 0dp 75dp; }
+        #rows { flex-direction: row; padding: 27dp 75dp 0dp 75dp; align-items: flex-end; }
         #nextbox { flex-direction: column; flex: 1; }
-        .label { font-family: "Roboto Mono"; font-size: 34dp; color: #9aa6b4; letter-spacing: 6dp; }
-        #next { font-family: "Chakra Petch"; font-size: 210dp; color: #e8b04a; }
+        .label { font-family: "Roboto Mono"; font-size: 58dp; color: #9aa6b4; letter-spacing: 10dp; }
+        #next { font-family: "Chakra Petch"; font-size: 357dp; color: #e8b04a; }
         #next.now { color: #8affc1; }
         #side { flex-direction: column; align-items: flex-end; }
-        #state { font-family: "Chakra Petch"; font-size: 64dp; color: #8affc1; }
+        #state { font-family: "Chakra Petch"; font-size: 96dp; color: #8affc1; }
         #state.closing { color: #ff8a5c; }
         #state.away { color: #9aa6b4; }
-        #then { font-family: "Roboto Mono"; font-size: 48dp; color: #c9a45c; margin-top: 12dp; }
-        #track { height: 14dp; margin: 18dp 44dp 0dp 44dp; background-color: #1b2a3d; }
-        #fill { height: 14dp; }
-        #foot { display: block; font-family: "Roboto Mono"; font-size: 28dp; color: #66717e; letter-spacing: 3dp; padding: 14dp 44dp 0dp 44dp; }
+        #then { font-family: "Roboto Mono"; font-size: 72dp; color: #c9a45c; margin-top: 18dp; }
+        #track { height: 24dp; margin: 31dp 75dp 0dp 75dp; background-color: #1b2a3d; }
+        #fill { height: 24dp; }
+        #foot { display: block; font-family: "Roboto Mono"; font-size: 39dp; color: #66717e; letter-spacing: 4dp; padding: 20dp 62dp 0dp 62dp; }
     </style>
 </head>
 <body data-model="board">
