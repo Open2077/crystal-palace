@@ -30,7 +30,7 @@
 --     the car comes out facing the way it went in and runs back down the other spur tail first (the view turns with it).
 -- Logged as "[crystal_palace] ncart: ..." in the game's Open77 log: the start line, the trains coming out and going in,
 -- the prompt, the list, every ride, every failure (at most once a minute each); /cp_ncart_client prints the state.
-local VERSION = "0.29.0"
+local VERSION = "0.30.0"
 local NEAR_M = 170.0              -- the trains come out this close to a station's boarding point ...
 local FAR_M = 200.0               -- ... and go in beyond this
 local TRAIN_R = 260.0             -- a train's props exist while its middle is this close to the player
@@ -86,8 +86,8 @@ end
 
 local propsOk = type(PR) == "table" and type(PR.create) == "function" and type(PR.setTransform) == "function"
     and type(PR.remove) == "function"
-local S = { near = nil, trains = {}, stats = { made = 0, removed = 0, failed = 0, moves = 0, out = 0, gone = 0 },
-            prompt = nil, promptText = nil, pick = nil, ride = nil, source = nil }
+local S = { near = nil, trains = {}, stats = { made = 0, removed = 0, failed = 0, moves = 0, out = 0, gone = 0, reused = 0,
+            parked = 0 }, prompt = nil, promptText = nil, pick = nil, ride = nil, source = nil, pool = {} }
 CrystalPalace.ncartClient = S
 
 local function clockT()
@@ -125,8 +125,23 @@ local function unitAt(lineId, s, u, k)
     return px, py, yaw
 end
 
+local moveTrain
+-- r35: a train's props are made once and kept: a train that goes out of view is parked far out in space (POOL_PARK m
+-- east of where it was) and the next train to come into view takes them back -- no new entities while riding (each new
+-- one is a load and a spawn for the game: a hitch at 5 frames a second). Kept for at most POOL_MAX trains; all removed
+-- when the player leaves the stations.
+local POOL_MAX, POOL_PARK = 4, 3000.0
+
 local function trainOut(key, lineId, s, k)
     local ln = NC.lines[lineId]
+    local set = table.remove(S.pool)
+    if set then                                          -- r35: a parked train's props, back in view
+        S.trains[key] = { line = lineId, ids = set.ids, k = k }
+        moveTrain(key, lineId, s)
+        S.stats.reused = S.stats.reused + 1
+        S.stats.out = S.stats.out + 1
+        return #set.ids, true
+    end
     local ids = {}
     for u = 0, (tonumber(TR.units) or 2) - 1 do
         local x, y, yaw = unitAt(lineId, s, u, k)
@@ -142,23 +157,45 @@ local function trainOut(key, lineId, s, k)
             end
         end
     end
-    S.trains[key] = { line = lineId, ids = ids, k = k }
+    local x0, y0 = unitAt(lineId, s, 0, k)
+    S.trains[key] = { line = lineId, ids = ids, k = k, x = x0, y = y0, z = ln.z }
     S.stats.out = S.stats.out + 1
-    return #ids
+    return #ids, false
 end
 
-local function trainIn(key)
-    local t = S.trains[key]
-    if not t then return end
-    for _, p in ipairs(t.ids) do
+local function removeIds(ids)
+    for _, p in ipairs(ids) do
         local ok, done, why = pcall(PR.remove, p.id)
         if ok and done ~= false then S.stats.removed = S.stats.removed + 1 else failed("removing a train", ok and why or done) end
+    end
+end
+
+--- a train out of view: parked for the next one (r35), or removed (forget: the pool is full, or everything goes)
+local function trainIn(key, forget)
+    local t = S.trains[key]
+    if not t then return end
+    if not forget and #S.pool < POOL_MAX and #t.ids > 0 then
+        for _, p in ipairs(t.ids) do
+            pcall(PR.setTransform, p.id, { position = { x = (t.x or 0.0) + POOL_PARK, y = t.y or 0.0, z = t.z or 0.0 }, yaw = 0.0 })
+        end
+        S.pool[#S.pool + 1] = { ids = t.ids }
+        S.stats.parked = S.stats.parked + 1
+    else
+        removeIds(t.ids)
     end
     S.trains[key] = nil
     S.stats.gone = S.stats.gone + 1
 end
 
-local function moveTrain(key, lineId, s)
+--- every parked train's props removed (the player left the stations, the resource stops)
+local function poolIn()
+    local n = #S.pool
+    for _, set in ipairs(S.pool) do removeIds(set.ids) end
+    S.pool = {}
+    return n
+end
+
+moveTrain = function(key, lineId, s)
     local t = S.trains[key]
     local z = NC.lines[lineId].z
     local cache = {}
@@ -172,6 +209,9 @@ local function moveTrain(key, lineId, s)
         local ok, done, why = pcall(PR.setTransform, p.id, { position = { x = c.x, y = c.y, z = z }, yaw = c.yaw })
         if ok and done ~= false then S.stats.moves = S.stats.moves + 1 else failed("moving a train", ok and why or done) end
     end
+    local c0 = cache[0]
+    if not c0 then for _, c in pairs(cache) do c0 = c break end end
+    if c0 then t.x, t.y, t.z = c0.x, c0.y, z end
 end
 
 --- every train within TRAIN_R of (px, py): out, moved; the others in
@@ -189,10 +229,11 @@ local function stepTrains(px, py, pz, T)
                     if S.trains[key] then
                         moveTrain(key, lid, tr.s)
                     else
-                        local n = trainOut(key, lid, tr.s, k)
-                        log("train %d (track %s) of the %s comes into view (%s %s, %.0f m from the player): %d props", k,
+                        local n, reused = trainOut(key, lid, tr.s, k)
+                        log("train %d (track %s) of the %s comes into view (%s %s, %.0f m from the player): %d props%s", k,
                             tr.track or "A", ln.name, tr.state == "dwell" and "standing at" or "running to",
-                            NC.stations[tr.station].name, math.sqrt((x - px) ^ 2 + (y - py) ^ 2), n)
+                            NC.stations[tr.station].name, math.sqrt((x - px) ^ 2 + (y - py) ^ 2), n,
+                            reused and " (a parked train's, none made)" or "")
                     end
                 end
             end
@@ -205,8 +246,9 @@ end
 
 local function allIn(why)
     local n = 0
-    for key in pairs(S.trains) do trainIn(key) n = n + 1 end
-    if n > 0 then log("the trains go in (%s): %d removed", why, n) end
+    for key in pairs(S.trains) do trainIn(key, true) n = n + 1 end
+    local parked = poolIn()
+    if n + parked > 0 then log("the trains go in (%s): %d removed, %d parked removed", why, n, parked) end
 end
 
 -- ------------------------------------------------------------------ the prompt
@@ -732,9 +774,9 @@ local function rideTrains(r, Tr, cx, cy, cz)
                             moveTrain(key, lid, tr.s)
                         end
                     else
-                        local n = trainOut(key, lid, tr.s, k)
-                        log("ride #%s: train %d of the %s comes into view (%.0f m from the car): %d props", tostring(r.id), k,
-                            ln.name, math.sqrt(d2), n)
+                        local n, reused = trainOut(key, lid, tr.s, k)
+                        log("ride #%s: train %d of the %s comes into view (%.0f m from the car): %d props%s", tostring(r.id), k,
+                            ln.name, math.sqrt(d2), n, reused and " (a parked train's, none made)" or "")
                     end
                 end
             end
@@ -832,7 +874,8 @@ end
 -- ---- r31: the ride's measures (the game's log every 10 s and over the whole ride)
 local function tmNew()
     return { n = 0, moves = 0, stills = 0, refused = 0, lag = { [0] = 0, [1] = 0, [2] = 0 }, unmatched = 0, offMax = 0.0,
-             offSum = 0.0, offN = 0, over = 0, stepMax = 0.0, slow = 0, frameMax = 0, since = nowMs() }
+             offSum = 0.0, offN = 0, over = 0, stepMax = 0.0, slow = 0, frameMax = 0, since = nowMs(),
+             snaps = 0, paceOff = 0.0, unevenP = 0.0, unevenR = 0.0, uN = 0, stepSum = 0.0, stepN = 0 }     -- r35: the pacing
 end
 
 local function tmAdd(r, fn)
@@ -851,6 +894,12 @@ local function tmReport(r, final)
             .. "frames over 100 ms: %d (the longest %d ms)", tostring(r.id), head, m.n, m.moves, m.stills, m.refused, m.offMax,
             m.offN > 0 and m.offSum / m.offN or 0.0, m.over, m.lag[0], m.lag[1], m.lag[2], m.unmatched,
             r.lagL == 0 and "the same frame's" or (r.lagL == 1 and "the one before" or "two before"), m.stepMax, m.slow, m.frameMax)
+    end
+    if m.stepN > 0 then                                        -- r35: the paced time's effect
+        log("ride #%s: the car's steps %s: %.2f m a frame on average, %.2f m from one frame's to the next (the clock's would "
+            .. "be %.2f m apart); the paced time at most %.0f ms off the clock, %d jump(s) back to it", tostring(r.id), head,
+            m.stepSum / m.stepN, m.uN > 0 and m.unevenP / m.uN or 0.0, m.uN > 0 and m.unevenR / m.uN or 0.0, m.paceOff * 1000,
+            m.snaps)
     end
     if not final then r.tm = tmNew() end
 end
@@ -1014,18 +1063,61 @@ local function trainOff(r, why, cut)
     end
 end
 
+--- r35: the ride's time, paced (the owner, 2026-12-01: "still isnt looking right at lower fps it is like stuttering"). The
+--- game ran 4 to 12 frames a second in the palace and its frames took 80 to 400 ms by turns: the car put where the
+--- clock says each frame jumped 2 m, then 8 m, then 2 m -- a stutter on top of the low rate. The paced time moves on by
+--- the frames' smoothed length (the last ~5 frames') and is pulled toward the clock by a share of the gap each frame --
+--- PACE_GAIN when it is small, up to PACE_GAIN_HI as it nears PACE_KNEE (a sudden drop in frame rate is caught up in a
+--- few frames, never with a jump) -- so each frame's step is about the same. Beyond PACE_MAX off the clock (a long
+--- hitch: the game minimised, a load) it jumps to the clock, counted. The view, the car, the trains and the body all take
+--- it; the server's watch allows 40 m (0.8 s is 13 m at the trains' speed).
+local PACE_GAIN, PACE_GAIN_HI, PACE_KNEE, PACE_MAX, PACE_EMA, PACE_DT_MAX = 0.12, 0.35, 0.4, 0.8, 0.2, 0.5
+local function paceT(r, Tc)
+    local now = nowMs()
+    if not r.paceT then r.paceT, r.paceAt = Tc, now return Tc end
+    local dt = (now - r.paceAt) / 1000.0
+    r.paceAt = now
+    if dt <= 0.0 then return r.paceT end
+    dt = math.min(dt, PACE_DT_MAX)
+    r.paceDt = r.paceDt and (r.paceDt + PACE_EMA * (dt - r.paceDt)) or dt
+    local T = r.paceT + r.paceDt
+    local gap = Tc - T
+    T = T + (PACE_GAIN + (PACE_GAIN_HI - PACE_GAIN) * math.min(1.0, math.abs(gap) / PACE_KNEE)) * gap
+    if math.abs(Tc - T) > PACE_MAX then
+        T = Tc
+        tmAdd(r, function(m) m.snaps = m.snaps + 1 end)
+    end
+    if T < r.paceT then T = r.paceT end                        -- never back
+    r.paceT = T
+    return T
+end
+
 --- one frame of the ride: the body, the view, the car's props and the trains
 local function rideFrame(r, C, TV)
-    local T = clockT()
+    local Tc = clockT()
+    local T = paceT(r, Tc)                                      -- r35: the paced time
     local okP, p = pcall(NC.rideAt, r.sch, T)
     if not okP or not p then failed("reckoning the ride", p) return end
     r.pose = p
     local fms = nowMs() - (r.frameAt or nowMs())
     r.frameAt = nowMs()
+    -- r35: how even the car's steps are, paced and as the clock would have put it (a cut -- a step over 15 m -- left out)
+    local okR, pr = pcall(NC.rideAt, r.sch, Tc)
+    local sp, sr = r.lastP and d3(p, r.lastP) or nil, (okR and pr and r.lastPr) and d3(pr, r.lastPr) or nil
+    r.lastP, r.lastPr = p, okR and pr or nil
     tmAdd(r, function(m)
         m.n = m.n + 1
         if fms > m.frameMax then m.frameMax = fms end
         if fms > 100 then m.slow = m.slow + 1 end
+        local off = math.abs(Tc - T)
+        if off > m.paceOff then m.paceOff = off end
+        if sp and sr and sp < 15.0 and sr < 15.0 then
+            if m.lastSp then
+                m.unevenP, m.unevenR, m.uN = m.unevenP + math.abs(sp - m.lastSp), m.unevenR + math.abs(sr - m.lastSr), m.uN + 1
+            end
+            m.lastSp, m.lastSr = sp, sr
+            m.stepSum, m.stepN = m.stepSum + sp, m.stepN + 1
+        end
     end)
     local pv = viewCar(r, p, T)                                 -- r34: the car the view is in (the body's place)
     local off, rot = viewLocal(r, pv, T)

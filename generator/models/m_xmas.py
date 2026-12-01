@@ -32,6 +32,8 @@ from PIL import Image, ImageDraw
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from meshkit import Material, Mesh, box, frustum_smooth  # noqa: E402
 from kit29 import annulus, ball, beam, cyl_band, lathe, quad, tube, unit  # noqa: E402
+from bowkit import bow_top  # noqa: E402
+from candykit import cane as candy_cane  # noqa: E402
 
 # ---------------------------------------------------------------------------------------------- dimensions
 DAIS_R, DAIS_H = 7.4, 0.30          # the dais: its radius and the snow's level (the deck's floor is 0)
@@ -568,21 +570,11 @@ def present(mesh, paper_mat, ribbon_mat, c, size, yaw, bow=True, rng=None):
             q = [x @ R.T + c for x in q]
             quad(mesh, ribbon_mat, q[0], q[1], q[2], q[3])
     if bow:
+        # r35: a ribbon bow (bowkit.bow_top): two satin loops standing on the lid, a knot, two notched tails lying on it
+        # (r29's were round wires bent into arcs, a ball and two rods -- "the bowties not looking like bowties")
         top = c + np.array([0, 0, sz / 2 + e])
-        lr = 0.06 + 0.22 * min(sx, sy) * 0.5
-        for sgn in (1, -1):
-            loop = []
-            for k in range(13):
-                ang = math.pi * k / 12
-                lx = sgn * (0.02 + lr * (1 - math.cos(ang)) * 0.9)
-                lz = lr * 0.75 * math.sin(ang)
-                loop.append(np.array([lx, 0.0, lz]))
-            loop = [p @ R.T + top for p in loop]
-            tube(mesh, ribbon_mat, loop, w * 0.35, n=6)
-            tail = [np.array([0, 0, 0.01]), np.array([sgn * lr * 0.5, sgn * 0.3 * lr, -0.005]),
-                    np.array([sgn * lr * 0.9, sgn * 0.5 * lr, -0.02])]
-            tube(mesh, ribbon_mat, [p @ R.T + top for p in tail], w * 0.18, n=5)
-        ball(mesh, ribbon_mat, top + np.array([0, 0, 0.02]), w * 0.45, nu=8, nv=6)
+        L = 0.07 + 0.25 * min(sx, sy) * 0.5
+        bow_top(mesh, ribbon_mat, top, L, yaw=yaw, W=min(0.6 * L, w * 1.2), reach=0.42 * min(sx, sy))
 
 
 def presents():
@@ -612,10 +604,11 @@ def presents():
         z = DAIS_H + (0.09 if on_skirt else 0.0) + sz / 2
         yaw = rng.uniform(0, 90)
         k = keys[n % len(keys)]
-        present(m, papers[k], RIBBONS[PAPER_RIBBON[k]], (x, y, z), (sx, sy, sz), yaw, rng=rng)
+        stacked = sx > 0.6 and sy > 0.6 and rng.uniform() < 0.45   # r35: decided first (no bow under the box on top)
+        present(m, papers[k], RIBBONS[PAPER_RIBBON[k]], (x, y, z), (sx, sy, sz), yaw, bow=not stacked, rng=rng)
         placed.append((x, y, rad, z + sz / 2))
         n += 1
-        if sx > 0.6 and sy > 0.6 and rng.uniform() < 0.45:     # a smaller one on top
+        if stacked:                                          # a smaller one on top
             k2 = keys[(n * 3) % len(keys)]
             s2 = (sx * 0.55, sy * 0.55, rng.uniform(0.18, 0.32))
             present(m, papers[k2], RIBBONS[PAPER_RIBBON[k2]], (x, y, z + sz / 2 + s2[2] / 2 + 0.005), s2, yaw + 25, rng=rng)
@@ -628,7 +621,7 @@ def presents():
         z0 = DAIS_H + (0.09 if r < 3.2 else 0.0)
         lathe(m, papers[k], [(0.0, z0), (0.30, z0), (0.30, z0 + hz), (0.0, z0 + hz)], n=20, center=(x, y, 0))
         cyl_band(m, RIBBONS[PAPER_RIBBON[k]], (x, y, 0), 0.305, z0 + hz - 0.08, z0 + hz, n=20)
-        ball(m, RIBBONS[PAPER_RIBBON[k]], (x, y, z0 + hz + 0.04), 0.06, nu=8, nv=6)
+        bow_top(m, RIBBONS[PAPER_RIBBON[k]], (x, y, z0 + hz + 0.002), 0.13, yaw=th * 57.0, reach=0.22)   # r35: a bow
         n += 1
     return m, n
 
@@ -783,16 +776,13 @@ def decor():
         frustum_smooth(m, BLACK, (x, y, DAIS_H), (x, y, DAIS_H + 0.42), 0.025, 0.02, n=6)
         box(m, LANTERN_GLOW, (x, y, DAIS_H + 0.52), (0.13, 0.13, 0.18))
         box(m, BLACK, (x, y, DAIS_H + 0.63), (0.17, 0.17, 0.03))
-    # candy canes: white with red stripes (segments), hooked
+    # candy canes, hooked (r35: candykit -- smooth, the giant canes' stripes as exact helices; r29's were eight-sided
+    # tubes in red and cream segments: rings, blocky -- "the candy cains having pixelated stripes around it")
     for k in range(4):
         tha = 2 * math.pi * k / 4 + 1.2
         rr = TRACK_R - 1.05
         x, y = rr * math.cos(tha), rr * math.sin(tha)
-        path = [np.array([x, y, DAIS_H + 0.9 * t]) for t in np.linspace(0, 1, 10)]
-        hook = [np.array([x + 0.14 * (1 - math.cos(a)), y, DAIS_H + 0.9 + 0.14 * math.sin(a)]) for a in np.linspace(0, math.pi, 8)]
-        pts = path + hook[1:]
-        for i in range(len(pts) - 1):
-            tube(m, TAIL_LAMP if False else (CREAM if i % 2 == 0 else TRAIN_RED), [pts[i], pts[i + 1]], 0.035, n=8)
+        candy_cane(m, (x, y, DAIS_H), 0.9 + 0.14 + 0.035, 0.035, 0.14, 0.24, yaw=0.0, n_shaft=24, n_hook=20, cols=32)
     return m
 
 

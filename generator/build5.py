@@ -769,6 +769,7 @@ print("build31: occluders off on %d of the NCART project's meshes (all %d of the
                                                                                        len(NCART_P.added)))
 exec(open("build30_theater.py").read())  # r30: the Holo Opera House -- a project of its own, the North Lift's first stop
 exec(open("build30_cradles.py").read())  # r30: support cradles under the Sky Port's three shuttles
+exec(open("build35_dome_clouds.py").read())  # r35: Cloud Nine's clouds in the Sky Deck dome's crown (the Sky Port's project)
 exec(open("build5_shift.py").read())
 p.save(dst)
 CASINO_P.save(_casino_path)

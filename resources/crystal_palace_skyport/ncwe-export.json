@@ -2,15 +2,15 @@
   "generator": "NCWE Studio",
   "project": "Crystal Palace - Sky Port",
   "projectId": "7d2e5c1a-28a0-4b8e-9c31-5a3f0b2d6e28",
-  "exportedUtc": "2026-11-28T18:08:39.1739585+00:00",
+  "exportedUtc": "2026-12-01T18:47:24.5485394+00:00",
   "game": "2.5",
   "archiveXl": "1.28.0",
   "resource": "crystal_palace_skyport",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "requiredMod": "crystal_palace_skyport-assets",
   "package": "dist/crystal-palace-skyport.zip",
-  "sha256": "5b391b0f38f546d7de4fb613513f8552b734e22d737cbe48408f9af7119f0d6a",
-  "bytes": 699914,
+  "sha256": "c1ad7491965d1f14d10ec398744eea12066241b829edbc00c121505efb6d33ff",
+  "bytes": 713529,
   "entries": [
     "archive/pc/mod/ncwe_7d2e5c1a28a04b8e9c315a3f0b2d6e28.archive",
     "archive/pc/mod/ncwe_7d2e5c1a28a04b8e9c315a3f0b2d6e28.archive.xl"
@@ -18,9 +18,9 @@
   "changes": {
     "Transformed": 0,
     "Deleted": 0,
-    "Added": 1586,
+    "Added": 1804,
     "Roads": 0,
-    "Elements": 159
+    "Elements": 187
   },
   "sounds": [],
   "soundEmitters": 0,

@@ -2,7 +2,7 @@
 -- The package is preloaded as the required mod "crystal_palace_skyport-assets": the launcher installs it
 -- before Cyberpunk starts. Changing it needs a dedicated-server restart, then a fresh game launch.
 resource "crystal_palace_skyport"
-version "1.0.1"
+version "1.0.2"
 auto_start true
 
 dependency "archivexl >=1.28.0"

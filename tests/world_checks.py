@@ -4376,7 +4376,8 @@ if spd is not None:
     ok("the project: \"Crystal Palace - Sky Port\", %d added, %d elements, %d collision boxes, %.2f MiB" % (
         len(s_added), len(s_elements), len(s_collisions), _sz28 / 1048576.0),
        spd.get("Name") == "Crystal Palace - Sky Port" and spd.get("Id") == "7d2e5c1a-28a0-4b8e-9c31-5a3f0b2d6e28" and
-       len(s_elements) == _cnt28.get("elements") and len(s_collisions) == _cnt28.get("collisions") and
+       len(s_elements) == _cnt28.get("elements") + len(((R29.get("dome") or {}).get("clouds") or {}).get("lights") or []) and
+       len(s_collisions) == _cnt28.get("collisions") and
        _sz28 < 64 * 1048576 and not spd["Changes"]["Modified"], (_cnt28, len(s_added), len(s_elements), len(s_collisions)))
     RR28 = R28.get("radius", 33.0)
     C28 = R28.get("centre") or [CX, CY]
@@ -5939,6 +5940,104 @@ if NCL and all("vertsB" in l_ for l_ in NCL):
                                         (b2_.name, round(x_, 1), round(y_, 1), t_, h_))
         ok("the trains' way on both tracks of every loop clear of everything solid (every 2 m, the car's sides and middle, 0.4, "
            "2.5 and 4.4 m over the deck; every project)", not _way32, {k_: (len(v_), v_[0]) for k_, v_ in sorted(_way32.items())})
+
+# ------------------------------------------------------------------------------------------------ r35
+# The owner (2026-12-01): "add the cloud nine roof clouds to the skydeck glass dome roof at the top in the circle" -- Cloud
+# Nine's balloon clouds hanging from the dome's crown (generator/build35_dome_clouds.py, in the Sky Port's project) --
+# and "fix the candy cains having pixelated stripes ... the bowties not looking like bowties on the candy canes and
+# presents": four models made again (tests/xmas_models_test.py checks their stripes and bows), so their packages too.
+print("== r35: Cloud Nine's clouds in the Sky Deck dome's crown; every package carries its project's own models")
+import struct  # noqa: E402
+import zipfile  # noqa: E402
+DC35 = (R29.get("dome") or {}).get("clouds") or {}
+_SIZE35 = {"a": (0.909, 1.07), "b": (0.814, 0.881), "c": (0.379, 0.373), "d": (0.223, 0.222), "e": (0.298, 0.3)}
+_DEPTH35 = {"a": 0.398, "b": 0.398, "c": 0.34, "d": 0.229, "e": 0.3}
+_cl35 = [o for o in s_added.values() if o.get("Name") == "sky deck dome cloud"] if spd is not None else []
+ok("the layout records the dome's clouds (%s of them, %s big, %s triangles) and the Sky Port's project has every one" % (
+   DC35.get("count"), DC35.get("big"), DC35.get("triangles")), DC35 and 120 <= DC35["count"] <= 400 and len(_cl35) == DC35["count"]
+   and not any(o.get("Name") == "sky deck dome cloud" for t_ in (added, c_added, n_added) for o in t_.values()), (len(_cl35), DC35.get("count")))
+_bad35, _lo35, _rr35, _kinds35 = [], [], [], {}
+for o in _cl35:
+    m_ = re.search(r"q105_clouds_roof\\clouds_roof_ballons_([a-e])\.mesh$", o["Mesh"]["Path"])
+    sc_ = _scale29(o)
+    if not m_ or not (abs(sc_[0] - sc_[1]) < 1e-9 and abs(sc_[0] - sc_[2]) < 1e-9 and 0.6 <= sc_[0] <= 3.2 + 1e-9):
+        _bad35.append(("mesh or scale", o["Mesh"]["Path"][-40:], sc_))
+        continue
+    k_ = m_.group(1)
+    _kinds35[k_] = _kinds35.get(k_, 0) + 1
+    x_, y_, z_ = design(o["Transform"]["Position"])
+    r_ = math.hypot(x_ - CX, y_ - CY)
+    rad_ = 0.5 * math.hypot(*_SIZE35[k_]) * sc_[0]
+    _rr35.append((r_ - rad_, r_ + rad_))
+    bottom_ = z_ - _DEPTH35[k_] * sc_[0] if k_ != "e" else z_ - 0.15 * sc_[0]
+    _lo35.append(bottom_)
+    if r_ - rad_ < DC35["r0"] - 1e-6 or r_ + rad_ > DC35["r1"] + 1e-6:
+        _bad35.append(("reach", round(r_, 2), round(rad_, 2)))
+    if z_ > DC35["ceiling"] + 1e-6 or z_ < DC35["ceiling"] - 0.75:
+        _bad35.append(("hung", round(z_, 3)))
+ok("every cloud one of Cloud Nine's balloons (a..e: %s) at 0.6..3.2x, its whole width in the crown's ring (r %.2f..%.2f: "
+   "clear of the skirt round the shafts at 8.7 and of the glass's ring beam from 17.84), hanging from the ceiling (%.3f, its "
+   "pivot 0..0.75 m under it)" % (dict(sorted(_kinds35.items())), DC35.get("r0", 0), DC35.get("r1", 0), DC35.get("ceiling", 0)),
+   _cl35 and not _bad35 and DC35["r0"] >= 8.7 + 0.1 and DC35["r1"] < 17.84 and
+   abs(DC35["ceiling"] - (4423.0 + 27.85 - 0.012)) < 1e-6, _bad35[:4])
+# the crown's ceiling over them: the crown model at the axis, at the springing (the main project's)
+_cr35 = [o for o in added.values() if "\\cp_skydome_crown_" in o.get("Mesh", {}).get("Path", "")]
+ok("...under the dome's crown (cp_skydome_crown, the station's: its ceiling ring r 8.7..18.45 at +27.85 over the springing)",
+   len(_cr35) == 1 and math.hypot(design(_cr35[0]["Transform"]["Position"])[0] - CX, design(_cr35[0]["Transform"]["Position"])[1] - CY) < 1e-3
+   and abs(design(_cr35[0]["Transform"]["Position"])[2] - 4423.0) < 1e-3, len(_cr35))
+# well over everything under the dome: the tree's star, the giant baubles (their cords go up through the clouds to the
+# ceiling and the glass)
+_bt35 = [design(o["Transform"]["Position"])[2] - 1.5 * (6.0 + 0.25) for o in (_xa29.values() if _xd29 is not None else [])
+         if "cp_xmas_bauble_giant_" in o.get("Mesh", {}).get("Path", "")]
+ok("the clouds well over the deck: the lowest cloud's foot %.2f, the giant baubles' tops at most %.2f, the tree's star %.2f "
+   "(at least 4 m clear of both)" % (min(_lo35 or [0]), max(_bt35 or [0]), XM29.get("star_z", 0) + 0.9),
+   _lo35 and _bt35 and min(_lo35) > max(_bt35) + 4.0 and min(_lo35) > XM29.get("star_z", 0) + 0.9 + 4.0 and
+   abs(min(_lo35) - DC35.get("lowest", 0)) < 0.002, (min(_lo35 or [0]), max(_bt35 or [0])))
+# in one ring all round: every 10 degrees of the ring has clouds over it at the ring's middle (no gaps but the lights')
+_gap35 = []
+for a_ in range(0, 360, 10):
+    for rm_ in (10.5, 13.3, 16.1):
+        px_, py_ = CX + rm_ * math.cos(math.radians(a_)), CY + rm_ * math.sin(math.radians(a_))
+        if not any(math.hypot(design(o["Transform"]["Position"])[0] - px_, design(o["Transform"]["Position"])[1] - py_) <
+                   0.5 * math.hypot(*_SIZE35[o["Mesh"]["Path"][-6]]) * _scale29(o)[0] for o in _cl35):
+            _gap35.append((a_, rm_))
+ok("the clouds fill the ring all round (under every point every 10 degrees at r 10.5, 13.3 and 16.1 a cloud)", not _gap35, _gap35[:6])
+_li35 = [e_ for e_ in s_elements.values() if e_.get("Name") == "sky deck dome cloud light"] if spd is not None else []
+_lz35 = sorted({round(design(e_["Transform"]["Position"])[2], 3) for e_ in _li35})
+ok("lit from under in Cloud Nine's colours: %d lights 2 m under the ceiling (%s), as the layout says" % (len(_li35), _lz35),
+   len(_li35) == len(DC35.get("lights") or []) == 28 and _lz35 == [round(DC35["ceiling"] - 2.0, 3)], len(_li35))
+
+# every world package carries every custom model its project places (the package's archive lists each file by the
+# FNV-1a 64 hash of its path): a project changed without a new export is caught here (r35: the Christmas models)
+def _fnv35(s_):
+    h_ = 0xcbf29ce484222325
+    for b_ in s_.encode("utf-8"):
+        h_ = ((h_ ^ b_) * 0x100000001b3) & 0xFFFFFFFFFFFFFFFF
+    return h_
+
+
+_pk35 = []
+_root35 = os.path.join(os.path.dirname(os.path.abspath(world_path)), "..", "resources")
+for _res, _tabs in (("crystal_palace_world", (added,)), ("crystal_palace_casino", (c_added,)), ("crystal_palace_skyport", (s_added,)),
+                    ("crystal_palace_xmas", (_xa29,) if _xd29 is not None else ()), ("crystal_palace_ncart", (n_added,)),
+                    ("crystal_palace_theater", ((thd["Changes"]["Added"],) if thd else ())),
+                    ("crystal_palace_lights", ((ld["Changes"]["Added"],) if ld else ()))):
+    _d35 = os.path.join(_root35, _res)
+    if not os.path.isdir(_d35):
+        continue
+    _man = json.loads(open(os.path.join(_d35, "ncwe-export.json"), "rb").read().decode("utf-8-sig"))
+    _zp = os.path.join(_d35, _man.get("package") or "")
+    _arc = b""
+    if os.path.isfile(_zp):
+        with zipfile.ZipFile(_zp) as z_:
+            for n_ in z_.namelist():
+                if n_.endswith(".archive"):
+                    _arc += z_.read(n_)
+    _cus = sorted({o["Mesh"]["Path"] for t_ in _tabs for o in t_.values() if o.get("Mesh", {}).get("Path", "").startswith("ncwe\\custom\\")})
+    _miss = [_mkey29(c_) for c_ in _cus if _arc.find(struct.pack("<Q", _fnv35(c_))) < 0]
+    _pk35.append((_res, _man.get("version"), len(_cus), _miss))
+ok("every package carries its project's own models: %s" % ", ".join("%s %s (%d)" % (r_, v_, n_) for r_, v_, n_, _ in _pk35),
+   len(_pk35) >= 6 and not any(m_ for _, _, _, m_ in _pk35), [(r_, m_[:4]) for r_, _, _, m_ in _pk35 if m_])
 
 print("== r17: the project's size")
 _size = os.path.getsize(world_path)

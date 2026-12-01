@@ -7,8 +7,9 @@ The owner (2026-11-27): "also add giant candy canes and giant nutcracker around 
 the sky deck look more like christmas". Placed by build29_xmas.py round the tree (models/m_xmas.py) and over the deck.
 
   cp_xmas_cane_giant        a 4.6 m candy cane: a glossy tube, a red spiral stripe with a green pin-stripe beside it on
-                            white, a hook, a red satin bow tied under the hook, a gold collar on the floor. Its origin is
-                            the shaft's foot (z 0 = the floor); the hook leans over local +x.
+                            white (r35: exact helices, helix_tube), a hook, a red satin bow tied under the hook (r35:
+                            a ribbon bow, bowkit.bow_front), a gold collar on the floor. Its origin is the shaft's foot
+                            (z 0 = the floor); the hook leans over local +x.
   cp_xmas_nutcracker_red    a 5.6 m toy soldier (to the plume's tip) on a lacquered plinth: black boots, white
   cp_xmas_nutcracker_blue   trousers with a gold stripe, a coat (red or royal blue) with gold frogging across the chest,
                             two rows of gold buttons, a belt with a buckle, gold epaulettes with fringes, sleeves with
@@ -17,7 +18,8 @@ the sky deck look more like christmas". Placed by build29_xmas.py round the tree
                             hair, a black shako with a gold band, star and visor, a plume (red or white), the lever on the
                             back. Origin: the plinth's foot; it faces local +y.
   cp_xmas_presents_giant    three giant presents stacked (1.6 m, 1.15 m, 0.75 m), turned on each other, papers and
-                            ribbons from the tree's presents, bows, two smaller ones at the foot. Origin: the floor.
+                            ribbons from the tree's presents, two smaller ones at the foot; ribbon bows (r35:
+                            bowkit.bow_top) on the top box and the small ones. Origin: the floor.
   cp_xmas_bauble_giant_*    a 1.6 m glass-and-metal bauble (red, gold, green) with a gold cap and loop on a 6 m gold
                             cord. Origin: the cord's top (z 0), the bauble hangs under it.
 Deterministic: no random choices but fixed seeds.
@@ -30,13 +32,12 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from meshkit import Material, Mesh, box, frustum_smooth  # noqa: E402
-from kit29 import ball, beam, cyl_band, lathe, tube, unit  # noqa: E402
+from kit29 import annulus, ball, beam, cyl_band, lathe, tube, unit  # noqa: E402
 import m_xmas  # noqa: E402
+from bowkit import bow_front, bow_top  # noqa: E402
 
 # ---------------------------------------------------------------------------------------------- materials
-CANE_WHITE = Material("xmas_cane_white", (0.93, 0.92, 0.9), rough=0.2)
-CANE_RED = Material("xmas_cane_red", (0.72, 0.02, 0.04), rough=0.18)
-CANE_GREEN = Material("xmas_cane_green", (0.03, 0.36, 0.12), rough=0.2)
+from candykit import BANDS, CANE_GREEN, CANE_RED, CANE_WHITE, dome as _dome, frames, helix_tube  # noqa: E402,F401
 GOLD = m_xmas.GOLD
 SATIN_RED = m_xmas.RIBBONS["red"]
 BLACK_GLOSS = Material("xmas_nc_black", (0.015, 0.015, 0.02), rough=0.12, metal=0.3)
@@ -59,56 +60,6 @@ BAUBLES = {"red": m_xmas.RED_BAUBLE, "gold": m_xmas.GOLD_BAUBLE,
 
 
 # ---------------------------------------------------------------------------------------------- helpers
-def frames(path):
-    """Parallel-transport frames along a polyline: [(point, tangent, normal, binormal, arc length)]."""
-    P = [np.array(p, float) for p in path]
-    T = []
-    for i in range(len(P)):
-        a, b = P[max(i - 1, 0)], P[min(i + 1, len(P) - 1)]
-        T.append(unit(b - a))
-    n = np.cross(T[0], [0.0, 1.0, 0.0]) if abs(T[0][1]) < 0.9 else np.cross(T[0], [1.0, 0.0, 0.0])
-    n = unit(n)
-    out, s = [], 0.0
-    for i in range(len(P)):
-        if i > 0:
-            s += float(np.linalg.norm(P[i] - P[i - 1]))
-            v = np.cross(T[i - 1], T[i])
-            if np.linalg.norm(v) > 1e-9:
-                ang = math.atan2(np.linalg.norm(v), float(np.dot(T[i - 1], T[i])))
-                k = unit(v)
-                n = n * math.cos(ang) + np.cross(k, n) * math.sin(ang) + k * np.dot(k, n) * (1 - math.cos(ang))
-            n = unit(n - T[i] * np.dot(n, T[i]))
-        out.append((P[i], T[i], n, np.cross(T[i], n), s))
-    return out
-
-
-def striped_tube(mesh, path, r, stripe_of, n=36):
-    """A tube along path whose quads take the material stripe_of(angle fraction, arc length) gives -- spiral stripes."""
-    F = frames(path)
-    rings = []
-    for (p, t, nn, bb, s) in F:
-        ring = []
-        for k in range(n):
-            a = 2 * math.pi * k / n
-            d = nn * math.cos(a) + bb * math.sin(a)
-            ring.append((p + d * r, d))
-        rings.append(ring)
-    parts = {}
-    for i in range(len(F) - 1):
-        for k in range(n):
-            k2 = (k + 1) % n
-            mat = stripe_of((k + 0.5) / n, (F[i][4] + F[i + 1][4]) / 2.0)
-            pos, nrm, tri = parts.setdefault(mat.name, (mat, [], [], []))[1:]
-            base = len(pos)
-            for (p_, d_) in (rings[i][k], rings[i + 1][k], rings[i + 1][k2], rings[i][k2]):
-                pos.append(p_)
-                nrm.append(d_)
-            tri += [(base, base + 2, base + 1), (base, base + 3, base + 2)]   # front faces out (CCW seen from outside)
-    for mat, pos, nrm, tri in parts.values():
-        mesh.add(mat, pos, nrm, tri)
-    return F
-
-
 def squashed_ball(mesh, mat, c, r, squash=(1.0, 1.0, 1.0), nu=20, nv=12):
     pos, nrm, tri = [], [], []
     for j in range(nv + 1):
@@ -126,24 +77,6 @@ def squashed_ball(mesh, mat, c, r, squash=(1.0, 1.0, 1.0), nu=20, nv=12):
     mesh.add(mat, pos, nrm, tri)
 
 
-def bow(mesh, mat, top, size, yaw=0.0, w=None):
-    """A satin bow: two loops, two tails and a knot, its middle at top, spread along local x (turned by yaw)."""
-    cs, sn = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
-    R = np.array([[cs, -sn, 0], [sn, cs, 0], [0, 0, 1]])
-    top = np.array(top, float)
-    w = w or size * 0.18
-    for sgn in (1, -1):
-        loop = []
-        for k in range(17):
-            ang = math.pi * k / 16
-            loop.append(np.array([sgn * (0.04 * size + size * (1 - math.cos(ang)) * 0.9), 0.0, size * 0.7 * math.sin(ang)]))
-        tube(mesh, mat, [p @ R.T + top for p in loop], w * 0.5, n=10)
-        tail = [np.array([0, 0, 0.0]), np.array([sgn * size * 0.45, 0.2 * size, -size * 0.5]),
-                np.array([sgn * size * 0.75, 0.3 * size, -size * 1.0])]
-        tube(mesh, mat, [p @ R.T + top for p in tail], w * 0.3, n=8)
-    ball(mesh, mat, top + np.array([0, 0, 0.02 * size]), w * 0.75, nu=12, nv=8)
-
-
 # ---------------------------------------------------------------------------------------------- the candy cane
 CANE_H, CANE_R, HOOK_R = 4.6, 0.16, 0.62
 
@@ -155,25 +88,19 @@ def cane():
     for a in np.linspace(0.0, math.pi * 1.12, 70)[1:]:   # the hook over local +x
         path.append((HOOK_R * (1 - math.cos(a)), 0.0, top + HOOK_R * math.sin(a)))
     pitch = 1.1                                          # one turn of the stripe every 1.1 m
-
-    def stripe(f, s):
-        q = (f + s / pitch) % 1.0
-        if q < 0.30:
-            return CANE_RED
-        if 0.36 <= q < 0.41:
-            return CANE_GREEN
-        if 0.55 <= q < 0.62:
-            return CANE_RED
-        return CANE_WHITE
-    F = striped_tube(m, path, CANE_R, stripe)
-    # rounded ends
-    p_end, t_end = F[-1][0], F[-1][1]
-    ball(m, CANE_WHITE, p_end, CANE_R, nu=24, nv=12)
-    ball(m, CANE_WHITE, (0, 0, 0.0), CANE_R, nu=24, nv=12)
+    # r35: the stripes as exact helices (helix_tube): a wide red band, a green pin-stripe, a thin red one, on white
+    bands = [(0.0, 0.30, CANE_RED), (0.30, 0.36, CANE_WHITE), (0.36, 0.41, CANE_GREEN), (0.41, 0.55, CANE_WHITE),
+             (0.55, 0.62, CANE_RED), (0.62, 1.0, CANE_WHITE)]
+    F = helix_tube(m, path, CANE_R, bands, pitch)
+    # rounded ends: a dome on each (r35: only the outer half -- a whole ball's inner half met the stripes inside the tube)
+    _dome(m, CANE_WHITE, F[-1], CANE_R, 1.0)
+    _dome(m, CANE_WHITE, F[0], CANE_R, -1.0)
     # a gold collar on the floor (a ring and a disc) and a red satin bow under the hook
     lathe(m, GOLD, [(0.0, 0.0), (0.34, 0.0), (0.34, 0.05), (0.26, 0.09), (0.2, 0.16), (0.17, 0.22)], n=40)
-    bow(m, SATIN_RED, (0.0, CANE_R + 0.02, top - 0.35), 0.38, yaw=0.0)
-    cyl_band(m, SATIN_RED, (0, 0, 0), CANE_R + 0.012, top - 0.42, top - 0.3, n=36)
+    annulus(m, GOLD, (0, 0, 0.22), CANE_R - 0.002, 0.172, n=48, up=True)   # r35: the collar's lip closed round the shaft
+    # r35: a ribbon bow (bowkit): two satin loops, a knot on the band round the shaft, two notched tails down its front
+    cyl_band(m, SATIN_RED, (0, 0, 0), CANE_R + 0.012, top - 0.42, top - 0.3, n=48)
+    bow_front(m, SATIN_RED, (0.0, CANE_R + 0.045, top - 0.36), 0.36, yaw=0.0)
     return m
 
 
@@ -308,8 +235,10 @@ def presents_giant():
     stack = [("snowflake_red", (1.6, 1.6, 1.1), 0.0, (0.0, 0.0)), ("stars_green", (1.15, 1.15, 0.85), 18.0, (0.05, -0.04)),
              ("gold_lattice", (0.75, 0.75, 0.62), -14.0, (-0.04, 0.03))]
     z = 0.0
-    for key, size, yaw, (dx, dy) in stack:
-        _present_big(m, papers[key], m_xmas.RIBBONS[m_xmas.PAPER_RIBBON[key]], (dx, dy, z + size[2] / 2), size, yaw)
+    for i, (key, size, yaw, (dx, dy)) in enumerate(stack):
+        # r35: a bow only on the top box (the ones under it were inside the box above)
+        _present_big(m, papers[key], m_xmas.RIBBONS[m_xmas.PAPER_RIBBON[key]], (dx, dy, z + size[2] / 2), size, yaw,
+                     bow=i == len(stack) - 1, big=i == len(stack) - 1)
         z += size[2] + 0.005
     for key, size, yaw, (dx, dy) in (("dots_blue", (0.55, 0.45, 0.4), 30.0, (1.2, 0.55)),
                                      ("tartan", (0.5, 0.5, 0.55), -20.0, (-0.95, 1.05))):
@@ -317,7 +246,7 @@ def presents_giant():
     return m
 
 
-def _present_big(m, paper, ribbon, c, size, yaw):
+def _present_big(m, paper, ribbon, c, size, yaw, bow=True, big=False):
     m_xmas._box_uv(m, paper, c, size, yaw, tile=0.9)
     sx, sy, sz = size
     w = min(sx, sy) * 0.14
@@ -336,7 +265,9 @@ def _present_big(m, paper, ribbon, c, size, yaw):
         for a, b in ((P[0], P[1]), (P[1], P[2]), (P[2], P[3])):
             q = [x @ R.T + c for x in (a - S * w / 2, b - S * w / 2, b + S * w / 2, a + S * w / 2)]
             m_xmas.quad(m, ribbon, q[0], q[1], q[2], q[3], two_sided=True)
-    bow(m, ribbon, c + np.array([0, 0, sz / 2 + e]), 0.16 + 0.22 * min(sx, sy), yaw=yaw + 45.0, w=w * 0.9)
+    if bow:                                              # r35: a ribbon bow (bowkit), the tails on the lid
+        L = (0.12 + 0.2 * min(sx, sy)) * (1.6 if big else 1.0)       # the stack's top: a big bow, seen from the deck
+        bow_top(m, ribbon, c + np.array([0, 0, sz / 2 + e]), L, yaw=yaw + 45.0, W=0.55 * L, reach=0.45 * min(sx, sy))
 
 
 # ---------------------------------------------------------------------------------------------- giant baubles

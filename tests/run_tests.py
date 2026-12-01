@@ -556,6 +556,8 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
     if "its sounds with Web Audio" in title:
         lua.execute("AIRLOCK_CLIENT_MODE = 'pageaudio'")
     lua.execute("RESOURCE_DIR = %s" % json.dumps(os.path.abspath(res)))
+    if title.startswith("client"):
+        lua.execute("os = nil")         # r35: the game's client Lua has no os (r31's board clock read os.date: it failed)
     load(lua, os.path.join(res, "shared/station.lua"), "shared/station.lua")
     if title.startswith("server"):
         load(lua, os.path.join(res, "shared/config.lua"), "shared/config.lua")
@@ -724,6 +726,13 @@ else:
 # ---------------------------------------------------------------------------------------------- custom models (r29c)
 # every model the generator imports into NCWE, drawn as the game draws it (back faces culled): no holes, no inside-out
 r = subprocess.run([sys.executable, os.path.join(here, "model_faces.py")], capture_output=True, text=True)
+sys.stdout.write(r.stdout)
+if r.returncode != 0:
+    failures += max(1, sum(1 for line in r.stdout.splitlines() if line.startswith("  FAIL")))
+    sys.stdout.write(r.stderr[-3000:])
+# ---------------------------------------------------------------------------------------------- r35: the canes and bows
+# the candy canes' stripes as helices, the bows of ribbon (tests/xmas_models_test.py)
+r = subprocess.run([sys.executable, os.path.join(here, "xmas_models_test.py")], capture_output=True, text=True)
 sys.stdout.write(r.stdout)
 if r.returncode != 0:
     failures += max(1, sum(1 for line in r.stdout.splitlines() if line.startswith("  FAIL")))

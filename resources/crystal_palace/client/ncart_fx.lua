@@ -26,7 +26,7 @@
 --     _browse, _select_destination_and_close, _close). A wrong name is silent in the game -- the log says what was played.
 --
 -- Logged as "[crystal_palace] ncart fx: ..." in the game's Open77 log; /cp_ncart_fx prints the state.
-local VERSION = "0.29.0"
+local VERSION = "0.30.0"
 local NC = CrystalPalace and CrystalPalace.ncart
 local CLK = CrystalPalace and CrystalPalace.clock
 local CFG = (CrystalPalace and CrystalPalace.config and CrystalPalace.config.ncart) or {}
@@ -207,13 +207,31 @@ local function boardStationNear(px, py, pz)
 end
 
 -- ------------------------------------------------------------------ the leaves
-local function leavesIn(why)
+-- r35: the leaves are made once and kept: a station's leaves go in by being parked far out in space (LEAF_PARK m east of
+-- the station) and the next station takes them back -- no new entities at every station a ride passes (a hitch at a low
+-- frame rate). forget: removed for good (the player is away from the stations, the resource stops).
+local LEAF_PARK = 3000.0
+local leafPool = {}
+local function leavesIn(why, forget)
     local n = 0
     for _, lf in ipairs(FX.leaves) do
-        if lf.id then pcall(PR.remove, lf.id) n = n + 1 end
+        if lf.id then
+            if forget or lf.scaleKey == nil then
+                pcall(PR.remove, lf.id)
+            else
+                pcall(PR.setTransform, lf.id, { position = { x = (lf.x or 0.0) + LEAF_PARK, y = lf.y or 0.0, z = lf.z or 0.0 }, yaw = 0.0 })
+                leafPool[#leafPool + 1] = { id = lf.id, scaleKey = lf.scaleKey }
+            end
+            n = n + 1
+        end
+    end
+    if forget then
+        for _, e in ipairs(leafPool) do pcall(PR.remove, e.id) n = n + 1 end
+        leafPool = {}
     end
     FX.leaves = {}
-    if n > 0 then log("the platform doors' leaves of %s go in (%s): %d", tostring(FX.leafStation), why, n) end
+    if n > 0 then log("the platform doors' leaves of %s go in (%s): %d%s", tostring(FX.leafStation), why, n,
+        forget and ", removed" or ", kept for the next station") end
     FX.leafStation = nil
 end
 
@@ -231,22 +249,35 @@ local function leavesOut(sid)
     if not f or not ps or type(ps.doors) ~= "table" or not PR then return end
     local yaw = math.deg(math.atan(-f.u[2], -f.u[1])) % 360.0      -- the leaf's local +x along -U: it reaches along +U
     local lw = ps.w / 2.0 + 0.02
-    local made, failedN = 0, 0
+    local scale = { x = lw / 3.0, y = 0.2, z = (ps.h or 2.05) / 6.0 }
+    local scaleKey = ("%.4f:%.4f"):format(scale.x, scale.z)
+    local made, failedN, reused = 0, 0, 0
     for _, d in ipairs(ps.doors) do
         for _, side in ipairs({ -1, 1 }) do
-            local lf = { d = d, side = side, open = -1 }
+            local lf = { d = d, side = side, open = -1, scaleKey = scaleKey }
             local x, y, z = leafPose(f, ps, lf, 0.0)
-            local ok, id, why = pcall(PR.create, { model = GLASS, position = { x = x, y = y, z = z }, yaw = yaw,
-                scale = { x = lw / 3.0, y = 0.2, z = (ps.h or 2.05) / 6.0 }, collision = false })
-            if ok and id then lf.id = id made = made + 1 else failedN = failedN + 1 once("leaf", "a leaf could not be made: %s", tostring(ok and why or id)) end
-            lf.yaw = yaw
+            local pooled = nil
+            for i = #leafPool, 1, -1 do                       -- r35: a parked leaf of the same size
+                if leafPool[i].scaleKey == scaleKey then pooled = table.remove(leafPool, i) break end
+            end
+            if pooled and select(2, pcall(PR.setTransform, pooled.id, { position = { x = x, y = y, z = z }, yaw = yaw })) ~= false then
+                lf.id, lf.open = pooled.id, 0.0
+                reused = reused + 1
+            else
+                if pooled then pcall(PR.remove, pooled.id) end
+                local ok, id, why = pcall(PR.create, { model = GLASS, position = { x = x, y = y, z = z }, yaw = yaw,
+                    scale = scale, collision = false })
+                if ok and id then lf.id = id made = made + 1 else failedN = failedN + 1 once("leaf", "a leaf could not be made: %s", tostring(ok and why or id)) end
+            end
+            lf.yaw, lf.x, lf.y, lf.z = yaw, x, y, z
             FX.leaves[#FX.leaves + 1] = lf
         end
     end
     FX.leafStation = sid
     FX.stats.leaves = FX.stats.leaves + made
-    log("the platform doors' leaves of %s (%s) are out: %d (%d failed); %d doorways", NC.stations[sid].name, sid, made, failedN,
-        #ps.doors)
+    FX.stats.leavesReused = (FX.stats.leavesReused or 0) + reused
+    log("the platform doors' leaves of %s (%s) are out: %d made, %d kept from before (%d failed); %d doorways",
+        NC.stations[sid].name, sid, made, reused, failedN, #ps.doors)
 end
 
 local function leavesStep(sid, T)
@@ -527,9 +558,14 @@ local function mmss(s)
     s = math.max(0, math.floor(s + 0.5))
     return ("%d:%02d"):format(math.floor(s / 60), s % 60)
 end
+--- r35: the board's clock -- the station's time (UTC), from the palace's clock (client/clock.lua: the server's). r31 read
+--- os.date, which the game's Lua has not: the board's every update failed (r34: and the platform's step with it)
 local function clockText()
-    local ok, t = pcall(os.date, "%H:%M")
-    return ok and type(t) == "string" and t or ""
+    local ok, t = pcall(function() return CLK and CLK.nowOrLocal and (CLK.nowOrLocal()) end)
+    t = ok and tonumber(t) or nil
+    if not t or t < 1e9 then return "" end
+    local d = math.floor(t) % 86400
+    return ("%02d:%02d"):format(d // 3600, (d % 3600) // 60)
 end
 
 local function boardsStep(sid, T, server)
@@ -657,11 +693,19 @@ local function emitId(lid, k)
     return tostring(EMIT_BASE + idx * 64 + k)
 end
 
+-- r35: the emitter at 0.01 (Open77 takes a prop's scale from 0.01 to 100: r31's 0.002 was refused, invalid_argument --
+-- no train had its running sound); 6 cm of floor inside the train's body
+local EMIT_SCALE = 0.01
 local function emitterOut(e, x, y, z)
     if not PR or type(PR.project) ~= "function" then return false end
     local ok, done, why = pcall(PR.project, e.id, { model = EMIT_MODEL, position = { x = x, y = y, z = z }, yaw = 0.0,
-                                                   scale = { x = 0.002, y = 0.002, z = 0.002 }, collision = false })
+                                                   scale = { x = EMIT_SCALE, y = EMIT_SCALE, z = EMIT_SCALE }, collision = false })
     if not ok or done == false then once("emit", "a train's sound emitter could not be placed: %s", tostring(ok and why or done)) return false end
+    if not e.placedOnce then
+        e.placedOnce = true
+        FX.stats.emitPlaced = (FX.stats.emitPlaced or 0) + 1
+    end
+    e.parked = false
     return true
 end
 
@@ -680,6 +724,17 @@ end
 local function emitterIn(e, why)
     if e.playing then play(EV.runStop, e.h, "a train goes in") stopSound(e.playing) e.playing = nil end
     if PR and type(PR.unproject) == "function" then pcall(PR.unproject, e.id) end
+end
+
+--- r35: a train out of range: its sound stops and its emitter is parked far out in space (kept: no new entity when it
+--- comes back -- the projection moves it in place)
+local function emitterPark(e)
+    if e.playing then play(EV.runStop, e.h, "a train goes out of range") stopSound(e.playing) e.playing = nil end
+    if not e.parked and e.pos then
+        local ok = pcall(PR.project, e.id, { model = EMIT_MODEL, position = { x = e.pos.x + 3000.0, y = e.pos.y, z = e.pos.z },
+                                             yaw = 0.0, scale = { x = EMIT_SCALE, y = EMIT_SCALE, z = EMIT_SCALE }, collision = false })
+        e.parked = ok
+    end
 end
 
 local lastEmit = 0
@@ -704,7 +759,7 @@ local function soundsStep(px, py, pz, T, own)
                             FX.emit[key] = e
                             FX.stats.emitters = FX.stats.emitters + 1
                         end
-                        emitterOut(e, x, y, ln.z + 1.6)
+                        if emitterOut(e, x, y, ln.z + 1.6) then e.pos = { x = x, y = y, z = ln.z + 1.6 } end
                         local h = emitterHandle(e)
                         local running = tr.state ~= "dwell"
                         if h and running and not e.playing then
@@ -723,7 +778,7 @@ local function soundsStep(px, py, pz, T, own)
         end
     end
     for key, e in pairs(FX.emit) do
-        if not want[key] then emitterIn(e, "out of range") FX.emit[key] = nil end
+        if not want[key] then emitterPark(e) end                  -- r35: kept, parked (was: removed)
     end
 end
 
@@ -804,7 +859,7 @@ function FX.step(px, py, pz, T, server, own)
 end
 
 function FX.away(why)
-    leavesIn(why)
+    leavesIn(why, true)                                           -- r35: away from the stations: removed for good
     boardsIn(why)
     for key, e in pairs(FX.emit) do emitterIn(e, why) FX.emit[key] = nil end
 end

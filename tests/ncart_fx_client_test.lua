@@ -46,7 +46,11 @@ Open77 = {
     ui = { create = function(o) return newDoc(o) end },
     props = {
         create = function(o)
+            for _, v in pairs(type(o.scale) == "table" and o.scale or { o.scale or 1.0 }) do     -- r35: as Open77 checks it
+                if v < 0.01 or v > 100 then return nil, "invalid_argument" end
+            end
             nextId = nextId + 1
+            created = (created or 0) + 1
             local id = tostring(nextId)
             props[id] = { model = o.model, kind = o.kind, pos = { x = o.position.x, y = o.position.y, z = o.position.z }, yaw = o.yaw,
                           scale = o.scale, appearance = o.appearance, collision = o.collision, moves = 0 }
@@ -67,8 +71,12 @@ Open77 = {
             return out
         end,
         project = function(id, o)
+            -- r35: as Open77 checks a prop: its scale 0.01..100 (r31's emitters at 0.002 were refused in the game)
+            for _, v in pairs(type(o.scale) == "table" and o.scale or { o.scale or 1.0 }) do
+                if v < 0.01 or v > 100 then return false, "invalid_argument" end
+            end
             local e = projected[id]
-            if not e then e = { model = o.model, n = 0 } projected[id] = e end
+            if not e then e = { model = o.model, n = 0, made = 0 } projected[id] = e projectedMade = (projectedMade or 0) + 1 end
             e.pos = { x = o.position.x, y = o.position.y, z = o.position.z }
             e.n = e.n + 1
             return true
@@ -240,7 +248,7 @@ end
 
 H.run(H.now + 3000)
 check("r31 ncart fx: the start: the server asked for every station's doors (logged: screens, sounds, the emitters)",
-    lastSent("crystal_palace:ncart:doors?") ~= nil and H.find(("ncart fx: 0%%.29%%.0: asked the server for every station's doors %%(sent%%); "
+    lastSent("crystal_palace:ncart:doors?") ~= nil and H.find(("ncart fx: 0%%.30%%.0: asked the server for every station's doors %%(sent%%); "
     .. "screens %s, sounds on, the emitters on"):format(MODE == "noscreens" and "not in this game" or "on")) ~= nil)
 check("r31 ncart fx: the snapshot of every station's doors taken (logged)", H.find("doors: every station's doors from the server %(24%)") ~= nil)
 
@@ -262,7 +270,7 @@ for _, lf in ipairs(leaves) do
 end
 check("r31 ncart fx: at the station the platform doors' leaves come out shut: two in each of its four doorways, in the screen's "
     .. "line (logged)", okL and H.find("the platform doors' leaves of NC8 %(Arrivals Hall%)") == nil and
-    H.find("the platform doors' leaves of Arrivals Hall %(NC8%) are out: 8 %(0 failed%); 4 doorways") ~= nil, #leaves)
+    H.find("the platform doors' leaves of Arrivals Hall %(NC8%) are out: 8 made, 0 kept from before %(0 failed%); 4 doorways") ~= nil, #leaves)
 if MODE == "noscreens" then
     check("r31 ncart fx (no screens): the boards stay off, said once; no panels", #byModel("monitor_device_c_screen_a") == 0 and
         H.find("no Open77.screens / NativeUI in this game: the boards stay the station's own") ~= nil)
@@ -344,6 +352,10 @@ if boards then
     local w2 = NC.nextArrival(SID, nowT())
     local mm = ("%d:%02d"):format(math.floor(math.floor(w2 + 0.5) / 60), math.floor(w2 + 0.5) % 60)
     local bm = boardModel(bd)
+    local utc = math.floor(U0 + H.now / 1000) % 86400
+    local want = { ("%02d:%02d"):format(utc // 3600, (utc % 3600) // 60), ("%02d:%02d"):format(((utc - 60) % 86400) // 3600, ((utc - 60) % 3600) // 60) }
+    check("r35 ncart fx: the board's clock: the station's time (UTC) from the palace's clock", bm.clock == want[1] or bm.clock == want[2],
+        { clock = bm.clock, want = want[1] })
     check("r31 ncart fx: the board counts down to the next train on the server's clock (its line, its station)",
         bm.station == "Arrivals Hall" and bm.line == NC.lines[NC.stations[SID].line].name:upper() and
         (bm.next == mm or math.abs(((tonumber(tostring(bm.next):match("^(%d+):")) or 0) * 60 + (tonumber(tostring(bm.next):match(":(%d+)$")) or 0)) - w2) <= 1.5),
@@ -585,6 +597,12 @@ end
 local dep = Tb + (left4 or 0)
 H.run(H.now + math.floor((dep - nowT() + 1.0) * 1000))
 check("r31 ncart fx: the train leaves: the metro's speed-up sound", #soundsOf("v_metro_ue_int_speed_up", 0) >= 1)
+-- r35: the stations the car passes take the parked leaves back: no new leaf made while riding (each new one a spawn)
+local glassMade0 = 0
+for _, l in ipairs(H.logs) do
+    local made = l:match("the platform doors' leaves of .- are out: (%d+) made")
+    if made then glassMade0 = glassMade0 + tonumber(made) end
+end
 H.run(H.now + math.floor((sch.T1 - NC.ARRIVE_S - nowT() - 3.0) * 1000))
 check("r31 ncart fx: coming into a stop: the slow-down sound (once per stop)", #soundsOf("v_metro_ue_int_slow_down", 0) >= 1)
 H.run(H.now + 6000)
@@ -592,6 +610,19 @@ deliver("crystal_palace:ncart:release", { id = 31, why = "arrived", place = true
 H.run(H.now + 800)
 deliver("crystal_palace:ncart:ride", { op = "end", id = 31, why = "arrived" })
 H.run(H.now + 500)
+local glassMade1, kept = 0, 0
+for _, l in ipairs(H.logs) do
+    local made, k2 = l:match("the platform doors' leaves of .- are out: (%d+) made, (%d+) kept from before")
+    if made then glassMade1 = glassMade1 + tonumber(made) kept = kept + tonumber(k2) end
+end
+check("r35 ncart fx: the stations the ride passes take the parked leaves back (logged: kept from before), none made while "
+    .. "riding", glassMade1 == glassMade0 and kept >= 8 and H.find("go in %(the player moved on%): 8, kept for the next station") ~= nil,
+    { before = glassMade0, after = glassMade1, kept = kept })
+check("r35 ncart fx: the trains' sound emitters are placed (scale 0.01, as the game takes it) and kept: none refused, a "
+    .. "running sound played on one", H.find("sound emitter could not be placed") == nil and (projectedMade or 0) >= 1 and
+    #soundsOf("v_metro_default_traffic_01_start") >= 1, { made = projectedMade })
+check("r35 ncart fx: the platform's step never failed (the board's clock no longer reads os.date, which the game has not)",
+    H.find("the platform effects %(step%) failed") == nil)
 check("r31 ncart fx: the end: the exit sound, the car's screens given back (logged)", #soundsOf("v_metro_ue_int_exit", 0) == 1
     and H.find("ride #31: the car's sounds and screens off %(arrived%)") ~= nil and (MODE == "noscreens" or #detaches >= 1))
 
@@ -603,7 +634,7 @@ check("r31 ncart fx: away from the stations: the leaves, the boards' panels and 
     count(projected) == 0 and H.find("the platform doors' leaves of NC8 go in %(the player moved on%): 8") ~= nil and
     H.find("away from the stations: the trains go in") ~= nil, count(projected))
 H.commands.cp_ncart_fx.fn(0, {})
-check("r31 ncart fx: /cp_ncart_fx prints the state (r34: the screens' verdicts)", H.find("ncart fx: 0%.29%.0: doors heard %d+ %(snapshots 1") ~= nil
+check("r31 ncart fx: /cp_ncart_fx prints the state (r34: the screens' verdicts)", H.find("ncart fx: 0%.30%.0: doors heard %d+ %(snapshots 1") ~= nil
     and H.find(MODE == "noscreens" and "the boards' not made, the car's not made" or (MODE == "nolive" and "the boards' failed, the car's not made; off: the station boards' screen: never live in 15 s"
         or (MODE == "uiblack" and "the boards' live %(web page%), the car's live %(web page%)" or "the boards' live %(NativeUI%), the car's live %(NativeUI%)")), 1, true) ~= nil)
 check("r31 ncart fx: no Lua errors", (H.errors or 0) == 0, H.errors)

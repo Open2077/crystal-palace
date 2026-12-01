@@ -14,6 +14,7 @@ local view = { held = false, active = nil, activations = 0, deactivations = 0 }
 local freeze = {}
 local sent, keys, docs = {}, {}, {}
 local ENG = { delay = 0, refuse = false, camLag = 0, kick = nil }   -- r34: camLag (a view's move on the body a frame late), kick
+MADE31 = {}
 
 local function mono() return H.now / 1000 end
 local function onBody(b, o)
@@ -48,6 +49,7 @@ Open77 = {
             nextId = nextId + 1
             local id = tostring(nextId)
             props[id] = { model = o.model, pos = { x = o.position.x, y = o.position.y, z = o.position.z }, yaw = o.yaw, collision = o.collision }
+            MADE31[o.model] = (MADE31[o.model] or 0) + 1         -- r35: every prop made, by model (each one a spawn in the game)
             return id
         end,
         remove = function(id) if not props[id] then return false, "unknown_prop" end props[id] = nil return true end,
@@ -380,6 +382,96 @@ H.run(H.now + 800)
 deliver("crystal_palace:ncart:ride", { op = "end", id = 54, why = "arrived" })
 H.run(H.now + 500)
 ENG.camLag = 0
+-- r35: low fps with uneven frames (the owner's laptop: 4 to 12 frames a second, 80 to 400 ms by turns): the car's steps
+-- even (the ride's paced time), never far off the clock; the trains that come into view take parked props (no new spawns)
+local function trainMade()
+    local n = 0
+    for _, part in ipairs(N.train and N.train.parts or {}) do n = n + (MADE31[part] or 0) end
+    return n
+end
+b = N.stations.NC2.board
+body.x, body.y, body.z = b.x, b.y, b.z
+H.run(H.now + 1500)
+local schP, kP = start(55, "NC2", "NC5", { u = 1, slot = 4, side = 1, j = 1 }, 1, 1)
+H.run(H.now + 2500)
+for _ = 1, 400 do
+    if NC.trainAt("PL", kP, nowT()).state ~= "dwell" then break end
+    H.run(H.now + 100)
+end
+H.run(H.now + 4000)                                          -- up to speed
+local ALT = true
+CreateThread(function()
+    while ALT do
+        CrystalPalace.frameMs = 80 Wait(80)
+        CrystalPalace.frameMs = 300 Wait(300)
+    end
+    CrystalPalace.frameMs = 16
+end)
+local tp0 = #tps
+local made0 = trainMade()
+H.run(H.now + 12000)
+ALT = false
+H.run(H.now + 400)
+local function legOf(T) local okL, p = pcall(NC.rideAt, schP, T) return okL and p or nil end
+local sumP, sumC, dP, dC, nS, n2, worstOff, gaps = 0, 0, 0, 0, 0, 0, 0, {}
+local lastP, lastC, lastSP, lastSC = nil, nil, nil, nil
+for i = tp0 + 1, #tps do
+    local q = tps[i]
+    local c = legOf(U0 + q.at / 1000 - NC.EPOCH)
+    if c and c.kind == "line" then
+        local tr = NC.trainAt("PL", kP, U0 + q.at / 1000 - NC.EPOCH)      -- the car the body rides in, where the clock puts it
+        local near = math.huge
+        for u = 0, (NC.units or 2) - 1 do
+            local ux, uy = NC.unitAt("PL", tr.s, u, kP)
+            near = math.min(near, math.sqrt((q.x - ux) ^ 2 + (q.y - uy) ^ 2))
+        end
+        worstOff = math.max(worstOff, near)
+        if lastP then
+            local sp = math.sqrt((q.x - lastP.x) ^ 2 + (q.y - lastP.y) ^ 2)
+            local sc = math.sqrt((c.x - lastC.x) ^ 2 + (c.y - lastC.y) ^ 2)
+            if sp < 15 and sc < 15 then
+                sumP, sumC, nS = sumP + sp, sumC + sc, nS + 1
+                gaps[#gaps + 1] = q.at - tps[i - 1].at
+                if lastSP then dP, dC, n2 = dP + math.abs(sp - lastSP), dC + math.abs(sc - lastSC), n2 + 1 end
+                lastSP, lastSC = sp, sc
+            else
+                lastSP, lastSC = nil, nil
+            end
+        end
+        lastP, lastC = q, c
+    else
+        lastP, lastC, lastSP, lastSC = nil, nil, nil, nil
+    end
+end
+local unevenP = (n2 > 0 and sumP > 0) and (dP / n2) / (sumP / nS) or 99
+local unevenC = (n2 > 0 and sumC > 0) and (dC / n2) / (sumC / nS) or 0
+local short, long = 0, 0
+for _, g in ipairs(gaps) do if g <= 100 then short = short + 1 elseif g >= 280 then long = long + 1 end end
+local gapSum = 0
+for _, g in ipairs(gaps) do gapSum = gapSum + g end
+local speed = gapSum > 0 and sumC / (gapSum / 1000) or 0         -- m/s
+check("r35 ride31: frames of 80 and 300 ms by turns: the car's steps even (from one frame's to the next " ..
+    ("%.0f%%"):format(unevenP * 100) .. " of a step; put where the clock says " .. ("%.0f%%"):format(unevenC * 100) ..
+    "), the same way along", nS >= 25 and short >= 8 and long >= 8 and unevenC > 0.6 and unevenP < 0.3 * unevenC and
+    math.abs(sumP - sumC) < 0.05 * sumC, { n = nS, short = short, long = long, unevenP = unevenP, unevenC = unevenC, sumP = sumP, sumC = sumC })
+check("r35 ride31: ...and the car never far from where the clock says (at most " .. ("%.2f"):format(worstOff) .. " m off: the "
+    .. "paced time within 0.35 s of the clock), logged", speed > 5 and worstOff < 0.35 * speed + 0.8 and H.find("ride #55: the car's steps over the "
+    .. "last %d+ s: [%d.]+ m a frame on average, [%d.]+ m from one frame's to the next %(the clock's would be [%d.]+ m apart%); the "
+    .. "paced time at most %d+ ms off the clock, 0 jump%(s%) back to it") ~= nil, { worst = worstOff, speed = speed })
+local reusedN = 0
+for _, l in ipairs(H.logs) do
+    if l:find("ride #5%d: train %d+ of the .- comes into view .-%(a parked train's, none made%)") then reusedN = reusedN + 1 end
+end
+check("r35 ride31: the trains that come into view while riding take a parked train's props (logged) -- no new spawns in "
+    .. "the 12 s of uneven frames", reusedN >= 1 and trainMade() == made0, { reused = reusedN, made = trainMade() - made0 })
+deliver("crystal_palace:ncart:release", { id = 55, why = "arrived", place = true })
+H.run(H.now + 800)
+deliver("crystal_palace:ncart:ride", { op = "end", id = 55, why = "arrived" })
+H.run(H.now + 500)
+check("r35 ride31: the ride's end: the whole ride's measures with the paced steps, never a jump back to the clock -- not "
+    .. "even as the frames went from 16 ms to 300 ms (logged)", H.find("ride #55: the car's steps over the whole ride: [%d.]+ m a "
+    .. "frame on average, [%d.]+ m from one frame's to the next %(the clock's would be [%d.]+ m apart%); the paced time at most "
+    .. "%d+ ms off the clock, 0 jump%(s%) back to it") ~= nil)
 check("r31 ride31: no Lua errors", (H.errors or 0) == 0, H.errors)
 return results
 end
