@@ -7,8 +7,10 @@
 # casino ring's walls over the booths, the floors over the platforms, the accent strips. Where one of them hides more
 # than it shows (a glass wall, a module cut to size or scaled down, a floor over a hall's stairs), what is behind it --
 # the train, the platform, the stairs -- vanished as the player looked. Now every mesh of every project within reach of
-# a station has none: the platform (30 m round three points along it), its entrance (the door, the booth, the stairs'
-# foot and three points down the stairs: 20..25 m), within 15 m up or down. The NCART project's own: none already (r31).
+# a station has none: the platform (30 m round three points along it), its entrance (the door, the booth, the lift's
+# foot and three points down the shaft: 20..25 m), within 15 m up or down. The NCART project's own: none already (r31).
+# It runs after every other build step (build5.py: last before the shift), so the Medbay's rooms, the Palace Core, the
+# speakers, the opera and the Sky Port's meshes added late are covered too; the places go to the layout for the checks.
 import math as _m36
 
 _NC36 = R29_LAYOUT["ncart"]
@@ -42,7 +44,11 @@ def _near36(x, y, z):
 
 
 R36_OCCL = {}
-for _nm36, _pp36 in (("station", p), ("casino", CASINO_P), ("lights", LIGHTS_P), ("ncart", NCART_P)):
+for _nm36, _pp36 in (("station", p), ("casino", CASINO_P), ("lights", LIGHTS_P), ("ncart", NCART_P),
+                     ("skyport", globals().get("SKYPORT_P")), ("xmas", globals().get("XMAS_P")),
+                     ("theater", globals().get("THEATER_P"))):
+    if _pp36 is None:
+        continue
     _n, _was = 0, 0
     for _o in _pp36.added.values():
         if not isinstance(_o, dict) or "Mesh" not in _o:
@@ -55,6 +61,7 @@ for _nm36, _pp36 in (("station", p), ("casino", CASINO_P), ("lights", LIGHTS_P),
                 _o["Occluder"] = dict(_NONE36)
                 _n += 1
     R36_OCCL[_nm36] = {"off": _n, "already": _was}
-R29_LAYOUT["ncart"]["occluders36"] = {"points": len(_pts36), "projects": R36_OCCL}
+R29_LAYOUT["ncart"]["occluders36"] = {"points": len(_pts36), "projects": R36_OCCL, "dz": 15.0,
+                                      "near": [[round(v_, 3) for v_ in q_] for q_ in _pts36]}   # design frame
 print("build36: no occluder round the NCART stations (%d places): %s" % (
     len(_pts36), ", ".join("%s %d (+%d already)" % (k_, v_["off"], v_["already"]) for k_, v_ in R36_OCCL.items())))

@@ -109,6 +109,16 @@ def new_run(mutate=None):
     text = r29_run()
     for a, b in (R32_TRACKS, ("0.24.0", "0.25.1"), ("build r29", "build r30"), (", 167 sectors,", ", 169 sectors,"), R30_NCART,
                  R33_CITY,
+                 ("doors: 740 door(s) on the station", "doors: 730 door(s) on the station"),   # r36: NCART's entrances lifts
+                 #                                       (-22 doors), the Medbay's twelve rooms (+12): the kit's list has 730
+                 # r36: the maintenance level's three cameras and its security office's six screens (server/cctv.lua)
+                 ("cctv: on -- 16 camera(s):", "cctv: on -- 19 camera(s):"),
+                 ("CAM16 Pool deck and Sky Bar; 6 screen(s) on the monitoring office",
+                  "CAM16 Pool deck and Sky Bar; CAM17 Maintenance lobby; CAM18 Maintenance corridor; CAM19 Maintenance security "
+                  "office; 12 screen(s) on the monitoring office"),
+                 ("16 of 16 camera(s) made; 6 of 6 screen(s) on the video wall",
+                  "19 of 19 camera(s) made; 12 of 12 screen(s) on the video walls (dome 1..6, maintenance 7..12)"),
+                 ("cctv view: on -- 16 camera(s), 16 with a body spot", "cctv view: on -- 19 camera(s), 19 with a body spot"),
                  ("2026-11-28 18:28:34.210 +00:00 [INF] [resource:crystal_palace_world] started generation=1",
                   "2026-11-28 18:28:34.194 +00:00 [INF] [resource:crystal_palace_theater] started generation=1\n"
                   "2026-11-28 18:28:34.210 +00:00 [INF] [resource:crystal_palace_world] started generation=1")):
@@ -252,7 +262,7 @@ def main():
           "kit: crystal_palace_theater package" in out and "crystal_palace_theater: " in out
           and re.search(r"crystal_palace_theater: .*\[resource:crystal_palace_theater\] started", out),
           re.findall(r".*crystal_palace_theater.*", out)[:4])
-    for want in ("doors: 740 door(s) on the station", "NCART", "players connected: 0", "check-config: exit 0 (valid)",
+    for want in ("doors: 730 door(s) on the station", "NCART", "players connected: 0", "check-config: exit 0 (valid)",
                  "resources started: 83 (before: 82)", "Required mods: 7 declared",
                  "city ncart: 2026-11-28 18:28:33.973 +00:00 [INF] [resource:crystal_palace] [crystal_palace] city: 0.27.0: 19 "
                  "stations, 6 lines",
@@ -264,13 +274,13 @@ def main():
           re.findall(r"WARNING: .*package.*", out))
     check("...no warnings at all", "WARNING" not in out, re.findall(r"WARNING: .*", out))
     m = re.search(r"kit: crystal_palace [0-9.]+ \(([0-9]+) doors", out)
-    check("...the kit's door count is the server's (740)", m and m.group(1) == "740", m and m.group(0))
+    check("...the kit's door count is the server's (730)", m and m.group(1) == "730", m and m.group(0))
 
     # 2. a server whose doors differ from the kit's list: put back
-    code, out, target, before, w = rehearse("doors", kit_tgz, mutate=[("doors: 740 door(s) on the station (r29)",
-                                                                       "doors: 739 door(s) on the station (r29)")])
+    code, out, target, before, w = rehearse("doors", kit_tgz, mutate=[("doors: 730 door(s) on the station (r29)",
+                                                                       "doors: 729 door(s) on the station (r29)")])
     check("doors differing from the kit's list: deploy.sh fails", code != 0)
-    check("...it puts the server back", "PUTTING IT BACK: crystal_palace runs 739 doors, the kit's station list has 740" in out,
+    check("...it puts the server back", "PUTTING IT BACK: crystal_palace runs 729 doors, the kit's station list has 730" in out,
           re.findall(r"PUTTING IT BACK: .*", out))
     check("...the put-back passes its own checks", "[rollback] done:" in out, out[-1200:])
     after = {p: sha(os.path.join(target, p)) for p in before}

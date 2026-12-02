@@ -105,10 +105,33 @@ _TH_STAGE = _TH_HALL[:8] + [((0.0, 44.0, -0.8), (0.0, 62.0, 20.0)), ((0.0, 44.0,
 _TH_FOYER = [((0.0, -62.0, 1.7), (0.0, -44.0, 3.0)), ((0.0, -62.0, 1.7), (40.0, -50.0, 8.0)), ((0.0, -62.0, 1.7), (-40.0, -50.0, 8.0)),
              ((0.0, -46.0, 1.7), (0.0, -64.0, 10.0)), ((0.0, -54.0, 1.7), (0.0, -54.0, 20.0)), ((38.0, -37.5, 1.7), (38.0, -37.5, 34.0)),
              ((33.6, -42.4, 1.7), (40.0, -33.0, 6.0)), ((33.6, -32.6, 10.45), (40.0, -42.0, 9.0)), ((33.6, -32.6, 10.45), (30.0, -29.0, 10.0)),
-             ((31.3, -30.4, 10.45), (34.0, -33.0, 10.0)), ((-33.6, -32.6, 24.45), (-40.0, -42.0, 22.0)), ((40.0, -40.0, 29.5), (34.0, -33.0, 31.0))]
+             ((31.3, -30.4, 10.45), (34.0, -33.0, 10.0)), ((-33.6, -32.6, 24.45), (-40.0, -42.0, 22.0)), ((40.0, -40.0, 31.45), (34.0, -33.0, 31.0)),
+             # r36: the towers are lifts' lobbies (no stairs): standing on the top lobby (r30's eye stood on a landing
+             # 29.5 m up: inside the lobby's floor now), at the lift's doors on the floor and on a tier
+             ((34.0, -34.0, 1.7), (40.0, -37.5, 1.5)), ((35.0, -37.5, 10.45), (40.0, -37.5, 10.0)),
+             ((-35.0, -37.5, 17.45), (-40.0, -37.5, 17.0)), ((35.0, -37.5, 31.45), (40.0, -37.5, 31.0))]
 for _k in ("cp_th_tiers", "cp_th_hall", "cp_th_proscenium"):
     VIEWS[_k] = ("interior", _TH_HALL)
 _TH_ROOM = ("cp_th_hall", "cp_th_tiers", "cp_th_proscenium", "cp_th_curtains", "cp_th_stage", "cp_th_foyer", "cp_th_exterior")
+
+
+def _th_lift_shafts():
+    """r36: the towers' lifts' shafts (the project's, generator/build30_theater.py: the palace's walls round NCWE's common
+    elevator, the tower's floor to its ceiling) -- solid in the views: the lobby floors end at them (their edges there
+    are behind the shafts' walls, as in the game)."""
+    import th_geom as TG
+    from meshkit import Material
+    m = Mesh("th_lift_shafts")
+    mat = Material("th_lift_shaft", (0.5, 0.5, 0.5), double=True)
+    for sx in (1.0, -1.0):
+        xa, xb = sorted((sx * (TG.TW_LIFT_X - TG.TW_SHAFT[0]), sx * (TG.TW_LIFT_X + TG.TW_SHAFT[1])))
+        ya, yb = TG.TW_LIFT_Y - TG.TW_SHAFT[2], TG.TW_LIFT_Y + TG.TW_SHAFT[2]
+        za, zb = 0.0, TG.TW_TOP
+        c = [(x, y, z) for z in (za, zb) for y in (ya, yb) for x in (xa, xb)]
+        for q, n in (((0, 1, 3, 2), (0, 0, -1)), ((4, 6, 7, 5), (0, 0, 1)), ((0, 4, 5, 1), (0, -1, 0)),
+                     ((2, 3, 7, 6), (0, 1, 0)), ((0, 2, 6, 4), (-1, 0, 0)), ((1, 5, 7, 3), (1, 0, 0))):
+            m.add(mat, [c[i] for i in q], [n] * 4, [(0, 1, 2), (0, 2, 3)])
+    return m
 SCENES = {k: _TH_ROOM for k in _TH_ROOM}           # seen together (the foyer's doors open into the hall, the bridge's into
                                                    # the foyer: the outside is seen with what is in it)
 VIEWS["cp_th_stage"] = ("interior", _TH_STAGE)
@@ -378,6 +401,8 @@ def main():
             wd = winding_disagreements(m)
             wl = WINDING_LIMITS.get(key, 0)
             scene = [mods[k] for k in SCENES.get(key, ()) if k in mods and k != key]
+            if key in _TH_ROOM:
+                scene.append(_th_lift_shafts())
             share, px, by_mat = holes(m, key, a.res, a.dirs, scene)
             lim, why = LIMITS.get(key, (0.0005, ""))
             ok = wd <= wl and share <= lim

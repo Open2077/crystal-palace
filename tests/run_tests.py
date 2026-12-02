@@ -830,5 +830,12 @@ sys.stdout.write(r.stdout)
 if r.returncode != 0:
     failures += max(1, sum(1 for line in r.stdout.splitlines() if line.startswith("  FAIL")))
     sys.stdout.write(r.stderr[-3000:])
+# ---------------------------------------------------------------------------------------------- r36: the 3D map
+# the pictures (generator/gen_maps.py, drawn as generator/mapview.py says) and the game's marker agree (tests/maps3d_test.py)
+r = subprocess.run([sys.executable, os.path.join(here, "maps3d_test.py"), res, layout_path], capture_output=True, text=True)
+sys.stdout.write(r.stdout)
+if r.returncode != 0:
+    failures += max(1, sum(1 for line in r.stdout.splitlines() if line.startswith("  FAIL")))
+    sys.stdout.write(r.stderr[-3000:])
 print("\n%s" % ("ALL PASS" if failures == 0 else "%d FAILED" % failures))
 sys.exit(1 if failures else 0)

@@ -52,7 +52,7 @@ local S = CrystalPalace.mapClient
 
 H.run(H.now + 500)
 check("r29 map: the start line (levels, boards, NativeUI, card, key, /palacemap)", H.find(
-    "map: 0%.26%.0: 9 levels, 29 map boards; the map NativeUI; the prompt card; key E ok; /palacemap") ~= nil)
+    "map: 0%.36%.0: 9 levels, 29 map boards; the map NativeUI; the prompt card; key E ok; /palacemap") ~= nil)
 check("r29 map: away from the boards no prompt", count(cards) == 0)
 
 -- 1. in front of a board in the casino ring's spoke walkway (C1, by the lifts)
@@ -77,10 +77,18 @@ local d = docs[1]
 local lv = M.levels[d and (d.model.cur + 1) or 1]
 check("r29 map: E opens the map (NativeUI, focused) at the player's level (the Casino Ring)", d and d.visible and d.focused and
     d.model.open == true and lv.id == "ringL" and d.model.img == "ui/maps/ringL.png", d and d.model.img)
-local px, py = S.toPicture(d.model.cur + 1, player.x, player.y)
+local px, py = S.toPicture(d.model.cur + 1, player.x, player.y, player.z)
 check("r29 map: the marker is on the picture where the player stands (rounded to 0.1 %)", d.model.youHere == true and
     math.abs(d.model.hx - px) < 0.06 and math.abs(d.model.hy - py) < 0.06 and d.model.you == d.model.cur,
     { hx = d.model.hx, hy = d.model.hy, px = px, py = py })
+-- r36: the 3D picture -- the walkway is 13 m over the ring's floor: the marker stands that much higher up the picture
+-- (the level's tilt), straight over where the floor's point would be
+local lvc = M.levels[d.model.cur + 1]
+local fx_, fy_ = S.toPicture(d.model.cur + 1, player.x, player.y, lvc.floor)
+check("r36 map: 3D -- the marker on the walkway 13 m up is higher on the picture than its floor's point, by (z - floor) * tilt",
+    type(lvc.tilt) == "number" and lvc.tilt > 1 and math.abs(px - fx_) < 1e-9 and py < fy_ - 1.0 and
+    math.abs((fy_ - py) - (player.z - lvc.floor) * lvc.tilt / (lvc.bounds.y1 - lvc.bounds.y0) * 100) < 1e-6,
+    { tilt = lvc.tilt, py = py, floorPy = fy_ })
 check("r29 map: the board's prompt goes while the map is open", count(cards) == 0)
 check("r29 map: the place is named (the walkway's sector)", d.model.where:find("^You are in Spoke walkway %(casino ring%) %(C1%)$") ~= nil, d.model.where)
 -- 3. DOWN: the next level (no marker there); a click on the first; UP stays at the first

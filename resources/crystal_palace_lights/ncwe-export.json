@@ -2,15 +2,15 @@
   "generator": "NCWE Studio",
   "project": "Crystal Palace - Accent Lights",
   "projectId": "5b1c0f6e-24a1-4c7d-9e3b-1d2f3a4b5c24",
-  "exportedUtc": "2026-11-28T18:08:46.6925259+00:00",
+  "exportedUtc": "2026-12-02T00:55:54.6318654+00:00",
   "game": "2.5",
   "archiveXl": "1.28.0",
   "resource": "crystal_palace_lights",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "requiredMod": "crystal_palace_lights-assets",
   "package": "dist/crystal-palace-lights.zip",
-  "sha256": "4b3da0a57339f92b793643fa0d6a516bab25108ea9706098d06d2cbb03e8df2d",
-  "bytes": 223851,
+  "sha256": "6968b3f614d75f791f85c168425f7cdad41e6d03e66637498d166dad0de4436c",
+  "bytes": 286977,
   "entries": [
     "archive/pc/mod/ncwe_5b1c0f6e24a14c7d9e3b1d2f3a4b5c24.archive",
     "archive/pc/mod/ncwe_5b1c0f6e24a14c7d9e3b1d2f3a4b5c24.archive.xl"
@@ -18,7 +18,7 @@
   "changes": {
     "Transformed": 0,
     "Deleted": 0,
-    "Added": 5812,
+    "Added": 6791,
     "Roads": 0,
     "Elements": 103
   },

@@ -172,6 +172,17 @@ def ncl_cap(L, x0, x1, y0, y1, z, up, name):
            app="mikoshi_white" if up else "matte", anchor=(-3, -3, 0.003), pitch=0 if up else 180, name=name)
 
 
+NCL_NAME_MAX = 40          # NCWE Studio refuses a lift whose floor's name is longer (it then will not open the project)
+
+
+def ncl_floor_name(*forms):
+    """The first of the names that NCWE takes (40 characters at most); the last one cut if none does."""
+    for f_ in forms:
+        if 0 < len(f_) <= NCL_NAME_MAX:
+            return f_
+    return forms[-1][:NCL_NAME_MAX].rstrip()
+
+
 def ncl_lift(LN, S, E, top_name, z_cap):
     """The lift (NCWE's elevator: its cabin's floor at the platform's level) and its shaft (build7's faces) from the
     platform up to its roof (the top stop + the type's room above it, or z_cap under a lower ceiling)."""
@@ -183,8 +194,11 @@ def ncl_lift(LN, S, E, top_name, z_cap):
     e = _cL.deepcopy(TEMPLATE_LIFT)
     e.update({"Id": lid, "Name": "NCART %s lift" % S.name, "Position": {"X": round(cx, 4), "Y": round(cy, 4), "Z": round(z_p, 4)},
               "Yaw": round(yaw, 3),
-              "Floors": [{"Height": 0.0, "Name": "NCART %s - %s" % (LN["name"], S.name), "Door": True},
-                         {"Height": round(z_f - z_p, 3), "Name": top_name, "Door": True}],
+              "Floors": [{"Height": 0.0, "Name": ncl_floor_name("NCART %s - %s" % (LN["name"], S.name),
+                                                                "%s - %s" % (LN["name"], S.name), "NCART %s" % S.name),
+                          "Door": True},
+                         {"Height": round(z_f - z_p, 3), "Name": ncl_floor_name(top_name, top_name.replace(" (NCART ", " ("),
+                                                                                    top_name.split(" (")[0]), "Door": True}],
               "Appearance": NCL_APP, "CabinAppearance": NCL_APP, "Speed": NCL_SPEED, "StartFloor": 1, "PanelOnLeft": True,
               "Shaft": True})
     p.d["Changes"]["Elevators"][lid] = e

@@ -12,10 +12,10 @@
 <p align="center">
   <img alt="Open77" src="https://img.shields.io/badge/Open77-2.50.0%2Bop77.223-0b1220?style=flat-square&labelColor=3ee6ff&color=0b1220">
   <img alt="Cyberpunk 2077" src="https://img.shields.io/badge/Cyberpunk%202077-2.5%20%2B%20Phantom%20Liberty-0b1220?style=flat-square&labelColor=fcee0a&color=0b1220">
-  <img alt="World" src="https://img.shields.io/badge/world-1.0.28%20%2B%20casino%201.0.2%20%2B%20lights%201.0.4%20%2B%20skyport%201.0.0%20(r28c)-0b1220?style=flat-square&labelColor=ff40be&color=0b1220">
-  <img alt="Resource" src="https://img.shields.io/badge/crystal__palace-0.23.1-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
-  <img alt="Games" src="https://img.shields.io/badge/crystal__palace__games-1.1.0-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
-  <img alt="Tests" src="https://img.shields.io/badge/tests-2448%20passing-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
+  <img alt="World" src="https://img.shields.io/badge/world-1.0.33%20%2B%20casino%201.0.4%20%2B%20lights%201.0.6%20%2B%20skyport%201.0.2%20%2B%20ncart%201.0.5%20%2B%20xmas%201.0.2%20%2B%20theater%201.0.1%20(r36)-0b1220?style=flat-square&labelColor=ff40be&color=0b1220">
+  <img alt="Resource" src="https://img.shields.io/badge/crystal__palace-0.31.0-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
+  <img alt="Games" src="https://img.shields.io/badge/crystal__palace__games-1.3.0-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-3788%20passing-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
 </p>
 
 ---
@@ -56,15 +56,15 @@ Nine resources make it work:
 
 | Resource | Version | What it is |
 |---|---|---|
-| `crystal_palace_world` | 1.0.32 | The station itself, an [NCWE](#editing-the-world) world (74,665 placed meshes, 3,982 lights, 356 entities, 712 doors, 31 effects, 24 particle systems and 4 decals, 5 sound emitters, 22,272 collision boxes, 8 elevators), with the station's own hull cut out of every room and walkway, round the lifts and out of the penthouse level, the Snow Realm and the maintenance level, and 17 models and 3 effects made for it (r15: igloos, snowmen, pines, snowy peaks, the ice bar, hot tubs, fire pits, the rotunda's glass vault, red Arasaka server racks; falling snow, steam, fire). r25: **the NCX ship** at the Sky Port (Orbital Air's rocket from the NCX Spaceport, the cabin inside it), **Cynosure's round doors** at its hatch and the Sky Deck's gate, **Orbital Air** at the gate and on 32 billboards, **NCX's boards and holograms** on the Sky Deck ([how](#the-ncx-ship-and-the-round-doors)). r26: **Arasaka, Militech and the European Space Agency** on the Sky Deck's lift core ([how](#the-sky-decks-airlock-and-the-corporations)). r26b: **the round doors' bulkheads sealed** round the door's bore (no see-through at their edges). r27: **Cynosure's airlock doors** at the gate and the ship's hatch instead, each in a thick industrial bulkhead ([how](#the-sky-ports-airlock-doors)). r28: the Sky Deck's square walls and dock 1's gangway left it for `crystal_palace_skyport` (the gate moved 11 m out to the round deck's wall). r28b: **13 security cameras** round the palace for the CCTV (with the checkpoints' six, [how](#the-palaces-cctv)), the video wall's six CCTV screens labelled. r28c: **the West Lift**, a third lift in the main core: its shaft against the North Lift's back, six landings with their entrances ([how](#lifts)); the CCTV screens' labels numbered left to right. r29: the Sky Deck's glass dome, the Head Admin Dome 25 m higher, the palace map's boards. r30: **the Opera bridge** from the North Lift's new first stop to the Holo Opera House ([how](#the-holo-opera-house-r30)), **the Sky Port's docking berths** round the three ships ([how](#the-sky-ports-docking-berths-r30)); r31: the station's hull cut out of NCART's train elevator -- its spurs, bays and shaft ([how](#ncart-smooth-rides-doors-screens-sounds-and-seats-r31)); r32: the cut follows the Ring and Resort spurs' later climb ([how](#ncarts-two-tracks-r32)). The server preloads it as the required mod `crystal_palace_world-assets` (10.3 MB). The Open77 launcher installs it before the game starts. |
-| `crystal_palace_casino` | 1.0.3 | r20: **the Galleria Casino**, a world package of its own (NCWE Studio opens projects of at most 64 MiB and the station is at 60): 1.5 km of casino all round the Galleria's ring -- 1,536 slot machines, 209 game tables, three stocked bars, 57 lounges, 184 chandeliers, four prize supercars and the station's hologram in both foyers. r21: the roulette layouts and baccarat felts on the tables, the cashier's showcase (every chip, card, die and puck the games use: this package carries the 98 models made for them) and **Cloud Nine**. r22: **the VIP rooms** -- the Platinum Room, High Limit and the Private Salon -- with glass 6.4 m high, a roof of balloon clouds over each (1,636 in all) and a glass double door each that opens for VIP members. 15,289 placed meshes, 566 lights, 2,071 collision boxes; preloaded as the required mod `crystal_palace_casino-assets` (3.5 MB). |
-| `crystal_palace_lights` | 1.0.5 | r24: **the accent strip lights**, a world package of its own (the station's project is at 61.3 of NCWE Studio's 64 MiB): 5,994 strips (r25: the Sky Deck gate's moved to its round door, four at the ship's hatch; r27: the eight at the two doors on the airlock bulkheads' faces, the gangway's sides cut short of them; r28: the square deck's 22 gone with its walls, the gate's four moved out with it; r28c: 13 cut back round the West Lift's shaft and its entrances, 7 pieces kept), 34 km of the game's own thin neon line (the Orbitron sign font's, stretched to length), along the foot of the walls and glass of the halls, walkways, bridges, promenades and corridors, under the lips of the bars and counters, on every stair's nosing and along the railings, each area in its own colour in the font's dim and mid looks (a subtle glow), and 108 small glows at the counters' feet. Planned from the world as built ([how](#the-accent-lights)). Preloaded as the required mod `crystal_palace_lights-assets` (0.2 MB). |
+| `crystal_palace_world` | 1.0.33 | The station itself, an [NCWE](#editing-the-world) world (74,665 placed meshes, 3,982 lights, 356 entities, 712 doors, 31 effects, 24 particle systems and 4 decals, 5 sound emitters, 22,272 collision boxes, 8 elevators), with the station's own hull cut out of every room and walkway, round the lifts and out of the penthouse level, the Snow Realm and the maintenance level, and 17 models and 3 effects made for it (r15: igloos, snowmen, pines, snowy peaks, the ice bar, hot tubs, fire pits, the rotunda's glass vault, red Arasaka server racks; falling snow, steam, fire). r25: **the NCX ship** at the Sky Port (Orbital Air's rocket from the NCX Spaceport, the cabin inside it), **Cynosure's round doors** at its hatch and the Sky Deck's gate, **Orbital Air** at the gate and on 32 billboards, **NCX's boards and holograms** on the Sky Deck ([how](#the-ncx-ship-and-the-round-doors)). r26: **Arasaka, Militech and the European Space Agency** on the Sky Deck's lift core ([how](#the-sky-decks-airlock-and-the-corporations)). r26b: **the round doors' bulkheads sealed** round the door's bore (no see-through at their edges). r27: **Cynosure's airlock doors** at the gate and the ship's hatch instead, each in a thick industrial bulkhead ([how](#the-sky-ports-airlock-doors)). r28: the Sky Deck's square walls and dock 1's gangway left it for `crystal_palace_skyport` (the gate moved 11 m out to the round deck's wall). r28b: **13 security cameras** round the palace for the CCTV (with the checkpoints' six, [how](#the-palaces-cctv)), the video wall's six CCTV screens labelled. r28c: **the West Lift**, a third lift in the main core: its shaft against the North Lift's back, six landings with their entrances ([how](#lifts)); the CCTV screens' labels numbered left to right. r29: the Sky Deck's glass dome, the Head Admin Dome 25 m higher, the palace map's boards. r30: **the Opera bridge** from the North Lift's new first stop to the Holo Opera House ([how](#the-holo-opera-house-r30)), **the Sky Port's docking berths** round the three ships ([how](#the-sky-ports-docking-berths-r30)); r31: the station's hull cut out of NCART's train elevator -- its spurs, bays and shaft ([how](#ncart-smooth-rides-doors-screens-sounds-and-seats-r31)); r32: the cut follows the Ring and Resort spurs' later climb ([how](#ncarts-two-tracks-r32)); r36: the Medbay's open ward taken out for its rooms (in the casino's package), the Palace Core's signs moved up over its catwalks, the trees gone from the penthouse walkways, the maintenance level's security screens turned to the room, no occluder on any mesh round the NCART stations ([how](#the-owners-r36-list-r36)). The server preloads it as the required mod `crystal_palace_world-assets` (10.4 MB). The Open77 launcher installs it before the game starts. |
+| `crystal_palace_casino` | 1.0.4 | r20: **the Galleria Casino**, a world package of its own (NCWE Studio opens projects of at most 64 MiB and the station is at 60): 1.5 km of casino all round the Galleria's ring -- 1,536 slot machines, 209 game tables, three stocked bars, 57 lounges, 184 chandeliers, four prize supercars and the station's hologram in both foyers. r21: the roulette layouts and baccarat felts on the tables, the cashier's showcase (every chip, card, die and puck the games use: this package carries the 98 models made for them) and **Cloud Nine**. r22: **the VIP rooms** -- the Platinum Room, High Limit and the Private Salon -- with glass 6.4 m high, a roof of balloon clouds over each (1,636 in all) and a glass double door each that opens for VIP members. r36: **the Medbay's rooms** -- eight patient rooms, a supplies room, a pharmacy store, an equipment store and an operating theatre -- and **the Palace Core's engineering** -- catwalks 6 and 12 m up, a ring round the reactor, ladders, a lift, a crawl duct, pipes venting steam, ducts, fans and data panels ([how](#the-owners-r36-list-r36)). 16,770 placed meshes, 644 lights, 2,792 collision boxes; preloaded as the required mod `crystal_palace_casino-assets` (3.9 MB). |
+| `crystal_palace_lights` | 1.0.6 | r24: **the accent strip lights**, a world package of its own (the station's project is at 61.3 of NCWE Studio's 64 MiB): 5,994 strips (r25: the Sky Deck gate's moved to its round door, four at the ship's hatch; r27: the eight at the two doors on the airlock bulkheads' faces, the gangway's sides cut short of them; r28: the square deck's 22 gone with its walls, the gate's four moved out with it; r28c: 13 cut back round the West Lift's shaft and its entrances, 7 pieces kept), 34 km of the game's own thin neon line (the Orbitron sign font's, stretched to length), along the foot of the walls and glass of the halls, walkways, bridges, promenades and corridors, under the lips of the bars and counters, on every stair's nosing and along the railings, each area in its own colour in the font's dim and mid looks (a subtle glow), and 108 small glows at the counters' feet. Planned from the world as built ([how](#the-accent-lights)). r36: **the palace's 997 speakers**, corners first, close under the ceilings, for the palace's music ([how](#the-owners-r36-list-r36)). Preloaded as the required mod `crystal_palace_lights-assets` (0.3 MB). |
 | `crystal_palace_skyport` | 1.0.2 | r28: **the round Sky Deck and its three docks**, a world package of its own: the deck a perfect circle of 33 m round the lift core (its glass wall in 54 chords, 16 columns, the floor and a frameless glass roof out to it), dock 1's gangway and gate (moved 11 m out to the circle), **docks 2 and 3** -- dock 1 turned 120 and 240 degrees: each an NCX ship with its shuttle cabin and 44 seats, its gangway and both Cynosure airlock doors -- and at each dock **an NCX-style arrival checkpoint** between the gate and the deck: three of Arasaka's security gates as scanners, lockers between them, queue lanes, a sign band (SECURITY to the arrivals, ARRIVALS / DOCK n to the deck) and **a staff desk** beside it ([how](#the-round-sky-deck-and-its-checkpoints)). 2,056 placed meshes, 135 lights, 528 collision boxes; preloaded as the required mod `crystal_palace_skyport-assets` (0.7 MB). r35: **Cloud Nine's clouds** (218 of its balloon clouds and 28 lights under them) in the Sky Deck dome's crown ([how](#ncart-paced-the-domes-clouds-candy-canes-and-bows-r35)). |
-| `crystal_palace_ncart` | 1.0.4 | r29: **NCART**, a world package of its own (r31: platform screen doors along every platform, the ring stations' stairs turned along the platform, the timetables made boards each game draws on, the bays' track on the lift table, no occluders; r34: the platform glass from the floor to the ceiling with a transom over every doorway, the game's own NCART timetable devices back under each game's boards): four hidden lines and 24 stations under the palace's floors, their tunnels, the stations' platforms, the entrances' staircases and booths, the train elevator ([how](#ncart-r29)); r30: **the ride floor** under every track, spur and bay, for the ride in the real train ([how](#ncart-riding-in-the-real-train-r30)); r32: **a second track beside every loop** (track B, 6 m across from the platforms' track, with its own troughs, tunnel walls and ride floor), the Ring and Resort spurs level until they are clear of it ([how](#ncarts-two-tracks-r32)). Preloaded as the required mod `crystal_palace_ncart-assets` (0.9 MB). |
-| `crystal_palace_xmas` | 1.0.1 | r29: **Christmas on the Sky Deck**, a world package of its own: the 18 m tree, presents, candy canes, nutcrackers, baubles, snow ([how](#christmas-on-the-sky-deck-r29)); r35: the candy canes' stripes true spirals, ribbon bows on the canes and presents ([how](#ncart-paced-the-domes-clouds-candy-canes-and-bows-r35)). Preloaded as the required mod `crystal_palace_xmas-assets` (4.6 MB). |
-| `crystal_palace_theater` | 1.0.0 | r30: **the Holo Opera House**, a world package of its own: the foyer, the round hall, 9,227 seats in the stalls, four balcony tiers and eight boxes, the stage for a 30 m hologram, the hull outside ([how](#the-holo-opera-house-r30)). Preloaded as the required mod `crystal_palace_theater-assets` (2.4 MB). |
-| `crystal_palace_games` | 1.2.0 | r21: **the table games**, server and client Lua with a table screen: blackjack, Texas hold'em, roulette, craps and baccarat at all 253 tables (209 in the Galleria Casino, 44 standing tables in ring L's halls), dealt and settled by the server, played with **casino chips** (a wallet per player in the resource's own store: 10,000 to start, a daily top-up at the cashier's window; the server's money is never touched). E at a free seat sits you down: the table camera frames the felt, the cards, chips, wheel, ball and dice are drawn on the table, and the screen has a button and a key for every bet and decision. r22: the VIP rooms' 17 tables seat VIP members only. |
-| `crystal_palace` | 0.30.0 | Server and client Lua: the join spawn (r26b: in the NCX ship's cabin; r28: in turn in the three docks' cabins), **area names on screen** as you walk in (`/cp_zones`), shuttle travel with seats, landings that are watched until the player stands, the space sky, 116 debug sectors (the Snow Realm's, the Staff Residences', the maintenance level's, Cloud Nine's and the VIP rooms' among them), staff-only areas (the dome, its server room and monitoring office, the Staff Residences, the maintenance level), **the VIP rooms** (r22: their doors open for VIP members, and a guest who gets in is walked back out to the casino floor), the **live staff monitor** (`/cp_monitor`: who is in which sector, every 3 seconds, in a panel on screen), the Grand Hotel's private rooms, the station's lifts shared by everyone (one lift for all players instead of one per game; r28c: eight, the West Lift among them), **the doors shared by everyone** (a door one player opens opens in every game in the same place; staff doors locked for guests), **Night City's doors that ask for a skill** (r19, r19b: press F at one and it is forced open for everyone near), **the Terrarium's animals** (r23: three snakes and four iguanas that every game makes and moves by the server's clock, so every player sees them in the same place; `/cp_terrarium`), **Brendan talks** (r25: E at any of the 16 Brendan machines opens his menu -- a joke, a free drink in your hand, a chat, or type anything -- and he answers what is said in the chat next to him, in the chat and in a speech bubble over the machine; r26c: **out loud**, every line heard at his machine by everyone near; r26d: on the speakers the game uses, on every PC; `/brendan`, [how](#brendan)), **the Sky Deck's airlock** (r26: F at its round door cycles it for everyone in the place -- steam out of its holes, the announcer, then the door opens with "Operation completed. Operation completed. Welcome to the Crystal Palace." and seals again, the sounds in step with the door, r26b: each game playing them itself, the announcer as the station's PA on both sides of the door; r26d: on the game's speakers; r27: Cynosure's airlock door, the steam out of its crevices; r28: each dock's gate; `/cp_airlock`, [how](#the-sky-decks-airlock-and-the-corporations)), **the Sky Port's arrival checkpoints** (r28: walk in through a scanner gate and you are scanned -- the gate's light sweeps, the scanner sounds in every game near, SCAN COMPLETE -- and the scan is listed for staff at the checkpoint desks and in `/cp_monitor`; scan and log, nobody is stopped; three shuttles, one at each dock; `/cp_scanners`, [how](#the-round-sky-deck-and-its-checkpoints)), **the palace's CCTV** (r28b: 16 cameras round the palace live on six screens of the Head Admin Dome's video wall for staff in the dome, through Open77's remote camera service; r28b.1: a game that cannot draw them is cut off them at once instead of being dropped by the server; r28b.2: **the CCTV view** -- E at the dome's CCTV screens puts any camera full screen in any game, the player's own view at its lens; `/cp_cctv`, [how](#the-palaces-cctv)), **a player sent off the station by anything else given back to Night City** (r28c.1: an admin's `/send` or a respawn after a death kept them in the station's bucket, where nothing of the city answered them -- a ripperdoc's chair said "Get closer to the chair."; [how](#travel)), and detailed logging. r29: NCART's trains and seated rides, the palace map (`/palacemap`), the Christmas train and lights. r30: **NCART's ride in the real train** ([how](#ncart-riding-in-the-real-train-r30)), the North Lift's opera stop with its two points ([how](#the-holo-opera-house-r30)). r30.1: the ride in the train steady (no wobble at the start or in the lift, the body kept still while the car stands) and its end safe (a skip no longer drops the rider under the palace), the view measured in the log. r31: NCART smooth (the body moved by the rider's game every frame), the doors on the server's word with platform screen doors, the station boards' countdown and the car's screens, the game's own NCART sounds, a seat for every rider ([how](#ncart-smooth-rides-doors-screens-sounds-and-seats-r31)). r33: **NCART in Night City** -- the game's own network shared by every player: six lines on the city's own rails, one train each on the server's clock, a card and a stop list at every station, journeys with changes, the ride in the train ([how](#ncart-in-night-city-r33)). r32: **NCART's two tracks** -- one train on each track of every palace loop, the far track's boarded like any other ([how](#ncarts-two-tracks-r32)). r34: NCART smooth at a low frame rate, the boards never black ([how](#ncart-smooth-at-a-low-frame-rate-boards-never-black-glass-to-the-ceiling-r34)). r35: the ride paced at a low frame rate, the trains, the platform doors' leaves and the sound emitters kept instead of spawned ([how](#ncart-paced-the-domes-clouds-candy-canes-and-bows-r35)). |
+| `crystal_palace_ncart` | 1.0.5 | r29: **NCART**, a world package of its own (r31: platform screen doors along every platform, the ring stations' stairs turned along the platform, the timetables made boards each game draws on, the bays' track on the lift table, no occluders; r34: the platform glass from the floor to the ceiling with a transom over every doorway, the game's own NCART timetable devices back under each game's boards): four hidden lines and 24 stations under the palace's floors, their tunnels, the stations' platforms, the entrances' staircases and booths, the train elevator ([how](#ncart-r29)); r30: **the ride floor** under every track, spur and bay, for the ride in the real train ([how](#ncart-riding-in-the-real-train-r30)); r32: **a second track beside every loop** (track B, 6 m across from the platforms' track, with its own troughs, tunnel walls and ride floor), the Ring and Resort spurs level until they are clear of it ([how](#ncarts-two-tracks-r32)); r36: **a lift down to every platform** instead of the stairs (24), no door standing out in a hall, the station offices' desks turned round and the offices dressed, the planters solid, no occluders round the stations ([how](#the-owners-r36-list-r36)). Preloaded as the required mod `crystal_palace_ncart-assets` (0.9 MB). |
+| `crystal_palace_xmas` | 1.0.2 | r29: **Christmas on the Sky Deck**, a world package of its own: the 18 m tree, presents, candy canes, nutcrackers, baubles, snow ([how](#christmas-on-the-sky-deck-r29)); r35: the candy canes' stripes true spirals, ribbon bows on the canes and presents ([how](#ncart-paced-the-domes-clouds-candy-canes-and-bows-r35)); r36: the train's tunnel big enough for it ([how](#the-owners-r36-list-r36)). Preloaded as the required mod `crystal_palace_xmas-assets` (4.6 MB). |
+| `crystal_palace_theater` | 1.0.1 | r30: **the Holo Opera House**, a world package of its own: the foyer, the round hall, seats in the stalls, four balcony tiers and eight boxes, the stage for a 30 m hologram, the hull outside ([how](#the-holo-opera-house-r30)); r36: every seat solid, an aisle down the middle of the stalls (8,970 seats), the doorways' floors closed, a lift in each tower to the four tiers instead of the stairs, statues and more dressing in the foyer ([how](#the-owners-r36-list-r36)). Preloaded as the required mod `crystal_palace_theater-assets` (2.5 MB). |
+| `crystal_palace_games` | 1.3.0 | r21: **the table games**, server and client Lua with a table screen: blackjack, Texas hold'em, roulette, craps and baccarat at all 253 tables (209 in the Galleria Casino, 44 standing tables in ring L's halls), dealt and settled by the server, played with **casino chips** (a wallet per player in the resource's own store: 10,000 to start, a daily top-up at the cashier's window; the server's money is never touched). E at a free seat sits you down: the table camera frames the felt, the cards, chips, wheel, ball and dice are drawn on the table, and the screen has a button and a key for every bet and decision. r22: the VIP rooms' 17 tables seat VIP members only. r36: **slot machines** -- the Galleria's 1,536 machines play four games (NEON SEVENS, CRYSTAL FORTUNE, COMBAT ZONE, NIGHT CITY JACKPOT with one progressive jackpot for all its machines), scatters and free spins in chips; pool's shots play again ([how](#the-owners-r36-list-r36)). |
+| `crystal_palace` | 0.31.0 | Server and client Lua: the join spawn (r26b: in the NCX ship's cabin; r28: in turn in the three docks' cabins), **area names on screen** as you walk in (`/cp_zones`), shuttle travel with seats, landings that are watched until the player stands, the space sky, 116 debug sectors (the Snow Realm's, the Staff Residences', the maintenance level's, Cloud Nine's and the VIP rooms' among them), staff-only areas (the dome, its server room and monitoring office, the Staff Residences, the maintenance level), **the VIP rooms** (r22: their doors open for VIP members, and a guest who gets in is walked back out to the casino floor), the **live staff monitor** (`/cp_monitor`: who is in which sector, every 3 seconds, in a panel on screen), the Grand Hotel's private rooms, the station's lifts shared by everyone (one lift for all players instead of one per game; r28c: eight, the West Lift among them), **the doors shared by everyone** (a door one player opens opens in every game in the same place; staff doors locked for guests), **Night City's doors that ask for a skill** (r19, r19b: press F at one and it is forced open for everyone near), **the Terrarium's animals** (r23: three snakes and four iguanas that every game makes and moves by the server's clock, so every player sees them in the same place; `/cp_terrarium`), **Brendan talks** (r25: E at any of the 16 Brendan machines opens his menu -- a joke, a free drink in your hand, a chat, or type anything -- and he answers what is said in the chat next to him, in the chat and in a speech bubble over the machine; r26c: **out loud**, every line heard at his machine by everyone near; r26d: on the speakers the game uses, on every PC; `/brendan`, [how](#brendan)), **the Sky Deck's airlock** (r26: F at its round door cycles it for everyone in the place -- steam out of its holes, the announcer, then the door opens with "Operation completed. Operation completed. Welcome to the Crystal Palace." and seals again, the sounds in step with the door, r26b: each game playing them itself, the announcer as the station's PA on both sides of the door; r26d: on the game's speakers; r27: Cynosure's airlock door, the steam out of its crevices; r28: each dock's gate; `/cp_airlock`, [how](#the-sky-decks-airlock-and-the-corporations)), **the Sky Port's arrival checkpoints** (r28: walk in through a scanner gate and you are scanned -- the gate's light sweeps, the scanner sounds in every game near, SCAN COMPLETE -- and the scan is listed for staff at the checkpoint desks and in `/cp_monitor`; scan and log, nobody is stopped; three shuttles, one at each dock; `/cp_scanners`, [how](#the-round-sky-deck-and-its-checkpoints)), **the palace's CCTV** (r28b: 16 cameras round the palace live on six screens of the Head Admin Dome's video wall for staff in the dome, through Open77's remote camera service; r28b.1: a game that cannot draw them is cut off them at once instead of being dropped by the server; r28b.2: **the CCTV view** -- E at the dome's CCTV screens puts any camera full screen in any game, the player's own view at its lens; `/cp_cctv`, [how](#the-palaces-cctv)), **a player sent off the station by anything else given back to Night City** (r28c.1: an admin's `/send` or a respawn after a death kept them in the station's bucket, where nothing of the city answered them -- a ripperdoc's chair said "Get closer to the chair."; [how](#travel)), and detailed logging. r29: NCART's trains and seated rides, the palace map (`/palacemap`), the Christmas train and lights. r30: **NCART's ride in the real train** ([how](#ncart-riding-in-the-real-train-r30)), the North Lift's opera stop with its two points ([how](#the-holo-opera-house-r30)). r30.1: the ride in the train steady (no wobble at the start or in the lift, the body kept still while the car stands) and its end safe (a skip no longer drops the rider under the palace), the view measured in the log. r31: NCART smooth (the body moved by the rider's game every frame), the doors on the server's word with platform screen doors, the station boards' countdown and the car's screens, the game's own NCART sounds, a seat for every rider ([how](#ncart-smooth-rides-doors-screens-sounds-and-seats-r31)). r33: **NCART in Night City** -- the game's own network shared by every player: six lines on the city's own rails, one train each on the server's clock, a card and a stop list at every station, journeys with changes, the ride in the train ([how](#ncart-in-night-city-r33)). r32: **NCART's two tracks** -- one train on each track of every palace loop, the far track's boarded like any other ([how](#ncarts-two-tracks-r32)). r34: NCART smooth at a low frame rate, the boards never black ([how](#ncart-smooth-at-a-low-frame-rate-boards-never-black-glass-to-the-ceiling-r34)). r35: the ride paced at a low frame rate, the trains, the platform doors' leaves and the sound emitters kept instead of spawned ([how](#ncart-paced-the-domes-clouds-candy-canes-and-bows-r35)). r36: **a spawn menu** instead of a fixed spawn, **the palace's music** (staff set a YouTube link and a volume per sector, floor or for the whole palace: `/cp_music`, the dome's audio console; `/palacemusic`), the opera's seats, the NCART car onto another line by itself (no wait, no black screen), the city NCART's riders set down outside the gates and the stop chosen shown, the base game's quest tracker, radioport, NCART gates and trains off (`/cp_vanilla`), the maintenance level's CCTV wall, the Christmas train's props kept, **the 3D map** ([how](#the-owners-r36-list-r36)). |
 
 ## Contents
 
@@ -135,6 +135,39 @@ holographic screen plain (both are holograms in game).
 | <img src="docs/images/gallery/sky-deck-arasaka.jpg" width="280"><br>Arasaka over the GRAND LIFT (r26): what arrivals see as the round door opens | <img src="docs/images/gallery/sky-deck-esa.jpg" width="280"><br>The European Space Agency on the lift core's east face (r26) | <img src="docs/images/gallery/sky-deck-militech.jpg" width="280"><br>Militech on the lift core's north face (r26), the North Lift beside it |
 
 ## Features
+
+**The owner's r36 list: the opera's seats and lifts, NCART's lifts, the Medbay's rooms, the Palace Core, the palace's
+music, slot machines, a spawn menu and a 3D map** (r36, `crystal_palace` 0.31.0, `crystal_palace_games` 1.3.0, world
+1.0.33, `crystal_palace_casino` 1.0.4, `crystal_palace_lights` 1.0.6, `crystal_palace_ncart` 1.0.5,
+`crystal_palace_theater` 1.0.1, `crystal_palace_xmas` 1.0.2), from the server owner's list of 2026-12-01:
+- **The Holo Opera House**: every seat solid (E at a seat sits you in it), an aisle down the middle of the stalls (8,970
+  seats), the doorways' floors closed, a lift in each tower up to the four tiers instead of the stairs, statues on
+  plinths, palms and paintings in the foyer.
+- **NCART**: a lift down to every platform instead of the stairs (24, run by the server for everyone), no door sticking
+  out into a hall, the station offices' desks turned round to their chairs and the offices dressed, the planters solid, no
+  occluder on any mesh round a station; the ride onto another line no longer stops at "waiting for Penthouse Line next"
+  and a black screen -- the car backs onto that line by itself and runs on, express or coupled behind its train; in
+  Night City the rider is set down outside the station's gates, and the stop shown is the one chosen.
+- **The Medbay**: eight patient rooms (a hospital bed, monitor, IV pump and stand, curtain, chair, wardrobe and TV in
+  each), a supplies room, a pharmacy store, an equipment store and an operating theatre behind twelve doors.
+- **The Palace Core**: the working core of a ship -- catwalks 6 and 12 m up on rods, a ring round the reactor, five
+  ladders and a lift to both levels, a crawl duct with a vent chamber and its exhaust fan, pipe runs, risers and
+  manifolds venting steam, overhead ducts, fans and twelve data panels.
+- **The palace's music**: 997 speakers in the corners, close under the ceilings; staff set a YouTube link and a volume
+  for the whole palace, a floor or a sector at the Head Admin Dome's audio console (E) or with `/cp_music`, and
+  everyone there hears it in step; `/palacemusic` sets your own volume.
+- **Slot machines**: the Galleria's 1,536 machines play four games -- NEON SEVENS, CRYSTAL FORTUNE, COMBAT ZONE and
+  NIGHT CITY JACKPOT, whose progressive jackpot is one for all its machines -- with scatters and free spins, in casino
+  chips. **Pool**: a shot plays again (the table's loop died at the first); Cloud Nine's table has a rail to rest the
+  cues on and lamps hanging from its ceiling.
+- **A spawn menu** after joining or making a character: pick where to start (Esc stays where you are).
+- **The base game's pieces off**: the quest tracker ("Welcome to Paradise"), the radioport, the base game's NCART gates,
+  and its trains on this server's city rails, for every player.
+- **The maintenance level's security office**: its screens face the room and show the palace's cameras; **the
+  penthouse walkways** (by the cinema and the staff penthouses) without their trees; **the Christmas train's tunnel**
+  big enough for it, the train's props made once and kept instead of made and removed as players come and go.
+- **A 3D map**: every level seen in 3D -- floors with their walls, the walkways at their heights, the lifts' shafts,
+  NCART's pins, the opera's tiers -- with the marker where you stand ([how](#the-owners-r36-list-r36)).
 
 **NCART paced at a low frame rate; Cloud Nine's clouds in the dome; candy canes and bows** (r35, `crystal_palace`
 0.30.0, `crystal_palace_skyport` 1.0.2, `crystal_palace_xmas` 1.0.1), from the server owner: "still isnt looking right
@@ -1965,7 +1998,9 @@ the walkways and bridges, the lifts, NCART's entrances in their line's colour, t
 Sky Deck, one in each Penthouse Line hall; r30: 29, two on the Opera bridge): in front of one a prompt says **Palace map - E**; **E** opens the map
 (`ui/map.rml`, NativeUI) at the player's level with a marker where they stand; UP/DOWN or a click shows another
 level, ESC (or E) closes it, walking away closes it. `/palacemap` opens it anywhere on the station. Logged as
-`[crystal_palace] map: ...`; `/cp_map` prints the state.
+`[crystal_palace] map: ...`; `/cp_map` prints the state. r36: the pictures are 3D -- each level seen from the south,
+looking north and down, its floors with their walls, the walkways at their heights, the lifts' shafts, NCART's pins,
+and the marker stands where the player is, a walkway 13 m up included ([how](#the-owners-r36-list-r36)).
 
 ### Christmas on the Sky Deck (r29)
 
@@ -2202,6 +2237,119 @@ presents".
    models** (each package's archive lists the hash of every custom model its project places: a project changed and not
    exported again is caught); in NCWE Studio the clouds from the deck, the canes and presents close up.
 
+### The owner's r36 list (r36)
+
+From the server owner (2026-12-01): "opera house room - collision on chairs and isle down the middle / door way floors
+need fixing I can see through them / elevators to upper floors instead of stairs / statues in the opera lobby , little
+more decorations / ncart station needs elevators down instead of stairs to save room and space and make it not look so
+hidious also try to hide the doors dont have them sticking out in the middle of hallways pool table script isnt working
+right when i shoot the ball nothing happens fix make new slot machine games fully working end to end also add mall style
+hallway audio all throughout the palace with speakers placed in the corners and close to roof wire it up to the admin
+dome so staff can play audio through a youtube web link make sure staff can properly manage it and adjust audio and
+change it for each sector and floor remove the trees in the penthouse walkways next to cinema and staff penthouses those
+trees dont fit in the hallway / TRAIN SYSTEM - ELEVATORS NO STAIRS / sTATION OFFICE - DESK IS BACKWARDS - DECORATE THE
+STATION OFFICES / COLLISION ON PLANTS IN TRAIN STATION / MAINTENANCE LEVER - SCREENS BACKWARDS IN SECURITY - MAKE SCREENS
+WORK FOR CAMERAS DOWN HERE TOO / MEDBAY NEEDS MORE ROOMS FOR STORAGE AND ACTUAL HOSPITAL ROOMS FROM A HOSPITAL / THE
+PALACE CORE - ENGINEERING SECTION NEEDS TOO LOOK LIKE A WORKING CORE OF A SHIP WITH PIPES MOVING PARTS STEAM ASWEL AS
+LADDERS AND UPPER PARTS AND VENTS TO CRAWL THROUGH ASWEL AS DATA PANELS AND , A LINEAR WALKWAY THROUGH IT ASWEL AS LINEAR
+VENT SYSTEM AND PIPING, / CLOUD 9 POOL TABLE - BAR TO LEAN ON FOR THE CUES TO REST AGAINST , MAKE THE LAMPS HANG FROM THE
+CEILING INSTEAD / XMAS TRAIN - INCREASE SIZE OF TUNNEL - DEBUG WHETHER THE TRAIN SPAWNING AND DESPAWNING THE ENTITIES IS
+GIVING LACK TO OTHER AREAS OF SPAWNING OR NOT OR OVERLOADING / THE MAP - IMPROVE THE DETAIL TO BE 3D LOOKING"; and,
+while it was being built, the NCART ride's freeze near its end, the occluders left round the stations, the city NCART's
+exits and chosen stop, the base game's quest, radioport, NCART gates and trains, and a spawn menu.
+
+1. **The opera** (`generator/build30_theater.py`, `crystal_palace_theater` 1.0.1): every run of seats -- a row between
+   two aisles in the stalls and the tiers, each box's rows -- has its collision, from just in front of the seats to
+   behind their backs; `client/opera.lua` puts a card on the nearest seat ("Take a seat - E") and `server/opera.lua`
+   sits the player in the nearest free one and stands them back in their aisle. The stalls have an aisle down the middle
+   (8,970 seats in all), the doorways from the foyer floored through, and each tower holds a lift (NCWE's common
+   elevator, five stops: the foyer and the four tiers; `server/lifts.lua` runs both) with a lobby at every tier instead
+   of the spiral stairs. In the foyer: two lions, two water and two lady statues on plinths with their lights, palms,
+   paintings, stanchions and the name over the doors.
+2. **NCART's lifts** (`generator/build36_ncart_lifts.py`, `crystal_palace_ncart` 1.0.5): every one of the 24 stations'
+   entrances is a lift in a shaft of the palace's own (Arasaka panels, glowing posts, NCART over the door), its back
+   against the room's wall, its door into the room -- no stairs, no booth, no door standing in a corridor; at the
+   platform a lit passage with the turnstiles leads to it. The server adopts all 24 (35 lifts in all with the station's
+   8, the opera's 2 and the Palace Core's: `/cp_lifts`). In the Penthouse Line's halls the station office's desk faces
+   its chair (it stood the other way round), with two screens, a rug, a visitor's chair, a glass cabinet, lockers, a
+   palm and a desk lamp's glow; every planter in a station has a collision box. A floor's name is at most 40
+   characters (Studio would not open a project with a longer one: the world checks see to it).
+3. **The NCART ride onto another line** (`shared/ncart.lua`, `client/ncart.lua`): r30..r35 waited at the other line's
+   signal for that line's train to pass, up to a whole cycle of the line, and cut into its last car under a fade ("waiting
+   for Penthouse Line next", a black screen). Now the car backs down the spur past the turnout onto the other loop,
+   changes ends and runs on by itself: express to the destination's platform when the line is clear for it, or behind
+   that line's train to couple on as its third car where it stands at a station; it waits at the signal only while that
+   train is about to pass. No cut, no fade. The car's screen says "Passing ..." for a station it runs through.
+4. **No occluder round the NCART stations** (`generator/build36_ncart_occl.py`, after every other build step): every mesh
+   of every project within 30 m of a platform (three places along each) or 20..25 m of an entrance and its shaft, within
+   15 m up or down, occludes nothing (7,344 of the station's, 1,649 of the casino's, 1,076 of the lights' with their
+   speakers; NCART's own since r31); the places go to the layout and the world checks look at every project.
+5. **The Medbay** (`generator/build36_medbay.py`, `crystal_palace_casino` 1.0.4): r20's open ward taken out; along the
+   ring's outer side eight patient rooms (each a hospital bed, a monitor on its cart, an IV pump and a stand, a
+   curtain, a visitor's chair, a wardrobe, a TV, a medkit, its own lights and a ROOM n plate over its door), a supplies
+   room and a pharmacy store (shelves of medical stock, fridges, lockers, wheelchairs); on the inner side an equipment
+   store and the operating theatre (the surgical chair under its booms, the anaesthesia machine, trolleys of trays and
+   tools, a cabinet, a scrub sink, a screen); twelve doors (D719..D730: the door list is 730), ceilings, solid walls
+   and furniture.
+6. **The Palace Core** (`generator/build36_core.py`, `generator/models/m_core.py`, `crystal_palace_casino` 1.0.4): a
+   catwalk 6 m up along the outer wall and another 12 m up, deck plates on rods from the ceiling, railings with gaps at
+   the ladders, landings at the lift; a ring catwalk round the reactor at 6 m joined to the first; five ladders (floor
+   to 6 m, 6 to 12 m); a lift (Palace Core, Palace Core - level 1, - level 2); a crawl duct along the 12 m level from
+   both its mouths ("DUCT") to a vent chamber with an exhaust fan in its opening, low enough to crouch through; pipe runs
+   along the wall, risers by the generators, four manifolds venting steam with more steam at the pipes' joints; two
+   overhead ducts the hall's length, ceiling and wall fans turning; twelve data panels with their glow. The signs moved
+   up over the catwalks. Nine models made for it, imported into NCWE.
+7. **The palace's music** (`server/music.lua`, `client/music.lua`, `web/music.*`; the speakers: `generator/build36_audio.py`
+   and `speakers36.py`, `crystal_palace_lights` 1.0.6): 997 speakers placed corners first, close under every area's
+   ceiling, and an audio console in the Head Admin Dome. What plays is a YouTube video or playlist set for the whole
+   palace, a floor (by height) or a sector, each with a volume; the most precise wins where a player stands, "stop" is a
+   silence that wins the same way, "clear" hands a place back to the wider setting. Each game plays it on its own hidden
+   YouTube player, the video in step with the server's clock, faded on a change, louder near the speakers. Staff: E at
+   the console or `/cp_music` (the panel), or `cp_music <all|floor:<id>|sector:<id>> <link|stop|clear|volume <0-100>>`
+   from the console; the settings are kept across restarts, every change logged with who made it. `/palacemusic
+   [on|off|0-100]` for the player's own volume.
+8. **Slot machines** (`crystal_palace_games` 1.3.0: `server/slots.lua`, `shared/slots.lua`): each of the Galleria's
+   1,536 slot machines is a one-seat table playing its look's game -- NEON SEVENS, CRYSTAL FORTUNE, COMBAT ZONE, NIGHT
+   CITY JACKPOT: sit on its stool, pick a stake within the machine's limits, spin; the server stops the reels, pays the
+   lines, the scatter (free spins at the stake that won them, every win multiplied) and the jackpot; NIGHT CITY
+   JACKPOT's progressive pool is one for all its machines, fed by every stake and kept across restarts. **Pool**: the
+   table's loop read `os.clock` on the server, where there is none -- it died at the first shot; now the shot plays.
+   Cloud Nine's table has a rail to lean the cues on and its lamps hang from the 7 m ceiling.
+9. **The spawn menu** (`server/spawn.lua`, `client/spawn.lua`, `ui/spawn.rml`): no fixed spawn on join; once the player
+   can be moved and any character framework's own placement has landed, the server offers the places (ids, names and a
+   line each, never coordinates); the menu comes up when nothing else is on the screen (a new character's own menus
+   first), Up/Down or the mouse choose, Enter goes, Esc stays; the countdown is the server's.
+10. **The base game's pieces off** (`client/vanilla.lua`, `config.vanilla`): the tracked-objective panel and its route
+    (the "Welcome to Paradise" quest), the pocket radio's wheel (the radioport), the prompts of the base game's NCART
+    gates at the city's stations, and the base game's own trains on the city's NCART rails (each game hands them back
+    to the population system as they come near: never the server's own vehicles nor one a player sits in);
+    `/cp_vanilla`.
+11. **The city NCART** (`server/citycart.lua`, `client/citycart.lua`): a rider is set down 3.5 m on from the station's
+    arrival marker, outside the gates, with a way out; the strip and the message name the stop chosen (a journey with a
+    change says where it changes: r33..r35 named the change as if it were the destination).
+12. **The maintenance level's CCTV** (`generator/build18.py`, `build28b.py`, `server/cctv.lua`): the security office's
+    screens face the room, six of them a camera wall of its own (CCTV 7..12) that its staff are granted as in the dome,
+    each wall cycling through all the cameras; the level's three cameras hang tilted down.
+13. **The penthouse walkways** (`generator/build13.py`, `build14_staff.py`): no palms in the promenade round the cinema
+    or in the staff promenade.
+14. **The Christmas train** (`generator/models/m_xmas.py`, `client/xmas.lua` 0.31.0, `crystal_palace_xmas` 1.0.2): the
+    tunnel's arch 2.0 m wide and 1.8 m high (the train is 1.375 m high; every car slid through it clears it); the
+    train's 14 props made once and kept -- going away parks them 3 km out in space, coming back puts them on the track
+    (r29 made and removed all 14 every time a player came within 90 m or left 110 m, and a prop the game would not make
+    while the world loaded stayed missing); they move every 30 ms close by, every 60 ms from across the deck; what they
+    cost (the making, each step, the moves a second) is in the log and `/cp_xmas`, and `/cp_xmas off` parks them to
+    compare.
+15. **The 3D map** (`generator/gen_maps.py`, `generator/mapview.py`, `client/maps.lua` 0.36.0): each level seen from the
+    south, looking north and down (an orthographic view tilted 42 degrees, the heights stretched on the rings' big
+    pictures): every area a floor plate with its edge's thickness and cut-away walls (the ring's hull high behind, low
+    in front; the glass see-through), the walkways and bridges at their heights, the lifts as lit shafts, NCART's
+    entrances as pins in their line's colour, the map boards as posts, the domes' glass, the opera's stage, stalls and
+    tiers; names on the floors, or beside the ring where a floor is too small for them; a glow under the level, stars
+    behind, a legend of little blocks, a north arrow on the floor and the levels' stack with this one lit. The marker:
+    `toPicture` adds the player's height over the level's floor (times the level's `tilt`) to where the floor puts
+    them, so it stands on a walkway 13 m up too (`tests/maps3d_test.py` finds every map board's post where the game's
+    formula puts the board).
+
 ### NCART's two tracks (r32)
 
 From the server owner: "the server is spawning multiple cars on the same track we cant have that add another track
@@ -2398,8 +2546,8 @@ also writes the layout that `station.lua` and [`docs/SECTORS.md`](docs/SECTORS.m
 ```bash
 cd generator
 python3 build5.py base-station.ncwe ../world/crystal_palace.ncwe          # ~10 s; writes ../world/crystal_palace.layout.json
-python3 gen_station_lua.py ../world/crystal_palace.layout.json ../resources/crystal_palace ../docs/SECTORS.md r21
-python3 gen_games_lua.py ../world/crystal_palace.layout.json ../resources/crystal_palace_games r21    # the game tables
+python3 gen_station_lua.py ../world/crystal_palace.layout.json ../resources/crystal_palace ../docs/SECTORS.md r36   # the round's tag
+python3 gen_games_lua.py ../world/crystal_palace.layout.json ../resources/crystal_palace_games r36    # the game tables
 ```
 
 The generator is deterministic. Rebuilding gives the same 60,689 meshes, 4,456 elements, 20,009 collisions and 7
@@ -2445,7 +2593,7 @@ fractions of a millisecond like the real one:
 ```bash
 python3 -m pip install lupa
 python3 tests/run_tests.py resources/crystal_palace world/crystal_palace.layout.json
-# ... 2177 checks, "ALL PASS" (the table's screen is checked in Chromium when Playwright is installed)
+# ... 3788 checks, "ALL PASS" (the table's screen is checked in Chromium when Playwright is installed)
 ```
 
 They cover:
@@ -3094,62 +3242,85 @@ out of the way."; pressed again as stuck, the door goes to every game near with 
 scenery door goes to the forcer alone (the observer and the late bot never get it) and its report brings the same
 notice; the late bot gets the remembered doors with the step that worked, never the scenery door.
 
+r36 adds to them: the world checks of the Medbay's rooms (each patient room's fittings, the store rooms' stock, the
+operating theatre, closed walls, clear doorways, ceilings, no strip light in a room) and the Palace Core's engineering
+(the levels and their walks, railings with their gaps, the ladders, the lift's stops and landings, the crawl duct
+crouched through from end to end, the pipes, steam, ducts, fans and panels, r20's walk through the hall still clear),
+no occluder near an NCART station in any project, every lift's floors named as Studio takes them (1..40 characters),
+the opera's solid seats and middle aisle; the lifts end to end with all 35 lifts; the slot machines' server, client and
+screen; the music's server and client; the spawn menu; the base game's pieces off; the Christmas train's tunnel slid
+through car by car and its props kept; the opera's foyer as the game draws it with the towers' lifts' shafts in the
+scene (`tests/model_faces.py`: its eyes on the lifts' lobbies, none where the stairs' landings were); and
+`tests/maps3d_test.py`: station.lua's 3D boxes and tilts as `generator/mapview.py` has them, and every map board's post
+found on its picture where the game's formula puts the board.
+
 ## Repository layout
 
 ```text
 crystal-palace/
 ├─ resources/
-│  ├─ crystal_palace/            Lua resource 0.19.1 (server: main, spawn, shuttle, hotel, lifts, monitor, doors,
-│  │                             ncdoors, medbay, terrarium, brendan + brendan_lines + brendan_voice, airlock;
-│  │                             client: sky + sectors, audio (r26d), lifts, monitor, zones, doors, ncdoors,
-│  │                             terrarium, brendan, airlock; ui/: the staff monitor's panel, the area name; web/:
-│  │                             Brendan's menu, r26d: audio.js (the palace's sounds) and audio.html; audio/: the
-│  │                             airlock's sounds, r26;
-│  │                             audio/brendan/: his voice, a clip per line, r26c)
-│  ├─ crystal_palace_games/      Lua resource 1.1.0 (r21, the table games: server: main, wallet, blackjack, baccarat,
-│  │                             roulette, craps, poker; client: main, camera, props; shared: tables (generated),
-│  │                             rules, config; web/: the table's screen and the card faces)
-│  ├─ crystal_palace_world/      NCWE world 1.0.25: open77.lua, ncwe-export.json, dist/crystal-palace-world.zip
-│  ├─ crystal_palace_casino/     NCWE world 1.0.2 (r20, the Galleria Casino; r21: the felts, Cloud Nine, the games'
-│  │                             models; r22: the VIP rooms): open77.lua, ncwe-export.json, dist/crystal-palace-casino.zip
-│  └─ crystal_palace_lights/     NCWE world 1.0.2 (r24, the accent strip lights): open77.lua, ncwe-export.json,
-│                                dist/crystal-palace-lights.zip
+│  ├─ crystal_palace/            Lua resource 0.31.0 (server: main, spawn (r36: the spawn menu), shuttle, hotel, lifts,
+│  │                             monitor, doors, ncdoors, medbay, terrarium, brendan + brendan_lines + brendan_voice,
+│  │                             airlock, scanners, cctv + cctv_view, clock, ncart, citycart, opera (r36), music (r36);
+│  │                             client: main, zones, audio, lifts, monitor, doors, ncdoors, terrarium, brendan,
+│  │                             airlock, scanners, cctv, clock, maps, xmas, ncart + ncart_fx, citycart, opera, music,
+│  │                             spawn, vanilla (r36: the base game's pieces off); shared: station (generated), config,
+│  │                             ncart, citycart + citycart_data, opera; ui/: the RML screens (the staff monitor, area
+│  │                             names, CCTV, NCART's boards and car, the city cart, the map and ui/maps/*.png, the spawn
+│  │                             menu); web/: Brendan's menu, the palace's sounds, NCART's screens, the music's player
+│  │                             and staff panel; audio/: the airlock's sounds, Brendan's voice)
+│  ├─ crystal_palace_games/      Lua resource 1.3.0 (r21, the table games; r29: pool; r36: slots -- server: main,
+│  │                             wallet, blackjack, baccarat, roulette, craps, poker, pool, slots; client: main, camera,
+│  │                             props; shared: tables (generated), rules, config, pool, slots + slots_data; web/: the
+│  │                             table's screen and the card faces)
+│  ├─ crystal_palace_world/      NCWE world 1.0.33: open77.lua, ncwe-export.json, dist/crystal-palace-world.zip
+│  ├─ crystal_palace_casino/     NCWE world 1.0.4 (r20, the Galleria Casino; r36: the Medbay's rooms, the Palace Core)
+│  ├─ crystal_palace_lights/     NCWE world 1.0.6 (r24, the accent strip lights; r36: the speakers)
+│  ├─ crystal_palace_skyport/    NCWE world 1.0.2 (r28, the round Sky Deck and its docks)
+│  ├─ crystal_palace_ncart/      NCWE world 1.0.5 (r29, NCART; r36: its lifts)
+│  ├─ crystal_palace_xmas/       NCWE world 1.0.2 (r29, Christmas on the Sky Deck)
+│  └─ crystal_palace_theater/    NCWE world 1.0.1 (r30, the Holo Opera House)
+│                                (each: open77.lua, ncwe-export.json, dist/<package>.zip)
 ├─ world/
 │  ├─ crystal_palace.ncwe        the NCWE Studio project (open this in Studio)
-│  ├─ crystal_palace_casino.ncwe the Galleria Casino's project (r20; built with the station, the same shift; r21:
-│  │                             Cloud Nine too)
-│  ├─ crystal_palace_lights.ncwe the accent lights' project (r24; built with the station, the same shift)
-│  └─ crystal_palace.layout.json sectors, points, lifts, hotel rooms (input for station.lua)
-├─ generator/                    Python that builds the world from base-station.ncwe, station.lua and tables.lua from the
-│                                layout; models/ (the models made for the station and the games, ids.json,
-│                                asset_bounds.json) and vfx/ (the r15 effects); r23: waterfall_cliff.py (the
-│                                waterfall's cliff), terrarium_lib.py, plan_terrarium_routes.py and
-│                                terrarium_routes.json (the animals' map and routes); r24: build24.py and
-│                                lights24.py (the accent strips, planned from the world); r25: build25.py (the NCX
-│                                ship, the round doors, Orbital Air, NCX, Brendan's machines); r26: build26.py (the
-│                                corporations on the Sky Deck); r26b: build26b.py (the round doors' bulkheads sealed);
-│                                r26c: brendan_voice.py and voice/ (Brendan's voice: the recording page, the takes made
-│                                into his clips, the voice file); r27: build27.py (Cynosure's airlock doors)
+│  ├─ crystal_palace_*.ncwe      the packages' own projects (casino, lights, skyport, ncart, xmas, theater), built with
+│  │                             the station, the same shift
+│  └─ crystal_palace.layout.json sectors, points, lifts, doors, hotel rooms... (input for station.lua and tables.lua)
+├─ generator/                    Python that builds the world from base-station.ncwe (build5.py execs the rounds'
+│                                build*.py in order: build24 the accent strips, build28* the Sky Port, CCTV and West
+│                                Lift, build29* the dome, Christmas, pool, NCART, the map boards, build30* the opera,
+│                                build31* NCART's clearances and platform doors, build35 the dome's clouds; r36:
+│                                build36_medbay, build36_core, build36_audio (+ speakers36.py), build36_ncart_lifts,
+│                                build36_ncart_occl, build36_slots), station.lua and tables.lua from the layout
+│                                (gen_station_lua.py, gen_games_lua.py), the map's pictures (gen_maps.py; r36:
+│                                mapview.py, the 3D view), preview_merge.py; models/ (the models made for the station
+│                                and the games, ids.json, asset_bounds.json) and vfx/ (the effects)
 ├─ deploy/
 │  ├─ deploy.sh, rollback.sh     the server side of the kit (backup, guard, install, verify, put back)
 │  ├─ tools/                     jsonc load-rule editor, config check, query/log helpers
 │  ├─ build-kit.sh               builds dist/cp-kit.tgz (+ .sha256) from this repository
 │  └─ windows/                   one-click runners: Deploy-CrystalPalace*.bat/.ps1, Rollback-CrystalPalace*.bat/.ps1
-├─ tests/                        run_tests.py + harness.lua, server_test.lua, client_test.lua, world_checks.py,
-│                                lifts_e2e.py + elevators_fake.lua, doors_server_test.lua, doors_client_test.lua,
-│                                ncdoors_server_test.lua, ncdoors_client_test.lua, medbay_server_test.lua,
-│                                games_server_test.lua, games_client_test.lua, games_screen_test.py (+ games_states.*),
-│                                terrarium_server_test.lua, terrarium_client_test.lua, brendan_server_test.lua,
-│                                brendan_client_test.lua, airlock_server_test.lua, airlock_client_test.lua (r26b),
-│                                audio_client_test.lua and audio_e2e.py (r26d)
+├─ tests/                        run_tests.py + harness.lua: the Lua suites (server_test, client_test and one pair per
+│                                module), world_checks.py, lifts_e2e.py + elevators_fake.lua, doors_e2e, the games'
+│                                screen in Chromium, audio_e2e.py, model_faces.py, xmas_models_test.py, maps3d_test.py
+│                                (r36), deploy_rehearsal.py (the kit end to end against a stand-in server)
 └─ docs/
-   ├─ SECTORS.md                 every sector with its bounds
+   ├─ SECTORS.md, MAP.md         every sector with its bounds; the map's levels and their sectors (maps/: the pictures)
    └─ images/                    hero.jpg, social-preview.jpg (for GitHub's Settings > Social preview),
                                  make_hero.py (rebuilds both from the gallery) and gallery/
 ```
 
 ## Known limits and what still needs an in-game check
 
+- **New in r36, to check in game: the opera's seats and lifts, NCART's lifts, the Medbay, the Palace Core, the music,
+  the slot machines, the spawn menu, the base game's pieces off, the 3D map.** The Medbay, the Palace Core and the
+  opera's hall were looked at in NCWE Studio, not yet in a game. The Palace Core's ladders are the game's own
+  (`ladder_6m.ent`): if a game does not climb them, the lift and the crawl duct still reach both levels. The music needs
+  a game whose WebUI plays YouTube (its log says what the hidden player did: `music: ...`); the speakers are where it
+  is loudest. The 35 lifts are adopted as games come near them (`/cp_lifts`); NCART's car onto another line logs its
+  way (`ride #N: ... backs onto ...`). The spawn menu waits for a character framework's own menus and placement; what
+  it waited for is in the server's log (`spawn menu: ...`). The base game's trains are handed back as they come near
+  (`vanilla: ...`, `/cp_vanilla`).
 - **New in r35, to check in game: the paced ride, the dome's clouds, the canes and bows.** How even the ride is on a
   game is in its log every 10 s (`ride #N: the car's steps ...`, and how far the paced time was off the clock); the
   trains, leaves and emitters kept say so as they come into view. The frame rate itself is the palace's scene: pacing
@@ -3434,6 +3605,7 @@ crystal-palace/
 
 | Kit | World | Resource | Highlights |
 |---|---|---|---|
+| r36 | 1.0.33 + casino 1.0.4 + lights 1.0.6 + skyport 1.0.2 + ncart 1.0.5 + xmas 1.0.2 + theater 1.0.1 | 0.31.0 + games 1.3.0 | The server owner's r36 list ([how](#the-owners-r36-list-r36)): **the opera** -- solid seats (E sits you down), an aisle down the middle, the doorways' floors, a lift in each tower, statues in the foyer; **NCART** -- a lift to every platform instead of the stairs, no doors in the halls' way, the offices' desks turned round and dressed, solid planters, no occluders round the stations, the car onto another line by itself (no "waiting for Penthouse Line next", no black screen); **the Medbay's rooms**; **the Palace Core's engineering**; **the palace's music** (997 speakers, YouTube links per sector, floor or palace from the dome's console); **four slot games**; pool's shots fixed, Cloud Nine's cue rail and hanging lamps; **a spawn menu**; the base game's quest tracker, radioport, NCART gates and trains off; the city NCART's exits outside the gates and the chosen stop shown; the maintenance level's CCTV wall; the penthouse walkways' trees gone; the Christmas train's tunnel and kept props; **the 3D map**. 3788 checks pass, 758 of them world checks, 88 model checks, 9 of the canes and bows and 4 of the 3D map. |
 | r35 | 1.0.32 + casino 1.0.3 + lights 1.0.5 + skyport 1.0.2 + ncart 1.0.4 + xmas 1.0.1 + theater 1.0.0 | 0.30.0 + games 1.2.0 | From the server owner: "still isnt looking right at lower fps it is like stuttering", "add the cloud nine roof clouds to the skydeck glass dome roof at the top in the circle", "fix the candy cains having pixelated stripes around it", "fix the bowties not looking like bowties on the candy canes and presents". **The ride paced**: each frame's step about the same however unevenly the frames come, never far off the server's clock; the trains, the platform doors' leaves and the sound emitters kept instead of spawned while riding; the board's clock no longer fails (no `os` in the game's Lua), the emitters placed. **Cloud Nine's clouds** in the Sky Deck dome's crown (218, lit from under). **Candy canes** with true spiral stripes, **ribbon bows** on the canes and presents ([how](#ncart-paced-the-domes-clouds-candy-canes-and-bows-r35)). 3466 checks pass, 705 of them world checks, 86 model checks and 7 of the canes and bows. |
 | r34 | 1.0.32 + casino 1.0.3 + lights 1.0.5 + skyport 1.0.1 + ncart 1.0.4 + xmas 1.0.0 + theater 1.0.0 | 0.29.0 + games 1.2.0 | From the server owner: "the glass barrier needs to cover the carts fully wrapping around them", "the ncart tv is now showing a black page", "when riding in cart it still is shaking around on this laptop on low fps optimize it so it stays smooth on low fps". **The glass** from the platform's floor to the ceiling, a transom over every doorway; **the boards** watched until their picture is there (else the web page, else the station's own NCART timetable devices, back in the world package -- never black), the car's screens the same; **the ride smooth at a low frame rate**: the spurs' turn smooth (no 5.8-degree steps), the front window's body in the first car (no shake on the curves), a frame drawn off the car logged ([how](#ncart-smooth-at-a-low-frame-rate-boards-never-black-glass-to-the-ceiling-r34)). 3434 checks pass, 698 of them world checks and 86 model checks. |
 | r32 | 1.0.32 + casino 1.0.3 + lights 1.0.5 + skyport 1.0.1 + ncart 1.0.3 + xmas 1.0.0 + theater 1.0.0 | 0.28.0 + games 1.2.0 | From the server owner: "the server is spawning multiple cars on the same track we cant have that add another track alongside the current to deffreinatiate between the two". **NCART's two tracks**: a second track (B) beside every loop, 6 m across from the platforms' track, with its own troughs, walls, lights and ride floor; one train on each track, half a lap apart -- no two trains on one track; the far track's train boarded with E like any other, the platform doors opening for the near track's only; FAR TRACK on the boards and the prompt; a ride to another line from the near track's train (the spurs meet it); the Ring and Resort spurs level until clear of track B, the hull cut along them again ([how](#ncarts-two-tracks-r32)). The deploy logs NCART's tracks line. 3357 checks pass, 698 of them world checks and 86 model checks. |

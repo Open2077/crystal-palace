@@ -312,17 +312,24 @@ if XM:
     emit("    },")
 MP = (L.get("r29") or {}).get("maps")
 if MP:
+    import os as _os_m
+    sys.path.insert(0, _os_m.path.dirname(_os_m.path.abspath(__file__)))
+    import mapview as _MV                     # r36: the pictures are 3D (gen_maps.py draws them as mapview says)
+    _CXm, _CYm = L["ring_center_design"]
     emit("    -- r29: the palace's map (client/maps.lua, ui/map.rml; the pictures: gen_maps.py): each level's heights (world z) and")
-    emit("    -- the world box its picture covers (+y up), its picture; the map boards (a board's face's middle, facing fx, fy)")
+    emit("    -- the box its picture covers, its picture; the map boards (a board's face's middle, facing fx, fy). r36: the pictures")
+    emit("    -- are 3D (generator/mapview.py: seen from the south, tilted): a point (x, y, z) is at left % = (x - x0) / (x1 - x0),")
+    emit("    -- top % = (y1 - (y + (z - floor) * tilt)) / (y1 - y0)")
     emit("    maps = {")
     emit("        levels = {")
     for lv_ in MP["levels"]:
-        b_ = lv_["bounds"]
+        vw_ = _MV.view(lv_, _CXm, _CYm)
+        b_ = vw_["bounds"]
         x0_, y0_, _ = w(b_[0], b_[1], 0.0)
         x1_, y1_, _ = w(b_[2], b_[3], 0.0)
-        emit("            { id = %s, name = %s, z0 = %s, z1 = %s, floor = %s, image = %s," % (
+        emit("            { id = %s, name = %s, z0 = %s, z1 = %s, floor = %s, image = %s, tilt = %s," % (
             json.dumps(lv_["id"]), json.dumps(lv_["name"]), num(round(lv_["z0"] + sz, 3)), num(round(lv_["z1"] + sz, 3)),
-            num(round(lv_["floor"] + sz, 3)), json.dumps("ui/maps/%s.png" % lv_["id"])))
+            num(round(lv_["floor"] + sz, 3)), json.dumps("ui/maps/%s.png" % lv_["id"]), ("%.6f" % vw_["tilt"]).rstrip("0").rstrip(".")))
         emit("              bounds = { x0 = %s, y0 = %s, x1 = %s, y1 = %s } }," % tuple(num(round(v_, 3)) for v_ in (x0_, y0_, x1_, y1_)))
     emit("        },")
     emit("        boards = {")

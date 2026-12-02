@@ -322,10 +322,16 @@ def new_server():
 srv = new_server()
 srv.start()
 run(200)
-ok("boot: the start line names 8 lifts and network elevators on", srv.find("lifts: 8 station lifts, network elevators on") is not None,
-   srv.line("lifts: 8 station"))
-ok("boot: one reach line per point (11: the Grand Lift, the North Lift (r30) and the West Lift have two)",
-   srv.count("lifts: .- point %d/%d ") == 11, srv.count("lifts: .- point %d/%d "))
+# r36: 35 lifts -- the 8 configured, NCART's 24 entrance lifts (one at every station: no stairs), the opera's two (one in
+# each tower) and the Palace Core's, the last 27 from the layout (station.lua)
+NLIFTS = len(LIST)
+ok("boot: the start line names the 35 lifts (r36: 8 configured, 24 NCART entrance lifts, 2 of the opera's, 1 of the Palace "
+   "Core's) and network elevators on",
+   NLIFTS == 8 and srv.find("lifts: 35 lifts: 8 configured, 24 NCART entrance lifts %(one at every station%), 2 of the opera's "
+                            "and 1 of the Palace Core's from the layout") is not None
+   and srv.find("lifts: 35 station lifts, network elevators on") is not None, srv.line("lifts: 35"))
+ok("boot: one reach line per point (38: the Grand Lift, the North Lift (r30) and the West Lift have two; r36: 27 more lifts, "
+   "a point each)", srv.count("lifts: .- point %d/%d ") == 38, srv.count("lifts: .- point %d/%d "))
 gl1 = srv.line("lifts: Grand Lift %(8 floors%) point 1/2")
 ok("boot: the Grand Lift's first point reaches the Sky Deck from 21 m across and holds the cinema for riders, not the "
    "maintenance level (284 m)",
@@ -353,7 +359,7 @@ wl2 = srv.line("lifts: West Lift %(6 floors%) point 2/2")
 ok("boot: its second point reaches the cinema and every stop to the Sky Garden; the Sky Deck out",
    wl2 and "Palace Cinema - Penthouses in within 75 m" in wl2 and "Sky Garden in within" in wl2
    and "Sky Port - Sky Deck OUT of reach (286 m)" in wl2 and wl2.count(" in within ") == 5, wl2)
-ok("boot: nothing adopted yet", srv.find("lifts: 0 of 8 lifts adopted at start") is not None and srv.lift_of(GRAND["engine"]) is None)
+ok("boot: nothing adopted yet", srv.find("lifts: 0 of 35 lifts adopted at start") is not None and srv.lift_of(GRAND["engine"]) is None)
 
 # ================================================================================================ 2. a game on the Sky Deck
 g1 = Game(srv, 1)
@@ -549,9 +555,9 @@ m7 = srv.nlogs()
 srv.command(0)
 run(200)
 ok("cp_lifts: the status names each lift (5 adopted: r28c's West Lift with them; the spoke lift and the ring elevator "
-   "from the cinema, 3 waiting)",
-   srv.count("lifts: .-: elevator %d+, 0x", m7) == 5 and srv.count("not adopted %-%- waiting for a game on the station to see it", m7) == 3
-   and srv.find("lifts: 5 of 8 adopted;", m7) is not None, srv.line("of 8 adopted", m7))
+   "from the cinema; 30 waiting: the north spokes' 3, r36's 27 nobody has been near)",
+   srv.count("lifts: .-: elevator %d+, 0x", m7) == 5 and srv.count("not adopted %-%- waiting for a game on the station to see it", m7) == 30
+   and srv.find("lifts: 5 of 35 adopted;", m7) is not None, srv.line("of 35 adopted", m7))
 wl = srv.line("lifts: West Lift: elevator %d+", m7)
 ok("cp_lifts: the West Lift's line: learned from player 1's game, idle at the Sky Deck, its point moved with the players",
    wl and "from player 1's game" in wl and "idle at Sky Port - Sky Deck (5)" in wl and "moved 6 time(s)" in wl, wl)
@@ -602,7 +608,7 @@ eg3, en3 = srv.lift_of(GRAND["engine"]), srv.lift_of(NORTH["engine"])
 ok("restart: both lifts adopted at start from the kept hashes, at the kept floors (players on the station)",
    eg3 and en3 and eg3["activeFloor"] == DOME and en3["activeFloor"] == NORTH["start"]
    and srv.find("lifts: Grand Lift adopted as elevator %d+: 0x00C0FFEE000000A0 from the last run %(learned from player 1%)") is not None
-   and srv.find("lifts: 5 of 8 lifts adopted at start %(players on the station: kept floors%)") is not None,
+   and srv.find("lifts: 5 of 35 lifts adopted at start %(players on the station: kept floors%)") is not None,
    (eg3, en3, srv.line("adopted at start")))
 run(6000)
 ok("restart: games show them synced again", srv.find("lifts: Grand Lift is synced in player 2's game") is not None)

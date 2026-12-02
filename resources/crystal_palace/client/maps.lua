@@ -8,7 +8,12 @@
 -- anywhere on the station. A game without NativeUI is told so once.
 -- Logged as "[crystal_palace] map: ..." in the game's Open77 log: the start line, the boards' prompt, the map opened and
 -- closed (the level, why), every failure (at most once a minute each); /cp_map prints the state.
-local VERSION = "0.26.0"
+-- r36 (0.36.0; the owner: "THE MAP - IMPROVE THE DETAIL TO BE 3D LOOKING"): the pictures are 3D -- each level seen from
+-- the south, looking north and down (generator/mapview.py, gen_maps.py): floors with their walls, the walkways at their
+-- heights, the lifts' shafts, NCART's pins. A point is on the picture where the view puts it: its height lifts it up the
+-- picture (the level's `tilt`: (z - floor) * tilt metres of y), so the marker stands where the player is drawn -- on a
+-- walkway 13 m over the ring's floor too.
+local VERSION = "0.36.0"
 local BOARD_R, BOARD_DZ = 4.5, 3.0
 local SCAN_MS = 300
 local DOC = "ui/map.rml"
@@ -53,9 +58,14 @@ local function levelAt(z)
     return best
 end
 
---- a world point in level i's picture: percent from the left and from the top, and whether it is inside
-local function toPicture(i, x, y)
-    local b = M.levels[i].bounds
+--- a world point in level i's picture: percent from the left and from the top, and whether it is inside (r36: the
+--- picture is 3D -- a height over the level's floor moves the point up it by (z - floor) * tilt metres of y)
+local function toPicture(i, x, y, z)
+    local lv = M.levels[i]
+    local b = lv.bounds
+    if type(z) == "number" and type(lv.tilt) == "number" and type(lv.floor) == "number" then
+        y = y + (z - lv.floor) * lv.tilt
+    end
     local px = (x - b.x0) / (b.x1 - b.x0) * 100
     local py = (b.y1 - y) / (b.y1 - b.y0) * 100
     return px, py, px >= 0 and px <= 100 and py >= 0 and py <= 100
@@ -107,7 +117,7 @@ local function marker()
     local x, y, z = here()
     local you = x and levelAt(z) or nil
     local px, py, inside = 50, 50, false
-    if x and you == S.cur then px, py, inside = toPicture(S.cur, x, y) end
+    if x and you == S.cur then px, py, inside = toPicture(S.cur, x, y, z) end
     local _, sector = nil, nil
     if x and type(CrystalPalace.describe) == "function" then
         local ok, name, sec = pcall(CrystalPalace.describe, { x = x, y = y, z = z })

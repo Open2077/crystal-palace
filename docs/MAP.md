@@ -1,9 +1,11 @@
 # Crystal Palace: the map
 
-One picture a level, drawn from this build's layout by `generator/gen_maps.py`: every sector with its id and name,
-the walkways and bridges, the lifts, NCART's entrances (in their line's colour) and the palace's map boards. In the
-game the same pictures open at a map board (or NCART's route maps on the platforms) with **E**, or anywhere on the
-station with `/palacemap`; a marker shows where you are. North (+y) is up.
+One picture a level, drawn in 3D from this build's layout by `generator/gen_maps.py` (r36: seen from the south,
+looking north and down -- `generator/mapview.py`): every sector with its id and name as a floor with its walls, the
+walkways and bridges at their heights, the lifts as lit shafts, NCART's entrances as pins (in their line's colour)
+and the palace's map boards as posts. In the game the same pictures open at a map board (or NCART's route maps on
+the platforms) with **E**, or anywhere on the station with `/palacemap`; a marker shows where you are. North (+y)
+is up, away from you.
 
 ## Penthouses and Cinema
 
@@ -18,11 +20,6 @@ station with `/palacemap`; a marker shows where you are. North (+y) is up.
 | CE | East bridge (cinema level) |  |
 | CW | West bridge (cinema level) |  |
 | MT | Maintenance level | staff only |
-| NCE20 | NCART Penthouses South-East entrance | NCART entrance |
-| NCE21 | NCART Penthouses East entrance | NCART entrance |
-| NCE22 | NCART Penthouse Lobby entrance | NCART entrance |
-| NCE23 | NCART Penthouses West entrance | NCART entrance |
-| NCE24 | NCART Penthouses South-West entrance | NCART entrance |
 | NCH20 | NCART hall (Penthouses South-East) | NCART station hall |
 | NCH21 | NCART hall (Penthouses East) | NCART station hall |
 | NCH22 | NCART hall (Penthouse Lobby) | NCART station hall |
@@ -80,7 +77,6 @@ Map boards here: M01 (Bridge to the Palace Cinema (the lifts' end)), M02 (Bridge
 | C6 | North Lift |  |
 | OB | Opera bridge |  |
 | OH | Holo Opera House |  |
-| W1 | Palace Cinema |  |
 | WL | West Lift |  |
 
 Map boards here: M28 (Opera bridge (the lift's end)), M29 (Opera bridge (the opera's end)).
@@ -110,13 +106,6 @@ Map boards here: M28 (Opera bridge (the lift's end)), M29 (Opera bridge (the ope
 | LB | Casino back office | staff only |
 | LX | Ring L (unbuilt stretch) |  |
 | MB | Medbay |  |
-| NCE10 | NCART Snow Realm entrance | NCART entrance |
-| NCE11 | NCART Arms Market entrance | NCART entrance |
-| NCE12 | NCART Food Hall entrance | NCART entrance |
-| NCE13 | NCART Palace Core entrance | NCART entrance |
-| NCE7 | NCART Nightclub entrance | NCART entrance |
-| NCE8 | NCART Arrivals Hall entrance | NCART entrance |
-| NCE9 | NCART Sky Lounge entrance | NCART entrance |
 | RC | The Palace Core |  |
 | WL | West Lift |  |
 
@@ -131,12 +120,6 @@ Map boards here: M03 (Spoke walkway (casino ring) (the lifts' end)), M04 (Spoke 
 | C0 | Grand Lift |  |
 | C4 | Bridge to the Galleria |  |
 | C6 | North Lift |  |
-| NCE1 | NCART Casino East entrance | NCART entrance |
-| NCE2 | NCART Table Games entrance | NCART entrance |
-| NCE3 | NCART Starlight Lounge entrance | NCART entrance |
-| NCE4 | NCART Cashier entrance | NCART entrance |
-| NCE5 | NCART Champagne Bar entrance | NCART entrance |
-| NCE6 | NCART Casino West entrance | NCART entrance |
 | VH | High Limit (VIP) | staff only |
 | VP | Platinum Room (VIP) | staff only |
 | VS | Private Salon (VIP) | staff only |
@@ -158,11 +141,7 @@ Map boards here: M05 (Bridge to the Galleria (the lifts' end)), M06 (Bridge to t
 | C8 | North walkway (resort ring) |  |
 | HE | Grand Hotel east wing |  |
 | HW | Grand Hotel west wing |  |
-| NCE14 | NCART Hotel Suites entrance | NCART entrance |
-| NCE15 | NCART Resort Lobby entrance | NCART entrance |
-| NCE16 | NCART Pool Deck entrance | NCART entrance |
 | NCE17 | NCART Grand Hotel East hall | NCART entrance |
-| NCE18 | NCART Grand Hotel Lobby entrance | NCART entrance |
 | NCE19 | NCART Grand Hotel West hall | NCART entrance |
 | U1 | Resort lobby |  |
 | U2 | Pool deck and Sky Bar |  |

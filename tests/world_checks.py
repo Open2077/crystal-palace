@@ -3713,7 +3713,7 @@ if ld is not None:
     ok("every glow (%d) is a small light (90, 2.2 m, no shadows) 0.3 m in front of a counter line, in its colour, at the "
        "counter's foot (the back-bars' lines are on their shelves' tops)" % len(l_elements), not _badg, _badg[:4])
 
-    # the package: crystal_palace_lights, exported by NCWE Studio from this very project
+    # the package: crystal_palace_lights, exported by NCWE Studio from this very project (r36: with the speakers it carries)
     _res24 = os.path.join(os.path.dirname(os.path.abspath(world_path)), "..", "resources", "crystal_palace_lights")
     if os.path.isdir(_res24):
         _man24 = json.loads(open(os.path.join(_res24, "ncwe-export.json"), "rb").read().decode("utf-8-sig"))
@@ -3725,7 +3725,7 @@ if ld is not None:
                _man24.get("version"), _man24["changes"]["Added"], _man24["changes"]["Elements"], len(_zb),
                _man24.get("sha256", "")[:12]),
            _man24.get("projectId") == ld.get("Id") and _man24.get("resource") == "crystal_palace_lights" and
-           _man24["changes"]["Added"] == len(l_added) and _man24["changes"]["Elements"] == len(l_elements) and
+           _man24["changes"]["Added"] == len(ld["Changes"]["Added"]) and _man24["changes"]["Elements"] == len(l_elements) and
            not _man24["changes"]["Transformed"] and not _man24["changes"]["Deleted"] and
            hashlib.sha256(_zb).hexdigest() == _man24.get("sha256") and len(_zb) == _man24.get("bytes") and
            "sourceExport" not in _man24 and re.search(r'^resource "crystal_palace_lights"$', _o77, re.M) and
@@ -6853,6 +6853,71 @@ for o_ in added.values():
             _sg36.setdefault(pre_.strip(), set()).add(round(design(o_["Transform"]["Position"])[2] - FL, 2))
 ok("the ENGINEERING sign over level 1 (9.6 m), THE PALACE CORE's over the duct (16.5 m)",
    _sg36.get("engineering sign") == {9.6} and _sg36.get("palace core sign") == {16.5}, _sg36)
+
+print("== r36: no occluder round the NCART stations -- every project's meshes near a platform or an entrance")
+# build36_ncart_occl.py (last before the shift): the places (design frame) in the layout; a mesh whose node is within
+# a place's radius and dz of it occludes nothing ("None"), in every project, whatever step added it
+_OC36 = (R29.get("ncart") or {}).get("occluders36") or {}
+_PTS36 = _OC36.get("near") or []
+_DZ36 = float(_OC36.get("dz", 15.0))
+_nst36 = len((R29.get("ncart") or {}).get("stations") or [])
+_nen36 = len((R29.get("ncart") or {}).get("entrances") or {})
+ok("the layout records the places round the stations (%d: three on each of %d platforms, %d entrances)" % (
+    len(_PTS36), _nst36, _nen36), _nst36 > 0 and len(_PTS36) >= 3 * _nst36 + 3 * _nen36 and len(_PTS36) == _OC36.get("points"))
+
+
+def _near_oc36(x, y, z):
+    for px_, py_, pz_, r_ in _PTS36:
+        if abs(z - pz_) < _DZ36 and (x - px_) ** 2 + (y - py_) ** 2 < r_ * r_:
+            return True
+    return False
+
+
+_bad36, _cnt36, _sta36 = [], {}, {}
+for _nm, _tab in (("world", added), ("casino", c_added), ("lights", (ld["Changes"]["Added"] if ld else {})),
+                  ("ncart", n_added), ("skyport", s_added), ("theater", t_added),
+                  ("xmas", (_xa29 if _xd29 is not None else {}))):
+    _n = 0
+    for o_ in _tab.values():
+        if not o_.get("Mesh"):
+            continue
+        x_, y_, z_ = design(o_["Transform"]["Position"])
+        if not _near_oc36(x_, y_, z_):
+            continue
+        _n += 1
+        if (o_.get("Occluder") or {}).get("Type") != "None":
+            _bad36.append((_nm, o_.get("Name"), o_["Mesh"]["Path"].split("\\")[-1]))
+    _cnt36[_nm] = _n
+# every station's platform middle and entrance door is somewhere near (the places cover each)
+for s_ in (R29.get("ncart") or {}).get("stations") or []:
+    pl_ = s_["platform"]
+    tm_ = (pl_["t0"] + pl_["t1"]) / 2.0
+    for sv_ in (pl_["s0"], 0.0, pl_["s1"]):
+        x_ = s_["o"][0] + s_["u"][0] * sv_ + s_["n"][0] * tm_
+        y_ = s_["o"][1] + s_["u"][1] * sv_ + s_["n"][1] * tm_
+        _sta36[(s_["id"], sv_)] = _near_oc36(x_, y_, pl_["z"] + 1.0)
+for k_, e_ in ((R29.get("ncart") or {}).get("entrances") or {}).items():
+    for key_ in ("door_pos", "foot"):
+        if e_.get(key_):
+            _sta36[(k_, key_)] = _near_oc36(e_[key_][0], e_[key_][1], e_[key_][2] + 1.0)
+ok("every platform (both ends and the middle) and every entrance (door, lift foot) is inside a place (%d spots)" % len(_sta36),
+   bool(_sta36) and all(_sta36.values()), [k_ for k_, v_ in _sta36.items() if not v_][:4])
+ok("no mesh near a station occludes, in any project (%s)" % ", ".join("%s %d" % kv_ for kv_ in _cnt36.items()),
+   not _bad36 and sum(_cnt36.values()) > 10000 and _cnt36.get("world", 0) > 1000 and _cnt36.get("casino", 0) > 100, _bad36[:4])
+
+print("== r36: every lift's floors named as NCWE Studio takes them (1..40 characters), in every project")
+# (r36: the NCART Penthouse Line's lifts had 44-character names: Studio would not open the NCART project)
+_ln36 = []
+_nl36 = 0
+for _nm, _dd in (("world", d), ("casino", cd), ("ncart", ncd), ("skyport", spd), ("theater", thd), ("xmas", _xd29), ("lights", ld)):
+    if not _dd:
+        continue
+    for e_ in _dd["Changes"]["Elevators"].values():
+        _nl36 += 1
+        for f_ in e_.get("Floors") or []:
+            if not (0 < len(f_.get("Name") or "") <= 40):
+                _ln36.append((_nm, e_.get("Name"), f_.get("Name")))
+ok("every floor of the %d lifts named, 40 characters at most" % _nl36, _nl36 > 30 and not _ln36, _ln36[:4])
 
 print("== r17: the project's size")
 _size = os.path.getsize(world_path)

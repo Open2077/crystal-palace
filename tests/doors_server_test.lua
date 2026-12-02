@@ -47,7 +47,7 @@ local function check(name, cond, detail)
     results[#results + 1] = { name = name, ok = cond and true or false, detail = detail }
 end
 local cfg = CrystalPalace.config
-local NDOORS = 718          -- r18: 700 + the maintenance level's 5; r20: the Galleria Casino's two (D706, D707); r21: Cloud Nine's (D708); r22: the VIP rooms' three (D709..D711); r25: the Sky Port's hatch (D712); r28: docks 2 and 3's gates and hatches (D713..D716); r29b: NCART's 24 entrances (D717..D740); r36: NCART's entrances are lifts -- the Grand Hotel's two halls keep their doors (D717, D718)
+local NDOORS = 730          -- r18: 700 + the maintenance level's 5; r20: the Galleria Casino's two (D706, D707); r21: Cloud Nine's (D708); r22: the VIP rooms' three (D709..D711); r25: the Sky Port's hatch (D712); r28: docks 2 and 3's gates and hatches (D713..D716); r29b: NCART's 24 entrances (D717..D740); r36: NCART's entrances are lifts -- the Grand Hotel's two halls keep their doors (D717, D718); r36: the Medbay's twelve rooms (D719..D730)
 local BUILD = L.build:gsub("%p", "%%%0")
 
 local function firstDoor(pred)

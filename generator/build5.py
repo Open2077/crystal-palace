@@ -768,13 +768,13 @@ exec(open("build31_ncart_clear.py").read())  # r31: the train elevator's spurs, 
 exec(open("build29_maps.py").read())    # r29: the palace's map boards (the map itself: gen_maps.py from the layout)
 print("build31: occluders off on %d of the NCART project's meshes (all %d of them)" % (nc31_occluders_off(NCART_P),
                                                                                        len(NCART_P.added)))
-exec(open("build36_ncart_occl.py").read())   # r36: no occluder on any project's meshes round the NCART stations
 exec(open("build30_theater.py").read())  # r30: the Holo Opera House -- a project of its own, the North Lift's first stop
 exec(open("build30_cradles.py").read())  # r30: support cradles under the Sky Port's three shuttles
 exec(open("build35_dome_clouds.py").read())  # r35: Cloud Nine's clouds in the Sky Deck dome's crown (the Sky Port's project)
 exec(open("build36_medbay.py").read())  # r36: the Medbay's rooms -- patient rooms, store rooms, the operating theatre (the casino's project)
 exec(open("build36_core.py").read())    # r36: the Palace Core's engineering -- catwalks, ladders, a lift, the crawl duct, pipes, fans, panels
 exec(open("build36_audio.py").read())   # r36: the palace's speakers (planned from every project) and the dome's audio console
+exec(open("build36_ncart_occl.py").read())   # r36: no occluder on any project's meshes round the NCART stations (after every build step)
 exec(open("build5_shift.py").read())
 p.save(dst)
 CASINO_P.save(_casino_path)
