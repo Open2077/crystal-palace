@@ -1,4 +1,5 @@
--- crystal_palace client: the palace's music in a player's game (r36, 0.31.2: client/music.lua). Run by run_tests.py after
+-- crystal_palace client: the palace's music in a player's game (r36, 0.32.0: client/music.lua; r37: what plays for the
+-- DJ booth's screens, the titles, the places' sounds). Run by run_tests.py after
 -- harness.lua and shared/station.lua, with client/clock.lua and client/music.lua. The page (web/music.html) is a recorder
 -- that can say it is ready; the server's settings and clock arrive as network events; the player walks between places.
 local UNIX = 1796000000.0
@@ -82,7 +83,7 @@ end
 at(pts.foodHall)
 FAIL_ASKS = 1
 run(3000)
-check("r36 music client: the start line (the speakers, the console)", H.find("music: 0%.31%.4: a hidden YouTube player plays what the server sets where the player stands; 3 speaker%(s%) in the layout %(louder near them%)") ~= nil)
+check("r36 music client: the start line (the speakers, the DJ booth)", H.find("music: 0%.32%.0: a hidden YouTube player plays what the server sets where the player stands; 3 speaker%(s%) in the layout %(louder near them%); the dome's DJ booth %(staff: E at the DJ's spot%); /palacemusic") ~= nil)
 check("r36 music client: the game asks the server for the settings", sent("crystal_palace:music?") == 1)
 check("r36.2 music client: the first ask refused (the resource still being prepared) is logged",
     H.find("music: asking the server for the palace's music failed %(try 1%): resource_preparing") ~= nil)
@@ -233,6 +234,61 @@ wire({ rev = 9, floors = {}, sectors = {} })
 run(1100)
 check("r36.2 music client: nothing set anywhere: the log says the palace is quiet until staff set a link",
     H.find("music: nothing is set anywhere: the palace is quiet until staff set a YouTube link") ~= nil)
+-- 9. r37: what plays for the booth's screens (the page's music:now), the title to the server once, the places' sounds
+local FXP = { club = { name = "Club (deep bass)", eq = { low = 6, mid = -1, high = 2 }, room = { mix = 0.1, size = 0.35, damping = 0.45 } },
+              walkway = { name = "Walkway (light echo)", eq = { low = 0, mid = 0, high = 1 }, room = { mix = 0.14, size = 0.55, damping = 0.4 } },
+              hall = { name = "Grand hall", eq = { low = 1, mid = 0, high = 1 }, room = { mix = 0.24, size = 0.8, damping = 0.3 } } }
+local function wire37(rev)
+    wire({ rev = rev, all = { on = true, video = "dQw4w9WgXcQ", volume = 40, since = since, by = "Rhea" }, floors = {}, sectors = {},
+           fx = { floors = {}, sectors = { L8 = "club" } }, fxPresets = FXP, fxSectors = { T1 = "hall" }, fxDefault = "walkway",
+           sectorNames = { L8 = "Food Hall", T1 = "Sky Port" }, dj = { enabled = true, near = 32, far = 38, dz = 8, brightness = 1.25, barsHz = 15 } })
+end
+wire37(10)
+at(pts.skyport)
+run(4200)
+check("r37 music client: the place's sound where the player stands (the Sky Port: its sector's default, hall) is not applied on "
+    .. "a game whose WebUI has no page sound effects -- said once", H.count("music: the place's sound %(sector T1's default: hall%) is not applied: this game's WebUI has no page sound effects") == 1)
+local titles0 = sent("crystal_palace:music:title")
+p:emit("music:now", { state = "playing", title = "Never Gonna Give You Up", author = "Rick Astley", video = "dQw4w9WgXcQ", at = 12, dur = 213 })
+p:emit("music:now", { state = "playing", title = "Never Gonna Give You Up", author = "Rick Astley", video = "dQw4w9WgXcQ", at = 14, dur = 213 })
+run(100)
+local st37 = CrystalPalace.musicState()
+local tl = out[#out]
+check("r37 music client: the page's music:now is kept for the booth's screens (state, title, channel, where, how long) with the "
+    .. "place, the settings and whether the sounds are live", st37.now and st37.now.title == "Never Gonna Give You Up" and st37.now.author == "Rick Astley" and
+    st37.now.at == 14 and st37.now.dur == 213 and st37.place.sector == "T1" and st37.wire.dj.near == 32 and st37.fxLive == false and
+    st37.playing.video == "dQw4w9WgXcQ", st37.now)
+check("r37 music client: the title the server has not got goes to it -- once", sent("crystal_palace:music:title") == titles0 + 1 and
+    tl.name == "crystal_palace:music:title" and tl.payload.video == "dQw4w9WgXcQ" and tl.payload.title == "Never Gonna Give You Up" and
+    tl.payload.author == "Rick Astley", tl)
+local lv0, lvWhy = CrystalPalace.musicLevels()
+check("r37 music client: no music levels from a WebUI without page:audioLevels (the booth's bars follow the state then)",
+    lv0 == nil and lvWhy == "no page:audioLevels in this game", lvWhy)
+-- a WebUI with Open77's page sound effects and levels (the PR): the place's sound applied, again on a new place
+local fxCalls = {}
+p.setAudioEffects = function(self, spec) fxCalls[#fxCalls + 1] = spec return true end
+p.audioLevels = function(self) return { peak = 0.5, rms = 0.3, bands = { 0.1, 0.4, 0.8 } } end
+wire37(11)
+run(1100)
+check("r37 music client: with page sound effects the place's sound is applied: the Sky Port takes its sector's default (hall: "
+    .. "its equalizer and its room) -- logged", fxCalls[#fxCalls] and fxCalls[#fxCalls].eq.low == 1 and fxCalls[#fxCalls].room.size == 0.8 and
+    H.find("music: the place's sound: hall %(sector T1's default%)") ~= nil, fxCalls[#fxCalls])
+local n37 = #fxCalls
+run(3000)
+check("r37 music client: ... once (the same place's sound is not applied again every second)", #fxCalls == n37, #fxCalls - n37)
+at(pts.foodHall)
+run(1100)
+check("r37 music client: into the Food Hall: its own sound (club, set by staff for sector L8)", #fxCalls == n37 + 1 and
+    fxCalls[#fxCalls].eq.low == 6 and fxCalls[#fxCalls].room.mix == 0.1 and H.find("music: the place's sound: club %(sector L8%)") ~= nil,
+    fxCalls[#fxCalls])
+local lv1 = CrystalPalace.musicLevels()
+check("r37 music client: the music's own levels from the WebUI for the booth's visualizer", lv1 and lv1.peak == 0.5 and #lv1.bands == 3, lv1)
+H.deliver("crystal_palace:music:panel", nil, { allowed = true, panel = { floors = {}, sectors = {} } })
+run(100)
+check("r37 music client: the staff's panel is told this game hears the places' sounds", lastPage("panel:open") and
+    lastPage("panel:open").panel.fxLive == true, lastPage("panel:open"))
+TriggerEvent("open77:pauseKey")
+run(50)
 check("r36 music client: no Lua errors", (H.errors or 0) == 0 and H.find("tick failed") == nil and H.find("failed here") == nil and
     H.find("never answered") == nil, H.find("tick failed") and H.logs[H.find("tick failed")])
 return results

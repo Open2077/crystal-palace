@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<!-- r37: the DJ booth's three screens as a web page -- what client/djbooth.lua puts on a booth screen when its NativeUI
+     document (ui/dj_now.rml, ui/dj_viz.rml, ui/dj_zones.rml) draws nothing on this game. One page, three layouts:
+     web/dj_screen.js shows "now" on dj:now { badge, live, wait, clock, title, artist, pos, dur, pct, place, vol, by },
+     "viz" on dj:viz { state, live, foot, ring, ring2 } and dj:bars { bars, refl } (15 a second), "zones" on
+     dj:zones { here, rows [{ name, what, fx, vol, on, mute, here }], foot }. The page is drawn into the game's mesh at the
+     screen's size (1280 x 720, 1024 x 576), never over the view. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>DJ booth</title>
+<style>
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #04060c; color: #f2f6f8; }
+  body { font-family: "Bahnschrift", "Segoe UI", "Arial Narrow", Arial, sans-serif; }
+  .mono { font-family: "Consolas", "Cascadia Mono", "Lucida Console", monospace; }
+  .layout { display: none; flex-direction: column; width: 100%; height: 100%; box-sizing: border-box; position: relative; }
+  .layout.on { display: flex; }
+  .glow { position: absolute; inset: 0; background: linear-gradient(to bottom, #04060c00, #2a0f3d99 55%, #04060c00); }
+  .bars { display: flex; flex-direction: row; align-items: flex-end; position: relative; }
+  .bars div { flex: 1; margin: 0 2px; min-height: 3px; border-radius: 3px 3px 0 0;
+              background: linear-gradient(to top, #22d8e2, #a35cff 60%, #ff3d9e); }
+  /* now: 1280 x 720 */
+  #now { padding: 31px 47px 27px 47px; }
+  #now .top { display: flex; align-items: center; position: relative; }
+  #now .brand { flex: 1; font-size: 29px; letter-spacing: 8px; }
+  #now .badge { font-size: 27px; letter-spacing: 5px; padding: 4px 17px 3px 17px; border: 2px solid #66717e; color: #9aa6b4; }
+  #now .badge.live { border-color: #ff3d9e; color: #ff6fb6; background: #ff3d9e22; }
+  #now .badge.wait { border-color: #e8b04a; color: #e8b04a; }
+  #now .clock { margin-left: 23px; font-size: 27px; color: #9aa6b4; }
+  #now .title { position: relative; font-size: 69px; font-weight: 600; margin-top: 29px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #now .artist { position: relative; font-size: 37px; color: #6fd6ff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #now .bars { height: 290px; margin-top: 18px; }
+  #now .track { position: relative; height: 8px; margin-top: 17px; background: #1b2a3d; border-radius: 4px; }
+  #now .fill { height: 8px; width: 0%; border-radius: 4px; background: linear-gradient(to right, #22d8e2, #ff3d9e); }
+  #now .times { position: relative; display: flex; margin-top: 9px; font-size: 23px; color: #9aa6b4; }
+  #now .place { flex: 1; text-align: center; color: #c9a45c; font-size: 25px; }
+  #now .foot { position: relative; display: flex; margin-top: 15px; font-size: 20px; color: #66717e; }
+  #now .vol { color: #8affc1; }
+  #now .by { flex: 1; text-align: right; }
+  /* viz: 1024 x 576 */
+  #viz { padding: 21px 25px 16px 25px; }
+  #viz .ring { position: absolute; left: 50%; top: 46%; width: 277px; height: 277px; margin: -139px 0 0 -139px;
+               border: 3px solid #ff3d9e66; border-radius: 50%; }
+  #viz .ring2 { position: absolute; left: 50%; top: 46%; width: 203px; height: 203px; margin: -102px 0 0 -102px;
+                border: 2px solid #22d8e255; border-radius: 50%; }
+  #viz .head { position: relative; display: flex; align-items: center; }
+  #viz .label { flex: 1; font-size: 25px; letter-spacing: 7px; }
+  #viz .state { font-size: 19px; letter-spacing: 3px; color: #66717e; }
+  #viz .state.live { color: #8affc1; }
+  #viz .bars { height: 299px; margin-top: 16px; }
+  #viz .refl { display: flex; flex-direction: row; align-items: flex-start; height: 80px; opacity: 0.28; }
+  #viz .refl div { flex: 1; margin: 0 2px; min-height: 1px; background: linear-gradient(to bottom, #22d8e2, #22d8e200); }
+  #viz .foot { position: relative; font-size: 21px; color: #9aa6b4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* zones: 1024 x 576 */
+  #zones { padding: 20px 25px 14px 25px; background: #04070d; }
+  #zones .head { display: flex; align-items: center; padding-bottom: 7px; border-bottom: 2px solid #22d8e255; }
+  #zones .label { flex: 1; font-size: 25px; letter-spacing: 6px; }
+  #zones .here { font-size: 19px; color: #c9a45c; }
+  #zones .row { display: flex; align-items: center; height: 44px; border-bottom: 1px solid #1b2a3d; }
+  #zones .row.here { background: #22d8e214; }
+  #zones .dot { width: 12px; height: 12px; border-radius: 6px; background: #3a4552; margin-right: 12px; }
+  #zones .row.on .dot { background: #8affc1; }
+  #zones .row.mute .dot { background: #ff6a5c; }
+  #zones .who { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+  #zones .name { font-size: 20px; white-space: nowrap; overflow: hidden; }
+  #zones .what { font-size: 16px; color: #9aa6b4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #zones .fx { width: 150px; text-align: right; margin-right: 12px; font-size: 14px; color: #a35cff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #zones .vol { width: 91px; height: 6px; background: #1b2a3d; border-radius: 3px; }
+  #zones .vfill { height: 6px; border-radius: 3px; background: linear-gradient(to right, #22d8e2, #8affc1); }
+  #zones .empty { font-size: 21px; color: #66717e; margin-top: 32px; text-align: center; }
+  #zones .foot { font-size: 14px; color: #66717e; margin-top: 6px; }
+</style>
+</head>
+<body>
+<div id="now" class="layout">
+  <div class="glow"></div>
+  <div class="top"><span class="brand">CRYSTAL PALACE | DJ BOOTH</span><span class="badge" data-k="badge"></span><span class="clock mono" data-k="clock"></span></div>
+  <div class="title" data-k="title"></div>
+  <div class="artist" data-k="artist"></div>
+  <div class="bars" data-bars="bars"></div>
+  <div class="track"><div class="fill"></div></div>
+  <div class="times mono"><span data-k="pos"></span><span class="place" data-k="place"></span><span data-k="dur"></span></div>
+  <div class="foot mono"><span class="vol">VOL <span data-k="vol"></span>%</span><span class="by" data-k="by"></span></div>
+</div>
+<div id="viz" class="layout">
+  <div class="glow"></div>
+  <div class="ring"></div><div class="ring2"></div>
+  <div class="head"><span class="label">VISUALIZER</span><span class="state mono" data-k="state"></span></div>
+  <div class="bars" data-bars="bars"></div>
+  <div class="refl" data-bars="refl"></div>
+  <div class="foot" data-k="foot"></div>
+</div>
+<div id="zones" class="layout">
+  <div class="head"><span class="label">PALACE AUDIO</span><span class="here" data-k="here"></span></div>
+  <div class="rows"></div>
+  <div class="empty">Nothing set -- staff: the booth's E, or /cp_music</div>
+  <div class="foot mono" data-k="foot"></div>
+</div>
+<script src="dj_screen.js"></script>
+</body>
+</html>

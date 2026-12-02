@@ -1,5 +1,5 @@
 resource "crystal_palace"
-version "0.31.4"
+version "0.32.0"
 auto_start true
 
 -- The station's geometry (shared/station.lua, generated with the world build) runs on both sides: the server logs and
@@ -67,6 +67,7 @@ client_script "client/brendan.lua"
 client_script "client/vanilla.lua"            -- r36: the quest tracker, the radioport, the metro gates' prompts off
 client_script "client/spawn.lua"              -- r36: the spawn menu (the server offers it on every join)
 client_script "client/music.lua"              -- r36: the palace's music (a hidden YouTube player; the staff's panel)
+client_script "client/djbooth.lua"            -- r37: the dome's DJ booth: its three screens (NativeUI) and the visualizer
 client_script "client/opera.lua"              -- r36: the opera's seats (a card on the nearest, E sits down / stands up)
 client_script "client/airlock.lua"
 client_script "client/scanners.lua"
@@ -77,7 +78,8 @@ client_script "client/cctv.lua"
 -- r26: the airlock's sounds (the announcer, Windows' text-to-speech made a PA; the vent, the release and the seal,
 -- synthesized); r26b: each game plays them on the server's cue (client/airlock.lua); r26c: Brendan's voice -- every line he
 -- says has its clip (server/brendan_voice.lua), played at the machine by each game near (client/brendan.lua)
-files { "ui/monitor.rml", "ui/zone.rml", "ui/cctv.rml", "ui/ncart.rml", "ui/ncart_board.rml", "ui/ncart_car.rml", "ui/citycart.rml", "ui/map.rml", "ui/spawn.rml", "ui/maps/*.png", "audio/brendan/*.mp3",
+files { "ui/monitor.rml", "ui/zone.rml", "ui/cctv.rml", "ui/ncart.rml", "ui/ncart_board.rml", "ui/ncart_car.rml", "ui/citycart.rml", "ui/map.rml", "ui/spawn.rml", "ui/maps/*.png",
+        "ui/dj_now.rml", "ui/dj_viz.rml", "ui/dj_zones.rml", "audio/brendan/*.mp3",
         "audio/airlock_vent.mp3", "audio/airlock_release.mp3", "audio/airlock_seal.mp3",
         "audio/airlock_pressure_zira.mp3", "audio/airlock_welcome_zira.mp3", "audio/airlock_departure_zira.mp3",
         "audio/airlock_pressure_david.mp3", "audio/airlock_welcome_david.mp3", "audio/airlock_departure_david.mp3",
@@ -87,8 +89,9 @@ files { "ui/monitor.rml", "ui/zone.rml", "ui/cctv.rml", "ui/ncart.rml", "ui/ncar
 -- r26d: web/audio.js plays the palace's sounds on Brendan's page (client/audio.lua; web/audio.html is its own small page
 -- for a game without Brendan's); the clips come from `files` above as open77://crystal_palace/audio/...
 -- r34: NCART's boards and car screens as a web page, when the NativeUI documents draw nothing on a world screen
+-- r37: the DJ booth's screens likewise (web/dj_screen.html: one page, the three layouts)
 web_files { "web/brendan.html", "web/brendan.css", "web/brendan.js", "web/audio.html", "web/audio.js", "web/ncart_screen.html",
-            "web/ncart_screen.js", "web/music.html", "web/music.js" }
+            "web/ncart_screen.js", "web/music.html", "web/music.js", "web/dj_screen.html", "web/dj_screen.js" }
 web_ui_auto_create false
 
 -- players.animations.control: the shuttle's seats (the chair posture); players.life.falldamage: no fall damage while a

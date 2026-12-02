@@ -1,0 +1,499 @@
+{
+ "_note": "r37: written by build37_frames.py -- every frame model's sizes; python3 models/m_trim.py models/trim_spec.json models/glb makes them",
+ "models": [
+  {
+   "depth": 0.3,
+   "key": "cp_trim_door_3781a3",
+   "kind": "door",
+   "light": "cyan",
+   "top": 2.595,
+   "x0": -1.711,
+   "x1": 1.591,
+   "x_hi": 2.891,
+   "x_lo": -2.861,
+   "z_top": 3.045
+  },
+  {
+   "depth": 0.3,
+   "key": "cp_trim_door_474cab",
+   "kind": "door",
+   "light": "cyan",
+   "top": 2.595,
+   "x0": -1.711,
+   "x1": 1.591,
+   "x_hi": 1.641,
+   "x_lo": -1.761,
+   "z_top": 3.045
+  },
+  {
+   "depth": 0.3,
+   "key": "cp_trim_door_47df3e",
+   "kind": "door",
+   "light": "cyan",
+   "top": 2.595,
+   "x0": -1.711,
+   "x1": 1.591,
+   "x_hi": 2.491,
+   "x_lo": -3.211,
+   "z_top": 3.045
+  },
+  {
+   "depth": 0.3,
+   "key": "cp_trim_door_48b2a5",
+   "kind": "door",
+   "light": "cyan",
+   "top": 2.595,
+   "x0": -1.711,
+   "x1": 1.591,
+   "x_hi": 3.091,
+   "x_lo": -2.461,
+   "z_top": 3.045
+  },
+  {
+   "depth": 0.15,
+   "key": "cp_trim_door_53ff2d",
+   "kind": "door",
+   "light": "cyan",
+   "top": 2.615,
+   "x0": -1.498,
+   "x1": -0.005,
+   "x_hi": 0.045,
+   "x_lo": -2.998,
+   "z_top": 3.015
+  },
+  {
+   "depth": 0.3,
+   "key": "cp_trim_door_9de880",
+   "kind": "door",
+   "light": "cyan",
+   "top": 2.595,
+   "x0": -1.711,
+   "x1": 1.591,
+   "x_hi": 2.791,
+   "x_lo": -2.461,
+   "z_top": 3.045
+  },
+  {
+   "depth": 0.3,
+   "key": "cp_trim_door_be30d3",
+   "kind": "door",
+   "light": "cyan",
+   "top": 2.595,
+   "x0": -1.711,
+   "x1": 1.591,
+   "x_hi": 3.091,
+   "x_lo": -2.961,
+   "z_top": 3.045
+  },
+  {
+   "depth": 0.3,
+   "key": "cp_trim_door_d670ea",
+   "kind": "door",
+   "light": "cyan",
+   "top": 2.595,
+   "x0": -1.711,
+   "x1": 1.591,
+   "x_hi": 3.091,
+   "x_lo": -3.211,
+   "z_top": 3.045
+  },
+  {
+   "depth": 0.15,
+   "key": "cp_trim_door_e4ffd3",
+   "kind": "door",
+   "light": "cyan",
+   "top": 2.615,
+   "x0": -1.498,
+   "x1": -0.005,
+   "x_hi": 0.095,
+   "x_lo": -2.998,
+   "z_top": 3.015
+  },
+  {
+   "depth": 0.3,
+   "key": "cp_trim_door_edf53a",
+   "kind": "door",
+   "light": "cyan",
+   "top": 2.595,
+   "x0": -1.711,
+   "x1": 1.591,
+   "x_hi": 3.091,
+   "x_lo": -2.361,
+   "z_top": 3.045
+  },
+  {
+   "depth": 0.15,
+   "key": "cp_trim_door_f2f380",
+   "kind": "door",
+   "light": "cyan",
+   "top": 2.615,
+   "x0": -1.498,
+   "x1": -0.005,
+   "x_hi": 0.195,
+   "x_lo": -2.998,
+   "z_top": 3.015
+  },
+  {
+   "depth": 0.3,
+   "key": "cp_trim_door_ff95cb",
+   "kind": "door",
+   "light": "cyan",
+   "top": 2.595,
+   "x0": -1.711,
+   "x1": 1.591,
+   "x_hi": 2.091,
+   "x_lo": -1.861,
+   "z_top": 3.045
+  },
+  {
+   "a": 1.528,
+   "depth": 0.225,
+   "door_half": 1.448,
+   "key": "cp_trim_lift_48a486",
+   "kind": "lift",
+   "light": "cyan",
+   "top": 2.58
+  },
+  {
+   "a": 1.032,
+   "depth": 0.3,
+   "door_half": 0.952,
+   "key": "cp_trim_lift_8137c3",
+   "kind": "lift",
+   "light": "warm",
+   "panel": 1.308,
+   "panel_back": 0.1,
+   "panel_h": 0.62,
+   "panel_w": 0.4,
+   "panel_z": 1.475,
+   "top": 2.59
+  },
+  {
+   "a": 1.528,
+   "depth": 0.225,
+   "door_half": 1.448,
+   "key": "cp_trim_lift_b1cb08",
+   "kind": "lift",
+   "light": "violet",
+   "top": 2.58
+  },
+  {
+   "a": 1.032,
+   "depth": 0.3,
+   "door_half": 0.952,
+   "key": "cp_trim_lift_eee46e",
+   "kind": "lift",
+   "light": "cyan",
+   "panel": 1.308,
+   "panel_back": 0.1,
+   "panel_h": 0.62,
+   "panel_w": 0.4,
+   "panel_z": 1.475,
+   "top": 2.59
+  },
+  {
+   "d": 0.24,
+   "key": "cp_trim_mullion_8020ce",
+   "kind": "mullion",
+   "light": "cyan",
+   "w": 0.1
+  },
+  {
+   "H": 4.0,
+   "cols": [
+    [
+     3.475,
+     3.755
+    ]
+   ],
+   "depth": 0.45,
+   "key": "cp_trim_portal_2c5358",
+   "kind": "portal",
+   "light": "cyan",
+   "lint0": 2.8,
+   "span": [
+    -1.88,
+    3.755
+   ]
+  },
+  {
+   "H": 4.0,
+   "cols": [
+    [
+     -4.075,
+     -3.476
+    ],
+    [
+     3.476,
+     4.075
+    ]
+   ],
+   "depth": 0.45,
+   "key": "cp_trim_portal_4f9ae2",
+   "kind": "portal",
+   "light": "cyan",
+   "lint0": 2.8,
+   "span": [
+    -4.076,
+    4.075
+   ]
+  },
+  {
+   "H": 4.0,
+   "cols": [
+    [
+     -3.16,
+     -2.56
+    ],
+    [
+     3.476,
+     3.825
+    ]
+   ],
+   "depth": 0.45,
+   "key": "cp_trim_portal_5f78d5",
+   "kind": "portal",
+   "light": "cyan",
+   "lint0": 2.8,
+   "span": [
+    -3.16,
+    3.826
+   ]
+  },
+  {
+   "H": 4.0,
+   "cols": [
+    [
+     3.476,
+     3.825
+    ]
+   ],
+   "depth": 0.45,
+   "key": "cp_trim_portal_66f18e",
+   "kind": "portal",
+   "light": "cyan",
+   "lint0": 2.8,
+   "span": [
+    -1.88,
+    3.826
+   ]
+  },
+  {
+   "H": 4.0,
+   "cols": [
+    [
+     -2.66,
+     -2.06
+    ],
+    [
+     3.476,
+     4.075
+    ]
+   ],
+   "depth": 0.45,
+   "key": "cp_trim_portal_7f408f",
+   "kind": "portal",
+   "light": "violet",
+   "lint0": 2.8,
+   "span": [
+    -2.66,
+    4.075
+   ]
+  },
+  {
+   "H": 4.0,
+   "cols": [
+    [
+     -2.66,
+     -2.06
+    ],
+    [
+     3.476,
+     4.075
+    ]
+   ],
+   "depth": 0.45,
+   "key": "cp_trim_portal_9565bd",
+   "kind": "portal",
+   "light": "cyan",
+   "lint0": 2.8,
+   "span": [
+    -2.66,
+    4.075
+   ]
+  },
+  {
+   "H": 4.0,
+   "cols": [
+    [
+     -4.075,
+     -3.476
+    ],
+    [
+     3.476,
+     4.075
+    ]
+   ],
+   "depth": 0.45,
+   "key": "cp_trim_portal_e2e672",
+   "kind": "portal",
+   "light": "violet",
+   "lint0": 2.8,
+   "span": [
+    -4.076,
+    4.075
+   ]
+  },
+  {
+   "face": 0.2,
+   "h": 4.001,
+   "key": "cp_trim_shaft_78f759",
+   "kind": "shaft",
+   "seam": 0.008,
+   "w": 6.001
+  },
+  {
+   "H": 4.5,
+   "W": 8.0,
+   "back": 0.52,
+   "door_half": 1.51,
+   "front": 0.015,
+   "head": 2.51,
+   "key": "cp_trim_store_13464f",
+   "kind": "store",
+   "light": "cyan"
+  },
+  {
+   "H": 8.8,
+   "W": 8.001,
+   "back": 0.52,
+   "door_half": 1.51,
+   "front": 0.015,
+   "head": 2.51,
+   "key": "cp_trim_store_3abe14",
+   "kind": "store",
+   "light": "cyan"
+  },
+  {
+   "H": 4.5,
+   "W": 5.2,
+   "back": 0.15,
+   "door_half": 1.71,
+   "front": 0.015,
+   "head": 2.6,
+   "key": "cp_trim_store_438595",
+   "kind": "store",
+   "light": "cyan"
+  },
+  {
+   "H": 6.4,
+   "W": 5.0,
+   "back": 0.52,
+   "door_half": 1.51,
+   "front": 0.015,
+   "head": 2.51,
+   "key": "cp_trim_store_51d796",
+   "kind": "store",
+   "light": "cyan"
+  },
+  {
+   "H": 8.9,
+   "W": 8.0,
+   "back": 0.52,
+   "door_half": 1.51,
+   "front": 0.015,
+   "head": 2.51,
+   "key": "cp_trim_store_5eaf9b",
+   "kind": "store",
+   "light": "cyan"
+  },
+  {
+   "H": 3.4,
+   "W": 4.0,
+   "back": 0.52,
+   "door_half": 1.51,
+   "front": 0.015,
+   "head": 2.51,
+   "key": "cp_trim_store_68d956",
+   "kind": "store",
+   "light": "cyan"
+  },
+  {
+   "H": 5.0,
+   "W": 8.0,
+   "back": 0.52,
+   "door_half": 1.51,
+   "front": 0.015,
+   "head": 2.51,
+   "key": "cp_trim_store_6a2ca1",
+   "kind": "store",
+   "light": "cyan"
+  },
+  {
+   "H": 4.5,
+   "W": 8.02,
+   "back": 0.52,
+   "door_half": 1.51,
+   "front": 0.015,
+   "head": 2.51,
+   "key": "cp_trim_store_8c2c96",
+   "kind": "store",
+   "light": "cyan"
+  },
+  {
+   "H": 8.8,
+   "W": 8.0,
+   "back": 0.52,
+   "door_half": 1.51,
+   "front": 0.015,
+   "head": 2.51,
+   "key": "cp_trim_store_903902",
+   "kind": "store",
+   "light": "cyan"
+  },
+  {
+   "H": 4.0,
+   "W": 5.0,
+   "back": 0.52,
+   "door_half": 1.51,
+   "front": 0.015,
+   "head": 2.51,
+   "key": "cp_trim_store_b8bae0",
+   "kind": "store",
+   "light": "cyan"
+  },
+  {
+   "H": 7.0,
+   "W": 8.0,
+   "back": 0.52,
+   "door_half": 1.51,
+   "front": 0.015,
+   "head": 2.51,
+   "key": "cp_trim_store_baf776",
+   "kind": "store",
+   "light": "cyan"
+  },
+  {
+   "H": 5.0,
+   "W": 8.0,
+   "back": 0.15,
+   "door_half": 1.71,
+   "front": 0.015,
+   "head": 2.6,
+   "key": "cp_trim_store_c55ed2",
+   "kind": "store",
+   "light": "cyan"
+  },
+  {
+   "H": 6.0,
+   "W": 8.0,
+   "back": 0.52,
+   "door_half": 1.51,
+   "front": 0.015,
+   "head": 2.51,
+   "key": "cp_trim_store_d70cb4",
+   "kind": "store",
+   "light": "cyan"
+  }
+ ]
+}

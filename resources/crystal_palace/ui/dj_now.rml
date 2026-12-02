@@ -1,0 +1,51 @@
+<rml>
+<head>
+    <title>DJ booth: now playing</title>
+    <link type="text/rcss" href="nui://open77/open77.rcss"/>
+    <style>
+        /* r37: the DJ booth's middle screen (Open77.screens, 1280 x 720: dp = 0.667 px). client/djbooth.lua fills the model
+           "dj" twice a second from the palace's music where the viewer stands, and the bars ("bars") 15 times a second. */
+        body, #root { width: 100%; height: 100%; background-color: #04060c; }
+        #root { flex-direction: column; padding: 46dp 70dp 40dp 70dp; }
+        #glow { position: absolute; left: 0; top: 0; width: 100%; height: 100%;
+                decorator: linear-gradient(to bottom, #04060c00, #2a0f3d99 55%, #04060c00); }
+        #top { flex-direction: row; align-items: center; }
+        #brand { font-family: "Chakra Petch"; font-size: 44dp; letter-spacing: 12dp; color: #f2f6f8; flex: 1; }
+        #badge { font-family: "Chakra Petch"; font-size: 40dp; letter-spacing: 8dp; padding: 6dp 26dp 4dp 26dp;
+                 border-width: 3dp; border-color: #66717e; color: #9aa6b4; }
+        #badge.live { border-color: #ff3d9e; color: #ff6fb6; background-color: #ff3d9e22; }
+        #badge.wait { border-color: #e8b04a; color: #e8b04a; }
+        #clock { font-family: "Roboto Mono"; font-size: 40dp; color: #9aa6b4; margin-left: 34dp; letter-spacing: 4dp; }
+        #title { display: block; font-family: "Chakra Petch"; font-size: 104dp; color: #ffffff; margin-top: 44dp;
+                 height: 132dp; overflow: hidden; white-space: nowrap; }
+        #artist { display: block; font-family: "Rajdhani"; font-size: 56dp; color: #6fd6ff; letter-spacing: 3dp;
+                  height: 70dp; overflow: hidden; white-space: nowrap; }
+        #bars { flex-direction: row; align-items: flex-end; height: 430dp; margin-top: 26dp; }
+        .b { flex: 1; margin: 0dp 3dp; min-height: 4dp; border-radius: 3dp 3dp 0dp 0dp;
+             decorator: linear-gradient(to top, #22d8e2, #a35cff 60%, #ff3d9e); }
+        #track { height: 12dp; margin-top: 26dp; background-color: #1b2a3d; border-radius: 6dp; }
+        #fill { height: 12dp; border-radius: 6dp; decorator: linear-gradient(to right, #22d8e2, #ff3d9e); }
+        #times { flex-direction: row; margin-top: 14dp; font-family: "Roboto Mono"; font-size: 34dp; color: #9aa6b4; }
+        #place { flex: 1; text-align: center; color: #c9a45c; font-family: "Rajdhani"; font-size: 38dp; letter-spacing: 3dp; }
+        #foot { flex-direction: row; margin-top: 22dp; font-family: "Roboto Mono"; font-size: 30dp; color: #66717e; }
+        #vol { color: #8affc1; }
+        #by { flex: 1; text-align: right; }
+    </style>
+</head>
+<body data-model="dj">
+<div id="glow"></div>
+<div id="root">
+    <div id="top">
+        <span id="brand">CRYSTAL PALACE | DJ BOOTH</span>
+        <span id="badge" data-class-live="live" data-class-wait="wait">{{badge}}</span>
+        <span id="clock">{{clock}}</span>
+    </div>
+    <span id="title">{{title}}</span>
+    <span id="artist">{{artist}}</span>
+    <div id="bars"><div class="b" data-for="h : bars" data-style-height="h + '%'"></div></div>
+    <div id="track"><div id="fill" data-style-width="pct + '%'"></div></div>
+    <div id="times"><span>{{pos}}</span><span id="place">{{place}}</span><span>{{dur}}</span></div>
+    <div id="foot"><span id="vol">VOL {{vol}}%</span><span id="by">{{by}}</span></div>
+</div>
+</body>
+</rml>

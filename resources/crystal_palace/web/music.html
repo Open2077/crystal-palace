@@ -50,6 +50,10 @@
   .status.ok { color: var(--ok); } .status.bad { color: var(--bad); }
   .hint { font-size: 13px; color: var(--muted); line-height: 1.45; }
   .preview { font-size: 13px; color: var(--muted); }
+  /* r37: the place's sound -- an equalizer preset (and its room), applied by every game that can (Open77's page effects) */
+  .fxrow { display: flex; align-items: center; gap: 12px; }
+  .fxrow select { padding: 8px 10px; background: #0e1a2a; border: 1px solid var(--line); color: var(--ink); font: inherit; font-size: 16px; border-radius: 6px; min-width: 260px; }
+  .fxnote { font-size: 13px; color: var(--muted); }
 </style>
 </head>
 <body>
@@ -78,6 +82,8 @@
         </div>
         <label>VOLUME HERE</label>
         <div class="vol"><input type="range" id="vol" min="0" max="100" step="1"><span class="v" id="vol-v"></span><button class="btn" id="b-vol">Set volume</button></div>
+        <label>SOUND HERE (EQUALIZER)</label>
+        <div class="fxrow"><select id="fx"></select><button class="btn" id="b-fx">Set sound</button><span class="fxnote" id="fx-note"></span></div>
         <div class="status" id="status"></div>
         <div class="hint">A video loops from the moment it is set; a playlist plays on from its first video. Every player hears what is set where
           they stand, louder near the palace's speakers, and can turn it down for themselves with /palacemusic.

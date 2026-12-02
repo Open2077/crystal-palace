@@ -19,7 +19,10 @@ def w(x=None, y=None, z=None):
 
 
 def num(v):
-    return ("%.3f" % v).rstrip("0").rstrip(".") if isinstance(v, float) else str(v)
+    if not isinstance(v, float):
+        return str(v)
+    s = ("%.3f" % v).rstrip("0").rstrip(".")
+    return "0" if s == "-0" else s          # r37: never "-0" (a face's x of -0.0, a coordinate rounding to zero)
 
 
 lines = []
@@ -67,6 +70,29 @@ if R36.get("speakers"):
             row = []
     if row:
         emit("        " + ", ".join(row) + ",")
+    emit("    },")
+R37 = L.get("r37") or {}
+DJ37 = R37.get("dj")
+if DJ37:
+    # r37: the Head Admin Dome's DJ booth (build37_dj): its stage, the DJ's spot (the layout's audioConsole point too) and
+    # the three screens' pictures (client/djbooth.lua hangs a NativeUI screen in each)
+    emit("    djBooth = {   -- r37: the dome's DJ booth: its stage, its DJ, its three screens (each picture's middle, its face's")
+    emit("                  -- way, its size in metres and pixels)")
+    _x, _y, _z = w(DJ37["x"], DJ37["y"], DJ37["z"])
+    emit("        stage = { x = %s, y = %s, z = %s, deck = %s, w = %s, d = %s, yaw = %s }," % (
+        num(round(_x, 3)), num(round(_y, 3)), num(round(_z, 3)), num(round(DJ37["deck"] + sz, 3)),
+        num(float(DJ37["riser"]["w"])), num(float(DJ37["riser"]["d"])), num(float(DJ37["yaw"]))))
+    _o = DJ37["operator"]
+    _x, _y, _z = w(_o[0], _o[1], _o[2])
+    emit("        dj = { x = %s, y = %s, z = %s, heading = %s }," % (num(round(_x, 3)), num(round(_y, 3)), num(round(_z, 3)),
+                                                                     num(float(_o[3]))))
+    emit("        screens = {")
+    for _s in DJ37["screens"]:
+        _x, _y, _z = w(_s["x"], _s["y"], _s["z"])
+        emit('            { name = "%s", x = %s, y = %s, z = %s, fx = %s, fy = %s, w = %s, h = %s, pw = %d, ph = %d },' % (
+            _s["name"], num(round(_x, 4)), num(round(_y, 4)), num(round(_z, 4)), num(float(_s["face"][0])), num(float(_s["face"][1])),
+            num(float(_s["w"])), num(float(_s["h"])), _s["px"][0], _s["px"][1]))
+    emit("        },")
     emit("    },")
 MON = (L.get("r15") or {}).get("monitoring")
 if MON:

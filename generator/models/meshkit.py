@@ -317,3 +317,214 @@ class Noise:
             a *= 0.5
             f *= 2.0
         return s / norm
+
+
+# ---------------------------------------------------------------------------------------------- r37: trim helpers
+def _ear_clip(poly):
+    """Triangles (index triples) of a simple polygon given counter-clockwise as (n, 2) points."""
+    pts = np.asarray(poly, dtype=np.float64)
+    idx = list(range(len(pts)))
+    tris = []
+
+    def cross(o, a, b):
+        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+
+    def inside(p_, a, b, c):
+        return cross(a, b, p_) >= -1e-12 and cross(b, c, p_) >= -1e-12 and cross(c, a, p_) >= -1e-12
+
+    guard = 0
+    while len(idx) > 3 and guard < 10000:
+        guard += 1
+        n = len(idx)
+        for k in range(n):
+            i0, i1, i2 = idx[(k - 1) % n], idx[k], idx[(k + 1) % n]
+            a, b, c = pts[i0], pts[i1], pts[i2]
+            if cross(a, b, c) <= 1e-14:
+                continue                                    # reflex or flat: not an ear
+            if any(inside(pts[j], a, b, c) for j in idx if j not in (i0, i1, i2)):
+                continue
+            tris.append((i0, i1, i2))
+            idx.pop(k)
+            break
+        else:
+            break                                           # degenerate: give up on the rest
+    if len(idx) == 3:
+        tris.append(tuple(idx))
+    return tris
+
+
+def signed_area(poly):
+    pts = np.asarray(poly, dtype=np.float64)
+    x, y = pts[:, 0], pts[:, 1]
+    return 0.5 * float(np.sum(x * np.roll(y, -1) - np.roll(x, -1) * y))
+
+
+def ccw(poly):
+    """The polygon's points counter-clockwise."""
+    return list(poly) if signed_area(poly) > 0 else list(poly)[::-1]
+
+
+def cbox(mesh, mat, c, size, ch=0.01, yaw=0.0, pitch=0.0, roll=0.0):
+    """A box with every edge chamfered by ch (flat faces, hard edges): 6 faces, 12 bevels, 8 corner triangles.
+    yaw about z, then pitch about the box's own x (front +y up), then roll about its y, all in degrees."""
+    hx, hy, hz = size[0] / 2.0, size[1] / 2.0, size[2] / 2.0
+    ch = max(0.0, min(ch, hx * 0.49, hy * 0.49, hz * 0.49))
+    if ch <= 1e-6:
+        box(mesh, mat, c, size, yaw)
+        return
+    V = {}
+
+    def v(sx, sy, sz, ax):
+        # a corner (sx, sy, sz signs) cut back along axis ax
+        p_ = [sx * hx, sy * hy, sz * hz]
+        for k in range(3):
+            if k != ax:
+                p_[k] -= (sx, sy, sz)[k] * ch
+        return tuple(p_)
+    corners = [(sx, sy, sz) for sx in (-1, 1) for sy in (-1, 1) for sz in (-1, 1)]
+    faces = []
+    # main faces: for axis ax and sign s, the 4 corner points cut back along ax
+    for ax in range(3):
+        for s in (-1, 1):
+            quad = [cc for cc in corners if cc[ax] == s]
+            pts = [v(cc[0], cc[1], cc[2], ax) for cc in quad]
+            faces.append(pts)
+    # bevels: for every edge (two axes fixed), a quad between the two faces' points
+    for ax in range(3):                       # the edge runs along ax
+        o1, o2 = [k for k in range(3) if k != ax]
+        for s1 in (-1, 1):
+            for s2 in (-1, 1):
+                q = []
+                for sa in (-1, 1):
+                    cc = [0, 0, 0]
+                    cc[ax], cc[o1], cc[o2] = sa, s1, s2
+                    q.append(v(cc[0], cc[1], cc[2], o1))
+                    q.append(v(cc[0], cc[1], cc[2], o2))
+                faces.append(q)
+    for cc in corners:
+        faces.append([v(cc[0], cc[1], cc[2], k) for k in range(3)])
+    R = _rot(yaw, pitch, roll)
+    cen = np.array(c, dtype=np.float64)
+    pos, tri = [], []
+    for f in faces:
+        P_ = np.array(f, dtype=np.float64)
+        ctr = P_.mean(axis=0)
+        # order the face's points around its centre, counter-clockwise seen from outside (the normal: the centre's way)
+        nrm = ctr / (np.linalg.norm(ctr) + 1e-12)
+        a_ = P_[0] - ctr
+        a_ /= np.linalg.norm(a_) + 1e-12
+        b_ = np.cross(nrm, a_)
+        ang = [math.atan2(float(np.dot(p_ - ctr, b_)), float(np.dot(p_ - ctr, a_))) for p_ in P_]
+        order = [i for _, i in sorted(zip(ang, range(len(P_))))]
+        base = len(pos)
+        for i in order:
+            pos.append(P_[i] @ R.T + cen)
+        for k in range(1, len(order) - 1):
+            tri.append((base, base + k, base + k + 1))
+    mesh.add_flat(mat, np.array(pos), np.array(tri))
+
+
+def _rot(yaw=0.0, pitch=0.0, roll=0.0):
+    cy_, sy_ = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
+    cp, sp = math.cos(math.radians(pitch)), math.sin(math.radians(pitch))
+    cr, sr = math.cos(math.radians(roll)), math.sin(math.radians(roll))
+    Rz = np.array([[cy_, -sy_, 0], [sy_, cy_, 0], [0, 0, 1]])
+    Rx = np.array([[1, 0, 0], [0, cp, -sp], [0, sp, cp]])
+    Ry = np.array([[cr, 0, sr], [0, 1, 0], [-sr, 0, cr]])
+    return Rz @ Rx @ Ry
+
+
+def sweep(mesh, mat, path, profile, normal, closed=False, caps=True):
+    """A 2-D profile swept along a polyline lying in a plane, mitred at every corner (frames, mouldings, rails).
+
+    path: (n, 3) points; normal: the plane's front normal N (unit, the profile's b axis); the profile's a axis is
+    S = N x T (T the path's direction): for a path going up the left jamb, across the head and down the right jamb of an
+    opening seen from the front, S points into the opening. profile: (a, b) points, any winding. closed: the path is a
+    loop (no caps). The faces are flat (hard edges); the ends are capped unless caps is False."""
+    P_ = np.asarray(path, dtype=np.float64)
+    N = np.asarray(normal, dtype=np.float64)
+    N = N / np.linalg.norm(N)
+    prof = np.array(ccw(profile), dtype=np.float64)
+    n = len(P_)
+    segs = []
+    for i in range(n - 1 if not closed else n):
+        d = P_[(i + 1) % n] - P_[i]
+        L = np.linalg.norm(d)
+        segs.append(d / L)
+    sides = [np.cross(N, T) for T in segs]
+    secs = []
+    for i in range(n):
+        if closed:
+            T0, T1 = segs[(i - 1) % n], segs[i % len(segs)]
+            S0, S1 = sides[(i - 1) % n], sides[i % len(segs)]
+        elif i == 0:
+            T0 = T1 = segs[0]
+            S0 = S1 = sides[0]
+        elif i == n - 1:
+            T0 = T1 = segs[-1]
+            S0 = S1 = sides[-1]
+        else:
+            T0, T1, S0, S1 = segs[i - 1], segs[i], sides[i - 1], sides[i]
+        Sm = S0 + S1
+        Sm /= np.linalg.norm(Sm)
+        k = 1.0 / max(0.2, float(np.dot(Sm, S0)))           # the mitre stretches the side axis by 1 / cos(half the turn)
+        secs.append(np.array([P_[i] + a_ * Sm * k + b_ * N for a_, b_ in prof]))
+    m = len(prof)
+    pos, tri = [], []
+    nsec = n + (1 if closed else 0)
+    for i in range(nsec - 1):
+        A_, B_ = secs[i % n], secs[(i + 1) % n]
+        for k in range(m):
+            k2 = (k + 1) % m
+            base = len(pos)
+            pos += [A_[k], A_[k2], B_[k2], B_[k]]
+            tri += [(base, base + 1, base + 2), (base, base + 2, base + 3)]
+    mesh.add_flat(mat, np.array(pos), np.array(tri))
+    if caps and not closed:
+        ct = _ear_clip(prof)
+        for end, sec in ((0, secs[0]), (1, secs[-1])):
+            tt = [(a, b, c) for a, b, c in ct] if end == 1 else [(a, c, b) for a, b, c in ct]
+            mesh.add_flat(mat, sec, np.array(tt))
+
+
+def prism(mesh, mat, poly, z0, z1, yaw=0.0, offset=(0.0, 0.0, 0.0)):
+    """A 2-D polygon (x, y) extruded from z0 to z1 (flat faces), turned by yaw and moved by offset."""
+    pts = np.array(ccw(poly), dtype=np.float64)
+    m = len(pts)
+    R = _rot(yaw)
+    off = np.array(offset, dtype=np.float64)
+
+    def w(x, y, z):
+        return np.array([x, y, z]) @ R.T + off
+    pos, tri = [], []
+    for k in range(m):
+        k2 = (k + 1) % m
+        base = len(pos)
+        pos += [w(pts[k][0], pts[k][1], z0), w(pts[k2][0], pts[k2][1], z0), w(pts[k2][0], pts[k2][1], z1),
+                w(pts[k][0], pts[k][1], z1)]
+        tri += [(base, base + 1, base + 2), (base, base + 2, base + 3)]
+    mesh.add_flat(mat, np.array(pos), np.array(tri))
+    ct = _ear_clip(pts)
+    top = np.array([w(x, y, z1) for x, y in pts])
+    bot = np.array([w(x, y, z0) for x, y in pts])
+    mesh.add_flat(mat, top, np.array(ct))
+    mesh.add_flat(mat, bot, np.array([(a, c, b) for a, b, c in ct]))
+
+
+def extrude_xz(mesh, mat, poly, y0, y1):
+    """A flat shape in the x-z plane (a simple polygon, any winding) extruded from y0 to y1 (flat faces, capped)."""
+    pts = ccw(poly)                         # counter-clockwise in (x, z)
+    m = len(pts)
+    pos, tri = [], []
+    for k in range(m):
+        a, b = pts[k], pts[(k + 1) % m]
+        base = len(pos)
+        pos += [(a[0], y0, a[1]), (b[0], y0, b[1]), (b[0], y1, b[1]), (a[0], y1, a[1])]
+        # the side faces outward: CCW (x, z) seen from -y is clockwise, so wind (a0, a1, b1), (a0, b1, b0) reversed
+        tri += [(base, base + 2, base + 1), (base, base + 3, base + 2)]
+    mesh.add_flat(mat, np.array(pos, dtype=np.float64), np.array(tri))
+    ct = _ear_clip(np.array(pts))
+    front = np.array([(x, y1, z) for x, z in pts])
+    back = np.array([(x, y0, z) for x, z in pts])
+    mesh.add_flat(mat, front, np.array([(a, c, b) for a, b, c in ct]))      # +y face
+    mesh.add_flat(mat, back, np.array(ct))                                  # -y face

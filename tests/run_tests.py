@@ -551,7 +551,16 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
                              ("server opera seats (r36: the opera's rows are solid -- E takes the nearest free seat, E stands up)",
                               "opera_server_test.lua", ("shared/config.lua", "server/main.lua", "shared/opera.lua", "server/opera.lua")),
                              ("client music (r36: what plays where the player stands, the speakers, the page, the panel)",
-                              "music_client_test.lua", ("client/clock.lua", "client/music.lua"))):
+                              "music_client_test.lua", ("client/clock.lua", "client/music.lua")),
+                             ("client dj booth (r37: the dome's DJ booth -- its three NativeUI screens on panels at the stage, "
+                              "what plays, the visualizer, the places, the distances)", "djbooth_client_test.lua",
+                              ("client/clock.lua", "client/music.lua", "client/djbooth.lua")),
+                             ("client dj booth (r37: a NativeUI document draws nothing on its screen -- the web page takes over)",
+                              "djbooth_client_test.lua", ("client/clock.lua", "client/music.lua", "client/djbooth.lua")),
+                             ("client dj booth (r37: the screens are never live -- the panels go, the booth's own stay)",
+                              "djbooth_client_test.lua", ("client/clock.lua", "client/music.lua", "client/djbooth.lua")),
+                             ("client dj booth (r37: a game without Open77.screens)", "djbooth_client_test.lua",
+                              ("client/clock.lua", "client/music.lua", "client/djbooth.lua"))):
     if ONLY and ONLY not in title:
         continue
     lua = runtime()
@@ -616,6 +625,12 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
         lua.execute("SPAWN_CLIENT_MODE = 'noui'")
     if "vanilla watch" in title and "never see the trains" in title:   # r36.5
         lua.execute("VANILLA_WATCH_MODE = 'blind'")
+    dj_mode = None
+    if "dj booth" in title:                   # r37: the DJ booth's screens
+        dj_mode = ("uiblack" if "draws nothing" in title else "nolive" if "never live" in title else
+                   "noscreens" if "without Open77.screens" in title else None)
+        if dj_mode:
+            lua.execute("DJ_MODE = '%s'" % dj_mode)
     lua.execute("RESOURCE_DIR = %s" % json.dumps(os.path.abspath(res)))
     load(lua, os.path.join(res, "shared/station.lua"), "shared/station.lua")
     if title.startswith("server"):
@@ -656,6 +671,8 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
         logname = "client-vanilla-watch" + ("-blind" if "never see the trains" in title else "") + "-test.log"
     if " music " in title:                    # r36: the palace's music
         logname = title.split(" ")[0] + "-music-test.log"
+    if "dj booth" in title:                   # r37: the DJ booth's screens
+        logname = "client-djbooth" + ("-" + dj_mode if dj_mode else "") + "-test.log"
     if "opera seats" in title:                # r36: the opera's seats
         logname = "server-opera-test.log"
     if "spawn menu" in title:                 # r36: the spawn menu
@@ -695,6 +712,14 @@ if E2E:
         r = subprocess.run([sys.executable, os.path.join(here, "music_page_test.py"), res], capture_output=True, text=True)
         print("== music page (r36: the hidden YouTube player in step with the server's clock, fades, the staff's panel; "
               "r36.2: served under Open77's strict and media policies)")
+        sys.stdout.write(r.stdout)
+        if r.returncode != 0:
+            failures += max(1, sum(1 for line in r.stdout.splitlines() if line.startswith("  FAIL")))
+            sys.stdout.write(r.stderr[-3000:])
+        # r37: the DJ booth's screens as a web page (what a booth screen shows when its NativeUI document draws nothing)
+        r = subprocess.run([sys.executable, os.path.join(here, "dj_screen_page_test.py"), res], capture_output=True, text=True)
+        print("== dj booth screen page (r37: the three layouts as a web page under Open77's strict policy -- hello, the "
+              "layout from the game, every model as text, the bars, no errors)")
         sys.stdout.write(r.stdout)
         if r.returncode != 0:
             failures += max(1, sum(1 for line in r.stdout.splitlines() if line.startswith("  FAIL")))

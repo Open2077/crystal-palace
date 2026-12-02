@@ -113,6 +113,7 @@
           M.state = st;
           var at = safe(function () { return M.player.getCurrentTime(); });
           emit("music:state", { state: st, video: w && w.video, list: w && w.list, at: at });
+          setTimeout(function () { if (M.now) M.now("state"); }, 0);        // r37: the booth's screens follow at once
           if (w) {
             if (e.data === 3) { if (!w.bufferingAt) w.bufferingAt = Date.now(); } else w.bufferingAt = 0;
             // r36.5: a stall -- playing, then buffering, then playing again -- timed and said
@@ -218,6 +219,27 @@
     return line;
   };
   setInterval(function () { M.status(); }, 30000);
+
+  // r37: what plays, for the DJ booth's screens (client/djbooth.lua through client/music.lua): the title and the channel
+  // YouTube gives, where it is and how long it is, the playlist's track -- on every change of state and every 2 s while it
+  // plays (never more often, never when nothing changed but the time)
+  M.nowSent = null;
+  M.now = function (why) {
+    if (!M.player || !M.ready) return;
+    var d = safe(function () { return M.player.getVideoData(); }) || {};
+    var w = M.cur || {};
+    var m = { state: M.state || "", title: String(d.title || "").slice(0, 140), author: String(d.author || "").slice(0, 80),
+              video: String(d.video_id || w.video || "").slice(0, 16), list: w.list || null,
+              at: Math.round((safe(function () { return M.player.getCurrentTime(); }) || 0) * 10) / 10,
+              dur: Math.round((safe(function () { return M.player.getDuration(); }) || 0) * 10) / 10,
+              track: w.list ? (safe(function () { return M.player.getPlaylistIndex(); }) || 0) + 1 : null,
+              quiet: !!w.quiet, why: why || "" };
+    var key = m.state + "|" + m.title + "|" + m.video + "|" + m.track + "|" + m.dur;
+    if (why === "tick" && M.nowSent === key && m.state !== "playing") return;
+    M.nowSent = key;
+    emit("music:now", m);
+  };
+  setInterval(function () { if (M.cur) M.now("tick"); }, 2000);
   function safe(f) { try { return f(); } catch (e) { return null; } }
 
   // where in a video the palace is now: it loops from the moment it was set (the server's clock)
@@ -409,6 +431,28 @@
     $("now").innerHTML = txt;
     $("vol").value = v ? v.volume : (P.data.defaultVolume || 35);
     $("vol-v").textContent = $("vol").value + "%";
+    renderFx();
+  }
+  // r37: the place's sound: its own preset, or what it inherits (a wider setting's, else the palace's default for it)
+  function fxOf(scope) {
+    var d = P.data || {}, fx = d.fx || {};
+    if (scope === "all") return fx.all || null;
+    var k = scope.split(":"), kind = k[0], id = k.slice(1).join(":");
+    if (kind === "floor") return (fx.floors || {})[id] || null;
+    if (kind === "sector") return (fx.sectors || {})[id] || null;
+    return null;
+  }
+  function renderFx() {
+    var d = P.data || {}, sel = $("fx");
+    if (!sel) return;
+    var presets = d.fxPresets || [];
+    var own = fxOf(P.sel);
+    var html = '<option value="">' + esc("Inherit (" + (d.fxDefault && d.fxDefault[P.sel] ? d.fxDefault[P.sel] : "the wider setting's") + ")") + "</option>";
+    presets.forEach(function (p) {
+      html += '<option value="' + esc(p.id) + '"' + (own === p.id ? " selected" : "") + ">" + esc(p.name) + "</option>";
+    });
+    sel.innerHTML = html;
+    $("fx-note").textContent = d.fxLive ? "" : "Heard in players' games once Open77 applies page sound effects (until then the music plays as it is).";
   }
   function openPanel(m) {
     P.data = m.panel || { floors: [], sectors: [] };
@@ -456,6 +500,7 @@
   $("b-clear").addEventListener("click", function () { ask("clear"); });
   $("vol").addEventListener("input", function () { $("vol-v").textContent = $("vol").value + "%"; });
   $("b-vol").addEventListener("click", function () { ask("volume", { volume: Number($("vol").value) }); });
+  $("b-fx").addEventListener("click", function () { ask("fx", { fx: String($("fx").value || "").slice(0, 24) }); });
   $("close").addEventListener("click", function () { closePanel(false); });
   document.addEventListener("keydown", function (e) {
     if (e.key === "Escape" && $("panel").className === "open") { e.preventDefault(); closePanel(false); }

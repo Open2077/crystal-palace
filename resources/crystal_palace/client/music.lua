@@ -34,7 +34,15 @@
 -- now the same video or playlist plays on, only the volume follows. The page (web/music.js) waits longer before it
 -- calls a load stuck (30 s with no progress), says each stall with how long it lasted, and every 30 s while it plays
 -- where it is, how much is buffered ahead and how many stalls the last minute had.
-local VERSION = "0.31.4"
+-- r37 (0.32.0): the owner (2026-12-02): "give the admin dome music booth a realistic looking proffesional dj booth ... audio
+-- visualizer that works and audio equalizer to give each place an audio effect when playing in that location". The page
+-- tells what plays (YouTube's title and channel, where it is, how long) and this side keeps it for the booth's screens
+-- (CrystalPalace.musicState: client/djbooth.lua); a staff member's game tells the server the title (the other games'
+-- booth screens show it). Each place's sound (the server's: an equalizer preset and its room, by sector, floor, palace,
+-- else the sector's default) is applied to the player's page where the player stands when this game's WebUI has page
+-- sound effects (page:setAudioEffects); without them the music plays as it is, said once. The music's own levels
+-- (page:audioLevels, the same WebUI) drive the booth's visualizer when there are any (CrystalPalace.musicLevels).
+local VERSION = "0.32.0"
 local HOLD_MS = 3000          -- r36.5: a new setting where the player stands must hold this long before the music changes
 local TICK_MS = 1000
 local CONSOLE_R = 1.8
@@ -54,7 +62,8 @@ local PAGES = {
               what = "the staff's panel: full screen, empty (so free) while closed" },
 }
 local S = { wire = nil, pages = { player = {}, panel = {} }, playing = nil, volume = nil, mine = 100, off = false,
-            panel = false, place = nil, errors = {}, stats = { plays = 0, stops = 0, errors = 0 } }
+            panel = false, place = nil, errors = {}, stats = { plays = 0, stops = 0, errors = 0, fx = 0 }, now = nil,
+            told = {}, fx = nil, fxSaid = {} }
 
 local function log(fmt, ...)
     local ok, line = pcall(string.format, fmt, ...)
@@ -176,7 +185,24 @@ local function makePage(kind)
     end)
     on("music:set", function(m)
         TriggerServerEvent("crystal_palace:music:set", { scope = tostring(m.scope or ""):sub(1, 40), action = tostring(m.action or ""),
-            link = type(m.link) == "string" and m.link:sub(1, 400) or nil, volume = tonumber(m.volume) })
+            link = type(m.link) == "string" and m.link:sub(1, 400) or nil, volume = tonumber(m.volume),
+            fx = type(m.fx) == "string" and m.fx:sub(1, 24) or nil })
+    end)
+    -- r37: what plays, for the booth's screens; a title the server has not got yet goes to it (a staff member's is taken)
+    on("music:now", function(m)
+        S.now = { state = tostring(m.state or ""), title = type(m.title) == "string" and m.title:sub(1, 140) or "",
+                  author = type(m.author) == "string" and m.author:sub(1, 80) or "", video = m.video, list = m.list,
+                  at = tonumber(m.at) or 0, dur = tonumber(m.dur) or 0, track = tonumber(m.track), quiet = m.quiet == true,
+                  t = nowMs() }
+        local p = S.playing
+        if p and S.now.title ~= "" and S.now.state == "playing" and ((p.video and p.video == m.video) or p.list) then
+            local key = p.list and ("list:" .. p.list) or p.video
+            if not p.title and not S.told[key] then
+                S.told[key] = true
+                TriggerServerEvent("crystal_palace:music:title", { video = (not p.list) and p.video or nil, list = p.list,
+                    title = S.now.title, author = S.now.author })
+            end
+        end
     end)
     on("music:close", function()
         S.panel = false
@@ -230,11 +256,56 @@ local function held(key, what)
     return t - S.pend.at >= HOLD_MS or not S.playing
 end
 
+-- ------------------------------------------------------------------ r37: the place's sound
+--- The place's sound where the player stands: its id, its preset and why (the staff's for the sector, the floor, the
+--- palace; else the sector's default; else the palace's default).
+local function fxFor(sec, fl)
+    local w = S.wire
+    if not w then return nil, nil, "no settings yet" end
+    local f = type(w.fx) == "table" and w.fx or {}
+    local id, why = nil, nil
+    if sec and type(f.sectors) == "table" and f.sectors[sec.id] then id, why = f.sectors[sec.id], "sector " .. sec.id end
+    if not id and fl and type(f.floors) == "table" and f.floors[fl.id] then id, why = f.floors[fl.id], "floor " .. fl.id end
+    if not id and f.all then id, why = f.all, "the palace" end
+    if not id and sec and type(w.fxSectors) == "table" and w.fxSectors[sec.id] then
+        id, why = w.fxSectors[sec.id], "sector " .. sec.id .. "'s default"
+    end
+    if not id and w.fxDefault then id, why = w.fxDefault, "the palace's default" end
+    local p = id and type(w.fxPresets) == "table" and w.fxPresets[id] or nil
+    return id, p, why
+end
+local function canFx()
+    local pg = S.pages.player
+    return pg.page ~= nil and type(pg.page.setAudioEffects) == "function"
+end
+local function applyFx(id, p, why)
+    local pg = S.pages.player
+    if not pg.page or S.fx == id then return end
+    S.fx = id
+    if not canFx() then
+        if not S.fxSaid.none then
+            S.fxSaid.none = true
+            log("the place's sound (%s: %s) is not applied: this game's WebUI has no page sound effects (Open77's " ..
+                "page:setAudioEffects) -- the music plays as it is", tostring(why), tostring(id))
+        end
+        return
+    end
+    local spec = p and { eq = p.eq, room = p.room } or false
+    local ok, res, reason = pcall(pg.page.setAudioEffects, pg.page, spec)
+    if ok and res then
+        S.stats.fx = S.stats.fx + 1
+        log("the place's sound: %s (%s)", tostring(id), tostring(why))
+    else
+        log("the place's sound %s could not be applied (%s): %s", tostring(id), tostring(why), tostring(ok and reason or res))
+    end
+end
+
 local function tick()
     local p = myPos()
     if not p or not S.wire then return end
     local v, where, sec, fl = settingAt(p)
     S.place = { sector = sec and sec.id or nil, floor = fl and fl.id or nil, where = where }
+    applyFx(fxFor(sec, fl))
     local want = (v and v.on and not S.off and (v.video or v.list)) and v or nil
     if not want then
         if S.playing then
@@ -320,13 +391,17 @@ RegisterNetEvent("crystal_palace:music", function(w)
     -- floors' settings come as w.floors (by id); the floors' bands with them (w.bands)
     S.wire = { rev = w.rev, all = w.all, sectors = w.sectors or {}, floors_set = w.floors or {}, floors = w.bands or (S.wire and S.wire.floors) or {},
                fadeMs = w.fadeMs, speakerFull = w.speakerFull, speakerFar = w.speakerFar, speakerFloor = w.speakerFloor,
-               console = w.console }
+               console = w.console,
+               -- r37: the places' sounds, the sectors' names, the booth's settings
+               fx = w.fx, fxPresets = w.fxPresets, fxSectors = w.fxSectors, fxDefault = w.fxDefault,
+               sectorNames = w.sectorNames, dj = w.dj }
+    S.fx = nil                                   -- (the place's sound looked at again with the new settings)
     local nf = (function() local n = 0 for _ in pairs(w.floors or {}) do n = n + 1 end return n end)()
     local ns = (function() local n = 0 for _ in pairs(w.sectors or {}) do n = n + 1 end return n end)()
     log("the server's settings (rev %s): the palace %s, %d floor(s) and %d sector(s) of their own", tostring(w.rev),
         w.all and (w.all.on and ("playing at " .. tostring(w.all.volume) .. "%") or "silent") or "unset", nf, ns)
     if not w.all and nf == 0 and ns == 0 then
-        log("nothing is set anywhere: the palace is quiet until staff set a YouTube link (the dome's audio console, E, or /%s)",
+        log("nothing is set anywhere: the palace is quiet until staff set a YouTube link (the dome's DJ booth, E, or /%s)",
             "cp_music")
     end
     pcall(tick)
@@ -342,6 +417,7 @@ RegisterNetEvent("crystal_palace:music:panel", function(m)
     end
     if not makePage("panel") then return end
     S.panel = true
+    m.panel.fxLive = canFx()                        -- r37: whether this game hears the places' sounds
     send("panel", "panel:open", { panel = m.panel, place = S.place })
     focus(true, "the panel opened")
     log("the music panel is open (%d floors, %d sectors)", #(m.panel.floors or {}), #(m.panel.sectors or {}))
@@ -349,10 +425,25 @@ end)
 
 RegisterNetEvent("crystal_palace:music:result", function(m)
     if type(m) ~= "table" then return end
+    if type(m.panel) == "table" then m.panel.fxLive = canFx() end
     send("panel", "panel:result", m)
 end)
 
--- the dome's audio console: E within reach
+-- ------------------------------------------------------------------ r37: for the DJ booth's screens (client/djbooth.lua)
+CrystalPalace.musicState = function()
+    return { playing = S.playing, volume = S.volume, mine = S.mine, off = S.off, place = S.place, now = S.now,
+             wire = S.wire, fx = S.fx, fxLive = canFx(), pageState = S.lastState }
+end
+--- The music's own levels from this game's WebUI (page:audioLevels: { peak, rms, bands = { 0..1, ... } }), or nil and why.
+CrystalPalace.musicLevels = function()
+    local pg = S.pages.player
+    if not (pg.page and type(pg.page.audioLevels) == "function") then return nil, "no page:audioLevels in this game" end
+    local ok, lv, why = pcall(pg.page.audioLevels, pg.page)
+    if ok and type(lv) == "table" then return lv end
+    return nil, tostring(ok and why or lv)
+end
+
+-- the dome's DJ booth (r36: the audio console): E within reach of its DJ's spot
 local CONSOLE = type(L.points) == "table" and L.points.audioConsole or nil
 local promptH = nil
 local function nearConsole(p)
@@ -366,7 +457,7 @@ CreateThread(function()
         if near and not promptH and AN and type(AN.create) == "function" then
             local ok, h = pcall(AN.create, { render = "card", position = { x = CONSOLE.x, y = CONSOLE.y, z = CONSOLE.z + 1.1 },
                 maxDistance = CONSOLE_R + 3.0, tag = "music-console",
-                presentation = { label = "Palace audio", sublabel = "Staff: what plays where, the volume", key = "E",
+                presentation = { label = "DJ booth", sublabel = "Staff: what plays where, its volume and sound", key = "E",
                                  color = "#F2F6F8", accent = "#6FD6FF", background = "#0A1220F0" } })
             if ok and h then promptH = h end
         elseif not near and promptH then
@@ -376,7 +467,7 @@ CreateThread(function()
     end
 end)
 if type(RegisterKeyMapping) == "function" then
-    pcall(RegisterKeyMapping, "cp_music_console", "Crystal Palace: the dome's audio console", "E", function()
+    pcall(RegisterKeyMapping, "cp_music_console", "Crystal Palace: the dome's DJ booth", "E", function()
         if nearConsole(myPos()) and not S.panel then TriggerServerEvent("crystal_palace:music:panel", {}) end
     end)
 end
@@ -411,6 +502,6 @@ end)
 
 CreateThread(function()
     log("%s: a hidden YouTube player plays what the server sets where the player stands; %d speaker(s) in the layout%s; "
-        .. "the dome's audio console %s; /palacemusic", VERSION, #SPK, #SPK > 0 and " (louder near them)" or "",
-        CONSOLE and "at the dome's desk" or "not in this build (staff: /cp_music)")
+        .. "the dome's DJ booth %s; /palacemusic", VERSION, #SPK, #SPK > 0 and " (louder near them)" or "",
+        CONSOLE and "(staff: E at the DJ's spot)" or "not in this build (staff: /cp_music)")
 end)

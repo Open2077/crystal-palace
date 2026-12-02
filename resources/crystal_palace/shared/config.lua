@@ -347,8 +347,41 @@ CrystalPalace.config = {
         speakerFull = 9.0,                    -- full volume within this of a speaker (when the build has speakers)
         speakerFar = 28.0,                    -- ... down to speakerFloor of it this far from the nearest
         speakerFloor = 0.5,                   -- (r36.2: half, was 0.35)
-        consoleRadius = 1.8,                  -- the dome's audio console answers this close (E)
+        consoleRadius = 1.8,                  -- the dome's DJ booth answers this close to its DJ's spot (E) (r37; r36: the console)
         maxLinkLength = 300,
+        -- r37: each place's sound -- an equalizer (low, mid, high: dB, -12..12) and a room (mix 0..1, size 0..1, damping
+        -- 0..1). Staff choose a preset for the palace, a floor or a sector at the booth (the panel's "Sound here"); a place
+        -- without one takes its sector's default below, then `default`. Every game whose WebUI applies page sound effects
+        -- (Open77: page:setAudioEffects) plays the music through it where its player stands; a game without them plays the
+        -- music as it is (and says so once in its log).
+        effects = {
+            default = "walkway",
+            presets = {
+                { id = "flat", name = "Flat (as recorded)", eq = { low = 0, mid = 0, high = 0 } },
+                { id = "club", name = "Club (deep bass)", eq = { low = 6, mid = -1, high = 2 }, room = { mix = 0.10, size = 0.35, damping = 0.45 } },
+                { id = "hall", name = "Grand hall", eq = { low = 1, mid = 0, high = 1 }, room = { mix = 0.24, size = 0.80, damping = 0.30 } },
+                { id = "walkway", name = "Walkway (light echo)", eq = { low = 0, mid = 0, high = 1 }, room = { mix = 0.14, size = 0.55, damping = 0.40 } },
+                { id = "lounge", name = "Lounge (soft)", eq = { low = 2, mid = -2, high = -4 }, room = { mix = 0.08, size = 0.30, damping = 0.65 } },
+                { id = "casino", name = "Casino (bright)", eq = { low = 3, mid = 0, high = 3 }, room = { mix = 0.12, size = 0.50, damping = 0.40 } },
+                { id = "opera", name = "Opera house", eq = { low = 0, mid = 1, high = 2 }, room = { mix = 0.32, size = 0.95, damping = 0.25 } },
+                { id = "spa", name = "Spa (warm, muffled)", eq = { low = -1, mid = -2, high = -6 }, room = { mix = 0.16, size = 0.50, damping = 0.75 } },
+                { id = "radio", name = "Old radio", eq = { low = -10, mid = 4, high = -8 } },
+            },
+            sectors = { T2 = "club", L4 = "club", CN = "club", OH = "opera", L2 = "casino", L3 = "casino", W2 = "casino",
+                        W2C = "casino", VP = "casino", VH = "casino", VS = "casino", U2 = "spa", U3 = "spa", L5 = "lounge",
+                        HE = "lounge", HW = "lounge", U4 = "lounge", L1 = "hall", T1 = "hall", T3 = "hall", PP = "hall" },
+        },
+    },
+
+    -- r37: the Head Admin Dome's DJ booth (client/djbooth.lua): its three screens come up for a player this close to its
+    -- stage (and down again past `far`), within `dz` of its floor
+    djBooth = {
+        enabled = true,
+        near = 32.0,
+        far = 38.0,
+        dz = 8.0,
+        brightness = 1.25,                    -- the screens' glow (1: the game's own screens)
+        barsHz = 15,                          -- the visualizer's bars this many times a second
     },
 
     -- r36 (0.31.0): the base game's pieces each game turns off (client/vanilla.lua; false: off, true: the game's own):

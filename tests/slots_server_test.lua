@@ -281,6 +281,16 @@ local function firstStopWith(G, r, sym, row)
     local st, n = G.strips[r], #G.strips[r]
     for i = 1, n do if st[((i + row - 2) % n) + 1] == sym then return i end end
 end
+-- r37: a stop that shows no `sym` in any of its three rows (a free spin that must not land the feature again: with random
+-- stops it did, now and then -- 8 more free spins, and the count the checks expect was off)
+local function firstStopWithout(G, r, sym)
+    local st, n = G.strips[r], #G.strips[r]
+    for i = 1, n do
+        local seen = false
+        for row = 1, 3 do if st[((i + row - 2) % n) + 1] == sym then seen = true end end
+        if not seen then return i end
+    end
+end
 local N = SL.THEMES.neon
 -- three sevens on the middle row (each reel's stop with S7 in row 2)
 local st7 = { firstStopWith(N, 1, "S7", 2), firstStopWith(N, 2, "S7", 2), firstStopWith(N, 3, "S7", 2) }
@@ -389,10 +399,14 @@ check("r36 slots: three stars: 2 x the stake paid (with any line win), 8 free sp
     v.slots.last.scatter.n == 3 and v.slots.last.feature == 8 and v.slots.free and v.slots.free.left == 8 and v.slots.free.mult == 2
     and chips(p2) == before - 100 + v.slots.last.win and v.slots.last.win >= 200, { v.slots.last.scatter and v.slots.last.scatter.n, v.slots.free })
 check("r36 slots: the feature is logged", H.find(MC.id .. " slots: seat 1 %(Panam%) spins 100 on CRYSTAL FORTUNE: .- %-%- FREE SPINS: %+8") ~= nil)
--- a free spin costs nothing
+-- a free spin costs nothing (its stops show no star: it cannot land the feature again)
 run(cfg.slots.featureMs)
 before = chips(p2)
+local qf = {}
+for r = 1, #CG.strips do qf[r] = firstStopWithout(CG, r, "SC") end
+C.rnd = function(n) local x = table.remove(qf, 1) return x and math.min(n, x) or math.random(n) end
 act(p2, MC, "spin")
+C.rnd = math.random
 v = lastState(p2, MC.id)
 check("r36 slots: a free spin takes no stake, pays x2, one fewer left", v.slots.last.free == true and v.slots.free.left == 7 and
     chips(p2) == before + v.slots.last.win and v.slots.last.mult == 2, ("free %s, left %s, chips %+d, win %s, mult %s"):format(

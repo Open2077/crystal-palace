@@ -1,0 +1,46 @@
+<rml>
+<head>
+    <title>DJ booth: visualizer</title>
+    <link type="text/rcss" href="nui://open77/open77.rcss"/>
+    <style>
+        /* r37: the DJ booth's left screen (Open77.screens, 1024 x 576: dp = 0.533 px) -- the visualizer. client/djbooth.lua
+           sets the bars ("viz.bars", the mirrored ones under them "viz.refl") 15 times a second: from the music's own levels
+           when the game's WebUI gives them (page:audioLevels), else moving with the music's state, its volume and a beat;
+           flat and dim when nothing plays. The ring pulses on the beat (its scale), the label says the state. */
+        body, #root { width: 100%; height: 100%; background-color: #03050a; }
+        #root { flex-direction: column; padding: 40dp 46dp 30dp 46dp; }
+        #bg { position: absolute; left: 0; top: 0; width: 100%; height: 100%;
+              decorator: linear-gradient(to bottom, #03050a00, #0b2a3a99 60%, #03050a00); }
+        #ring { position: absolute; left: 50%; top: 46%; width: 520dp; height: 520dp; margin-left: -260dp; margin-top: -260dp;
+                border-width: 6dp; border-color: #ff3d9e66; border-radius: 260dp; }
+        #ring2 { position: absolute; left: 50%; top: 46%; width: 380dp; height: 380dp; margin-left: -190dp; margin-top: -190dp;
+                 border-width: 3dp; border-color: #22d8e255; border-radius: 190dp; }
+        #head { flex-direction: row; align-items: center; }
+        #label { font-family: "Chakra Petch"; font-size: 46dp; letter-spacing: 14dp; color: #f2f6f8; flex: 1; }
+        #state { font-family: "Roboto Mono"; font-size: 36dp; letter-spacing: 6dp; color: #66717e; }
+        #state.live { color: #8affc1; }
+        #bars { flex-direction: row; align-items: flex-end; height: 560dp; margin-top: 30dp; }
+        .b { flex: 1; margin: 0dp 2dp; min-height: 6dp; border-radius: 4dp 4dp 0dp 0dp;
+             decorator: linear-gradient(to top, #22d8e2, #a35cff 55%, #ff3d9e); }
+        #refl { flex-direction: row; align-items: flex-start; height: 150dp; opacity: 0.28; }
+        .r { flex: 1; margin: 0dp 2dp; min-height: 2dp; border-radius: 0dp 0dp 4dp 4dp;
+             decorator: linear-gradient(to bottom, #22d8e2, #22d8e200); }
+        #foot { display: block; font-family: "Rajdhani"; font-size: 40dp; letter-spacing: 3dp; color: #9aa6b4; margin-top: 8dp;
+                height: 52dp; overflow: hidden; white-space: nowrap; }
+    </style>
+</head>
+<body data-model="viz">
+<div id="bg"></div>
+<div id="ring" data-style-transform="'scale(' + ring + ')'"></div>
+<div id="ring2" data-style-transform="'scale(' + ring2 + ')'"></div>
+<div id="root">
+    <div id="head">
+        <span id="label">VISUALIZER</span>
+        <span id="state" data-class-live="live">{{state}}</span>
+    </div>
+    <div id="bars"><div class="b" data-for="h : bars" data-style-height="h + '%'"></div></div>
+    <div id="refl"><div class="r" data-for="h : refl" data-style-height="h + '%'"></div></div>
+    <span id="foot">{{foot}}</span>
+</div>
+</body>
+</rml>

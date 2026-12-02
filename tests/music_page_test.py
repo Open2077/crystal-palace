@@ -80,6 +80,8 @@ window.YT = { Player: function (el, opts) {
   this.isMuted = function () { return !!window.__yt.muted; };
   this.getVideoLoadedFraction = function () { return window.__yt.frac == null ? 0.5 : window.__yt.frac; };
   this.getPlaybackQuality = function () { return "small"; };
+  this.getVideoData = function () { return { title: window.__yt.title || '', author: window.__yt.author || '', video_id: window.__yt.vid || '' }; };
+  this.getPlaylistIndex = function () { return 2; };
   this.getVolume = function () { return 40; };
   this.setVolume = function (v) { rec('setVolume', v); };
   this.unMute = function () { rec('unMute'); window.__yt.muted = false; };
@@ -340,12 +342,34 @@ with sync_playwright() as pw:
     page.evaluate("() => { window.__yt.state = 1; window.PalaceMusic.M.quietMaxMs = 10000; window.__yt.holdAt = 0; }")
     send("music:stop", {"fadeMs": 200}, wait=400)
 
+    # ---------------------------------------------------------------- r37: what plays, for the DJ booth's screens
+    page.evaluate("() => { window.__yt.title = 'Never Gonna Give You Up'; window.__yt.author = 'Rick Astley'; window.__yt.vid = 'dQw4w9WgXcQ'; window.__yt.t = 61; window.__yt.dur = 213; }")
+    n37 = len(emits())
+    send("music:play", {"video": "dQw4w9WgXcQ", "since": since + 900000, "now": since + 900000, "volume": 40, "fadeMs": 200}, wait=1500)
+    nw = [e[1] for e in emits()[n37:] if e[0] == "music:now"]
+    playing = [m for m in nw if m.get("state") == "playing"]
+    check("r37: the page tells what plays for the booth's screens (music:now): YouTube's title and channel, the video, where it "
+          "is and how long, on the change of state", playing and playing[-1]["title"] == "Never Gonna Give You Up" and
+          playing[-1]["author"] == "Rick Astley" and playing[-1]["video"] == "dQw4w9WgXcQ" and playing[-1]["dur"] == 213 and
+          playing[-1]["at"] >= 0, nw[-2:])
+    n37 = len(emits())
+    page.wait_for_timeout(4300)
+    ticks = [e[1] for e in emits()[n37:] if e[0] == "music:now"]
+    check("r37: ... and every 2 s while it plays (not more often)", 2 <= len(ticks) <= 3 and all(t.get("why") == "tick" for t in ticks), len(ticks))
+    send("music:stop", {"fadeMs": 200}, wait=400)
+
     # ---------------------------------------------------------------- the staff's panel
     panel = {"floors": [{"id": "ringL", "name": "Ring L (casino ring)"}, {"id": "skydeck", "name": "Sky Deck and Sky Port"}],
              "sectors": [{"id": "L8", "name": "Food Hall"}, {"id": "T1", "name": "Sky Port and Sky Deck"}],
              "all": {"on": True, "video": "dQw4w9WgXcQ", "volume": 40, "by": "Rhea (2)"},
              "floorSet": {"ringL": {"on": True, "list": "PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG", "volume": 60, "by": "Rhea (2)"}},
-             "sectorSet": {"L8": {"on": False, "volume": 0, "by": "Rhea (2)"}}, "defaultVolume": 35}
+             "sectorSet": {"L8": {"on": False, "volume": 0, "by": "Rhea (2)"}}, "defaultVolume": 35,
+             # r37: the places' sounds
+             "fx": {"all": None, "floors": {}, "sectors": {"L8": "club"}},
+             "fxPresets": [{"id": "flat", "name": "Flat (as recorded)"}, {"id": "club", "name": "Club (deep bass)"},
+                           {"id": "hall", "name": "Grand hall"}],
+             "fxDefault": {"all": "Walkway (light echo)", "sector:T1": "Grand hall", "sector:L8": "Walkway (light echo)"},
+             "fxLive": False}
     send("panel:open", {"panel": panel, "place": {"sector": "T1", "floor": "skydeck"}})
     check("the panel opens: the palace, the floors, the sectors, each with what it plays", page.is_visible("#panel") and
           page.locator("#list .row").count() == 5 and "silent" in page.inner_text("#list") and "playlist 60%" in page.inner_text("#list"))
@@ -354,6 +378,17 @@ with sync_playwright() as pw:
         page.screenshot(path=os.path.join(shots, "music-panel.png"))
     page.click('#list .row[data-scope="sector:L8"]')
     check("a sector chosen: its setting shown (silent here)", "Silent" in page.inner_text("#now") and "L8 Food Hall" in page.inner_text("#where"))
+    fxo = page.evaluate("() => Array.from(document.querySelectorAll('#fx option')).map(o => [o.value, o.textContent, o.selected])")
+    check("r37: the sound for the chosen place: its own selected (club), the presets, and what it takes without one",
+          fxo and fxo[0] == ["", "Inherit (Walkway (light echo))", False] and ["club", "Club (deep bass)", True] in fxo and len(fxo) == 4, fxo)
+    check("r37: ... the note says the sounds are heard once Open77 applies page sound effects (this game cannot yet)",
+          "once Open77 applies page sound effects" in page.inner_text("#fx-note"))
+    m1 = len(emits())
+    page.select_option("#fx", "hall")
+    page.click("#b-fx")
+    page.wait_for_timeout(50)
+    fxa = [e[1] for e in emits()[m1:] if e[0] == "music:set"]
+    check("r37: choosing a sound asks the server for it there (only asks)", fxa and fxa[-1] == {"scope": "sector:L8", "action": "fx", "fx": "hall"}, fxa)
     m0 = len(emits())
     page.click("#b-play")
     check("Play with no link asks nothing and says so", len([e for e in emits()[m0:] if e[0] == "music:set"]) == 0 and "Paste a YouTube link" in page.inner_text("#status"))

@@ -10,9 +10,9 @@
 #     and the opera foyer's eight (its walls are the opera's own meshes, not the modules the planner reads). They go
 #     into the lights project (crystal_palace_lights), a folder per sector. The layout keeps each one's place: a
 #     player's game plays the palace's music louder near them (client/music.lua).
-#   * the audio console: cp_audio_console in the Head Admin Dome, south of the Grand Lift's landing, its operator
-#     facing the room; its operator's spot is the layout's audio_console point (E there opens the staff's panel:
-#     every floor and sector -- a YouTube link, stop, clear, the volume).
+#   * (r37: the dome's audio console, cp_audio_console, gave its place to the DJ booth of build37_dj.py, whose DJ's spot
+#     is the layout's audio_console point: E there opens the staff's panel -- every floor and sector, a YouTube link,
+#     stop, clear, the volume.)
 import math as _m36a
 import os as _os36a
 import sys as _sys36a
@@ -143,32 +143,16 @@ for _s in sorted(_spk36, key=lambda s_: (s_["sector"], round(s_["x"], 2), round(
     LIGHTS_P.mesh(SPEAKER36, (_s["x"], _s["y"], _s["z"]), yaw=_s["yaw"], name="palace speaker (%s)" % _s["kind"],
                   folder=_fold36[_sid])
 
-# ---- the audio console in the dome: south of the Grand Lift's landing (its door at y -5003.4), between the lounge and
-# the server room's stair; the console's back to the lift, its operator on its south side facing the room (north)
-CONSOLE36 = custom29("cp_audio_console")
-_cx36, _cy36 = -15001.0, -5012.8
-_dome_fold_saved = _MAIN_P.folder_id
-_cf36 = _MAIN_P.folder("CP T2 Head Admin Dome - audio console (r36)", "#6FD6FF")
-_MAIN_P.mesh(CONSOLE36, (_cx36, _cy36, ADMIN_Z), yaw=0.0, name="dome audio console", folder=_cf36)
-_MAIN_P.box((_cx36, _cy36 - 0.005, ADMIN_Z + 0.625), (1.8, 0.81, 1.25), name="dome audio console collision", folder=_cf36)
-_MAIN_P.folder_id = _dome_fold_saved
-NEW_POINTS["audio_console"] = (_cx36, round(_cy36 - 0.85, 3), ADMIN_Z + 0.05, 0.0)      # the operator, facing it (north)
-# the console and its operator's spot are clear: no box of the palace or the Sky Port stands in them but the dome's floor
-_cbox36 = _L24a.Box("console", (_cx36, _cy36 - 0.3, ADMIN_Z + 1.0), 0.0, (1.0, 0.95, 0.9))
-_hit36 = [b_.name for b_ in _pl36.boxes if not _L24a.NOT_OBSTACLE_RE.search(b_.name) and b_.name != "dome audio console collision"
-          and _L24a.boxes_touch(_cbox36, b_, 0.0)]
-assert not _hit36, ("the audio console's spot is not clear", _hit36[:6])
-
+# ---- r37: the dome's audio console is gone -- build37_dj.py puts a DJ booth where the dome's music is played from (its
+# DJ's spot is the layout's audio_console point now)
 R36_LAYOUT = {
     "speakers": [{"x": round(s_["x"], 3), "y": round(s_["y"], 3), "z": round(s_["z"], 3), "yaw": round(s_["yaw"], 2),
                   "sector": s_["sector"], "kind": s_["kind"], "floor_z": round(s_["floor_z"], 3)} for s_ in _spk36],
-    "speaker_mesh": SPEAKER36, "console_mesh": CONSOLE36,
-    "console": {"x": _cx36, "y": _cy36, "z": ADMIN_Z, "yaw": 0.0, "operator": list(NEW_POINTS["audio_console"])},
+    "speaker_mesh": SPEAKER36,
     "by_sector": dict(sorted(_st36["by_sector"].items())), "corners": _st36["corners"] + 4,
     "skipped": dict(sorted(_st36["skipped"].items())),
     "planner": {"min_gap": _S36.MIN_GAP, "corner_in": _S36.CORNER_IN, "mount_max": _S36.MOUNT_MAX,
                 "below_top": _S36.BELOW_TOP, "min_clear": _S36.MIN_CLEAR},
 }
-_log36a("audio: %d speakers in %d sector folders of the lights project (the opera foyer's 8 among them); the audio "
-        "console in the dome at %.1f %.1f %.1f, its operator's spot the layout's audio_console point" % (
-            len(_spk36), len(_fold36), _cx36, _cy36, ADMIN_Z))
+_log36a("audio: %d speakers in %d sector folders of the lights project (the opera foyer's 8 among them)" % (
+    len(_spk36), len(_fold36)))

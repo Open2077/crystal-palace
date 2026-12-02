@@ -2,7 +2,7 @@
 -- The package is preloaded as the required mod "crystal_palace_casino-assets": the launcher installs it
 -- before Cyberpunk starts. Changing it needs a dedicated-server restart, then a fresh game launch.
 resource "crystal_palace_casino"
-version "1.0.4"
+version "1.0.5"
 auto_start true
 
 dependency "archivexl >=1.28.0"

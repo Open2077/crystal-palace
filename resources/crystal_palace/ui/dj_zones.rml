@@ -1,0 +1,48 @@
+<rml>
+<head>
+    <title>DJ booth: the palace's places</title>
+    <link type="text/rcss" href="nui://open77/open77.rcss"/>
+    <style>
+        /* r37: the DJ booth's right screen (Open77.screens, 1024 x 576: dp = 0.533 px) -- what plays where in the palace:
+           the whole palace, then every floor and sector with music of its own (the server's settings), each one's state,
+           volume, title when known and its sound (the place's equalizer preset, when the game's WebUI applies them).
+           client/djbooth.lua fills the model "zones" twice a second. */
+        body, #root { width: 100%; height: 100%; background-color: #04070d; }
+        #root { flex-direction: column; padding: 38dp 46dp 26dp 46dp; }
+        #head { flex-direction: row; align-items: center; padding-bottom: 14dp; border-bottom-width: 3dp; border-bottom-color: #22d8e255; }
+        #label { font-family: "Chakra Petch"; font-size: 46dp; letter-spacing: 12dp; color: #f2f6f8; flex: 1; }
+        #here { font-family: "Rajdhani"; font-size: 36dp; color: #c9a45c; letter-spacing: 3dp; }
+        .row { flex-direction: row; align-items: center; height: 82dp; border-bottom-width: 1dp; border-bottom-color: #1b2a3d; }
+        .dot { width: 22dp; height: 22dp; border-radius: 11dp; background-color: #3a4552; margin-right: 22dp; }
+        .row.on .dot { background-color: #8affc1; }
+        .row.mute .dot { background-color: #ff6a5c; }
+        .row.here { background-color: #22d8e214; }
+        .who { flex-direction: column; flex: 1; }
+        .name { font-family: "Chakra Petch"; font-size: 38dp; color: #f2f6f8; height: 46dp; overflow: hidden; white-space: nowrap; }
+        .what { font-family: "Rajdhani"; font-size: 30dp; color: #9aa6b4; height: 36dp; overflow: hidden; white-space: nowrap;
+                }
+        .fx { font-family: "Roboto Mono"; font-size: 26dp; color: #a35cff; width: 280dp; text-align: right; margin-right: 22dp;
+              height: 34dp; overflow: hidden; white-space: nowrap; }
+        .vol { width: 170dp; height: 12dp; background-color: #1b2a3d; border-radius: 6dp; }
+        .vfill { height: 12dp; border-radius: 6dp; decorator: linear-gradient(to right, #22d8e2, #8affc1); }
+        #empty { display: block; font-family: "Rajdhani"; font-size: 40dp; color: #66717e; margin-top: 60dp; text-align: center; }
+        #foot { display: block; font-family: "Roboto Mono"; font-size: 26dp; color: #66717e; margin-top: 12dp; }
+    </style>
+</head>
+<body data-model="zones">
+<div id="root">
+    <div id="head">
+        <span id="label">PALACE AUDIO</span>
+        <span id="here">{{here}}</span>
+    </div>
+    <div class="row" data-for="z : rows" data-class-on="z.on" data-class-mute="z.mute" data-class-here="z.here">
+        <div class="dot"></div>
+        <div class="who"><span class="name">{{z.name}}</span><span class="what">{{z.what}}</span></div>
+        <span class="fx">{{z.fx}}</span>
+        <div class="vol"><div class="vfill" data-style-width="z.vol + '%'"></div></div>
+    </div>
+    <span id="empty" data-if="rows.size == 0">Nothing set -- staff: the booth's E, or /cp_music</span>
+    <span id="foot">{{foot}}</span>
+</div>
+</body>
+</rml>
