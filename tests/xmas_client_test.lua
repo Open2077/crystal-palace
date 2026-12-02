@@ -117,7 +117,7 @@ end
 walkTo(-1400, 120, 20)
 H.run(H.now + 3000)
 check("r29 xmas: the start line names the tree, the train and the show", H.find(
-    "xmas: 0%.31%.0: the Christmas tree at %-14981%.5 10496%.5: a 5%-car train round r 6%.0 at 1%.15 m/s, 4 coloured strands, 4 glows") ~= nil)
+    "xmas: 0%.31%.3: the Christmas tree at %-14981%.5 10496%.5: a 5%-car train round r 6%.0 at 1%.15 m/s, 4 coloured strands, 4 glows") ~= nil)
 check("r29 xmas: far from the tree nothing is made and the clock is not asked", count(props) == 0 and asks("crystal_palace:clock") == 0)
 
 -- 2. the player walks onto the Sky Deck (the arrival point, ~21 m from the tree)
@@ -180,7 +180,8 @@ H.run(H.now + 4000)
 local a1 = angOf(loco.pos.x, loco.pos.y)
 local run = ((a1 - a0) % 360) * math.pi / 180 * X.trackR
 check("r29 xmas: it runs at 1.15 m/s (4.6 m in 4 s, within 5 cm)", math.abs(run - 1.15 * (H.now - t0) / 1000) < 0.05, run)
-check("r29 xmas: moved ~30 times a second", loco.moves >= 150, loco.moves)
+check("r36.4 xmas: moved ~20 times a second close by (every 33 ms or more: every 3rd frame of this harness's 16 ms; "
+    .. "r29 ~30)", loco.moves >= 100 and loco.moves <= 150, loco.moves)
 local lamp
 for _, p in pairs(props) do if p.kind == "light" and p.light and p.light.radius == 3.5 then lamp = p end end
 local lx, ly, lz = XMS.lampAt(trueT())
@@ -193,16 +194,19 @@ local y0, tt0 = red.yaw, H.now
 H.run(H.now + 3000)
 local turned = ((red.yaw - y0) % 360)
 check("r29 xmas: the red strand turns about the tree's axis at 9 deg/s (stays round the tree)",
-    math.abs(turned - 9.0 * (H.now - tt0) / 1000) < 1.0 and red.pos.x == X.x and red.pos.y == X.y and red.pos.z == X.floor, turned)
+    -- (r36.4: within 1.6 degrees -- a strand moved at most every 100 ms + a step, 9 deg/s x 0.15 s, may lag that much)
+    math.abs(turned - 9.0 * (H.now - tt0) / 1000) < 1.6 and red.pos.x == X.x and red.pos.y == X.y and red.pos.z == X.floor, turned)
 local gold = byModel(X.strands[4].model)
 local g0, gt0 = gold.yaw, H.now
 local gm0 = gold.moves
 H.run(H.now + 2000)
 check("r29 xmas: the gold strand the other way (-11 deg/s)", math.abs((((gold.yaw - g0) + 540) % 360 - 180) + 11.0 * (H.now - gt0) / 1000) < 1.0)
-check("r36 xmas: the strands move every other step close by (50 ms or more apart: ~16 times a second, 0.4..0.7 degrees "
-    .. "a move), not every 30 ms", gold.moves - gm0 >= 28 and gold.moves - gm0 <= 36, gold.moves - gm0)
+check("r36.4 xmas: the strands move 100 ms or more apart close by (~7 times a second at this harness's 16 ms frames, "
+    .. "1..1.6 degrees a move): r36 ~16, r29 every 30 ms", gold.moves - gm0 >= 11 and gold.moves - gm0 <= 17, gold.moves - gm0)
 
--- 5. the glows' show, from the server's clock: all on, a chase, pairs; switched with the whole light table
+-- 5. r36.4: the glows' show is no longer played on the lights: each switch made the light's entity again (Open77
+-- respawns a light prop for every change of its light: 160 a minute in the owner's log). Through all three phases the
+-- four glows stay lit and no light is ever updated; the phases are still worked out (and counted as spared)
 local function litNow()
     local on = {}
     for i, g in ipairs(XMS.glows) do on[i] = props[g.id].light.enabled end
@@ -216,30 +220,19 @@ local function waitPhase(name)
     end
     return false
 end
-check("r29 xmas: the show's 'all' phase lights all four glows", waitPhase("all") and (function()
-    H.run(H.now + 100) local o = litNow() return o[1] and o[2] and o[3] and o[4] end)())
-check("r29 xmas: in the chase one glow is lit at a time, in turn", waitPhase("chase") and (function()
-    H.run(H.now + 100)
-    local seen, okOne = {}, true
-    for _ = 1, 8 do
-        local o, n, k = litNow(), 0, nil
-        for i = 1, 4 do if o[i] then n = n + 1 k = i end end
-        if n ~= 1 then okOne = false end
-        if k then seen[k] = true end
-        H.run(H.now + 500)
-    end
-    return okOne and seen[1] and seen[2] and seen[3] and seen[4] end)())
-check("r29 xmas: in the pairs red with gold, green with blue, swapping each second", waitPhase("pairs") and (function()
-    H.run(H.now + 50)
-    local o = litNow()
-    return o[1] == o[4] and o[2] == o[3] and o[1] ~= o[2] end)())
-local fullTable = true
-for _, g in ipairs(XMS.glows) do
-    for _, pt in ipairs(props[g.id].patches) do
-        if not (pt.color and pt.intensity and pt.radius and pt.enabled ~= nil) then fullTable = false end
+local upd5 = rec.updated
+local allLit = true
+for _, ph in ipairs({ "all", "chase", "pairs", "all" }) do
+    if not waitPhase(ph) then allLit = false end
+    for _ = 1, 6 do
+        local o = litNow()
+        if not (o[1] and o[2] and o[3] and o[4]) then allLit = false end
+        H.run(H.now + 400)
     end
 end
-check("r29 xmas: every switch sends the whole light table (colour, intensity, radius kept)", fullTable and rec.updated > 8, rec.updated)
+check("r36.4 xmas: through the show's phases (all, chase, pairs) the four glows stay lit -- no light switched, so no light "
+    .. "entity made again", allLit and rec.updated == upd5 and rec.updated == 0, { allLit, rec.updated - upd5, rec.updated })
+check("r36.4 xmas: ... the switches the show would have made are counted as spared", (XMS.stats.spared or 0) >= 8, XMS.stats.spared)
 
 -- 6. /cp_xmas
 H.command("cp_xmas", 0, {})
@@ -247,22 +240,23 @@ H.run(H.now + 100)
 check("r29 xmas: /cp_xmas prints the state (near, the clock, the locomotive, the show, the props)",
     H.find("xmas: near the tree; the server's clock; the locomotive at %-?%d+%.%d %-?%d+%.%d %(lap 32%.8 s%); glows: %a+; props made 14") ~= nil)
 
--- 7. the player goes (120 m away): r36 -- every prop parked 3 km east (nothing removed; the glows and the lamp off);
+-- 7. the player goes (120 m away): r36 -- every prop parked 3 km east (nothing removed; r36.4: the glows and the lamp left
+-- lit: switching them made their entities again);
 -- back: the same props on the track again (nothing made)
 local made7, removed7 = rec.created, rec.removed
 walkTo(X.x + 125, X.y, X.floor)
 H.run(H.now + 1500)
-local allParked, lightsOff = true, true
+local allParked, lightsLit = true, true
 for _, p in pairs(props) do
     if math.abs(p.pos.x - (X.x + 3000)) > 1e-6 or math.abs(p.pos.y - X.y) > 1e-6 then allParked = false end
-    if p.kind == "light" and p.light and p.light.enabled ~= false then lightsOff = false end
+    if p.kind == "light" and p.light and p.light.enabled ~= true then lightsLit = false end
 end
-check("r36 xmas: gone 125 m away: every prop parked 3 km east, nothing removed, the glows and the lamp off (logged with "
-    .. "the cost while near), the clock no longer wanted",
-    count(props) == 14 and rec.removed == removed7 and allParked and lightsOff and
+check("r36 xmas: gone 125 m away: every prop parked 3 km east, nothing removed -- r36.4: the glows and the lamp not switched "
+    .. "(still lit, no light update) -- logged with the cost while near, the clock no longer wanted",
+    count(props) == 14 and rec.removed == removed7 and allParked and lightsLit and rec.updated == 0 and
     H.find("the train is parked %(the player went 12%d m away%): 14 of 14 props parked 3000 m east in [%d.]+ ms") ~= nil and
     H.find("xmas: leaving: %d+ step%(s%), [%d.]+ ms each on average %(the worst [%d.]+ ms%), %d+ moves a second") ~= nil and
-    CrystalPalace.clock.wanted.xmas == nil, { count(props), allParked, lightsOff })
+    CrystalPalace.clock.wanted.xmas == nil, { count(props), allParked, lightsLit, rec.updated })
 local movesParked = rec.moved
 H.run(H.now + 5000)
 check("r36 xmas: parked, nothing moves (no step while away)", rec.moved == movesParked, rec.moved - movesParked)
@@ -286,8 +280,8 @@ H.run(H.now + 1000)
 local loco7 = byModel(X.train[1].model)
 local lm0 = loco7.moves
 H.run(H.now + 3000)
-check("r36 xmas: 60 m from the tree the train moves ~16 times a second (every 60 ms), close by ~33",
-    loco7.moves - lm0 >= 45 and loco7.moves - lm0 <= 52, loco7.moves - lm0)
+check("r36.4 xmas: 60 m from the tree the train moves every 66 ms or more (~12 times a second at 16 ms frames; r36 ~16)",
+    loco7.moves - lm0 >= 34 and loco7.moves - lm0 <= 40, loco7.moves - lm0)
 -- 7c. r36: /cp_xmas off parks it in this game (to see what it costs); on lets it out again
 walkTo(X.x - 8, X.y + 3, X.floor)
 H.run(H.now + 1000)

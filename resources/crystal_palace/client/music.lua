@@ -20,7 +20,11 @@
 -- (exactly 356 x 200, never drawn over the game's picture, painted 5 times a second: only its sound is wanted), and the
 -- staff's panel is its own full-screen page, made the first time a member of staff opens it and empty (so free) while
 -- it is closed.
-local VERSION = "0.31.2"
+-- r36.4 (0.31.3): the owner's log: YouTube error 5 twenty seconds after the page went to the palace's place in the staff's
+-- 4 h 20 min mix (2 h 43 min in), every time -- silence. The page now loads the video at that place (not a seek), and a
+-- video that will not play is loaded again (from its start when the palace's place failed, else on from where it stopped),
+-- up to 3 times in 10 minutes, before the error comes here (web/music.js). The page's "recovering" state is logged.
+local VERSION = "0.31.3"
 local TICK_MS = 1000
 local CONSOLE_R = 1.8
 local L = CrystalPalace and CrystalPalace.layout or {}

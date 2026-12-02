@@ -110,7 +110,7 @@ H.run(H.now + 200)
 check("r36 vanilla: at the start the quest tracker is hidden, the radioport's wheel blocked, the metro gates' prompts off, "
     .. "the base game's trains removed round the player (logged)",
     hud.questTracker == false and blocked.PocketRadioWheel == true and devices.DataTerm == false and
-    H.find("vanilla: 0%.31%.2 %(start%): quest tracker hidden; radioport blocked; metro gates' prompts off; the base game's trains removed round the player") ~= nil, calls)
+    H.find("vanilla: 0%.31%.3 %(start%): quest tracker hidden; radioport blocked; metro gates' prompts off; the base game's trains removed round the player") ~= nil, calls)
 check("r36 vanilla: the server is asked for its config.vanilla", sent[1] and sent[1].name == "crystal_palace:vanilla?")
 check("r36.3 vanilla trains: by a city NCART line: looked for (logged once)", H.count("near the city's NCART rails %-%- looked for") == 1)
 check("r36.2 vanilla trains: the world query asked before the first scan; a refused probe is logged (asked again in 5 s)",
@@ -132,7 +132,7 @@ H.run(H.now + 3000)
 check("r36.3 vanilla trains: in the city far from every NCART line: no scan (logged once)",
     #scans == n0s and H.count("away from the city's NCART rails %-%- not looked for") == 1, #scans - n0s)
 POS = ONRAIL
-H.run(H.now + 600)
+H.run(H.now + 2600)
 check("r36.3 vanilla trains: back by a line: looked for again", #scans > n0s and H.count("near the city's NCART rails %-%- looked for") == 2)
 
 -- the base game's trains: an ambient public train 60 m away and one 150 m away, the metro ride's train, a taxi (left
@@ -146,17 +146,20 @@ local s0 = #scans
 H.run(H.now + 4600)
 local radii = {}
 for i = s0 + 1, #scans do radii[#radii + 1] = scans[i].radius end
-check("r36.3 vanilla trains: a 50 m look every tick (500 ms) and a 110 or 200 m one every 2 s, 32 at most",
-    #radii >= 9 and count(radii, 50) >= 8 and #radii - count(radii, 50) >= 2 and #radii - count(radii, 50) <= 3 and
-    (function() for _, r in ipairs(radii) do if r ~= 50 and r ~= 110 and r ~= 200 then return false end end return true end)()
-    and scans[#scans].limit == 32, radii)
+local gaps = {}
+for i = s0 + 2, #scans do gaps[#gaps + 1] = scans[i].at - scans[i - 1].at end
+check("r36.4 vanilla trains: one look a tick, 60 m then 150 m in turn (r36.3: two looks every 500 ms), 32 at most",
+    #radii >= 3 and (function() for i, r in ipairs(radii) do if r ~= 60 and r ~= 150 then return false end
+        if i > 1 and r == radii[i - 1] then return false end end return true end)() and scans[#scans].limit == 32, radii)
+check("r36.4 vanilla trains: ... a tick every 2.5 s, every 1 s for 10 s once a train is found (never closer than 1 s)",
+    #gaps >= 2 and (function() for _, g in ipairs(gaps) do if g < 1000 or g > 2600 then return false end end return true end)(), gaps)
 check("r36 vanilla trains: every base game train is handed back to the population system (the ambient public trains, "
     .. "the metro ride's train), near and far",
     has(released, "0x00000000000000A1") and has(released, "0x00000000000000A2") and has(released, "0x00000000000000A3"), released)
 check("r36 vanilla trains: the other cars are left alone (a police car, an unnamed one)",
     not has(released, "0x00000000000000C1") and not has(released, "0x00000000000000C2") and #released == 3, released)
 check("r36 vanilla trains: each removal is logged (record, distance, speed, the look that found it)",
-    H.find("vanilla: the base game's train Vehicle%.ue_metro_train %(0x00000000000000A3%) 30 m away, 72 km/h %(the 50 m look%): removed from this game") ~= nil)
+    H.find("vanilla: the base game's train Vehicle%.ue_metro_train %(0x00000000000000A3%) 30 m away, 72 km/h %(the %d+ m look%): removed from this game") ~= nil)
 check("r36.2 vanilla trains: a vehicle Open77 cannot name is said once (its raw record id), left alone",
     H.count("a vehicle Open77 cannot name %(record id 0x1F2E3D4C5B%)") == 1)
 
@@ -168,16 +171,16 @@ car("0x00000000000000B2", "Vehicle.q306_monorail_train_new", 35)
 local wide = Open77.vehicles.adoptable({ radius = 200, limit = 32 })
 local wideHasTrain = false
 for _, c in ipairs(wide or {}) do if c.engineEntity == "0x00000000000000B1" then wideHasTrain = true end end
-H.run(H.now + 1100)
+H.run(H.now + 5200)
 check("r36.2 vanilla trains: in a street of 70 parked cars a 200 m look misses the train beside the player (Open77's 64 / 32) "
-    .. "-- the 50 m look finds it and it goes, and a quest's monorail train too",
+    .. "-- r36.4: the 60 m look finds it and it goes, and a quest's monorail train too",
     not wideHasTrain and has(released, "0x00000000000000B1") and has(released, "0x00000000000000B2"), wideHasTrain)
 for i = 1, 70 do gone(("0x0000000000000P%02d"):format(i)) end
 
 -- r36.2: a train the population system will not take: removed, offered again -- said, and removed again
 sticky["0x00000000000000D1"] = true
 car("0x00000000000000D1", "Vehicle.av_public_train_b", 45)
-H.run(H.now + 4600)
+H.run(H.now + 6600)                                          -- r36.4: looked at every 1 s once a train is found
 check("r36.2 vanilla trains: a train still there after its removal is logged (seconds after, distance) and removed again",
     count(released, "0x00000000000000D1") >= 2 and
     H.find("the base game's train Vehicle%.av_public_train_b %(0x00000000000000D1%) is still there %d+%.%d s after its removal, 45 m away") ~= nil,
@@ -185,7 +188,8 @@ check("r36.2 vanilla trains: a train still there after its removal is logged (se
 sticky["0x00000000000000D1"] = nil
 gone("0x00000000000000D1")
 
--- r36.2: the census every 30 s: each class said once; a train-like one the vehicle scan does not offer, said
+-- r36.2: the census -- r36.4: on /cp_vanilla census only: each class said once; a train-like one the vehicle scan does not
+-- offer, said
 car("0x00000000000000E1", "", 70, { className = "notAVehicle" })            -- what adoptable never lists
 NEXT_COST = 0.012                                                            -- r36.3: one slow scan (12 ms)
 around["0x00000000000000E1"].className = "vehicleTrainObjectX"
@@ -197,45 +201,53 @@ Open77.vehicles.adoptable = function(o)                                     -- t
     for _, c in ipairs(list) do if c.engineEntity ~= "0x00000000000000E1" then out[#out + 1] = c end end
     return out
 end
+local nb0 = #nearbys
 H.run(H.now + 62000)
-check("r36.2 vanilla trains: the census says each class once (the police car's vehicleCarBaseObject)",
-    H.count("the census %(every 60 s, 100 m%): vehicleCarBaseObject first seen") == 1)
+check("r36.4 vanilla trains: no census by itself (r36.3: a world query every minute)", #nearbys == nb0, #nearbys - nb0)
+H.command("cp_vanilla", 0, { "census" })
+H.run(H.now + 100)
+H.command("cp_vanilla", 0, { "census" })
+H.run(H.now + 100)
+check("r36.2 vanilla trains: the census says each class once (the police car's vehicleCarBaseObject) -- r36.4: on "
+    .. "/cp_vanilla census, with what it cost",
+    H.count("the census %(100 m%): vehicleCarBaseObject first seen") == 1 and #nearbys == nb0 + 2 and
+    H.find("the base game's trains: the census took [%d.]+ ms: %d+ thing%(s%) within 100 m") ~= nil, #nearbys - nb0)
 check("r36.2 vanilla trains: ... and a train-like vehicle the scan does not offer, by its class (it cannot be removed this way)",
     H.find("a vehicleTrainObjectX %(0x00000000000000E1%) 70 m away %-%- the vehicle scan does NOT offer it") ~= nil)
 Open77.vehicles.adoptable = adopt
 gone("0x00000000000000E1")
 check("r36.3 vanilla trains: a slow scan (over 8 ms) is said at once, with its look and its size",
-    H.find("the base game's trains: a slow scan: 12%.0 ms for the 50 m look") ~= nil)
-check("r36.3 vanilla trains: a line a minute: the scans, their average cost and the longest",
-    H.find("the base game's trains: %d+ scan%(s%) in the last minute, 1%.%d+ ms on average, the longest 12%.0 ms %(the 50 m look%)") ~= nil or
-    H.find("the base game's trains: %d+ scan%(s%) in the last minute, %d+%.%d+ ms on average, the longest 12%.0 ms") ~= nil)
+    H.find("the base game's trains: a slow scan: 12%.0 ms for the %d+ m look") ~= nil)
+check("r36.3 vanilla trains: a line a minute: the scans, their average cost and the longest -- r36.4: and the tick it ran at",
+    H.find("the base game's trains: %d+ scan%(s%) in the last minute, %d+%.%d+ ms on average, the longest 12%.0 ms %(the %d+ m look%); "
+        .. "a tick every %d+ ms on average") ~= nil)
 
 -- one the player sits in: Open77 refuses it; said once, the others still go
 mounted = "0x00000000000000A4"
 car("0x00000000000000A4", "Vehicle.ue_metro_train", 1)
 car("0x00000000000000A5", "Vehicle.av_public_train", 30)
-H.run(H.now + 2200)
+H.run(H.now + 6200)
 check("r36 vanilla trains: a train the player sits in is refused by Open77 (logged once), another one still goes",
     not has(released, "0x00000000000000A4") and has(released, "0x00000000000000A5") and
     H.count("removing Vehicle%.ue_metro_train failed: player_mounted") == 1)
 mounted = nil
 
 -- the server's answer: the metro gates' prompts back (the owner's choice), the trains left to the game
-H.deliver("crystal_palace:vanilla", 0, { questTracker = false, radioport = false, metroGates = true, metroTrains = true, trainScanMs = 500 })
+H.deliver("crystal_palace:vanilla", 0, { questTracker = false, radioport = false, metroGates = true, metroTrains = true, trainScanMs = 2500 })
 H.run(H.now + 100)
 check("r36 vanilla: the server's config.vanilla applied: the metro gates' prompts the game's own again (the claim cleared)",
     devices.DataTerm == nil and hud.questTracker == false and blocked.PocketRadioWheel == true and
-    H.find("vanilla: 0%.31%.2 %(the server's config%.vanilla%): quest tracker hidden; radioport blocked; metro gates' prompts the game's own; the base game's trains the game's own") ~= nil)
+    H.find("vanilla: 0%.31%.3 %(the server's config%.vanilla%): quest tracker hidden; radioport blocked; metro gates' prompts the game's own; the base game's trains the game's own") ~= nil)
 local n0 = #scans
 car("0x00000000000000A6", "Vehicle.av_public_train", 50)
 H.run(H.now + 3000)
 check("r36 vanilla trains: config.vanilla.metroTrains = true: no more scans, the trains are the game's own",
     #scans == n0 and not has(released, "0x00000000000000A6"), #scans - n0)
--- and back off: the sweep starts again at the server's pace (500 ms)
-H.deliver("crystal_palace:vanilla", 0, { questTracker = false, radioport = false, metroGates = true, metroTrains = false, trainScanMs = 500 })
-H.run(H.now + 1600)
-check("r36 vanilla trains: off again: the sweep comes back (every 500 ms) and the train goes (and the one the player "
-    .. "has got out of)", #scans - n0 >= 3 and has(released, "0x00000000000000A6") and has(released, "0x00000000000000A4"), #scans - n0)
+-- and back off: the sweep starts again at the server's pace (r36.4: 2500 ms)
+H.deliver("crystal_palace:vanilla", 0, { questTracker = false, radioport = false, metroGates = true, metroTrains = false, trainScanMs = 2500 })
+H.run(H.now + 5600)
+check("r36 vanilla trains: off again: the sweep comes back (r36.4: every 2.5 s) and the train goes (and the one the player "
+    .. "has got out of)", #scans - n0 >= 2 and has(released, "0x00000000000000A6") and has(released, "0x00000000000000A4"), #scans - n0)
 
 -- a game without the APIs: refused, said
 Open77.hud = nil
@@ -246,7 +258,7 @@ check("r36 vanilla: a game without Open77.hud: refused, logged (the rest still a
 H.command("cp_vanilla", 0, {})
 H.run(H.now + 100)
 check("r36 vanilla: /cp_vanilla prints the state (the trains' counts, the world query, the censuses)",
-    H.find("vanilla: 0%.31%.2: quest tracker refused: not in this game, radioport blocked") ~= nil and
+    H.find("vanilla: 0%.31%.3: quest tracker refused: not in this game, radioport blocked") ~= nil and
     H.find("the base game's trains removed round the player %(%d+ scan%(s%), %d+ seen, %d+ removed, %d+ refused, %d+ still there after a removal, %d+ failure%(s%); the world query proven, %d+ census%(es%); near the rails; %d+ tick%(s%) skipped away from the rails%)") ~= nil)
 check("r36 vanilla: no Lua errors", (H.errors or 0) == 0, H.errors)
 return results

@@ -67,7 +67,9 @@ window.YT = { Player: function (el, opts) {
   var me = this; window.__ytp = this; this.opts = opts;
   function rec(n, a) { window.__yt.calls.push([n, a]); }
   function to(st) { window.__yt.state = st; opts.events.onStateChange({ data: st }); }
-  this.loadVideoById = function (o) { rec('loadVideoById', o); window.__yt.t = o.startSeconds || 0; setTimeout(function () { to(window.__yt.stuck ? -1 : 1); }, 30); };
+  this.loadVideoById = function (o) { rec('loadVideoById', o); window.__yt.t = o.startSeconds || 0;
+    var n = (window.__yt.loads = (window.__yt.loads || 0) + 1), held = window.__yt.hold || window.__yt.holdAt === n;
+    setTimeout(function () { to(held ? 3 : window.__yt.stuck ? -1 : 1); }, 30); };
   this.loadPlaylist = function (o) { rec('loadPlaylist', o); setTimeout(function () { to(window.__yt.stuck ? -1 : 1); }, 30); };
   this.setLoop = function (b) { rec('setLoop', b); };
   this.seekTo = function (s) { rec('seekTo', s); window.__yt.t = s; };
@@ -79,7 +81,7 @@ window.YT = { Player: function (el, opts) {
   this.getVolume = function () { return 40; };
   this.setVolume = function (v) { rec('setVolume', v); };
   this.unMute = function () {};
-  this.playVideo = function () { rec('playVideo'); if (!window.__yt.stuck && window.__yt.state !== 1) setTimeout(function () { to(1); }, 20); };
+  this.playVideo = function () { rec('playVideo'); if (!window.__yt.stuck && !window.__yt.hold && window.__yt.state !== 1) setTimeout(function () { to(1); }, 20); };
   this.stopVideo = function () { rec('stopVideo'); window.__yt.state = 5; };
   setTimeout(function () { opts.events.onReady({}); }, 20);
 } };
@@ -140,8 +142,13 @@ with sync_playwright() as pw:
           not any("policy refused" in e[1].get("text", "") for e in emits() if e[0] == "music:log") and
           opts["width"] == "356" and opts["height"] == "200" and opts["playerVars"].get("origin") == ORIGIN and
           opts["playerVars"].get("enablejsapi") == 1 and page.evaluate("() => document.getElementById('yt-wrap').offsetWidth") == 356, opts)
-    seeks = calls("seekTo")
-    check("... and seeks where the palace is in it (125.5 s from when it was set, on the server's clock)", seeks and abs(seeks[0][1] - 126.5) < 1.6, seeks)
+    lv = calls("loadVideoById")
+    check("... and goes where the palace is in it (125.5 s from when it was set, on the server's clock) -- r36.4: by loading "
+          "it there (startSeconds), not a seek", len(lv) == 2 and lv[0][1]["startSeconds"] == 0 and abs(lv[1][1]["startSeconds"] - 126.5) < 1.6
+          and not calls("seekTo"), lv)
+    logs = [e[1]["text"] for e in emits() if e[0] == "music:log"]
+    check("r36.4: ... said in the log (going there, then in step)", any("going to the palace's place in it: 2 min 0" in t and "of 3 min 20 s" in t for t in logs)
+          and any(t.startswith("in step with the palace: at 2 min 0") for t in logs), [t for t in logs if "palace" in t][-3:])
     vols = [c[1] for c in calls("setVolume")]
     check("it fades in from silence to 40", vols and vols[0] <= 5 and vols[-1] == 40 and len(vols) >= 5, vols[:3] + vols[-2:])
     st = [e[1] for e in emits() if e[0] == "music:state"]
@@ -183,6 +190,96 @@ with sync_playwright() as pw:
     n1 = len(calls("playVideo"))
     page.wait_for_timeout(2700)
     check("r36.2: ... (no more asks while it plays)", len(calls("playVideo")) == n1)
+    send("music:stop", {"fadeMs": 200}, wait=400)
+
+    # ---------------------------------------------------------------- r36.4: a video YouTube will not play is brought back
+    def logs_since(i):
+        return [e[1]["text"] for e in emits()[i:] if e[0] == "music:log"]
+
+    def states_since(i):
+        return [e[1] for e in emits()[i:] if e[0] == "music:state"]
+
+    # the owner's game: the staff's 4 h 20 min mix, set 2 h 43 min ago; the load at the palace's place sits buffering and
+    # YouTube answers error 5 -- the page plays it from its start instead of leaving the palace silent
+    page.evaluate("() => { window.__yt.dur = 15600; window.__yt.stuck = false; window.__yt.hold = false; }")
+    VID = "oXB0rNwomJU"
+    e0, c0 = len(emits()), len(calls("loadVideoById"))
+    page.evaluate("() => { window.__yt.holdAt = (window.__yt.loads || 0) + 2; }")      # the second load (at the palace's place) holds
+    send("music:play", {"video": VID, "since": now - 9790000, "now": now, "volume": 40, "fadeMs": 300}, wait=400)
+    lv = calls("loadVideoById")[c0:]
+    check("r36.4: the staff's long mix: loaded from its start, then loaded at the palace's place (2 h 43 min)",
+          len(lv) == 2 and lv[0][1]["startSeconds"] == 0 and abs(lv[1][1]["startSeconds"] - 9790) < 2, lv)
+    # the load at the palace's place: buffering, then error 5 (as in the owner's log)
+    page.evaluate("() => { window.__yt.state = 3; window.__ytp.opts.events.onStateChange({ data: 3 }); }")
+    page.evaluate("() => window.__ytp.opts.events.onError({ data: 5 })")
+    page.wait_for_timeout(300)
+    lv = calls("loadVideoById")[c0:]
+    lg = logs_since(e0)
+    st = states_since(e0)
+    check("r36.4: error 5 at the palace's place: the video loaded again from its start (not left silent)",
+          len(lv) == 3 and lv[2][1]["startSeconds"] == 0 and lv[2][1]["videoId"] == VID, lv)
+    check("r36.4: ... said in the log (the place, the error, from its start, not in step, the try)",
+          any("the palace's place in it (2 h 43 min 10 s) did not play: YouTube error 5 (this player cannot play it) -- playing it "
+              "from its start instead, not in step with the others (try 1 of 3 in 10 min)" in t for t in lg), lg[-3:])
+    check("r36.4: ... the game told 'recovering', not an error (nothing for the server to tell the staff)",
+          any(s.get("state") == "recovering" and s.get("from") == 0 for s in st) and not any(s.get("state") == "error" for s in st), st[-4:])
+    check("r36.4: ... and it plays", page.evaluate("() => window.__yt.state") == 1 and any(t.startswith("playing again: at 0 s") for t in lg), lg[-2:])
+    # error 5 while it plays (5 min in): loaded again a few seconds on from where it stopped
+    page.evaluate("() => { window.__yt.t = 300; }")
+    page.evaluate("() => window.__ytp.opts.events.onError({ data: 5 })")
+    page.wait_for_timeout(200)
+    lv = calls("loadVideoById")[c0:]
+    lg = logs_since(e0)
+    check("r36.4: error 5 while it plays (at 5 min): loaded again from 5 s on (5 min 05 s), try 2",
+          lv[-1][1]["startSeconds"] == 305 and any("it stopped at 5 min 00 s: YouTube error 5" in t and "from 5 min 05 s (try 2 of 3" in t for t in lg), lg[-2:])
+    page.evaluate("() => window.__ytp.opts.events.onError({ data: 5 })")
+    page.wait_for_timeout(200)
+    n3 = len(calls("loadVideoById"))
+    # a fourth within 10 minutes: given up -- the error goes to the game, and the watchdog stops asking
+    page.evaluate("() => { window.__yt.stuck = true; }")
+    page.evaluate("() => window.__ytp.opts.events.onError({ data: 5 })")
+    p4 = len(calls("playVideo"))
+    page.wait_for_timeout(3000)
+    st = states_since(e0)
+    errs = [s for s in st if s.get("state") == "error"]
+    check("r36.4: a fourth error within 10 minutes: not tried again, the error goes to the game (once)",
+          len(calls("loadVideoById")) == n3 and len(errs) == 1 and errs[0].get("code") == 5, errs)
+    check("r36.4: ... and the watchdog does not ask it to play after the error (r36.3 asked 8 times)", len(calls("playVideo")) == p4,
+          len(calls("playVideo")) - p4)
+    send("music:stop", {"fadeMs": 200}, wait=400)
+    # a second visit: the length is known, so it is loaded at the palace's place at once (no start-then-jump)
+    page.evaluate("() => { window.__yt.stuck = false; window.__yt.hold = false; }")
+    e1, c1 = len(emits()), len(calls("loadVideoById"))
+    send("music:play", {"video": VID, "since": now - 9790000, "now": now, "volume": 40, "fadeMs": 300}, wait=500)
+    lv = calls("loadVideoById")[c1:]
+    check("r36.4: back in the palace: loaded at the palace's place at once (the length kept), one load",
+          len(lv) == 1 and abs(lv[0][1]["startSeconds"] - 9790) < 2 and any("loading it at the palace's place in it: 2 h 43 min" in t for t in logs_since(e1)), lv)
+    send("music:stop", {"fadeMs": 200}, wait=400)
+    # a load that sits buffering (no error at all): tried again after the stall time (10 s in the game; 1 s here)
+    page.evaluate("() => { window.PalaceMusic.M.stallMs = 1000; window.__yt.hold = true; }")
+    e2, c2 = len(emits()), len(calls("loadVideoById"))
+    send("music:play", {"video": "aqz-KE-bpKQ", "since": now - 60000, "now": now, "volume": 40, "fadeMs": 300}, wait=200)
+    page.evaluate("() => { window.__yt.hold = false; }")
+    page.wait_for_timeout(5600)
+    lg = logs_since(e2)
+    lv = calls("loadVideoById")[c2:]
+    check("r36.4: a load stuck buffering: tried again after the stall time, said with how long",
+          len(lv) >= 2 and any("still buffering" in t and "s after the load at 1 min 00 s" in t for t in lg), (lv, lg[-3:]))
+    check("r36.4: ... and then it plays", page.evaluate("() => window.__yt.state") == 1, page.evaluate("() => window.__yt.state"))
+    page.evaluate("() => { window.PalaceMusic.M.stallMs = 10000; }")
+    send("music:stop", {"fadeMs": 200}, wait=400)
+    # an error no second try can change (150: not allowed elsewhere): said at once, never retried, the asks stop
+    page.evaluate("() => { window.__yt.stuck = true; }")
+    e3, c3 = len(emits()), len(calls("loadVideoById"))
+    send("music:play", {"video": "M7lc1UVf-VE", "since": now - 60000, "now": now, "volume": 40, "fadeMs": 300}, wait=300)
+    page.evaluate("() => window.__ytp.opts.events.onError({ data: 150 })")
+    p5 = len(calls("playVideo"))
+    page.wait_for_timeout(3000)
+    st = states_since(e3)
+    check("r36.4: error 150: reported at once, never loaded again, the watchdog quiet",
+          [s.get("code") for s in st if s.get("state") == "error"] == [150] and len(calls("loadVideoById")) - c3 == 1 and
+          len(calls("playVideo")) == p5 and not any(s.get("state") == "recovering" for s in st), (st[-3:], len(calls("playVideo")) - p5))
+    page.evaluate("() => { window.__yt.stuck = false; }")
     send("music:stop", {"fadeMs": 200}, wait=400)
 
     # ---------------------------------------------------------------- the staff's panel

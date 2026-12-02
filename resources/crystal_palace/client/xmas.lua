@@ -31,13 +31,19 @@
 -- Logged as "[crystal_palace] xmas: ..." in the game's Open77 log: the props made, parked and removed and why, the
 -- clock (the server's or, while it has not answered, the game's own), every failure (at most once a minute each), a
 -- summary every SUMMARY_MS while near. /cp_xmas prints the state.
-local VERSION = "0.31.0"
+-- r36.4 (0.31.3): the owner (2026-12-02): low fps and "super hard stutters". The glows' show was not free: Open77 makes
+-- a light prop's entity again for every change of its light (despawn, spawn) -- the owner's log of the Sky Deck had 3650
+-- light entities made in 35 minutes, 160 a minute, each a load and a spawn for his game, each one Open77's "entity traffic
+-- hitch". Now the four glows and the lamp are lit once and never switched (on or off: a parked one is 3 km out in space
+-- and lights nothing there), and the props move a little less often (the cars and the lamp every 33 ms close by, 66 ms
+-- further; the strands every 100 ms). The summary says how many light changes were spared.
+local VERSION = "0.31.3"
 local NEAR_M, FAR_M = 90.0, 110.0
 local SCAN_MS = 500
-local STEP_MS = 30                 -- the train and the lamp move this often within FINE_M (every other frame at 60)
-local STEP_FAR_MS = 60             -- ... and this often further away
+local STEP_MS = 33                 -- the train and the lamp move this often within FINE_M (every other frame at 60)
+local STEP_FAR_MS = 66             -- ... and this often further away
 local FINE_M = 40.0
-local STRAND_MS = 50               -- the strands turn 6..11 degrees a second: moved at most this often (every other step)
+local STRAND_MS = 100              -- the strands turn 6..11 degrees a second: moved at most this often (r36.4: was 50)
 local RETRY_MS = 2000              -- a prop the game would not make yet: tried again this often while near
 local POOL_PARK = 3000.0           -- parked this far east of the tree (out in space)
 local POOL_FREE_MS = 600000        -- parked this long: removed
@@ -247,14 +253,9 @@ local function comeOut(why)
     XM.source = server and "the server's clock" or "this game's own clock"
     local t0 = fineMs()
     if XM.parked then
-        -- r36: the parked props, back on the track: nothing made (the glows and the lamp on again, the show sets them)
+        -- r36: the parked props, back on the track: nothing made (r36.4: the glows and the lamp were never switched off)
         XM.parked = false
         XM.near, XM.cameAt, XM.lastSummary, XM.retryAt = true, nowMs(), nowMs(), nowMs()
-        lampOn(true)
-        for i = 1, #XM.glows do
-            local g = XM.glows[i]
-            if g and g.id then g.on = nil end           -- unknown: the show's first step writes it
-        end
         costReset()
         step(true)
         XM.stats.reuses = XM.stats.reuses + 1
@@ -276,16 +277,15 @@ local function comeOut(why)
         alive(), wanted(), #X.train, #X.strands, #X.glows, ms, XM.source, T)
 end
 
---- r36: away from the tree: every prop parked POOL_PARK m east (the glows and the lamp off), nothing removed
+--- r36: away from the tree: every prop parked POOL_PARK m east, nothing removed (r36.4: the glows and the lamp left lit:
+--- switching a light makes its entity again)
 local function park(why)
     local t0 = fineMs()
     local px, py, pz = X.x + POOL_PARK, X.y, X.floor
     local n = 0
     for k, id in pairs(XM.cars) do if id and place(id, px, py, pz, 0, "car " .. k) then n = n + 1 end end
     for _, s in pairs(XM.strands) do if s.id and place(s.id, px, py, pz, 0, s.def.color .. " strand") then n = n + 1 end end
-    for i = 1, #XM.glows do setGlow(i, false) end
     for _, g in pairs(XM.glows) do if g.id and place(g.id, px, py, pz, 0, g.def.color .. " glow") then n = n + 1 end end
-    lampOn(false)
     if XM.lamp and place(XM.lamp, px, py, pz, 0, "the lamp") then n = n + 1 end
     XM.near, XM.parked, XM.parkedAt = false, true, nowMs()
     XM.stats.parks = XM.stats.parks + 1
@@ -335,9 +335,16 @@ step = function(all)
         local lx, ly, lz = XM.lampAt(T)
         place(XM.lamp, lx, ly, lz, 0, "the lamp")
     end
+    -- r36.4: the glows stay lit: each switch made the light's entity again (counted, not done)
     local lit, phase = XM.showAt(T)
     if phase ~= XM.show then XM.show = phase end
-    for i = 1, #XM.glows do setGlow(i, lit[i]) end
+    for i = 1, #XM.glows do
+        local g = XM.glows[i]
+        if g and g.want ~= lit[i] then
+            if g.want ~= nil then XM.stats.spared = (XM.stats.spared or 0) + 1 end
+            g.want = lit[i]
+        end
+    end
     local st = XM.stats
     local ms = fineMs() - t0
     st.steps, st.stepMs = st.steps + 1, st.stepMs + ms
@@ -359,11 +366,12 @@ function XM.describe()
     local x, y = XM.carAt(1, T)
     local st = XM.stats
     return ("%s; %s; the locomotive at %.1f %.1f (lap %.1f s); glows: %s; props made %d, removed %d, failed %d, moves %d, "
-        .. "switches %d; r36: %d of %d alive, made in %.1f ms, parked %d time(s) (%.1f ms), back from the park %d, made "
-        .. "again %d; %s"):format(XM.near and "near the tree" or (XM.parked and "away from the tree (parked)" or
-        "away from the tree"), server and "the server's clock" or "this game's own clock", x, y, CIRC / X.speed,
-        XM.show or "-", st.made, st.removed, st.failed, st.moves, st.switches, alive(), wanted(), st.makeMs, st.parks,
-        st.parkMs, st.reuses, st.retries, costLine())
+        .. "switches %d (r36.4: %d light change(s) spared -- each would have made a light entity again); r36: %d of %d alive, "
+        .. "made in %.1f ms, parked %d time(s) (%.1f ms), back from the park %d, made again %d; %s"):format(XM.near and
+        "near the tree" or (XM.parked and "away from the tree (parked)" or "away from the tree"),
+        server and "the server's clock" or "this game's own clock", x, y, CIRC / X.speed,
+        XM.show or "-", st.made, st.removed, st.failed, st.moves, st.switches, st.spared or 0, alive(), wanted(), st.makeMs,
+        st.parks, st.parkMs, st.reuses, st.retries, costLine())
 end
 
 if not X then

@@ -1489,7 +1489,7 @@ for i = vmark, #H.sent do local m = H.sent[i] if m.name == "crystal_palace:vanil
 check("r36 vanilla: a game is told config.vanilla -- the quest tracker, the radioport, the metro gates' prompts and the "
     .. "base game's trains all off, the trains looked for every half second (r36.2; logged once a player)",
     vpol and vpol.questTracker == false and vpol.radioport == false and vpol.metroGates == false and vpol.metroTrains == false and
-    vpol.trainScanMs == 500 and H.count("vanilla: player 1's game %(0%.31%.0%) told: quest tracker off, radioport off, the metro gates' prompts off, the base game's trains off %(removed round every player%)") == 1,
+    vpol.trainScanMs == 2500 and H.count("vanilla: player 1's game %(0%.31%.0%) told: quest tracker off, radioport off, the metro gates' prompts off, the base game's trains off %(removed round every player%)") == 1,
     vpol)
 
 check("no task errors", (H.errors or 0) == 0, H.errors)

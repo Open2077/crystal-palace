@@ -585,7 +585,7 @@ RegisterNetEvent("crystal_palace:vanilla?", function(info)
     if not id then return end
     local v = cfg.vanilla or {}
     local policy = { questTracker = v.questTracker == true, radioport = v.radioport == true, metroGates = v.metroGates == true,
-                     metroTrains = v.metroTrains == true, trainScanMs = tonumber(v.trainScanMs) or 1000 }
+                     metroTrains = v.metroTrains == true, trainScanMs = tonumber(v.trainScanMs) or 2500 }
     TriggerClientEvent("crystal_palace:vanilla", id, policy)
     if not vanillaAsked[id] then
         vanillaAsked[id] = true

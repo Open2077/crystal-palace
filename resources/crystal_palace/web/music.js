@@ -7,7 +7,16 @@
  * r36.2 (0.31.1): the page is made with Open77's "media" policy (client/music.lua) -- under the default "strict" one the
  * browser refused YouTube's player script and its frame, so nothing ever played; anything the page's policy refuses is
  * now logged ("the page's policy refused ..."). The player is YouTube's minimum size (200 px), is told the page's origin,
- * is asked again to play when it sits unstarted (a watchdog, as the TV room's page), and says every minute it plays. */
+ * is asked again to play when it sits unstarted (a watchdog, as the TV room's page), and says every minute it plays.
+ *
+ * r36.4 (0.31.3): the owner's game played the staff's video (a 4 h 20 min mix) from its start, went to the palace's
+ * place in it (2 h 43 min: seekTo) -- and YouTube gave up there 20 s later, error 5, every time, so the palace stayed
+ * silent. Now the palace's place is reached by loading the video there (loadVideoById, startSeconds; the length of a
+ * video already seen is kept, so a second visit loads there at once), and a video that will not play is brought back
+ * instead of left silent: an error YouTube can get over (5, not "gone" or "not allowed here") or a load still buffering
+ * or unstarted 10 s after it was asked for loads it again -- from its start when the palace's place failed (then not in
+ * step with the others, and said so), else a few seconds on from where it stopped -- up to 3 times in 10 minutes; then
+ * the error goes to the game as before. Each recovery is logged, with why. And an error stops the watchdog's asks. */
 (function () {
   "use strict";
   var O = window.Open77;
@@ -18,10 +27,24 @@
 
   // ------------------------------------------------------------------ the player
   var M = { api: false, loading: false, player: null, ready: false, want: null, cur: null, vol: 0, target: 0, fade: null,
-            synced: false, startedAt: 0 };
+            synced: false, startedAt: 0, erred: false, durs: {},
+            stallMs: 10000 };    // r36.4: a load not playing after this long (a buffering: twice this) is tried again
   var STATES = { "-1": "unstarted", 0: "ended", 1: "playing", 2: "paused", 3: "buffering", 5: "cued" };
   var ERRORS = { 2: "a bad video id", 5: "this player cannot play it", 100: "the video is gone or private",
                  101: "its owner does not allow it to be played on other sites", 150: "its owner does not allow it to be played on other sites" };
+  // r36.4: what no second try can change (a bad id, gone, not allowed here); anything else is tried again
+  var FOR_GOOD = { 2: true, 100: true, 101: true, 150: true, 153: true };
+  var RECOVER_MAX = 3, RECOVER_WINDOW_MS = 600000;
+  var AHEAD_S = 5;                 // a video brought back after it stopped: from this far past where it stopped
+
+  // "2 h 43 min 10 s", "4 min 05 s", "12 s"
+  function clock(s) {
+    s = Math.max(0, Math.round(Number(s) || 0));
+    var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
+    if (h) return h + " h " + (m < 10 ? "0" : "") + m + " min " + (x < 10 ? "0" : "") + x + " s";
+    if (m) return m + " min " + (x < 10 ? "0" : "") + x + " s";
+    return x + " s";
+  }
 
   // what the page's own policy refuses never reaches the network: said here, with what and which rule
   var refusedSeen = {};
@@ -75,14 +98,33 @@
           var st = STATES[e.data] || String(e.data);
           var w = M.cur;
           M.state = st;
-          emit("music:state", { state: st, video: w && w.video, list: w && w.list, at: safe(function () { return M.player.getCurrentTime(); }) });
+          var at = safe(function () { return M.player.getCurrentTime(); });
+          emit("music:state", { state: st, video: w && w.video, list: w && w.list, at: at });
+          if (w) {
+            if (e.data === 3) { if (!w.bufferingAt) w.bufferingAt = Date.now(); } else w.bufferingAt = 0;
+            if (e.data === 1) {
+              w.lastGood = at;
+              if (w.loadAt) {
+                log((w.loading === "sync" ? "in step with the palace: " : "playing again: ") + "at " + clock(at) +
+                  ", " + ((Date.now() - w.loadAt) / 1000).toFixed(1) + " s after the load");
+                w.loadAt = 0;
+                w.loading = null;
+              }
+            }
+          }
           if (e.data === 1 && w && w.video && !w.list && !M.synced) sync(w);
           if (e.data === 0 && w && w.video && !w.list) { M.player.seekTo(0, true); M.player.playVideo(); }    // a video loops
         },
         onError: function (e) {
           var w = M.cur || {};
+          var code = e.data;
+          if (w.video && !w.list && !FOR_GOOD[code] && canRecover(w)) {
+            recover(w, "YouTube error " + code + " (" + (ERRORS[code] || "YouTube error") + ")");
+            return;
+          }
+          M.erred = true;
           M.state = "error";
-          emit("music:state", { state: "error", code: e.data, why: ERRORS[e.data] || "YouTube error", video: w.video, list: w.list });
+          emit("music:state", { state: "error", code: code, why: ERRORS[code] || "YouTube error", video: w.video, list: w.list });
         }
       }
     });
@@ -95,8 +137,21 @@
     var tries = 0;
     M.watchdog = setInterval(function () {
       if (M.cur !== w || !M.player || !M.ready) { clearInterval(M.watchdog); M.watchdog = null; return; }
+      if (M.erred) { clearInterval(M.watchdog); M.watchdog = null; return; }       // r36.4: said once, not asked again
       var code = safe(function () { return M.player.getPlayerState(); });
       var st = STATES[String(code)] || String(code);
+      // r36.4: a load that does not reach "playing", or a buffering that does not end, is tried again
+      var now = Date.now();
+      if (w.video && !w.list && canRecover(w)) {
+        if (w.loadAt && st !== "playing" && now - w.loadAt > M.stallMs) {
+          recover(w, "still " + st + " " + Math.round((now - w.loadAt) / 1000) + " s after the load at " + clock(w.loadFrom));
+          return;
+        }
+        if (!w.loadAt && st === "buffering" && w.bufferingAt && now - w.bufferingAt > M.stallMs * 2) {
+          recover(w, "buffering for " + Math.round((now - w.bufferingAt) / 1000) + " s");
+          return;
+        }
+      }
       if (st === "playing" || st === "buffering") return;
       if (M.state === "error" || st === "error") { clearInterval(M.watchdog); M.watchdog = null; return; }
       tries += 1;
@@ -121,13 +176,60 @@
   function safe(f) { try { return f(); } catch (e) { return null; } }
 
   // where in a video the palace is now: it loops from the moment it was set (the server's clock)
+  function placeIn(w, dur) {
+    var elapsed = (w.now + (Date.now() - w.recvAt) - w.since) / 1000;
+    return ((elapsed % dur) + dur) % dur;
+  }
+  // r36.4: the video loaded at a place (loadVideoById, startSeconds) -- not a seek -- and watched until it plays
+  function loadAt(w, from, why) {
+    w.loadAt = Date.now();
+    w.loadFrom = from;
+    w.loading = why;
+    w.bufferingAt = 0;
+    M.state = null;
+    safe(function () { M.player.loadVideoById({ videoId: w.video, startSeconds: from }); });
+  }
   function sync(w) {
     var dur = safe(function () { return M.player.getDuration(); }) || 0;
+    if (dur >= 2) M.durs[w.video] = dur;
     if (!w.since || !w.now || dur < 2) return;
-    var elapsed = (w.now + (Date.now() - w.recvAt) - w.since) / 1000;
-    var at = ((elapsed % dur) + dur) % dur;
+    var at = placeIn(w, dur);
     M.synced = true;
-    if (Math.abs((safe(function () { return M.player.getCurrentTime(); }) || 0) - at) > 2) M.player.seekTo(at, true);
+    if (Math.abs((safe(function () { return M.player.getCurrentTime(); }) || 0) - at) > 2) {
+      log("going to the palace's place in it: " + clock(at) + " of " + clock(dur) + " (loaded there)");
+      loadAt(w, at, "sync");
+    }
+  }
+  function canRecover(w) {
+    var now = Date.now();
+    w.recovered = (w.recovered || []).filter(function (t) { return now - t < RECOVER_WINDOW_MS; });
+    return w.recovered.length < RECOVER_MAX;
+  }
+  // r36.4: a video that will not play is loaded again: from its start when the palace's place in it failed (then not in
+  // step with the others), else a few seconds on from where it stopped
+  function recover(w, why) {
+    w.recovered = w.recovered || [];
+    w.recovered.push(Date.now());
+    var from, what;
+    if (w.loading === "sync") {
+      from = 0;
+      w.unsynced = true;
+      what = "the palace's place in it (" + clock(w.loadFrom) + ") did not play: " + why +
+        " -- playing it from its start instead, not in step with the others";
+    } else {
+      var t = safe(function () { return M.player.getCurrentTime(); });
+      if (!(t > 0)) t = w.lastGood || w.loadFrom || 0;
+      var dur = M.durs[w.video] || 0;
+      from = Math.floor(t) + AHEAD_S;
+      if (dur && from >= dur - 1) from = 0;
+      what = "it stopped at " + clock(t) + ": " + why + " -- loading it again from " + clock(from);
+    }
+    log(what + " (try " + w.recovered.length + " of " + RECOVER_MAX + " in 10 min)");
+    emit("music:state", { state: "recovering", video: w.video, why: why, from: from });
+    M.synced = true;
+    M.erred = false;
+    loadAt(w, from, "recover");
+    watch(w);
   }
 
   function setVol(v) {
@@ -151,10 +253,17 @@
     M.cur = w;
     M.synced = false;
     M.state = null;
+    M.erred = false;
     setVol(0);
     if (w.list) {
       M.player.loadPlaylist({ list: w.list, listType: "playlist", index: 0, startSeconds: 0 });
       safe(function () { M.player.setLoop(true); });
+    } else if (M.durs[w.video] && w.since && w.now) {
+      // r36.4: a video whose length this page already knows is loaded at the palace's place at once
+      M.synced = true;
+      var at = placeIn(w, M.durs[w.video]);
+      log("loading it at the palace's place in it: " + clock(at) + " of " + clock(M.durs[w.video]));
+      loadAt(w, at, "sync");
     } else {
       M.player.loadVideoById({ videoId: w.video, startSeconds: 0 });
     }
