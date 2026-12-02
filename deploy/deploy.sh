@@ -851,11 +851,12 @@ done
 log "step 6/6: done"
 grep -a -E 'crystal_palace|preloads .*crystal|listening on UDP|ERR\]|FTL\]' <<<"$out" | redact | tail -n 20 | sed 's/^/    | /' || true
 case "$spawnline" in
-  *"join spawn: off"*) log "in game (r36): every player who joins is offered the spawn menu (the palace's places, Night City, the NCART stations -- or staying where they are); /shuttle (or /cp_shuttle) anywhere on the station flies down to NCX Spaceport's terminal, seated, and at NCX (the terminal, the gate or the pad) flies back up; /cp_where names your sector" ;;
+  *"join spawn: off"*) log "in game (r36): every player who joins is offered the spawn menu (the palace's Sky Port, NCX Spaceport, the NCART stations -- or staying where they are); /shuttle (or /cp_shuttle) anywhere on the station flies down to NCX Spaceport's terminal, seated, and at NCX (the terminal, the gate or the pad) flies back up; /cp_where names your sector" ;;
   *) log "in game: every player who joins starts on the Sky Deck (\"Here\"); /shuttle (or /cp_shuttle) anywhere on the station flies down to NCX Spaceport's terminal, seated, and at NCX (the terminal, the gate or the pad) flies back up; /cp_where names your sector" ;;
 esac
 if [ -f "$KIT/resources/crystal_palace/server/music.lua" ]; then
   log "in game (r36): the palace's music -- staff at the audio console in the Head Admin Dome (or /cp_music) paste a YouTube link for the whole palace, a floor or a sector and set its volume; it plays from the speakers up in the corners for everyone there (/palacemusic: what plays where you stand)"
+  log "in game (r36.2): the music page can reach YouTube now (it could not in r36: nothing played); a link YouTube refuses tells whoever set it. The base game's trains are found and removed round every player (r36's scan never ran: Open77's world query was never made ready); /cp_vanilla shows the counts"
 fi
 if [ -f "$KIT/resources/crystal_palace/server/opera.lua" ]; then
   log "in game (r36): the Holo Opera House -- E at a seat sits down (E again stands up), an aisle down the middle, a lift in each tower; NCART: a lift down to every platform; the slot machines in the Galleria Casino (four games); the Medbay's rooms and the Palace Core's engineering; /palacemap shows each level in 3D"

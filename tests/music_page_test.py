@@ -4,6 +4,11 @@ call: the video, the seek, the volume); the Open77 bridge is a recorder. The pag
 with the server's clock, fade every change, stop, report YouTube's states and errors, and draw the staff's panel whose
 buttons only ask.
 
+r36.2: the page is served the way Open77 serves it -- from an https origin of its own, with the Content-Security-Policy
+header of the policy it is made with (webui/include/op77/WebUI/PagePolicy.hpp, copied below). Under "strict", the
+default the r36 page was made with, the browser refuses YouTube's player script: the page must say so (this is why
+nothing played in game). Under "media", what client/music.lua asks for now, the player loads and plays.
+
 usage: music_page_test.py <crystal_palace resource dir> [--shots <dir>]
 """
 import os
@@ -21,26 +26,61 @@ def check(name, cond, detail=None):
     results.append((name, bool(cond), detail))
 
 
+ORIGIN = "https://crystal_palace.open77.test"
+# Open77's page policies (webui/include/op77/WebUI/PagePolicy.hpp, op77 2.50.0): the header a page is served with
+STRICT_CSP = ("default-src 'self'; img-src 'self' data: open77:; media-src 'self' open77:; font-src 'self' open77:; "
+              "style-src 'self' 'unsafe-inline' open77:; script-src 'self' 'unsafe-inline' open77:; "
+              "connect-src open77:; object-src 'none'; frame-src 'none'; base-uri 'none'; worker-src 'none'")
+MEDIA_CSP = ("default-src 'self'; "
+             "img-src 'self' data: open77: https://i.ytimg.com https://*.ytimg.com https://*.ggpht.com; "
+             "media-src 'self' blob: https: open77:; font-src 'self' open77:; "
+             "style-src 'self' 'unsafe-inline' open77: https://www.youtube.com; "
+             "script-src 'self' 'unsafe-inline' open77: https://www.youtube.com https://s.ytimg.com; "
+             "connect-src 'self' open77: https://www.youtube.com https://*.googlevideo.com https://*.ytimg.com; "
+             "frame-src https:; "
+             "worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'")
+TYPES = {".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png"}
+
+
+def serve(page, csp):
+    """the page's own files from its https origin, with the policy's header (as Open77's web host serves them)"""
+    def handler(route):
+        path = route.request.url[len(ORIGIN) + 1:].split("?")[0]
+        full = os.path.join(os.path.abspath(res), path)
+        if not os.path.isfile(full):
+            route.fulfill(status=404, body="not declared")
+            return
+        ext = os.path.splitext(full)[1]
+        route.fulfill(status=200, headers={"Content-Type": TYPES.get(ext, "application/octet-stream") + "; charset=utf-8",
+                                           "Content-Security-Policy": csp}, body=open(full, "rb").read())
+    page.route(ORIGIN + "/**", handler)
+
+
 BRIDGE = """
 window.__emits = []; window.__h = {};
 window.Open77 = { on: (e, f) => { window.__h[e] = f; }, emit: (e, p) => { window.__emits.push([e, p]); }, ready: () => { window.__ready = true; } };
 window.__send = (e, p) => window.__h[e] && window.__h[e](p);
 """
 FAKE_YT = """
-window.__yt = { calls: [], t: 0, dur: 200 };
+window.__yt = { calls: [], t: 0, dur: 200, state: -1, stuck: false };
 window.YT = { Player: function (el, opts) {
   var me = this; window.__ytp = this; this.opts = opts;
   function rec(n, a) { window.__yt.calls.push([n, a]); }
-  this.loadVideoById = function (o) { rec('loadVideoById', o); window.__yt.t = o.startSeconds || 0; setTimeout(function () { opts.events.onStateChange({ data: 1 }); }, 30); };
-  this.loadPlaylist = function (o) { rec('loadPlaylist', o); setTimeout(function () { opts.events.onStateChange({ data: 1 }); }, 30); };
+  function to(st) { window.__yt.state = st; opts.events.onStateChange({ data: st }); }
+  this.loadVideoById = function (o) { rec('loadVideoById', o); window.__yt.t = o.startSeconds || 0; setTimeout(function () { to(window.__yt.stuck ? -1 : 1); }, 30); };
+  this.loadPlaylist = function (o) { rec('loadPlaylist', o); setTimeout(function () { to(window.__yt.stuck ? -1 : 1); }, 30); };
   this.setLoop = function (b) { rec('setLoop', b); };
   this.seekTo = function (s) { rec('seekTo', s); window.__yt.t = s; };
   this.getDuration = function () { return window.__yt.dur; };
   this.getCurrentTime = function () { return window.__yt.t; };
+  this.getPlayerState = function () { return window.__yt.state; };
+  this.getIframe = function () { return { getAttribute: function (n) { return n === 'allow' ? 'autoplay; encrypted-media' : null; } }; };
+  this.isMuted = function () { return false; };
+  this.getVolume = function () { return 40; };
   this.setVolume = function (v) { rec('setVolume', v); };
   this.unMute = function () {};
-  this.playVideo = function () { rec('playVideo'); };
-  this.stopVideo = function () { rec('stopVideo'); };
+  this.playVideo = function () { rec('playVideo'); if (!window.__yt.stuck && window.__yt.state !== 1) setTimeout(function () { to(1); }, 20); };
+  this.stopVideo = function () { rec('stopVideo'); window.__yt.state = 5; };
   setTimeout(function () { opts.events.onReady({}); }, 20);
 } };
 window.onYouTubeIframeAPIReady && window.onYouTubeIframeAPIReady();
@@ -48,13 +88,34 @@ window.onYouTubeIframeAPIReady && window.onYouTubeIframeAPIReady();
 
 with sync_playwright() as pw:
     browser = pw.chromium.launch()
+
+    # ---------------------------------------------------------------- r36.2: under the strict policy (r36's page)
+    strict = browser.new_page(viewport={"width": 1280, "height": 720})
+    serve(strict, STRICT_CSP)
+    strict.route("https://www.youtube.com/iframe_api", lambda r: r.fulfill(status=200, content_type="text/javascript", body=FAKE_YT))
+    strict.add_init_script(BRIDGE)
+    strict.goto(ORIGIN + "/web/music.html")
+    strict.wait_for_function("window.__ready === true")
+    strict.evaluate("([e, p]) => window.__send(e, p)", ["music:play", {"video": "dQw4w9WgXcQ", "since": 1, "now": 2, "volume": 40}])
+    strict.wait_for_timeout(800)
+    se = strict.evaluate("() => window.__emits")
+    s_err = [e[1] for e in se if e[0] == "music:state" and e[1].get("state") == "error"]
+    s_log = [e[1]["text"] for e in se if e[0] == "music:log"]
+    check("r36.2: under Open77's strict policy (r36's page) YouTube's player script is refused: nothing can play (the bug)",
+          not strict.evaluate("() => !!window.YT") and s_err and s_err[0].get("code") == "api", s_err)
+    check("r36.2: ... and the page says so in the game's log (what was refused, which rule)",
+          any("the page's policy refused https://www.youtube.com/iframe_api (script-src" in t for t in s_log), s_log)
+    strict.close()
+
+    # ---------------------------------------------------------------- under the media policy (client/music.lua now)
     page = browser.new_page(viewport={"width": 1920, "height": 1080})
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+    serve(page, MEDIA_CSP)
     page.route("https://www.youtube.com/iframe_api", lambda r: r.fulfill(status=200, content_type="text/javascript", body=FAKE_YT))
     page.add_init_script(BRIDGE)
-    page.goto("file://" + os.path.join(web, "music.html"))
+    page.goto(ORIGIN + "/web/music.html")
     page.wait_for_function("window.__ready === true")
     emits = lambda: page.evaluate("() => window.__emits")
     check("the page says it is ready (Open77.ready and music:hello)", any(e[0] == "music:hello" for e in emits()))
@@ -74,6 +135,11 @@ with sync_playwright() as pw:
     send("music:play", {"video": "dQw4w9WgXcQ", "since": since, "now": now, "volume": 40, "fadeMs": 600}, wait=1200)
     lv = calls("loadVideoById")
     check("the game's play loads YouTube's player and the video", page.evaluate("() => !!window.YT") and lv and lv[0][1]["videoId"] == "dQw4w9WgXcQ", lv)
+    opts = page.evaluate("() => window.__ytp.opts")
+    check("r36.2: under the media policy nothing is refused, and the player is YouTube's minimum size, told the page's origin",
+          not any("policy refused" in e[1].get("text", "") for e in emits() if e[0] == "music:log") and
+          opts["width"] == "356" and opts["height"] == "200" and opts["playerVars"].get("origin") == ORIGIN and
+          opts["playerVars"].get("enablejsapi") == 1 and page.evaluate("() => document.getElementById('yt-wrap').offsetWidth") == 356, opts)
     seeks = calls("seekTo")
     check("... and seeks where the palace is in it (125.5 s from when it was set, on the server's clock)", seeks and abs(seeks[0][1] - 126.5) < 1.6, seeks)
     vols = [c[1] for c in calls("setVolume")]
@@ -103,6 +169,21 @@ with sync_playwright() as pw:
     # stop
     send("music:stop", {"fadeMs": 400}, wait=700)
     check("stop fades out and stops the player", calls("stopVideo") and calls("setVolume")[-1][1] == 0)
+    # r36.2: a player that sits unstarted is asked again to play, every 2.5 s, logged
+    page.evaluate("() => { window.__yt.stuck = true; }")
+    p0 = len(calls("playVideo"))
+    send("music:play", {"video": "aqz-KE-bpKQ", "since": since, "now": now, "volume": 40, "fadeMs": 300}, wait=5600)
+    tries = [e[1]["text"] for e in emits() if e[0] == "music:log" and "asked it to play" in e[1].get("text", "")]
+    check("r36.2: a player stuck unstarted is asked again to play (the watchdog, logged)",
+          len(calls("playVideo")) - p0 >= 2 and tries and "the player is unstarted: asked it to play (1)" in tries[0], tries[:3])
+    page.evaluate("() => { window.__yt.stuck = false; }")
+    page.wait_for_timeout(2700)
+    st = [e[1] for e in emits() if e[0] == "music:state"]
+    check("r36.2: ... and once it plays, the asks stop", st and st[-1].get("state") == "playing", st[-1:])
+    n1 = len(calls("playVideo"))
+    page.wait_for_timeout(2700)
+    check("r36.2: ... (no more asks while it plays)", len(calls("playVideo")) == n1)
+    send("music:stop", {"fadeMs": 200}, wait=400)
 
     # ---------------------------------------------------------------- the staff's panel
     panel = {"floors": [{"id": "ringL", "name": "Ring L (casino ring)"}, {"id": "skydeck", "name": "Sky Deck and Sky Port"}],

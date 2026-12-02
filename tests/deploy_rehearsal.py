@@ -112,11 +112,12 @@ R32_TRACKS = ("RS 15186.0, PH 14912.0)",
 # r36: the palace's start lines where r36's differ (as the real Staging server logged them on 2026-12-02; the spawn
 # menu's, the music's and the opera's as their code logs them in tests/run_tests.py's runs)
 R36_SPAWN = "[crystal_palace] join spawn: off (config.spawn.onJoin is not true)"
-R36_MENU = ("[crystal_palace] spawn menu: on -- every join is offered 30 places (THE CRYSTAL PALACE 10, NIGHT CITY 1, NCART "
+# r36.2: the palace's places in the menu cut to the Sky Port (21 places); the music's modules 0.31.1
+R36_MENU = ("[crystal_palace] spawn menu: on -- every join is offered 21 places (THE CRYSTAL PALACE 1, NIGHT CITY 1, NCART "
             "STATIONS 19) and staying where they are, once alive and still 1.5 s (not before 2.5 s after the gate), a "
             "framework's placement within 12 s of the gate landed and the screen free 2.5 s; 60 s to choose (then they stay), "
             "an offer never shown given up after 420 s, offered again after a later placement up to 2 times; /cp_spawnmenu <id>")
-R36_MUSIC = ("[crystal_palace] music: 0.31.0 on: 9 floor(s), sectors by the layout; 0 setting(s) kept from before; staff: "
+R36_MUSIC = ("[crystal_palace] music: 0.31.1 on: 9 floor(s), sectors by the layout; 0 setting(s) kept from before; staff: "
              "crystal_palace.staff, crystal_palace.admin, command.cp_go or /cp_music; everyone: /palacemusic")
 R36_OPERA = ("[crystal_palace] opera: 8970 seats to sit in (338 runs, 88 in the boxes): E takes the nearest free one within "
              "4.5 m, E again stands up")
@@ -362,7 +363,7 @@ def main():
           "(%d tables: %d in its table list and %d slot machines;" % (rows_ + slots_, rows_, slots_) in out
           and "[crystal_palace_games] " + gl_ in out, re.findall(r".*kit: crystal_palace_games.*|tables    : .*", out))
     check("...r36: the spawn menu, the music and the opera's seats reported; the join spawn said to be off",
-          all(k_ in out for k_ in ("the spawn menu (r36): every join is offered 30 places", "the palace's music (r36): 0.31.0 on:",
+          all(k_ in out for k_ in ("the spawn menu (r36): every join is offered 21 places", "the palace's music (r36): 0.31.1 on:",
                                    "the opera's seats (r36): 8970 seats to sit in", "the join spawn is off (r36",
                                    "in game (r36): every player who joins is offered the spawn menu")),
           re.findall(r".*(?:spawn menu|music|opera|join spawn).*", out)[:8])

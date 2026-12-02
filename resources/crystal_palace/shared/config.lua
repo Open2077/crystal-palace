@@ -78,27 +78,12 @@ CrystalPalace.config = {
             -- join point above, the docks taking turns), "station:<name>" (CrystalPalace.layout.points), "ncx" (NCX
             -- Spaceport's arrival) or "city:*" (every NCART station in Night City, 3.5 m out of its gates); or x, y, z,
             -- heading and bucket. "stay" (where the player stands) is always first.
+            -- r36.2: the owner (2026-12-01): "only the sky port needs to show as option for crystal palace in spawn menu" --
+            -- the palace's other places (the Sky Deck, the hotel, the Food Hall, the Arms Market, Cloud Nine, the Snow
+            -- Realm, the casino, the opera, the old arrivals hall) are gone from the menu; the Sky Port is the way in.
             spots = {
                 { id = "skyport", group = "THE CRYSTAL PALACE", label = "Sky Port", detail = "the NCX shuttle's cabin",
                   at = "spawn" },
-                { id = "skydeck", group = "THE CRYSTAL PALACE", label = "Sky Deck", detail = "the Sky Port's arrivals",
-                  at = "station:skyport" },
-                { id = "hotel", group = "THE CRYSTAL PALACE", label = "Grand Hotel", detail = "the lobby",
-                  at = "station:hotelLobby" },
-                { id = "foodhall", group = "THE CRYSTAL PALACE", label = "Food Hall", detail = "ring L",
-                  at = "station:foodHall" },
-                { id = "arms", group = "THE CRYSTAL PALACE", label = "Arms Market", detail = "ring L",
-                  at = "station:armsMarket" },
-                { id = "cloudnine", group = "THE CRYSTAL PALACE", label = "Cloud Nine", detail = "the lounge in the clouds",
-                  at = "station:cloudNine" },
-                { id = "snow", group = "THE CRYSTAL PALACE", label = "Snow Realm", detail = "ring L",
-                  at = "station:snowRealm" },
-                { id = "casino", group = "THE CRYSTAL PALACE", label = "Crystal Casino", detail = "the Galleria",
-                  at = "station:casino" },
-                { id = "opera", group = "THE CRYSTAL PALACE", label = "Holo Opera House", detail = "by the North Lift",
-                  at = "station:opera" },
-                { id = "arrivals", group = "THE CRYSTAL PALACE", label = "Arrivals hall", detail = "the old Sky Port",
-                  at = "station:oldArrival" },
                 { id = "ncx", group = "NIGHT CITY", label = "NCX Spaceport", detail = "the terminal, Morro Rock", at = "ncx" },
                 { id = "city", group = "NCART STATIONS", at = "city:*" },
             },
@@ -357,11 +342,11 @@ CrystalPalace.config = {
             { id = "skydeck", name = "Sky Deck and Sky Port", z0 = 15412.0, z1 = 15448.0 },
             { id = "dome", name = "Head Admin Dome", z0 = 15448.0, z1 = 15480.0 },
         },
-        defaultVolume = 35,                   -- a new setting's volume (0..100)
+        defaultVolume = 50,                   -- a new setting's volume (0..100) (r36.2: 50, was 35: too quiet far from a speaker)
         fadeMs = 1200,                        -- a change of track fades out and in this long
         speakerFull = 9.0,                    -- full volume within this of a speaker (when the build has speakers)
         speakerFar = 28.0,                    -- ... down to speakerFloor of it this far from the nearest
-        speakerFloor = 0.35,
+        speakerFloor = 0.5,                   -- (r36.2: half, was 0.35)
         consoleRadius = 1.8,                  -- the dome's audio console answers this close (E)
         maxLinkLength = 300,
     },
@@ -376,7 +361,8 @@ CrystalPalace.config = {
         radioport = false,
         metroGates = false,
         metroTrains = false,
-        trainScanMs = 1000,                  -- how often each game looks round its player for the base game's trains
+        trainScanMs = 500,                   -- how often each game looks round its player for the base game's trains
+                                             -- (r36.2: 500, was 1000: a 40 m look every time, a wider one every other)
     },
 
     -- r28b (0.21.0): the palace's CCTV (server/cctv.lua). Security cameras round the palace (layout.cctv.cameras: one in

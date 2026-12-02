@@ -2,7 +2,12 @@
  * stands ("music:play": a YouTube video or playlist, the moment it was set and the server's time now, the volume), and this
  * page plays it with YouTube's own player, hidden: a video in step with the server's clock (looping from when it was
  * set), every change faded in and out. The staff's panel ("panel:open") is drawn here too: the palace, each floor and
- * each sector -- a link, silence, clear, the volume -- and every button only ASKS the server ("music:set"). */
+ * each sector -- a link, silence, clear, the volume -- and every button only ASKS the server ("music:set").
+ *
+ * r36.2 (0.31.1): the page is made with Open77's "media" policy (client/music.lua) -- under the default "strict" one the
+ * browser refused YouTube's player script and its frame, so nothing ever played; anything the page's policy refuses is
+ * now logged ("the page's policy refused ..."). The player is YouTube's minimum size (200 px), is told the page's origin,
+ * is asked again to play when it sits unstarted (a watchdog, as the TV room's page), and says every minute it plays. */
 (function () {
   "use strict";
   var O = window.Open77;
@@ -18,36 +23,101 @@
   var ERRORS = { 2: "a bad video id", 5: "this player cannot play it", 100: "the video is gone or private",
                  101: "its owner does not allow it to be played on other sites", 150: "its owner does not allow it to be played on other sites" };
 
+  // what the page's own policy refuses never reaches the network: said here, with what and which rule
+  var refusedSeen = {};
+  document.addEventListener("securitypolicyviolation", function (e) {
+    var key = (e.violatedDirective || "?") + " " + (e.blockedURI || "?");
+    if (refusedSeen[key]) return;
+    refusedSeen[key] = true;
+    log("the page's policy refused " + (e.blockedURI || "?") + " (" + (e.violatedDirective || "?") + ")");
+  });
+
+  // the page's own origin (Open77 serves a resource's page from an https origin of its own), for YouTube's player
+  function pageOrigin() {
+    var o = window.location && window.location.origin;
+    return o && o !== "null" && /^https?:/.test(o) ? o : null;
+  }
+
   function loadApi() {
     if (M.api || M.loading) return;
     M.loading = true;
-    window.onYouTubeIframeAPIReady = function () { M.api = true; makePlayer(); };
+    log("loading YouTube's player (the page at " + (pageOrigin() || String(window.location && window.location.protocol)) + ")");
+    var giveUp = setTimeout(function () {
+      if (M.api) return;
+      M.loading = false;
+      emit("music:state", { state: "error", code: "api_timeout", why: "YouTube's player did not load within 20 s (the page's policy, or no network)" });
+    }, 20000);
+    window.onYouTubeIframeAPIReady = function () { clearTimeout(giveUp); M.api = true; log("YouTube's player API is ready"); makePlayer(); };
     var s = document.createElement("script");
     s.src = "https://www.youtube.com/iframe_api";
-    s.onerror = function () { M.loading = false; emit("music:state", { state: "error", code: "api", why: "YouTube's player could not be loaded (no network?)" }); };
+    s.onerror = function () {
+      clearTimeout(giveUp);
+      M.loading = false;
+      emit("music:state", { state: "error", code: "api", why: "YouTube's player could not be loaded (the page's policy, or no network)" });
+    };
     document.head.appendChild(s);
   }
   function makePlayer() {
     if (M.player) return;
+    var vars = { autoplay: 1, controls: 0, disablekb: 1, enablejsapi: 1, fs: 0, modestbranding: 1, playsinline: 1, rel: 0 };
+    if (pageOrigin()) vars.origin = pageOrigin();
     M.player = new window.YT.Player("yt", {
-      width: "4", height: "4",
-      playerVars: { autoplay: 1, controls: 0, disablekb: 1, fs: 0, modestbranding: 1, playsinline: 1, rel: 0 },
+      width: "356", height: "200",
+      playerVars: vars,
       events: {
-        onReady: function () { M.ready = true; if (M.want) start(M.want); },
+        onReady: function () {
+          M.ready = true;
+          var f = safe(function () { return M.player.getIframe(); });
+          log("YouTube's player is ready" + (f && f.getAttribute ? " (its frame allows: " + (f.getAttribute("allow") || "nothing named") + ")" : ""));
+          if (M.want) start(M.want);
+        },
         onStateChange: function (e) {
           var st = STATES[e.data] || String(e.data);
           var w = M.cur;
+          M.state = st;
           emit("music:state", { state: st, video: w && w.video, list: w && w.list, at: safe(function () { return M.player.getCurrentTime(); }) });
           if (e.data === 1 && w && w.video && !w.list && !M.synced) sync(w);
           if (e.data === 0 && w && w.video && !w.list) { M.player.seekTo(0, true); M.player.playVideo(); }    // a video loops
         },
         onError: function (e) {
           var w = M.cur || {};
+          M.state = "error";
           emit("music:state", { state: "error", code: e.data, why: ERRORS[e.data] || "YouTube error", video: w.video, list: w.list });
         }
       }
     });
   }
+
+  // a player that sits unstarted (or cued, or paused by itself) is asked again to play -- for a while, then left: its
+  // error, if any, has been reported; and while it plays, a line a minute with where it is and how loud
+  function watch(w) {
+    clearInterval(M.watchdog);
+    var tries = 0;
+    M.watchdog = setInterval(function () {
+      if (M.cur !== w || !M.player || !M.ready) { clearInterval(M.watchdog); M.watchdog = null; return; }
+      var code = safe(function () { return M.player.getPlayerState(); });
+      var st = STATES[String(code)] || String(code);
+      if (st === "playing" || st === "buffering") return;
+      if (M.state === "error" || st === "error") { clearInterval(M.watchdog); M.watchdog = null; return; }
+      tries += 1;
+      if (tries > 8) {
+        log("the player is still " + st + " after " + (tries - 1) + " asks to play " + (w.list ? "the playlist " + w.list : "the video " + w.video) + ": left as it is");
+        clearInterval(M.watchdog);
+        M.watchdog = null;
+        return;
+      }
+      log("the player is " + st + ": asked it to play (" + tries + ")");
+      safe(function () { M.player.playVideo(); });
+    }, 2500);
+  }
+  setInterval(function () {
+    if (!M.cur || !M.player || !M.ready || M.state !== "playing") return;
+    var t = safe(function () { return M.player.getCurrentTime(); });
+    var muted = safe(function () { return M.player.isMuted(); });
+    var vol = safe(function () { return M.player.getVolume(); });
+    log("playing " + (M.cur.list ? "the playlist " + M.cur.list : "the video " + M.cur.video) + " at " + (t == null ? "?" : Math.round(t)) +
+      " s, its volume " + (vol == null ? "?" : vol) + (muted ? " (muted)" : ""));
+  }, 60000);
   function safe(f) { try { return f(); } catch (e) { return null; } }
 
   // where in a video the palace is now: it loops from the moment it was set (the server's clock)
@@ -80,6 +150,7 @@
   function start(w) {
     M.cur = w;
     M.synced = false;
+    M.state = null;
     setVol(0);
     if (w.list) {
       M.player.loadPlaylist({ list: w.list, listType: "playlist", index: 0, startSeconds: 0 });
@@ -87,7 +158,9 @@
     } else {
       M.player.loadVideoById({ videoId: w.video, startSeconds: 0 });
     }
+    safe(function () { M.player.unMute(); });
     fadeTo(w.volume, w.fadeMs || 1200);
+    watch(w);
   }
 
   function play(m) {

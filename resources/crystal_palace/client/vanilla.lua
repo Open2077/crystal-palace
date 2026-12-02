@@ -22,15 +22,40 @@
 -- The server's config.vanilla says which stay off (all four by default); it is asked for at the start and its answer
 -- applied. Logged as "[crystal_palace] vanilla: ..." with what each call answered; the trains: every removal for the
 -- first ones, then a line a minute while any go. /cp_vanilla prints the state.
-local VERSION = "0.31.0"
+--
+-- r36.2 (0.31.1): the owner (2026-12-01): "the base games train cart still rides right past me on the same rail i said
+-- disable it". His game's log: every scan for 35 minutes failed with world_query_layout_unknown (720 failures, no train
+-- ever removed). Open77's vehicle scan (Open77.vehicles.adoptable) reads the engine's targeting parts and refuses to run
+-- until that reading has been proven this session -- and only a world query proves it (Open77.world.nearby: the probe
+-- against the local player), which nothing in his game ever made. So this game now makes one (a 5 m look round the
+-- player, permission world.query) at the start and again whenever the scan says the layout is unknown. And the scan is
+-- tightened against Open77's own bounds (64 vehicles examined, 32 returned): a near look (40 m) every tick and a wider
+-- one in turn (90, 150, 200 m), twice a second -- a train beside the player is found among a street of parked cars.
+-- Any record of a train the client can name counts (the ambient public trains, the metro ride's, the quests' trains and
+-- monorail); a train found again after its removal is logged as still there; and every 30 s a census of what is round
+-- the player (Open77.world.nearby: the engine's classes) shows what the scan sees and what it cannot.
+local VERSION = "0.31.1"
 local POLICY = { questTracker = false, radioport = false, metroGates = false, metroTrains = false }   -- false: off in this game
 local TRAIN_RECORDS = { ["Vehicle.av_public_train"] = true, ["Vehicle.av_public_train_b"] = true,
                         ["Vehicle.ue_metro_train"] = true }
-local SCAN_NEAR, SCAN_FAR, SCAN_LIMIT = 90.0, 200.0, 32
+-- r36.2: every train the client can name (Open77's record table): the quests' trains, the monorail, the maglev, the tram
+local function isTrain(rec)
+    if type(rec) ~= "string" or rec == "" then return false end
+    if TRAIN_RECORDS[rec] then return true end
+    local r = rec:lower()
+    return r:find("train", 1, true) ~= nil or r:find("metro", 1, true) ~= nil or r:find("monorail", 1, true) ~= nil or
+        r:find("maglev", 1, true) ~= nil or r:find("_tram", 1, true) ~= nil
+end
+-- r36.2: a near look every tick, and a wider one in turn every other tick (Open77 examines 64 vehicles and returns the
+-- nearest 32: a wide look in a street of parked cars can miss a train a narrow one finds)
+local SCAN_NEAR, SCAN_RING, SCAN_LIMIT = 40.0, { 90.0, 150.0, 200.0 }, 32
+local CENSUS_MS, CENSUS_R = 30000, 150.0
 local LOG_FIRST, SUMMARY_MS = 6, 60000
 local last = {}
-local trains = { scanMs = 1000, scans = 0, seen = 0, removed = 0, refused = 0, failures = 0, byRecord = {}, minute = 0,
-                 minuteAt = 0, lastWhy = nil, lastFailAt = nil, running = false }
+local trains = { scanMs = 500, scans = 0, seen = 0, removed = 0, refused = 0, failures = 0, byRecord = {}, minute = 0,
+                 minuteAt = 0, lastWhy = nil, lastFailAt = nil, running = false, tick = 0, ring = 0,
+                 layout = nil, layoutAsks = 0, layoutAt = nil, gone = {}, survived = 0, unnamed = {}, unnamedN = 0,
+                 census = { at = 0, runs = 0, classes = {}, trainLike = {} }, offered = {} }
 
 local function log(fmt, ...)
     local ok, line = pcall(string.format, fmt, ...)
@@ -57,31 +82,85 @@ local function trainFailed(what, why)
     end
 end
 
-local function sweepTrains()
-    local V = type(Open77) == "table" and Open77.vehicles or nil
-    if type(V) ~= "table" or type(V.adoptable) ~= "function" or type(V.releaseAdopted) ~= "function" then
-        trainFailed("the scan", "Open77.vehicles.adoptable / releaseAdopted not in this game")
-        return
+--- Open77's world query proves its reading of the engine's parts once a session, against the player -- the vehicle scan
+--- needs it and never makes it itself. A 5 m look round the player makes it (asked at most every 5 s while unproven).
+local function proveLayout(why)
+    local W = type(Open77) == "table" and Open77.world or nil
+    if type(W) ~= "table" or type(W.nearby) ~= "function" then
+        if trains.layout ~= "no world.nearby" then
+            trains.layout = "no world.nearby"
+            log("the base game's trains: this game has no Open77.world.nearby: the scan's layout cannot be proven here")
+        end
+        return false
     end
+    local t = nowMs()
+    if trains.layoutAt and t - trains.layoutAt < 5000 then return false end
+    trains.layoutAt = t
+    trains.layoutAsks = trains.layoutAsks + 1
+    local ok, hits, reason = pcall(W.nearby, 5.0)
+    if ok and type(hits) == "table" then
+        if trains.layout ~= "proven" then
+            log("the base game's trains: the world query is ready (%s: proven by a 5 m look round the player, ask %d, %d thing(s) there)",
+                why, trains.layoutAsks, #hits)
+        end
+        trains.layout = "proven"
+        return true
+    end
+    local r = tostring(ok and reason or hits)
+    if trains.layout ~= r then
+        log("the base game's trains: the world query is not ready (%s, ask %d): %s -- asked again in 5 s", why, trains.layoutAsks, r)
+    end
+    trains.layout = r
+    return false
+end
+
+local function short(id) return tostring(id) end
+
+--- One look round the player at `radius`: every train in it handed back to the population system.
+local function scanAt(V, radius)
     trains.scans = trains.scans + 1
-    local radius = (trains.scans % 2 == 1) and SCAN_NEAR or SCAN_FAR
     local ok, list, why = pcall(V.adoptable, { radius = radius, limit = SCAN_LIMIT })
     if not ok or type(list) ~= "table" then
-        trainFailed("the scan", ok and why or list)
+        local w = tostring(ok and why or list)
+        if w == "world_query_layout_unknown" or w == "part_layout_not_proven" then
+            trains.layout = w
+            proveLayout("the scan said " .. w)
+        end
+        trainFailed(("the scan (%.0f m)"):format(radius), w)
         return
     end
+    local t = nowMs()
     for _, car in ipairs(list) do
         local rec = type(car) == "table" and car.record or nil
-        if rec and TRAIN_RECORDS[rec] then
+        local id = type(car) == "table" and car.engineEntity or nil
+        if id then trains.offered[id] = t end
+        if (rec == nil or rec == "") and id and not trains.unnamed[id] and trains.unnamedN < 12 then
+            -- a vehicle Open77 cannot name: said once each (its raw record id), in case a train is one of them
+            trains.unnamed[id] = true
+            trains.unnamedN = trains.unnamedN + 1
+            log("the base game's trains: a vehicle Open77 cannot name (record id %s) %.0f m away, %.0f km/h -- left alone",
+                tostring(car.recordId), tonumber(car.distance) or -1, tonumber(car.speedKph) or -1)
+        end
+        if isTrain(rec) then
             trains.seen = trains.seen + 1
-            local okR, done, whyR = pcall(V.releaseAdopted, car.engineEntity)
+            local was = trains.gone[id]
+            if was and t - was.at > 3000 then
+                -- removed before, and still offered: the population system did not take it
+                trains.survived = trains.survived + 1
+                if trains.survived <= LOG_FIRST or trains.survived % 50 == 0 then
+                    log("the base game's train %s (%s) is still there %.1f s after its removal, %.0f m away (%d such)", rec,
+                        short(id), (t - was.at) / 1000, tonumber(car.distance) or -1, trains.survived)
+                end
+            end
+            local okR, done, whyR = pcall(V.releaseAdopted, id)
             if okR and done then
                 trains.removed = trains.removed + 1
                 trains.minute = trains.minute + 1
                 trains.byRecord[rec] = (trains.byRecord[rec] or 0) + 1
+                trains.gone[id] = trains.gone[id] or { at = t, rec = rec }     -- the first removal's moment
                 if trains.removed <= LOG_FIRST then
-                    log("the base game's train %s (%s) %.0f m away, %.0f km/h: removed from this game (%d so far)", rec,
-                        tostring(car.engineEntity), tonumber(car.distance) or -1, tonumber(car.speedKph) or -1, trains.removed)
+                    log("the base game's train %s (%s) %.0f m away, %.0f km/h (the %.0f m look): removed from this game (%d so far)",
+                        rec, short(id), tonumber(car.distance) or -1, tonumber(car.speedKph) or -1, radius, trains.removed)
                 end
             else
                 trains.refused = trains.refused + 1
@@ -89,14 +168,72 @@ local function sweepTrains()
             end
         end
     end
+end
+
+--- Every CENSUS_MS: what is round the player, by the engine's class (Open77.world.nearby), with what the scan offered.
+--- Each class is said once, when first seen; a train-like one every time a new one is seen, and whether the scan saw it.
+local function census()
+    local W = type(Open77) == "table" and Open77.world or nil
+    if type(W) ~= "table" or type(W.nearby) ~= "function" or trains.layout ~= "proven" then return end
     local t = nowMs()
+    if t - trains.census.at < CENSUS_MS then return end
+    trains.census.at = t
+    trains.census.runs = trains.census.runs + 1
+    local ok, hits, why = pcall(W.nearby, CENSUS_R)
+    if not ok or type(hits) ~= "table" then
+        trainFailed("the census", ok and why or hits)
+        return
+    end
+    local counts, nearest = {}, {}
+    for _, h in ipairs(hits) do
+        if type(h) == "table" and h.family == "vehicle" then
+            local c = tostring(h.className or "?")
+            counts[c] = (counts[c] or 0) + 1
+            nearest[c] = math.min(nearest[c] or math.huge, tonumber(h.distance) or math.huge)
+            local cl = c:lower()
+            if (cl:find("train", 1, true) or cl:find("metro", 1, true)) and h.engineEntity and not trains.census.trainLike[h.engineEntity] then
+                trains.census.trainLike[h.engineEntity] = true
+                local seen = trains.offered[h.engineEntity] and (t - trains.offered[h.engineEntity] < 10000)
+                log("the base game's trains: a %s (%s) %.0f m away -- %s", c, tostring(h.engineEntity), tonumber(h.distance) or -1,
+                    seen and "the scan offers it" or "the vehicle scan does NOT offer it (it cannot be removed this way)")
+            end
+        end
+    end
+    for c, n in pairs(counts) do
+        if not trains.census.classes[c] then
+            trains.census.classes[c] = true
+            log("the base game's trains: the census (every %d s, %.0f m): %s first seen -- %d round the player, the nearest %.0f m",
+                CENSUS_MS // 1000, CENSUS_R, c, n, nearest[c])
+        end
+    end
+end
+
+local function sweepTrains()
+    local V = type(Open77) == "table" and Open77.vehicles or nil
+    if type(V) ~= "table" or type(V.adoptable) ~= "function" or type(V.releaseAdopted) ~= "function" then
+        trainFailed("the scan", "Open77.vehicles.adoptable / releaseAdopted not in this game")
+        return
+    end
+    if trains.layout ~= "proven" then proveLayout("before the scan") end
+    trains.tick = trains.tick + 1
+    scanAt(V, SCAN_NEAR)
+    if trains.tick % 2 == 0 then
+        trains.ring = trains.ring % #SCAN_RING + 1
+        scanAt(V, SCAN_RING[trains.ring])
+    end
+    pcall(census)
+    -- forget removals and offers a minute old
+    local t = nowMs()
+    for id, g in pairs(trains.gone) do if t - g.at > 60000 then trains.gone[id] = nil end end
+    for id, at in pairs(trains.offered) do if t - at > 60000 then trains.offered[id] = nil end end
     if t - trains.minuteAt >= SUMMARY_MS then
-        if trains.minute > 0 then
+        if trains.minute > 0 or trains.survived > 0 then
             local parts = {}
             for r, n in pairs(trains.byRecord) do parts[#parts + 1] = r .. " " .. n end
             table.sort(parts)
-            log("the base game's trains: %d removed in the last minute (%d in all: %s); %d scan(s), %d refused, %d failure(s)",
-                trains.minute, trains.removed, table.concat(parts, ", "), trains.scans, trains.refused, trains.failures)
+            log("the base game's trains: %d removed in the last minute (%d in all: %s); %d scan(s), %d refused, %d still "
+                .. "there after a removal, %d failure(s); the world query %s", trains.minute, trains.removed,
+                table.concat(parts, ", "), trains.scans, trains.refused, trains.survived, trains.failures, tostring(trains.layout))
         end
         trains.minute, trains.minuteAt = 0, t
     end
@@ -108,8 +245,10 @@ local function startTrains()
     trains.gen = (trains.gen or 0) + 1
     local gen = trains.gen
     CreateThread(function()
-        log("the base game's trains: looked for round the player every %d ms (within %.0f m and %.0f m, alternately) "
-            .. "and removed", trains.scanMs, SCAN_NEAR, SCAN_FAR)
+        log("the base game's trains: looked for round the player every %d ms (within %.0f m every time, and %.0f, %.0f, %.0f m "
+            .. "in turn) and removed; a census of what is round the player every %d s", trains.scanMs, SCAN_NEAR,
+            SCAN_RING[1], SCAN_RING[2], SCAN_RING[3], CENSUS_MS // 1000)
+        proveLayout("the start")
         while trains.running and trains.gen == gen and POLICY.metroTrains ~= true do
             local ok, err = pcall(sweepTrains)
             if not ok then trainFailed("the sweep", err) end
@@ -177,7 +316,8 @@ end)
 
 RegisterCommand("cp_vanilla", function()
     log("%s: quest tracker %s, radioport %s, metro gates' prompts %s, the base game's trains %s (%d scan(s), %d seen, "
-        .. "%d removed, %d refused, %d failure(s))%s", VERSION, tostring(last.questTracker), tostring(last.radioport),
-        tostring(last.metroGates), tostring(last.metroTrains), trains.scans, trains.seen, trains.removed, trains.refused,
-        trains.failures, last.answered and "" or " (the server has not answered)")
+        .. "%d removed, %d refused, %d still there after a removal, %d failure(s); the world query %s, %d census(es))%s",
+        VERSION, tostring(last.questTracker), tostring(last.radioport), tostring(last.metroGates), tostring(last.metroTrains),
+        trains.scans, trains.seen, trains.removed, trains.refused, trains.survived, trains.failures, tostring(trains.layout),
+        trains.census.runs, last.answered and "" or " (the server has not answered)")
 end, false)

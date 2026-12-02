@@ -1,4 +1,4 @@
--- crystal_palace server: the palace's music (r36, 0.31.0: server/music.lua). Run by run_tests.py after harness.lua,
+-- crystal_palace server: the palace's music (r36, 0.31.1: server/music.lua). Run by run_tests.py after harness.lua,
 -- shared/station.lua and shared/config.lua, with server/main.lua and server/music.lua. Staff and guests are acl stand-ins;
 -- the resource's store is a table (Open77.kvp); what goes to the games is recorded.
 local cfg = CrystalPalace.config
@@ -35,7 +35,7 @@ end
 local M = CrystalPalace.music
 TriggerEvent("onResourceStart", "crystal_palace")
 H.run(H.now + 100)
-check("r36 music: the start line (floors, the store, who may set it)", H.find("music: 0%.31%.0 on: 9 floor%(s%), sectors by the layout; 0 setting%(s%) kept from before; staff: crystal_palace%.staff") ~= nil)
+check("r36 music: the start line (floors, the store, who may set it)", H.find("music: 0%.31%.1 on: 9 floor%(s%), sectors by the layout; 0 setting%(s%) kept from before; staff: crystal_palace%.staff") ~= nil)
 
 -- 1. the links: YouTube's own forms (a video, a playlist, short links, embeds, shorts, music), nothing else
 local cases = {
@@ -77,18 +77,18 @@ H.deliver("crystal_palace:music:panel", 2, {})
 H.run(H.now + 100)
 local pn = last("crystal_palace:music:panel", 2)
 check("r36 music: staff get the panel: the floors, every sector (once, by id), what is set", pn and pn.allowed and #pn.panel.floors == 9 and
-    #pn.panel.sectors >= 150 and pn.panel.sectors[1].id < pn.panel.sectors[2].id and pn.panel.defaultVolume == 35,
+    #pn.panel.sectors >= 150 and pn.panel.sectors[1].id < pn.panel.sectors[2].id and pn.panel.defaultVolume == 50,
     pn and pn.panel and #pn.panel.sectors)
 
 -- 3. the whole palace, a floor, a sector; the most precise wins (the games resolve it; the wire carries all three)
 H.deliver("crystal_palace:music:set", 2, { scope = "all", action = "play", link = "https://www.youtube.com/watch?v=dQw4w9WgXcQ" })
 H.run(H.now + 100)
 local w = last("crystal_palace:music", -1)
-check("r36 music: the palace plays a video: every game told (the id, the volume 35, the server's moment)", w and w.all and
-    w.all.video == "dQw4w9WgXcQ" and w.all.volume == 35 and w.all.since == math.floor(UNIX * 1000) and w.all.on == true and
+check("r36 music: the palace plays a video: every game told (the id, the volume 50, the server's moment)", w and w.all and
+    w.all.video == "dQw4w9WgXcQ" and w.all.volume == 50 and w.all.since == math.floor(UNIX * 1000) and w.all.on == true and
     #w.bands == 9 and w.bands[1].z0 and w.fadeMs == 1200, w and w.all)
 check("r36 music: the change is logged with who made it, kept in the store, and the staff told",
-    H.find("music: Rhea %(2%): the whole palace %-> video dQw4w9WgXcQ at 35%% %(by Rhea %(2%)%) %(play%)") ~= nil and KV["music:settings:v1"] ~= nil and
+    H.find("music: Rhea %(2%): the whole palace %-> video dQw4w9WgXcQ at 50%% %(by Rhea %(2%)%) %(play%)") ~= nil and KV["music:settings:v1"] ~= nil and
     (notes[2] or {})[#(notes[2] or {})]:find("^Music: the whole palace") ~= nil)
 H.deliver("crystal_palace:music:set", 2, { scope = "floor:ringL", action = "play", link = "https://www.youtube.com/playlist?list=PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG" })
 H.deliver("crystal_palace:music:set", 2, { scope = "sector:L8", action = "stop" })
@@ -119,7 +119,7 @@ M.all, M.floors, M.sectors = nil, {}, {}
 TriggerEvent("onResourceStart", "crystal_palace")
 H.run(H.now + 100)
 check("r36 music: after a restart the settings come back from the store (2) and go to every game", M.all and M.all.video == "dQw4w9WgXcQ" and
-    M.floors.ringL and M.floors.ringL.volume == 60 and H.find("music: 0%.31%.0 on: 9 floor%(s%), sectors by the layout; 2 setting%(s%) kept from before") ~= nil
+    M.floors.ringL and M.floors.ringL.volume == 60 and H.find("music: 0%.31%.1 on: 9 floor%(s%), sectors by the layout; 2 setting%(s%) kept from before") ~= nil
     and last("crystal_palace:music", -1).all.video == "dQw4w9WgXcQ", kept)
 
 -- 5. a game asks (it started late); the console; a game that cannot play a video says so once
@@ -130,11 +130,23 @@ H.command("cp_music", 0, { "sector:CN", "https://youtu.be/aaaaaaaaaaa" })
 H.command("cp_music", 0, { "status" })
 H.run(H.now + 100)
 check("r36 music: the console sets it (cp_music sector:CN <link>) and lists it (cp_music status)", M.sectors.CN and M.sectors.CN.video == "aaaaaaaaaaa" and
-    H.find("music: sector CN: video aaaaaaaaaaa at 35%% %(by the console%)") ~= nil)
+    H.find("music: sector CN: video aaaaaaaaaaa at 50%% %(by the console%)") ~= nil)
 H.deliver("crystal_palace:music:error", 1, { video = "aaaaaaaaaaa", code = 150, why = "its owner does not allow it" })
 H.deliver("crystal_palace:music:error", 1, { video = "aaaaaaaaaaa", code = 150, why = "its owner does not allow it" })
 H.run(H.now + 50)
 check("r36 music: a video a game cannot play is logged once", H.count("cannot play aaaaaaaaaaa: YouTube error 150") == 1)
+check("r36.2 music: set from the console, nobody to tell", H.find("told .* that YouTube will not play") == nil)
+-- r36.2: Rhea (staff, online) sets the palace's video; a game cannot play it: she is told once, in game
+local n2 = #(notes[2] or {})
+H.deliver("crystal_palace:music:set", 2, { scope = "all", action = "play", link = "https://youtu.be/bbbbbbbbbbb" })
+H.run(H.now + 50)
+H.deliver("crystal_palace:music:error", 1, { video = "bbbbbbbbbbb", code = 150, why = "its owner does not allow it to be played on other sites" })
+H.deliver("crystal_palace:music:error", 3, { video = "bbbbbbbbbbb", code = 150, why = "its owner does not allow it to be played on other sites" })
+H.run(H.now + 50)
+local told = 0
+for i = n2 + 1, #(notes[2] or {}) do if notes[2][i]:find("YouTube will not play the video bbbbbbbbbbb", 1, true) then told = told + 1 end end
+check("r36.2 music: the staff member who set a video YouTube refuses is told once, in game (where, why, choose another)",
+    told == 1 and H.find("music: told Rhea %(2%) that YouTube will not play what they set for the whole palace") ~= nil, notes[2])
 H.command("cp_music", 1, {})
 H.run(H.now + 50)
 check("r36 music: /cp_music from a guest: staff only", (notes[1] or {})[#(notes[1] or {})] == "Music: staff only.")

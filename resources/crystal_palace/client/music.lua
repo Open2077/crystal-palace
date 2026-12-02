@@ -7,7 +7,13 @@
 -- palace's speakers (layout.speakers, when the build has them) -- nothing off the station. The player's own volume:
 -- /palacemusic [on|off|0-100]. Staff: the dome's audio console (E) or /cp_music opens the panel on the same page (the
 -- palace, each floor, each sector: a link, stop, clear, the volume). Logged as "[crystal_palace] music: ...".
-local VERSION = "0.31.0"
+--
+-- r36.2 (0.31.1): the owner (2026-12-01): "i dont hear the audio from the crystal palace audio fix". The page was made
+-- with Open77's default "strict" policy, under which the browser refuses every Internet script and frame -- YouTube's
+-- player API never loaded, so nothing ever played. It is made with the "media" policy now (YouTube's player script and
+-- frame, as the TV room's page), its refusals are logged, and the settings are asked for until the server answers (the
+-- first ask can be refused while the resource is still being prepared).
+local VERSION = "0.31.1"
 local TICK_MS = 1000
 local CONSOLE_R = 1.8
 local L = CrystalPalace and CrystalPalace.layout or {}
@@ -92,8 +98,9 @@ local function makePage()
         log("NO WebUI in this game: no music here")
         return nil
     end
+    -- policy "media": YouTube's player script and its frame (the default "strict" policy refuses both)
     local ok, p, why = pcall(make, { entry = "web/music.html", layer = "menu", width = 1920, height = 1080, fps = 30,
-                                     transparent = true, visible = true, zIndex = 5 })
+                                     transparent = true, visible = true, zIndex = 5, policy = "media" })
     if not ok or not p then
         S.why = tostring(ok and why or p)
         log("the music page could not be made: %s", S.why)
@@ -140,7 +147,7 @@ local function makePage()
         focus(false, "the panel closed")
     end)
     on("music:log", function(m) log("page: %s", tostring(m.text):sub(1, 200)) end)
-    log("the music page made (web/music.html: a hidden YouTube player and the staff's panel)")
+    log("the music page made (web/music.html, policy media: a hidden YouTube player and the staff's panel)")
     return p
 end
 
@@ -208,10 +215,26 @@ local function tick()
     end
 end
 
+-- the server's settings: asked for until it answers (every 5 s, at most 36 times), each refusal logged
 CreateThread(function()
     Wait(2500)
-    TriggerServerEvent("crystal_palace:music?", {})
     if CLK and type(CLK.want) == "function" then pcall(CLK.want, "music", true) end
+    local tries = 0
+    while not S.wire and tries < 36 do
+        tries = tries + 1
+        local ok, res, reason = pcall(TriggerServerEvent, "crystal_palace:music?", {})
+        if not ok or res == false then
+            log("asking the server for the palace's music failed (try %d): %s", tries, tostring(ok and reason or res))
+        elseif tries > 1 then
+            log("asked the server for the palace's music again (try %d)", tries)
+        end
+        Wait(5000)
+    end
+    if not S.wire then log("the server never answered with the palace's music (%d asks): nothing plays in this game", tries) end
+end)
+
+CreateThread(function()
+    Wait(2500)
     while true do
         local ok, err = pcall(tick)
         if not ok then log("the tick failed: %s", tostring(err)) end
@@ -225,10 +248,14 @@ RegisterNetEvent("crystal_palace:music", function(w)
     S.wire = { rev = w.rev, all = w.all, sectors = w.sectors or {}, floors_set = w.floors or {}, floors = w.bands or (S.wire and S.wire.floors) or {},
                fadeMs = w.fadeMs, speakerFull = w.speakerFull, speakerFar = w.speakerFar, speakerFloor = w.speakerFloor,
                console = w.console }
+    local nf = (function() local n = 0 for _ in pairs(w.floors or {}) do n = n + 1 end return n end)()
+    local ns = (function() local n = 0 for _ in pairs(w.sectors or {}) do n = n + 1 end return n end)()
     log("the server's settings (rev %s): the palace %s, %d floor(s) and %d sector(s) of their own", tostring(w.rev),
-        w.all and (w.all.on and ("playing at " .. tostring(w.all.volume) .. "%") or "silent") or "unset",
-        (function() local n = 0 for _ in pairs(w.floors or {}) do n = n + 1 end return n end)(),
-        (function() local n = 0 for _ in pairs(w.sectors or {}) do n = n + 1 end return n end)())
+        w.all and (w.all.on and ("playing at " .. tostring(w.all.volume) .. "%") or "silent") or "unset", nf, ns)
+    if not w.all and nf == 0 and ns == 0 then
+        log("nothing is set anywhere: the palace is quiet until staff set a YouTube link (the dome's audio console, E, or /%s)",
+            "cp_music")
+    end
     pcall(tick)
 end)
 

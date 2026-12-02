@@ -1,5 +1,5 @@
 resource "crystal_palace"
-version "0.31.0"
+version "0.31.1"
 auto_start true
 
 -- The station's geometry (shared/station.lua, generated with the world build) runs on both sides: the server logs and
@@ -125,10 +125,13 @@ web_ui_auto_create false
 -- r36: world.devices -- the base game's NCART gates' prompts off (client/vanilla.lua: the DataTerm class), so a player
 -- rides this server's NCART, not the game's own metro and fast travel. session.menus -- the spawn menu waits until no other
 -- menu is on the player's screen (client/spawn.lua: Open77.session.isMenuOpen, a framework's name form or creator first).
+-- r36.2: world.query -- a 5 m look round the player (client/vanilla.lua: Open77.world.nearby) proves Open77's reading of the
+-- engine's parts, which the vehicle scan (vehicles.read: the base game's trains) refuses to run without, and a census of
+-- what is round the player every 30 s.
 permissions { "players.teleport", "players.life.read", "players.life.falldamage", "players.animations.control",
               "players.screenfx", "world.environment", "network.events", "acl.read", "perspective.policy",
               "world.elevators", "elevators.read", "ui.vanilla.hud", "world.doors", "input.actions",
               "players.stats.apply", "players.damage.apply", "world.props", "audio.network", "world.effects",
               "audio.play", "camera.script", "players.local.visibility", "players.life.visibility", "players.life.ghost",
               "players.life.freeze", "voice.manage", "screen.effects", "player.travel", "players.controls", "world.devices", "session.menus",
-              "vehicles.read", "vehicles.adopt" }
+              "vehicles.read", "vehicles.adopt", "world.query" }

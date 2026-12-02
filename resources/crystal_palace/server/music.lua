@@ -11,7 +11,10 @@
 -- audio console or anywhere with /cp_music (the panel), or from the console: cp_music <all|floor:<id>|sector:<id>>
 -- <link|stop|clear|volume <0-100>>. The settings are kept in the resource's store (Open77.kvp) across restarts. Every
 -- change is logged with who made it and sent to every game; /cp_music status lists them.
-local VERSION = "0.31.0"
+-- r36.2 (0.31.1): the games' page can reach YouTube now (client/music.lua: the "media" policy); when YouTube refuses a
+-- video or playlist in a game (its owner does not allow it on other sites, it is gone...), the staff member who set it
+-- is told once, in game, to choose another link.
+local VERSION = "0.31.1"
 local cfg = CrystalPalace.config
 local mc = type(cfg.music) == "table" and cfg.music or {}
 local log, notify = CrystalPalace.log, CrystalPalace.notify
@@ -21,7 +24,7 @@ local KVP = type(Open77) == "table" and type(Open77.kvp) == "table" and Open77.k
 local STORE_KEY = "music:settings:v1"
 local MAX_LINK = math.floor(tonumber(mc.maxLinkLength) or 300)
 
-local S = { all = nil, floors = {}, sectors = {}, rev = 0 }
+local S = { all = nil, floors = {}, sectors = {}, rev = 0, setters = {} }
 local stats = { changes = 0, refused = 0, sent = 0, asked = 0, errors = {} }
 CrystalPalace.music = S
 
@@ -160,8 +163,9 @@ local function broadcast(why)
     pcall(TriggerClientEvent, "crystal_palace:music", -1, wire())
 end
 
---- A change from staff (or the console): apply, keep, tell every game. Returns true or false and why.
-function S.apply(scope, action, arg, by)
+--- A change from staff (or the console): apply, keep, tell every game. Returns true or false and why. byId: the staff
+--- member's player id (nil from the console), told if YouTube refuses what they set (r36.2).
+function S.apply(scope, action, arg, by, byId)
     if not ON then return false, "the palace's music is switched off (config.music.enabled)" end
     if scope ~= "all" and not scope:match("^floor:") and not scope:match("^sector:") then return false, "no such place: " .. tostring(scope) end
     local cur = slot(scope)
@@ -187,6 +191,7 @@ function S.apply(scope, action, arg, by)
         return false, "no such action: " .. tostring(action)
     end
     if not setSlot(scope, v) then return false, "no such place: " .. tostring(scope) end
+    if action == "play" then S.setters[scope] = { id = byId, video = v.video, list = v.list } end
     S.rev = S.rev + 1
     stats.changes = stats.changes + 1
     local kept = save()
@@ -247,7 +252,7 @@ RegisterNetEvent("crystal_palace:music:set", function(msg)
     local okN, p = pcall(Open77.players.get, id)
     if okN and type(p) == "table" and p.name then who = tostring(p.name) .. " (" .. id .. ")" end
     local arg = msg.action == "volume" and msg.volume or msg.link
-    local ok, res = S.apply(msg.scope, msg.action, arg, who)
+    local ok, res = S.apply(msg.scope, msg.action, arg, who, id)
     pcall(TriggerClientEvent, "crystal_palace:music:result", id, { ok = ok, why = not ok and res or nil, text = ok and res or nil,
         scope = msg.scope, panel = panelFor(id) })
     if ok then notify(id, "success", ("Music: %s -- %s"):format(scopeName(msg.scope), res), 5000)
@@ -263,6 +268,22 @@ RegisterNetEvent("crystal_palace:music:error", function(msg)
     stats.errors[key] = true
     mlog("player %d's game cannot play %s: YouTube error %s (%s)", id, tostring(msg.video or msg.list), tostring(msg.code),
         tostring(msg.why):sub(1, 120))
+    -- r36.2: whoever set it (still online) is told, once per video and error
+    if not (msg.video or msg.list) then return end
+    local told = {}
+    for scope, who in pairs(S.setters) do
+        local cur = slot(scope)
+        if who.id and not told[who.id] and cur and cur.on ~= false and ((msg.video and cur.video == msg.video) or (msg.list and cur.list == msg.list)) then
+            local okP, pl = pcall(Open77.players.get, who.id)
+            if okP and type(pl) == "table" then
+                told[who.id] = true
+                notify(who.id, "error", ("Music: YouTube will not play %s in players' games (%s) -- %s. Choose another link."):format(
+                    msg.list and ("the playlist " .. tostring(msg.list)) or ("the video " .. tostring(msg.video)), scopeName(scope),
+                    tostring(msg.why or ("error " .. tostring(msg.code))):sub(1, 90)), 9000)
+                mlog("told %s (%d) that YouTube will not play what they set for %s", tostring(pl.name or "?"), who.id, scopeName(scope))
+            end
+        end
+    end
 end)
 
 -- ------------------------------------------------------------------ the console and staff's chat

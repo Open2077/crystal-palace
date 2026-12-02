@@ -681,11 +681,24 @@ if E2E:
             sys.stdout.write(r.stderr[-3000:])
         # r36: the palace's music page (YouTube's player a stand-in; the staff's panel) in Chromium
         r = subprocess.run([sys.executable, os.path.join(here, "music_page_test.py"), res], capture_output=True, text=True)
-        print("== music page (r36: the hidden YouTube player in step with the server's clock, fades, the staff's panel)")
+        print("== music page (r36: the hidden YouTube player in step with the server's clock, fades, the staff's panel; "
+              "r36.2: served under Open77's strict and media policies)")
         sys.stdout.write(r.stdout)
         if r.returncode != 0:
             failures += max(1, sum(1 for line in r.stdout.splitlines() if line.startswith("  FAIL")))
             sys.stdout.write(r.stderr[-3000:])
+        # r36.2: the same page against the REAL YouTube (the network), under the policy the game makes it with
+        if os.environ.get("NO_NETWORK_TESTS"):
+            print("== the music page against the real YouTube: NO_NETWORK_TESTS set, skipped")
+        else:
+            r = subprocess.run([sys.executable, os.path.join(here, "music_youtube_live.py"), res], capture_output=True, text=True,
+                               timeout=240)
+            sys.stdout.write(r.stdout)
+            if r.returncode == 2:
+                print("   (no network to YouTube here: skipped)")
+            elif r.returncode != 0:
+                failures += max(1, sum(1 for line in r.stdout.splitlines() if line.startswith("  FAIL")))
+                sys.stdout.write(r.stderr[-3000:])
     except ImportError:
         print("== audio end to end: Playwright is not installed here, skipped")
     # ---------------------------------------------------------------------------------------------- lifts end to end

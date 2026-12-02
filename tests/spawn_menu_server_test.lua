@@ -147,14 +147,23 @@ check("r36 spawn menu: the shipped config has no join spawn and the menu on", cf
 check("r36 spawn menu: the start line says the join spawn is off",
     H.find("join spawn: off %(config%.spawn%.onJoin is not true%)") ~= nil)
 local cat, order = CrystalPalace.spawnMenuCatalogue()
-local wantPalace = { "skyport", "skydeck", "hotel", "foodhall", "arms", "cloudnine", "snow", "casino", "opera", "arrivals" }
+local wantPalace = { "skyport" }
 local palaceOk = true
 for _, id in ipairs(wantPalace) do
     local sp = cat[id]
     if not sp or sp.bucket ~= cfg.bucket or not CrystalPalace.onStation(sp.pos) then palaceOk = false end
 end
-check("r36 spawn menu: the palace's ten places, each on the station in its bucket", palaceOk, rowIds((function()
+check("r36 spawn menu: the palace's place (the Sky Port) on the station in its bucket", palaceOk, rowIds((function()
     local t = {} for _, id in ipairs(order) do t[#t + 1] = { id = id } end return t end)()))
+-- r36.2: the owner: "only the sky port needs to show as option for crystal palace in spawn menu"
+local palaceIds = {}
+for _, id in ipairs(order) do if cat[id] and cat[id].group == "THE CRYSTAL PALACE" then palaceIds[#palaceIds + 1] = id end end
+local droppedOk = true
+for _, id in ipairs({ "skydeck", "hotel", "foodhall", "arms", "cloudnine", "snow", "casino", "opera", "arrivals" }) do
+    if cat[id] then droppedOk = false end
+end
+check("r36.2 spawn menu: the palace offers only the Sky Port (the Sky Deck, hotel, Food Hall, Arms Market, Cloud Nine, "
+    .. "Snow Realm, casino, opera and old arrivals hall gone)", #palaceIds == 1 and palaceIds[1] == "skyport" and droppedOk, palaceIds)
 local cityN, cityOk = 0, true
 for _, id in ipairs(order) do
     local sp = cat[id]
@@ -169,12 +178,12 @@ end
 check("r36 spawn menu: NCX and every NCART station in Night City (outside its gates: the exit spot), in Night City's bucket",
     cat.ncx and cat.ncx.bucket == 0 and cat.ncx.pos.x == cfg.ncx.arrival.x and cityN == 19 and cityOk, { cityN, cityOk })
 check("r36 spawn menu: the start line counts the places by group",
-    H.find("spawn menu: on %-%- every join is offered 30 places %(THE CRYSTAL PALACE 10, NIGHT CITY 1, NCART STATIONS 19%) and "
+    H.find("spawn menu: on %-%- every join is offered 21 places %(THE CRYSTAL PALACE 1, NIGHT CITY 1, NCART STATIONS 19%) and "
         .. "staying where they are, once alive and still 1%.5 s %(not before 2%.5 s after the gate%), a framework's placement "
         .. "within 12 s of the gate landed and the screen free 2%.5 s; 60 s to choose") ~= nil,
     (function() for i = #H.logs, 1, -1 do if H.logs[i]:find("spawn menu: on") then return H.logs[i] end end end)())
 
--- 1. a joiner with no framework: offered once still and after placementWaitMs; picks the casino
+-- 1. a joiner with no framework: offered once still and after placementWaitMs; picks the Sky Port
 at(40, cfg.ncx.arrival, 0)
 TriggerEvent("onPlayerReady", "40", "")
 H.run(H.now + 6000)
@@ -185,20 +194,20 @@ local o40 = lastSent(40, "crystal_palace:spawn:offer")
 check("r36 spawn menu: offered after placementWaitMs to a player alive and still", o40 ~= nil and o40.at - 0 > 0)
 local rows = o40 and o40.payload.rows or {}
 check("r36 spawn menu: the rows: stay first (where they stand, in words), then the places -- ids, labels and details, no "
-    .. "coordinates", #rows == 31 and rows[1].id == "stay" and rows[1].detail == "Night City" and
-    find(rows, "casino") and find(rows, "casino").label == "Crystal Casino" and find(rows, "city_C09") ~= nil and
+    .. "coordinates", #rows == 22 and rows[1].id == "stay" and rows[1].detail == "Night City" and
+    find(rows, "skyport") and find(rows, "skyport").label == "Sky Port" and not find(rows, "casino") and find(rows, "city_C09") ~= nil and
     (function() for _, r in ipairs(rows) do if r.x or r.pos or r.y then return false end end return true end)(),
     { #rows, rows[1] and rows[1].detail })
 check("r36 spawn menu: the offer carries the choice's time and the quiet time", o40 and o40.payload.timeoutMs == 60000 and
     o40.payload.quietMs == 2500)
-check("r36 spawn menu: the offer is logged and mirrored", H.find("spawn menu: player 40 offered the menu %(the join; offer 1, token %d+%): 31 places") ~= nil and
+check("r36 spawn menu: the offer is logged and mirrored", H.find("spawn menu: player 40 offered the menu %(the join; offer 1, token %d+%): 22 places") ~= nil and
     mirrored(40, "offered the menu"))
 -- a pick before the menu is reported up is taken (the game may answer both at once); a wrong token is not
 H.deliver("crystal_palace:spawn:opened", 40, { token = o40.payload.token })
 H.run(H.now + 300)
 check("r36 spawn menu: the menu up starts the choice's clock (logged)", CrystalPalace.spawnMenuPhase(40) == "open" and
     H.find("spawn menu: player 40's game shows the menu %(") ~= nil, CrystalPalace.spawnMenuPhase(40))
-H.deliver("crystal_palace:spawn:choose", 40, { token = o40.payload.token + 99, id = "casino" })
+H.deliver("crystal_palace:spawn:choose", 40, { token = o40.payload.token + 99, id = "skyport" })
 H.run(H.now + 300)
 check("r36 spawn menu: a pick with another token is dropped", CrystalPalace.spawnMenuPhase(40) == "open" and
     H.find("spawn menu: player 40 sent a stray choice") ~= nil)
@@ -206,23 +215,25 @@ H.deliver("crystal_palace:spawn:choose", 40, { token = o40.payload.token, id = "
 H.run(H.now + 300)
 check("r36 spawn menu: an unknown place is dropped", CrystalPalace.spawnMenuPhase(40) == "open" and
     H.find("spawn menu: player 40 picked an unknown place \"nowhere\": dropped") ~= nil)
-H.deliver("crystal_palace:spawn:choose", 40, { token = o40.payload.token, id = "casino" })
-H.deliver("crystal_palace:spawn:choose", 40, { token = o40.payload.token, id = "hotel" })
+H.deliver("crystal_palace:spawn:choose", 40, { token = o40.payload.token, id = "skyport" })
+H.deliver("crystal_palace:spawn:choose", 40, { token = o40.payload.token, id = "ncx" })
 H.run(H.now + 400)
 local c40 = lastSent(40, "crystal_palace:spawn:close")
 check("r36 spawn menu: the pick takes the menu down at once (the place named)", c40 and c40.payload.reason == "chosen" and
-    c40.payload.place == "Crystal Casino")
+    c40.payload.place == "Sky Port")
 H.run(H.now + 3000)
-check("r36 spawn menu: the player is moved to the casino's point, in the palace's bucket (one pick only)",
-    near(40, points.casino) and P[40].bucket == cfg.bucket and #teleports == 1, posOf(40))
+local atDock40 = false
+for _, sp in ipairs(CrystalPalace.spawnSpots) do if near(40, sp.point) then atDock40 = true end end
+check("r36 spawn menu: the player is moved to a Sky Port dock's cabin, in the palace's bucket (one pick only)",
+    atDock40 and P[40].bucket == cfg.bucket and #teleports == 1, posOf(40))
 check("r36 spawn menu: the move is logged with the place and mirrored",
-    H.find("spawn menu: player 40 chose Crystal Casino %(casino%): moving them from %-3576%.3 383%.4 32%.1") ~= nil and
-    H.find("spawn menu: player 40 placed at Crystal Casino") ~= nil and mirrored(40, "placed at Crystal Casino"))
-check("r36 spawn menu: the player is told, with the palace's welcome", (notes[40] or {})[#(notes[40] or {}) - 1] == "Welcome to Crystal Casino." and
+    H.find("spawn menu: player 40 chose Sky Port %(skyport%): moving them from %-3576%.3 383%.4 32%.1") ~= nil and
+    H.find("spawn menu: player 40 placed at Sky Port") ~= nil and mirrored(40, "placed at Sky Port"))
+check("r36 spawn menu: the player is told, with the palace's welcome", (notes[40] or {})[#(notes[40] or {}) - 1] == "Welcome to Sky Port." and
     lastNote(40):find("Welcome aboard the Crystal Palace") ~= nil, table.concat(notes[40] or {}, " | "))
 H.run(H.now + 12000)
 check("r36 spawn menu: the join recorded once the guard is over", CrystalPalace.spawnMenuPhase(40) == nil and
-    H.find("join: player 40: placed at Crystal Casino") ~= nil)
+    H.find("join: player 40: placed at Sky Port") ~= nil)
 
 -- 2. the live server: a returning character put back by the framework the moment the gate opens (a 9 s respawn)
 at(41, PREGAME, 0)
@@ -352,7 +363,7 @@ check("r36 spawn menu: ... not twice while it is up", H.find("cp_spawnmenu: play
 check("r36 spawn menu: /spawnmenu is not a player command by default", H.commands.spawnmenu == nil)
 H.command("cp_status", 0, {})
 H.run(H.now + 500)
-check("r36 spawn menu: cp_status lists the menu's counts", H.find("status: spawn menu on: 30 places; offered %d+, shown %d+, chosen 3") ~= nil,
+check("r36 spawn menu: cp_status lists the menu's counts", H.find("status: spawn menu on: 21 places; offered %d+, shown %d+, chosen 3") ~= nil,
     (function() for i = #H.logs, 1, -1 do if H.logs[i]:find("status: spawn menu") then return H.logs[i] end end end)())
 check("r36 spawn menu: no move was tried while a player was not alive", tpWhileNotAlive == 0, tpWhileNotAlive)
 check("r36 spawn menu: no Lua errors", (H.errors or 0) == 0, H.errors)

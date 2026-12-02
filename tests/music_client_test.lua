@@ -1,4 +1,4 @@
--- crystal_palace client: the palace's music in a player's game (r36, 0.31.0: client/music.lua). Run by run_tests.py after
+-- crystal_palace client: the palace's music in a player's game (r36, 0.31.1: client/music.lua). Run by run_tests.py after
 -- harness.lua and shared/station.lua, with client/clock.lua and client/music.lua. The page (web/music.html) is a recorder
 -- that can say it is ready; the server's settings and clock arrive as network events; the player walks between places.
 local UNIX = 1796000000.0
@@ -30,8 +30,13 @@ Open77 = {
     notify = function() return true end,
 }
 function RegisterKeyMapping(id, name, key, fn) _G.KEYS = _G.KEYS or {} _G.KEYS[id] = fn return true, key end
+FAIL_ASKS = 0      -- r36.2: this many of the music asks are refused the way a resource still being prepared is
 function TriggerServerEvent(name, payload)
     out[#out + 1] = { name = name, payload = payload, at = H.now }
+    if name == "crystal_palace:music?" and FAIL_ASKS > 0 then
+        FAIL_ASKS = FAIL_ASKS - 1
+        return false, "resource_preparing"
+    end
     if name == "crystal_palace:clock" then
         SetTimeout(40, function() H.deliver("crystal_palace:clock", nil, { unix = UNIX + H.now / 1000, t = payload.t, n = payload.n }) end)
     end
@@ -61,9 +66,15 @@ local function wire(t)
 end
 
 at(pts.foodHall)
+FAIL_ASKS = 1
 run(3000)
-check("r36 music client: the start line (the speakers, the console)", H.find("music: 0%.31%.0: a hidden YouTube player plays what the server sets where the player stands; 3 speaker%(s%) in the layout %(louder near them%)") ~= nil)
+check("r36 music client: the start line (the speakers, the console)", H.find("music: 0%.31%.1: a hidden YouTube player plays what the server sets where the player stands; 3 speaker%(s%) in the layout %(louder near them%)") ~= nil)
 check("r36 music client: the game asks the server for the settings", sent("crystal_palace:music?") == 1)
+check("r36.2 music client: the first ask refused (the resource still being prepared) is logged",
+    H.find("music: asking the server for the palace's music failed %(try 1%): resource_preparing") ~= nil)
+run(5000)
+check("r36.2 music client: ... and the game asks again 5 s later (the settings never came)", sent("crystal_palace:music?") == 2 and
+    H.find("music: asked the server for the palace's music again %(try 2%)") ~= nil)
 check("r36 music client: no page while nothing plays", #pages == 0)
 
 -- 1. the palace plays a video: the page is made and told (the id, the moment it was set, the server's time)
@@ -73,12 +84,18 @@ run(1100)
 local p = page()
 check("r36 music client: a setting where the player stands makes the page (web/music.html, transparent, visible)", p and
     p.opts.entry == "web/music.html" and p.opts.transparent == true and p.opts.visible == true)
+check("r36.2 music client: ... with Open77's media policy (the default strict one refuses YouTube's player script and frame)",
+    p and p.opts.policy == "media" and H.find("music: the music page made %(web/music.html, policy media") ~= nil, p and p.opts.policy)
 p:emit("music:hello")
 run(1100)
 local pl = lastPage("music:play")
 check("r36 music client: the page is told to play the palace's video from its moment on the server's clock", pl and pl.video == "dQw4w9WgXcQ" and
     pl.since == since and type(pl.now) == "number" and math.abs(pl.now - (UNIX * 1000 + H.now)) < 5000, pl)
 check("r36 music client: by a speaker (2 m): the setting's volume (40%)", pl and pl.volume == 40, pl and pl.volume)
+run(6000)
+local asks = sent("crystal_palace:music?")
+run(11000)
+check("r36.2 music client: once the settings came, no more asks", sent("crystal_palace:music?") == asks and asks <= 3, asks)
 
 -- 2. walking away from the speakers turns it down, not off (35% far from them)
 at({ x = pts.foodHall.x + 20, y = pts.foodHall.y - 15, z = pts.foodHall.z })
@@ -149,7 +166,13 @@ p:emit("music:state", { state = "error", code = 150, why = "its owner does not a
 run(50)
 check("r36 music client: an error from YouTube goes to the server once (and is logged)", sent("crystal_palace:music:error") == 1 and
     H.find("music: YouTube cannot play dQw4w9WgXcQ here: error 150") ~= nil)
-check("r36 music client: no Lua errors", (H.errors or 0) == 0 and H.find("failed") == nil, H.find("failed") and H.logs[H.find("failed")])
+-- 8. nothing set anywhere (staff cleared it all): quiet, and the log says how to set it
+wire({ rev = 9, floors = {}, sectors = {} })
+run(1100)
+check("r36.2 music client: nothing set anywhere: the log says the palace is quiet until staff set a link",
+    H.find("music: nothing is set anywhere: the palace is quiet until staff set a YouTube link") ~= nil)
+check("r36 music client: no Lua errors", (H.errors or 0) == 0 and H.find("tick failed") == nil and H.find("failed here") == nil and
+    H.find("never answered") == nil, H.find("tick failed") and H.logs[H.find("tick failed")])
 return results
 end
 
