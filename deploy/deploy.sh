@@ -97,9 +97,18 @@ log "Crystal Palace deploy -- kit=$KIT target=$TARGET unit=$UNIT host=$(hostname
 # r29.1: the station list's own door entries only (a line that starts with one) -- r29's NCART stations name the
 # doors of their entrances again (door = { id = "D717", ... }), which the server does not count twice
 KIT_DOORS="$(grep -cE '^[[:space:]]*\{ id = "D[0-9]+"' "$KIT/resources/crystal_palace/shared/station.lua" || true)"
-KIT_TABLES="$(grep -cE '^      id = "([GL][0-9]{3}|P[0-9]{2})",' "$KIT/resources/crystal_palace_games/shared/tables.lua" || true)"
+KIT_TABLE_ROWS="$(grep -cE '^      id = "([GL][0-9]{3}|P[0-9]{2})",' "$KIT/resources/crystal_palace_games/shared/tables.lua" || true)"
+# r36: the slot machines (shared/slots_data.lua, one line each) join the table list as one-seat tables of the game
+# "slots" when the resource loads (shared/slots.lua): the server's start line counts them with the tables. r36's first
+# Staging deploy put itself back here: it counted the table list alone (260) where the server ran 1796 (1536 machines)
+KIT_SLOTS=0
+if [ -f "$KIT/resources/crystal_palace_games/shared/slots_data.lua" ]; then
+  KIT_SLOTS="$(grep -cE '^  \{ "S[0-9]+", ' "$KIT/resources/crystal_palace_games/shared/slots_data.lua" || true)"
+fi
+KIT_TABLES=$(( ${KIT_TABLE_ROWS:-0} + ${KIT_SLOTS:-0} ))
 # r29: the games the kit's table list has (pool joined the five card and dice games), as the start line names them
-KIT_GAMES="$({ grep -oE '^      game = "[a-z]+",' "$KIT/resources/crystal_palace_games/shared/tables.lua" || true; } | sed -E 's/.*"([a-z]+)".*/\1/' | sort -u | paste -sd, - | sed 's/,/, /g')"
+# (r36: slots too, when the kit has machines)
+KIT_GAMES="$({ { grep -oE '^      game = "[a-z]+",' "$KIT/resources/crystal_palace_games/shared/tables.lua" || true; } | sed -E 's/.*"([a-z]+)".*/\1/'; if [ "${KIT_SLOTS:-0}" -gt 0 ]; then echo slots; fi; } | sort -u | paste -sd, - | sed 's/,/, /g')"
 # r29: NCART's stations (the station list's ncart.stations)
 KIT_NCART_STATIONS="$(grep -cE '^            NC[0-9]+ = \{ line = ' "$KIT/resources/crystal_palace/shared/station.lua" || true)"
 # r22: the VIP rooms -- their tables (vip = true in the table list) and their sectors (guard "vip" in the station list)
@@ -128,7 +137,7 @@ KIT_DOCKS="$(grep -cE '^            \{ n = [0-9]+, rot = [0-9.]+, gate = "D[0-9]
 KIT_CCTV_CAMERAS="$(grep -cE '^            \{ id = "CAM[0-9]+", name = ' "$KIT/resources/crystal_palace/shared/station.lua" || true)"
 KIT_CCTV_SCREENS="$(grep -cE '^            \{ n = [0-9]+, x = [-0-9.]+, y = [-0-9.]+, z = [-0-9.]+, nx = ' "$KIT/resources/crystal_palace/shared/station.lua" || true)"
 [ "$KIT_CCTV_CAMERAS" -gt 0 ] && log "kit: the palace's CCTV (r28b): ${KIT_CCTV_CAMERAS} camera(s) and ${KIT_CCTV_SCREENS} screen(s) of the dome's video wall in its station list"
-log "kit: crystal_palace_games $(sed -n 's/^version "\(.*\)"/\1/p' "$KIT/resources/crystal_palace_games/open77.lua") (${KIT_TABLES} tables in its table list, ${KIT_VIP_TABLES} of them for VIP members)"
+log "kit: crystal_palace_games $(sed -n 's/^version "\(.*\)"/\1/p' "$KIT/resources/crystal_palace_games/open77.lua") (${KIT_TABLES} tables: ${KIT_TABLE_ROWS} in its table list and ${KIT_SLOTS} slot machines; ${KIT_VIP_TABLES} of them for VIP members)"
 log "kit: crystal_palace $(sed -n 's/^version "\(.*\)"/\1/p' "$KIT/resources/crystal_palace/open77.lua") (${KIT_DOORS} doors, ${KIT_VIP_SECTORS} VIP rooms, ${KIT_SNAKES} snakes and ${KIT_IGUANAS} iguanas, ${KIT_BRENDANS} Brendan machines in its station list and ${KIT_BRENDAN_CLIPS} clips of his voice, ${KIT_AIRLOCKS} airlock(s) in its config), world package $(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(d["sha256"][:16], d["bytes"], "bytes, exported", d["exportedUtc"])' "$KIT/resources/crystal_palace_world/ncwe-export.json")"
 
 # ---------------------------------------------------------------- 1. checks
@@ -457,6 +466,10 @@ airlockline="$(grep -a -m1 -E '\[crystal_palace\] airlock: (on|off) -- [0-9]+ do
 scannersline="$(grep -a -m1 -E '\[crystal_palace\] scanners: (on|off) -- [0-9]+ checkpoint\(s\)' <<<"$out" || true)"
 shuttlesline="$(grep -a -m1 -E '\[crystal_palace\] shuttle: [0-9]+ shuttle\(s\), one at each dock' <<<"$out" || true)"
 spawndocksline="$(grep -a -m1 -E "\[crystal_palace\] join spawn: joiners take turns between [0-9]+ docks' cabins" <<<"$out" || true)"
+# r36: the spawn menu (server/spawn.lua), the palace's music (server/music.lua) and the opera's seats (server/opera.lua)
+menuline="$(grep -a -m1 -E '\[crystal_palace\] spawn menu: (on|off)' <<<"$out" || true)"
+musicline="$(grep -a -m1 -E '\[crystal_palace\] music: [0-9.]+ (on|OFF)' <<<"$out" || true)"
+operaline="$(grep -a -m1 -E '\[crystal_palace\] opera: [0-9]+ seats to sit in' <<<"$out" || true)"
 [ -n "$cctvline" ] || cctvline="$(grep -a -m1 -E '\[crystal_palace\] cctv: (on|OFF \(config\.cctv\.enabled\)) -- [0-9]+ camera\(s\)' <<<"$out" || true)"
 [ -n "$provline" ] || provline="$(grep -a -m1 -E "\[resource:$CCTV_PROVIDER\] (started|failed)" <<<"$out" || true)"
 cctvsetup="$(grep -a -m1 -E '\[crystal_palace\] cctv: set up \(' <<<"$out" || true)"
@@ -506,6 +519,9 @@ log "airlock   : ${airlockline:-<not seen>}"
 log "scanners  : ${scannersline:-<not seen>}"
 log "shuttles  : ${shuttlesline:-<not seen>}"
 log "spawn docks: ${spawndocksline:-<not seen>}"
+log "spawn menu: ${menuline:-<not seen>}"
+log "music     : ${musicline:-<not seen>}"
+log "opera     : ${operaline:-<not seen>}"
 log "cctv      : ${cctvline:-<not seen>}"
 [ "$CCTV_ENABLE" = 0 ] || log "cctv svc  : ${provline:-<not seen>}"
 log "cctv set up: ${cctvsetup:-<not seen>}"
@@ -540,7 +556,7 @@ grep -q 'started' <<<"$games" || put_back "crystal_palace_games did not start"
 # table list than the kit's
 [ -n "$gamesline" ] || put_back "crystal_palace_games did not log its start line (a server script failed to load?)"
 RUN_TABLES="$(sed -n 's/.*\[crystal_palace_games\] crystal_palace_games [0-9.]* (tables [^)]*): \([0-9][0-9]*\) tables.*/\1/p' <<<"$gamesline" | head -n 1)"
-[ "${RUN_TABLES:-x}" = "$KIT_TABLES" ] || put_back "crystal_palace_games runs ${RUN_TABLES:-?} tables, the kit's table list has $KIT_TABLES"
+[ "${RUN_TABLES:-x}" = "$KIT_TABLES" ] || put_back "crystal_palace_games runs ${RUN_TABLES:-?} tables, the kit has $KIT_TABLES ($KIT_TABLE_ROWS in its table list and $KIT_SLOTS slot machines)"
 # ...and names the games whose scripts loaded: a game that failed to load is named MISSING (its tables stay closed)
 # r22: ...and how many of them seat VIP members only (the VIP rooms'): another count = another table list
 if [ "${KIT_VIP_TABLES:-0}" -gt 0 ]; then
@@ -695,8 +711,34 @@ if [ -f "$KIT/resources/crystal_palace/server/scanners.lua" ]; then
     *) log "shuttles (r28): ${shuttlesline##*shuttle: }" ;;
   esac
   case "$spawndocksline" in
-    "") log "the join spawn: one dock (config.spawn.docks off, or the spawn point is not at the Sky Port)" ;;
+    "")
+      case "$spawnline" in
+        *"join spawn: off"*) log "the join spawn is off (r36: every joiner is offered the spawn menu instead)" ;;
+        *) log "the join spawn: one dock (config.spawn.docks off, or the spawn point is not at the Sky Port)" ;;
+      esac ;;
     *) log "the join spawn (r28): ${spawndocksline##*join spawn: }" ;;
+  esac
+fi
+# r36: the spawn menu, the palace's music and the opera's seats log their start lines: none = that module did not load.
+# The rest of the palace runs without them: a warning each, not undone
+if [ -f "$KIT/resources/crystal_palace/client/spawn.lua" ]; then
+  case "$menuline" in
+    *"spawn menu: on"*) log "the spawn menu (r36): ${menuline##*spawn menu: on -- }" ;;
+    "") log "WARNING: crystal_palace did not log its spawn menu line (r36, server/spawn.lua): joiners may not be offered the menu" ;;
+    *) log "the spawn menu (r36): ${menuline##*spawn menu: }" ;;
+  esac
+fi
+if [ -f "$KIT/resources/crystal_palace/server/music.lua" ]; then
+  case "$musicline" in
+    *" on: "*) log "the palace's music (r36): ${musicline##*music: }" ;;
+    "") log "WARNING: crystal_palace's music did not log its start line (server/music.lua failed to load?): the speakers stay quiet" ;;
+    *) log "WARNING: the palace's music is OFF in this config (config.music.enabled): ${musicline##*music: }" ;;
+  esac
+fi
+if [ -f "$KIT/resources/crystal_palace/server/opera.lua" ]; then
+  case "$operaline" in
+    "") log "WARNING: crystal_palace's opera seats did not log their start line (server/opera.lua failed to load?): nobody can sit down in the opera" ;;
+    *) log "the opera's seats (r36): ${operaline##*opera: }" ;;
   esac
 fi
 # r28b: the palace's CCTV (server/cctv.lua): the kit's cameras, live on the dome's video-wall screens through Open77's
@@ -808,7 +850,16 @@ done
 # ---------------------------------------------------------------- 6. report
 log "step 6/6: done"
 grep -a -E 'crystal_palace|preloads .*crystal|listening on UDP|ERR\]|FTL\]' <<<"$out" | redact | tail -n 20 | sed 's/^/    | /' || true
-log "in game: every player who joins starts on the Sky Deck (\"Here\"); /shuttle (or /cp_shuttle) anywhere on the station flies down to NCX Spaceport's terminal, seated, and at NCX (the terminal, the gate or the pad) flies back up; /cp_where names your sector"
+case "$spawnline" in
+  *"join spawn: off"*) log "in game (r36): every player who joins is offered the spawn menu (the palace's places, Night City, the NCART stations -- or staying where they are); /shuttle (or /cp_shuttle) anywhere on the station flies down to NCX Spaceport's terminal, seated, and at NCX (the terminal, the gate or the pad) flies back up; /cp_where names your sector" ;;
+  *) log "in game: every player who joins starts on the Sky Deck (\"Here\"); /shuttle (or /cp_shuttle) anywhere on the station flies down to NCX Spaceport's terminal, seated, and at NCX (the terminal, the gate or the pad) flies back up; /cp_where names your sector" ;;
+esac
+if [ -f "$KIT/resources/crystal_palace/server/music.lua" ]; then
+  log "in game (r36): the palace's music -- staff at the audio console in the Head Admin Dome (or /cp_music) paste a YouTube link for the whole palace, a floor or a sector and set its volume; it plays from the speakers up in the corners for everyone there (/palacemusic: what plays where you stand)"
+fi
+if [ -f "$KIT/resources/crystal_palace/server/opera.lua" ]; then
+  log "in game (r36): the Holo Opera House -- E at a seat sits down (E again stands up), an aisle down the middle, a lift in each tower; NCART: a lift down to every platform; the slot machines in the Galleria Casino (four games); the Medbay's rooms and the Palace Core's engineering; /palacemap shows each level in 3D"
+fi
 log "in game: /room on the station checks you into the Grand Hotel (a private copy of your room); /room leave, /room invite <id>, /room visit <id>"
 log "in game (operator): /cp_go = Sky Port, /cp_back = NCX, /cp_status = report in the server log, /cp_debug = sector toasts, /cp_rooms = the hotel, /cp_spawn [id] = put a player at the join spawn, /cp_spawn on|off = the join spawn itself, /cp_seat [seat] [forward] [up] = try the shuttle seat posture (/cp_seat off)"
 log "in game (operator): /cp_lifts = the station's lifts in the server log, /cp_lifts call <lift> <floor> = send one (a test with two games: both see it go), /cp_lifts forget <lift|all> = learn a lift's hash again"

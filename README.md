@@ -15,7 +15,7 @@
   <img alt="World" src="https://img.shields.io/badge/world-1.0.33%20%2B%20casino%201.0.4%20%2B%20lights%201.0.6%20%2B%20skyport%201.0.2%20%2B%20ncart%201.0.5%20%2B%20xmas%201.0.2%20%2B%20theater%201.0.1%20(r36)-0b1220?style=flat-square&labelColor=ff40be&color=0b1220">
   <img alt="Resource" src="https://img.shields.io/badge/crystal__palace-0.31.0-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
   <img alt="Games" src="https://img.shields.io/badge/crystal__palace__games-1.3.0-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
-  <img alt="Tests" src="https://img.shields.io/badge/tests-3788%20passing-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-3792%20passing-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
 </p>
 
 ---
@@ -904,8 +904,10 @@ What `deploy.sh` does. Every step goes to `/var/log/crystal-palace/deploy-<time>
    that ask for a skill: on ...`), and (r21) the table games' line, with as many tables as the kit's table list has
    and all five games loaded (`crystal_palace_games 1.1.0 (tables r22): 253 tables (17 for VIP members), 1113 seats,
    20 cashier windows; games: baccarat, blackjack, craps, poker, roulette`; a game whose script failed is named
-   `MISSING`; r22: as many VIP tables as the kit's list has), and (r22) the guards line: every guarded sector has its
-   guard's settings (one without would be open to everyone) and the VIP rooms' guard holds the kit's three rooms
+   `MISSING`; r22: as many VIP tables as the kit's list has; r36: the slot machines count as tables -- the kit's table
+   list and its machines together, `1796 tables` with 1536 machines -- and `slots` is among the games), and (r22) the
+   guards line: every guarded sector has its guard's settings (one without would be open to everyone) and the VIP
+   rooms' guard holds the kit's three rooms
    (`guards: crew 1 (eject), dome 3 (eject), ..., vip 3 (out)`), and (r23) the Terrarium's line with the kit's
    snakes and iguanas, and (r25) Brendan's line with as many machines as the kit's station list has (`brendan: on --
    16 machines, ... chat listening`; `off` or a chat not listening is a warning), and (r26) the airlock's line with
@@ -2593,7 +2595,7 @@ fractions of a millisecond like the real one:
 ```bash
 python3 -m pip install lupa
 python3 tests/run_tests.py resources/crystal_palace world/crystal_palace.layout.json
-# ... 3788 checks, "ALL PASS" (the table's screen is checked in Chromium when Playwright is installed)
+# ... 3792 checks, "ALL PASS" (the table's screen is checked in Chromium when Playwright is installed)
 ```
 
 They cover:
@@ -3252,7 +3254,9 @@ screen; the music's server and client; the spawn menu; the base game's pieces of
 through car by car and its props kept; the opera's foyer as the game draws it with the towers' lifts' shafts in the
 scene (`tests/model_faces.py`: its eyes on the lifts' lobbies, none where the stairs' landings were); and
 `tests/maps3d_test.py`: station.lua's 3D boxes and tilts as `generator/mapview.py` has them, and every map board's post
-found on its picture where the game's formula puts the board.
+found on its picture where the game's formula puts the board. r36.1: the deploy rehearsal's table games' start line is
+the one the kit's own server scripts log (loaded in lupa in the order of its manifest), so the kit's table count is
+checked against what its code runs -- with the slot machines -- and a server running another count is put back.
 
 ## Repository layout
 
@@ -3605,6 +3609,7 @@ crystal-palace/
 
 | Kit | World | Resource | Highlights |
 |---|---|---|---|
+| r36.1 | 1.0.33 + casino 1.0.4 + lights 1.0.6 + skyport 1.0.2 + ncart 1.0.5 + xmas 1.0.2 + theater 1.0.1 (r36) | 0.31.0 + games 1.3.0 (r36) | The deploy kit: r36's first Staging deploy put itself back -- `deploy.sh` counted the casino's table list (260 tables) where the server runs 1796 (r36's 1536 slot machines join the tables as the resource loads). It counts the machines now and names `slots` among the games, reports the spawn menu's, the music's and the opera's start lines, and says when the join spawn is off (the spawn menu instead). `tests/deploy_rehearsal.py` takes the table games' start line from the kit's own server scripts (it had carried r29's forward by hand, so it passed) and puts back a server running another count; with r36's kit it puts itself back as the real server did. 3792 checks pass. |
 | r36 | 1.0.33 + casino 1.0.4 + lights 1.0.6 + skyport 1.0.2 + ncart 1.0.5 + xmas 1.0.2 + theater 1.0.1 | 0.31.0 + games 1.3.0 | The server owner's r36 list ([how](#the-owners-r36-list-r36)): **the opera** -- solid seats (E sits you down), an aisle down the middle, the doorways' floors, a lift in each tower, statues in the foyer; **NCART** -- a lift to every platform instead of the stairs, no doors in the halls' way, the offices' desks turned round and dressed, solid planters, no occluders round the stations, the car onto another line by itself (no "waiting for Penthouse Line next", no black screen); **the Medbay's rooms**; **the Palace Core's engineering**; **the palace's music** (997 speakers, YouTube links per sector, floor or palace from the dome's console); **four slot games**; pool's shots fixed, Cloud Nine's cue rail and hanging lamps; **a spawn menu**; the base game's quest tracker, radioport, NCART gates and trains off; the city NCART's exits outside the gates and the chosen stop shown; the maintenance level's CCTV wall; the penthouse walkways' trees gone; the Christmas train's tunnel and kept props; **the 3D map**. 3788 checks pass, 758 of them world checks, 88 model checks, 9 of the canes and bows and 4 of the 3D map. |
 | r35 | 1.0.32 + casino 1.0.3 + lights 1.0.5 + skyport 1.0.2 + ncart 1.0.4 + xmas 1.0.1 + theater 1.0.0 | 0.30.0 + games 1.2.0 | From the server owner: "still isnt looking right at lower fps it is like stuttering", "add the cloud nine roof clouds to the skydeck glass dome roof at the top in the circle", "fix the candy cains having pixelated stripes around it", "fix the bowties not looking like bowties on the candy canes and presents". **The ride paced**: each frame's step about the same however unevenly the frames come, never far off the server's clock; the trains, the platform doors' leaves and the sound emitters kept instead of spawned while riding; the board's clock no longer fails (no `os` in the game's Lua), the emitters placed. **Cloud Nine's clouds** in the Sky Deck dome's crown (218, lit from under). **Candy canes** with true spiral stripes, **ribbon bows** on the canes and presents ([how](#ncart-paced-the-domes-clouds-candy-canes-and-bows-r35)). 3466 checks pass, 705 of them world checks, 86 model checks and 7 of the canes and bows. |
 | r34 | 1.0.32 + casino 1.0.3 + lights 1.0.5 + skyport 1.0.1 + ncart 1.0.4 + xmas 1.0.0 + theater 1.0.0 | 0.29.0 + games 1.2.0 | From the server owner: "the glass barrier needs to cover the carts fully wrapping around them", "the ncart tv is now showing a black page", "when riding in cart it still is shaking around on this laptop on low fps optimize it so it stays smooth on low fps". **The glass** from the platform's floor to the ceiling, a transom over every doorway; **the boards** watched until their picture is there (else the web page, else the station's own NCART timetable devices, back in the world package -- never black), the car's screens the same; **the ride smooth at a low frame rate**: the spurs' turn smooth (no 5.8-degree steps), the front window's body in the first car (no shake on the curves), a frame drawn off the car logged ([how](#ncart-smooth-at-a-low-frame-rate-boards-never-black-glass-to-the-ceiling-r34)). 3434 checks pass, 698 of them world checks and 86 model checks. |

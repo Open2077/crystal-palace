@@ -14,6 +14,12 @@ runs the whole kit the way the Windows runner does on the server, as root, with 
     run, r29's as it was, otherwise (the put-back);
   * the server's status and resource-set queries (CP_QUERY_URL): a small HTTP server on 127.0.0.1.
 
+r36: the table games' start line is the one the kit's own server scripts log (kit_games_line: in lupa, as the server
+loads them) -- r36's first Staging deploy put itself back over it: the line carried forward from r29 said 260 tables, the
+real server ran 1796 (the slot machines join the tables as the resource loads) and deploy.sh had counted the table list
+alone; here it passed. The palace's other start lines are r36's as the real Staging server logged them (2026-12-02),
+with the spawn menu's, the music's and the opera's as their code logs them in tests/run_tests.py's runs.
+
 Cases: the kit as built goes in over r29 (exit 0, every package installed and listed, nothing put back); a server whose
 doors differ from the kit's list is put back (the earlier resources and server.jsonc restored byte for byte, the opera
 house's package taken out, the rollback's own checks passed); a package that does not start (r30: the opera house's)
@@ -103,9 +109,64 @@ R32_TRACKS = ("RS 15186.0, PH 14912.0)",
               "each track, B's half a lap after A's; to another line: the near track's (A) train")
 
 
-def new_run(mutate=None):
+# r36: the palace's start lines where r36's differ (as the real Staging server logged them on 2026-12-02; the spawn
+# menu's, the music's and the opera's as their code logs them in tests/run_tests.py's runs)
+R36_SPAWN = "[crystal_palace] join spawn: off (config.spawn.onJoin is not true)"
+R36_MENU = ("[crystal_palace] spawn menu: on -- every join is offered 30 places (THE CRYSTAL PALACE 10, NIGHT CITY 1, NCART "
+            "STATIONS 19) and staying where they are, once alive and still 1.5 s (not before 2.5 s after the gate), a "
+            "framework's placement within 12 s of the gate landed and the screen free 2.5 s; 60 s to choose (then they stay), "
+            "an offer never shown given up after 420 s, offered again after a later placement up to 2 times; /cp_spawnmenu <id>")
+R36_MUSIC = ("[crystal_palace] music: 0.31.0 on: 9 floor(s), sectors by the layout; 0 setting(s) kept from before; staff: "
+             "crystal_palace.staff, crystal_palace.admin, command.cp_go or /cp_music; everyone: /palacemusic")
+R36_OPERA = ("[crystal_palace] opera: 8970 seats to sit in (338 runs, 88 in the boxes): E takes the nearest free one within "
+             "4.5 m, E again stands up")
+R36 = (("started 0.25.1: build r30,", "started 0.26.0: build r36,"), (", 169 sectors,", ", 182 sectors,"),
+       ("lifts: 8 station lifts,", "lifts: 35 station lifts,"),
+       ("lifts: 0 of 8 lifts adopted at start", "lifts: 2 of 35 lifts adopted at start"),
+       ("ncart: 0.25.1: 4 lines,", "ncart: 0.31.0: 4 lines,"),
+       ("rides in the train (the body moved every 2000 ms)", "rides in the train (the body moved by the rider's game every "
+        "frame; by this server every 2000 ms if not)"),
+       ("city: 0.27.0: 19 stations", "city: 0.31.0: 19 stations"),
+       ("doors: 730 door(s) on the station (r29)", "doors: 730 door(s) on the station (r36)"))
+
+
+def kit_games_line(kit):
+    """r36: crystal_palace_games' start line as the kit's own server scripts log it: its shared and server scripts in
+    the order of the kit's open77.lua, in lupa on Lua 5.4 without os, io and load (as Open77 runs them), the platform
+    stood in for by tests/games_server_test.lua's stand-ins; its thread run once."""
+    try:
+        from lupa.lua54 import LuaRuntime
+    except ImportError:
+        from lupa import LuaRuntime
+    g = os.path.join(kit, "resources", "crystal_palace_games")
+    man = open(os.path.join(g, "open77.lua")).read()
+    shared = re.findall(r'^shared_script "([^"]+)"', man, re.M)
+    server = re.findall(r'^server_script "([^"]+)"', man, re.M)
+    lua = LuaRuntime(unpack_returned_tuples=True)
+    lua.globals().py_json_decode = lambda text: lua.table_from(json.loads(text), recursive=True)
+    lua.execute("json = { decode = function(text) return py_json_decode(text) end }")
+    lua.execute(open(os.path.join(HERE, "harness.lua")).read())
+    lua.execute("H_OS, H_IO, H_LOAD, H_DEBUG = os, io, load, debug")
+    lua.execute("os, io, debug, package, dofile, loadfile, load, require = nil, nil, nil, nil, nil, nil, nil, nil")
+    ld = lua.eval("function(s, n) local f, e = H_LOAD(s, n) if not f then error(e) end return f() end")
+    for f in shared:
+        ld(open(os.path.join(g, f)).read(), "@" + f)
+    ld(open(os.path.join(HERE, "games_server_test.lua")).read(), "@games_server_test.lua")
+    for f in server:
+        ld(open(os.path.join(g, f)).read(), "@" + f)
+    lua.eval("H.run")(1000)
+    logs = lua.eval("H.logs")
+    lines = [logs[i] for i in range(1, len(logs) + 1)]
+    for line in lines:
+        m = re.search(r"\[crystal_palace_games\] (crystal_palace_games [0-9.]+ \(tables .*)$", line)
+        if m:
+            return m.group(1)
+    raise RuntimeError("the kit's crystal_palace_games logged no start line: %s" % lines[-5:])
+
+
+def new_run(mutate=None, games_line=None):
     """What the kit's crystal_palace logs as it starts: r29's start lines carried forward to r30 (r33: with NCART in
-    Night City's)."""
+    Night City's; r36: r36's, and the table games' line the kit's own code logs)."""
     text = r29_run()
     for a, b in (R32_TRACKS, ("0.24.0", "0.25.1"), ("build r29", "build r30"), (", 167 sectors,", ", 169 sectors,"), R30_NCART,
                  R33_CITY,
@@ -124,6 +185,20 @@ def new_run(mutate=None):
                   "2026-11-28 18:28:34.210 +00:00 [INF] [resource:crystal_palace_world] started generation=1")):
         assert text.count(a) >= 1, a
         text = text.replace(a, b)
+    for a, b in R36:
+        assert text.count(a) >= 1, a
+        text = text.replace(a, b)
+    # r36: the join spawn is off (the spawn menu instead); the music and the opera's seats log their start lines
+    text, n1 = re.subn(r"\[crystal_palace\] join spawn: on -- .*", lambda _: R36_SPAWN, text)
+    text, n2 = re.subn(r"\[crystal_palace\] join spawn: joiners take turns between .*",
+                       lambda m_: R36_MENU, text)
+    assert n1 == 1 and n2 == 1, (n1, n2)
+    text = re.sub(r"(?m)^(.*\[resource:crystal_palace\] )\[crystal_palace\] spawn menu: on -- .*$",
+                  lambda m_: m_.group(0) + "\n" + m_.group(1) + R36_MUSIC + "\n" + m_.group(1) + R36_OPERA, text)
+    if games_line:
+        text, n3 = re.subn(r"(\[crystal_palace_games\] )crystal_palace_games [0-9.]+ \(tables .*", lambda m_: m_.group(1) + games_line,
+                           text)
+        assert n3 == 1, n3
     for a, b in (mutate or []):
         assert a in text, a
         text = text.replace(a, b)
@@ -213,7 +288,7 @@ def rehearse(name, kit_tgz, mutate=None, players=0):
     with tarfile.open(kit_tgz) as t:
         t.extractall(kit, filter="data")
     target = make_server(w, kit)
-    open(os.path.join(w, "new_run.log"), "w").write(new_run(mutate) + "\n")
+    open(os.path.join(w, "new_run.log"), "w").write(new_run(mutate, kit_games_line(kit)) + "\n")
     open(os.path.join(w, "old_run.log"), "w").write(old_run())
     sc = os.path.join(w, "systemctl")
     open(sc, "w").write(SYSTEMCTL)
@@ -264,7 +339,7 @@ def main():
           re.findall(r".*crystal_palace_theater.*", out)[:4])
     for want in ("doors: 730 door(s) on the station", "NCART", "players connected: 0", "check-config: exit 0 (valid)",
                  "resources started: 83 (before: 82)", "Required mods: 7 declared",
-                 "city ncart: 2026-11-28 18:28:33.973 +00:00 [INF] [resource:crystal_palace] [crystal_palace] city: 0.27.0: 19 "
+                 "city ncart: 2026-11-28 18:28:33.973 +00:00 [INF] [resource:crystal_palace] [crystal_palace] city: 0.31.0: 19 "
                  "stations, 6 lines",
                  "ncart trks: 2026-11-28 18:28:33.970 +00:00 [INF] [resource:crystal_palace] [crystal_palace] ncart: tracks: PL: "
                  "A 1756.8 m, B 1794.5 m (6.0 m outside)"):
@@ -275,10 +350,26 @@ def main():
     check("...no warnings at all", "WARNING" not in out, re.findall(r"WARNING: .*", out))
     m = re.search(r"kit: crystal_palace [0-9.]+ \(([0-9]+) doors", out)
     check("...the kit's door count is the server's (730)", m and m.group(1) == "730", m and m.group(0))
+    # r36: the table games -- the kit's count (its table list and its slot machines) is what the kit's own code runs
+    g_ = os.path.join(w, "kit", "resources", "crystal_palace_games", "shared")
+    rows_ = len(re.findall(r'(?m)^      id = "([GL][0-9]{3}|P[0-9]{2})",', open(os.path.join(g_, "tables.lua")).read()))
+    slots_ = len(re.findall(r'(?m)^  \{ "S[0-9]+", ', open(os.path.join(g_, "slots_data.lua")).read()))
+    gl_ = kit_games_line(os.path.join(w, "kit"))
+    run_ = re.search(r"\): ([0-9]+) tables \(", gl_)
+    check("...r36: the kit's own code runs %s tables, its table list's %d and %d slot machines" % (run_ and run_.group(1), rows_, slots_),
+          run_ and int(run_.group(1)) == rows_ + slots_ and slots_ > 1000, gl_)
+    check("...r36: deploy.sh counts them so (%d tables: %d in its table list and %d slot machines)" % (rows_ + slots_, rows_, slots_),
+          "(%d tables: %d in its table list and %d slot machines;" % (rows_ + slots_, rows_, slots_) in out
+          and "[crystal_palace_games] " + gl_ in out, re.findall(r".*kit: crystal_palace_games.*|tables    : .*", out))
+    check("...r36: the spawn menu, the music and the opera's seats reported; the join spawn said to be off",
+          all(k_ in out for k_ in ("the spawn menu (r36): every join is offered 30 places", "the palace's music (r36): 0.31.0 on:",
+                                   "the opera's seats (r36): 8970 seats to sit in", "the join spawn is off (r36",
+                                   "in game (r36): every player who joins is offered the spawn menu")),
+          re.findall(r".*(?:spawn menu|music|opera|join spawn).*", out)[:8])
 
     # 2. a server whose doors differ from the kit's list: put back
-    code, out, target, before, w = rehearse("doors", kit_tgz, mutate=[("doors: 730 door(s) on the station (r29)",
-                                                                       "doors: 729 door(s) on the station (r29)")])
+    code, out, target, before, w = rehearse("doors", kit_tgz, mutate=[("doors: 730 door(s) on the station (r36)",
+                                                                       "doors: 729 door(s) on the station (r36)")])
     check("doors differing from the kit's list: deploy.sh fails", code != 0)
     check("...it puts the server back", "PUTTING IT BACK: crystal_palace runs 729 doors, the kit's station list has 730" in out,
           re.findall(r"PUTTING IT BACK: .*", out))
@@ -302,15 +393,23 @@ def main():
           [p for p in before if before[p] != after[p]])
 
     # r33: NCART in Night City not starting (its start line missing): put back
-    code, out, target, before, w = rehearse("city", kit_tgz, mutate=[("[crystal_palace] city: 0.27.0: 19 stations",
-                                                                       "[crystal_palace] citx: 0.27.0: 19 stations")])
+    code, out, target, before, w = rehearse("city", kit_tgz, mutate=[("[crystal_palace] city: 0.31.0: 19 stations",
+                                                                       "[crystal_palace] citx: 0.31.0: 19 stations")])
     check("r33: NCART in Night City not logging its start: deploy.sh fails and puts the server back",
           code != 0 and "PUTTING IT BACK: crystal_palace's NCART in Night City did not log its start line" in out and
           "[rollback] done:" in out, re.findall(r"PUTTING IT BACK: .*", out))
-    code, out, target, before, w = rehearse("city19", kit_tgz, mutate=[("[crystal_palace] city: 0.27.0: 19 stations",
-                                                                         "[crystal_palace] city: 0.27.0: 18 stations")])
+    code, out, target, before, w = rehearse("city19", kit_tgz, mutate=[("[crystal_palace] city: 0.31.0: 19 stations",
+                                                                         "[crystal_palace] city: 0.31.0: 18 stations")])
     check("r33: ...or with another station count than the kit's data: put back",
           code != 0 and "PUTTING IT BACK: NCART in Night City runs 18 stations, the kit's data has 19" in out,
+          re.findall(r"PUTTING IT BACK: .*", out))
+
+    # r36: the table games running another count than the kit's (its table list and its slot machines): put back
+    code, out, target, before, w = rehearse("games", kit_tgz, mutate=[("): %d tables (" % (rows_ + slots_),
+                                                                        "): %d tables (" % (rows_ + slots_ - 1))])
+    check("r36: the table games running another table count than the kit's: deploy.sh fails and puts the server back",
+          code != 0 and "PUTTING IT BACK: crystal_palace_games runs %d tables, the kit has %d (%d in its table list and %d slot "
+          "machines)" % (rows_ + slots_ - 1, rows_ + slots_, rows_, slots_) in out and "[rollback] done:" in out,
           re.findall(r"PUTTING IT BACK: .*", out))
 
     # 4. somebody on the server: left alone
