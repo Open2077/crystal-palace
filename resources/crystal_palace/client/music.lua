@@ -42,7 +42,14 @@
 -- else the sector's default) is applied to the player's page where the player stands when this game's WebUI has page
 -- sound effects (page:setAudioEffects); without them the music plays as it is, said once. The music's own levels
 -- (page:audioLevels, the same WebUI) drive the booth's visualizer when there are any (CrystalPalace.musicLevels).
-local VERSION = "0.32.0"
+-- r37.1 (0.33.0): the owner (2026-12-02): "give audio player ability to skip songs in playlist and que up songs". The
+-- server keeps each place's deck (server/music.lua): what plays -- a video, or a playlist at a track -- from when, and the
+-- links queued after it. This side plays the playlist at the server's track from where it is on the server's clock, tells
+-- the page whether the song loops (a lone video with nothing queued) or plays once, and passes on what the page learns --
+-- how long the song is, how many tracks the playlist has, that it ended -- so the server moves the place on at the end;
+-- a change of song in the place the player stands in plays at once (r36.5's hold is for a step into another place). The
+-- staff's panel skips, goes back, queues and unqueues (the server's answer redraws it). Logged as "music: ...".
+local VERSION = "0.33.0"
 local HOLD_MS = 3000          -- r36.5: a new setting where the player stands must hold this long before the music changes
 local TICK_MS = 1000
 local CONSOLE_R = 1.8
@@ -109,6 +116,14 @@ local function nearestSpeaker(p)
         end
     end
     return best
+end
+
+--- r37.1: the place as the server names it ("all", "floor:<id>", "sector:<id>")
+local function scopeKey(where)
+    if where == "the palace" then return "all" end
+    local kind, id = tostring(where):match("^(%a+) (.+)$")
+    if kind == "sector" or kind == "floor" then return kind .. ":" .. id end
+    return nil
 end
 
 -- ------------------------------------------------------------------ the page
@@ -184,9 +199,9 @@ local function makePage(kind)
         S.lastState = st
     end)
     on("music:set", function(m)
-        TriggerServerEvent("crystal_palace:music:set", { scope = tostring(m.scope or ""):sub(1, 40), action = tostring(m.action or ""),
+        TriggerServerEvent("crystal_palace:music:set", { scope = tostring(m.scope or ""):sub(1, 40), action = tostring(m.action or ""):sub(1, 16),
             link = type(m.link) == "string" and m.link:sub(1, 400) or nil, volume = tonumber(m.volume),
-            fx = type(m.fx) == "string" and m.fx:sub(1, 24) or nil })
+            fx = type(m.fx) == "string" and m.fx:sub(1, 24) or nil, n = tonumber(m.n) })
     end)
     -- r37: what plays, for the booth's screens; a title the server has not got yet goes to it (a staff member's is taken)
     on("music:now", function(m)
@@ -203,6 +218,25 @@ local function makePage(kind)
                     title = S.now.title, author = S.now.author })
             end
         end
+    end)
+    -- r37.1: how long the song is, a playlist's tracks, its end: to the server, for the place it plays in (each once)
+    on("music:track", function(m)
+        local p = S.playing
+        if not p or not S.playingWhere then return end
+        local key = table.concat({ tostring(m.video or ""), tostring(m.list or ""), tostring(m.index or ""), tostring(m.since or "") }, "|")
+        local what = (m.ended and "ended" or "length") .. "|" .. key
+        S.trackSent = S.trackSent or {}
+        if S.trackSent[what] then return end
+        S.trackSent[what] = true
+        local scope = scopeKey(S.playingWhere)
+        if not scope then return end
+        TriggerServerEvent("crystal_palace:music:track", { scope = scope, video = m.video, list = m.list,
+            index = tonumber(m.index), dur = tonumber(m.dur), count = tonumber(m.count), ended = m.ended == true,
+            since = tonumber(m.since) })
+        local len = tonumber(m.dur) and ("%.0f s long"):format(tonumber(m.dur)) or "its length not known"
+        log("the song %s%s: %s (told the server, %s)", m.list and ("playlist " .. tostring(m.list) .. " track " ..
+            ((tonumber(m.index) or 0) + 1)) or ("video " .. tostring(m.video)), m.count and (" of " .. tostring(m.count)) or "",
+            m.ended and ("ended, " .. len) or len, scope)
     end)
     on("music:close", function()
         S.panel = false
@@ -235,11 +269,11 @@ local function settingAt(p)
 end
 
 local function sameSource(a, b)
-    return a and b and a.video == b.video and a.list == b.list and a.since == b.since
+    return a and b and a.video == b.video and a.list == b.list and a.since == b.since and a.index == b.index
 end
 -- r36.5: the same video or playlist (wherever it was set, whenever): it plays on, only the volume follows
 local function sameMusic(a, b)
-    return a and b and a.video == b.video and a.list == b.list
+    return a and b and a.video == b.video and a.list == b.list and a.index == b.index
 end
 
 --- r36.5: what plays changes only once the new setting has held HOLD_MS where the player stands (a step over a floor's
@@ -314,7 +348,7 @@ local function tick()
             send("player", "music:stop", { fadeMs = S.wire.fadeMs or 1200 })
             S.stats.stops = S.stats.stops + 1
             log("stopped (%s)", S.off and "the player turned the music off" or where)
-            S.playing, S.volume, S.pend = nil, nil, nil
+            S.playing, S.volume, S.pend, S.playingWhere = nil, nil, nil, nil
         end
         return
     end
@@ -326,26 +360,33 @@ local function tick()
         elseif d > full then spk = 1.0 - (1.0 - floor_) * (d - full) / (far - full) end
     end
     local vol = math.floor((want.volume or 0) * (S.mine / 100) * spk + 0.5)
-    if S.playing and not sameSource(S.playing, want) and sameMusic(S.playing, want) then
-        -- r36.5: the same video or playlist set here too: it plays on (no restart), at this place's volume
+    if S.playing and not sameSource(S.playing, want) and sameMusic(S.playing, want) and S.playingWhere ~= where then
+        -- r36.5: the same video or playlist set here too: it plays on (no restart), at this place's volume (r37.1: the
+        -- same playlist's same track; in the place it already plays in, a change -- a song started again -- goes to the page)
         if not S.sameSaid or S.sameSaid ~= where then
             S.sameSaid = where
             log("the same %s set here (%s): it plays on, at %d%%", want.list and "playlist" or "video", where, vol)
         end
-        S.playing, S.pend = want, nil
+        S.playing, S.pend, S.playingWhere = want, nil, where
     end
     if not sameSource(S.playing, want) then
-        if not held("play:" .. tostring(want.video or want.list) .. ":" .. tostring(want.since), where) then return end
+        -- r37.1: the next song of the place the player stands in (a skip, the deck's end of a song) plays at once; a
+        -- step into another place is held (r36.5)
+        local samePlace = S.playing ~= nil and S.playingWhere == where
+        if not samePlace and not held("play:" .. tostring(want.video or want.list) .. ":" .. tostring(want.index) .. ":" ..
+                                      tostring(want.since), where) then return end
         if not makePage("player") then return end
         local now = serverMs()
-        send("player", "music:play", { video = want.video, list = want.list, since = want.since, now = now, volume = vol,
-                             fadeMs = S.wire.fadeMs or 1200 })
+        send("player", "music:play", { video = want.video, list = want.list, index = want.index, since = want.since, now = now,
+                             volume = vol, fadeMs = S.wire.fadeMs or 1200, loop = want.loop ~= false, scope = scopeKey(where) })
         S.stats.plays = S.stats.plays + 1
-        log("playing %s (%s) at %d%% (setting %d%%, own %d%%, speakers x%.2f)%s", want.list and ("playlist " .. want.list) or
-            ("video " .. tostring(want.video)), where, vol, want.volume or 0, S.mine, spk,
+        log("playing %s (%s) at %d%% (setting %d%%, own %d%%, speakers x%.2f)%s%s", want.list and
+            ("playlist " .. want.list .. " track " .. ((want.index or 0) + 1)) or ("video " .. tostring(want.video)), where, vol,
+            want.volume or 0, S.mine, spk, want.loop == false and (", then the next (%d queued)"):format(want.qn or 0) or "",
             now and "" or " -- no server clock yet: from the start")
-        S.playing, S.volume, S.pend = want, vol, nil
+        S.playing, S.volume, S.pend, S.playingWhere = want, vol, nil, where
     else
+        S.playing = want                                 -- r37.1: the same song, its latest word (the queue, the title, the loop)
         if S.pend then                                   -- r36.5: back where the music is: nothing changes
             log("back where it plays (%s): the change to %s called off after %.1f s", where, tostring(S.pend.what),
                 (nowMs() - S.pend.at) / 1000)
@@ -432,7 +473,7 @@ end)
 -- ------------------------------------------------------------------ r37: for the DJ booth's screens (client/djbooth.lua)
 CrystalPalace.musicState = function()
     return { playing = S.playing, volume = S.volume, mine = S.mine, off = S.off, place = S.place, now = S.now,
-             wire = S.wire, fx = S.fx, fxLive = canFx(), pageState = S.lastState }
+             wire = S.wire, fx = S.fx, fxLive = canFx(), pageState = S.lastState, scope = S.playingWhere and scopeKey(S.playingWhere) }
 end
 --- The music's own levels from this game's WebUI (page:audioLevels: { peak, rms, bands = { 0..1, ... } }), or nil and why.
 CrystalPalace.musicLevels = function()

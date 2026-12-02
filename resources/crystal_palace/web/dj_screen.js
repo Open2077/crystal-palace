@@ -1,7 +1,7 @@
 /* r37: the DJ booth's screens as a web page (web/dj_screen.html): what client/djbooth.lua puts on a booth screen when its
  * NativeUI document draws nothing on this game. The game sends
  *   dj:kind  { kind: "now" | "viz" | "zones" }   which layout this page is
- *   dj:now   { badge, live, wait, clock, title, artist, pos, dur, pct, place, vol, by }
+ *   dj:now   { badge, live, wait, clock, title, artist, pos, dur, pct, place, vol, by, next }   (r37.1: next)
  *   dj:viz   { state, live, foot, ring, ring2 }
  *   dj:bars  { bars: [0..100], refl: [0..100] }   (15 a second)
  *   dj:zones { here, rows: [{ name, what, fx, vol, on, mute, here }], foot }

@@ -1,5 +1,5 @@
 resource "crystal_palace"
-version "0.32.0"
+version "0.33.0"
 auto_start true
 
 -- The station's geometry (shared/station.lua, generated with the world build) runs on both sides: the server logs and
@@ -37,6 +37,8 @@ server_script "server/ncart.lua"
 server_script "server/citycart.lua"
 -- r36: the palace's music (YouTube links per palace, floor and sector; the staff's panel)
 server_script "server/music.lua"
+-- r37.1: the DJ booth's screens' anchors (the TV rooms' way: Open77.media) and what each game says of its screens
+server_script "server/djbooth.lua"
 -- r36: the opera's seats are solid: E takes the nearest free one (the chair posture), E again stands up
 server_script "server/opera.lua"
 server_script "server/brendan_lines.lua"

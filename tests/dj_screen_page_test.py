@@ -73,17 +73,24 @@ with sync_playwright() as p:
         if kind == "now":
             page.evaluate("""() => window.__send('dj:now', { badge: 'LIVE', live: true, wait: false, clock: '21:47',
                 title: 'Never Gonna Give You Up <b>x</b>', artist: 'Rick Astley', pos: '1:04', dur: '3:33', pct: 30,
-                place: 'T2  Head Admin Dome', vol: 54, by: 'set by Rhea' })""")
+                place: 'T2  Head Admin Dome', vol: 54, by: 'set by Rhea', next: 'UP NEXT: Take <i>On</i> Me  (+1)' })""")
             page.evaluate("b => window.__send('dj:bars', { bars: b })", bars(32, 0.3))
             page.wait_for_timeout(100)
             got = page.evaluate("""() => ({ title: document.querySelector('#now .title').textContent,
                 bold: document.querySelectorAll('#now b').length, badge: document.querySelector('#now .badge').className,
                 fill: document.querySelector('#now .fill').style.width, bars: document.querySelectorAll('#now .bars div').length,
-                h0: document.querySelector('#now .bars div').style.height, vol: document.querySelector('#now [data-k=vol]').textContent })""")
+                h0: document.querySelector('#now .bars div').style.height, vol: document.querySelector('#now [data-k=vol]').textContent,
+                next: document.querySelector('#now [data-k=next]').textContent, italic: document.querySelectorAll('#now i').length,
+                nextH: document.querySelector('#now .next').getBoundingClientRect().height,
+                barsBottom: document.querySelector('#now .bars').getBoundingClientRect().bottom,
+                footBottom: document.querySelector('#now .foot').getBoundingClientRect().bottom })""")
             check("r37 dj screen page (now): the title as text (its markup shown, never made), LIVE lit, the progress at 30%, "
                   "32 bars, the volume", got["title"] == "Never Gonna Give You Up <b>x</b>" and got["bold"] == 0 and
                   got["badge"] == "badge live" and got["fill"] == "30%" and got["bars"] == 32 and got["h0"].endswith("%") and
                   got["vol"] == "54", got)
+            check("r37.1 dj screen page (now): what plays next as text (no markup made), on its line, everything still on the "
+                  "720 px screen", got["next"] == "UP NEXT: Take <i>On</i> Me  (+1)" and got["italic"] == 0 and got["nextH"] > 20 and
+                  got["footBottom"] <= 720, got)
         elif kind == "viz":
             page.evaluate("""() => window.__send('dj:viz', { state: 'LIVE', live: true, foot: 'Never Gonna Give You Up  --  Rick Astley' })""")
             b = bars(40, 1.1)

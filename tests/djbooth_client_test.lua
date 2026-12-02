@@ -1,20 +1,29 @@
--- crystal_palace client: the Head Admin Dome's DJ booth -- its three screens and the visualizer (r37, 0.32.0:
+-- crystal_palace client: the Head Admin Dome's DJ booth -- its three screens and the visualizer (r37; r37.1, 0.33.0:
 -- client/djbooth.lua with client/music.lua and client/clock.lua). Run by run_tests.py after harness.lua and
--- shared/station.lua. Stand-ins record Open77's local props (the screens' panels), the world screens (their state as Open77
--- tells it), the NativeUI documents (their models as Open77 keeps them: an object with every top-level variable there at
--- creation, a merge into an unknown one an error) and the WebUI pages (the music's hidden player, the screens' web page).
--- The player walks up to the stage, the music plays, stops, the WebUI's own levels come, the player walks away and back.
--- DJ_MODE: nil; "uiblack" (the screens go live but a NativeUI document draws nothing on them: the web page takes over);
--- "nolive" (the screens never go live: the panels go, the booth's own black panels stay); "noscreens" (a game without
--- Open77.screens).
+-- shared/station.lua. Stand-ins record Open77's local props (the world screens' panels), the world screens (their state as
+-- Open77 tells it), the NativeUI documents (their models as Open77 keeps them: an object with every top-level variable
+-- there at creation, a merge into an unknown one an error), the WebUI pages (the music's hidden player, the screens' pages)
+-- and r37.1's Open77.media (the TV rooms' screens: a page bound to a server prop's rectangle, drawn or why not).
+-- DJ_MODE:
+--   nil           the TV rooms' way (Open77.media, the server's anchors): three pages bound, drawn, live
+--   "medianoprop" an anchor that never comes in (prop_not_projected): after 12 s that screen goes to the world screens
+--   "mediaback"   "behind its panel" while the player stands in front: after 3 s the side is dropped, then it draws
+--   "noanchors"   a server that sent no anchors: after 4 s near the stage, the world screens
+--   "world"       a game without Open77.media: r37's world screens, the whole flow (models, bars, levels, distances)
+--   "uiblack"     (world) the screens go live but a NativeUI document draws nothing: the web page takes over
+--   "uinolive"    (world) a NativeUI source never goes live (r37 gave up): its web page after 6 s, live
+--   "nolive"      (world) nothing ever goes live: page after 6 s, then given up after 10 s -- said on screen, reported
+--   "noscreens"   neither Open77.media nor Open77.screens
 local L = CrystalPalace.layout
 local DJ = L.djBooth
 local MODE = DJ_MODE
+local WORLD = MODE == "world" or MODE == "uiblack" or MODE == "uinolive" or MODE == "nolive" or MODE == "noscreens"
 local UNIX = 1796000000.0
 local ME = { x = DJ.stage.x + 100, y = DJ.stage.y, z = DJ.stage.z + 0.3 }
 local props, nextProp = {}, 0
 local screens, screenSeq, attaches, detaches = {}, 0, {}, {}
-local docs, pages, out, anchors = {}, {}, {}, {}
+local docs, pages, out, anchors, notes = {}, {}, {}, {}, {}
+local media, mediaSeq, updates = {}, 0, {}
 
 local function newDoc(o)
     local d = { opts = o, model = nil, name = nil, visible = o.visible, merges = {}, errors = {}, created = H.now }
@@ -47,6 +56,7 @@ local function newPage(o)
     function pg:setFocus() return true end
     function pg:hide() self.visible = false end
     function pg:show() self.visible = true end
+    function pg:destroy() self.gone = true end
     pages[#pages + 1] = pg
     if o.entry == "web/dj_screen.html" then
         SetTimeout(200, function() pg:emit("dj:hello", { ua = "test", kind = "now" }) end)
@@ -58,7 +68,7 @@ Open77 = {
     character = { position = function() return ME.x, ME.y, ME.z end },
     time = { monotonic = function() return H.now / 1000 end },
     anchors = { create = function(o) anchors[#anchors + 1] = o return #anchors end, remove = function() return true end },
-    notify = function() return true end,
+    notify = function(text) notes[#notes + 1] = text return true end,
     ui = { create = function(o) return newDoc(o) end },
     webui = { create = function(o) return newPage(o) end },
     props = {
@@ -99,14 +109,15 @@ if MODE ~= "noscreens" then
             return true
         end,
         destroy = function(id) screens[id] = nil return true end,
-        -- live 0.8 s after its first panel (never: "nolive"); a picture every 100 ms from its source (none from a NativeUI
-        -- document in "uiblack": only the black it was cleared to)
+        chunks = function() return { { component = "mesh", chunk = 0, material = "screen", screen = true } } end,
+        -- live 0.8 s after its first panel ("nolive": never; "uinolive": never with a NativeUI source); a picture every 100 ms
+        -- from its source (none from a NativeUI document in "uiblack": only the black it was cleared to)
         list = function()
             local o = {}
             for id, sc in pairs(screens) do
                 local n = nAttached(sc)
                 local since = sc.firstAttach and (H.now - sc.firstAttach) or -1
-                local live = n > 0 and since >= 800 and MODE ~= "nolive"
+                local live = n > 0 and since >= 800 and MODE ~= "nolive" and not (MODE == "uinolive" and sc.src == "ui")
                 local up = 0
                 if live then
                     if MODE == "uiblack" and sc.src == "ui" then up = 1
@@ -126,6 +137,38 @@ if MODE ~= "noscreens" then
         end,
     }
 end
+if not WORLD then
+    -- the TV rooms' screens: drawn 0.5 s after the binding while its page shows ("medianoprop": the anchor never comes in;
+    -- "mediaback": behind its panel while the rectangle says its side)
+    Open77.media = {
+        bind = function(o)
+            if type(o.prop) ~= "string" or not o.page or type(o.quad) ~= "table" then return nil, "invalid_argument" end
+            mediaSeq = mediaSeq + 1
+            media[tostring(mediaSeq)] = { opts = o, at = H.now }
+            return tostring(mediaSeq)
+        end,
+        unbind = function(id) if not media[tostring(id)] then return false, "not_found" end media[tostring(id)] = nil return true end,
+        update = function(id, o)
+            local m = media[tostring(id)]
+            if not m then return false, "not_found" end
+            if o.quad then m.opts.quad = o.quad end
+            updates[#updates + 1] = { id = id, o = o, at = H.now }
+            return true
+        end,
+        list = function()
+            local o = {}
+            for id, m in pairs(media) do
+                local reason, drawn = "drawn", true
+                if MODE == "medianoprop" then reason, drawn = "prop_not_projected", false
+                elseif MODE == "mediaback" and m.opts.quad.faces then reason, drawn = "behind_panel", false
+                elseif H.now - m.at < 500 or not m.opts.page.visible then reason, drawn = "off_view", false end
+                o[#o + 1] = { id = id, prop = m.opts.prop, surface = "9", label = m.opts.label, drawn = drawn, reason = reason,
+                              distance = 6.5 }
+            end
+            return o
+        end,
+    }
+end
 function RegisterKeyMapping(id, name, key, fn) return true, key end
 function TriggerServerEvent(name, payload)
     out[#out + 1] = { name = name, payload = payload, at = H.now }
@@ -141,9 +184,11 @@ local results = {}
 local function check(name, cond, detail) results[#results + 1] = { name = name, ok = cond and true or false, detail = detail } end
 local function run(ms) H.run(H.now + ms) end
 local function nProps() local n = 0 for _ in pairs(props) do n = n + 1 end return n end
+local function nMedia() local n = 0 for _ in pairs(media) do n = n + 1 end return n end
 local function docOf(path) for _, d in ipairs(docs) do if d.opts.document == path then return d end end end
 local function musicPage() for _, pg in ipairs(pages) do if pg.opts.entry == "web/music.html" and pg.opts.worldScreen then return pg end end end
 local function djPages() local o = {} for _, pg in ipairs(pages) do if pg.opts.entry == "web/dj_screen.html" then o[#o + 1] = pg end end return o end
+local function reports() local o = {} for _, m in ipairs(out) do if m.name == "crystal_palace:djbooth:report" then o[#o + 1] = m.payload end end return o end
 local function lastMerge(d, key)
     for i = #d.merges, 1, -1 do if d.merges[i].t[key] ~= nil then return d.merges[i].t end end
 end
@@ -152,10 +197,20 @@ local function mergesSince(d, key, t0)
     for _, m in ipairs(d.merges) do if m.at >= t0 and m.t[key] ~= nil then n = n + 1 end end
     return n
 end
+local function lastSent(pg, ev)
+    for i = #pg.sent, 1, -1 do if pg.sent[i].ev == ev then return pg.sent[i].m end end
+end
 local function maxOf(t) local m = -1 for _, v in ipairs(t or {}) do if v > m then m = v end end return m end
 local function minOf(t) local m = 1e9 for _, v in ipairs(t or {}) do if v < m then m = v end end return m end
 local since = math.floor((UNIX + 1) * 1000)
-local function wire(all, rev)
+-- the server's anchors (server/djbooth.lua): 5.9 cm behind each picture's plane, 5 cm down, yaw 0
+local ANCH = {}
+for i, s in ipairs(DJ.screens) do
+    ANCH[s.name] = { id = tostring(400 + i), x = s.x - s.fx * 0.059, y = s.y - s.fy * 0.059, z = s.z - 0.05, yaw = 0.0 }
+end
+local function wire(all, rev, extra)
+    local dj = { enabled = true, near = 32.0, far = 38.0, dz = 8.0, brightness = 1.25, barsHz = 15, media = true, world = true,
+                 anchors = (MODE ~= "noanchors" and not WORLD) and ANCH or nil }
     H.deliver("crystal_palace:music", nil, {
         rev = rev, all = all, floors = {}, sectors = {},
         bands = { { id = "penthouses", z0 = 14880, z1 = 14940 }, { id = "ringL", z0 = 15020, z1 = 15090 },
@@ -164,34 +219,175 @@ local function wire(all, rev)
         fx = { floors = {}, sectors = {} },
         fxPresets = { club = { name = "Club (deep bass)", eq = { low = 6, mid = -1, high = 2 }, room = { mix = 0.1, size = 0.35, damping = 0.45 } },
                       walkway = { name = "Walkway (light echo)", eq = { low = 0, mid = 0, high = 1 }, room = { mix = 0.14, size = 0.55, damping = 0.4 } } },
-        fxSectors = { T2 = "club" }, fxDefault = "walkway", sectorNames = { T2 = "Head Admin Dome" },
-        dj = { enabled = true, near = 32.0, far = 38.0, dz = 8.0, brightness = 1.25, barsHz = 15 } })
+        fxSectors = { T2 = "club" }, fxDefault = "walkway", sectorNames = { T2 = "Head Admin Dome" }, dj = dj })
     run(50)
 end
 local PLAYING = { on = true, video = "dQw4w9WgXcQ", volume = 60, since = since, by = "Rhea", title = "Never Gonna Give You Up",
-                  author = "Rick Astley" }
+                  author = "Rick Astley", loop = true, queue = {}, qn = 0 }
 
 run(4000)
-check("r37 dj booth: the start line -- its three screens on the truss, from the layout", H.find(
-    "dj booth: 0%.32%.0: 3 screens on the booth's truss at %-14997%.4 10487%.6 15451%.0; they come up within") ~= nil)
-check("r37 dj booth: 100 m from the stage: no screens, no panels", #docs == 0 and nProps() == 0 and screenSeq == 0)
+check("r37.1 dj booth: the start line -- its three screens on the truss, the ways this game has", H.find(
+    "dj booth: 0%.33%.0: 3 screens on the booth's truss at %-14997%.4 10487%.6 15451%.0; they come up within the music's settings' distance, " ..
+    "the TV rooms' way %(Open77%.media%) when this game and the server can, else as world screens %(media " ..
+    (WORLD and "no" or "yes") .. ", world screens " .. (MODE == "noscreens" and "no" or "yes") .. ", NativeUI yes, WebUI yes%)") ~= nil)
+check("r37 dj booth: 100 m from the stage: no screens, no panels", #docs == 0 and nProps() == 0 and screenSeq == 0 and nMedia() == 0)
 
 if MODE == "noscreens" then
+    wire(PLAYING, 1)
     ME = { x = DJ.dj.x, y = DJ.dj.y, z = DJ.dj.z }
     run(3000)
-    check("r37 dj booth (no Open77.screens): at the stage nothing is made -- said once", #docs == 0 and nProps() == 0 and
-        H.count("dj booth: no Open77%.screens / props in this game: the booth's screens stay black") == 1)
+    local r = reports()
+    check("r37.1 dj booth (neither Open77.media nor Open77.screens): nothing is made at the stage -- said once in the log, once "
+        .. "on screen, and to the server", #docs == 0 and nProps() == 0 and
+        H.count("dj booth: no Open77%.media and no Open77%.screens in this game: the booth's screens stay black") == 1 and
+        #notes == 1 and notes[1]:find("cannot draw the booth's screens", 1, true) and #r == 1 and r[1].verdict == "failed" and
+        r[1].apis == "media no, world screens no, NativeUI yes, WebUI yes", { notes, r })
     check("r37 dj booth: no Lua errors", (H.errors or 0) == 0, H.errors)
     return results
 end
 
--- 1. the music plays (the palace's video); the player walks up to the DJ's spot: three screens, three panels
+-- 1. the music plays (the palace's video); the player walks up to the DJ's spot
 wire(PLAYING, 1)
 ME = { x = DJ.dj.x, y = DJ.dj.y, z = DJ.dj.z }
 run(1100)
 local mp = musicPage()
 if mp then mp:emit("music:hello") end
 run(600)
+
+if not WORLD and MODE ~= "noanchors" then
+    -- ================================================================ r37.1: the TV rooms' way
+    local dp = djPages()
+    local byName = {}
+    for id, m in pairs(media) do byName[m.opts.label:match("dj booth (%a+)$")] = m end
+    check("r37.1 dj booth: at the stage, three pages bound the TV rooms' way (Open77.media) -- no NativeUI documents, no panels, "
+        .. "no world screens", nMedia() == 3 and #dp == 3 and #docs == 0 and nProps() == 0 and screenSeq == 0 and
+        byName.left and byName.middle and byName.right, { nMedia(), #dp, #docs })
+    local okPg = true
+    for name, m in pairs(byName) do
+        local o = m.opts.page.opts
+        local want = name == "middle" and { 1280, 720, 15 } or (name == "left" and { 1024, 576, 15 } or { 1024, 576, 4 })
+        if not (o.entry == "web/dj_screen.html" and o.hudSuppressed == true and o.layer == "hud" and o.width == want[1] and
+                o.height == want[2] and o.fps == want[3] and o.transparent == false and o.worldScreen == nil and o.maxDeviceScale == 1.0) then okPg = false end
+    end
+    check("r37.1 dj booth: each page as the TV rooms' (web/dj_screen.html, hud-suppressed: never over the view, 1280 x 720 / "
+        .. "1024 x 576, 15 frames a second, the places' screen 4)", okPg)
+    local okQ, whyQ = true, nil
+    for _, s in ipairs(DJ.screens) do
+        local m = byName[s.name]
+        local q = m and m.opts.quad
+        local a = ANCH[s.name]
+        local cx, cy = s.x + s.fx * 0.004, s.y + s.fy * 0.004
+        if not (m and m.opts.prop == a.id and math.abs(q.offset.x - (cx - a.x)) < 1e-6 and math.abs(q.offset.y - (cy - a.y)) < 1e-6 and
+                math.abs(q.offset.z - (s.z - a.z)) < 1e-6 and math.abs(q.right.x - (-s.fy)) < 1e-9 and math.abs(q.right.y - s.fx) < 1e-9 and
+                q.up.z == 1.0 and q.width == s.w and q.height == s.h and math.abs(q.faces.x - s.fx) < 1e-9 and
+                math.abs(q.faces.y - s.fy) < 1e-9) then okQ, whyQ = false, s.name end
+    end
+    check("r37.1 dj booth: each bound to its screen's anchor, the rectangle in the anchor's frame -- its middle 4 mm in front of "
+        .. "the picture's plane, the picture's right as its viewer sees it, up, the picture's size, the side it faces", okQ, whyQ)
+    if MODE == "medianoprop" then
+        run(12500)
+        local r = reports()
+        check("r37.1 dj booth (an anchor that never comes in): after 12 s each screen goes to the world screens -- logged with "
+            .. "why, reported", nMedia() == 0 and #docs == 3 and nProps() == 3 and screenSeq == 3 and
+            H.count("its anchor #40%d never came in %(prop_not_projected for 12 s%) %-%- the world screens instead") == 3 and
+            (function() for _, x in ipairs(r) do if x.verdict == "fallback" and x.path == "media" then return true end end end)(),
+            { nMedia(), #docs, nProps() })
+        run(2000)
+        check("r37.1 dj booth (an anchor that never comes in): ... where the screens go live (NativeUI) -- reported",
+            H.count("screen is live: its NativeUI document draws on its world screen") == 3 and
+            #(function() local o = {} for _, x in ipairs(reports()) do if x.verdict == "live" and x.path == "world" then o[#o + 1] = x end end return o end)() == 3)
+        check("r37 dj booth: no Lua errors", (H.errors or 0) == 0 and H.find("failed %(") == nil, H.errors)
+        return results
+    end
+    if MODE == "mediaback" then
+        run(4000)
+        check("r37.1 dj booth (behind its panel from the picture's side): after 3 s each screen's side is dropped (Open77.media.update, "
+            .. "the rectangle without faces) -- logged, reported", #updates == 3 and updates[1].o.quad.faces == nil and
+            H.count("says the player is behind it while they stand in front of it: drawn from both sides now") == 3, #updates)
+        run(1000)
+        check("r37.1 dj booth (behind its panel): ... then the screens draw -- live, from both sides", H.count("screen is live: drawn the TV rooms' way") == 3 and
+            H.find("drawn from both sides%)") ~= nil)
+        check("r37 dj booth: no Lua errors", (H.errors or 0) == 0 and H.find("failed %(") == nil, H.errors)
+        return results
+    end
+    run(1000)
+    local r = reports()
+    check("r37.1 dj booth: the three screens are drawn: live, logged (the anchor, how far) and reported to the server (live by "
+        .. "media, with what this game has)", H.count("screen is live: drawn the TV rooms' way on anchor #40%d, 6 m away") == 3 and
+        #r == 3 and r[1].verdict == "live" and r[1].path == "media" and r[1].v == "0.33.0" and
+        r[1].apis == "media yes, world screens yes, NativeUI yes, WebUI yes", r)
+    local kinds = {}
+    for _, pg in ipairs(dp) do for _, m in ipairs(pg.sent) do if m.ev == "dj:kind" then kinds[#kinds + 1] = m.m.kind end end end
+    table.sort(kinds)
+    check("r37.1 dj booth: each page is told its layout once it says hello (now, viz, zones)", table.concat(kinds, ",") == "now,viz,zones", kinds)
+    mp = musicPage()
+    mp:emit("music:now", { state = "playing", title = "Never Gonna Give You Up", author = "Rick Astley", video = "dQw4w9WgXcQ", at = 61, dur = 213 })
+    run(1100)
+    local pNow = byName.middle.opts.page
+    local nm = lastSent(pNow, "dj:now")
+    check("r37.1 dj booth: the middle page says what plays (LIVE, the title, where it is, the place, who set it; ON REPEAT: "
+        .. "a lone video)", nm and nm.badge == "LIVE" and nm.title == "Never Gonna Give You Up" and nm.dur == "3:33" and
+        nm.place:find("T2", 1, true) and nm.by == "set by Rhea" and nm.next == "ON REPEAT", nm)
+    local t0 = H.now
+    run(2000)
+    local nb = 0
+    for _, m in ipairs(byName.left.opts.page.sent) do if m.ev == "dj:bars" and m.at >= t0 then nb = nb + 1 end end
+    local lb = lastSent(byName.left.opts.page, "dj:bars")
+    check("r37.1 dj booth: the visualizer's page gets its 40 bars and their reflection 15 times a second", nb >= 26 and nb <= 32 and
+        lb and #lb.bars == 40 and #lb.refl == 40 and maxOf(lb.bars) >= 35, nb)
+    check("r37.1 dj booth: the places' page gets the places", lastSent(byName.right.opts.page, "dj:zones") and
+        lastSent(byName.right.opts.page, "dj:zones").rows[1].name == "The whole palace")
+    -- what plays next: the queue's first link (its title), the playlist's next track
+    wire({ on = true, video = "dQw4w9WgXcQ", volume = 60, since = since, by = "Rhea", title = "Never Gonna Give You Up", loop = false,
+           queue = { { video = "bbbbbbbbbbb", title = "Take On Me" }, { video = "ccccccccccc" } }, qn = 2 }, 2)
+    run(600)
+    check("r37.1 dj booth: UP NEXT -- the queue's next link (its title, how many more)", lastSent(pNow, "dj:now").next == "UP NEXT: Take On Me  (+1)",
+        lastSent(pNow, "dj:now").next)
+    wire({ on = true, list = "PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG", index = 4, count = 5, volume = 60, since = since, by = "Rhea", loop = false,
+           queue = {}, qn = 0 }, 3)
+    run(600)
+    check("r37.1 dj booth: UP NEXT -- a playlist's next track (past its last: the first)", lastSent(pNow, "dj:now").next == "UP NEXT: track 1 of 5",
+        lastSent(pNow, "dj:now").next)
+    -- a playlist with links queued after it: its next track first (as the server skips), the queue past its last track
+    wire({ on = true, list = "PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG", index = 1, count = 5, volume = 60, since = since, by = "Rhea", loop = false,
+           queue = { { video = "bbbbbbbbbbb", title = "Take On Me" }, { video = "ccccccccccc" } }, qn = 2 }, 4)
+    run(600)
+    local nx1 = lastSent(pNow, "dj:now").next
+    wire({ on = true, list = "PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG", index = 4, count = 5, volume = 60, since = since, by = "Rhea", loop = false,
+           queue = { { video = "bbbbbbbbbbb", title = "Take On Me" }, { video = "ccccccccccc" } }, qn = 2 }, 5)
+    run(600)
+    local nx2 = lastSent(pNow, "dj:now").next
+    check("r37.1 dj booth: UP NEXT -- a playlist with a queue: its next track first (the queue said), the queue's first after its last",
+        nx1 == "UP NEXT: track 3 of 5  (then 2 queued)" and nx2 == "UP NEXT: Take On Me  (+1)", { nx1, nx2 })
+    -- away and back: the pages hide and show, nothing made again
+    ME = { x = DJ.stage.x + 40, y = DJ.stage.y, z = DJ.stage.z + 0.3 }
+    run(1000)
+    check("r37.1 dj booth: 40 m away the pages hide (their bindings kept)", nMedia() == 3 and not pNow.visible and
+        not byName.left.opts.page.visible)
+    ME = { x = DJ.dj.x, y = DJ.dj.y, z = DJ.dj.z }
+    run(1000)
+    check("r37.1 dj booth: back at the stage the same pages show again (none made, none bound again)", nMedia() == 3 and #djPages() == 3 and
+        pNow.visible and mediaSeq == 3)
+    H.command("cp_djbooth", 0, {})
+    run(100)
+    check("r37.1 dj booth: /cp_djbooth says each screen's way and verdict -- in the log and on screen",
+        H.find("dj booth: 0%.33%.0: up; left media #401/live; middle media #402/live; right media #403/live; levels state; %d+ bar frame") ~= nil and
+        notes[#notes] and notes[#notes]:find("^DJ booth 0%.33%.0: up; left media #401/live"), notes[#notes])
+    check("r37 dj booth: no Lua errors", (H.errors or 0) == 0 and H.find("failed %(") == nil, H.errors)
+    return results
+end
+
+if MODE == "noanchors" then
+    check("r37.1 dj booth (no anchors from the server): near the stage, nothing chosen for 4 s (the anchors may still come)",
+        #docs == 0 and nMedia() == 0)
+    run(4000)
+    check("r37.1 dj booth (no anchors from the server): then the world screens (said once per screen)", #docs == 3 and nMedia() == 0 and
+        nProps() == 3 and H.count("the server sent no anchor for the %a+ screen") == 3)
+    check("r37 dj booth: no Lua errors", (H.errors or 0) == 0 and H.find("failed %(") == nil, H.errors)
+    return results
+end
+
+-- ==================================================================== r37's world screens (a game without Open77.media)
 local dNow, dViz, dZones = docOf("ui/dj_now.rml"), docOf("ui/dj_viz.rml"), docOf("ui/dj_zones.rml")
 check("r37 dj booth: at the stage, three NativeUI documents on world screens: what plays (1280 x 720), the visualizer and the "
     .. "palace's places (1024 x 576 each)", #docs == 3 and dNow and dViz and dZones and dNow.opts.worldScreen.width == 1280 and
@@ -219,13 +415,22 @@ check("r37 dj booth: a panel in each bezel -- the game's monitor screen scaled t
     .. "0.585), its face on the picture's middle (9.9 cm in front of its pivot), facing the floor (yaw -90), no collision",
     okPanels, panelsWhy)
 check("r37 dj booth: each screen on its own panel", #attaches == 3 and attaches[1].target.localProp ~= attaches[2].target.localProp)
-check("r37 dj booth: the screens up is logged (3 panels, how far)", H.find("dj booth: the booth's screens are up: 3 panel%(s%), %d+ m from the stage") ~= nil)
+check("r37 dj booth: the screens up is logged (3 screens, how far); a game without Open77.media said once",
+    H.find("dj booth: the booth's screens are up: 3 screen%(s%), %d+ m from the stage") ~= nil and
+    H.count("no Open77%.media in this game %(the TV rooms' screens%): the booth's screens are world screens") == 1)
 
 if MODE == "nolive" then
-    run(16000)
-    check("r37 dj booth (never live): after 15 s every panel goes (the booth's own black panel stays) -- logged with the state",
-        nProps() == 0 and H.count("screen was never live in 15 s %(state waiting_texture") == 3 and
-        H.find("its panel goes, the booth's own black panel stays") ~= nil, nProps())
+    run(7000)
+    check("r37.1 dj booth (never live): a NativeUI source not live in 6 s: its web page instead (r37 gave up here)",
+        H.count("NativeUI document is never live in 6 s %(state waiting_texture") == 3 and #djPages() == 3 and nProps() == 3)
+    run(11000)
+    local r = reports()
+    local failedN = 0
+    for _, x in ipairs(r) do if x.verdict == "failed" then failedN = failedN + 1 end end
+    check("r37.1 dj booth (never live): ... and the page not live in 10 s either: every panel goes (the booth's own black panel "
+        .. "stays) -- logged with the state, said once on screen, reported to the server", nProps() == 0 and
+        H.count("its world screen was never live in 10 s %(state waiting_texture") == 3 and failedN == 3 and #notes == 1 and
+        notes[1]:find("DJ booth: this game cannot draw the booth's", 1, true), { nProps(), failedN, notes })
     ME = { x = DJ.stage.x + 60, y = DJ.stage.y, z = DJ.stage.z }
     run(1000)
     ME = { x = DJ.dj.x, y = DJ.dj.y, z = DJ.dj.z }
@@ -236,19 +441,28 @@ if MODE == "nolive" then
     return results
 end
 
+if MODE == "uinolive" then
+    run(7500)
+    check("r37.1 dj booth (a NativeUI source never live): after 6 s each screen's web page takes over -- and is live with it",
+        H.count("NativeUI document is never live in 6 s") == 3 and #djPages() == 3 and
+        H.count("screen is live: its web page draws on its world screen") == 3 and nProps() == 3, #djPages())
+    check("r37 dj booth: no Lua errors", (H.errors or 0) == 0 and H.find("failed %(") == nil, H.errors)
+    return results
+end
+
 if MODE == "uiblack" then
     run(7000)
     local dp = djPages()
     check("r37 dj booth (a document drawing nothing): after 5 s each screen's web page takes over (web/dj_screen.html at the "
         .. "screen's size, a world-screen page), logged", #dp == 3 and dp[1].opts.worldScreen == true and
-        (dp[1].opts.width == 1280 or dp[1].opts.width == 1024) and H.count("NativeUI document draws nothing here in 5 s") == 3 and
+        (dp[1].opts.width == 1280 or dp[1].opts.width == 1024) and H.count("NativeUI document draws nothing in 5 s") == 3 and
         (function() for _, s in pairs(screens) do if s.src ~= "page" then return false end end return true end)(), #dp)
     run(2000)
     local kinds = {}
     for _, pg in ipairs(dp) do for _, m in ipairs(pg.sent) do if m.ev == "dj:kind" then kinds[#kinds + 1] = m.m.kind end end end
     table.sort(kinds)
     check("r37 dj booth (web page): each page is told its layout once it says hello (now, viz, zones), and the screens are live "
-        .. "with it", table.concat(kinds, ",") == "now,viz,zones" and H.count("screen is live: its web page draws on it") == 3, kinds)
+        .. "with it", table.concat(kinds, ",") == "now,viz,zones" and H.count("screen is live: its web page draws on its world screen") == 3, kinds)
     local gotNow, gotBars = false, false
     for _, pg in ipairs(dp) do
         for _, m in ipairs(pg.sent) do
@@ -263,8 +477,10 @@ if MODE == "uiblack" then
 end
 
 run(2000)
-check("r37 dj booth: the three screens are live with their NativeUI documents (logged with the state)",
-    H.count("screen is live: its NativeUI document draws on it") == 3 and #djPages() == 0)
+check("r37 dj booth: the three screens are live with their NativeUI documents (logged with the state; reported to the server)",
+    H.count("screen is live: its NativeUI document draws on its world screen") == 3 and #djPages() == 0 and #reports() == 3)
+check("r37.1 dj booth: each panel's mesh chunks told once it had time to come in (how many carry a screen material)",
+    H.count("screen's panel: 1 mesh chunk%(s%), 1 with a screen material") == 3)
 
 -- 2. what the screens say: the page tells what plays (YouTube's title and channel, where it is, how long)
 mp = musicPage()
@@ -276,7 +492,7 @@ check("r37 dj booth: the middle screen says what plays where the player stands: 
     .. "of how long, the place, the volume, who set it, the palace's time", nm and nm.badge == "LIVE" and nm.live == true and
     nm.wait == false and nm.title == "Never Gonna Give You Up" and nm.artist == "Rick Astley" and nm.dur == "3:33" and
     nm.pos:match("^1:0%d$") and nm.pct >= 28 and nm.pct <= 32 and nm.place:find("T2", 1, true) and nm.vol > 0 and
-    nm.by == "set by Rhea" and nm.clock:match("^%d%d:%d%d$"), nm)
+    nm.by == "set by Rhea" and nm.clock:match("^%d%d:%d%d$") and nm.next == "ON REPEAT", nm)
 local vm = lastMerge(dViz, "state")
 check("r37 dj booth: the visualizer's screen says LIVE and the song", vm and vm.state == "LIVE" and vm.live == true and
     vm.foot == "Never Gonna Give You Up  --  Rick Astley", vm)
@@ -359,12 +575,12 @@ ME = { x = DJ.dj.x, y = DJ.dj.y, z = DJ.dj.z }
 run(1000)
 H.command("cp_djbooth", 0, {})
 run(100)
-check("r37 dj booth: /cp_djbooth says the state (each screen, its source, live, its panel; the levels -- back to the music's "
-    .. "state 2 s after the WebUI's went; the counts)",
-    H.find("dj booth: 0%.32%.0: up; left ui/live, panel up; middle ui/live, panel up; right ui/live, panel up; levels state; %d+ bar frame") ~= nil and
-    H.count("dj booth: levels: from the music's state") == 2)
+check("r37 dj booth: /cp_djbooth says the state (each screen, its way, live, its panel; the levels -- back to the music's "
+    .. "state 2 s after the WebUI's went; the counts) -- in the log and on screen",
+    H.find("dj booth: 0%.33%.0: up; left world ui/live, panel up; middle world ui/live, panel up; right world ui/live, panel up; levels state; %d+ bar frame") ~= nil and
+    H.count("dj booth: levels: from the music's state") == 2 and notes[#notes] and notes[#notes]:find("^DJ booth 0%.33%.0: up; left world ui/live"))
 run(61000)
-check("r37 dj booth: a line a minute while the screens are up", H.find("dj booth: 0%.32%.0: up; .- bar frame%(s%)") ~= nil)
+check("r37 dj booth: a line a minute while the screens are up", H.find("dj booth: 0%.33%.0: up; .- bar frame%(s%)") ~= nil)
 check("r37 dj booth: no Lua errors", (H.errors or 0) == 0 and H.find("failed %(") == nil, H.errors)
 
 -- 7. the documents and what the client gives them: every variable an RML binds is in its model; every row field too
@@ -395,7 +611,8 @@ for _, d in ipairs(docs) do
         if d.model[n] == nil and n ~= "size" then missing[#missing + 1] = d.opts.document .. ": " .. n end
     end
 end
-check("r37 dj booth: every variable the three documents bind is in the model the client made them with", #missing == 0, missing)
+check("r37 dj booth: every variable the three documents bind is in the model the client made them with (r37.1: next)", #missing == 0 and
+    docOf("ui/dj_now.rml").model.next ~= nil, missing)
 return results
 end
 

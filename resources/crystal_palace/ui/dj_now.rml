@@ -4,7 +4,8 @@
     <link type="text/rcss" href="nui://open77/open77.rcss"/>
     <style>
         /* r37: the DJ booth's middle screen (Open77.screens, 1280 x 720: dp = 0.667 px). client/djbooth.lua fills the model
-           "dj" twice a second from the palace's music where the viewer stands, and the bars ("bars") 15 times a second. */
+           "dj" twice a second from the palace's music where the viewer stands, and the bars ("bars") 15 times a second.
+           r37.1: "next" -- what plays next (the queue's next link, the playlist's next track, or ON REPEAT). */
         body, #root { width: 100%; height: 100%; background-color: #04060c; }
         #root { flex-direction: column; padding: 46dp 70dp 40dp 70dp; }
         #glow { position: absolute; left: 0; top: 0; width: 100%; height: 100%;
@@ -20,7 +21,9 @@
                  height: 132dp; overflow: hidden; white-space: nowrap; }
         #artist { display: block; font-family: "Rajdhani"; font-size: 56dp; color: #6fd6ff; letter-spacing: 3dp;
                   height: 70dp; overflow: hidden; white-space: nowrap; }
-        #bars { flex-direction: row; align-items: flex-end; height: 430dp; margin-top: 26dp; }
+        #next { display: block; font-family: "Roboto Mono"; font-size: 34dp; color: #c9a45c; letter-spacing: 3dp; height: 46dp;
+                margin-top: 6dp; overflow: hidden; white-space: nowrap; }
+        #bars { flex-direction: row; align-items: flex-end; height: 370dp; margin-top: 18dp; }
         .b { flex: 1; margin: 0dp 3dp; min-height: 4dp; border-radius: 3dp 3dp 0dp 0dp;
              decorator: linear-gradient(to top, #22d8e2, #a35cff 60%, #ff3d9e); }
         #track { height: 12dp; margin-top: 26dp; background-color: #1b2a3d; border-radius: 6dp; }
@@ -42,6 +45,7 @@
     </div>
     <span id="title">{{title}}</span>
     <span id="artist">{{artist}}</span>
+    <span id="next">{{next}}</span>
     <div id="bars"><div class="b" data-for="h : bars" data-style-height="h + '%'"></div></div>
     <div id="track"><div id="fill" data-style-width="pct + '%'"></div></div>
     <div id="times"><span>{{pos}}</span><span id="place">{{place}}</span><span>{{dur}}</span></div>

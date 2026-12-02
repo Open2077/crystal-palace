@@ -26,7 +26,16 @@
  * no longer calls unMute on every step of a fade (only when muted). And a video seen for the first time (its length not
  * known yet: loaded from its start to learn it, then loaded again at the palace's place) is silent until it plays at
  * the palace's place: its first seconds and the jump (a freeze, then the music again elsewhere) are no longer heard --
- * 10 s at most, then heard from where it is. */
+ * 10 s at most, then heard from where it is.
+ *
+ * r37.1 (0.33.0): the deck. The game's "music:play" carries the playlist's track (index, from 0) and whether the song
+ * loops (a lone video with nothing queued) or plays once; a playlist is loaded at the server's track and at the server's
+ * place in it (in step, as a video), and a song that plays once is not looped. The page says what it learns -- the
+ * song's length, a playlist's tracks, a song's end -- as "music:track" (the game passes it to the server, which moves
+ * the place on), and a song the game says again that already plays here at its place (the next track the player
+ * reached by itself, a looping video's start moved) is left playing, not loaded again. The staff's panel has the deck:
+ * Play now, Add to queue, Back, Skip, the queue (each link can be taken out) and Empty the queue -- every button only
+ * ASKS the server ("music:set"). */
 (function () {
   "use strict";
   var O = window.Open77;
@@ -136,9 +145,19 @@
             }
           }
           if (e.data === 1 && w && w.video && !w.list && !M.synced) sync(w);
+          if (e.data === 1 && w && w.list) {                  // r37.1: the playlist's track: its length, the playlist's tracks
+            var pidx = safe(function () { return M.player.getPlaylistIndex(); });
+            var plist = safe(function () { return M.player.getPlaylist(); });
+            if (plist && plist.length && (w.index || 0) >= plist.length && !w.pastEnd) {
+              w.pastEnd = true;
+              log("the playlist has " + plist.length + " track(s): track " + ((w.index || 0) + 1) + " is past its last");
+              track(w, true);
+            } else if (pidx === (w.index || 0)) track(w, false);
+          }
           // r36.5: silent until in step: heard once it plays at the palace's place (or its sync load gave way to another)
           if (e.data === 1 && w && w.quiet && !(w.loadAt && w.loading === "sync")) unquiet(w, null);
-          if (e.data === 0 && w && w.video && !w.list) { M.player.seekTo(0, true); M.player.playVideo(); }    // a video loops
+          if (e.data === 0 && w && w.video && !w.list && w.loop !== false) { M.player.seekTo(0, true); M.player.playVideo(); }    // a video loops
+          if (e.data === 0 && w && (w.list || w.loop === false)) track(w, true);      // r37.1: a song played once ended
         },
         onError: function (e) {
           var w = M.cur || {};
@@ -233,6 +252,8 @@
               at: Math.round((safe(function () { return M.player.getCurrentTime(); }) || 0) * 10) / 10,
               dur: Math.round((safe(function () { return M.player.getDuration(); }) || 0) * 10) / 10,
               track: w.list ? (safe(function () { return M.player.getPlaylistIndex(); }) || 0) + 1 : null,
+              count: w.list ? ((safe(function () { return M.player.getPlaylist(); }) || []).length || null) : null,
+              index: w.list ? (w.index || 0) : null,
               quiet: !!w.quiet, why: why || "" };
     var key = m.state + "|" + m.title + "|" + m.video + "|" + m.track + "|" + m.dur;
     if (why === "tick" && M.nowSent === key && m.state !== "playing") return;
@@ -245,7 +266,24 @@
   // where in a video the palace is now: it loops from the moment it was set (the server's clock)
   function placeIn(w, dur) {
     var elapsed = (w.now + (Date.now() - w.recvAt) - w.since) / 1000;
+    if (w.list || w.loop === false) return Math.max(0, elapsed);        // r37.1: played once: where it is (past its end: over)
     return ((elapsed % dur) + dur) % dur;
+  }
+  // r37.1: what the page learns of the song -- its length, a playlist's tracks, its end -- to the game (each once a song)
+  function track(w, ended) {
+    if (!w || !M.player) return;
+    var dur = safe(function () { return M.player.getDuration(); }) || 0;
+    var idx = w.list ? safe(function () { return M.player.getPlaylistIndex(); }) : null;
+    var pl = w.list ? safe(function () { return M.player.getPlaylist(); }) : null;
+    var count = pl && pl.length ? pl.length : null;
+    var d = safe(function () { return M.player.getVideoData(); }) || {};
+    var key = (ended ? "end" : "len") + "|" + (w.list ? idx : w.video) + "|" + w.since;
+    w.told = w.told || {};
+    if (w.told[key] || (!ended && !(dur > 0))) return;
+    w.told[key] = true;
+    emit("music:track", { video: w.list ? (d.video_id || null) : w.video, list: w.list || null,
+                          index: w.list ? (idx == null ? w.index || 0 : idx) : null, dur: dur > 0 ? Math.round(dur * 10) / 10 : null,
+                          count: count, ended: !!ended, since: w.since });
   }
   // r36.4: the video loaded at a place (loadVideoById, startSeconds) -- not a seek -- and watched until it plays
   function loadAt(w, from, why) {
@@ -262,6 +300,13 @@
     if (!w.since || !w.now || dur < 2) return;
     var at = placeIn(w, dur);
     M.synced = true;
+    track(w, false);
+    if (w.loop === false && at >= dur - 0.5) {                       // r37.1: it played its length on the server's clock
+      log("this song ended " + clock(at - dur) + " ago on the palace's clock: the server plays the next");
+      unquiet(w, null);
+      track(w, true);
+      return;
+    }
     if (Math.abs((safe(function () { return M.player.getCurrentTime(); }) || 0) - at) > 2) {
       log("going to the palace's place in it: " + clock(at) + " of " + clock(dur) + " (loaded there)");
       loadAt(w, at, "sync");
@@ -307,6 +352,27 @@
     if (M.cur === w) fadeTo(w.volume, w.fadeMs || 1200);
   }
 
+  // r37.1: the same song already playing here at the place the server says (within 4 s): it plays on -- the next track the
+  // player reached by itself, a looping video's start moved by a queued link, the same setting sent again
+  function already(w) {
+    var c = M.cur;
+    if (!c || !M.player || M.erred || (M.state !== "playing" && M.state !== "buffering")) return false;
+    if ((c.list || null) !== (w.list || null) || (!w.list && c.video !== w.video)) return false;
+    if (w.list && safe(function () { return M.player.getPlaylistIndex(); }) !== (w.index || 0)) return false;
+    if (!w.since || !w.now) return false;
+    var dur = safe(function () { return M.player.getDuration(); }) || 0;
+    var ct = safe(function () { return M.player.getCurrentTime(); });
+    if (ct == null || !(dur > 0)) return false;
+    var at = placeIn(w, dur);
+    if (Math.abs(ct - at) > 4) return false;
+    w.quiet = c.quiet; w.quietAt = c.quietAt; w.lastGood = c.lastGood; w.recovered = c.recovered;
+    M.cur = w;
+    M.synced = true;
+    if (!w.quiet) fadeTo(w.volume, 600);
+    log("already playing it at the palace's place (" + clock(ct) + "): it plays on" + (w.loop === false ? ", once" : ""));
+    return true;
+  }
+
   function setVol(v) {
     M.vol = v;
     if (M.player && M.ready) safe(function () { M.player.setVolume(Math.round(v)); if (v > 0 && M.player.isMuted()) M.player.unMute(); });
@@ -331,8 +397,11 @@
     M.erred = false;
     setVol(0);
     if (w.list) {
-      M.player.loadPlaylist({ list: w.list, listType: "playlist", index: 0, startSeconds: 0 });
+      // r37.1: the server's track, at the server's place in it (a track already over there: YouTube moves on, and says so)
+      var from = (w.since && w.now) ? Math.floor(placeIn(w, 1e9)) : 0;
+      M.player.loadPlaylist({ list: w.list, listType: "playlist", index: w.index || 0, startSeconds: from });
       safe(function () { M.player.setLoop(true); });
+      if (from > 0) log("the playlist's track " + ((w.index || 0) + 1) + " at the palace's place in it: " + clock(from));
     } else if (M.durs[w.video] && w.since && w.now) {
       // r36.4: a video whose length this page already knows is loaded at the palace's place at once
       M.synced = true;
@@ -352,10 +421,12 @@
 
   function play(m) {
     var w = { video: m.video, list: m.list, since: m.since, now: m.now, volume: Math.max(0, Math.min(100, Number(m.volume) || 0)),
-              fadeMs: m.fadeMs, recvAt: Date.now() };
+              fadeMs: m.fadeMs, recvAt: Date.now(), index: m.list ? Math.max(0, Math.floor(Number(m.index) || 0)) : null,
+              loop: m.loop !== false, scope: m.scope || null };
     M.want = w;
     loadApi();
     if (!M.ready) return;
+    if (already(w)) return;
     if (M.cur && (M.cur.video || M.cur.list) && M.vol > 0) {
       fadeTo(0, (w.fadeMs || 1200) / 2, function () { if (M.want === w) start(w); });       // the old one out, the new in
     } else {
@@ -393,8 +464,9 @@
   }
   function badge(v) {
     if (!v) return '<span class="s">inherits</span>';
-    if (!v.on) return '<span class="s off">silent</span>';
-    return '<span class="s on">' + (v.list ? "playlist" : "video") + " " + esc(v.volume) + "%</span>";
+    var q = v.queue && v.queue.length ? " +" + v.queue.length : "";
+    if (!v.on) return '<span class="s off">silent' + q + "</span>";
+    return '<span class="s on">' + (v.list ? "playlist" : "video") + " " + esc(v.volume) + "%" + q + "</span>";
   }
   function nameOf(scope) {
     var d = P.data;
@@ -426,12 +498,48 @@
     var txt;
     if (!v) txt = "Nothing of its own: it plays what the wider setting plays" + (P.sel === "all" ? " (nothing: the palace is quiet)." : ".");
     else if (!v.on) txt = "<b>Silent</b> here (set by " + esc(v.by) + ").";
-    else txt = "Playing <b>" + (v.list ? "the playlist " + esc(v.list) : "the video " + esc(v.video)) + "</b> at <b>" + esc(v.volume) +
+    else txt = "Playing <b>" + (v.list ? "the playlist " + esc(v.list) : "the video " + esc(v.video)) + "</b>" +
+      (v.list ? " (track " + ((v.index || 0) + 1) + (v.count ? " of " + esc(v.count) : "") + ")" : "") + " at <b>" + esc(v.volume) +
       "%</b> (set by " + esc(v.by) + ").";
     $("now").innerHTML = txt;
     $("vol").value = v ? v.volume : (P.data.defaultVolume || 35);
     $("vol-v").textContent = $("vol").value + "%";
     renderFx();
+    renderDeck(v);
+  }
+  // r37.1: the deck -- what plays (its title once a game told it, the playlist's track), back, skip, the queue
+  function itemName(it) {
+    if (!it) return "";
+    if (it.title) return it.title;
+    return it.list ? "the playlist " + it.list : "the video " + it.video;
+  }
+  function renderDeck(v) {
+    var playing = !!(v && v.on);
+    var q = (v && v.queue) || [];
+    $("b-prev").disabled = !playing;
+    $("b-next").disabled = !playing || (!v.list && !q.length);
+    $("b-qclear").disabled = !q.length;
+    var d;
+    if (!v) d = "Nothing of its own here.";
+    else if (!v.on) d = "Silent here" + (q.length ? " -- " + q.length + " queued: Skip or Play now starts them." : ".");
+    else {
+      // what follows, in the server's order (server/music.lua advance): a playlist's next track; past its last track the
+      // queue's next link, else its first track again; a video: the queue, else it loops
+      var last = v.list && v.count && (v.index || 0) + 1 >= v.count;
+      var then = v.loop ? " (loops: nothing queued)"
+        : v.list ? (last ? (q.length ? " -- its last track: then the queue" : " -- its last track: then its first again")
+                         : " -- then its next track" + (q.length ? ", the queue after its last" : ""))
+        : (q.length ? " -- then the queue" : "");
+      d = "Now: <b>" + esc(itemName(v)) + "</b>" + (v.list ? " -- track " + ((v.index || 0) + 1) + (v.count ? " of " + esc(v.count) : "") : "") + then;
+    }
+    $("dnow").innerHTML = d;
+    var html = "";
+    q.forEach(function (it, i) {
+      html += '<div class="q"><span class="i">' + (i + 1) + '</span><span class="t">' + esc(itemName(it)) + "</span>" +
+        (it.by ? '<span class="b">' + esc(it.by) + "</span>" : "") + '<button class="btn" data-n="' + (i + 1) + '">Remove</button></div>';
+    });
+    $("queue").innerHTML = html || '<div class="empty">The queue is empty: paste a link and Add to queue.</div>';
+    $("qinfo").textContent = q.length ? q.length + " queued (at most " + ((P.data && P.data.maxQueue) || 50) + ")" : "";
   }
   // r37: the place's sound: its own preset, or what it inherits (a wider setting's, else the palace's default for it)
   function fxOf(scope) {
@@ -496,6 +604,18 @@
     if (!link) { $("status").className = "status bad"; $("status").textContent = "Paste a YouTube link first."; return; }
     ask("play", { link: link });
   });
+  $("b-queue").addEventListener("click", function () {
+    var link = ($("link").value || "").trim();
+    if (!link) { $("status").className = "status bad"; $("status").textContent = "Paste a YouTube link first."; return; }
+    ask("queue", { link: link });
+  });
+  $("b-next").addEventListener("click", function () { ask("next"); });
+  $("b-prev").addEventListener("click", function () { ask("prev"); });
+  $("b-qclear").addEventListener("click", function () { ask("clearqueue"); });
+  $("queue").addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-n]");
+    if (b) ask("unqueue", { n: Number(b.getAttribute("data-n")) });
+  });
   $("b-stop").addEventListener("click", function () { ask("stop"); });
   $("b-clear").addEventListener("click", function () { ask("clear"); });
   $("vol").addEventListener("input", function () { $("vol-v").textContent = $("vol").value + "%"; });
@@ -504,7 +624,7 @@
   $("close").addEventListener("click", function () { closePanel(false); });
   document.addEventListener("keydown", function (e) {
     if (e.key === "Escape" && $("panel").className === "open") { e.preventDefault(); closePanel(false); }
-    if (e.key === "Enter" && document.activeElement === $("link")) { e.preventDefault(); $("b-play").click(); }
+    if (e.key === "Enter" && document.activeElement === $("link")) { e.preventDefault(); (e.shiftKey ? $("b-queue") : $("b-play")).click(); }
   });
 
   if (O && O.on) {

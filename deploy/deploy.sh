@@ -470,6 +470,17 @@ spawndocksline="$(grep -a -m1 -E "\[crystal_palace\] join spawn: joiners take tu
 menuline="$(grep -a -m1 -E '\[crystal_palace\] spawn menu: (on|off)' <<<"$out" || true)"
 musicline="$(grep -a -m1 -E '\[crystal_palace\] music: [0-9.]+ (on|OFF)' <<<"$out" || true)"
 operaline="$(grep -a -m1 -E '\[crystal_palace\] opera: [0-9]+ seats to sit in' <<<"$out" || true)"
+# r37.1: the DJ booth's screens' props (server/djbooth.lua): made 1.5 s after the start (tried again every 5 s while
+# Open77's props are not up): its line may come a little after the rest -- up to 9 s more
+djline="$(grep -a -m1 -E '\[crystal_palace\] dj booth: [0-9.]+: ' <<<"$out" || true)"
+if [ -z "$djline" ] && [ -f "$KIT/resources/crystal_palace/server/djbooth.lua" ]; then
+  for _ in 1 2 3; do
+    sleep 3
+    out="$(serverlog_since_start)"
+    djline="$(grep -a -m1 -E '\[crystal_palace\] dj booth: [0-9.]+: ' <<<"$out" || true)"
+    [ -z "$djline" ] || break
+  done
+fi
 [ -n "$cctvline" ] || cctvline="$(grep -a -m1 -E '\[crystal_palace\] cctv: (on|OFF \(config\.cctv\.enabled\)) -- [0-9]+ camera\(s\)' <<<"$out" || true)"
 [ -n "$provline" ] || provline="$(grep -a -m1 -E "\[resource:$CCTV_PROVIDER\] (started|failed)" <<<"$out" || true)"
 cctvsetup="$(grep -a -m1 -E '\[crystal_palace\] cctv: set up \(' <<<"$out" || true)"
@@ -522,6 +533,7 @@ log "spawn docks: ${spawndocksline:-<not seen>}"
 log "spawn menu: ${menuline:-<not seen>}"
 log "music     : ${musicline:-<not seen>}"
 log "opera     : ${operaline:-<not seen>}"
+[ ! -f "$KIT/resources/crystal_palace/server/djbooth.lua" ] || log "dj booth  : ${djline:-<not seen>}"
 log "cctv      : ${cctvline:-<not seen>}"
 [ "$CCTV_ENABLE" = 0 ] || log "cctv svc  : ${provline:-<not seen>}"
 log "cctv set up: ${cctvsetup:-<not seen>}"
@@ -735,6 +747,15 @@ if [ -f "$KIT/resources/crystal_palace/server/music.lua" ]; then
     *) log "WARNING: the palace's music is OFF in this config (config.music.enabled): ${musicline##*music: }" ;;
   esac
 fi
+# r37.1: the DJ booth's screens drawn the TV rooms' way need the server's three props; without them every game draws the
+# screens as world screens (r37's way): a warning, not undone
+if [ -f "$KIT/resources/crystal_palace/server/djbooth.lua" ]; then
+  case "$djline" in
+    *": 3 of 3 anchor(s) "*) log "the DJ booth's screens (r37.1): ${djline##*dj booth: }" ;;
+    "") log "WARNING: crystal_palace's DJ booth logged no line in 9 s (server/djbooth.lua failed to load?): the games draw the booth's screens as world screens" ;;
+    *) log "WARNING: the DJ booth's screens: ${djline##*dj booth: } -- the games draw a screen without its prop as a world screen" ;;
+  esac
+fi
 if [ -f "$KIT/resources/crystal_palace/server/opera.lua" ]; then
   case "$operaline" in
     "") log "WARNING: crystal_palace's opera seats did not log their start line (server/opera.lua failed to load?): nobody can sit down in the opera" ;;
@@ -861,6 +882,7 @@ if [ -f "$KIT/resources/crystal_palace/server/music.lua" ]; then
   log "in game (r36.4): the base game's trains looked for only by the city's NCART rails (60 m), one look every 2.5 s (each look is the engine's whole targeting search: r36.3 made two every half second within 300 m); the Christmas glows no longer switched (each switch made a light entity again: 160 a minute on the Sky Deck); the palace's music comes back when YouTube stops (error 5 at the palace's place in a long mix: played from its start instead)"
   log "in game (r36.5): the base game's trains watched for by rays across the city's NCART rails -- the vehicle scan (the engine's whole targeting search: the stutter by the stations) only when a ray finds a vehicle there, and a check now and then (/cp_vanilla shows the watch); the palace's music silent until it plays at the palace's place (no start-then-jump), its page painted 30 times a second, a floor's change held 3 s"
   log "in game (r37): the Head Admin Dome's DJ booth -- a club stage where the audio console stood, three screens on its truss (what plays where you stand, the visualizer, the palace's places; staff: E at the DJ's spot or /cp_music; /cp_djbooth says how they are); each place's own sound (an equalizer preset per sector, floor or palace, set in the staff's panel: heard once the game's Open77 applies page sound effects); every lift landing, the Grand, North and West Lifts' portals, every sliding door and storefront framed, the lifts' shafts clad"
+  log "in game (r37.1): the DJ booth's screens drawn the way the TV rooms draw their televisions (a page on a prop the server hides in each screen; the world screens for a game that cannot): never black -- a game that cannot draw one says so on screen, and every game's screens are in this server's log ('[crystal_palace] dj booth: <player> ...'); the deck at the booth's panel: Add to queue, Skip, Back, Remove, Empty the queue (also /cp_music <place> queue <link> | skip | back), the server moving every game on to the next song together; UP NEXT on the booth's middle screen"
 fi
 if [ -f "$KIT/resources/crystal_palace/server/opera.lua" ]; then
   log "in game (r36): the Holo Opera House -- E at a seat sits down (E again stands up), an aisle down the middle, a lift in each tower; NCART: a lift down to every platform; the slot machines in the Galleria Casino (four games); the Medbay's rooms and the Palace Core's engineering; /palacemap shows each level in 3D"

@@ -1,10 +1,11 @@
 <!DOCTYPE html>
 <!-- r37: the DJ booth's three screens as a web page -- what client/djbooth.lua puts on a booth screen when its NativeUI
      document (ui/dj_now.rml, ui/dj_viz.rml, ui/dj_zones.rml) draws nothing on this game. One page, three layouts:
-     web/dj_screen.js shows "now" on dj:now { badge, live, wait, clock, title, artist, pos, dur, pct, place, vol, by },
+     web/dj_screen.js shows "now" on dj:now { badge, live, wait, clock, title, artist, pos, dur, pct, place, vol, by, next },
      "viz" on dj:viz { state, live, foot, ring, ring2 } and dj:bars { bars, refl } (15 a second), "zones" on
      dj:zones { here, rows [{ name, what, fx, vol, on, mute, here }], foot }. The page is drawn into the game's mesh at the
-     screen's size (1280 x 720, 1024 x 576), never over the view. -->
+     screen's size (1280 x 720, 1024 x 576), never over the view. r37.1: also -- first, where the game can -- the way the
+     TV rooms draw their televisions (Open77.media: composited onto the screen's rectangle); "next" is what plays next. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -29,7 +30,9 @@
   #now .clock { margin-left: 23px; font-size: 27px; color: #9aa6b4; }
   #now .title { position: relative; font-size: 69px; font-weight: 600; margin-top: 29px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #now .artist { position: relative; font-size: 37px; color: #6fd6ff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #now .bars { height: 290px; margin-top: 18px; }
+  #now .next { position: relative; font-size: 23px; color: #c9a45c; letter-spacing: 2px; height: 30px; margin-top: 4px;
+               white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #now .bars { height: 252px; margin-top: 12px; }
   #now .track { position: relative; height: 8px; margin-top: 17px; background: #1b2a3d; border-radius: 4px; }
   #now .fill { height: 8px; width: 0%; border-radius: 4px; background: linear-gradient(to right, #22d8e2, #ff3d9e); }
   #now .times { position: relative; display: flex; margin-top: 9px; font-size: 23px; color: #9aa6b4; }
@@ -77,6 +80,7 @@
   <div class="top"><span class="brand">CRYSTAL PALACE | DJ BOOTH</span><span class="badge" data-k="badge"></span><span class="clock mono" data-k="clock"></span></div>
   <div class="title" data-k="title"></div>
   <div class="artist" data-k="artist"></div>
+  <div class="next mono" data-k="next"></div>
   <div class="bars" data-bars="bars"></div>
   <div class="track"><div class="fill"></div></div>
   <div class="times mono"><span data-k="pos"></span><span class="place" data-k="place"></span><span data-k="dur"></span></div>

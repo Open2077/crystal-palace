@@ -121,6 +121,10 @@ R36_MUSIC = ("[crystal_palace] music: 0.31.1 on: 9 floor(s), sectors by the layo
              "crystal_palace.staff, crystal_palace.admin, command.cp_go or /cp_music; everyone: /palacemusic")
 R36_OPERA = ("[crystal_palace] opera: 8970 seats to sit in (338 runs, 88 in the boxes): E takes the nearest free one within "
              "4.5 m, E again stands up")
+# r37.1: the DJ booth's screens' props, as server/djbooth.lua logs them in tests/run_tests.py's runs (1.5 s after the start)
+R371_DJ = ("[crystal_palace] dj booth: 0.33.0: 3 of 3 anchor(s) for the screens' pages (sign.arrow.left, bucket 77, hidden in "
+           "the screens' back boxes, streamed 90 m): left #401 at -14999.75 10485.05 15454.10; middle #402 at -14997.40 "
+           "10485.05 15454.02; right #403 at -14995.05 10485.05 15454.10")
 R36 = (("started 0.25.1: build r30,", "started 0.26.0: build r36,"), (", 169 sectors,", ", 182 sectors,"),
        ("lifts: 8 station lifts,", "lifts: 35 station lifts,"),
        ("lifts: 0 of 8 lifts adopted at start", "lifts: 2 of 35 lifts adopted at start"),
@@ -195,7 +199,8 @@ def new_run(mutate=None, games_line=None):
                        lambda m_: R36_MENU, text)
     assert n1 == 1 and n2 == 1, (n1, n2)
     text = re.sub(r"(?m)^(.*\[resource:crystal_palace\] )\[crystal_palace\] spawn menu: on -- .*$",
-                  lambda m_: m_.group(0) + "\n" + m_.group(1) + R36_MUSIC + "\n" + m_.group(1) + R36_OPERA, text)
+                  lambda m_: m_.group(0) + "\n" + m_.group(1) + R36_MUSIC + "\n" + m_.group(1) + R36_OPERA + "\n" +
+                  m_.group(1) + R371_DJ, text)
     if games_line:
         text, n3 = re.subn(r"(\[crystal_palace_games\] )crystal_palace_games [0-9.]+ \(tables .*", lambda m_: m_.group(1) + games_line,
                            text)
@@ -367,6 +372,10 @@ def main():
                                    "the opera's seats (r36): 8970 seats to sit in", "the join spawn is off (r36",
                                    "in game (r36): every player who joins is offered the spawn menu")),
           re.findall(r".*(?:spawn menu|music|opera|join spawn).*", out)[:8])
+    check("...r37.1: the DJ booth's three props reported (the screens drawn the TV rooms' way), and what is new in game",
+          "the DJ booth's screens (r37.1): 0.33.0: 3 of 3 anchor(s) for the screens' pages" in out and
+          "dj booth  : " in out and "in game (r37.1): the DJ booth's screens drawn the way the TV rooms draw" in out,
+          re.findall(r".*(?:dj booth|DJ booth).*", out)[:4])
 
     # 2. a server whose doors differ from the kit's list: put back
     code, out, target, before, w = rehearse("doors", kit_tgz, mutate=[("doors: 730 door(s) on the station (r36)",

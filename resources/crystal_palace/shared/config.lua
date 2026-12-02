@@ -349,6 +349,8 @@ CrystalPalace.config = {
         speakerFloor = 0.5,                   -- (r36.2: half, was 0.35)
         consoleRadius = 1.8,                  -- the dome's DJ booth answers this close to its DJ's spot (E) (r37; r36: the console)
         maxLinkLength = 300,
+        maxQueue = 50,                        -- r37.1: links waiting in a place's queue (the booth's "Add to queue")
+        endGraceMs = 1500,                    -- r37.1: the next song this long after a song's length (the games' reports)
         -- r37: each place's sound -- an equalizer (low, mid, high: dB, -12..12) and a room (mix 0..1, size 0..1, damping
         -- 0..1). Staff choose a preset for the palace, a floor or a sector at the booth (the panel's "Sound here"); a place
         -- without one takes its sector's default below, then `default`. Every game whose WebUI applies page sound effects
@@ -374,14 +376,22 @@ CrystalPalace.config = {
     },
 
     -- r37: the Head Admin Dome's DJ booth (client/djbooth.lua): its three screens come up for a player this close to its
-    -- stage (and down again past `far`), within `dz` of its floor
+    -- stage (and down again past `far`), within `dz` of its floor. r37.1: anywhere on the dome's floor (r37: 32, 38, 8 m)
+    -- and drawn first the way the TV rooms draw their televisions (Open77.media: each screen's page on a small prop the
+    -- server makes -- server/djbooth.lua -- hidden in the screen's back box), else as world screens (r37's way).
     djBooth = {
         enabled = true,
-        near = 32.0,
-        far = 38.0,
-        dz = 8.0,
-        brightness = 1.25,                    -- the screens' glow (1: the game's own screens)
+        near = 45.0,
+        far = 55.0,
+        dz = 14.0,
+        brightness = 1.25,                    -- the world screens' glow (1: the game's own screens)
         barsHz = 15,                          -- the visualizer's bars this many times a second
+        media = true,                         -- r37.1: the TV rooms' way first (false: world screens only)
+        world = true,                         -- r37.1: the world screens when the TV rooms' way cannot draw a screen
+        anchorModel = "sign.arrow.left",      -- r37.1: the server's anchor props (an 8 x 10 cm sign, hidden)
+        anchorBack = 0.059,                   -- ... this far behind the picture's plane (inside the screen's back box)
+        anchorDrop = 0.05,                    -- ... and this far down (the sign's middle on the picture's)
+        anchorStreaming = 90.0,               -- ... streamed to games this close
     },
 
     -- r36 (0.31.0): the base game's pieces each game turns off (client/vanilla.lua; false: off, true: the game's own):

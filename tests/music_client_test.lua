@@ -83,7 +83,7 @@ end
 at(pts.foodHall)
 FAIL_ASKS = 1
 run(3000)
-check("r36 music client: the start line (the speakers, the DJ booth)", H.find("music: 0%.32%.0: a hidden YouTube player plays what the server sets where the player stands; 3 speaker%(s%) in the layout %(louder near them%); the dome's DJ booth %(staff: E at the DJ's spot%); /palacemusic") ~= nil)
+check("r36 music client: the start line (the speakers, the DJ booth)", H.find("music: 0%.33%.0: a hidden YouTube player plays what the server sets where the player stands; 3 speaker%(s%) in the layout %(louder near them%); the dome's DJ booth %(staff: E at the DJ's spot%); /palacemusic") ~= nil)
 check("r36 music client: the game asks the server for the settings", sent("crystal_palace:music?") == 1)
 check("r36.2 music client: the first ask refused (the resource still being prepared) is logged",
     H.find("music: asking the server for the palace's music failed %(try 1%): resource_preparing") ~= nil)
@@ -289,6 +289,60 @@ check("r37 music client: the staff's panel is told this game hears the places' s
     lastPage("panel:open").panel.fxLive == true, lastPage("panel:open"))
 TriggerEvent("open77:pauseKey")
 run(50)
+-- 10. r37.1: the deck -- the playlist's track, a song that plays once, the next song in the same place at once, the page's
+-- track reports to the server (the place it plays in), each once
+at(pts.skyport)
+local s10 = since + 900000
+wire({ rev = 20, all = { on = true, list = "PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG", index = 2, volume = 40, since = s10, loop = false,
+                         queue = { { video = "bbbbbbbbbbb", title = "Next Song" } }, qn = 1 }, floors = {}, sectors = {} })
+run(4200)
+local pl10 = lastPage("music:play")
+check("r37.1 music client: the page is told the playlist's track (index 2), that it plays once, and the place (all)",
+    pl10 and pl10.list == "PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG" and pl10.index == 2 and pl10.loop == false and pl10.scope == "all" and
+    pl10.since == s10 and H.find("music: playing playlist PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG track 3 %(the palace%) at %d+%% .-, then the next %(1 queued%)") ~= nil, pl10)
+local plays10 = countPage("music:play")
+local logs10 = #H.logs
+-- the server moves the place on (a skip, a song's end): the same place -- the page is told at once (no 3 s hold)
+wire({ rev = 21, all = { on = true, list = "PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG", index = 3, volume = 40, since = s10 + 200000, loop = false,
+                         queue = {}, qn = 0 }, floors = {}, sectors = {} })
+run(1100)
+local pl11 = lastPage("music:play")
+check("r37.1 music client: the next track in the place the player stands in plays at once (no hold), the page told its index",
+    countPage("music:play") == plays10 + 1 and pl11.index == 3 and pl11.since == s10 + 200000 and
+    H.find("here the music would change %(the palace%)", logs10 + 1) == nil, pl11)
+-- the page's reports go to the server for the place the song plays in -- each once
+local tr0 = sent("crystal_palace:music:track")
+p:emit("music:track", { list = "PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG", index = 3, dur = 201.5, count = 12, since = s10 + 200000 })
+p:emit("music:track", { list = "PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG", index = 3, dur = 201.5, count = 12, since = s10 + 200000 })
+p:emit("music:track", { list = "PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG", index = 3, dur = 201.5, count = 12, ended = true, since = s10 + 200000 })
+run(50)
+local tr = {}
+for _, m in ipairs(out) do if m.name == "crystal_palace:music:track" then tr[#tr + 1] = m.payload end end
+check("r37.1 music client: the song's length and the playlist's tracks go to the server once, its end once -- for the place "
+    .. "it plays in (all), logged", sent("crystal_palace:music:track") == tr0 + 2 and tr[#tr - 1].scope == "all" and
+    tr[#tr - 1].dur == 201.5 and tr[#tr - 1].count == 12 and tr[#tr - 1].ended == false and tr[#tr].ended == true and
+    tr[#tr].index == 3 and H.find("music: the song playlist PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG track 4 of 12: ended, 202 s long %(told the server, all%)") ~= nil and
+    H.find("music: the song playlist PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG track 4 of 12: 202 s long %(told the server, all%)") ~= nil, tr)
+check("r37.1 music client: the booth's screens are told the place's key (all)", CrystalPalace.musicState().scope == "all")
+-- a step onto a floor with its own song: held as before (r36.5), then played with the floor's key
+wire({ rev = 22, all = { on = true, list = "PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG", index = 3, volume = 40, since = s10 + 200000, loop = false,
+                         queue = {}, qn = 0 },
+       floors = { ringL = { on = true, video = "ccccccccccc", volume = 60, since = s10, loop = true, queue = {}, qn = 0 } }, sectors = {} })
+at(pts.armsMarket)
+run(1100)
+check("r37.1 music client: a step into another place is still held 3 s (r36.5)", H.find("here the music would change %(floor ringL%)") ~= nil and
+    lastPage("music:play").video ~= "ccccccccccc")
+run(3000)
+check("r37.1 music client: ... then its song plays, looping, with the floor's key", lastPage("music:play").video == "ccccccccccc" and
+    lastPage("music:play").loop == true and lastPage("music:play").scope == "floor:ringL")
+-- the panel's deck asks pass through (queue's link, unqueue's number)
+local ppd = panelPage()
+ppd:emit("music:set", { scope = "floor:ringL", action = "unqueue", n = 2 })
+ppd:emit("music:set", { scope = "floor:ringL", action = "queue", link = "https://youtu.be/ddddddddddd" })
+run(50)
+check("r37.1 music client: the panel's queue and unqueue go to the server as they are (the link, the number)",
+    out[#out - 1].payload.action == "unqueue" and out[#out - 1].payload.n == 2 and out[#out].payload.action == "queue" and
+    out[#out].payload.link == "https://youtu.be/ddddddddddd")
 check("r36 music client: no Lua errors", (H.errors or 0) == 0 and H.find("tick failed") == nil and H.find("failed here") == nil and
     H.find("never answered") == nil, H.find("tick failed") and H.logs[H.find("tick failed")])
 return results

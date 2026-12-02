@@ -1,45 +1,57 @@
--- Crystal Palace (client): the Head Admin Dome's DJ booth -- its three screens and the visualizer (r37, 0.32.0).
+-- Crystal Palace (client): the Head Admin Dome's DJ booth -- its three screens and the visualizer (r37, r37.1: 0.33.0).
 --
 -- The owner (2026-12-02): "give the admin dome music booth a realistic looking proffesional dj booth design with 3 working
 -- native ui tv also give dj booth audio visualizer that works". The booth (build37_dj.py) hangs three screens on its
--- truss; the layout gives each picture's middle, the way it faces and its size (layout.djBooth.screens). When the player
--- comes within `near` of the stage (config djBooth, sent with the music's settings) this game puts a screen panel (the
--- game's monitor screen mesh -- the NCART boards' -- a local prop scaled to the picture) in each bezel and draws a NativeUI
--- document on it (Open77.screens):
---   middle  ui/dj_now.rml    what plays where the player stands: YouTube's title and channel (the player's own page, or
---                            the server's when a staff member's game told it), LIVE / PAUSED / LOADING / OFF AIR, where it
---                            is in it, the place, the volume, who set it, and a strip of the visualizer's bars
---   left    ui/dj_viz.rml    the visualizer: 40 bars and their reflection, two rings pulsing on the beat
---   right   ui/dj_zones.rml  what plays in each place of the palace (the palace, every floor and sector with its own),
---                            each one's volume and sound (equalizer preset), the place the player stands in marked
--- The visualizer's bars follow the music's own levels when this game's WebUI gives them (page:audioLevels); without
--- them they move with what is known -- playing or not, the volume, a beat -- and lie flat and dim when nothing plays.
--- Which, is logged ("levels: the music's own" / "from the music's state"). A NativeUI document that draws nothing on this
--- game is swapped for the same screen as a web page (web/dj_screen.html); a screen never live gives its panel back (the
--- booth's own black panel stays). Beyond `far` every panel goes, the documents hide and a fallback page's compositor
--- stops. Logged as "[crystal_palace] dj booth: ..."; /cp_djbooth says the state.
-local VERSION = "0.32.0"
+-- truss; the layout gives each picture's middle, the way it faces and its size (layout.djBooth.screens):
+--   middle  what plays where the player stands: YouTube's title and channel, LIVE / PAUSED / LOADING / OFF AIR, where it
+--           is in it, the place, the volume, who set it, what plays next (r37.1), a strip of the visualizer's bars
+--   left    the visualizer: 40 bars and their reflection, two rings pulsing on the beat
+--   right   what plays in each place of the palace, each one's volume and sound, the place the player stands in marked
+-- The visualizer's bars follow the music's own levels when this game's WebUI gives them (page:audioLevels); without them
+-- they move with what is known -- playing or not, the volume, a beat -- and lie flat and dim when nothing plays.
+--
+-- r37.1 (0.33.0): the owner (2026-12-02, after r37): "native ui tv at dj booth is showing blackscreen fix". r37 drew the
+-- screens only as Open77 world screens (the picture written into the material of a panel this game makes): where this game
+-- cannot draw one -- the screen never live, or live with no picture -- every panel went and the booth's own black panels
+-- stayed; and nothing of it reached the server or the player. Now each screen is drawn, first, the way the server's TV rooms
+-- draw their televisions on every player's game: Open77.media -- a page (web/dj_screen.html, the three layouts) composited
+-- onto the rectangle of a prop the server owns (server/djbooth.lua: one small prop hidden in each screen's back box; their
+-- ids come with the music's settings), the picture's side given (`faces`), the rectangle hidden behind what stands in
+-- front of its middle. A screen whose anchor never comes in (12 s near the stage) goes to the world screens -- the NativeUI
+-- document (ui/dj_*.rml), and its page when the document draws nothing or never goes live; a game with neither draws the
+-- world screens at once. Only a screen no way can draw stays black, and then this game says so once on screen and the
+-- server's log says why: every screen's way and verdict (live, which way; or why not) goes to the server
+-- ("crystal_palace:djbooth:report"). The screens come up anywhere on the dome's floor (45 m from the stage, 14 m up or
+-- down; r37: 32 m and 8 m). Logged as "[crystal_palace] dj booth: ..."; /cp_djbooth says the state (and on screen).
+local VERSION = "0.33.0"
 local L = CrystalPalace and CrystalPalace.layout or {}
 local DJ = type(L.djBooth) == "table" and L.djBooth or nil
 local PR = type(Open77) == "table" and Open77.props or nil
 local SC = type(Open77) == "table" and Open77.screens or nil
+local MD = type(Open77) == "table" and Open77.media or nil
 local CLK = CrystalPalace and CrystalPalace.clock
 
 local PANEL = "base\\environment\\decoration\\electronics\\devices\\monitor_device\\monitor_device_c_screen_a.mesh"
 local PANEL_W, PANEL_H, PANEL_FACE = 1.396, 0.585, 0.099    -- the mesh's screen (local y, z) and its face (local -x)
 local KINDS = {
-    middle = { doc = "ui/dj_now.rml", model = "dj", kind = "now" },
-    left = { doc = "ui/dj_viz.rml", model = "viz", kind = "viz" },
-    right = { doc = "ui/dj_zones.rml", model = "zones", kind = "zones" },
+    middle = { doc = "ui/dj_now.rml", model = "dj", kind = "now", fps = 15 },
+    left = { doc = "ui/dj_viz.rml", model = "viz", kind = "viz", fps = 15 },
+    right = { doc = "ui/dj_zones.rml", model = "zones", kind = "zones", fps = 4 },
 }
 local NBARS_NOW, NBARS_VIZ, MAX_ROWS = 32, 40, 9
 local TICK_MS, MODEL_MS = 250, 500
-local SRC_WAIT_MS, LIVE_WAIT_MS = 5000, 15000
+local UI_LIVE_MS, UI_PIC_MS = 6000, 5000        -- r37.1: a NativeUI document live this soon, its pictures this soon after
+local PAGE_LIVE_MS, PAGE_PIC_MS = 10000, 8000   -- ... a world screen's web page
+local MEDIA_WAIT_MS = 12000                      -- r37.1: a media screen whose anchor never comes in this long (near)
+local FACES_MS = 3000                            -- r37.1: "behind its panel" this long from the picture's side: no `faces`
+local FRONT_Q = 0.004                            -- r37.1: the media rectangle this far in front of the picture's plane
 local LEVELS_HOLD_MS = 2000      -- the levels' source must hold this long before the log says it changed
 local FALL = 7                   -- a bar falls at most this much (of 100) a frame: the meters' falloff
+local NOT_THERE = { prop_not_projected = true, prop_not_streamed = true, placement_unavailable = true, quad_invalid = true,
+                    no_surface = true, ["not listed"] = true }
 
-local B = { up = false, screens = {}, stats = { ups = 0, downs = 0, live = 0, pages = 0, failed = 0, frames = 0, errors = 0 },
-            levels = nil, said = {}, disp = {}, beatPrev = 0, modeWant = nil, modeAt = 0 }
+local B = { up = false, screens = {}, stats = { ups = 0, downs = 0, live = 0, pages = 0, failed = 0, frames = 0, errors = 0,
+            media = 0, world = 0, reports = 0 }, levels = nil, said = {}, disp = {}, beatPrev = 0, modeWant = nil, modeAt = 0 }
 
 local function log(fmt, ...)
     local ok, line = pcall(string.format, fmt, ...)
@@ -68,8 +80,9 @@ local function music()
 end
 local function cfg(st)
     local d = st and st.wire and type(st.wire.dj) == "table" and st.wire.dj or {}
-    return { enabled = d.enabled ~= false, near = tonumber(d.near) or 32.0, far = tonumber(d.far) or 38.0,
-             dz = tonumber(d.dz) or 8.0, brightness = tonumber(d.brightness) or 1.25, barsHz = tonumber(d.barsHz) or 15 }
+    return { enabled = d.enabled ~= false, near = tonumber(d.near) or 45.0, far = tonumber(d.far) or 55.0,
+             dz = tonumber(d.dz) or 14.0, brightness = tonumber(d.brightness) or 1.25, barsHz = tonumber(d.barsHz) or 15,
+             media = d.media ~= false, world = d.world ~= false, anchors = type(d.anchors) == "table" and d.anchors or nil }
 end
 
 local function myPos()
@@ -88,13 +101,22 @@ local function webApi()
     if type(WebUI) == "table" and type(WebUI.create) == "function" then return WebUI.create end
     return nil
 end
+local function mediaApi() return MD and type(MD.bind) == "function" and type(MD.list) == "function" and webApi() ~= nil end
+local function worldApi()
+    return PR and SC and type(SC.create) == "function" and type(SC.attach) == "function" and type(PR.create) == "function" and
+        (uiApi() or webApi() ~= nil)
+end
+local function apisText()
+    return ("media %s, world screens %s, NativeUI %s, WebUI %s"):format(mediaApi() and "yes" or "no", SC and "yes" or "no",
+        uiApi() and "yes" or "no", webApi() and "yes" or "no")
+end
 
 -- ------------------------------------------------------------------ what the screens say
 --- the models as the documents are made with them: Open77 wants an object with every top-level key there at creation
 local function initModel(kind)
     if kind == "now" then
         return { badge = "OFF AIR", live = false, wait = false, clock = "--:--", title = "", artist = "", bars = zeros(NBARS_NOW),
-                 pct = 0, pos = "0:00", place = "", dur = "--:--", vol = 0, by = "" }
+                 pct = 0, pos = "0:00", place = "", dur = "--:--", vol = 0, by = "", next = "" }
     elseif kind == "viz" then
         return { state = "OFF AIR", live = false, bars = zeros(NBARS_VIZ), refl = zeros(NBARS_VIZ), ring = 1.0, ring2 = 1.0, foot = "" }
     end
@@ -147,6 +169,29 @@ local function stateOf(st)
     return "wait", "STARTING"
 end
 
+--- r37.1: what plays next where the player stands: the queue's first link, else the playlist's next track, else a loop
+local function nextText(p)
+    if not p then return "" end
+    local q = type(p.queue) == "table" and p.queue[1] or nil
+    local qn = tonumber(p.qn) or (type(p.queue) == "table" and #p.queue) or 0
+    -- the server's order (server/music.lua advance): a playlist's next track first; past its last track, the queue's next
+    -- link, else the playlist's first track again
+    if p.list then
+        local nxt = (tonumber(p.index) or 0) + 2
+        if not p.count or nxt <= p.count then
+            return ("UP NEXT: track %d%s%s"):format(nxt, p.count and (" of " .. tostring(p.count)) or "",
+                qn > 0 and ("  (then %d queued)"):format(qn) or "")
+        end
+        if not q then return ("UP NEXT: track 1 of %s"):format(tostring(p.count)) end
+    end
+    if q then
+        local more = qn > 1 and ("  (+%d)"):format(qn - 1) or ""
+        return "UP NEXT: " .. (q.title or (q.list and ("playlist " .. tostring(q.list)) or ("YouTube " .. tostring(q.video)))) .. more
+    end
+    if p.loop then return "ON REPEAT" end
+    return ""
+end
+
 --- The "now playing" model (the middle screen) from the music's state where the player stands.
 local function nowModel(st)
     local p = st and st.playing or nil
@@ -154,8 +199,8 @@ local function nowModel(st)
     local s, badge = stateOf(st)
     m.badge, m.live, m.wait = badge, s == "live", s == "wait"
     if not p then
-        m.title, m.artist, m.pos, m.dur, m.pct, m.vol, m.by = "Nothing playing here", "Staff: the booth's E, or /cp_music",
-            "0:00", "--:--", 0, 0, ""
+        m.title, m.artist, m.pos, m.dur, m.pct, m.vol, m.by, m.next = "Nothing playing here", "Staff: the booth's E, or /cp_music",
+            "0:00", "--:--", 0, 0, "", ""
         return m
     end
     local n = st.now
@@ -165,9 +210,13 @@ local function nowModel(st)
     m.title = (mine and n.title ~= "" and n.title) or p.title or
         (p.list and ("YouTube playlist " .. tostring(p.list)) or ("YouTube " .. tostring(p.video)))
     m.artist = (mine and n.author ~= "" and n.author) or p.author or (p.list and "playlist" or "")
-    if p.list and mine and n.track then m.artist = (m.artist ~= "" and (m.artist .. "  |  ") or "") .. "track " .. tostring(n.track) end
+    if p.list and mine and n.track then
+        m.artist = (m.artist ~= "" and (m.artist .. "  |  ") or "") .. "track " .. tostring(n.track) ..
+            ((n.count or p.count) and (" of " .. tostring(n.count or p.count)) or "")
+    end
     m.vol = math.floor(tonumber(st.volume) or tonumber(p.volume) or 0)
     m.by = p.by and ("set by " .. tostring(p.by)) or ""
+    m.next = nextText(p)
     if mine and (n.dur or 0) > 0 then
         local at = (n.at or 0) + (n.state == "playing" and (nowMs() - n.t) / 1000 or 0)
         at = math.min(at, n.dur)
@@ -201,7 +250,7 @@ local function zonesModel(st)
         if not v then what = "inherits"
         elseif v.on == false then what = "silence" .. (v.by and ("  --  " .. tostring(v.by)) or "")
         else what = (v.title or (v.list and ("playlist " .. tostring(v.list)) or ("video " .. tostring(v.video)))) ..
-            (v.by and ("  --  " .. tostring(v.by)) or "") end
+            ((tonumber(v.qn) or 0) > 0 and ("  (+%d queued)"):format(v.qn) or "") .. (v.by and ("  --  " .. tostring(v.by)) or "") end
         rows[#rows + 1] = { name = name, what = what, fx = (st.fxLive and fxId) and fxName(st, fxId) or "",
                             vol = (v and v.on ~= false) and math.floor(tonumber(v.volume) or 0) or 0,
                             on = (v and v.on ~= false) and true or false, mute = (v and v.on == false) and true or false,
@@ -303,7 +352,83 @@ local function bars(n, t, st)
     return out, beat
 end
 
--- ------------------------------------------------------------------ the screens
+-- ------------------------------------------------------------------ the reports (the server's log) and the player
+local function report(sr, verdict, why)
+    B.stats.reports = B.stats.reports + 1
+    pcall(TriggerServerEvent, "crystal_palace:djbooth:report", { v = VERSION, screen = sr.name, path = sr.path, src = sr.src,
+        verdict = verdict, why = tostring(why or ""):sub(1, 240), apis = apisText() })
+end
+local function tell(text)
+    if type(Open77) == "table" and type(Open77.notify) == "function" then pcall(Open77.notify, text) end
+end
+
+-- ------------------------------------------------------------------ r37.1: the media way (Open77.media, the TV rooms')
+--- the rectangle of a screen's picture in its anchor's frame (the anchor: { id, x, y, z, yaw }): its middle FRONT_Q in front
+--- of the picture's plane, the picture's right as its viewer sees it, up, its size, and the side it faces
+local function quadFor(def, a, withFaces)
+    local fx, fy = tonumber(def.fx) or 0.0, tonumber(def.fy) or 1.0
+    local cx, cy, cz = def.x + fx * FRONT_Q, def.y + fy * FRONT_Q, def.z
+    local yaw = math.rad(tonumber(a.yaw) or 0.0)
+    local c, s = math.cos(-yaw), math.sin(-yaw)
+    local function rot(x, y) return c * x - s * y, s * x + c * y end
+    local ox, oy = rot(cx - a.x, cy - a.y)
+    local rx, ry = rot(-fy, fx)
+    local q = { offset = { x = ox, y = oy, z = cz - a.z }, right = { x = rx, y = ry, z = 0.0 }, up = { x = 0.0, y = 0.0, z = 1.0 },
+                width = def.w, height = def.h }
+    if withFaces ~= false then
+        local ffx, ffy = rot(fx, fy)
+        q.faces = { x = ffx, y = ffy, z = 0.0 }
+    end
+    return q
+end
+
+local function pageHandlers(sr, page)
+    pcall(page.on, page, "dj:hello", function(m)
+        sr.pageReady = true
+        pcall(page.send, page, "dj:kind", { kind = sr.kind })
+        if sr.last then pcall(page.send, page, "dj:" .. sr.kind, sr.last) end
+        log("the %s screen's web page is up (%s, %s)", sr.name, sr.path, type(m) == "table" and tostring(m.ua or "") or "")
+    end)
+    pcall(page.on, page, "dj:log", function(m) log("the %s screen's page: %s", sr.name, type(m) == "table" and tostring(m.text) or "?") end)
+end
+
+--- the media way for a screen: its page (drawn by Open77 onto the anchor's rectangle, never over the view) and the binding
+local function mediaMake(sr, anchor)
+    local make = webApi()
+    local K = KINDS[sr.name]
+    local ok, page, why = pcall(make, { entry = "web/dj_screen.html", layer = "hud", width = sr.def.pw, height = sr.def.ph,
+                                        fps = K.fps, transparent = false, visible = true, hudSuppressed = true, maxDeviceScale = 1.0 })
+    if not ok or not page then return false, "its page: " .. tostring(ok and why or page) end
+    B.stats.pages = B.stats.pages + 1
+    sr.page, sr.pageReady = page, false
+    pageHandlers(sr, page)
+    local okB, id, whyB = pcall(MD.bind, { prop = anchor.id, page = page, label = "crystal_palace dj booth " .. sr.name,
+                                           quad = quadFor(sr.def, anchor, true) })
+    if not okB or not id then
+        pcall(function() page:destroy() end)
+        sr.page = nil
+        return false, ("its binding to anchor #%s: %s"):format(tostring(anchor.id), tostring(okB and whyB or id))
+    end
+    sr.mediaId, sr.anchor, sr.faces = id, anchor, true
+    sr.watchAt, sr.mWaitMs, sr.lastReason, sr.backMs, sr.lastWatch = nowMs(), 0, nil, 0, nil
+    B.stats.media = B.stats.media + 1
+    log("the %s screen is drawn the TV rooms' way (Open77.media: web/dj_screen.html %dx%d on anchor #%s, %.2f x %.2f m, "
+        .. "%d frames a second)", sr.name, sr.def.pw, sr.def.ph, tostring(anchor.id), sr.def.w, sr.def.h, K.fps)
+    return true
+end
+local function mediaDrop(sr)
+    if sr.mediaId and MD and type(MD.unbind) == "function" then pcall(MD.unbind, sr.mediaId) end
+    if sr.page then pcall(function() sr.page:destroy() end) end
+    sr.mediaId, sr.page, sr.pageReady = nil, nil, false
+end
+local function mediaEntry(id)
+    local ok, list = pcall(MD.list)
+    if not ok or type(list) ~= "table" then return nil end
+    for _, e in ipairs(list) do if type(e) == "table" and tostring(e.id) == tostring(id) then return e end end
+    return nil
+end
+
+-- ------------------------------------------------------------------ the world screens (r37's way)
 local function screenState(id)
     if not SC or type(SC.list) ~= "function" then return nil, "no Open77.screens.list in this game" end
     local ok, list = pcall(SC.list)
@@ -318,47 +443,52 @@ local function stateText(s, why)
         tostring(s.attachments), tostring(s.updates))
 end
 
---- a web page for the screen (its NativeUI document draws nothing here): web/dj_screen.html in the screen's layout
-local function makePage(sr)
+--- a world screen's web page: web/dj_screen.html in the screen's layout, drawn into the screen's mesh
+local function worldPage(sr)
     local make = webApi()
     if not make then return nil, "no WebUI in this game" end
-    local ok, page, why = pcall(make, { entry = "web/dj_screen.html", width = sr.w, height = sr.h, fps = 15, worldScreen = true,
-                                        transparent = false, visible = true })
+    local ok, page, why = pcall(make, { entry = "web/dj_screen.html", width = sr.w, height = sr.h, fps = KINDS[sr.name].fps,
+                                        worldScreen = true, transparent = false, visible = true })
     if not ok or not page then return nil, tostring(ok and why or page) end
-    pcall(page.on, page, "dj:hello", function(m)
-        sr.pageReady = true
-        pcall(page.send, page, "dj:kind", { kind = sr.kind })
-        if sr.last then pcall(page.send, page, "dj:" .. sr.kind, sr.last) end
-        log("the %s screen's web page is up (%s)", sr.name, type(m) == "table" and tostring(m.ua or "") or "")
-    end)
-    pcall(page.on, page, "dj:log", function(m) log("the %s screen's page: %s", sr.name, type(m) == "table" and tostring(m.text) or "?") end)
+    pageHandlers(sr, page)
     B.stats.pages = B.stats.pages + 1
     return page
 end
 
---- a screen record: { name, kind, model, w, h, def, doc | page, src ("ui" / "page"), id, prop, verdict }
-local function makeScreen(s)
-    local K = KINDS[s.name]
-    if not K then return nil, "no such screen: " .. tostring(s.name) end
-    local sr = { name = s.name, kind = K.kind, model = K.model, w = s.pw, h = s.ph, def = s }
+--- the world way for a screen: its NativeUI document (else its page) on a world screen; its panel when it is up
+local function worldMake(sr)
+    local K = KINDS[sr.name]
+    sr.docWhy = nil
     if uiApi() then
-        local ok, d, why = pcall(Open77.ui.create, { document = K.doc, visible = true, worldScreen = { width = s.pw, height = s.ph },
+        local ok, d, why = pcall(Open77.ui.create, { document = K.doc, visible = true, worldScreen = { width = sr.w, height = sr.h },
                                                      models = { [K.model] = initModel(K.kind) } })
         if ok and d then sr.doc, sr.src = d, "ui" else sr.docWhy = tostring(ok and why or d) end
     end
-    if not sr.doc then
-        local page, why = makePage(sr)
-        if not page then return nil, ("its NativeUI document: %s; its page: %s"):format(tostring(sr.docWhy), tostring(why)) end
-        sr.page, sr.src = page, "page"
+    local opts = { width = sr.w, height = sr.h, brightness = cfg(music()).brightness, audio = false }
+    if sr.doc then
+        opts.ui = sr.doc
+        local ok, id, why = pcall(SC.create, opts)
+        if ok and id then sr.id = id
+        else
+            -- r37.1: a world screen that refuses a NativeUI source: the page instead
+            sr.docWhy = "its world screen refused it: " .. tostring(ok and why or id)
+            pcall(function() sr.doc:hide() end)
+            sr.doc, sr.src, opts.ui = nil, nil, nil
+        end
     end
-    local opts = { width = s.pw, height = s.ph, brightness = cfg(music()).brightness, audio = false }
-    if sr.src == "ui" then opts.ui = sr.doc else opts.page = sr.page end
-    local ok, id, why = pcall(SC.create, opts)
-    if not ok or not id then return nil, "its screen: " .. tostring(ok and why or id) end
-    sr.id = id
-    log("the %s screen is made (%dx%d, %s%s)", s.name, s.pw, s.ph, sr.src == "ui" and ("NativeUI " .. K.doc) or "a web page",
+    if not sr.id then
+        local page, why = worldPage(sr)
+        if not page then return false, ("its NativeUI document: %s; its page: %s"):format(tostring(sr.docWhy or "no NativeUI"), tostring(why)) end
+        sr.page, sr.src = page, "page"
+        opts.page = page
+        local ok, id, whyS = pcall(SC.create, opts)
+        if not ok or not id then return false, "its world screen: " .. tostring(ok and whyS or id) end
+        sr.id = id
+    end
+    B.stats.world = B.stats.world + 1
+    log("the %s screen is made as a world screen (%dx%d, %s%s)", sr.name, sr.w, sr.h, sr.src == "ui" and ("NativeUI " .. K.doc) or "a web page",
         sr.docWhy and (" -- the NativeUI document: " .. sr.docWhy) or "")
-    return sr
+    return true
 end
 
 --- the screen's panel: the monitor screen mesh scaled to the picture, its face on the picture's middle
@@ -377,7 +507,7 @@ local function panelUp(sr)
         sr.prop = nil
         return false, "attach: " .. tostring(okA and whyA or done)
     end
-    sr.watchAt, sr.liveAt, sr.u0, sr.blankMs, sr.waitMs, sr.lastWatch = nowMs(), nil, nil, 0, 0, nil
+    sr.watchAt, sr.liveAt, sr.u0, sr.blankMs, sr.waitMs, sr.lastWatch, sr.chunksAt = nowMs(), nil, nil, 0, 0, nil, nowMs() + 3000
     return true
 end
 
@@ -388,7 +518,15 @@ local function panelDown(sr)
         sr.prop = nil
     end
 end
+local function worldDrop(sr)
+    panelDown(sr)
+    if sr.id and SC then pcall(SC.destroy, sr.id) end
+    if sr.doc then pcall(function() sr.doc:hide() end) end
+    if sr.page then pcall(function() sr.page:destroy() end) end
+    sr.id, sr.doc, sr.page, sr.src, sr.pageReady = nil, nil, nil, nil, false
+end
 
+-- ------------------------------------------------------------------ a screen: which way, its verdict
 local function push(sr, model)
     sr.last = model
     if sr.src == "ui" and sr.doc then
@@ -409,21 +547,153 @@ local function pushBars(sr, fields)
     end
 end
 
+local goWorld
+--- no way draws this screen on this game: black, said once on screen, the server told
 local function giveUp(sr, why)
-    sr.verdict = "failed"
+    sr.verdict, sr.why = "failed", why
     B.stats.failed = B.stats.failed + 1
-    log("the %s screen %s: its panel goes, the booth's own black panel stays (until the resource restarts)", sr.name, why)
-    panelDown(sr)
-    if sr.doc then pcall(function() sr.doc:hide() end) end
-    if sr.page then pcall(function() sr.page:hide() end) end
+    log("the %s screen cannot be drawn on this game (%s): it stays the booth's own black panel (until the resource restarts)",
+        sr.name, why)
+    if sr.path == "media" then mediaDrop(sr) else worldDrop(sr) end
+    report(sr, "failed", why)
+    if not B.toldPlayer then
+        B.toldPlayer = true
+        tell(("DJ booth: this game cannot draw the booth's %s screen (%s). Type /cp_djbooth for its state."):format(sr.name,
+            tostring(why):sub(1, 90)))
+    end
+end
+local function liveNow(sr, how)
+    sr.verdict, sr.why = "live", how
+    B.stats.live = B.stats.live + 1
+    log("the %s screen is live: %s", sr.name, how)
+    report(sr, "live", how)
 end
 
---- every tick while its panel is up: is the picture there? (as client/ncart_fx.lua's boards)
-local function watch(sr)
-    if sr.verdict or not sr.prop then return end
-    local now = nowMs()
-    local dt = sr.lastWatch and math.min(now - sr.lastWatch, 2000) or 0
-    sr.lastWatch = now
+--- the media way failed for this screen: the world screens (when this game has them), else black
+goWorld = function(sr, why)
+    report(sr, "fallback", why)                          -- (said as the way it leaves)
+    mediaDrop(sr)
+    sr.path, sr.verdict = "world", nil
+    if not (cfg(music()).world and worldApi()) then return giveUp(sr, why .. "; no world screens in this game") end
+    log("the %s screen: %s -- the world screens instead", sr.name, why)
+    local ok, whyW = worldMake(sr)
+    if not ok then return giveUp(sr, why .. "; and as a world screen: " .. tostring(whyW)) end
+    if B.up then
+        if sr.src == "ui" and sr.doc then pcall(function() sr.doc:show() end) end
+        local okP, whyP = panelUp(sr)
+        if not okP then giveUp(sr, "its panel could not go up: " .. tostring(whyP)) end
+    end
+end
+
+--- a screen record: { name, kind, model, w, h, def, path ("media" / "world"), ... }; the way: media when this game has it
+--- and the server made the screen's anchor, else the world screens
+local function makeScreen(s, c)
+    local K = KINDS[s.name]
+    if not K then return nil, "no such screen: " .. tostring(s.name) end
+    local sr = { name = s.name, kind = K.kind, model = K.model, w = s.pw, h = s.ph, def = s }
+    local anchor = c.anchors and c.anchors[s.name]
+    if c.media and mediaApi() and type(anchor) == "table" and anchor.id then
+        sr.path = "media"
+        local ok, why = mediaMake(sr, anchor)
+        if ok then return sr end
+        log("the %s screen cannot be drawn the TV rooms' way: %s", s.name, why)
+        report(sr, "fallback", why)
+        sr.mediaWhy = why
+    elseif c.media and not mediaApi() then
+        once("nomedia", "no Open77.media in this game (the TV rooms' screens): the booth's screens are world screens (%s)", apisText())
+    elseif c.media and type(anchor) ~= "table" then
+        once("noanchor:" .. s.name, "the server sent no anchor for the %s screen (an older server, or its props refused): a world screen",
+            s.name)
+    end
+    sr.path = "world"
+    if not (c.world and worldApi()) then
+        return nil, ("%s; no world screens in this game (%s)"):format(sr.mediaWhy or "no media way", apisText())
+    end
+    local ok, why = worldMake(sr)
+    if not ok then return nil, why end
+    return sr
+end
+
+--- every tick while the screens are up: is the picture there?
+local function watchMedia(sr, now, dt)
+    local e = mediaEntry(sr.mediaId)
+    local reason = e and tostring(e.reason or "") or "not listed"
+    if e and e.drawn then
+        sr.mWaitMs, sr.backMs = 0, 0
+        if sr.verdict ~= "live" then
+            liveNow(sr, ("drawn the TV rooms' way on anchor #%s, %.0f m away (%d ms after it went up%s)"):format(tostring(sr.anchor.id),
+                tonumber(e.distance) or -1, now - (sr.watchAt or now), sr.faces and "" or ", drawn from both sides"))
+        end
+        sr.lastReason = "drawn"
+        return
+    end
+    if reason ~= sr.lastReason then
+        sr.lastReason = reason
+        sr.reasons = (sr.reasons or 0) + 1
+        if sr.reasons <= 6 then log("the %s screen is not drawn just now: %s", sr.name, reason) end
+    end
+    if NOT_THERE[reason] then
+        sr.mWaitMs = (sr.mWaitMs or 0) + dt
+        if sr.mWaitMs >= MEDIA_WAIT_MS and sr.verdict ~= "live" then
+            goWorld(sr, ("its anchor #%s never came in (%s for %d s)"):format(tostring(sr.anchor.id), reason, MEDIA_WAIT_MS // 1000))
+        end
+        return
+    end
+    sr.mWaitMs = 0
+    -- r37.1: "behind its panel" while the player stands on the picture's side: the side given is wrong here -- drawn from
+    -- both sides instead (once)
+    if reason == "behind_panel" and sr.faces then
+        local p = myPos()
+        local d = sr.def
+        local front = p and ((p.x - d.x) * (tonumber(d.fx) or 0) + (p.y - d.y) * (tonumber(d.fy) or 1)) > 0.5
+        sr.backMs = front and ((sr.backMs or 0) + dt) or 0
+        if sr.backMs >= FACES_MS then
+            local fn = type(MD.update) == "function" and MD.update or nil
+            local ok, done, why = false, nil, nil
+            if fn then ok, done, why = pcall(fn, sr.mediaId, { quad = quadFor(d, sr.anchor, false) }) end
+            sr.faces, sr.backMs = false, 0
+            log("the %s screen says the player is behind it while they stand in front of it: drawn from both sides now%s", sr.name,
+                (ok and done ~= false) and "" or (" -- " .. (fn and ("the update was refused: " .. tostring(ok and why or done)) or
+                "this game cannot update a binding: as it is")))
+            report(sr, "faces", "behind_panel from the picture's side: the side dropped")
+        end
+    else
+        sr.backMs = 0
+    end
+end
+
+local function chunksNote(sr)
+    if type(SC.chunks) ~= "function" or not sr.prop then return end
+    local ok, list, why = pcall(SC.chunks, { localProp = sr.prop })
+    if ok and type(list) == "table" then
+        local n, scr = 0, 0
+        for _, c in ipairs(list) do n = n + 1 if c.screen then scr = scr + 1 end end
+        log("the %s screen's panel: %d mesh chunk(s), %d with a screen material", sr.name, n, scr)
+    else
+        log("the %s screen's panel: its mesh chunks not told (%s)", sr.name, tostring(ok and why or list))
+    end
+end
+
+local function worldToPage(sr, s, why)
+    if sr.src ~= "ui" or sr.triedPage then return false end
+    sr.triedPage = true
+    local page, pwhy = worldPage(sr)
+    local okS, done, swhy = false, false, nil
+    if page then okS, done, swhy = pcall(SC.setSource, sr.id, { page = page }) end
+    if page and okS and done ~= false then
+        log("the %s screen's NativeUI document %s (%s): the same as a web page instead", sr.name, why, stateText(s))
+        pcall(function() sr.doc:hide() end)
+        sr.page, sr.src, sr.liveAt, sr.u0, sr.blankMs, sr.waitMs, sr.watchAt = page, "page", nil, nil, 0, 0, nowMs()
+        report(sr, "fallback", "its NativeUI document " .. why)
+        return true
+    end
+    if page then pcall(function() page:destroy() end) end
+    log("the %s screen's web page could not take over: %s", sr.name, tostring(page and (okS and swhy or done) or pwhy))
+    return false
+end
+
+local function watchWorld(sr, now, dt)
+    if not sr.prop then return end
     local s, why = screenState(sr.id)
     if not s then
         if not (SC and type(SC.list) == "function") then giveUp(sr, "cannot be watched (" .. tostring(why) .. ")") end
@@ -433,71 +703,91 @@ local function watch(sr)
     if s.state == "live" then
         if not sr.liveAt then sr.liveAt, sr.u0 = now, up end
         if up - sr.u0 >= 3 then
-            sr.verdict = "live"
-            B.stats.live = B.stats.live + 1
-            log("the %s screen is live: its %s draws on it %d ms after its panel went up (%s)", sr.name,
-                sr.src == "ui" and "NativeUI document" or "web page", now - sr.watchAt, stateText(s))
+            liveNow(sr, ("its %s draws on its world screen %d ms after its panel went up (%s)"):format(
+                sr.src == "ui" and "NativeUI document" or "web page", now - sr.watchAt, stateText(s)))
             return
         end
         sr.blankMs = sr.blankMs + dt
-        if sr.blankMs >= SRC_WAIT_MS + (sr.src == "page" and 3000 or 0) then
-            if sr.src == "ui" and not sr.triedPage then
-                sr.triedPage = true
-                local page, pwhy = makePage(sr)
-                local okS, done, swhy = false, false, nil
-                if page then okS, done, swhy = pcall(SC.setSource, sr.id, { page = page }) end
-                if page and okS and done ~= false then
-                    log("the %s screen's NativeUI document draws nothing here in %d s (%s): the same as a web page instead",
-                        sr.name, SRC_WAIT_MS // 1000, stateText(s))
-                    pcall(function() sr.doc:hide() end)
-                    sr.page, sr.src, sr.liveAt, sr.u0, sr.blankMs = page, "page", nil, nil, 0
-                else
-                    giveUp(sr, ("draws nothing (%s) and its web page could not take over: %s"):format(stateText(s),
-                        tostring(page and (okS and swhy or done) or pwhy)))
-                end
-            else
-                giveUp(sr, ("draws nothing (%s)"):format(stateText(s)))
+        if sr.blankMs >= (sr.src == "page" and PAGE_PIC_MS or UI_PIC_MS) then
+            if not worldToPage(sr, s, ("draws nothing in %d s"):format(UI_PIC_MS // 1000)) then
+                giveUp(sr, ("its world screen is live but its %s draws nothing (%s)"):format(sr.src == "ui" and "document" or "page", stateText(s)))
             end
         end
     else
         sr.waitMs = sr.waitMs + dt
-        if sr.waitMs >= LIVE_WAIT_MS then giveUp(sr, ("was never live in %d s (%s)"):format(LIVE_WAIT_MS // 1000, stateText(s))) end
+        if sr.waitMs >= (sr.src == "page" and PAGE_LIVE_MS or UI_LIVE_MS) then
+            -- r37.1: a NativeUI source never live (r37 gave up here at once): its page first
+            if not worldToPage(sr, s, ("is never live in %d s"):format(UI_LIVE_MS // 1000)) then
+                giveUp(sr, ("its world screen was never live in %d s (%s)"):format((sr.src == "page" and PAGE_LIVE_MS or UI_LIVE_MS) // 1000,
+                    stateText(s)))
+            end
+        end
     end
 end
 
-local function bringUp(d)
-    if not (PR and SC and type(SC.create) == "function" and type(SC.attach) == "function" and type(PR.create) == "function") then
-        once("noapi", "no Open77.screens / props in this game: the booth's screens stay black")
+local function watch(sr)
+    if sr.verdict == "failed" then return end
+    local now = nowMs()
+    local dt = sr.lastWatch and math.min(now - sr.lastWatch, 2000) or 0
+    sr.lastWatch = now
+    if sr.path == "media" then
+        if sr.verdict ~= "live" or sr.lastReason ~= "drawn" then watchMedia(sr, now, dt) end
+    else
+        if sr.chunksAt and sr.prop and now >= sr.chunksAt then sr.chunksAt = nil chunksNote(sr) end
+        if sr.verdict ~= "live" then watchWorld(sr, now, dt) end
+    end
+end
+
+local function bringUp(d, c)
+    if not mediaApi() and not worldApi() then
+        once("noapi", "no Open77.media and no Open77.screens in this game: the booth's screens stay black (%s)", apisText())
+        if not B.toldNoApi then
+            B.toldNoApi = true
+            tell("DJ booth: this game cannot draw the booth's screens (no Open77 screens in it).")
+            pcall(TriggerServerEvent, "crystal_palace:djbooth:report", { v = VERSION, screen = "all", path = "none", verdict = "failed",
+                why = "no Open77.media and no Open77.screens", apis = apisText() })
+        end
         return
     end
-    if not uiApi() and not webApi() then once("noui", "no NativeUI or WebUI in this game: the booth's screens stay black") return end
     B.up = true
     B.stats.ups = B.stats.ups + 1
     local n = 0
     for _, s in ipairs(DJ.screens or {}) do
         local sr = B.screens[s.name]
         if not sr and not B.said["fail:" .. tostring(s.name)] then
-            local made, why = makeScreen(s)
+            local made, why = makeScreen(s, c)
             if made then B.screens[s.name] = made sr = made
-            else once("fail:" .. tostring(s.name), "the %s screen could not be made: %s", tostring(s.name), tostring(why)) end
+            else
+                once("fail:" .. tostring(s.name), "the %s screen could not be made: %s", tostring(s.name), tostring(why))
+                B.screens[s.name] = { name = s.name, kind = (KINDS[s.name] or {}).kind, def = s, path = "none" }
+                giveUp(B.screens[s.name], tostring(why))
+            end
         end
         if sr and sr.verdict ~= "failed" then
-            if sr.src == "ui" and sr.doc then pcall(function() sr.doc:show() end) end
-            if sr.src == "page" and sr.page then pcall(function() sr.page:show() end) end
-            local ok, why = panelUp(sr)
-            if ok then n = n + 1 else log("the %s screen's panel could not go up: %s", sr.name, tostring(why)) end
+            if sr.path == "media" then
+                if sr.page then pcall(function() sr.page:show() end) end
+                n = n + 1
+            else
+                if sr.src == "ui" and sr.doc then pcall(function() sr.doc:show() end) end
+                if sr.src == "page" and sr.page then pcall(function() sr.page:show() end) end
+                local ok, why = panelUp(sr)
+                if ok then n = n + 1 else giveUp(sr, "its panel could not go up: " .. tostring(why)) end
+            end
         end
     end
-    log("the booth's screens are up: %d panel(s), %.0f m from the stage", n, d)
+    log("the booth's screens are up: %d screen(s), %.0f m from the stage", n, d)
 end
 
 local function takeDown(why)
     B.up = false
     B.stats.downs = B.stats.downs + 1
     for _, sr in pairs(B.screens) do
-        panelDown(sr)
-        if sr.doc then pcall(function() sr.doc:hide() end) end
+        if sr.path == "world" then
+            panelDown(sr)
+            if sr.doc then pcall(function() sr.doc:hide() end) end
+        end
         if sr.page then pcall(function() sr.page:hide() end) end      -- (a hidden page's compositor stops)
+        sr.lastWatch, sr.mWaitMs = nil, 0
     end
     log("the booth's screens are down (%s)", why)
 end
@@ -508,8 +798,9 @@ CreateThread(function()
         log("%s: no DJ booth in this build's layout", VERSION)
         return
     end
-    log("%s: %d screens on the booth's truss at %.1f %.1f %.1f; they come up within the music's settings' distance", VERSION,
-        #DJ.screens, DJ.stage.x, DJ.stage.y, DJ.stage.z)
+    log("%s: %d screens on the booth's truss at %.1f %.1f %.1f; they come up within the music's settings' distance, the TV "
+        .. "rooms' way (Open77.media) when this game and the server can, else as world screens (%s)", VERSION, #DJ.screens,
+        DJ.stage.x, DJ.stage.y, DJ.stage.z, apisText())
     Wait(3000)
     local lastModel = 0
     while true do
@@ -519,8 +810,11 @@ CreateThread(function()
         if p then
             local d = math.sqrt((p.x - DJ.stage.x) ^ 2 + (p.y - DJ.stage.y) ^ 2)
             local inRange = math.abs(p.z - DJ.stage.z) <= c.dz
+            -- r37.1: the anchors come with the music's settings: wait for them a little before choosing the world way
+            local ready = c.anchors ~= nil or not c.media or not mediaApi() or (B.waitAnchorsFrom and nowMs() - B.waitAnchorsFrom > 4000)
             if c.enabled and not B.up and inRange and d <= c.near then
-                bringUp(d)
+                B.waitAnchorsFrom = B.waitAnchorsFrom or nowMs()
+                if ready then bringUp(d, c) end
             elseif B.up and (not c.enabled or not inRange or d > c.far) then
                 takeDown(not c.enabled and "switched off in the settings" or ("%.0f m from the stage, %.0f m above or below"):format(
                     d, math.abs(p.z - DJ.stage.z)))
@@ -583,13 +877,17 @@ end)
 local function describe()
     local parts = {}
     for name, sr in pairs(B.screens) do
-        parts[#parts + 1] = ("%s %s/%s, panel %s"):format(name, tostring(sr.src), tostring(sr.verdict or "watching"),
-            sr.prop and "up" or "down")
+        local way = sr.path == "media" and ("media #" .. tostring(sr.anchor and sr.anchor.id)) or
+            (sr.path == "world" and ("world " .. tostring(sr.src)) or tostring(sr.path))
+        parts[#parts + 1] = ("%s %s/%s%s"):format(name, way, tostring(sr.verdict or "watching"),
+            sr.path == "world" and (", panel " .. (sr.prop and "up" or "down")) or
+            (sr.path == "media" and sr.lastReason and sr.verdict ~= "live" and (", " .. sr.lastReason) or ""))
     end
     table.sort(parts)
-    return ("%s: %s; %s; levels %s; %d bar frame(s), up %d, down %d, live %d, web page(s) %d, failed %d, errors %d"):format(
-        VERSION, B.up and "up" or "down", #parts > 0 and table.concat(parts, "; ") or "no screens made", tostring(B.levels),
-        B.stats.frames, B.stats.ups, B.stats.downs, B.stats.live, B.stats.pages, B.stats.failed, B.stats.errors)
+    return ("%s: %s; %s; levels %s; %d bar frame(s), up %d, down %d, live %d, media %d, world %d, web page(s) %d, failed %d, "
+        .. "reports %d, errors %d"):format(VERSION, B.up and "up" or "down", #parts > 0 and table.concat(parts, "; ") or "no screens made",
+        tostring(B.levels), B.stats.frames, B.stats.ups, B.stats.downs, B.stats.live, B.stats.media, B.stats.world, B.stats.pages,
+        B.stats.failed, B.stats.reports, B.stats.errors)
 end
 B.describe = describe
 
@@ -602,13 +900,16 @@ CreateThread(function()
     end
 end)
 
-RegisterCommand("cp_djbooth", function() log("%s", describe()) end, false)
+RegisterCommand("cp_djbooth", function()
+    local text = describe()
+    log("%s", text)
+    tell("DJ booth " .. text:sub(1, 230))
+end, false)
 
 AddEventHandler("onClientResourceStop", function(name)
     if name ~= GetCurrentResourceName() then return end
     for _, sr in pairs(B.screens) do
-        panelDown(sr)
-        if sr.id and SC then pcall(SC.destroy, sr.id) end
+        if sr.path == "media" then mediaDrop(sr) else panelDown(sr) if sr.id and SC then pcall(SC.destroy, sr.id) end end
     end
 end)
 

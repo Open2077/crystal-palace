@@ -54,6 +54,23 @@
   .fxrow { display: flex; align-items: center; gap: 12px; }
   .fxrow select { padding: 8px 10px; background: #0e1a2a; border: 1px solid var(--line); color: var(--ink); font: inherit; font-size: 16px; border-radius: 6px; min-width: 260px; }
   .fxnote { font-size: 13px; color: var(--muted); }
+  /* r37.1: the deck -- back, skip, and the queue (what plays after this song) */
+  .box { height: 880px; }
+  .detail { overflow-y: auto; padding-right: 6px; }
+  .detail > * { flex-shrink: 0; }
+  .deck { display: flex; align-items: center; gap: 10px; }
+  .deck .dnow { flex: 1; font-size: 15px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .deck .dnow b { color: var(--ink); }
+  .btn:disabled { opacity: 0.4; cursor: default; }
+  .queue { border: 1px solid rgba(255,255,255,0.06); border-radius: 6px; max-height: 168px; overflow-y: auto; }
+  .queue .q { display: flex; align-items: center; gap: 10px; padding: 5px 10px; font-size: 15px; }
+  .queue .q:nth-child(odd) { background: rgba(255,255,255,0.03); }
+  .queue .q .i { width: 26px; color: var(--accent); font-weight: 800; text-align: right; }
+  .queue .q .t { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .queue .q .b { color: var(--muted); font-size: 13px; }
+  .queue .q button { padding: 3px 10px; font-size: 13px; }
+  .queue .empty { padding: 8px 10px; color: var(--muted); font-size: 14px; }
+  .qfoot { display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: var(--muted); }
 </style>
 </head>
 <body>
@@ -76,17 +93,28 @@
         <label for="link">YOUTUBE LINK (A VIDEO OR A PLAYLIST)</label>
         <input class="link" id="link" placeholder="https://www.youtube.com/watch?v=...  or  https://youtube.com/playlist?list=...">
         <div class="btns">
-          <button class="btn play" id="b-play">Play here</button>
+          <button class="btn play" id="b-play">Play now</button>
+          <button class="btn" id="b-queue">Add to queue</button>
           <button class="btn stop" id="b-stop">Silence here</button>
           <button class="btn" id="b-clear">Clear (use the wider setting)</button>
         </div>
+        <label>THE DECK HERE</label>
+        <div class="deck">
+          <button class="btn" id="b-prev">|&lt;&lt; Back</button>
+          <button class="btn" id="b-next">Skip &gt;&gt;|</button>
+          <span class="dnow" id="dnow"></span>
+        </div>
+        <div class="queue" id="queue"></div>
+        <div class="qfoot"><span id="qinfo"></span><button class="btn" id="b-qclear">Empty the queue</button></div>
         <label>VOLUME HERE</label>
         <div class="vol"><input type="range" id="vol" min="0" max="100" step="1"><span class="v" id="vol-v"></span><button class="btn" id="b-vol">Set volume</button></div>
         <label>SOUND HERE (EQUALIZER)</label>
         <div class="fxrow"><select id="fx"></select><button class="btn" id="b-fx">Set sound</button><span class="fxnote" id="fx-note"></span></div>
         <div class="status" id="status"></div>
-        <div class="hint">A video loops from the moment it is set; a playlist plays on from its first video. Every player hears what is set where
-          they stand, louder near the palace's speakers, and can turn it down for themselves with /palacemusic.
+        <div class="hint">Play now starts a link at once; Add to queue plays it after the song that plays (Enter plays, Shift+Enter queues).
+          Skip goes to the next song -- the playlist's next track, else the queue's next link; Back to the track before (or this song
+          from its start). A lone video with nothing queued loops; a playlist with nothing queued starts again. Every player hears
+          what is set where they stand, in step, louder near the palace's speakers (/palacemusic turns it down for themselves).
           A video whose owner does not allow playing it on other sites will not play: choose another.</div>
         <div class="preview" id="preview"></div>
       </div>

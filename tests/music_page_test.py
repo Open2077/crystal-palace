@@ -81,7 +81,8 @@ window.YT = { Player: function (el, opts) {
   this.getVideoLoadedFraction = function () { return window.__yt.frac == null ? 0.5 : window.__yt.frac; };
   this.getPlaybackQuality = function () { return "small"; };
   this.getVideoData = function () { return { title: window.__yt.title || '', author: window.__yt.author || '', video_id: window.__yt.vid || '' }; };
-  this.getPlaylistIndex = function () { return 2; };
+  this.getPlaylistIndex = function () { return window.__yt.pidx == null ? 2 : window.__yt.pidx; };
+  this.getPlaylist = function () { return window.__yt.plen ? Array.apply(null, Array(window.__yt.plen)).map(function () { return 'x'; }) : null; };
   this.getVolume = function () { return 40; };
   this.setVolume = function (v) { rec('setVolume', v); };
   this.unMute = function () { rec('unMute'); window.__yt.muted = false; };
@@ -174,8 +175,9 @@ with sync_playwright() as pw:
     # a playlist: the old one fades out first, then the list from its start
     send("music:play", {"list": "PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG", "since": since + 5, "now": now, "volume": 30, "fadeMs": 600}, wait=1300)
     lp = calls("loadPlaylist")
-    check("a playlist: faded over, played from its start, looping", lp and lp[0][1]["list"] == "PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG" and
-          calls("setLoop") and calls("setVolume")[-1][1] == 30, lp)
+    check("a playlist: faded over, played at the server's track (the first) and its place in it (r37.1: in step), YouTube "
+          "looping it", lp and lp[0][1]["list"] == "PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG" and lp[0][1]["index"] == 0 and
+          lp[0][1]["startSeconds"] in (125, 126) and calls("setLoop") and calls("setVolume")[-1][1] == 30, lp)
     # an error
     page.evaluate("() => window.__ytp.opts.events.onError({ data: 150 })")
     page.wait_for_timeout(50)
@@ -358,6 +360,55 @@ with sync_playwright() as pw:
     check("r37: ... and every 2 s while it plays (not more often)", 2 <= len(ticks) <= 3 and all(t.get("why") == "tick" for t in ticks), len(ticks))
     send("music:stop", {"fadeMs": 200}, wait=400)
 
+    # ---------------------------------------------------------------- r37.1: the deck (the playlist's track, songs played once)
+    page.evaluate("() => { window.__yt.pidx = 3; window.__yt.plen = 12; window.__yt.dur = 200; window.__yt.t = 0; window.__yt.vid = 'xxxxxxxxxxx'; window.__yt.title = ''; }")
+    d0, c0 = len(emits()), len(calls("loadPlaylist"))
+    send("music:play", {"list": "PLdeck0000000000001", "index": 3, "since": since, "now": since + 42500, "volume": 40, "fadeMs": 200,
+                        "loop": False, "scope": "all"}, wait=700)
+    lp = calls("loadPlaylist")[c0:]
+    check("r37.1: a playlist at the server's track and its place in it (index 3, 42 s in)", lp and lp[0][1]["index"] == 3 and
+          lp[0][1]["startSeconds"] == 42, lp)
+    tr = [e[1] for e in emits()[d0:] if e[0] == "music:track"]
+    check("r37.1: its track's length and the playlist's tracks told once it plays (index 3 of 12, with the start it was given)",
+          len(tr) == 1 and tr[0]["index"] == 3 and tr[0]["count"] == 12 and tr[0]["dur"] == 200 and tr[0]["ended"] is False and
+          tr[0]["since"] == since and tr[0]["list"] == "PLdeck0000000000001", tr)
+    page.evaluate("() => { window.__yt.t = 43.5; }")
+    c1 = len(calls("loadPlaylist"))
+    send("music:play", {"list": "PLdeck0000000000001", "index": 3, "since": since + 500, "now": since + 43500, "volume": 40, "fadeMs": 200,
+                        "loop": False}, wait=400)
+    check("r37.1: the same track already at its place (the server's word again, within 4 s): left playing, not loaded again (said)",
+          len(calls("loadPlaylist")) == c1 and any("already playing it at the palace's place" in t for t in logs_since(d0)), logs_since(d0)[-3:])
+    d1 = len(emits())
+    page.evaluate("() => { window.__ytp.opts.events.onStateChange({ data: 0 }); window.__ytp.opts.events.onStateChange({ data: 0 }); }")
+    page.wait_for_timeout(100)
+    ends = [e[1] for e in emits()[d1:] if e[0] == "music:track" and e[1].get("ended")]
+    check("r37.1: the track's end told once", len(ends) == 1 and ends[0]["index"] == 3 and ends[0]["since"] == since + 500, ends)
+    page.evaluate("() => { window.__yt.pidx = 0; window.__yt.plen = 5; }")
+    d2 = len(emits())
+    send("music:play", {"list": "PLdeck0000000000002", "index": 7, "since": since, "now": since + 1000, "volume": 40, "fadeMs": 200,
+                        "loop": False}, wait=700)
+    past = [e[1] for e in emits()[d2:] if e[0] == "music:track"]
+    check("r37.1: a track past the playlist's last (8 of 5): its end told at once, with the playlist's tracks (the server moves on)",
+          past and past[0]["ended"] is True and past[0]["count"] == 5 and any("is past its last" in t for t in logs_since(d2)), past)
+    # a video that plays once (a link queued after it): its length told, at its end no loop -- its end told
+    page.evaluate("() => { window.__yt.pidx = null; window.__yt.plen = 0; window.__yt.dur = 200; window.__yt.t = 0; }")
+    d3, s3 = len(emits()), len(calls("seekTo"))
+    send("music:play", {"video": "onceonceonc", "since": since, "now": since + 10000, "volume": 40, "fadeMs": 200, "loop": False}, wait=800)
+    tr3 = [e[1] for e in emits()[d3:] if e[0] == "music:track"]
+    lv = calls("loadVideoById")
+    check("r37.1: a video that plays once: loaded at the palace's place (10 s in), its length told", tr3 and tr3[0]["video"] == "onceonceonc" and
+          tr3[0]["dur"] == 200 and tr3[0]["ended"] is False and abs(lv[-1][1]["startSeconds"] - 10) < 0.5, (tr3, lv[-1:]))
+    page.evaluate("() => window.__ytp.opts.events.onStateChange({ data: 0 })")
+    page.wait_for_timeout(100)
+    tr3 = [e[1] for e in emits()[d3:] if e[0] == "music:track"]
+    check("r37.1: ... at its end it is not looped (no seek to 0) -- its end told", tr3[-1]["ended"] is True and len(calls("seekTo")) == s3, tr3)
+    d4 = len(emits())
+    send("music:play", {"video": "overoverove", "since": since, "now": since + 250000, "volume": 40, "fadeMs": 200, "loop": False}, wait=800)
+    tr4 = [e[1] for e in emits()[d4:] if e[0] == "music:track"]
+    check("r37.1: a video that played its length on the palace's clock before this page came (250 s of 200): said, its end told",
+          tr4 and tr4[-1]["ended"] is True and any("this song ended" in t for t in logs_since(d4)), tr4)
+    send("music:stop", {"fadeMs": 200}, wait=400)
+
     # ---------------------------------------------------------------- the staff's panel
     panel = {"floors": [{"id": "ringL", "name": "Ring L (casino ring)"}, {"id": "skydeck", "name": "Sky Deck and Sky Port"}],
              "sectors": [{"id": "L8", "name": "Food Hall"}, {"id": "T1", "name": "Sky Port and Sky Deck"}],
@@ -411,6 +462,65 @@ with sync_playwright() as pw:
     check("the server's answer is shown", "Not done: the volume is 0 to 100" in page.inner_text("#status"))
     page.fill("#search", "food")
     check("the search narrows the list", page.locator("#list .row").count() == 1)
+    # r37.1: the deck in the panel -- what plays here (its title, the playlist's track), back, skip, the queue
+    page.fill("#search", "")
+    panel2 = dict(panel)
+    panel2["floorSet"] = {"ringL": {"on": True, "list": "PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG", "index": 2, "count": 9, "volume": 60,
+                                    "by": "Rhea (2)", "title": "<b>Mix</b> Night", "loop": False,
+                                    "queue": [{"video": "bbbbbbbbbbb", "title": "Take <i>On</i> Me", "by": "Rhea (2)"},
+                                              {"video": "ccccccccccc", "by": "Kai (5)"}]}}
+    panel2["maxQueue"] = 50
+    send("panel:open", {"panel": panel2, "place": {"sector": "L2", "floor": "ringL"}})
+    page.click('#list .row[data-scope="floor:ringL"]')
+    dn = page.inner_text("#dnow")
+    qrows = page.locator("#queue .q").count()
+    check("r37.1: the deck says what plays here (the title as text, the playlist's track of how many) and what follows",
+          "Now: <b>Mix</b> Night -- track 3 of 9 -- then its next track, the queue after its last" == dn, dn)
+    check("r37.1: the queue's links in order (a title as text, else the video's id), who queued each, a Remove each; the count",
+          qrows == 2 and page.inner_text("#queue .q:nth-child(1) .t") == "Take <i>On</i> Me" and
+          page.inner_text("#queue .q:nth-child(2) .t") == "the video ccccccccccc" and "Kai (5)" in page.inner_text("#queue") and
+          page.inner_text("#qinfo") == "2 queued (at most 50)", page.inner_text("#queue"))
+    check("r37.1: the floor's row shows its queue (+2)", "playlist 60% +2" in page.inner_text('#list .row[data-scope="floor:ringL"]'))
+    m2 = len(emits())
+    page.fill("#link", "https://youtu.be/ddddddddddd")
+    page.click("#b-queue")
+    page.click("#b-next")
+    page.click("#b-prev")
+    page.click("#queue .q:nth-child(2) button")
+    page.click("#b-qclear")
+    page.fill("#link", "https://youtu.be/eeeeeeeeeee")
+    page.focus("#link")
+    page.keyboard.press("Shift+Enter")
+    page.wait_for_timeout(80)
+    asks = [e[1] for e in emits()[m2:] if e[0] == "music:set"]
+    check("r37.1: Add to queue, Skip, Back, Remove (the 2nd), Empty the queue and Shift+Enter (queue) each only ask the server",
+          asks == [{"scope": "floor:ringL", "action": "queue", "link": "https://youtu.be/ddddddddddd"},
+                   {"scope": "floor:ringL", "action": "next"}, {"scope": "floor:ringL", "action": "prev"},
+                   {"scope": "floor:ringL", "action": "unqueue", "n": 2}, {"scope": "floor:ringL", "action": "clearqueue"},
+                   {"scope": "floor:ringL", "action": "queue", "link": "https://youtu.be/eeeeeeeeeee"}], asks)
+    if shots:
+        page.screenshot(path=os.path.join(shots, "music-panel-deck.png"))
+    # the playlist at its last track: the queue next (as the server skips); without a queue, its first track again
+    panel3 = dict(panel2)
+    panel3["floorSet"] = {"ringL": dict(panel2["floorSet"]["ringL"], index=8)}
+    send("panel:open", {"panel": panel3, "place": {"sector": "L2", "floor": "ringL"}})
+    page.click('#list .row[data-scope="floor:ringL"]')
+    dn3 = page.inner_text("#dnow")
+    panel4 = dict(panel2)
+    panel4["floorSet"] = {"ringL": dict(panel2["floorSet"]["ringL"], index=8, queue=[])}
+    send("panel:open", {"panel": panel4, "place": {"sector": "L2", "floor": "ringL"}})
+    page.click('#list .row[data-scope="floor:ringL"]')
+    dn4 = page.inner_text("#dnow")
+    check("r37.1: at the playlist's last track the deck says the queue comes next (else its first track again)",
+          dn3 == "Now: <b>Mix</b> Night -- track 9 of 9 -- its last track: then the queue" and
+          dn4 == "Now: <b>Mix</b> Night -- track 9 of 9 -- its last track: then its first again" and
+          not page.is_disabled("#b-next"), [dn3, dn4])
+    page.click('#list .row[data-scope="sector:L8"]')
+    check("r37.1: a place that is silent: Back and Skip off, the queue empty (said how to fill it)", page.is_disabled("#b-next") and
+          page.is_disabled("#b-prev") and page.is_disabled("#b-qclear") and "The queue is empty" in page.inner_text("#queue"))
+    page.click('#list .row[data-scope="all"]')
+    check("r37.1: a lone video with nothing queued: Skip off (nothing to skip to), Back on", page.is_disabled("#b-next") and
+          not page.is_disabled("#b-prev"))
     m0 = len(emits())
     page.keyboard.press("Escape")
     page.wait_for_timeout(50)

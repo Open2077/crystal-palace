@@ -548,18 +548,34 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
                               ("client/spawn.lua",)),
                              ("server music (r36: the palace's music -- links, the palace, floors, sectors, staff only, the store)",
                               "music_server_test.lua", ("shared/config.lua", "server/main.lua", "server/music.lua")),
+                             ("server dj booth (r37.1: the screens' anchors for the TV rooms' way, the games' reports)",
+                              "djbooth_server_test.lua", ("shared/config.lua", "server/main.lua", "server/music.lua", "server/djbooth.lua")),
+                             ("server dj booth (r37.1: the props layer up late -- the anchors made on the next try)",
+                              "djbooth_server_test.lua", ("shared/config.lua", "server/main.lua", "server/music.lua", "server/djbooth.lua")),
+                             ("server dj booth (r37.1: a server without Open77.props)",
+                              "djbooth_server_test.lua", ("shared/config.lua", "server/main.lua", "server/music.lua", "server/djbooth.lua")),
                              ("server opera seats (r36: the opera's rows are solid -- E takes the nearest free seat, E stands up)",
                               "opera_server_test.lua", ("shared/config.lua", "server/main.lua", "shared/opera.lua", "server/opera.lua")),
                              ("client music (r36: what plays where the player stands, the speakers, the page, the panel)",
                               "music_client_test.lua", ("client/clock.lua", "client/music.lua")),
-                             ("client dj booth (r37: the dome's DJ booth -- its three NativeUI screens on panels at the stage, "
+                             ("client dj booth (r37.1: the TV rooms' way -- three pages bound to the server's anchors, drawn, "
+                              "what plays next)", "djbooth_client_test.lua", ("client/clock.lua", "client/music.lua", "client/djbooth.lua")),
+                             ("client dj booth (r37.1: an anchor that never comes in -- the world screens take over)",
+                              "djbooth_client_test.lua", ("client/clock.lua", "client/music.lua", "client/djbooth.lua")),
+                             ("client dj booth (r37.1: behind its panel from the picture's side -- the side dropped)",
+                              "djbooth_client_test.lua", ("client/clock.lua", "client/music.lua", "client/djbooth.lua")),
+                             ("client dj booth (r37.1: a server that sent no anchors -- the world screens)",
+                              "djbooth_client_test.lua", ("client/clock.lua", "client/music.lua", "client/djbooth.lua")),
+                             ("client dj booth (r37: a game without Open77.media -- world screens: NativeUI on panels at the stage, "
                               "what plays, the visualizer, the places, the distances)", "djbooth_client_test.lua",
                               ("client/clock.lua", "client/music.lua", "client/djbooth.lua")),
                              ("client dj booth (r37: a NativeUI document draws nothing on its screen -- the web page takes over)",
                               "djbooth_client_test.lua", ("client/clock.lua", "client/music.lua", "client/djbooth.lua")),
-                             ("client dj booth (r37: the screens are never live -- the panels go, the booth's own stay)",
+                             ("client dj booth (r37.1: a NativeUI source never live -- its web page instead)",
                               "djbooth_client_test.lua", ("client/clock.lua", "client/music.lua", "client/djbooth.lua")),
-                             ("client dj booth (r37: a game without Open77.screens)", "djbooth_client_test.lua",
+                             ("client dj booth (r37: the screens are never live -- given up, said on screen, reported)",
+                              "djbooth_client_test.lua", ("client/clock.lua", "client/music.lua", "client/djbooth.lua")),
+                             ("client dj booth (r37: a game with neither Open77.media nor Open77.screens)", "djbooth_client_test.lua",
                               ("client/clock.lua", "client/music.lua", "client/djbooth.lua"))):
     if ONLY and ONLY not in title:
         continue
@@ -625,10 +641,17 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
         lua.execute("SPAWN_CLIENT_MODE = 'noui'")
     if "vanilla watch" in title and "never see the trains" in title:   # r36.5
         lua.execute("VANILLA_WATCH_MODE = 'blind'")
+    if title.startswith("server dj booth"):   # r37.1: the anchors
+        if "up late" in title:
+            lua.execute("DJ_SERVER_MODE = 'late'")
+        elif "without Open77.props" in title:
+            lua.execute("DJ_SERVER_MODE = 'noprops'")
     dj_mode = None
-    if "dj booth" in title:                   # r37: the DJ booth's screens
-        dj_mode = ("uiblack" if "draws nothing" in title else "nolive" if "never live" in title else
-                   "noscreens" if "without Open77.screens" in title else None)
+    if "dj booth" in title and title.startswith("client"):   # r37: the DJ booth's screens
+        dj_mode = ("uiblack" if "draws nothing" in title else "uinolive" if "source never live" in title else
+                   "nolive" if "never live" in title else "noscreens" if "neither Open77.media" in title else
+                   "medianoprop" if "never comes in" in title else "mediaback" if "behind its panel" in title else
+                   "noanchors" if "sent no anchors" in title else "world" if "without Open77.media" in title else None)
         if dj_mode:
             lua.execute("DJ_MODE = '%s'" % dj_mode)
     lua.execute("RESOURCE_DIR = %s" % json.dumps(os.path.abspath(res)))
@@ -673,6 +696,8 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
         logname = title.split(" ")[0] + "-music-test.log"
     if "dj booth" in title:                   # r37: the DJ booth's screens
         logname = "client-djbooth" + ("-" + dj_mode if dj_mode else "") + "-test.log"
+    if title.startswith("server dj booth"):   # r37.1: the anchors
+        logname = "server-djbooth" + ("-late" if "up late" in title else "-noprops" if "without Open77.props" in title else "") + "-test.log"
     if "opera seats" in title:                # r36: the opera's seats
         logname = "server-opera-test.log"
     if "spawn menu" in title:                 # r36: the spawn menu

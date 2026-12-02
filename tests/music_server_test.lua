@@ -1,4 +1,5 @@
--- crystal_palace server: the palace's music (r36, 0.32.0: server/music.lua; r37: the places' sounds, the titles). Run by run_tests.py after harness.lua,
+-- crystal_palace server: the palace's music (r36, 0.33.0: server/music.lua; r37: the places' sounds, the titles; r37.1:
+-- the deck -- the queue, skip and back, the songs' ends from the games' reports). Run by run_tests.py after harness.lua,
 -- shared/station.lua and shared/config.lua, with server/main.lua and server/music.lua. Staff and guests are acl stand-ins;
 -- the resource's store is a table (Open77.kvp); what goes to the games is recorded.
 local cfg = CrystalPalace.config
@@ -17,7 +18,8 @@ Open77 = {
     notifications = { send = function(id, n) notes[id] = notes[id] or {} table.insert(notes[id], n.message) return 1 end },
     acl = { isAllowed = function(id, perm) return staffOf[id] ~= nil and staffOf[id][perm] == true end },
     environment = { setTime = function() return nil, "environment_unavailable" end },
-    time = { unix = function() return UNIX end },
+    -- the server's clock stands still until the deck's part sets CLOCK (then it runs with the simulated time)
+    time = { unix = function() return UNIX + (CLOCK and (H.now - CLOCK) / 1000 or 0) end },
     kvp = { get = function(k) return KV[k] end, set = function(k, v) KV[k] = v return true end },
 }
 function TriggerClientEvent(name, target, payload)
@@ -35,7 +37,7 @@ end
 local M = CrystalPalace.music
 TriggerEvent("onResourceStart", "crystal_palace")
 H.run(H.now + 100)
-check("r36 music: the start line (floors, the store, who may set it)", H.find("music: 0%.32%.0 on: 9 floor%(s%), sectors by the layout; 0 setting%(s%) kept from before; staff: crystal_palace%.staff") ~= nil)
+check("r36 music: the start line (floors, the store, who may set it)", H.find("music: 0%.33%.0 on: 9 floor%(s%), sectors by the layout; 0 setting%(s%) kept from before; staff: crystal_palace%.staff") ~= nil)
 
 -- 1. the links: YouTube's own forms (a video, a playlist, short links, embeds, shorts, music), nothing else
 local cases = {
@@ -122,7 +124,8 @@ check("r37 music: the wire carries the sounds -- 9 presets (each its name, equal
     .. "palace's default, the sectors' names -- and the DJ booth's settings", npre == 9 and w.fxPresets.club.name == "Club (deep bass)" and
     w.fxPresets.club.eq.low == 6 and w.fxPresets.club.room.mix == 0.10 and w.fxPresets.flat.room == nil and
     w.fxSectors.T2 == "club" and w.fxSectors.OH == "opera" and w.fxDefault == "walkway" and type(w.sectorNames.T2) == "string" and
-    w.dj and w.dj.enabled == true and w.dj.near == 32.0 and w.dj.far == 38.0 and w.dj.dz == 8.0 and w.dj.barsHz == 15, w.dj)
+    w.dj and w.dj.enabled == true and w.dj.near == 45.0 and w.dj.far == 55.0 and w.dj.dz == 14.0 and w.dj.barsHz == 15 and
+    w.dj.media == true and w.dj.world == true and w.dj.anchors == nil, w.dj)
 H.deliver("crystal_palace:music:set", 2, { scope = "sector:L8", action = "fx", fx = "club" })
 H.deliver("crystal_palace:music:set", 2, { scope = "floor:ringL", action = "fx", fx = "hall" })
 H.deliver("crystal_palace:music:set", 2, { scope = "all", action = "fx", fx = "lounge" })
@@ -192,7 +195,7 @@ check("r37 music: after a restart the places' sounds come back from their store 
     H.find("music: the places' sounds: 9 preset%(s%) %(flat, club, hall, walkway, lounge, casino, opera, spa, radio%), default walkway, 2 place%(s%) with a sound of their own") ~= nil,
     M.fx)
 check("r36 music: after a restart the settings come back from the store (2) and go to every game", M.all and M.all.video == "dQw4w9WgXcQ" and
-    M.floors.ringL and M.floors.ringL.volume == 60 and H.find("music: 0%.32%.0 on: 9 floor%(s%), sectors by the layout; 2 setting%(s%) kept from before") ~= nil
+    M.floors.ringL and M.floors.ringL.volume == 60 and H.find("music: 0%.33%.0 on: 9 floor%(s%), sectors by the layout; 2 setting%(s%) kept from before") ~= nil
     and last("crystal_palace:music", -1).all.video == "dQw4w9WgXcQ", kept)
 
 -- 5. a game asks (it started late); the console; a game that cannot play a video says so once
@@ -231,6 +234,180 @@ check("r36.2 music: the staff member who set a video YouTube refuses is told onc
 H.command("cp_music", 1, {})
 H.run(H.now + 50)
 check("r36 music: /cp_music from a guest: staff only", (notes[1] or {})[#(notes[1] or {})] == "Music: staff only.")
+-- 6. r37.1: the deck -- the queue, skip, back, the songs' ends (the server's clock runs from here on)
+CLOCK = H.now
+local function nowW() return math.floor((UNIX + (H.now - CLOCK) / 1000) * 1000) end
+local function resultsTo(to) local o = {} for _, m in ipairs(H.sent) do if m.name == "crystal_palace:music:result" and m.to == to then o[#o + 1] = m.payload end end return o end
+local function lastRes(to) local r = resultsTo(to) return r[#r] end
+H.deliver("crystal_palace:music:set", 2, { scope = "all", action = "play", link = "https://youtu.be/dQw4w9WgXcQ" })
+H.run(H.now + 100)
+local s0 = M.all.since
+w = last("crystal_palace:music", -1)
+check("r37.1 music: a lone video with nothing queued loops (the wire says so), the queue empty", w.all.loop == true and
+    #w.all.queue == 0 and w.all.qn == 0 and w.all.index == nil, w.all)
+-- a game says how long it is: kept (logged once), still looping
+H.deliver("crystal_palace:music:track", 1, { scope = "all", video = "dQw4w9WgXcQ", dur = 213.2, since = s0 })
+H.deliver("crystal_palace:music:track", 3, { scope = "all", video = "dQw4w9WgXcQ", dur = 213.2, since = s0 })
+H.run(H.now + 100)
+check("r37.1 music: a game says the song's length: kept, logged once (it loops: nothing queued)", M.all.dur == 213.2 and
+    H.count("music: the whole palace: video dQw4w9WgXcQ is 3:33 long %(player 1's game%) %-%- it loops %(nothing queued%)") == 1)
+-- staff queue a video 500 s in (the loop's third time round): it plays at this time round's end; the start moved to it
+H.run(H.now + 500000)
+H.deliver("crystal_palace:music:set", 2, { scope = "all", action = "queue", link = "https://youtu.be/bbbbbbbbbbb" })
+H.run(H.now + 100)
+local round = s0 + 2 * 213200
+w = last("crystal_palace:music", -1)
+check("r37.1 music: a link queued after a looping video: on the wire (queue 1, the video no longer loops), its start moved "
+    .. "to this time round's (in step), the staff member told, logged", M.all.video == "dQw4w9WgXcQ" and M.all.since == round and
+    w.all.loop == false and w.all.qn == 1 and w.all.queue[1].video == "bbbbbbbbbbb" and w.all.queue[1].by == "Rhea" and
+    lastRes(2).ok and lastRes(2).text == "queued video bbbbbbbbbbb (1 in the queue)" and
+    H.find("music: Rhea %(2%): the whole palace %-> queued video bbbbbbbbbbb %(1 in the queue%) %(queue%)") ~= nil, { M.all.since, round })
+-- the song's end (its length and 1.5 s): the next starts where it ended, in step; every game told; logged
+local tEnd = round + 213200
+H.run(H.now + (tEnd - nowW()) + 1000)
+check("r37.1 music: a second before the end and the grace: still the video", M.all.video == "dQw4w9WgXcQ")
+H.run(H.now + 1600)
+w = last("crystal_palace:music", -1)
+check("r37.1 music: at its end the queue's video plays, from the moment the last one ended (in step); who queued it is "
+    .. "who set it; the queue empty; logged", M.all.video == "bbbbbbbbbbb" and M.all.since == tEnd and M.all.dur == nil and
+    M.all.by == "Rhea (2)" and #M.all.queue == 0 and w.all.video == "bbbbbbbbbbb" and w.all.since == tEnd and w.all.loop == true and
+    H.find("music: the song ended: the whole palace: video dQw4w9WgXcQ %-> video bbbbbbbbbbb") ~= nil, M.all)
+-- skip with nothing queued after a lone video: refused, said why
+H.deliver("crystal_palace:music:set", 2, { scope = "all", action = "next" })
+H.run(H.now + 100)
+check("r37.1 music: skip with nothing queued after a lone video: refused, the staff member told why",
+    lastRes(2).ok == false and lastRes(2).why == "nothing queued after this video (add a link to the queue first)" and M.all.video == "bbbbbbbbbbb")
+-- a playlist: skip to its next track (at once), a game says it has 3 tracks; skip past the last: its first again
+H.deliver("crystal_palace:music:set", 2, { scope = "floor:ringL", action = "play", link = "https://www.youtube.com/playlist?list=PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG" })
+H.run(H.now + 100)
+local fl = M.floors.ringL
+check("r37.1 music: a playlist plays from its first track (index 0) and does not loop on the wire (the server moves it on)",
+    fl.list == "PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG" and fl.index == 0 and fl.video == nil and
+    last("crystal_palace:music", -1).floors.ringL.loop == false and last("crystal_palace:music", -1).floors.ringL.index == 0)
+H.deliver("crystal_palace:music:set", 2, { scope = "floor:ringL", action = "next" })
+H.run(H.now + 100)
+check("r37.1 music: skip on a playlist: its next track at once (index 1, started now), logged with who",
+    fl.index == 1 and fl.since == nowW() - 100 + 0 or (fl.index == 1 and math.abs(fl.since - nowW()) <= 200) and
+    H.find("music: Rhea %(2%): Ring L %(casino ring%) %-> skipped: playlist PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG track 1 %-> playlist PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG track 2 %(next%)") ~= nil,
+    fl)
+H.deliver("crystal_palace:music:track", 1, { scope = "floor:ringL", list = "PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG", index = 1, dur = 180, count = 3, since = fl.since })
+H.run(H.now + 100)
+check("r37.1 music: a game says the playlist has 3 tracks and this one's length: kept, logged", fl.count == 3 and fl.dur == 180 and
+    H.find("music: Ring L %(casino ring%): playlist PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG has 3 track%(s%) %(player 1's game%)") ~= nil)
+-- a report about another track, another start, or too early an end: nothing moves
+local st0 = M.floors.ringL.since
+H.deliver("crystal_palace:music:track", 1, { scope = "floor:ringL", list = "PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG", index = 0, dur = 99, ended = true, since = st0 })
+H.deliver("crystal_palace:music:track", 1, { scope = "floor:ringL", list = "PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG", index = 1, dur = 99, ended = true, since = st0 - 5000 })
+H.deliver("crystal_palace:music:track", 1, { scope = "floor:ringL", list = "PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG", index = 1, ended = true, since = st0 })
+H.run(H.now + 100)
+check("r37.1 music: reports about another track or another start are not taken; an end before the song's length is not "
+    .. "an end", fl.index == 1 and fl.dur == 180 and fl.since == st0 and fl.count == 3)
+H.deliver("crystal_palace:music:set", 2, { scope = "floor:ringL", action = "next" })
+H.deliver("crystal_palace:music:set", 2, { scope = "floor:ringL", action = "next" })
+H.run(H.now + 100)
+check("r37.1 music: skip twice from track 2 of 3: track 3, then the first again (nothing queued)", fl.index == 0 and
+    H.find("track 3 of 3 %-> playlist PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG track 1 of 3") ~= nil, fl)
+-- back: the track before; on the first track: this one from its start
+H.deliver("crystal_palace:music:set", 2, { scope = "floor:ringL", action = "next" })
+H.run(H.now + 100)
+H.deliver("crystal_palace:music:set", 2, { scope = "floor:ringL", action = "prev" })
+H.run(H.now + 1100)
+local backTo = fl.index
+H.deliver("crystal_palace:music:set", 2, { scope = "floor:ringL", action = "prev" })
+H.run(H.now + 100)
+check("r37.1 music: back -- the track before (2 -> 1); on the first track the same from its start (a new start)",
+    backTo == 0 and fl.index == 0 and math.abs(fl.since - nowW()) <= 200 and lastRes(2).text:find("^back: ") ~= nil, fl)
+-- the queue after a playlist: at the playlist's last track's end, the queue's link (not the first track)
+H.deliver("crystal_palace:music:set", 2, { scope = "floor:ringL", action = "queue", link = "https://youtu.be/ccccccccccc" })
+H.deliver("crystal_palace:music:set", 2, { scope = "floor:ringL", action = "queue", link = "https://www.youtube.com/playlist?list=PLzzzzzzzzzzzzzz" })
+H.deliver("crystal_palace:music:set", 2, { scope = "floor:ringL", action = "next" })
+H.deliver("crystal_palace:music:set", 2, { scope = "floor:ringL", action = "next" })
+H.run(H.now + 100)
+check("r37.1 music: two links queued after the playlist (a video, a playlist); skipped to its last track", fl.index == 2 and #fl.queue == 2 and
+    last("crystal_palace:music", -1).floors.ringL.qn == 2)
+local s3 = fl.since
+H.deliver("crystal_palace:music:track", 3, { scope = "floor:ringL", list = "PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG", index = 2, dur = 60, since = s3 })
+H.run(H.now + 61000)
+H.deliver("crystal_palace:music:track", 3, { scope = "floor:ringL", list = "PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG", index = 2, dur = 60, ended = true, since = s3 })
+H.run(H.now + 100)
+check("r37.1 music: the playlist's last track ended (a game said so, before the server's own grace): the queue's video "
+    .. "plays, started where the track ended; logged", fl.video == "ccccccccccc" and fl.list == nil and fl.index == nil and
+    fl.since == s3 + 60000 and #fl.queue == 1 and H.find("music: Ring L %(casino ring%): the song ended %(player 3's game%): playlist PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG track 3 of 3 %-> video ccccccccccc") ~= nil,
+    fl)
+-- a song whose length no game has told: a report of its end counts only once it has played 10 s (none from its first
+-- seconds), then the queue's next link
+H.deliver("crystal_palace:music:set", 2, { scope = "sector:L8", action = "play", link = "https://youtu.be/ddddddddddd" })
+H.deliver("crystal_palace:music:set", 2, { scope = "sector:L8", action = "queue", link = "https://youtu.be/eeeeeeeeeee" })
+H.run(H.now + 100)
+local l8 = M.sectors.L8
+local l8s = l8 and l8.since
+H.run(H.now + 3000)
+H.deliver("crystal_palace:music:track", 4, { scope = "sector:L8", video = "ddddddddddd", ended = true, since = l8s })
+H.run(H.now + 100)
+local early = M.sectors.L8 and M.sectors.L8.video
+H.run(H.now + 8000)
+H.deliver("crystal_palace:music:track", 4, { scope = "sector:L8", video = "ddddddddddd", ended = true, since = l8s })
+H.run(H.now + 100)
+check("r37.1 music: its length not told, an end reported 3 s in is not taken; 11 s in it is (the queue's next link plays)",
+    l8 and early == "ddddddddddd" and M.sectors.L8.video == "eeeeeeeeeee" and #M.sectors.L8.queue == 0, M.sectors.L8)
+H.deliver("crystal_palace:music:set", 2, { scope = "sector:L8", action = "clear" })
+H.run(H.now + 100)
+-- the queue: take a link out, empty it; refusals
+H.deliver("crystal_palace:music:set", 2, { scope = "floor:ringL", action = "unqueue", n = 5 })
+H.run(H.now + 100)
+local badN = lastRes(2)
+H.deliver("crystal_palace:music:set", 2, { scope = "floor:ringL", action = "unqueue", n = 1 })
+H.run(H.now + 100)
+local okN = lastRes(2)
+H.deliver("crystal_palace:music:set", 2, { scope = "floor:ringL", action = "clearqueue" })
+H.run(H.now + 100)
+check("r37.1 music: take out a link that is not there: refused; take out the first: done; empty an empty queue: refused",
+    badN.ok == false and badN.why == "no link 5 in the queue (1 queued)" and okN.ok == true and
+    okN.text == "took playlist PLzzzzzzzzzzzzzz out of the queue (0 left)" and lastRes(2).ok == false and lastRes(2).why == "the queue is empty")
+H.deliver("crystal_palace:music:set", 1, { scope = "floor:ringL", action = "next" })
+H.deliver("crystal_palace:music:set", 1, { scope = "floor:ringL", action = "queue", link = "https://youtu.be/ddddddddddd" })
+H.run(H.now + 100)
+check("r37.1 music: a guest can neither skip nor queue", lastRes(1).ok == false and lastRes(1).why == "staff only" and #fl.queue == 0 and
+    fl.video == "ccccccccccc")
+-- a place with nothing of its own: a queued link plays at once
+H.deliver("crystal_palace:music:set", 2, { scope = "sector:CN", action = "clear" })
+H.deliver("crystal_palace:music:set", 2, { scope = "sector:CN", action = "queue", link = "https://youtu.be/eeeeeeeeeee" })
+H.run(H.now + 100)
+check("r37.1 music: a link queued where nothing of its own plays starts at once (the default volume)", M.sectors.CN and
+    M.sectors.CN.video == "eeeeeeeeeee" and M.sectors.CN.volume == 50 and lastRes(2).text == "nothing played here: video eeeeeeeeeee plays now")
+-- the queue is kept across a restart (store "2|"); an r37 store ("1|") still reads; a song that plays once starts again
+H.deliver("crystal_palace:music:set", 2, { scope = "floor:ringL", action = "queue", link = "https://youtu.be/fffffffffff" })
+H.run(H.now + 100)
+local kept2 = KV["music:settings:v1"]
+M.all, M.floors, M.sectors = nil, {}, {}
+TriggerEvent("onResourceStart", "crystal_palace")
+H.run(H.now + 100)
+check("r37.1 music: the store keeps each place's track and queue (with who queued); after a restart they come back, a song "
+    .. "that plays once from its start", kept2:sub(1, 2) == "2|" and kept2:find("v:fffffffffff:Rhea (2)", 1, true) ~= nil and
+    M.floors.ringL and M.floors.ringL.video == "ccccccccccc" and #M.floors.ringL.queue == 1 and M.floors.ringL.queue[1].video == "fffffffffff" and
+    M.floors.ringL.queue[1].by == "Rhea (2)" and math.abs(M.floors.ringL.since - nowW()) <= 200 and M.all.video == "bbbbbbbbbbb" and M.all.since == tEnd,
+    kept2)
+M.all, M.floors, M.sectors = nil, {}, {}
+KV["music:settings:v1"] = "1|all;1;dQw4w9WgXcQ;;40;1796000000250;Rhea (2)|floor:ringL;1;;PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG;60;1796000000250;Rhea (2)"
+TriggerEvent("onResourceStart", "crystal_palace")
+H.run(H.now + 100)
+check("r37.1 music: an r37 store (\"1|\") still reads (the playlist at its first track, no queue)", M.all and M.all.video == "dQw4w9WgXcQ" and
+    M.all.volume == 40 and M.floors.ringL.index == 0 and #M.floors.ringL.queue == 0)
+-- the console: queue, skip (next), back, unqueue, clearqueue, and the status says the deck's numbers
+H.command("cp_music", 0, { "all", "queue", "https://youtu.be/ggggggggggg" })
+H.command("cp_music", 0, { "all", "skip" })
+H.run(H.now + 100)
+check("r37.1 music: the console queues (cp_music all queue <link>) and skips (cp_music all skip)", M.all.video == "ggggggggggg" and
+    H.find("cp_music: skipped: video dQw4w9WgXcQ %-> video ggggggggggg") ~= nil)
+H.command("cp_music", 0, { "status" })
+H.run(H.now + 100)
+check("r37.1 music: cp_music status says the songs' changes and the games' reports", H.find("music: %d+ change%(s%), %d+ refused, %d+ update%(s%) sent, %d+ game%(s%) asked; %d+ song change%(s%), %d+ track report%(s%) %(%d+ about something else%)") ~= nil)
+-- the panel: each place's deck (its track, the queue with who queued)
+H.deliver("crystal_palace:music:panel", 2, {})
+H.run(H.now + 100)
+pn = last("crystal_palace:music:panel", 2)
+check("r37.1 music: the panel carries each place's deck (the playlist's track, the queue, the queue's limit)", pn.panel.maxQueue == 50 and
+    pn.panel.floorSet.ringL.index == 0 and type(pn.panel.floorSet.ringL.queue) == "table" and pn.panel.all.loop == true, pn.panel.floorSet.ringL)
 check("r36 music: no Lua errors", (H.errors or 0) == 0, H.errors)
 return results
 end

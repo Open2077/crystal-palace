@@ -20,7 +20,16 @@
 -- sector's default. The games apply it where their player stands when their WebUI can (Open77's page sound effects).
 -- The titles the games' players read off YouTube come back from staff members' games (one per video, checked against
 -- what is set) and go out with the settings, with who set each: the DJ booth's screens show them (client/djbooth.lua).
-local VERSION = "0.32.0"
+-- r37.1 (0.33.0): the owner (2026-12-02): "give audio player ability to skip songs in playlist and que up songs". Each
+-- place's setting is now a deck: what plays (a video, or a playlist at a track), when it started on this server's clock,
+-- and a queue of links that play after it. Staff skip to the next song (the playlist's next track, or the queue's next
+-- link), go back (the playlist's track before, or this song from its start), queue a link, take one out of the queue or
+-- empty it -- at the booth's panel or with /cp_music. The server says when a song ends: each game tells it how long the
+-- song it plays is (and how many tracks a playlist has, and when one ended), and at the song's end every game is sent the
+-- next one with the moment it starts, so players standing together still hear the same bar. A lone video with nothing
+-- queued loops as before; a playlist with nothing queued starts again from its first track. The queue is kept in the
+-- store with the settings. Every skip, queue and song change is logged with who or why.
+local VERSION = "0.33.0"
 local cfg = CrystalPalace.config
 local mc = type(cfg.music) == "table" and cfg.music or {}
 local log, notify = CrystalPalace.log, CrystalPalace.notify
@@ -29,6 +38,9 @@ local PERMS = mc.permissions or { "crystal_palace.staff", "crystal_palace.admin"
 local KVP = type(Open77) == "table" and type(Open77.kvp) == "table" and Open77.kvp or nil
 local STORE_KEY = "music:settings:v1"
 local MAX_LINK = math.floor(tonumber(mc.maxLinkLength) or 300)
+local MAX_QUEUE = math.floor(tonumber(mc.maxQueue) or 50)           -- r37.1: links waiting in a place's queue
+local END_GRACE_MS = math.floor(tonumber(mc.endGraceMs) or 1500)    -- r37.1: a song's end called this long after its length
+local WIRE_QUEUE = 10                                               -- r37.1: the games are sent the queue's first 10
 
 local S = { all = nil, floors = {}, sectors = {}, rev = 0, setters = {}, fx = { all = nil, floors = {}, sectors = {} },
             titles = {} }
@@ -41,7 +53,7 @@ for _, p in ipairs(type(FXC.presets) == "table" and FXC.presets or {}) do
     end
 end
 local FX_KEY = "music:fx:v1"
-local stats = { changes = 0, refused = 0, sent = 0, asked = 0, errors = {} }
+local stats = { changes = 0, refused = 0, sent = 0, asked = 0, errors = {}, advances = 0, tracks = 0, stale = 0 }
 CrystalPalace.music = S
 
 local FLOORS = {}
@@ -115,11 +127,22 @@ local function scopeName(scope)
 end
 S.scopeName = scopeName
 
+--- r37.1: one song or playlist ("playlist X track 3", "video Y")
+local function itemText(v)
+    if not v then return "nothing" end
+    if v.list then return ("playlist %s track %d%s"):format(v.list, (v.index or 0) + 1, v.count and (" of " .. v.count) or "") end
+    return "video " .. tostring(v.video)
+end
 local function describe(v)
     if v == nil then return "inherits" end
-    if v.on == false then return ("silence (by %s)"):format(tostring(v.by)) end
-    return ("%s%s at %d%% (by %s)"):format(v.list and ("playlist " .. v.list) or ("video " .. tostring(v.video)),
-        v.list and v.video and (" from " .. v.video) or "", v.volume or 0, tostring(v.by))
+    local q = (v.queue and #v.queue > 0) and ("; %d queued"):format(#v.queue) or ""
+    if v.on == false then return ("silence (by %s)%s"):format(tostring(v.by), q) end
+    return ("%s%s at %d%% (by %s)%s"):format(v.list and ("playlist " .. v.list) or ("video " .. tostring(v.video)),
+        v.list and (" track " .. ((v.index or 0) + 1)) or "", v.volume or 0, tostring(v.by), q)
+end
+--- r37.1: a lone video with nothing queued loops (every game by itself); anything else plays once and the server moves on
+local function loops(v)
+    return v ~= nil and v.on ~= false and v.list == nil and not (v.queue and #v.queue > 0)
 end
 
 -- ------------------------------------------------------------------ the store
@@ -127,25 +150,40 @@ local function encode()
     local parts = {}
     local function put(scope, v)
         if v then
+            -- r37.1 ("2|"): the playlist's track and the queue after the r36 fields (a queued link: v:<id> or l:<id>, and who)
+            local q = {}
+            for _, it in ipairs(v.queue or {}) do
+                q[#q + 1] = (it.list and ("l:" .. it.list) or ("v:" .. tostring(it.video))) .. ":" .. (tostring(it.by or "?"):gsub("[|;,:]", ""))
+            end
             parts[#parts + 1] = table.concat({ scope, v.on == false and "0" or "1", v.video or "", v.list or "",
-                tostring(math.floor(v.volume or 0)), tostring(v.since or 0), (tostring(v.by or "?"):gsub("[|;]", "")) }, ";")
+                tostring(math.floor(v.volume or 0)), tostring(v.since or 0), (tostring(v.by or "?"):gsub("[|;]", "")),
+                tostring(math.floor(v.index or 0)), table.concat(q, ",") }, ";")
         end
     end
     put("all", S.all)
     for id, v in pairs(S.floors) do put("floor:" .. id, v) end
     for id, v in pairs(S.sectors) do put("sector:" .. id, v) end
     table.sort(parts)
-    return "1|" .. table.concat(parts, "|")
+    return "2|" .. table.concat(parts, "|")
 end
 local function decode(text)
-    if type(text) ~= "string" or text:sub(1, 2) ~= "1|" then return 0 end
+    if type(text) ~= "string" or (text:sub(1, 2) ~= "1|" and text:sub(1, 2) ~= "2|") then return 0 end
     local n = 0
     for rec in text:sub(3):gmatch("[^|]+") do
         local f = {}
         for part in (rec .. ";"):gmatch("([^;]*);") do f[#f + 1] = part end
         if #f >= 7 then
             local v = { on = f[2] == "1", video = f[3] ~= "" and f[3] or nil, list = f[4] ~= "" and f[4] or nil,
-                        volume = math.max(0, math.min(100, tonumber(f[5]) or 0)), since = tonumber(f[6]) or 0, by = f[7] }
+                        volume = math.max(0, math.min(100, tonumber(f[5]) or 0)), since = tonumber(f[6]) or 0, by = f[7],
+                        queue = {} }
+            if v.list then v.index = math.max(0, math.floor(tonumber(f[8]) or 0)) end
+            for it in tostring(f[9] or ""):gmatch("[^,]+") do
+                local kind, id, by = it:match("^([vl]):([%w_%-]+):?(.*)$")
+                if kind and #v.queue < MAX_QUEUE then
+                    v.queue[#v.queue + 1] = { video = kind == "v" and id or nil, list = kind == "l" and id or nil,
+                                              by = by ~= "" and by or nil }
+                end
+            end
             if setSlot(f[1], v) then n = n + 1 end
         end
     end
@@ -193,12 +231,21 @@ end
 
 -- ------------------------------------------------------------------ to the games
 local function wire()
+    local function who(by) return type(by) == "string" and by:gsub(" %(%d+%)$", ""):sub(1, 40) or nil end
     local function w(v)
         if not v then return nil end
-        local t = v.video and S.titles[v.video] or (v.list and S.titles["list:" .. v.list]) or nil
-        return { on = v.on ~= false, video = v.video, list = v.list, volume = v.volume, since = v.since,
-                 by = type(v.by) == "string" and v.by:gsub(" %(%d+%)$", ""):sub(1, 40) or nil,
-                 title = t and t.title or nil, author = t and t.author or nil }
+        local t = (v.list and S.titles["list:" .. v.list]) or (v.video and S.titles[v.video]) or nil
+        -- r37.1: the playlist's track, how long the song is (when a game said), the playlist's tracks, whether it loops,
+        -- and the queue's first links (their titles once a game has played them)
+        local q = {}
+        for i, it in ipairs(v.queue or {}) do
+            if i > WIRE_QUEUE then break end
+            local qt = (it.list and S.titles["list:" .. it.list]) or (it.video and S.titles[it.video]) or nil
+            q[i] = { video = it.video, list = it.list, by = who(it.by), title = qt and qt.title or nil, author = qt and qt.author or nil }
+        end
+        return { on = v.on ~= false, video = v.video, list = v.list, index = v.list and (v.index or 0) or nil, volume = v.volume,
+                 since = v.since, by = who(v.by), title = t and t.title or nil, author = t and t.author or nil,
+                 dur = v.dur, count = v.count, loop = loops(v), queue = q, qn = #(v.queue or {}) }
     end
     local floors, sectors = {}, {}
     for id, v in pairs(S.floors) do floors[id] = w(v) end
@@ -222,12 +269,118 @@ local function wire()
              fxSectors = type(FXC.sectors) == "table" and FXC.sectors or {}, fxDefault = FXC.default,
              sectorNames = sectorNames,
              dj = { enabled = dj.enabled ~= false, near = dj.near, far = dj.far, dz = dj.dz, brightness = dj.brightness,
-                    barsHz = dj.barsHz } }
+                    barsHz = dj.barsHz, media = dj.media ~= false, world = dj.world ~= false,
+                    -- r37.1: the screens' anchors the server made (server/djbooth.lua): the games bind the pages to them
+                    anchors = CrystalPalace.djboothServer and CrystalPalace.djboothServer.wire() or nil } }
 end
 local function broadcast(why)
     stats.sent = stats.sent + 1
     pcall(TriggerClientEvent, "crystal_palace:music", -1, wire())
 end
+S.broadcast = broadcast
+
+-- ------------------------------------------------------------------ r37.1: the deck (what plays, what is queued, skips)
+local function takeNext(v, startAt)
+    local it = table.remove(v.queue, 1)
+    if it.list then v.video, v.list, v.index = nil, it.list, 0 else v.video, v.list, v.index = it.video, nil, nil end
+    v.dur, v.count = nil, nil
+    v.since = startAt
+    v.on = true
+    if it.by then v.by = it.by end
+    return it
+end
+
+--- The place's next song: the playlist's next track (past its last: the queue's next link, else its first track again),
+--- else the queue's next link. `why`: "end" (the song ended: the next starts where it ended, when that was just now) or
+--- "skip" (staff: at once). Returns true and what plays now, or false and why not.
+local function advance(scope, v, why, now)
+    if not v or v.on == false then return false, "nothing plays there" end
+    v.queue = v.queue or {}
+    local from = itemText(v)
+    local startAt = now
+    if why == "end" and v.dur and v.since then
+        local tEnd = v.since + math.floor(v.dur * 1000 + 0.5)
+        if tEnd <= now and now - tEnd < 5000 then startAt = tEnd end     -- in step: the next starts where this one ended
+    end
+    if v.list then
+        local nxt = (v.index or 0) + 1
+        if v.count and nxt >= v.count then
+            if #v.queue > 0 then takeNext(v, startAt)
+            else v.index, v.dur, v.since = 0, nil, startAt end          -- the playlist again from its first track
+        else
+            v.index, v.dur, v.since = nxt, nil, startAt
+        end
+    elseif #v.queue > 0 then
+        takeNext(v, startAt)
+    else
+        if why == "end" then return false, "a lone video loops" end
+        return false, "nothing queued after this video (add a link to the queue first)"
+    end
+    S.rev = S.rev + 1
+    stats.advances = stats.advances + 1
+    return true, ("%s -> %s"):format(from, itemText(v))
+end
+
+--- queue <link> | next | prev | unqueue <n> | clearqueue, from staff or the console (S.apply passes them here)
+function S.deck(scope, action, arg, by, byId, now)
+    local cur = slot(scope)
+    local text
+    if action == "queue" then
+        local src, why = S.parse(arg)
+        if not src then return false, why end
+        local it = { video = (not src.list) and src.video or nil, list = src.list, by = by }
+        if not cur or cur.on == false then
+            -- nothing of this place's own plays: the link plays now (the place's queue, if any, after it)
+            local v = { on = true, video = it.video, list = it.list, index = it.list and 0 or nil,
+                        volume = cur and cur.on ~= false and cur.volume or (cur and cur.volume and cur.volume > 0 and cur.volume)
+                                 or mc.defaultVolume or 35,
+                        since = now, by = by, queue = cur and cur.queue or {} }
+            if not setSlot(scope, v) then return false, "no such place: " .. tostring(scope) end
+            S.setters[scope] = { id = byId, video = v.video, list = v.list }
+            text = ("nothing played here: %s plays now"):format(itemText(v))
+        else
+            cur.queue = cur.queue or {}
+            if #cur.queue >= MAX_QUEUE then return false, ("the queue is full (%d)"):format(MAX_QUEUE) end
+            if loops(cur) and cur.dur and cur.since then
+                -- a looping video plays to the end of this time round, then the queue: its start moved to this round's
+                local d = math.floor(cur.dur * 1000 + 0.5)
+                if d > 0 then cur.since = cur.since + math.floor(math.max(0, now - cur.since) / d) * d end
+            end
+            cur.queue[#cur.queue + 1] = it
+            text = ("queued %s (%d in the queue)"):format(it.list and ("playlist " .. it.list) or ("video " .. it.video), #cur.queue)
+        end
+    elseif action == "next" then
+        local ok, res = advance(scope, cur, "skip", now)
+        if not ok then return false, res end
+        if cur.list or cur.video then S.setters[scope] = { id = byId, video = cur.video, list = cur.list } end
+        text = "skipped: " .. res
+    elseif action == "prev" then
+        if not cur or cur.on == false then return false, "nothing plays there" end
+        local from = itemText(cur)
+        if cur.list and (cur.index or 0) > 0 then cur.index, cur.dur = cur.index - 1, nil end
+        cur.since = now
+        text = ("back: %s -> %s from its start"):format(from, itemText(cur))
+    elseif action == "unqueue" then
+        local n = math.floor(tonumber(arg) or 0)
+        if not cur or not cur.queue or n < 1 or n > #cur.queue then
+            return false, ("no link %s in the queue (%d queued)"):format(tostring(arg), cur and cur.queue and #cur.queue or 0)
+        end
+        local it = table.remove(cur.queue, n)
+        text = ("took %s out of the queue (%d left)"):format(it.list and ("playlist " .. it.list) or ("video " .. tostring(it.video)), #cur.queue)
+    elseif action == "clearqueue" then
+        if not cur or not cur.queue or #cur.queue == 0 then return false, "the queue is empty" end
+        local n = #cur.queue
+        cur.queue = {}
+        text = ("emptied the queue (%d link(s))"):format(n)
+    end
+    S.rev = S.rev + 1
+    stats.changes = stats.changes + 1
+    local kept = save()
+    mlog("%s: %s -> %s (%s)%s", tostring(by), scopeName(scope), text, action, kept and "" or " -- not kept across a restart (no store)")
+    broadcast(action)
+    return true, text
+end
+
 
 --- A change from staff (or the console): apply, keep, tell every game. Returns true or false and why. byId: the staff
 --- member's player id (nil from the console), told if YouTube refuses what they set (r36.2).
@@ -248,14 +401,18 @@ function S.apply(scope, action, arg, by, byId)
     end
     local cur = slot(scope)
     local now = wallMs() or 0
+    if action == "queue" or action == "next" or action == "prev" or action == "unqueue" or action == "clearqueue" then
+        return S.deck(scope, action, arg, by, byId, now)
+    end
     local v
     if action == "play" then
         local src, why = S.parse(arg)
         if not src then return false, why end
-        v = { on = true, video = src.video, list = src.list, volume = cur and cur.volume or mc.defaultVolume or 35, since = now,
-              by = by }
+        -- r37.1: a playlist from its first track; the place's queue stays (it plays after)
+        v = { on = true, video = (not src.list) and src.video or nil, list = src.list, index = src.list and 0 or nil,
+              volume = cur and cur.volume or mc.defaultVolume or 35, since = now, by = by, queue = cur and cur.queue or {} }
     elseif action == "stop" then
-        v = { on = false, volume = cur and cur.volume or 0, since = now, by = by }
+        v = { on = false, volume = cur and cur.volume or 0, since = now, by = by, queue = cur and cur.queue or {} }
     elseif action == "clear" then
         v = nil
     elseif action == "volume" then
@@ -287,7 +444,19 @@ local function panelFor(id)
         if not seen[s.id] then seen[s.id] = true sectors[#sectors + 1] = { id = s.id, name = s.name } end
     end
     table.sort(sectors, function(a, b) return a.id < b.id end)
-    local function d(v) return v and { on = v.on ~= false, video = v.video, list = v.list, volume = v.volume, by = v.by, since = v.since } or nil end
+    local function d(v)
+        if not v then return nil end
+        -- r37.1: the deck -- the playlist's track, the song's title (when a game told it), the queue with its titles
+        local t = (v.list and S.titles["list:" .. v.list]) or (v.video and S.titles[v.video]) or nil
+        local q = {}
+        for i, it in ipairs(v.queue or {}) do
+            local qt = (it.list and S.titles["list:" .. it.list]) or (it.video and S.titles[it.video]) or nil
+            q[i] = { video = it.video, list = it.list, by = it.by, title = qt and qt.title or nil }
+        end
+        return { on = v.on ~= false, video = v.video, list = v.list, index = v.list and (v.index or 0) or nil, count = v.count,
+                 dur = v.dur, volume = v.volume, by = v.by, since = v.since, title = t and t.title or nil, queue = q,
+                 loop = loops(v) }
+    end
     local fs, ss = {}, {}
     for k, v in pairs(S.floors) do fs[k] = d(v) end
     for k, v in pairs(S.sectors) do ss[k] = d(v) end
@@ -302,7 +471,7 @@ local function panelFor(id)
     if FXC.default and FX_PRESETS[FXC.default] then fxDefault.all = FX_PRESETS[FXC.default].name or FXC.default end
     return { floors = floors, sectors = sectors, all = d(S.all), floorSet = fs, sectorSet = ss, rev = S.rev,
              defaultVolume = mc.defaultVolume or 35, fx = { all = S.fx.all, floors = S.fx.floors, sectors = S.fx.sectors },
-             fxPresets = presets, fxDefault = fxDefault }
+             fxPresets = presets, fxDefault = fxDefault, maxQueue = MAX_QUEUE }
 end
 
 -- ------------------------------------------------------------------ the games
@@ -339,7 +508,8 @@ RegisterNetEvent("crystal_palace:music:set", function(msg)
     local who = "player " .. id
     local okN, p = pcall(Open77.players.get, id)
     if okN and type(p) == "table" and p.name then who = tostring(p.name) .. " (" .. id .. ")" end
-    local arg = msg.action == "volume" and msg.volume or (msg.action == "fx" and (type(msg.fx) == "string" and msg.fx:sub(1, 24) or "")) or msg.link
+    local arg = msg.action == "volume" and msg.volume or (msg.action == "fx" and (type(msg.fx) == "string" and msg.fx:sub(1, 24) or ""))
+        or (msg.action == "unqueue" and tonumber(msg.n)) or msg.link
     local ok, res = S.apply(msg.scope, msg.action, arg, who, id)
     pcall(TriggerClientEvent, "crystal_palace:music:result", id, { ok = ok, why = not ok and res or nil, text = ok and res or nil,
         scope = msg.scope, panel = panelFor(id) })
@@ -380,6 +550,86 @@ RegisterNetEvent("crystal_palace:music:title", function(msg)
     broadcast("title")
 end)
 
+-- r37.1: a game says how long the song it plays is (and a playlist's tracks), and when one ended: the server moves the
+-- place on at the song's end. Only a report about what plays there now counts (the same video, or the same playlist at
+-- the same track and start); an "ended" counts once the song has had its length (5 s grace).
+local trackSaid = {}
+RegisterNetEvent("crystal_palace:music:track", function(m)
+    local id = tonumber(source)
+    if not id or type(m) ~= "table" or type(m.scope) ~= "string" or #m.scope > 40 then return end
+    local v = slot(m.scope)
+    stats.tracks = stats.tracks + 1
+    if not v or v.on == false then return end
+    local video = type(m.video) == "string" and m.video:match("^[%w_%-]+$") and #m.video == 11 and m.video or nil
+    local list = type(m.list) == "string" and m.list:match("^[%w_%-]+$") and #m.list <= 64 and m.list or nil
+    local index = math.floor(tonumber(m.index) or -1)
+    local same = (v.list and list == v.list and index == (v.index or 0)) or (not v.list and v.video and video == v.video and not list)
+    if not same or (tonumber(m.since) and math.abs(tonumber(m.since) - (v.since or 0)) > 1) then
+        stats.stale = stats.stale + 1
+        return
+    end
+    local dur = tonumber(m.dur)
+    if dur and (dur ~= dur or dur < 1 or dur > 43200) then dur = nil end
+    local count = math.floor(tonumber(m.count) or 0)
+    if count < 1 or count > 5000 then count = nil end
+    local key = m.scope .. "|" .. itemText(v) .. "|" .. tostring(v.since)
+    if dur and not v.dur then
+        v.dur = dur
+        if not trackSaid[key] then
+            trackSaid[key] = true
+            mlog("%s: %s is %s long (player %d's game)%s", scopeName(m.scope), itemText(v),
+                ("%d:%02d"):format(math.floor(dur / 60), math.floor(dur % 60)), id, loops(v) and " -- it loops (nothing queued)" or "")
+        end
+    end
+    if v.list and count and not v.count then
+        v.count = count
+        mlog("%s: playlist %s has %d track(s) (player %d's game)", scopeName(m.scope), v.list, count, id)
+        if (v.index or 0) >= count then m.ended = true end     -- a track past the playlist's last: on to what follows
+    end
+    if m.ended == true and not loops(v) then
+        local now = wallMs() or 0
+        local length = (v.dur or dur or 0) * 1000
+        local played = now - (v.since or now)
+        -- once the song has had its length (5 s early at most); its length not known, after 10 s at least (no report
+        -- moves the deck on from a song's first seconds)
+        if (v.index or 0) >= (v.count or math.huge) or (length > 0 and played >= length - 5000) or
+           (length <= 0 and played >= 10000) then
+            local ok, res = advance(m.scope, v, "end", now)
+            if ok then
+                save()
+                mlog("%s: the song ended (player %d's game): %s", scopeName(m.scope), id, res)
+                broadcast("ended")
+            end
+        end
+    end
+end)
+
+-- r37.1: every second, a song that has had its length (and END_GRACE_MS) moves its place on -- the games' reports said it
+CreateThread(function()
+    while true do
+        Wait(1000)
+        local now = wallMs()
+        if now and ON then
+            local moved = {}
+            local function look(scope, v)
+                if v and v.on ~= false and v.dur and v.since and not loops(v) and
+                   now >= v.since + math.floor(v.dur * 1000 + 0.5) + END_GRACE_MS then
+                    local ok, res = advance(scope, v, "end", now)
+                    if ok then moved[#moved + 1] = scopeName(scope) .. ": " .. res end
+                end
+            end
+            look("all", S.all)
+            for id, v in pairs(S.floors) do look("floor:" .. id, v) end
+            for id, v in pairs(S.sectors) do look("sector:" .. id, v) end
+            if #moved > 0 then
+                save()
+                for _, line in ipairs(moved) do mlog("the song ended: %s", line) end
+                broadcast("ended")
+            end
+        end
+    end
+end)
+
 -- a game's player could not play a setting (the video's owner does not allow it elsewhere, it is gone...): said once
 RegisterNetEvent("crystal_palace:music:error", function(msg)
     local id = tonumber(source)
@@ -409,7 +659,8 @@ end)
 
 -- ------------------------------------------------------------------ the console and staff's chat
 local function usage(src)
-    local text = "cp_music <all|floor:<id>|sector:<id>> <YouTube link|stop|clear|volume 0-100|fx <preset|none>>; cp_music status"
+    local text = "cp_music <all|floor:<id>|sector:<id>> <YouTube link|queue <link>|next|prev|unqueue <n>|clearqueue|stop|clear|"
+        .. "volume 0-100|fx <preset|none>>; cp_music status"
     if src == 0 then log("%s", text) else notify(src, "info", text, 8000) end
 end
 RegisterCommand(mc.command or "cp_music", function(source, args)
@@ -428,12 +679,21 @@ RegisterCommand(mc.command or "cp_music", function(source, args)
         log("music: %s; palace: %s", ON and "on" or "OFF", describe(S.all))
         for _, f in ipairs(mc.floors or {}) do if S.floors[f.id] then log("music: floor %s: %s", f.id, describe(S.floors[f.id])) end end
         for k, v in pairs(S.sectors) do log("music: sector %s: %s", k, describe(v)) end
-        log("music: %d change(s), %d refused, %d update(s) sent, %d game(s) asked", stats.changes, stats.refused, stats.sent, stats.asked)
+        log("music: %d change(s), %d refused, %d update(s) sent, %d game(s) asked; %d song change(s), %d track report(s) "
+            .. "(%d about something else)", stats.changes, stats.refused, stats.sent, stats.asked, stats.advances, stats.tracks,
+            stats.stale)
+        if CrystalPalace.djboothServer then CrystalPalace.djboothServer.status(function(line) log("%s", line) end) end
         return
     end
     local action, arg = args[2], args[3]
     if action == "fx" and arg == "none" then arg = "" end
-    if action ~= "stop" and action ~= "clear" and action ~= "volume" and action ~= "fx" then action, arg = "play", args[2] end
+    if action == "skip" then action = "next" end
+    if action == "back" then action = "prev" end
+    if action ~= "stop" and action ~= "clear" and action ~= "volume" and action ~= "fx" and action ~= "queue" and
+       action ~= "next" and action ~= "prev" and action ~= "unqueue" and action ~= "clearqueue" then
+        action, arg = "play", args[2]
+    end
+    if (action == "queue" or action == "unqueue") and not arg then usage(src) return end
     if not action or (action == "play" and not arg) then usage(src) return end
     local ok, res = S.apply(a1, action, arg, src == 0 and "the console" or ("player " .. src))
     if src == 0 then log("cp_music: %s", ok and res or ("refused: " .. tostring(res)))
@@ -449,6 +709,15 @@ AddEventHandler("onResourceStart", function(name)
         if ok then n = decode(text) end
         local okF, textF = pcall(KVP.get, FX_KEY)
         if okF then nfx = decodeFx(textF) end
+    end
+    -- r37.1: after a restart a song that plays once (a playlist's track, a song with a queue after it) starts again from its
+    -- start (its length is learned again from the games); a lone looping video keeps its moment
+    local now0 = wallMs()
+    if now0 then
+        local function fresh(v) if v and v.on ~= false and not loops(v) then v.since, v.dur = now0, nil end end
+        fresh(S.all)
+        for _, v in pairs(S.floors) do fresh(v) end
+        for _, v in pairs(S.sectors) do fresh(v) end
     end
     mlog("the places' sounds: %d preset(s) (%s), default %s, %d place(s) with a sound of their own", #FX_ORDER,
         table.concat(FX_ORDER, ", "), tostring(FXC.default), nfx)
