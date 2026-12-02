@@ -26,7 +26,7 @@ sys.path.insert(0, MODELS_DIR)
 from meshkit import Mesh  # noqa: E402
 
 MODULES = ["m_xmas", "m_xmas2", "m_pool", "m_skydome", "m_dome", "m_snow", "m_snowman", "m_spa", "m_rotunda", "m_theater",
-           "m_cradles"]
+           "m_cradles", "m_stairs"]
 LIMITS = {   # model: (largest hole share, why it may show some)
     "cp_fire_pit": (0.008, "the stone ring flattened where it meets the floor (seen only from under the floor)"),
     "cp_ice_crystals": (0.002, "the crystals' feet at the floor"),
@@ -79,6 +79,10 @@ VIEWS = {
     "cp_skydome_frame": ("allround",), "cp_skydome_glass": ("allround",), "cp_snowflake_orn": ("allround",),
     "cp_xmas_bauble_giant_red": ("allround",), "cp_xmas_bauble_giant_gold": ("allround",),
     "cp_xmas_bauble_giant_green": ("allround",), "cp_xmas_ornaments": ("allround",),
+    # r37.2: the staircases closed (the owner: "the frame of them you can see right through it at certain angles"):
+    # seen from every side, from below too (a mansion's stair from the hall under its landing, the spiral from the
+    # dome's floor)
+    "cp_stair_ph": ("allround",), "cp_stair_sr": ("allround",), "cp_stair_spiral": ("allround",),
     "cp_rotunda_vault": ("below",), "cp_xmas_skirt": ("above",), "cp_xmas_dais": ("above",), "cp_snow_ground_1": ("above",),
     "cp_snow_ground_2": ("above",), "cp_snow_ground_3": ("above",), "cp_duckboard": ("above",),
     # the snow realm's backdrop: seen from the realm (west of it, -x) only

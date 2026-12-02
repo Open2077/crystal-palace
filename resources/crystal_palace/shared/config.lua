@@ -411,6 +411,9 @@ CrystalPalace.config = {
                                              -- trains): how often each game looks round its player for the base game's
                                              -- trains, by the rails only (r36.4: 2500, one look a tick -- 60 m, then 150 m;
                                              -- r36.2/r36.3: 500, two looks)
+        phone = false,                       -- r37.2: the base game's phone: its HUD row hidden (calls, texts), and a client
+                                             -- mod that brings the missions back into a session (and the phone with them)
+                                             -- told by its own switch to hand them back (client/vanilla.lua)
     },
 
     -- r28b (0.21.0): the palace's CCTV (server/cctv.lua). Security cameras round the palace (layout.cctv.cameras: one in

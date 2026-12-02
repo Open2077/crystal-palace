@@ -376,6 +376,9 @@ def main():
           "the DJ booth's screens (r37.1): 0.33.0: 3 of 3 anchor(s) for the screens' pages" in out and
           "dj booth  : " in out and "in game (r37.1): the DJ booth's screens drawn the way the TV rooms draw" in out,
           re.findall(r".*(?:dj booth|DJ booth).*", out)[:4])
+    check("...r37.2: what is new in game said (mp3 and mp4 links, the base game's phone off, the staircases, walkways, monitors)",
+          "in game (r37.2): the palace's music takes an mp3 or mp4 link too" in out and "the base game's phone off" in out,
+          re.findall(r".*in game \(r37\.2\).*", out)[:2])
 
     # 2. a server whose doors differ from the kit's list: put back
     code, out, target, before, w = rehearse("doors", kit_tgz, mutate=[("doors: 730 door(s) on the station (r36)",

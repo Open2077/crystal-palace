@@ -227,7 +227,7 @@ local PLAYING = { on = true, video = "dQw4w9WgXcQ", volume = 60, since = since, 
 
 run(4000)
 check("r37.1 dj booth: the start line -- its three screens on the truss, the ways this game has", H.find(
-    "dj booth: 0%.33%.0: 3 screens on the booth's truss at %-14997%.4 10487%.6 15451%.0; they come up within the music's settings' distance, " ..
+    "dj booth: 0%.34%.0: 3 screens on the booth's truss at %-14997%.4 10487%.6 15451%.0; they come up within the music's settings' distance, " ..
     "the TV rooms' way %(Open77%.media%) when this game and the server can, else as world screens %(media " ..
     (WORLD and "no" or "yes") .. ", world screens " .. (MODE == "noscreens" and "no" or "yes") .. ", NativeUI yes, WebUI yes%)") ~= nil)
 check("r37 dj booth: 100 m from the stage: no screens, no panels", #docs == 0 and nProps() == 0 and screenSeq == 0 and nMedia() == 0)
@@ -314,7 +314,7 @@ if not WORLD and MODE ~= "noanchors" then
     local r = reports()
     check("r37.1 dj booth: the three screens are drawn: live, logged (the anchor, how far) and reported to the server (live by "
         .. "media, with what this game has)", H.count("screen is live: drawn the TV rooms' way on anchor #40%d, 6 m away") == 3 and
-        #r == 3 and r[1].verdict == "live" and r[1].path == "media" and r[1].v == "0.33.0" and
+        #r == 3 and r[1].verdict == "live" and r[1].path == "media" and r[1].v == "0.34.0" and
         r[1].apis == "media yes, world screens yes, NativeUI yes, WebUI yes", r)
     local kinds = {}
     for _, pg in ipairs(dp) do for _, m in ipairs(pg.sent) do if m.ev == "dj:kind" then kinds[#kinds + 1] = m.m.kind end end end
@@ -359,6 +359,21 @@ if not WORLD and MODE ~= "noanchors" then
     local nx2 = lastSent(pNow, "dj:now").next
     check("r37.1 dj booth: UP NEXT -- a playlist with a queue: its next track first (the queue said), the queue's first after its last",
         nx1 == "UP NEXT: track 3 of 5  (then 2 queued)" and nx2 == "UP NEXT: Take On Me  (+1)", { nx1, nx2 })
+    -- r37.2: an mp3 playing, a film queued: the screens name each file by the server's title for it ("a file" until known)
+    wire({ on = true, url = "https://cdn.example.com/music/Night%20Drive.mp3", media = "audio", title = "Night Drive.mp3",
+           author = "cdn.example.com", volume = 60, since = since, by = "Rhea", loop = false,
+           queue = { { url = "https://media.example.net/clips/show.mp4", media = "video", title = "show.mp4" } }, qn = 1 }, 6)
+    run(600)
+    local fnow = lastSent(pNow, "dj:now")
+    wire({ on = true, url = "https://cdn.example.com/music/b.mp3", media = "audio", volume = 60, since = since, by = "Rhea", loop = false,
+           queue = { { url = "https://media.example.net/clips/c.mp4", media = "video" } }, qn = 1 }, 7)
+    run(600)
+    local fnow2 = lastSent(pNow, "dj:now")
+    local zrow = lastSent(byName.right.opts.page, "dj:zones").rows[1]
+    check("r37.2 dj booth: an mp3 playing, a film queued -- the screens name each file (its title, its site); a file with no "
+        .. "title yet: \"a file\" (what plays, what is next, the places' row)", fnow.title == "Night Drive.mp3" and
+        fnow.artist == "cdn.example.com" and fnow.next == "UP NEXT: show.mp4" and fnow2.title == "a file" and
+        fnow2.next == "UP NEXT: a file" and zrow.what:find("^a file") ~= nil, { fnow, fnow2, zrow })
     -- away and back: the pages hide and show, nothing made again
     ME = { x = DJ.stage.x + 40, y = DJ.stage.y, z = DJ.stage.z + 0.3 }
     run(1000)
@@ -371,8 +386,8 @@ if not WORLD and MODE ~= "noanchors" then
     H.command("cp_djbooth", 0, {})
     run(100)
     check("r37.1 dj booth: /cp_djbooth says each screen's way and verdict -- in the log and on screen",
-        H.find("dj booth: 0%.33%.0: up; left media #401/live; middle media #402/live; right media #403/live; levels state; %d+ bar frame") ~= nil and
-        notes[#notes] and notes[#notes]:find("^DJ booth 0%.33%.0: up; left media #401/live"), notes[#notes])
+        H.find("dj booth: 0%.34%.0: up; left media #401/live; middle media #402/live; right media #403/live; levels state; %d+ bar frame") ~= nil and
+        notes[#notes] and notes[#notes]:find("^DJ booth 0%.34%.0: up; left media #401/live"), notes[#notes])
     check("r37 dj booth: no Lua errors", (H.errors or 0) == 0 and H.find("failed %(") == nil, H.errors)
     return results
 end
@@ -577,10 +592,10 @@ H.command("cp_djbooth", 0, {})
 run(100)
 check("r37 dj booth: /cp_djbooth says the state (each screen, its way, live, its panel; the levels -- back to the music's "
     .. "state 2 s after the WebUI's went; the counts) -- in the log and on screen",
-    H.find("dj booth: 0%.33%.0: up; left world ui/live, panel up; middle world ui/live, panel up; right world ui/live, panel up; levels state; %d+ bar frame") ~= nil and
-    H.count("dj booth: levels: from the music's state") == 2 and notes[#notes] and notes[#notes]:find("^DJ booth 0%.33%.0: up; left world ui/live"))
+    H.find("dj booth: 0%.34%.0: up; left world ui/live, panel up; middle world ui/live, panel up; right world ui/live, panel up; levels state; %d+ bar frame") ~= nil and
+    H.count("dj booth: levels: from the music's state") == 2 and notes[#notes] and notes[#notes]:find("^DJ booth 0%.34%.0: up; left world ui/live"))
 run(61000)
-check("r37 dj booth: a line a minute while the screens are up", H.find("dj booth: 0%.33%.0: up; .- bar frame%(s%)") ~= nil)
+check("r37 dj booth: a line a minute while the screens are up", H.find("dj booth: 0%.34%.0: up; .- bar frame%(s%)") ~= nil)
 check("r37 dj booth: no Lua errors", (H.errors or 0) == 0 and H.find("failed %(") == nil, H.errors)
 
 -- 7. the documents and what the client gives them: every variable an RML binds is in its model; every row field too

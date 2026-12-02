@@ -586,15 +586,16 @@ RegisterNetEvent("crystal_palace:vanilla?", function(info)
     local v = cfg.vanilla or {}
     local policy = { questTracker = v.questTracker == true, radioport = v.radioport == true, metroGates = v.metroGates == true,
                      metroTrains = v.metroTrains == true, trainScanMs = tonumber(v.trainScanMs) or 2500,
-                     trainWatch = v.trainWatch ~= false }
+                     trainWatch = v.trainWatch ~= false, phone = v.phone == true }     -- r37.2: the base game's phone
     TriggerClientEvent("crystal_palace:vanilla", id, policy)
     if not vanillaAsked[id] then
         vanillaAsked[id] = true
         log("vanilla: player %d's game (%s) told: quest tracker %s, radioport %s, the metro gates' prompts %s, the base "
-            .. "game's trains %s", id, type(info) == "table" and tostring(info.v) or "?", policy.questTracker and "on" or "off",
-            policy.radioport and "on" or "off", policy.metroGates and "on" or "off",
+            .. "game's trains %s, the base game's phone %s", id, type(info) == "table" and tostring(info.v) or "?",
+            policy.questTracker and "on" or "off", policy.radioport and "on" or "off", policy.metroGates and "on" or "off",
             policy.metroTrains and "on" or ("off (removed round every player: %s)"):format(policy.trainWatch and
-                "the rails watched by rays, a look when they find a vehicle" or ("timed looks every %d ms"):format(policy.trainScanMs)))
+                "the rails watched by rays, a look when they find a vehicle" or ("timed looks every %d ms"):format(policy.trainScanMs)),
+            policy.phone and "on" or "off (its HUD row hidden, a missions mod's phone handed back)")
     end
 end)
 AddEventHandler("playerDropped", function() local id = tonumber(source) if id then vanillaAsked[id] = nil end end)

@@ -185,11 +185,22 @@ _xmas_place29("cp_xmas_presents_giant", [(CX - 26.0 - e_, CY + d_) for d_ in (0.
 _BAUB29 = []
 _bl29 = [(14.0, 40.0), (14.0, 160.0), (14.0, 280.0), (20.0, 100.0), (20.0, 220.0), (20.0, 340.0)]
 _bl29 += [(26.0, 10.0 + 60.0 * k_) for k_ in range(6)] + [(30.0, 25.0 + 45.0 * k_) for k_ in range(8)]
+# r37.2 (the owner, 2026-12-02: "there are some golden rods randomly placed in the admin dome remove them"): inside the
+# crown (r < 18.3) the glass's sphere is cut off by the crown's ceiling (models/m_skydome.py: CEIL_Z over the springing,
+# under the raised Head Admin Dome's floor), so the inner ring's cords, topped on the sphere, ran 2 m up through the
+# ceiling and stood 1.8 m tall out of the dome's floor -- three gold rods. Their tops are under the ceiling now (12 mm,
+# as Cloud Nine's clouds hang from it).
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath("build5.py")), "models"))
+import m_skydome as _msd29x  # noqa: E402
+_CEIL29X = SD_Z0 + _msd29x.CEIL_Z - 0.012
+assert abs(_msd29x.R_CROWN - SD_CROWN_R) < 1e-6 and _CEIL29X < ADMIN_Z, (_CEIL29X, ADMIN_Z)
 for _k, (_r, _a) in enumerate(_bl29):
     _bx, _by = P(_a, _r)
     if _m29.hypot(_bx - XMAS_C[0], _by - XMAS_C[1]) < 7.5:
         continue                                                # not over the tree
     _bz = SD_Z0 + _m29.sqrt(SD_R ** 2 - _r ** 2) - 0.05
+    if _r < SD_CROWN_R:                                         # r37.2: under the crown's ceiling, not through it
+        _bz = min(_bz, _CEIL29X)
     assert _bz - 1.5 * 7.85 > XMAS_FLOOR + 8.0, ("a bauble too low", _r, _a)
     p.mesh(custom29("cp_xmas_bauble_giant_" + ("red", "gold", "green")[_k % 3]), (_bx, _by, _bz), yaw=_a, scale=1.5,
            name="christmas sky deck giant bauble")

@@ -10,8 +10,8 @@
 #     laptop, monitors, headphones and a mic, the truss behind the DJ with its three screens' bezels and four moving
 #     heads, two PA stacks on the floor either side of the stage, toed in toward the room;
 #   * collision for the riser and its steps (walkable), the counter, the PA stacks and the truss's towers;
-#   * lights: the four moving heads' coloured spots on the floor in front of the stage (each with its beam cone), two
-#     warm spots on the DJ, a cyan glow under the stage's front;
+#   * lights: the four moving heads' coloured spots on the floor in front of the stage (r37.2: no beam cone mesh -- it
+#     showed as a gold rod), two warm spots on the DJ, a cyan glow under the stage's front;
 #   * the DJ's spot is the layout's audio_console point (the staff's panel opens with E there: client/music.lua);
 #   * R37_LAYOUT["dj"]: the screens' pictures in the world (client/djbooth.lua hangs a NativeUI screen in each: what plays,
 #     the visualizer, the palace's places), the stage's box, the DJ's spot.
@@ -72,8 +72,8 @@ for (_hx, _lens), _cname, _tx in zip(_DJ.HEADS, ("magenta", "cyan", "violet", "a
     _yawL = _m37.degrees(_m37.atan2(-_dx, _dy))
     _pitchL = _m37.degrees(_m37.atan2(_dz, _m37.hypot(_dx, _dy)))
     _len = _m37.sqrt(_dx * _dx + _dy * _dy + _dz * _dz)
-    _MAIN_P.mesh("ep1\\lighting\\particles\\pyramid_beam.mesh", (_lx, _ly, _lz), yaw=_yawL, pitch=_pitchL,
-                 scale=(0.55, _len / 4.795, 0.55), app="lightbeam", name="dj booth light beam", folder=_fd37)
+    # r37.2 (the owner, 2026-12-02: "there are some golden rods randomly placed in the admin dome remove them"): no beam
+    # cone mesh (the game's pyramid_beam drew a solid gold rod from each head to the floor) -- the spot light stays
     _MAIN_P.light((_lx, _ly, _lz), 1900, _len + 2.5, color=_LCOL37[_cname], spot=True, yaw=_yawL, pitch=_pitchL, inner=9,
                   outer=18, name="dj booth moving head (%s)" % _cname, folder=_fd37)
     _heads37.append({"color": _cname, "lens": [round(_lx, 3), round(_ly, 3), round(_lz, 3)], "target": [_tgx, _tgy, _tgz]})

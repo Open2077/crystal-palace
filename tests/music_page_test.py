@@ -56,6 +56,18 @@ def serve(page, csp):
     page.route(ORIGIN + "/**", handler)
 
 
+def serve_one(route, csp):
+    """r37.2: one of the page's own files (for a page whose /op77/media routes are stand-ins of their own)"""
+    path = route.request.url[len(ORIGIN) + 1:].split("?")[0]
+    full = os.path.join(os.path.abspath(res), path)
+    if not os.path.isfile(full):
+        route.fulfill(status=404, body="not declared")
+        return
+    ext = os.path.splitext(full)[1]
+    route.fulfill(status=200, headers={"Content-Type": TYPES.get(ext, "application/octet-stream") + "; charset=utf-8",
+                                       "Content-Security-Policy": csp}, body=open(full, "rb").read())
+
+
 BRIDGE = """
 window.__emits = []; window.__h = {};
 window.Open77 = { on: (e, f) => { window.__h[e] = f; }, emit: (e, p) => { window.__emits.push([e, p]); }, ready: () => { window.__ready = true; } };
@@ -527,6 +539,218 @@ with sync_playwright() as pw:
     check("Esc closes the panel and tells the game", not page.is_visible("#panel") and any(e[0] == "music:close" for e in emits()[m0:]))
     check("no script errors", not errors, errors[:5])
     browser.close()
+
+    # ---------------------------------------------------------------- r37.2: an mp3 / mp4 link -- the page plays the file
+    # Real files, really decoded (tests/fixtures/media): a 6 s mp3; an mp4 this browser cannot decode -- the game's own
+    # browser has no H.264 or AAC decoder, so an ordinary mp4 fails there; this test's Chromium has both, so the film here
+    # is made of codecs no Chromium decodes (MPEG-4 part 2 video, AC-3 sound) -- and the WebM (VP9, Opus) the game's decoder
+    # streams for it. The files' sites and Open77's /op77/media routes are stand-ins that record what is asked. Autoplay
+    # is allowed, as in the game (its pages play without a click).
+    FIX = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "media")
+    MP3, MP4, WEBM = (open(os.path.join(FIX, n), "rb").read() for n in ("night_drive.mp3", "show.mp4", "show_stream.webm"))
+    SONG = "https://cdn.example.com/music/Night%20Drive.mp3"
+    FILM = "https://media.example.net/clips/show.mp4?sig=a%3Ab"
+    OTHER = "https://media.example.net/clips/other.mp4"
+    MISSING = "https://cdn.example.com/music/missing.mp3"
+    asked = {"probe": [], "stream": [], "files": []}
+
+    def bytes_(route, data, ctype):
+        """a file as a web server sends it: the whole of it, or the range the media element asks for (206)"""
+        rng = route.request.headers.get("range")
+        if rng and rng.startswith("bytes="):
+            a, _, b = rng[6:].partition("-")
+            a = int(a or 0)
+            b = int(b) if b else len(data) - 1
+            part = data[a:b + 1]
+            route.fulfill(status=206, body=part, headers={"Content-Type": ctype, "Accept-Ranges": "bytes",
+                                                          "Content-Range": "bytes %d-%d/%d" % (a, a + len(part) - 1, len(data))})
+        else:
+            route.fulfill(status=200, body=data, headers={"Content-Type": ctype, "Accept-Ranges": "bytes"})
+
+    def files(route):
+        u = route.request.url
+        asked["files"].append(u)
+        if u == SONG:
+            bytes_(route, MP3, "audio/mpeg")
+        elif u in (FILM, OTHER):
+            bytes_(route, MP4, "video/mp4")
+        else:
+            route.fulfill(status=404, body="no such file")
+
+    def media_routes(route):
+        from urllib.parse import urlparse, parse_qs
+        u = urlparse(route.request.url)
+        q = parse_qs(u.query)
+        src = q.get("u", [""])[0]
+        if u.path == "/op77/media/probe":
+            asked["probe"].append(src)
+            if src == FILM:
+                body = '{"verdict":"transcoded","video":"mpeg4","audio":"ac3","container":"mov,mp4,m4a,3gp,3g2,mj2","duration":5.0,"detail":""}'
+            elif src == OTHER:      # Open77's host quotes the detail twice (not JSON): the page reads it all the same
+                body = '{"verdict":"disabled","video":"","audio":"","container":"","duration":0,"detail":""ffmpeg is not set up""}'
+            else:
+                body = '{"verdict":"nothing","video":"","audio":"","container":"","duration":0,"detail":"HTTP 404"}'
+            route.fulfill(status=200, body=body, headers={"Content-Type": "application/json", "Content-Security-Policy": MEDIA_CSP})
+        elif u.path == "/op77/media/stream":
+            asked["stream"].append((src, q.get("ss", [""])[0]))
+            bytes_(route, WEBM, "video/webm")
+        else:
+            route.fulfill(status=404, body="not declared")
+
+    fbrowser = pw.chromium.launch(args=["--autoplay-policy=no-user-gesture-required"])
+    fp = fbrowser.new_page(viewport={"width": 1280, "height": 720})
+    ferrors = []
+    fp.on("pageerror", lambda e: ferrors.append(str(e)))
+    fp.route(lambda url: url.startswith(ORIGIN + "/op77/media/"), media_routes)
+    fp.route(lambda url: url.startswith(ORIGIN + "/") and "/op77/media/" not in url,
+             lambda route: serve_one(route, MEDIA_CSP))
+    fp.route(lambda url: url.startswith("https://cdn.example.com/") or url.startswith("https://media.example.net/"), files)
+    fp.route("https://www.youtube.com/iframe_api", lambda r: r.fulfill(status=200, content_type="text/javascript", body=FAKE_YT))
+    fp.add_init_script(BRIDGE)
+    fp.goto(ORIGIN + "/web/music.html")
+    fp.wait_for_function("window.__ready === true")
+
+    def femits():
+        return fp.evaluate("() => window.__emits")
+
+    def fsend(e, p):
+        fp.evaluate("([e, p]) => window.__send(e, p)", [e, p])
+
+    def el():
+        return fp.evaluate("""() => { var a = document.getElementById('file');
+            return a ? { src: a.getAttribute('src'), t: a.currentTime, vol: a.volume, loop: a.loop, paused: a.paused,
+                         err: a.error ? a.error.code : 0, dur: a.duration } : null; }""")
+
+    def flogs(n0=0):
+        return [e[1]["text"] for e in femits()[n0:] if e[0] == "music:log"]
+
+    def wait_state(state, url, n0, ms=12000):
+        try:
+            fp.wait_for_function("""([st, u, n0]) => window.__emits.slice(n0).some(e => e[0] === 'music:state' && e[1].state === st &&
+                e[1].url === u)""", arg=[state, url, n0], timeout=ms)
+        except Exception:
+            # what the page said and did meanwhile, for the log: then the run stops here
+            print("  waited %d ms for the page's %s state of %s: never came. The page said:" % (ms, state, url))
+            for e in femits()[n0:]:
+                print("    %s %s" % (e[0], str(e[1])[:200]))
+            print("    the file element: %s; asked: %s; script errors: %s" % (el(), asked, ferrors[:3]))
+            raise
+
+    # 1. a sound file, at the palace's place in it (2.5 s), looping, faded in to its volume
+    n0 = len(femits())
+    fsend("music:play", {"url": SONG, "media": "audio", "name": "Night Drive.mp3", "since": 1000000, "now": 1002500,
+                         "volume": 40, "fadeMs": 400, "loop": True, "scope": "all"})
+    wait_state("playing", SONG, n0)
+    a1 = el()
+    fp.wait_for_timeout(700)
+    a2 = el()
+    ev = femits()[n0:]
+    tr = [e[1] for e in ev if e[0] == "music:track"]
+    lg = flogs(n0)
+    check("r37.2: an mp3 link plays in the page itself (no YouTube): the file loaded from its link, at the palace's place in it "
+          "(2.5 s), looping", a1 and a1["src"] == SONG and a1["t"] >= 2.3 and a1["loop"] is True and not a1["paused"] and
+          asked["files"] and asked["files"][0] == SONG and
+          not any(c[0] in ("loadVideoById", "loadPlaylist") for c in fp.evaluate("() => (window.__yt || {calls: []}).calls")), a1)
+    check("r37.2: ... silent until in step, then faded in to its volume (40%)", abs(a2["vol"] - 0.40) < 0.02, a2)
+    check("r37.2: its length goes to the game (for the server's deck), once", len(tr) == 1 and tr[0]["url"] == SONG and
+          abs(tr[0]["dur"] - 6.1) < 0.1 and tr[0]["ended"] is False and tr[0]["video"] is None, tr)
+    check("r37.2: the page says what it does (loading the file, its length and place, playing)",
+          any(t == "loading the file Night Drive.mp3 (cdn.example.com), looping" for t in lg) and
+          any(t in ("the file is 6 s long: from the palace's place in it, 3 s", "the file is 6 s long: from the palace's place in it, 2 s")
+              for t in lg) and any(t.startswith("playing: at 2 s") or t.startswith("playing: at 3 s") for t in lg), lg)
+    fp.evaluate("() => window.PalaceMusic && window.PalaceMusic.M.now && window.PalaceMusic.M.now('test')")
+    nows = [e[1] for e in femits()[n0:] if e[0] == "music:now"]
+    check("r37.2: what plays, for the booth's screens: the file's name as its title, its site as its channel, where it is, how long",
+          nows and nows[-1].get("title") == "Night Drive.mp3" and nows[-1].get("author") == "cdn.example.com" and
+          nows[-1].get("url") == SONG and abs((nows[-1].get("dur") or 0) - 6.1) < 0.1, nows[-1:] if nows else None)
+    fsend("music:volume", {"volume": 20})
+    fp.wait_for_timeout(900)
+    check("r37.2: the game's volume reaches the file (faded)", abs(el()["vol"] - 0.20) < 0.02, el())
+    fp.wait_for_timeout(3600)
+    a3 = el()
+    check("r37.2: a lone file loops: past its end it plays again from its start (no end said)", a3["t"] < 3.5 and not a3["paused"] and
+          not any(e[0] == "music:state" and e[1].get("state") == "ended" for e in femits()[n0:]), a3)
+    # 2. a film this browser cannot decode: the game's decoder asked, its stream played from the palace's place
+    n1 = len(femits())
+    fsend("music:play", {"url": FILM, "media": "video", "name": "show.mp4", "since": 2000000, "now": 2003000,
+                         "volume": 40, "fadeMs": 300, "loop": False, "scope": "sector:L1"})
+    wait_state("playing", FILM, n1)
+    b1 = el()
+    lg = flogs(n1)
+    tr = [e[1] for e in femits()[n1:] if e[0] == "music:track"]
+    check("r37.2: an mp4 the page's browser cannot decode: the game's decoder is asked what it is (the link itself)",
+          asked["probe"] and asked["probe"][0] == FILM and
+          any(t == "the file show.mp4: this browser cannot play it here -- asking the game's decoder" for t in lg), lg)
+    check("r37.2: ... and its stream played from the palace's place (3 s in): the page says so",
+          asked["stream"] and asked["stream"][0] == (FILM, "3") and b1["src"].startswith("/op77/media/stream?u=") and
+          any(t == "the game's decoder plays it (ac3 with mpeg4 in mov,mp4,m4a,3gp,3g2,mj2, 5 s long): from 3 s" for t in lg) and
+          any(t.startswith("playing through the game's decoder: at 3 s") for t in lg), (asked["stream"], lg))
+    check("r37.2: the film's length (the decoder's) goes to the game", tr and tr[0]["url"] == FILM and tr[0]["dur"] == 5.0, tr)
+    check("r37.2: the song before it stopped (said)", any(t == "the file Night Drive.mp3 stopped (another song)" for t in lg), lg)
+    wait_state("ended", FILM, n1, ms=9000)
+    tr = [e[1] for e in femits()[n1:] if e[0] == "music:track"]
+    check("r37.2: a file that plays once: its end goes to the game (the server plays the next)", len(tr) == 2 and tr[1]["ended"] is True and
+          tr[1]["url"] == FILM, tr)
+    # 3. a link that is no file (404): the decoder asked, nothing there -- an error the game passes on
+    n2 = len(femits())
+    fsend("music:play", {"url": MISSING, "media": "audio", "since": 3000000, "now": 3000500, "volume": 40, "loop": True, "scope": "all"})
+    wait_state("error", MISSING, n2)
+    er = [e[1] for e in femits()[n2:] if e[0] == "music:state" and e[1].get("state") == "error" and e[1].get("code")]
+    check("r37.2: a link with no file behind it: an error to the game (not a sound or film file, the decoder's word)",
+          er and er[-1]["code"] == "not_media" and er[-1]["why"] == "it is not a sound or film file this game can play (HTTP 404)" and
+          er[-1]["name"] == "missing.mp3", er)
+    # 4. a game without its decoder (Open77's answer read as it comes)
+    n3 = len(femits())
+    fsend("music:play", {"url": OTHER, "media": "video", "since": 4000000, "now": 4000500, "volume": 40, "loop": True, "scope": "all"})
+    wait_state("error", OTHER, n3)
+    er = [e[1] for e in femits()[n3:] if e[0] == "music:state" and e[1].get("state") == "error" and e[1].get("code")]
+    check("r37.2: a game whose decoder is not set up: said (its answer read even with its detail quoted twice)",
+          er and er[-1]["code"] == "no_decoder" and er[-1]["why"] == "this game cannot decode it (its decoder is not set up here: ffmpeg is not set up)", er)
+    # 5. silence, then a YouTube video: the file goes
+    n4 = len(femits())
+    fsend("music:play", {"url": SONG, "media": "audio", "since": 5000000, "now": 5001000, "volume": 30, "fadeMs": 300, "loop": True, "scope": "all"})
+    wait_state("playing", SONG, n4)
+    fsend("music:stop", {"fadeMs": 300})
+    fp.wait_for_timeout(700)
+    s1 = el()
+    check("r37.2: silence here: the file faded out and stopped (said)", s1["src"] is None and
+          any(t == "the file Night Drive.mp3 stopped (silence here)" for t in flogs(n4)), s1)
+    n5 = len(femits())
+    fsend("music:play", {"url": SONG, "media": "audio", "since": 6000000, "now": 6001000, "volume": 30, "fadeMs": 300, "loop": True, "scope": "all"})
+    wait_state("playing", SONG, n5)
+    fsend("music:play", {"video": "dQw4w9WgXcQ", "since": 7000000, "now": 7001000, "volume": 30, "fadeMs": 300, "loop": True})
+    fp.wait_for_timeout(1500)
+    yc = fp.evaluate("() => (window.__yt || {calls: []}).calls.map(c => c[0])")
+    check("r37.2: a YouTube video after a file: the file stops, YouTube plays it", el()["src"] is None and "loadVideoById" in yc and
+          any(t.startswith("the file Night Drive.mp3 stopped (a YouTube song") for t in flogs(n4)), yc)
+    # 6. the staff's panel: a place playing a file (its name), a film queued; an mp3 link played there (only asked)
+    fpanel = {"floors": [{"id": "ringL", "name": "Ring L (casino ring)"}], "sectors": [{"id": "L1", "name": "Arrivals Hall"}],
+              "all": None, "floorSet": {},
+              "sectorSet": {"L1": {"on": True, "url": SONG, "media": "audio", "title": "Night Drive.mp3", "volume": 40, "by": "Rhea (2)",
+                                   "loop": False, "queue": [{"url": FILM, "title": "show.mp4", "by": "Rhea (2)"}]}},
+              "defaultVolume": 35, "fx": {"all": None, "floors": {}, "sectors": {}}, "fxPresets": [], "fxDefault": {},
+              "fxLive": False, "maxQueue": 50}
+    fsend("panel:open", {"panel": fpanel, "place": {"sector": "L1", "floor": "ringL"}})
+    fp.click('#list .row[data-scope="sector:L1"]')
+    frow = fp.inner_text('#list .row[data-scope="sector:L1"]')
+    fdet, fdeck, fq = fp.inner_text("#now"), fp.inner_text("#dnow"), fp.inner_text("#queue .q:nth-child(1) .t")
+    check("r37.2: the panel says a place plays a file (its name), what is queued after it (a film's name)",
+          "file 40% +1" in frow and fdet == "Playing the file Night Drive.mp3 at 40% (set by Rhea (2))." and
+          fdeck == "Now: Night Drive.mp3 -- then the queue" and fq == "show.mp4", [frow, fdet, fdeck, fq])
+    check("r37.2: the link box says an mp3 / mp4 link is taken", "mp3" in (fp.get_attribute("#link", "placeholder") or ""),
+          fp.get_attribute("#link", "placeholder"))
+    m6 = len(femits())
+    fp.fill("#link", "https://cdn.example.com/music/b.mp3")
+    fp.click("#b-play")
+    fp.wait_for_timeout(50)
+    fasks = [e[1] for e in femits()[m6:] if e[0] == "music:set"]
+    check("r37.2: Play with an mp3 link only asks the server to play it there", fasks == [{"scope": "sector:L1", "action": "play",
+          "link": "https://cdn.example.com/music/b.mp3"}], fasks)
+    fp.keyboard.press("Escape")
+    check("r37.2: no script errors with files", not ferrors, ferrors[:5])
+    if shots:
+        fp.screenshot(path=os.path.join(shots, "music-file.png"))
+    fbrowser.close()
 
 fails = 0
 for name, ok_, detail in results:

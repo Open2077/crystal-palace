@@ -49,7 +49,12 @@
 -- how long the song is, how many tracks the playlist has, that it ended -- so the server moves the place on at the end;
 -- a change of song in the place the player stands in plays at once (r36.5's hold is for a step into another place). The
 -- staff's panel skips, goes back, queues and unqueues (the server's answer redraws it). Logged as "music: ...".
-local VERSION = "0.33.0"
+-- r37.2 (0.34.0): the owner (2026-12-02): "also add mp3 and mp4 to the palace audio". A place's song can be a link to a
+-- sound or film file (server/music.lua: an https link to an .mp3, .mp4 and the like): the page plays it itself in step
+-- with the server's clock (web/music.js: a media element; a file its browser cannot decode -- an mp4's AAC -- through
+-- the game's own decoder, Open77's /op77/media routes), and everything else is as for a YouTube video: the place's
+-- volume, its sound, the queue, the song's length and end told to the server, the booth's screens (the file's name).
+local VERSION = "0.34.0"
 local HOLD_MS = 3000          -- r36.5: a new setting where the player stands must hold this long before the music changes
 local TICK_MS = 1000
 local CONSOLE_R = 1.8
@@ -187,30 +192,35 @@ local function makePage(kind)
         local st = tostring(m.state)
         if st == "error" then
             S.stats.errors = S.stats.errors + 1
-            local key = tostring(m.video or m.list) .. ":" .. tostring(m.code)
+            local url = type(m.url) == "string" and m.url:sub(1, 700) or nil              -- r37.2: a file
+            local key = tostring(m.video or m.list or url) .. ":" .. tostring(m.code)
             if not S.errors[key] then
                 S.errors[key] = true
-                log("YouTube cannot play %s here: error %s (%s)", tostring(m.video or m.list), tostring(m.code), tostring(m.why))
-                TriggerServerEvent("crystal_palace:music:error", { video = m.video, list = m.list, code = m.code, why = m.why })
+                log("%s cannot play %s here: error %s (%s)", url and "the page" or "YouTube",
+                    url and ("the file " .. tostring(m.name or url)) or tostring(m.video or m.list), tostring(m.code), tostring(m.why))
+                TriggerServerEvent("crystal_palace:music:error", { video = m.video, list = m.list, url = url, code = m.code,
+                                                                  why = type(m.why) == "string" and m.why:sub(1, 160) or m.why })
             end
         elseif st ~= S.lastState then
-            log("the player: %s%s%s", st, m.video and (" " .. tostring(m.video)) or "", m.at and (" at %.0f s"):format(tonumber(m.at) or 0) or "")
+            log("the player: %s%s%s", st, m.video and (" " .. tostring(m.video)) or (m.name and (" " .. tostring(m.name)) or ""),
+                m.at and (" at %.0f s"):format(tonumber(m.at) or 0) or "")
         end
         S.lastState = st
     end)
     on("music:set", function(m)
         TriggerServerEvent("crystal_palace:music:set", { scope = tostring(m.scope or ""):sub(1, 40), action = tostring(m.action or ""):sub(1, 16),
-            link = type(m.link) == "string" and m.link:sub(1, 400) or nil, volume = tonumber(m.volume),
+            link = type(m.link) == "string" and m.link:sub(1, 700) or nil, volume = tonumber(m.volume),
             fx = type(m.fx) == "string" and m.fx:sub(1, 24) or nil, n = tonumber(m.n) })
     end)
     -- r37: what plays, for the booth's screens; a title the server has not got yet goes to it (a staff member's is taken)
     on("music:now", function(m)
         S.now = { state = tostring(m.state or ""), title = type(m.title) == "string" and m.title:sub(1, 140) or "",
                   author = type(m.author) == "string" and m.author:sub(1, 80) or "", video = m.video, list = m.list,
+                  url = type(m.url) == "string" and m.url:sub(1, 700) or nil,
                   at = tonumber(m.at) or 0, dur = tonumber(m.dur) or 0, track = tonumber(m.track), quiet = m.quiet == true,
                   t = nowMs() }
         local p = S.playing
-        if p and S.now.title ~= "" and S.now.state == "playing" and ((p.video and p.video == m.video) or p.list) then
+        if p and not p.url and S.now.title ~= "" and S.now.state == "playing" and ((p.video and p.video == m.video) or p.list) then
             local key = p.list and ("list:" .. p.list) or p.video
             if not p.title and not S.told[key] then
                 S.told[key] = true
@@ -223,7 +233,8 @@ local function makePage(kind)
     on("music:track", function(m)
         local p = S.playing
         if not p or not S.playingWhere then return end
-        local key = table.concat({ tostring(m.video or ""), tostring(m.list or ""), tostring(m.index or ""), tostring(m.since or "") }, "|")
+        local key = table.concat({ tostring(m.video or ""), tostring(m.list or ""), tostring(m.url or ""), tostring(m.index or ""),
+                                   tostring(m.since or "") }, "|")
         local what = (m.ended and "ended" or "length") .. "|" .. key
         S.trackSent = S.trackSent or {}
         if S.trackSent[what] then return end
@@ -231,11 +242,13 @@ local function makePage(kind)
         local scope = scopeKey(S.playingWhere)
         if not scope then return end
         TriggerServerEvent("crystal_palace:music:track", { scope = scope, video = m.video, list = m.list,
+            url = type(m.url) == "string" and m.url:sub(1, 700) or nil,
             index = tonumber(m.index), dur = tonumber(m.dur), count = tonumber(m.count), ended = m.ended == true,
             since = tonumber(m.since) })
         local len = tonumber(m.dur) and ("%.0f s long"):format(tonumber(m.dur)) or "its length not known"
         log("the song %s%s: %s (told the server, %s)", m.list and ("playlist " .. tostring(m.list) .. " track " ..
-            ((tonumber(m.index) or 0) + 1)) or ("video " .. tostring(m.video)), m.count and (" of " .. tostring(m.count)) or "",
+            ((tonumber(m.index) or 0) + 1)) or (m.url and ("file " .. tostring(p.title or m.url)) or ("video " .. tostring(m.video))),
+            m.count and (" of " .. tostring(m.count)) or "",
             m.ended and ("ended, " .. len) or len, scope)
     end)
     on("music:close", function()
@@ -269,11 +282,11 @@ local function settingAt(p)
 end
 
 local function sameSource(a, b)
-    return a and b and a.video == b.video and a.list == b.list and a.since == b.since and a.index == b.index
+    return a and b and a.video == b.video and a.list == b.list and a.url == b.url and a.since == b.since and a.index == b.index
 end
--- r36.5: the same video or playlist (wherever it was set, whenever): it plays on, only the volume follows
+-- r36.5: the same video or playlist (wherever it was set, whenever): it plays on, only the volume follows (r37.2: or file)
 local function sameMusic(a, b)
-    return a and b and a.video == b.video and a.list == b.list and a.index == b.index
+    return a and b and a.video == b.video and a.list == b.list and a.url == b.url and a.index == b.index
 end
 
 --- r36.5: what plays changes only once the new setting has held HOLD_MS where the player stands (a step over a floor's
@@ -340,7 +353,7 @@ local function tick()
     local v, where, sec, fl = settingAt(p)
     S.place = { sector = sec and sec.id or nil, floor = fl and fl.id or nil, where = where }
     applyFx(fxFor(sec, fl))
-    local want = (v and v.on and not S.off and (v.video or v.list)) and v or nil
+    local want = (v and v.on and not S.off and (v.video or v.list or v.url)) and v or nil
     if not want then
         if S.playing then
             -- r36.5: silence here: held HOLD_MS first (but the player's own "off" is at once)
@@ -365,7 +378,7 @@ local function tick()
         -- same playlist's same track; in the place it already plays in, a change -- a song started again -- goes to the page)
         if not S.sameSaid or S.sameSaid ~= where then
             S.sameSaid = where
-            log("the same %s set here (%s): it plays on, at %d%%", want.list and "playlist" or "video", where, vol)
+            log("the same %s set here (%s): it plays on, at %d%%", want.list and "playlist" or (want.url and "file" or "video"), where, vol)
         end
         S.playing, S.pend, S.playingWhere = want, nil, where
     end
@@ -373,15 +386,17 @@ local function tick()
         -- r37.1: the next song of the place the player stands in (a skip, the deck's end of a song) plays at once; a
         -- step into another place is held (r36.5)
         local samePlace = S.playing ~= nil and S.playingWhere == where
-        if not samePlace and not held("play:" .. tostring(want.video or want.list) .. ":" .. tostring(want.index) .. ":" ..
+        if not samePlace and not held("play:" .. tostring(want.video or want.list or want.url) .. ":" .. tostring(want.index) .. ":" ..
                                       tostring(want.since), where) then return end
         if not makePage("player") then return end
         local now = serverMs()
-        send("player", "music:play", { video = want.video, list = want.list, index = want.index, since = want.since, now = now,
+        send("player", "music:play", { video = want.video, list = want.list, url = want.url, media = want.media,
+                             name = want.url and want.title or nil, index = want.index, since = want.since, now = now,
                              volume = vol, fadeMs = S.wire.fadeMs or 1200, loop = want.loop ~= false, scope = scopeKey(where) })
         S.stats.plays = S.stats.plays + 1
         log("playing %s (%s) at %d%% (setting %d%%, own %d%%, speakers x%.2f)%s%s", want.list and
-            ("playlist " .. want.list .. " track " .. ((want.index or 0) + 1)) or ("video " .. tostring(want.video)), where, vol,
+            ("playlist " .. want.list .. " track " .. ((want.index or 0) + 1)) or
+            (want.url and ("file " .. tostring(want.title or want.url)) or ("video " .. tostring(want.video))), where, vol,
             want.volume or 0, S.mine, spk, want.loop == false and (", then the next (%d queued)"):format(want.qn or 0) or "",
             now and "" or " -- no server clock yet: from the start")
         S.playing, S.volume, S.pend, S.playingWhere = want, vol, nil, where
@@ -442,7 +457,8 @@ RegisterNetEvent("crystal_palace:music", function(w)
     log("the server's settings (rev %s): the palace %s, %d floor(s) and %d sector(s) of their own", tostring(w.rev),
         w.all and (w.all.on and ("playing at " .. tostring(w.all.volume) .. "%") or "silent") or "unset", nf, ns)
     if not w.all and nf == 0 and ns == 0 then
-        log("nothing is set anywhere: the palace is quiet until staff set a YouTube link (the dome's DJ booth, E, or /%s)",
+        log("nothing is set anywhere: the palace is quiet until staff set a YouTube link (or an mp3 / mp4 link: the dome's "
+            .. "DJ booth, E, or /%s)",
             "cp_music")
     end
     pcall(tick)
@@ -542,7 +558,8 @@ AddEventHandler("onClientResourceStop", function(name)
 end)
 
 CreateThread(function()
-    log("%s: a hidden YouTube player plays what the server sets where the player stands; %d speaker(s) in the layout%s; "
+    log("%s: a hidden YouTube player (an mp3 / mp4 link: the page's own player) plays what the server sets where the "
+        .. "player stands; %d speaker(s) in the layout%s; "
         .. "the dome's DJ booth %s; /palacemusic", VERSION, #SPK, #SPK > 0 and " (louder near them)" or "",
         CONSOLE and "(staff: E at the DJ's spot)" or "not in this build (staff: /cp_music)")
 end)

@@ -265,7 +265,10 @@
     "cp_trim_store_c55ed2": "cp_trim_store_c55ed2_5f0be4",
     "cp_trim_store_d70cb4": "cp_trim_store_d70cb4_607d61",
     "cp_trim_mullion_8020ce": "cp_trim_mullion_8020ce_399b6d",
-    "cp_trim_shaft_78f759": "cp_trim_shaft_78f759_1b87a3"
+    "cp_trim_shaft_78f759": "cp_trim_shaft_78f759_1b87a3",
+    "cp_stair_ph": "cp_stair_ph_95c009",
+    "cp_stair_sr": "cp_stair_sr_5fa04e",
+    "cp_stair_spiral": "cp_stair_spiral_faac0f"
   },
   "effects": {
     "cp_snowfall": "cp_snowfall_39d982",

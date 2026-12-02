@@ -93,6 +93,25 @@ Open77 = {
         end,
     },
 }
+-- r37.2: Open77.rtti as the game answers it -- the game's scripted globals. No game instance before the world is there (the
+-- first asks: none), every instance released after its call; GetFact / SetFactValue on the quest facts. The missions mod's
+-- off-switch (opx_quests_off) starts at 0, and the mod (or a quest) may put it back to 0 (the test does, below).
+local facts, rttiCalls, instances, releasedInst, noInstance = { opx_quests_off = 0 }, {}, 0, 0, 2
+Open77.rtti = {
+    gameInstance = function()
+        if noInstance > 0 then noInstance = noInstance - 1 return nil, "no_world" end
+        instances = instances + 1
+        return { handle = instances }
+    end,
+    call = function(cls, fn, self, game, name, value)
+        rttiCalls[#rttiCalls + 1] = { fn = fn, name = name, value = value, at = H.now }
+        if cls ~= nil or self ~= nil or type(game) ~= "table" then return nil, "bad_call" end
+        if fn == "GetFact;GameInstanceCName" and value == nil then return facts[name] or 0 end
+        if fn == "SetFactValue;GameInstanceCNameInt32" and math.type(value) == "integer" then facts[name] = value return true end
+        return nil, "function_not_found"
+    end,
+    release = function(h) if type(h) == "table" then releasedInst = releasedInst + 1 end return true end,
+}
 function TriggerServerEvent(name, payload) sent[#sent + 1] = { name = name, payload = payload } return true end
 
 local T = {}
@@ -108,9 +127,12 @@ POS = ONRAIL
 probeFails = 1
 H.run(H.now + 200)
 check("r36 vanilla: at the start the quest tracker is hidden, the radioport's wheel blocked, the metro gates' prompts off, "
-    .. "the base game's trains removed round the player (logged)",
-    hud.questTracker == false and blocked.PocketRadioWheel == true and devices.DataTerm == false and
-    H.find("vanilla: 0%.31%.4 %(start%): quest tracker hidden; radioport blocked; metro gates' prompts off; the base game's trains removed round the player") ~= nil, calls)
+    .. "the base game's trains removed round the player -- r37.2: the phone's HUD row hidden (logged)",
+    hud.questTracker == false and blocked.PocketRadioWheel == true and devices.DataTerm == false and hud.phone == false and
+    H.find("vanilla: 0%.32%.0 %(start%): quest tracker hidden; radioport blocked; metro gates' prompts off; the base game's trains removed round the player; the phone hidden$") ~= nil, calls)
+check("r37.2 vanilla phone: before the world is there, no game instance: said once (the reason), tried again every 3 s",
+    facts.opx_quests_off == 0 and H.count("the phone: the missions mod's switch %(opx_quests_off%) not set yet") == 1 and
+    H.find("not set yet %-%- reading: no game instance yet %(no_world%) %(tried again every 3 s%)") ~= nil, rttiCalls)
 check("r36 vanilla: the server is asked for its config.vanilla", sent[1] and sent[1].name == "crystal_palace:vanilla?")
 check("r36.3 vanilla trains: by a city NCART line: looked for (logged once)", H.count("near the city's NCART rails %-%- looked for") == 1)
 check("r36.2 vanilla trains: the world query asked before the first scan; a refused probe is logged (asked again in 5 s)",
@@ -233,12 +255,56 @@ check("r36 vanilla trains: a train the player sits in is refused by Open77 (logg
     H.count("removing Vehicle%.ue_metro_train failed: player_mounted") == 1)
 mounted = nil
 
+-- r37.2: the phone. Open77 refuses the base game's phone in a session; a client mod that brings the base game's missions
+-- back puts it back with them, and its own switch (the quest fact opx_quests_off) hands them back to the refusal.
+local function rttiCount(prefix, from)
+    local n = 0
+    for i = from or 1, #rttiCalls do if rttiCalls[i].fn:sub(1, #prefix) == prefix then n = n + 1 end end
+    return n
+end
+check("r37.2 vanilla phone: once the world is there the missions mod's switch is set -- read (0), set to 1, read back "
+    .. "(logged once: what it was, what it reads)",
+    facts.opx_quests_off == 1 and rttiCount("SetFactValue") == 1 and
+    H.count("the phone: the missions mod's switch opx_quests_off = 1 %(set %(start%), it was 0; read back 1%): the phone, "
+        .. "its texts and the missions it restored handed back to Open77's refusal") == 1, rttiCalls)
+check("r37.2 vanilla phone: the calls as the game takes them (the decorated names, no class, no object, the game instance, "
+    .. "the fact's name, an integer) -- every game instance released", instances >= 3 and releasedInst == instances and
+    rttiCalls[1].name == "opx_quests_off", { instances, releasedInst })
+-- while it holds: looked at every 30 s, not more
+local r0 = #rttiCalls
+H.run(H.now + 61000)
+local reads = rttiCount("GetFact", r0 + 1)
+check("r37.2 vanilla phone: while it holds it is read every 30 s (2..3 reads a minute), never set again",
+    reads >= 2 and reads <= 3 and rttiCount("SetFactValue", r0 + 1) == 0, reads)
+-- the mod (or a quest) puts it back to 0: found at the next look, set again
+facts.opx_quests_off = 0
+H.run(H.now + 31000)
+check("r37.2 vanilla phone: put back to 0 (the mod, a quest): found at the next look (30 s), set again (logged)",
+    facts.opx_quests_off == 1 and
+    H.find("the phone: the missions mod's switch opx_quests_off = 1 %(found back at 0, set again, it was 0; read back 1%)") ~= nil)
+
 -- the server's answer: the metro gates' prompts back (the owner's choice), the trains left to the game
 H.deliver("crystal_palace:vanilla", 0, { questTracker = false, radioport = false, metroGates = true, metroTrains = true, trainScanMs = 2500 })
 H.run(H.now + 100)
 check("r36 vanilla: the server's config.vanilla applied: the metro gates' prompts the game's own again (the claim cleared)",
-    devices.DataTerm == nil and hud.questTracker == false and blocked.PocketRadioWheel == true and
-    H.find("vanilla: 0%.31%.4 %(the server's config%.vanilla%): quest tracker hidden; radioport blocked; metro gates' prompts the game's own; the base game's trains the game's own") ~= nil)
+    devices.DataTerm == nil and hud.questTracker == false and blocked.PocketRadioWheel == true and hud.phone == false and
+    H.find("vanilla: 0%.32%.0 %(the server's config%.vanilla%): quest tracker hidden; radioport blocked; metro gates' prompts the game's own; the base game's trains the game's own; the phone hidden$") ~= nil)
+-- r37.2: config.vanilla.phone = true: the phone's row shown, the switch given back to what it was before this game set it
+H.deliver("crystal_palace:vanilla", 0, { questTracker = false, radioport = false, metroGates = true, metroTrains = true, trainScanMs = 2500, phone = true })
+H.run(H.now + 2500)
+check("r37.2 vanilla phone: config.vanilla.phone = true -- its HUD row shown, the missions mod's switch given back to 0 (logged)",
+    hud.phone == true and facts.opx_quests_off == 0 and
+    H.find("vanilla: 0%.32%.0 %(the server's config%.vanilla%): .*; the phone shown$") ~= nil and
+    H.count("the phone: on %-%- the missions mod's switch opx_quests_off given back to 0") == 1)
+local r1 = #rttiCalls
+H.run(H.now + 40000)
+check("r37.2 vanilla phone: ... and left alone while the phone is on (no read, no set)", #rttiCalls == r1, #rttiCalls - r1)
+-- off again: hidden, set again (said as a first set, the reason the server's answer)
+H.deliver("crystal_palace:vanilla", 0, { questTracker = false, radioport = false, metroGates = true, metroTrains = true, trainScanMs = 2500, phone = false })
+H.run(H.now + 1500)
+check("r37.2 vanilla phone: off again -- hidden, the switch set again (logged as set by the server's answer)",
+    hud.phone == false and facts.opx_quests_off == 1 and
+    H.find("opx_quests_off = 1 %(set %(the server's config%.vanilla%), it was 0; read back 1%)") ~= nil)
 local n0 = #scans
 car("0x00000000000000A6", "Vehicle.av_public_train", 50)
 H.run(H.now + 3000)
@@ -250,16 +316,22 @@ H.run(H.now + 5600)
 check("r36 vanilla trains: off again: the sweep comes back (r36.4: every 2.5 s) and the train goes (and the one the player "
     .. "has got out of)", #scans - n0 >= 2 and has(released, "0x00000000000000A6") and has(released, "0x00000000000000A4"), #scans - n0)
 
--- a game without the APIs: refused, said
+-- a game without the APIs: refused, said (r37.2: without Open77.rtti too -- the switch cannot be read any more)
 Open77.hud = nil
+Open77.rtti = nil
 H.deliver("crystal_palace:vanilla", 0, { questTracker = true, radioport = false, metroGates = true, metroTrains = false })
 H.run(H.now + 100)
 check("r36 vanilla: a game without Open77.hud: refused, logged (the rest still applied)",
-    H.find("quest tracker refused: not in this game") ~= nil)
+    H.find("quest tracker refused: not in this game") ~= nil and H.find("; the phone refused: not in this game$") ~= nil)
+H.run(H.now + 31000)
 H.command("cp_vanilla", 0, {})
 H.run(H.now + 100)
+check("r37.2 vanilla phone: /cp_vanilla prints the phone's state (its row, the switch, the sets, reads and failures, the last "
+    .. "reason)",
+    H.find("vanilla: 0%.32%.0: the phone refused: not in this game, the missions mod's switch %(opx_quests_off%) set %(3 set%(s%), "
+        .. "%d+ read%(s%), %d+ failure%(s%), found back at 0 1 time%(s%); last: reading: no Open77%.rtti in this game%)$") ~= nil)
 check("r36 vanilla: /cp_vanilla prints the state (the trains' counts, the world query, the censuses)",
-    H.find("vanilla: 0%.31%.4: quest tracker refused: not in this game, radioport blocked") ~= nil and
+    H.find("vanilla: 0%.32%.0: quest tracker refused: not in this game, radioport blocked") ~= nil and
     H.find("the base game's trains removed round the player %(%d+ scan%(s%), %d+ seen, %d+ removed, %d+ refused, %d+ still there after a removal, %d+ failure%(s%); the world query proven, %d+ census%(es%); near the rails; %d+ tick%(s%) skipped away from the rails%)") ~= nil)
 check("r36 vanilla: no Lua errors", (H.errors or 0) == 0, H.errors)
 return results

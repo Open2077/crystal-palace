@@ -23,7 +23,10 @@
 -- server's log says why: every screen's way and verdict (live, which way; or why not) goes to the server
 -- ("crystal_palace:djbooth:report"). The screens come up anywhere on the dome's floor (45 m from the stage, 14 m up or
 -- down; r37: 32 m and 8 m). Logged as "[crystal_palace] dj booth: ..."; /cp_djbooth says the state (and on screen).
-local VERSION = "0.33.0"
+--
+-- r37.2 (0.34.0): an mp3 / mp4 link plays where a YouTube link did (client/music.lua): the screens name a file by its
+-- name (the server's title for it), "a file" until one is known -- in what plays, what is next and each place's row.
+local VERSION = "0.34.0"
 local L = CrystalPalace and CrystalPalace.layout or {}
 local DJ = type(L.djBooth) == "table" and L.djBooth or nil
 local PR = type(Open77) == "table" and Open77.props or nil
@@ -186,7 +189,8 @@ local function nextText(p)
     end
     if q then
         local more = qn > 1 and ("  (+%d)"):format(qn - 1) or ""
-        return "UP NEXT: " .. (q.title or (q.list and ("playlist " .. tostring(q.list)) or ("YouTube " .. tostring(q.video)))) .. more
+        return "UP NEXT: " .. (q.title or (q.list and ("playlist " .. tostring(q.list)) or
+            (q.url and "a file" or ("YouTube " .. tostring(q.video))))) .. more
     end
     if p.loop then return "ON REPEAT" end
     return ""
@@ -205,10 +209,10 @@ local function nowModel(st)
     end
     local n = st.now
     local fresh = n and (nowMs() - (n.t or 0)) < 6000
-    local sameV = n and ((p.list and n.list == p.list) or (p.video and n.video == p.video))
+    local sameV = n and ((p.list and n.list == p.list) or (p.video and n.video == p.video) or (p.url and n.url == p.url))   -- r37.2: a file
     local mine = fresh and sameV
     m.title = (mine and n.title ~= "" and n.title) or p.title or
-        (p.list and ("YouTube playlist " .. tostring(p.list)) or ("YouTube " .. tostring(p.video)))
+        (p.list and ("YouTube playlist " .. tostring(p.list)) or (p.url and "a file" or ("YouTube " .. tostring(p.video))))
     m.artist = (mine and n.author ~= "" and n.author) or p.author or (p.list and "playlist" or "")
     if p.list and mine and n.track then
         m.artist = (m.artist ~= "" and (m.artist .. "  |  ") or "") .. "track " .. tostring(n.track) ..
@@ -249,7 +253,7 @@ local function zonesModel(st)
         local what
         if not v then what = "inherits"
         elseif v.on == false then what = "silence" .. (v.by and ("  --  " .. tostring(v.by)) or "")
-        else what = (v.title or (v.list and ("playlist " .. tostring(v.list)) or ("video " .. tostring(v.video)))) ..
+        else what = (v.title or (v.list and ("playlist " .. tostring(v.list)) or (v.url and "a file" or ("video " .. tostring(v.video))))) ..
             ((tonumber(v.qn) or 0) > 0 and ("  (+%d queued)"):format(v.qn) or "") .. (v.by and ("  --  " .. tostring(v.by)) or "") end
         rows[#rows + 1] = { name = name, what = what, fx = (st.fxLive and fxId) and fxName(st, fxId) or "",
                             vol = (v and v.on ~= false) and math.floor(tonumber(v.volume) or 0) or 0,

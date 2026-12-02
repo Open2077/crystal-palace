@@ -1,4 +1,4 @@
--- crystal_palace server: the palace's music (r36, 0.33.0: server/music.lua; r37: the places' sounds, the titles; r37.1:
+-- crystal_palace server: the palace's music (r36, 0.34.0: server/music.lua; r37: the places' sounds, the titles; r37.1:
 -- the deck -- the queue, skip and back, the songs' ends from the games' reports). Run by run_tests.py after harness.lua,
 -- shared/station.lua and shared/config.lua, with server/main.lua and server/music.lua. Staff and guests are acl stand-ins;
 -- the resource's store is a table (Open77.kvp); what goes to the games is recorded.
@@ -37,7 +37,7 @@ end
 local M = CrystalPalace.music
 TriggerEvent("onResourceStart", "crystal_palace")
 H.run(H.now + 100)
-check("r36 music: the start line (floors, the store, who may set it)", H.find("music: 0%.33%.0 on: 9 floor%(s%), sectors by the layout; 0 setting%(s%) kept from before; staff: crystal_palace%.staff") ~= nil)
+check("r36 music: the start line (floors, the store, who may set it)", H.find("music: 0%.34%.0 on: 9 floor%(s%), sectors by the layout; 0 setting%(s%) kept from before; staff: crystal_palace%.staff") ~= nil)
 
 -- 1. the links: YouTube's own forms (a video, a playlist, short links, embeds, shorts, music), nothing else
 local cases = {
@@ -195,7 +195,7 @@ check("r37 music: after a restart the places' sounds come back from their store 
     H.find("music: the places' sounds: 9 preset%(s%) %(flat, club, hall, walkway, lounge, casino, opera, spa, radio%), default walkway, 2 place%(s%) with a sound of their own") ~= nil,
     M.fx)
 check("r36 music: after a restart the settings come back from the store (2) and go to every game", M.all and M.all.video == "dQw4w9WgXcQ" and
-    M.floors.ringL and M.floors.ringL.volume == 60 and H.find("music: 0%.33%.0 on: 9 floor%(s%), sectors by the layout; 2 setting%(s%) kept from before") ~= nil
+    M.floors.ringL and M.floors.ringL.volume == 60 and H.find("music: 0%.34%.0 on: 9 floor%(s%), sectors by the layout; 2 setting%(s%) kept from before") ~= nil
     and last("crystal_palace:music", -1).all.video == "dQw4w9WgXcQ", kept)
 
 -- 5. a game asks (it started late); the console; a game that cannot play a video says so once
@@ -230,7 +230,7 @@ H.run(H.now + 50)
 local told = 0
 for i = n2 + 1, #(notes[2] or {}) do if notes[2][i]:find("YouTube will not play the video bbbbbbbbbbb", 1, true) then told = told + 1 end end
 check("r36.2 music: the staff member who set a video YouTube refuses is told once, in game (where, why, choose another)",
-    told == 1 and H.find("music: told Rhea %(2%) that YouTube will not play what they set for the whole palace") ~= nil, notes[2])
+    told == 1 and H.find("music: told Rhea %(2%) that players' games will not play what they set for the whole palace") ~= nil, notes[2])
 H.command("cp_music", 1, {})
 H.run(H.now + 50)
 check("r36 music: /cp_music from a guest: staff only", (notes[1] or {})[#(notes[1] or {})] == "Music: staff only.")
@@ -375,7 +375,7 @@ H.deliver("crystal_palace:music:set", 2, { scope = "sector:CN", action = "queue"
 H.run(H.now + 100)
 check("r37.1 music: a link queued where nothing of its own plays starts at once (the default volume)", M.sectors.CN and
     M.sectors.CN.video == "eeeeeeeeeee" and M.sectors.CN.volume == 50 and lastRes(2).text == "nothing played here: video eeeeeeeeeee plays now")
--- the queue is kept across a restart (store "2|"); an r37 store ("1|") still reads; a song that plays once starts again
+-- the queue is kept across a restart (store "2|", r37.2: "3|"); an r37 store ("1|") still reads; a song that plays once starts again
 H.deliver("crystal_palace:music:set", 2, { scope = "floor:ringL", action = "queue", link = "https://youtu.be/fffffffffff" })
 H.run(H.now + 100)
 local kept2 = KV["music:settings:v1"]
@@ -383,7 +383,7 @@ M.all, M.floors, M.sectors = nil, {}, {}
 TriggerEvent("onResourceStart", "crystal_palace")
 H.run(H.now + 100)
 check("r37.1 music: the store keeps each place's track and queue (with who queued); after a restart they come back, a song "
-    .. "that plays once from its start", kept2:sub(1, 2) == "2|" and kept2:find("v:fffffffffff:Rhea (2)", 1, true) ~= nil and
+    .. "that plays once from its start", kept2:sub(1, 2) == "3|" and kept2:find("v:fffffffffff:Rhea (2)", 1, true) ~= nil and
     M.floors.ringL and M.floors.ringL.video == "ccccccccccc" and #M.floors.ringL.queue == 1 and M.floors.ringL.queue[1].video == "fffffffffff" and
     M.floors.ringL.queue[1].by == "Rhea (2)" and math.abs(M.floors.ringL.since - nowW()) <= 200 and M.all.video == "bbbbbbbbbbb" and M.all.since == tEnd,
     kept2)
@@ -408,6 +408,110 @@ H.run(H.now + 100)
 pn = last("crystal_palace:music:panel", 2)
 check("r37.1 music: the panel carries each place's deck (the playlist's track, the queue, the queue's limit)", pn.panel.maxQueue == 50 and
     pn.panel.floorSet.ringL.index == 0 and type(pn.panel.floorSet.ringL.queue) == "table" and pn.panel.all.loop == true, pn.panel.floorSet.ringL)
+
+-- 7. r37.2 (the owner, 2026-12-02: "also add mp3 and mp4 to the palace audio"): a link to a sound or film file
+local SONG = "https://cdn.example.com/music/Night%20Drive.mp3"
+local FILM = "https://media.example.net/clips/show.mp4?sig=a%3Ab,c;d&x=1"
+local fileCases = {
+    { SONG, "audio" }, { "https://files.example.org/a/b/TRACK-01.MP3?token=abc", "audio" }, { "https://x.example.com/v/clip.mp4", "video" },
+    { "https://x.example.com/v/clip.webm", "video" }, { "https://x.example.com/a/song.ogg", "audio" }, { "https://x.example.com/a/s.m4a", "audio" },
+    { "https://x.example.com/a/s.flac", "audio" }, { "https://x.example.com/v/s.mov", "video" }, { FILM, "video" },
+}
+local filesOk, fbad = true, {}
+for _, c in ipairs(fileCases) do
+    local src = M.parse(c[1])
+    if not src or src.url ~= c[1] or src.media ~= c[2] or src.video or src.list then filesOk = false fbad[#fbad + 1] = c[1] end
+end
+check("r37.2 music: a link to a sound file (mp3, m4a, ogg, flac...) or a film (mp4, webm, mov) is read as a file -- the link "
+    .. "itself, sound or film, by its path's ending (any case, a query after it)", filesOk, fbad)
+local whys = {}
+for _, l in ipairs({ "http://cdn.example.com/song.mp3", "https://cdn.example.com/my song.mp3", "https://cdn.example.com/s.mp3\"><x",
+                     "https://cdn.example.com/page.html", "https://cdn.example.com/" .. ("a"):rep(600) .. ".mp3",
+                     "https://cdn.example.com/s.mp3'onerror='x" }) do
+    local src, why = M.parse(l)
+    whys[#whys + 1] = src and "TAKEN" or why
+end
+check("r37.2 music: a file's link refused when it is not https, has spaces or quotes, names no sound or film, or is too long",
+    whys[1] == "a file's link must be https (the games' page loads https only)" and whys[2] == "the file's link has spaces or quotes in it" and
+    whys[3] ~= "TAKEN" and whys[4] == "not a YouTube link or a link to an mp3 or mp4 file (cdn.example.com)" and
+    whys[5] == "the file's link is too long (at most 600 characters)" and whys[6] ~= "TAKEN", whys)
+-- staff play a sound file in the arrivals hall, then queue a film after it
+H.deliver("crystal_palace:music:set", 2, { scope = "sector:L1", action = "play", link = SONG })
+H.run(H.now + 100)
+local L1v = M.sectors.L1
+w = last("crystal_palace:music", -1)
+check("r37.2 music: staff play a sound file -- the place plays the link (no video, no playlist), said as the file's name, logged",
+    L1v and L1v.url == SONG and L1v.media == "audio" and not L1v.video and not L1v.list and lastRes(2).ok == true and
+    lastRes(2).text:find("^file Night Drive%.mp3 at %d+%% %(by Rhea %(2%)%)$") ~= nil and
+    H.find("music: Rhea %(2%): L1 .- %-> file Night Drive%.mp3 at %d+%% %(by Rhea %(2%)%) %(play%)") ~= nil, lastRes(2))
+check("r37.2 music: the games are sent the file -- its link, sound or film, its name and site as its title, it loops (nothing "
+    .. "queued)", w.sectors.L1 and w.sectors.L1.url == SONG and w.sectors.L1.media == "audio" and w.sectors.L1.title == "Night Drive.mp3" and
+    w.sectors.L1.author == "cdn.example.com" and w.sectors.L1.loop == true and w.sectors.L1.video == nil, w.sectors.L1)
+H.deliver("crystal_palace:music:set", 2, { scope = "sector:L1", action = "queue", link = FILM })
+H.run(H.now + 100)
+w = last("crystal_palace:music", -1)
+check("r37.2 music: a film queued after it (its name in the reply; the games see the queue's file, sound or film; no loop now)",
+    lastRes(2).text == "queued file show.mp4 (1 in the queue)" and #M.sectors.L1.queue == 1 and M.sectors.L1.queue[1].url == FILM and
+    w.sectors.L1.queue[1].url == FILM and w.sectors.L1.queue[1].media == "video" and w.sectors.L1.queue[1].title == "show.mp4" and
+    w.sectors.L1.loop == false, w.sectors.L1)
+-- the store ("3|"): both links escaped -- none of its separators in them -- and back exactly after a restart
+local kept3 = KV["music:settings:v1"]
+local rec = kept3:match("|(sector:L1;[^|]*)")
+M.all, M.floors, M.sectors = nil, {}, {}
+TriggerEvent("onResourceStart", "crystal_palace")
+H.run(H.now + 100)
+check("r37.2 music: the store keeps a file and a queued file (\"3|\", the links escaped: no | ; , : in them); after a restart "
+    .. "both come back exactly", kept3:sub(1, 2) == "3|" and rec and not rec:find(SONG, 1, true) and rec:find("u:https", 1, true) ~= nil and
+    M.sectors.L1 and M.sectors.L1.url == SONG and M.sectors.L1.media == "audio" and #M.sectors.L1.queue == 1 and
+    M.sectors.L1.queue[1].url == FILM and M.sectors.L1.queue[1].media == "video" and M.sectors.L1.queue[1].by == "Rhea (2)", rec)
+-- an r37.1 store ("2|") still reads
+local keep3 = KV["music:settings:v1"]
+M.all, M.floors, M.sectors = nil, {}, {}
+KV["music:settings:v1"] = "2|floor:ringL;1;ccccccccccc;;60;1796000704350;Rhea (2);0;v:fffffffffff:Rhea (2);"
+TriggerEvent("onResourceStart", "crystal_palace")
+H.run(H.now + 100)
+check("r37.2 music: an r37.1 store (\"2|\") still reads", M.floors.ringL and M.floors.ringL.video == "ccccccccccc" and
+    #M.floors.ringL.queue == 1 and M.floors.ringL.url == nil)
+M.all, M.floors, M.sectors = nil, {}, {}
+KV["music:settings:v1"] = keep3
+TriggerEvent("onResourceStart", "crystal_palace")
+H.run(H.now + 100)
+-- a game says how long the file is, then that it ended: the film plays next
+L1v = M.sectors.L1
+H.deliver("crystal_palace:music:track", 1, { scope = "sector:L1", url = SONG, since = L1v.since, dur = 12.4 })
+H.deliver("crystal_palace:music:track", 1, { scope = "sector:L1", url = "https://cdn.example.com/other.mp3", since = L1v.since, dur = 99 })
+H.run(H.now + 100)
+check("r37.2 music: a game's report on the file playing there counts (its length, logged); one about another file does not",
+    L1v.dur == 12.4 and H.find("music: L1 .-: file Night Drive%.mp3 is 0:12 long %(player 1's game%)") ~= nil, L1v.dur)
+H.run(H.now + 12000)
+H.deliver("crystal_palace:music:track", 3, { scope = "sector:L1", url = SONG, since = L1v.since, dur = 12.4, ended = true })
+H.run(H.now + 100)
+w = last("crystal_palace:music", -1)
+check("r37.2 music: the file ended (a game said, after its length): the queued film plays next -- sent as a film",
+    M.sectors.L1.url == FILM and M.sectors.L1.media == "video" and #M.sectors.L1.queue == 0 and w.sectors.L1.url == FILM and
+    w.sectors.L1.media == "video" and H.find("the song ended %(player 3's game%): file Night Drive%.mp3 %-> file show%.mp4") ~= nil,
+    M.sectors.L1)
+-- a game cannot play the film: said once; Rhea (who set the place's music) told in game, the file named
+local n2f = #(notes[2] or {})
+H.deliver("crystal_palace:music:error", 1, { url = FILM, code = 4, why = "this game's page cannot decode it" })
+H.deliver("crystal_palace:music:error", 3, { url = FILM, code = 4, why = "this game's page cannot decode it" })
+H.run(H.now + 100)
+local toldF = 0
+for i = n2f + 1, #(notes[2] or {}) do if notes[2][i]:find("the page will not play the file show.mp4 in players' games", 1, true) then toldF = toldF + 1 end end
+check("r37.2 music: a game that cannot play a file says so once (logged: the page's error); whoever set the place's music is "
+    .. "told once, the file named", H.count("cannot play the file show%.mp4: the page's error 4") == 1 and toldF == 1, notes[2])
+-- the panel: the file's name for what plays and for what is queued; the console takes a file too
+H.deliver("crystal_palace:music:set", 2, { scope = "sector:L1", action = "queue", link = SONG })
+H.deliver("crystal_palace:music:panel", 2, {})
+H.run(H.now + 100)
+pn = last("crystal_palace:music:panel", 2)
+check("r37.2 music: the panel names a file by its name (what plays and what is queued)", pn.panel.sectorSet.L1 and
+    pn.panel.sectorSet.L1.url == FILM and pn.panel.sectorSet.L1.title == "show.mp4" and pn.panel.sectorSet.L1.queue[1].url == SONG and
+    pn.panel.sectorSet.L1.queue[1].title == "Night Drive.mp3", pn.panel.sectorSet.L1)
+H.command("cp_music", 0, { "sector:CN", "https://x.example.com/a/song.ogg" })
+H.run(H.now + 100)
+check("r37.2 music: the console plays a file (cp_music sector:CN <link to an ogg>)", M.sectors.CN and M.sectors.CN.url == "https://x.example.com/a/song.ogg" and
+    H.find("music: the console: CN .- %-> file song%.ogg at %d+%%") ~= nil)
 check("r36 music: no Lua errors", (H.errors or 0) == 0, H.errors)
 return results
 end

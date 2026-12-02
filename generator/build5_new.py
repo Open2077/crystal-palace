@@ -498,7 +498,10 @@ put(RUG, 10.0, 12.6, ADMIN_Z + 0.004, scale=(3.4, 2.4, 1.0), app="dark_grey", na
 # lounges to the west and south-west, facing out at space and the Earth
 lounge(180.0, 13.0, ADMIN_Z, yaw_local=90.0, name="dome lounge")
 put(RUG, 180.0, 13.0, ADMIN_Z + 0.004, scale=(2.6, 3.4, 1.0), app="Red_kts_pattern", name="dome lounge rug")
-lounge_view(-140.0, 15.2, ADMIN_Z, name="dome view lounge")
+# r37.2 (the owner, 2026-12-02: "there is a chair overlapping with a tree in admin dome"): at -140 the view lounge's
+# side sofa stood 0.9 m inside the -155 palm's gold planter; at -135 it sits midway between the palms at -155 and -115,
+# both its side sofas 0.38 m clear of their planters
+lounge_view(-135.0, 15.2, ADMIN_Z, name="dome view lounge")
 # palms in gold planters round the room
 for th_ in (45.0, 115.0, 155.0, -155.0, -115.0, -20.0):   # fan palms, far enough in that no frond meets the glass
     palm(th_, 14.0, ADMIN_Z, big=False)

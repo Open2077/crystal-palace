@@ -1,4 +1,4 @@
--- crystal_palace client: the palace's music in a player's game (r36, 0.32.0: client/music.lua; r37: what plays for the
+-- crystal_palace client: the palace's music in a player's game (r36, 0.34.0: client/music.lua; r37: what plays for the
 -- DJ booth's screens, the titles, the places' sounds). Run by run_tests.py after
 -- harness.lua and shared/station.lua, with client/clock.lua and client/music.lua. The page (web/music.html) is a recorder
 -- that can say it is ready; the server's settings and clock arrive as network events; the player walks between places.
@@ -83,7 +83,7 @@ end
 at(pts.foodHall)
 FAIL_ASKS = 1
 run(3000)
-check("r36 music client: the start line (the speakers, the DJ booth)", H.find("music: 0%.33%.0: a hidden YouTube player plays what the server sets where the player stands; 3 speaker%(s%) in the layout %(louder near them%); the dome's DJ booth %(staff: E at the DJ's spot%); /palacemusic") ~= nil)
+check("r36 music client: the start line (the speakers, the DJ booth)", H.find("music: 0%.34%.0: a hidden YouTube player %(an mp3 / mp4 link: the page's own player%) plays what the server sets where the player stands; 3 speaker%(s%) in the layout %(louder near them%); the dome's DJ booth %(staff: E at the DJ's spot%); /palacemusic") ~= nil)
 check("r36 music client: the game asks the server for the settings", sent("crystal_palace:music?") == 1)
 check("r36.2 music client: the first ask refused (the resource still being prepared) is logged",
     H.find("music: asking the server for the palace's music failed %(try 1%): resource_preparing") ~= nil)
@@ -343,6 +343,51 @@ run(50)
 check("r37.1 music client: the panel's queue and unqueue go to the server as they are (the link, the number)",
     out[#out - 1].payload.action == "unqueue" and out[#out - 1].payload.n == 2 and out[#out].payload.action == "queue" and
     out[#out].payload.link == "https://youtu.be/ddddddddddd")
+-- 11. r37.2: an mp3 / mp4 link -- the page plays the file itself (its link, sound or film, its name), reports for the file
+local SONG = "https://cdn.example.com/music/Night%20Drive.mp3"
+local s11 = since + 1800000
+at(pts.skyport)
+wire({ rev = 30, all = { on = true, url = SONG, media = "audio", title = "Night Drive.mp3", author = "cdn.example.com", volume = 40,
+                         since = s11, loop = true, queue = {}, qn = 0 }, floors = {}, sectors = {} })
+run(4200)
+local pf = lastPage("music:play")
+check("r37.2 music client: a file set where the player stands: the page is told its link, sound or film, its name, that it loops",
+    pf and pf.url == SONG and pf.media == "audio" and pf.name == "Night Drive.mp3" and pf.video == nil and pf.list == nil and
+    pf.loop == true and pf.since == s11 and pf.scope == "all" and
+    H.find("music: playing file Night Drive%.mp3 %(the palace%) at %d+%%") ~= nil, pf)
+local tl0 = sent("crystal_palace:music:title")
+p:emit("music:now", { state = "playing", title = "Night Drive.mp3", author = "cdn.example.com", url = SONG, at = 3, dur = 185.2 })
+run(50)
+check("r37.2 music client: what plays (a file) is kept for the booth's screens; its name is not sent as a title (the server "
+    .. "names files itself)", CrystalPalace.musicState().now.url == SONG and sent("crystal_palace:music:title") == tl0)
+local tr11 = sent("crystal_palace:music:track")
+p:emit("music:track", { url = SONG, dur = 185.2, since = s11 })
+p:emit("music:track", { url = SONG, dur = 185.2, since = s11 })
+run(50)
+local trf = out[#out]
+check("r37.2 music client: the file's length goes to the server once, for the place it plays in (logged with its name)",
+    sent("crystal_palace:music:track") == tr11 + 1 and trf.name == "crystal_palace:music:track" and trf.payload.url == SONG and
+    trf.payload.scope == "all" and trf.payload.dur == 185.2 and trf.payload.video == nil and
+    H.find("music: the song file Night Drive%.mp3: 185 s long %(told the server, all%)") ~= nil, trf.payload)
+local er11 = sent("crystal_palace:music:error")
+p:emit("music:state", { state = "error", code = 4, why = "this game's page cannot decode it", url = SONG, name = "Night Drive.mp3" })
+p:emit("music:state", { state = "error", code = 4, why = "this game's page cannot decode it", url = SONG, name = "Night Drive.mp3" })
+run(50)
+check("r37.2 music client: a file the page cannot play: said to the server once (its link), logged with its name",
+    sent("crystal_palace:music:error") == er11 + 1 and out[#out].payload.url == SONG and out[#out].payload.code == 4 and
+    H.find("music: the page cannot play the file Night Drive%.mp3 here: error 4") ~= nil)
+-- a film queued after it: the server moves the place on -- the page told at once, a film
+wire({ rev = 31, all = { on = true, url = "https://media.example.net/clips/show.mp4", media = "video", title = "show.mp4",
+                         author = "media.example.net", volume = 40, since = s11 + 185200, loop = true, queue = {}, qn = 0 }, floors = {}, sectors = {} })
+run(1100)
+pf = lastPage("music:play")
+check("r37.2 music client: the next song a film -- the page told at once (the same place), sound or film said",
+    pf.url == "https://media.example.net/clips/show.mp4" and pf.media == "video" and pf.name == "show.mp4" and pf.since == s11 + 185200)
+local ppf = panelPage()
+ppf:emit("music:set", { scope = "all", action = "play", link = "https://cdn.example.com/" .. ("a"):rep(500) .. ".mp3" })
+run(50)
+check("r37.2 music client: the panel's link goes to the server whole (a file's link can be long: 700 characters at most)",
+    out[#out].name == "crystal_palace:music:set" and #out[#out].payload.link == 528, #out[#out].payload.link)
 check("r36 music client: no Lua errors", (H.errors or 0) == 0 and H.find("tick failed") == nil and H.find("failed here") == nil and
     H.find("never answered") == nil, H.find("tick failed") and H.logs[H.find("tick failed")])
 return results

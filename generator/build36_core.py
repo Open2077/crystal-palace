@@ -429,7 +429,10 @@ for _a in (149.0, 153.8, 158.2, 163.0):
     effect("cp_tub_steam", (_q[0] + _nx * 0.3, _q[1] + _ny * 0.3, _PIPE_Z + 0.7), name="core pipe steam")
     _effect_steam += 1
 # the manifolds on the floor, their valves towards the reactor (or the glass side's walk), venting steam
-MANI_SPOTS36 = ((155.2, 432.0), (156.8, 432.0), (152.5, 419.5), (159.5, 419.5))
+# r37.2 (the owner, 2026-12-02: "there are some collisions in the walkway of the elevators"): the second stood at 156.8,
+# square in the NCART Palace Core lift's landing door (r36: its box 0.05 m off the door); 157.8 is 2.4 m past the
+# lift's shaft along the outer wall, clear of its walkway
+MANI_SPOTS36 = ((155.2, 432.0), (157.8, 432.0), (152.5, 419.5), (159.5, 419.5))
 for _a, _r in MANI_SPOTS36:
     _x, _y = P(_a, _r)
     _yw = _a - 90.0                                 # its +y outwards: its valves (-y) face inwards

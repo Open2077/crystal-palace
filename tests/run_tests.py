@@ -512,7 +512,7 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
                               "ncart_join36_test.lua", ("shared/config.lua", "shared/ncart.lua")),
                              ("client vanilla (r36: the quest tracker, the radioport, the metro gates' prompts off, the base "
                               "game's trains removed round the player; the server's config.vanilla; r36.3: only near the "
-                              "city's rails, timed)", "vanilla_client_test.lua",
+                              "city's rails, timed; r37.2: the base game's phone off, a missions mod's switch)", "vanilla_client_test.lua",
                               ("shared/citycart_data.lua", "shared/citycart.lua", "client/vanilla.lua")),
                              ("client vanilla watch (r36.5: the rails watched by rays, the vehicle scan only when a ray finds a "
                               "vehicle there; the check, the proof, a car, a vehicle not in the look, a train that stays, "
@@ -546,7 +546,7 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
                               "spawn_menu_client_test.lua", ("client/spawn.lua",)),
                              ("client spawn menu (r36: a game without NativeUI)", "spawn_menu_client_test.lua",
                               ("client/spawn.lua",)),
-                             ("server music (r36: the palace's music -- links, the palace, floors, sectors, staff only, the store)",
+                             ("server music (r36: the palace's music -- links, the palace, floors, sectors, staff only, the store; r37.2: mp3 and mp4 links)",
                               "music_server_test.lua", ("shared/config.lua", "server/main.lua", "server/music.lua")),
                              ("server dj booth (r37.1: the screens' anchors for the TV rooms' way, the games' reports)",
                               "djbooth_server_test.lua", ("shared/config.lua", "server/main.lua", "server/music.lua", "server/djbooth.lua")),
@@ -556,7 +556,7 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
                               "djbooth_server_test.lua", ("shared/config.lua", "server/main.lua", "server/music.lua", "server/djbooth.lua")),
                              ("server opera seats (r36: the opera's rows are solid -- E takes the nearest free seat, E stands up)",
                               "opera_server_test.lua", ("shared/config.lua", "server/main.lua", "shared/opera.lua", "server/opera.lua")),
-                             ("client music (r36: what plays where the player stands, the speakers, the page, the panel)",
+                             ("client music (r36: what plays where the player stands, the speakers, the page, the panel; r37.2: files)",
                               "music_client_test.lua", ("client/clock.lua", "client/music.lua")),
                              ("client dj booth (r37.1: the TV rooms' way -- three pages bound to the server's anchors, drawn, "
                               "what plays next)", "djbooth_client_test.lua", ("client/clock.lua", "client/music.lua", "client/djbooth.lua")),
@@ -736,7 +736,8 @@ if E2E:
         # r36: the palace's music page (YouTube's player a stand-in; the staff's panel) in Chromium
         r = subprocess.run([sys.executable, os.path.join(here, "music_page_test.py"), res], capture_output=True, text=True)
         print("== music page (r36: the hidden YouTube player in step with the server's clock, fades, the staff's panel; "
-              "r36.2: served under Open77's strict and media policies)")
+              "r36.2: served under Open77's strict and media policies; r37.2: mp3 and mp4 links -- real files decoded, the "
+              "game's decoder for one the browser cannot, errors, the panel)")
         sys.stdout.write(r.stdout)
         if r.returncode != 0:
             failures += max(1, sum(1 for line in r.stdout.splitlines() if line.startswith("  FAIL")))
@@ -912,5 +913,22 @@ sys.stdout.write(r.stdout)
 if r.returncode != 0:
     failures += max(1, sum(1 for line in r.stdout.splitlines() if line.startswith("  FAIL")))
     sys.stdout.write(r.stderr[-3000:])
+# ---------------------------------------------------------------------------------------------- r37.2: the televisions
+# resources/open77_media (the TV rooms: a television is a prop with a web page on its screen), a copy of the open77-tv
+# repository's: its own nine suites through a real Lua 5.4 (tests/open77_media_suite.py), as that repository runs them
+lua54 = shutil.which("lua5.4") or shutil.which("lua54") or shutil.which("lua")
+print("== the televisions (r37.2: resources/open77_media -- its catalogue, placement, clock, ad blocking, keys, linked "
+      "pages, venue sets and client suites)")
+if lua54 and os.path.isdir(os.path.join(here, "..", "resources", "open77_media")):
+    r = subprocess.run([sys.executable, os.path.join(here, "open77_media_suite.py"), "--lua", lua54], capture_output=True, text=True)
+    for line in r.stdout.splitlines():
+        if line.startswith("open77_media / ") or line.startswith("open77_media: ") or line.startswith("manifests") or \
+                line.startswith("  FAIL"):
+            print("  " + line.strip() if not line.startswith("  FAIL") else line)
+    if r.returncode != 0:
+        failures += max(1, sum(1 for line in r.stdout.splitlines() if line.startswith("  FAIL")))
+        sys.stdout.write(r.stderr[-3000:])
+else:
+    print("  (skipped: %s)" % ("no Lua 5.4 interpreter here" if not lua54 else "no resources/open77_media"))
 print("\n%s" % ("ALL PASS" if failures == 0 else "%d FAILED" % failures))
 sys.exit(1 if failures else 0)

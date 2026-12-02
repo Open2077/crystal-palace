@@ -29,7 +29,13 @@
 -- next one with the moment it starts, so players standing together still hear the same bar. A lone video with nothing
 -- queued loops as before; a playlist with nothing queued starts again from its first track. The queue is kept in the
 -- store with the settings. Every skip, queue and song change is logged with who or why.
-local VERSION = "0.33.0"
+-- r37.2 (0.34.0): the owner (2026-12-02): "also add mp3 and mp4 to the palace audio". A link to a sound or film file (an
+-- https link whose path ends in .mp3, .mp4 -- or .m4a, .aac, .ogg, .oga, .opus, .wav, .flac, .webm, .m4v, .mov) plays
+-- like a YouTube video: set for a place, queued, skipped to, looping when it is the place's lone song, in step on this
+-- server's clock in every game (client/music.lua: the page plays the file itself, through the game's own decoder when
+-- its browser has none for it -- an mp4's AAC). What reaches the games is the link as it was checked (https, no spaces,
+-- no quotes, at most config.music.maxFileLinkLength characters); its name is its file's name until a game says more.
+local VERSION = "0.34.0"
 local cfg = CrystalPalace.config
 local mc = type(cfg.music) == "table" and cfg.music or {}
 local log, notify = CrystalPalace.log, CrystalPalace.notify
@@ -38,6 +44,10 @@ local PERMS = mc.permissions or { "crystal_palace.staff", "crystal_palace.admin"
 local KVP = type(Open77) == "table" and type(Open77.kvp) == "table" and Open77.kvp or nil
 local STORE_KEY = "music:settings:v1"
 local MAX_LINK = math.floor(tonumber(mc.maxLinkLength) or 300)
+local MAX_FILE_LINK = math.floor(tonumber(mc.maxFileLinkLength) or 600)   -- r37.2: a file's link (a CDN's can be long)
+-- r37.2: the files a link may name (its path's ending), and whether each is a sound or a film
+local MEDIA_EXT = { mp3 = "audio", m4a = "audio", aac = "audio", ogg = "audio", oga = "audio", opus = "audio", wav = "audio",
+                    flac = "audio", mp4 = "video", m4v = "video", webm = "video", mov = "video" }
 local MAX_QUEUE = math.floor(tonumber(mc.maxQueue) or 50)           -- r37.1: links waiting in a place's queue
 local END_GRACE_MS = math.floor(tonumber(mc.endGraceMs) or 1500)    -- r37.1: a song's end called this long after its length
 local WIRE_QUEUE = 10                                               -- r37.1: the games are sent the queue's first 10
@@ -71,12 +81,46 @@ end
 
 local function mlog(fmt, ...) log("music: " .. fmt, ...) end
 
+--- r37.2: a file's name for people (its link's last part, %-escapes read, the query left out), 60 characters at most
+local function fileName(url)
+    local p = tostring(url or ""):match("^https?://[^/]+([^%?#]*)") or ""
+    local name = p:match("([^/]+)$") or p
+    name = name:gsub("%%(%x%x)", function(h) return string.char(tonumber(h, 16)) end):gsub("[%c]", " ")
+    if #name == 0 then name = tostring(url) end
+    return #name > 60 and (name:sub(1, 57) .. "...") or name
+end
+S.fileName = fileName
+local function hostOf(url) return (tostring(url or ""):match("^https?://([^/%?#:]+)") or ""):lower():gsub("^www%.", "") end
+
+--- r37.2: a direct link to a sound or film file: { url, media = "audio"|"video", ext }, or nil (not one) / nil and why
+local function fileLink(link)
+    local host, path = link:match("^https://([^/%?#]+)([^#]*)$")
+    if not host then
+        if link:match("^http://") and (link:match("^http://[^%?#]+%.(%w+)$") or link:match("^http://[^%?#]+%.(%w+)[%?#]")) then
+            local ext = (link:match("^http://[^%?#]+%.(%w+)$") or link:match("^http://[^%?#]+%.(%w+)[%?#]")):lower()
+            if MEDIA_EXT[ext] then return nil, "a file's link must be https (the games' page loads https only)" end
+        end
+        return nil
+    end
+    local p = path:match("^([^%?]*)") or ""
+    local ext = p:match("%.(%w+)$")
+    ext = ext and ext:lower()
+    if not ext or not MEDIA_EXT[ext] then return nil end
+    if link:find("[%s%c\"'<>`\\{}|%^]") then return nil, "the file's link has spaces or quotes in it" end
+    if #link > MAX_FILE_LINK then return nil, ("the file's link is too long (at most %d characters)"):format(MAX_FILE_LINK) end
+    return { url = link, media = MEDIA_EXT[ext], ext = ext }
+end
+
 --- A YouTube link (or a bare id) made a source: { video = id } or { list = id, video = id? }, or nil and why. Only
---- YouTube's own hosts; the id's characters checked -- what reaches the games is the id, never the text.
+--- YouTube's own hosts; the id's characters checked -- what reaches the games is the id, never the text. r37.2: or a
+--- link to a sound or film file (fileLink): { url = <the link>, media }.
 function S.parse(link)
     if type(link) ~= "string" then return nil, "no link" end
     link = link:gsub("^%s+", ""):gsub("%s+$", "")
     if #link == 0 then return nil, "no link" end
+    local file, whyFile = fileLink(link)
+    if file then return file end
+    if whyFile then return nil, whyFile end
     if #link > MAX_LINK then return nil, "the link is too long" end
     local function vid(v) return type(v) == "string" and v:match("^[%w_%-]+$") and #v == 11 and v or nil end
     local function lid(v) return type(v) == "string" and v:match("^[%w_%-]+$") and #v >= 10 and #v <= 64 and v or nil end
@@ -86,7 +130,7 @@ function S.parse(link)
     if not host then return nil, "not a link" end
     host = host:lower():gsub("^www%.", ""):gsub("^m%.", "")
     local ok = host == "youtube.com" or host == "youtu.be" or host == "music.youtube.com" or host == "youtube-nocookie.com"
-    if not ok then return nil, "not a YouTube link (" .. host .. ")" end
+    if not ok then return nil, "not a YouTube link or a link to an mp3 or mp4 file (" .. host .. ")" end
     local query = path:match("%?(.*)$") or ""
     local q = {}
     for k, v in query:gmatch("([^&=]+)=([^&]*)") do q[k] = v end
@@ -131,13 +175,15 @@ S.scopeName = scopeName
 local function itemText(v)
     if not v then return "nothing" end
     if v.list then return ("playlist %s track %d%s"):format(v.list, (v.index or 0) + 1, v.count and (" of " .. v.count) or "") end
+    if v.url then return "file " .. fileName(v.url) end                -- r37.2
     return "video " .. tostring(v.video)
 end
 local function describe(v)
     if v == nil then return "inherits" end
     local q = (v.queue and #v.queue > 0) and ("; %d queued"):format(#v.queue) or ""
     if v.on == false then return ("silence (by %s)%s"):format(tostring(v.by), q) end
-    return ("%s%s at %d%% (by %s)%s"):format(v.list and ("playlist " .. v.list) or ("video " .. tostring(v.video)),
+    return ("%s%s at %d%% (by %s)%s"):format(v.list and ("playlist " .. v.list) or
+        (v.url and ("file " .. fileName(v.url)) or ("video " .. tostring(v.video))),
         v.list and (" track " .. ((v.index or 0) + 1)) or "", v.volume or 0, tostring(v.by), q)
 end
 --- r37.1: a lone video with nothing queued loops (every game by itself); anything else plays once and the server moves on
@@ -146,6 +192,11 @@ local function loops(v)
 end
 
 -- ------------------------------------------------------------------ the store
+-- r37.2 ("3|"): a file's link escaped (%XX) so none of the store's separators (| ; , :) is in it
+local function esc(t)
+    return (tostring(t):gsub("[^%w%-%._~/%?=&#%+!%$'%(%)%*@]", function(c) return ("%%%02X"):format(c:byte()) end))
+end
+local function unesc(t) return (tostring(t):gsub("%%(%x%x)", function(h) return string.char(tonumber(h, 16)) end)) end
 local function encode()
     local parts = {}
     local function put(scope, v)
@@ -153,21 +204,22 @@ local function encode()
             -- r37.1 ("2|"): the playlist's track and the queue after the r36 fields (a queued link: v:<id> or l:<id>, and who)
             local q = {}
             for _, it in ipairs(v.queue or {}) do
-                q[#q + 1] = (it.list and ("l:" .. it.list) or ("v:" .. tostring(it.video))) .. ":" .. (tostring(it.by or "?"):gsub("[|;,:]", ""))
+                q[#q + 1] = (it.list and ("l:" .. it.list) or (it.url and ("u:" .. esc(it.url))) or ("v:" .. tostring(it.video))) ..
+                    ":" .. (tostring(it.by or "?"):gsub("[|;,:]", ""))
             end
             parts[#parts + 1] = table.concat({ scope, v.on == false and "0" or "1", v.video or "", v.list or "",
                 tostring(math.floor(v.volume or 0)), tostring(v.since or 0), (tostring(v.by or "?"):gsub("[|;]", "")),
-                tostring(math.floor(v.index or 0)), table.concat(q, ",") }, ";")
+                tostring(math.floor(v.index or 0)), table.concat(q, ","), v.url and esc(v.url) or "" }, ";")
         end
     end
     put("all", S.all)
     for id, v in pairs(S.floors) do put("floor:" .. id, v) end
     for id, v in pairs(S.sectors) do put("sector:" .. id, v) end
     table.sort(parts)
-    return "2|" .. table.concat(parts, "|")
+    return "3|" .. table.concat(parts, "|")
 end
 local function decode(text)
-    if type(text) ~= "string" or (text:sub(1, 2) ~= "1|" and text:sub(1, 2) ~= "2|") then return 0 end
+    if type(text) ~= "string" or (text:sub(1, 2) ~= "1|" and text:sub(1, 2) ~= "2|" and text:sub(1, 2) ~= "3|") then return 0 end
     local n = 0
     for rec in text:sub(3):gmatch("[^|]+") do
         local f = {}
@@ -177,11 +229,20 @@ local function decode(text)
                         volume = math.max(0, math.min(100, tonumber(f[5]) or 0)), since = tonumber(f[6]) or 0, by = f[7],
                         queue = {} }
             if v.list then v.index = math.max(0, math.floor(tonumber(f[8]) or 0)) end
+            if f[10] and f[10] ~= "" then                              -- r37.2: a file (checked again as a link)
+                local src = fileLink(unesc(f[10]))
+                if src then v.url, v.media, v.video, v.list = src.url, src.media, nil, nil end
+            end
             for it in tostring(f[9] or ""):gmatch("[^,]+") do
-                local kind, id, by = it:match("^([vl]):([%w_%-]+):?(.*)$")
+                local kind, id, by = it:match("^([vlu]):([^:]+):?(.*)$")
                 if kind and #v.queue < MAX_QUEUE then
-                    v.queue[#v.queue + 1] = { video = kind == "v" and id or nil, list = kind == "l" and id or nil,
-                                              by = by ~= "" and by or nil }
+                    if kind == "u" then
+                        local src = fileLink(unesc(id))
+                        if src then v.queue[#v.queue + 1] = { url = src.url, media = src.media, by = by ~= "" and by or nil } end
+                    elseif id:match("^[%w_%-]+$") then
+                        v.queue[#v.queue + 1] = { video = kind == "v" and id or nil, list = kind == "l" and id or nil,
+                                                  by = by ~= "" and by or nil }
+                    end
                 end
             end
             if setSlot(f[1], v) then n = n + 1 end
@@ -232,18 +293,24 @@ end
 -- ------------------------------------------------------------------ to the games
 local function wire()
     local function who(by) return type(by) == "string" and by:gsub(" %(%d+%)$", ""):sub(1, 40) or nil end
+    local function titleOf(v)                                       -- r37.2: a file's: its name, its site
+        if v.url then return S.titles["url:" .. v.url] or { title = fileName(v.url), author = hostOf(v.url) } end
+        return (v.list and S.titles["list:" .. v.list]) or (v.video and S.titles[v.video]) or nil
+    end
     local function w(v)
         if not v then return nil end
-        local t = (v.list and S.titles["list:" .. v.list]) or (v.video and S.titles[v.video]) or nil
+        local t = titleOf(v)
         -- r37.1: the playlist's track, how long the song is (when a game said), the playlist's tracks, whether it loops,
         -- and the queue's first links (their titles once a game has played them)
         local q = {}
         for i, it in ipairs(v.queue or {}) do
             if i > WIRE_QUEUE then break end
-            local qt = (it.list and S.titles["list:" .. it.list]) or (it.video and S.titles[it.video]) or nil
-            q[i] = { video = it.video, list = it.list, by = who(it.by), title = qt and qt.title or nil, author = qt and qt.author or nil }
+            local qt = titleOf(it)
+            q[i] = { video = it.video, list = it.list, url = it.url, media = it.media, by = who(it.by),
+                     title = qt and qt.title or nil, author = qt and qt.author or nil }
         end
-        return { on = v.on ~= false, video = v.video, list = v.list, index = v.list and (v.index or 0) or nil, volume = v.volume,
+        return { on = v.on ~= false, video = v.video, list = v.list, url = v.url, media = v.media,
+                 index = v.list and (v.index or 0) or nil, volume = v.volume,
                  since = v.since, by = who(v.by), title = t and t.title or nil, author = t and t.author or nil,
                  dur = v.dur, count = v.count, loop = loops(v), queue = q, qn = #(v.queue or {}) }
     end
@@ -282,7 +349,10 @@ S.broadcast = broadcast
 -- ------------------------------------------------------------------ r37.1: the deck (what plays, what is queued, skips)
 local function takeNext(v, startAt)
     local it = table.remove(v.queue, 1)
-    if it.list then v.video, v.list, v.index = nil, it.list, 0 else v.video, v.list, v.index = it.video, nil, nil end
+    v.url, v.media = nil, nil
+    if it.list then v.video, v.list, v.index = nil, it.list, 0
+    elseif it.url then v.video, v.list, v.index, v.url, v.media = nil, nil, nil, it.url, it.media     -- r37.2: a file
+    else v.video, v.list, v.index = it.video, nil, nil end
     v.dur, v.count = nil, nil
     v.since = startAt
     v.on = true
@@ -328,15 +398,15 @@ function S.deck(scope, action, arg, by, byId, now)
     if action == "queue" then
         local src, why = S.parse(arg)
         if not src then return false, why end
-        local it = { video = (not src.list) and src.video or nil, list = src.list, by = by }
+        local it = { video = (not src.list) and src.video or nil, list = src.list, url = src.url, media = src.media, by = by }
         if not cur or cur.on == false then
             -- nothing of this place's own plays: the link plays now (the place's queue, if any, after it)
-            local v = { on = true, video = it.video, list = it.list, index = it.list and 0 or nil,
+            local v = { on = true, video = it.video, list = it.list, url = it.url, media = it.media, index = it.list and 0 or nil,
                         volume = cur and cur.on ~= false and cur.volume or (cur and cur.volume and cur.volume > 0 and cur.volume)
                                  or mc.defaultVolume or 35,
                         since = now, by = by, queue = cur and cur.queue or {} }
             if not setSlot(scope, v) then return false, "no such place: " .. tostring(scope) end
-            S.setters[scope] = { id = byId, video = v.video, list = v.list }
+            S.setters[scope] = { id = byId, video = v.video, list = v.list, url = v.url }
             text = ("nothing played here: %s plays now"):format(itemText(v))
         else
             cur.queue = cur.queue or {}
@@ -347,12 +417,12 @@ function S.deck(scope, action, arg, by, byId, now)
                 if d > 0 then cur.since = cur.since + math.floor(math.max(0, now - cur.since) / d) * d end
             end
             cur.queue[#cur.queue + 1] = it
-            text = ("queued %s (%d in the queue)"):format(it.list and ("playlist " .. it.list) or ("video " .. it.video), #cur.queue)
+            text = ("queued %s (%d in the queue)"):format(it.list and ("playlist " .. it.list) or itemText(it), #cur.queue)
         end
     elseif action == "next" then
         local ok, res = advance(scope, cur, "skip", now)
         if not ok then return false, res end
-        if cur.list or cur.video then S.setters[scope] = { id = byId, video = cur.video, list = cur.list } end
+        if cur.list or cur.video or cur.url then S.setters[scope] = { id = byId, video = cur.video, list = cur.list, url = cur.url } end
         text = "skipped: " .. res
     elseif action == "prev" then
         if not cur or cur.on == false then return false, "nothing plays there" end
@@ -366,7 +436,7 @@ function S.deck(scope, action, arg, by, byId, now)
             return false, ("no link %s in the queue (%d queued)"):format(tostring(arg), cur and cur.queue and #cur.queue or 0)
         end
         local it = table.remove(cur.queue, n)
-        text = ("took %s out of the queue (%d left)"):format(it.list and ("playlist " .. it.list) or ("video " .. tostring(it.video)), #cur.queue)
+        text = ("took %s out of the queue (%d left)"):format(it.list and ("playlist " .. it.list) or itemText(it), #cur.queue)
     elseif action == "clearqueue" then
         if not cur or not cur.queue or #cur.queue == 0 then return false, "the queue is empty" end
         local n = #cur.queue
@@ -409,7 +479,8 @@ function S.apply(scope, action, arg, by, byId)
         local src, why = S.parse(arg)
         if not src then return false, why end
         -- r37.1: a playlist from its first track; the place's queue stays (it plays after)
-        v = { on = true, video = (not src.list) and src.video or nil, list = src.list, index = src.list and 0 or nil,
+        v = { on = true, video = (not src.list) and src.video or nil, list = src.list, url = src.url, media = src.media,
+              index = src.list and 0 or nil,
               volume = cur and cur.volume or mc.defaultVolume or 35, since = now, by = by, queue = cur and cur.queue or {} }
     elseif action == "stop" then
         v = { on = false, volume = cur and cur.volume or 0, since = now, by = by, queue = cur and cur.queue or {} }
@@ -426,7 +497,7 @@ function S.apply(scope, action, arg, by, byId)
         return false, "no such action: " .. tostring(action)
     end
     if not setSlot(scope, v) then return false, "no such place: " .. tostring(scope) end
-    if action == "play" then S.setters[scope] = { id = byId, video = v.video, list = v.list } end
+    if action == "play" then S.setters[scope] = { id = byId, video = v.video, list = v.list, url = v.url } end
     S.rev = S.rev + 1
     stats.changes = stats.changes + 1
     local kept = save()
@@ -447,13 +518,18 @@ local function panelFor(id)
     local function d(v)
         if not v then return nil end
         -- r37.1: the deck -- the playlist's track, the song's title (when a game told it), the queue with its titles
-        local t = (v.list and S.titles["list:" .. v.list]) or (v.video and S.titles[v.video]) or nil
+        local function tf(x)                                            -- r37.2: a file's: its name
+            if x.url then return S.titles["url:" .. x.url] or { title = fileName(x.url) } end
+            return (x.list and S.titles["list:" .. x.list]) or (x.video and S.titles[x.video]) or nil
+        end
+        local t = tf(v)
         local q = {}
         for i, it in ipairs(v.queue or {}) do
-            local qt = (it.list and S.titles["list:" .. it.list]) or (it.video and S.titles[it.video]) or nil
-            q[i] = { video = it.video, list = it.list, by = it.by, title = qt and qt.title or nil }
+            local qt = tf(it)
+            q[i] = { video = it.video, list = it.list, url = it.url, by = it.by, title = qt and qt.title or nil }
         end
-        return { on = v.on ~= false, video = v.video, list = v.list, index = v.list and (v.index or 0) or nil, count = v.count,
+        return { on = v.on ~= false, video = v.video, list = v.list, url = v.url, media = v.media,
+                 index = v.list and (v.index or 0) or nil, count = v.count,
                  dur = v.dur, volume = v.volume, by = v.by, since = v.since, title = t and t.title or nil, queue = q,
                  loop = loops(v) }
     end
@@ -562,8 +638,10 @@ RegisterNetEvent("crystal_palace:music:track", function(m)
     if not v or v.on == false then return end
     local video = type(m.video) == "string" and m.video:match("^[%w_%-]+$") and #m.video == 11 and m.video or nil
     local list = type(m.list) == "string" and m.list:match("^[%w_%-]+$") and #m.list <= 64 and m.list or nil
+    local url = type(m.url) == "string" and #m.url <= MAX_FILE_LINK and m.url or nil            -- r37.2: a file
     local index = math.floor(tonumber(m.index) or -1)
     local same = (v.list and list == v.list and index == (v.index or 0)) or (not v.list and v.video and video == v.video and not list)
+        or (v.url ~= nil and url == v.url and not list)
     if not same or (tonumber(m.since) and math.abs(tonumber(m.since) - (v.since or 0)) > 1) then
         stats.stale = stats.stale + 1
         return
@@ -634,24 +712,28 @@ end)
 RegisterNetEvent("crystal_palace:music:error", function(msg)
     local id = tonumber(source)
     if not id or type(msg) ~= "table" then return end
-    local key = tostring(msg.video or msg.list) .. ":" .. tostring(msg.code)
+    local url = type(msg.url) == "string" and #msg.url <= MAX_FILE_LINK and msg.url or nil      -- r37.2: a file
+    local what = url and ("the file " .. fileName(url)) or tostring(msg.video or msg.list)
+    local key = tostring(msg.video or msg.list or url) .. ":" .. tostring(msg.code)
     if stats.errors[key] then return end
     stats.errors[key] = true
-    mlog("player %d's game cannot play %s: YouTube error %s (%s)", id, tostring(msg.video or msg.list), tostring(msg.code),
+    mlog("player %d's game cannot play %s: %s error %s (%s)", id, what, url and "the page's" or "YouTube", tostring(msg.code),
         tostring(msg.why):sub(1, 120))
     -- r36.2: whoever set it (still online) is told, once per video and error
-    if not (msg.video or msg.list) then return end
+    if not (msg.video or msg.list or url) then return end
     local told = {}
     for scope, who in pairs(S.setters) do
         local cur = slot(scope)
-        if who.id and not told[who.id] and cur and cur.on ~= false and ((msg.video and cur.video == msg.video) or (msg.list and cur.list == msg.list)) then
+        if who.id and not told[who.id] and cur and cur.on ~= false and ((msg.video and cur.video == msg.video) or
+           (msg.list and cur.list == msg.list) or (url and cur.url == url)) then
             local okP, pl = pcall(Open77.players.get, who.id)
             if okP and type(pl) == "table" then
                 told[who.id] = true
-                notify(who.id, "error", ("Music: YouTube will not play %s in players' games (%s) -- %s. Choose another link."):format(
-                    msg.list and ("the playlist " .. tostring(msg.list)) or ("the video " .. tostring(msg.video)), scopeName(scope),
+                notify(who.id, "error", ("Music: %s will not play %s in players' games (%s) -- %s. Choose another link."):format(
+                    url and "the page" or "YouTube", msg.list and ("the playlist " .. tostring(msg.list)) or
+                    (url and ("the file " .. fileName(url)) or ("the video " .. tostring(msg.video))), scopeName(scope),
                     tostring(msg.why or ("error " .. tostring(msg.code))):sub(1, 90)), 9000)
-                mlog("told %s (%d) that YouTube will not play what they set for %s", tostring(pl.name or "?"), who.id, scopeName(scope))
+                mlog("told %s (%d) that players' games will not play what they set for %s", tostring(pl.name or "?"), who.id, scopeName(scope))
             end
         end
     end
@@ -659,7 +741,7 @@ end)
 
 -- ------------------------------------------------------------------ the console and staff's chat
 local function usage(src)
-    local text = "cp_music <all|floor:<id>|sector:<id>> <YouTube link|queue <link>|next|prev|unqueue <n>|clearqueue|stop|clear|"
+    local text = "cp_music <all|floor:<id>|sector:<id>> <YouTube link or an mp3/mp4 link|queue <link>|next|prev|unqueue <n>|clearqueue|stop|clear|"
         .. "volume 0-100|fx <preset|none>>; cp_music status"
     if src == 0 then log("%s", text) else notify(src, "info", text, 8000) end
 end

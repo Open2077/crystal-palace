@@ -60,6 +60,7 @@ RAISE29 = float((R29.get("dome") or {}).get("raise", 0.0))
 # bridge and the North Lift's stop at 3950 are the palace's), the Sky Port's docking berths (build30_cradles.py) and
 # NCART's ride floor (build30_ncart_floor.py)
 R30 = L.get("r30") or {}
+R372 = L.get("r372") or {}          # r37.2: the walkways, the closed staircases, the dome, the desk monitors
 
 
 def _in_west_shaft(x, y):
@@ -1058,7 +1059,15 @@ _tread = sorted(box_parts(c)[2] + box_parts(c)[5] for c in collisions.values() i
 ok("the staircase: 40 steps of 0.2 m from the dome floor to the platform",
    len(_tread) == 40 and all(abs(z_ - (ADMIN_Z_ + 0.2 * (k + 1) * (SV["z"] - ADMIN_Z_) / 8.0)) < 0.02 for k, z_ in enumerate(_tread)),
    (len(_tread), _tread[:2]))
-ok("railings on both sides of every step", sum(1 for o in added.values() if o["Name"] == "server room stair railing") >= 80)
+if (R372.get("stairs") or {}).get("spiral"):
+    # r37.2: the per-step glass panels gave way to the closed frame (models/m_stairs.py: helical stringers with glass and a
+    # handrail on both sides); every step's railing collision stays
+    ok("railings on both sides of every step (r37.2: the closed frame's glass and handrails; the 80 railing collisions stay)",
+       sum(1 for c in collisions.values() if c["Name"] == "server room stair railing collision") >= 80 and
+       cnt("server room stair frame (r37.2)") == 1 and cnt("server room stair railing") == 0,
+       cnt("server room stair frame (r37.2)"))
+else:
+    ok("railings on both sides of every step", sum(1 for o in added.values() if o["Name"] == "server room stair railing") >= 80)
 _dlo, _dhi, _dh = SV.get("door", [0, 0, 0])
 _door = [P((_dlo + _dhi) / 2.0 + s, SV["r"]) + (SV["z"] + h,) for s in (-3.0, 0.0, 3.0) for h in (0.5, 1.5, 2.5)] if SV else []
 ok("the server room's door is open onto the landing", _door and not any(blockers15(q) for q in _door), [q for q in _door if blockers15(q)][:2])
@@ -3164,8 +3173,19 @@ ok("all 43 mansions (35 Penthouses, 8 Staff Residences): from the top of the sta
    len(_PHL["mansions"]) == 35 and len(_SRL["homes"]) == 8 and not _stair_bad, _stair_bad[:3])
 _st_tops = R22.get("stair_tops") or {}
 _nbal = sum(1 for o in added.values() if o["Name"].endswith(" stair balustrade"))
-ok("glass down the stairs' open sides: %d balustrade panels (a Penthouse's one side, a Residence's both)" % _nbal,
-   _nbal >= 35 * 8 + 8 * 16 and _st_tops == {"penthouses": 35, "residences": 8}, (_nbal, _st_tops))
+if R372.get("stairs"):
+    # r37.2: the stepped panels gave way to each stair's closed frame (glass on a stringer down every open side); their
+    # collisions stay
+    _nfr372 = sum(1 for o in added.values() if (o.get("Name") or "").endswith(" stair frame (r37.2)") and
+                  (o.get("Name") or "")[:2] in ("PH", "SR"))
+    _ncb372 = sum(1 for c in collisions.values() if c["Name"].endswith(" stair balustrade collision"))
+    ok("glass down the stairs' open sides: r37.2's closed frames (%d: a Penthouse's one side, a Residence's both), no panel "
+       "left (%d), their %d collisions kept" % (_nfr372, _nbal, _ncb372),
+       _nfr372 == 43 and _nbal == 0 and _ncb372 >= 35 * 8 + 8 * 16 and _st_tops == {"penthouses": 35, "residences": 8},
+       (_nfr372, _nbal, _ncb372, _st_tops))
+else:
+    ok("glass down the stairs' open sides: %d balustrade panels (a Penthouse's one side, a Residence's both)" % _nbal,
+       _nbal >= 35 * 8 + 8 * 16 and _st_tops == {"penthouses": 35, "residences": 8}, (_nbal, _st_tops))
 _ledge = []
 for h_ in _SRL["homes"]:
     mm = (h_["a0"] + h_["a1"]) / 2.0
@@ -3685,6 +3705,13 @@ if ld is not None:
         c_ = _L24.rot((x0_ + x1_) / 2.0 * sc_[0], (y0_ + y1_) / 2.0 * sc_[1], yaw_)
         _tr24.append(_L24.Box(name_, (pos_[0] + c_[0], pos_[1] + c_[1], pos_[2] + zt_ * sc_[2] - 0.05), yaw_,
                               (abs(x1_ - x0_) * sc_[0] / 2.0, abs(y1_ - y0_) * sc_[1] / 2.0, 0.05)))
+    if (R372.get("stairs") or {}).get("spiral"):
+        # r37.2: the server room's treads are the closed frame's solid steps now (their tops where the tiles' were): the
+        # treads' collision boxes stand for them
+        for c_ in collisions.values():
+            if c_["Name"] == "server room stair tread collision":
+                bx_, by_, bz_, hx_, hy_, hz_, ba_ = box_parts(c_)          # (design: the strips are in the world's frame)
+                _tr24.append(_L24.Box(c_["Name"], (bx_ + SX, by_ + SY, bz_ + SZ + hz_ - 0.05), math.degrees(ba_), (hx_, hy_, 0.05)))
     _gt24 = _L24.Grid(4.0)
     for b_ in _tr24:
         _gt24.add(b_, b_.aabb())
@@ -6630,10 +6657,12 @@ ok("its collision: the riser (walked on), its four steps, the counter, the two P
               "dj booth PA stack collision": 2, "dj booth truss tower collision": 2}, dict(_djc37))
 _djl37 = collections.Counter(e_.get("Name") for e_ in elements.values() if (e_.get("Name") or "").startswith("dj booth "))
 _djb37 = sum(1 for o in added.values() if o.get("Name") == "dj booth light beam")
-ok("its lights: four moving heads (magenta, cyan, violet, amber) each with its beam, two key lights on the DJ, the stage's "
-   "glow (%s; %d beams)" % (dict(_djl37), _djb37),
+ok("its lights: four moving heads (magenta, cyan, violet, amber)%s, two key lights on the DJ, the stage's "
+   "glow (%s; %d beams)" % (" (r37.2: no beam cone mesh -- it showed as a gold rod)" if R372 else " each with its beam",
+                            dict(_djl37), _djb37),
    all(_djl37.get("dj booth moving head (%s)" % c_) == 1 for c_ in ("magenta", "cyan", "violet", "amber")) and
-   _djl37.get("dj booth key light") == 2 and _djl37.get("dj booth stage glow") == 1 and _djb37 == 4, dict(_djl37))
+   _djl37.get("dj booth key light") == 2 and _djl37.get("dj booth stage glow") == 1 and _djb37 == (0 if R372 else 4),
+   dict(_djl37))
 _op37 = DJ37.get("operator") or [0, 0, 0, 0]
 _opb37 = [c_["Name"] for du_ in (-0.25, 0.0, 0.25) for dv_ in (-0.25, 0.0, 0.25) for dz_ in (0.2, 1.0, 1.8)
           for c_ in hits((_op37[0] + du_, _op37[1] + dv_, _op37[2] + dz_))]
@@ -7269,6 +7298,180 @@ ok("%d frame models (%s), each NCWE's import (models/ids.json), each used, none 
    len(_mods37), ", ".join("%s %d" % kv_ for kv_ in sorted(collections.Counter(_sp37.get(k_, {}).get("kind") for k_ in _mods37).items()))),
    _mods37 and sorted(_mods37) == sorted(_sp37) and all(_p37(k_) for k_ in _mods37) and _allp37 == {_p37(k_) for k_ in _mods37},
    sorted(_allp37 - {_p37(k_) for k_ in _mods37})[:3])
+
+print("== r37.2: the lifts' walkways, the closed staircases, the dome, the desk monitors")
+if R372:
+    _P372 = [("world", d), ("casino", cd), ("ncart", ncd), ("skyport", spd), ("theater", thd), ("xmas", _xd29), ("lights", ld)]
+    # -- every lift stop's walk (the owner: "there are some collisions in the walkway of the elevators"): straight out of
+    # every landing door, its width, 5 m out, from the floor to 2 m: nothing but the building (railings, glass, walls,
+    # shafts, doors, portals, frames, columns, steps, platform edges and screens)
+    _ST372 = ("railing", "glass", "wall", "shaft", "barrier", "portal", "frame", "door", "column", "floor", "step", "kerb",
+              "mullion", "pillar", "lift", "platform screen", "edge", "landing", "bulkhead", "gate")
+    _G372 = collections.defaultdict(list)
+    for _pn, _dd in _P372:
+        if not _dd:
+            continue
+        for c_ in _dd["Changes"]["Collisions"].values():
+            if not c_.get("Shapes") or any(k_ in (c_.get("Name") or "").lower() for k_ in _ST372):
+                continue
+            bx_ = box_parts(c_)
+            _G372[(int(bx_[0] // 10), int(bx_[1] // 10))].append((_pn, c_.get("Name"), bx_))
+    _wbad372, _wn372 = [], 0
+    for r_ in F37w.get("lifts") or []:
+        _wn372 += 1
+        n_ = r_["front"]
+        t_ = (-n_[1], n_[0])
+        hw_ = _DOOR37.get(r_["type"], (1.904, 0))[0] / 2.0 - 0.05
+        for gx_ in (-1, 0, 1):
+            for gy_ in (-1, 0, 1):
+                for pn_, nm_, (cx_, cy_, cz_, hx_, hy_, hz_, a_) in _G372.get((int(r_["x"] // 10) + gx_, int(r_["y"] // 10) + gy_), []):
+                    if cz_ + hz_ <= r_["z"] + 0.15 or cz_ - hz_ >= r_["z"] + 2.0:
+                        continue
+                    c0_, s0_ = math.cos(a_), math.sin(a_)
+                    pts_ = [(cx_ + px_ * c0_ - py_ * s0_, cy_ + px_ * s0_ + py_ * c0_) for px_, py_ in
+                            ((-hx_, -hy_), (hx_, -hy_), (hx_, hy_), (-hx_, hy_))]
+                    cor_ = [(r_["x"] + u_ * t_[0] + v_ * n_[0], r_["y"] + u_ * t_[1] + v_ * n_[1]) for u_ in (-hw_, hw_) for v_ in (0.05, 5.0)]
+                    sep_ = False
+                    for ax_ in ((t_[0], t_[1]), (n_[0], n_[1]), (c0_, s0_), (-s0_, c0_)):
+                        pb_ = [q_[0] * ax_[0] + q_[1] * ax_[1] for q_ in pts_]
+                        pc_ = [q_[0] * ax_[0] + q_[1] * ax_[1] for q_ in cor_]
+                        if max(pb_) <= min(pc_) or max(pc_) <= min(pb_):
+                            sep_ = True
+                            break
+                    if not sep_:
+                        _wbad372.append((r_["project"], r_["lift"], r_["z"], pn_, nm_))
+    ok("every lift's walkway clear (%d landings): straight out of each landing door, its width, 5 m out, from the floor to 2 m "
+       "-- nothing but the building (r37.2: the Palace Core's valve manifold stood in the NCART Palace Core lift's door, the "
+       "arrivals hall's refreshment bar and its stools 3.8..6 m out of the NCART Arrivals Hall lift's)" % _wn372,
+       _wn372 >= 90 and not _wbad372, _wbad372[:4])
+    _BAR372 = R372.get("l1_bar") or {}
+    _mv372 = _BAR372.get("moved") or {}
+    ok("the L1 refreshment bar 2 m along the arrivals hall (%s), its two bins and the lights project's counter lines with it "
+       "(%s)" % (_BAR372.get("shift"), _mv372),
+       abs(math.hypot(*(_BAR372.get("shift") or [0, 0])) - 2.0) < 1e-3 and _mv372.get("bar", 0) > 280 and
+       _mv372.get("trash can") == 2 and _mv372.get("trash can collision") == 2 and _mv372.get("accent counter line") == 8 and
+       _mv372.get("accent counter glow") == 1, _mv372)
+    _man372 = sorted(round(math.degrees(math.atan2(design(o_["Transform"]["Position"])[1] - CY,
+                                                   design(o_["Transform"]["Position"])[0] - CX)), 1)
+                     for o_ in (c_added or {}).values() if o_.get("Name") == "core valve manifold")
+    ok("the Palace Core's four valve manifolds, the second at 157.8 deg (r36: 156.8, in the NCART lift's door): %s" % _man372,
+       _man372 == [152.5, 155.2, 157.8, 159.5], _man372)
+    # -- the staircases (the owner: "fix all the staircases ... the frame of them you can see right through it")
+    _STR372 = R372.get("stairs") or {}
+    _ids372 = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "generator", "models", "ids.json")))["meshes"]
+    _pth372 = lambda k_: "ncwe\\custom\\%s\\%s.mesh" % (_ids372.get(k_), _ids372.get(k_)) if _ids372.get(k_) else None
+    _fbad372 = []
+    _frames372 = {o_.get("Name"): o_ for o_ in added.values() if (o_.get("Name") or "").endswith(" stair frame (r37.2)")}
+    for r_ in _STR372.get("straight") or []:
+        o_ = _frames372.get("%s stair frame (r37.2)" % r_["id"])
+        if o_ is None or (o_.get("Mesh") or {}).get("Path") != _pth372(r_["model"]) or \
+                max(abs(a_ - b_) for a_, b_ in zip(design(o_["Transform"]["Position"]), (r_["x"], r_["y"], r_["z"]))) > 2e-3 or \
+                abs(((yaw_of(o_) - r_["yaw"]) + 180.0) % 360.0 - 180.0) > 0.01:
+            _fbad372.append((r_["id"], o_ is not None and (o_.get("Mesh") or {}).get("Path")))
+        elif r_["id"].startswith("PH") and (abs(r_["wall"][0] - 2.50) > 0.01 or abs(r_["wall"][1] + 0.0701) > 0.002):
+            _fbad372.append((r_["id"], "wall", r_["wall"]))
+    _sp372 = _STR372.get("spiral") or {}
+    _spo372 = _frames372.get("server room stair frame (r37.2)")
+    ok("every staircase closed: the 35 mansions' and 8 residences' each one frame (models/m_stairs.py: a closed stringer with "
+       "glass and a handrail down each open side, a riser under every nosing, a soffit, the mansions' steps carried on to "
+       "the party wall -- its line measured: 2.50 m off the stair's middle, every one), the server room's spiral one (solid "
+       "steps, helical stringers, glass and handrails, its landing, the platform's fascia) -- NCWE's imports (%s)" %
+       ", ".join("%s %s" % (k_, _ids372.get(k_)) for k_ in ("cp_stair_ph", "cp_stair_sr", "cp_stair_spiral")),
+       len(_STR372.get("straight") or []) == 43 and not _fbad372 and _spo372 is not None and
+       (_spo372.get("Mesh") or {}).get("Path") == _pth372("cp_stair_spiral") and
+       max(abs(a_ - b_) for a_, b_ in zip(design(_spo372["Transform"]["Position"]), (CX, CY, ADMIN_Z_))) < 2e-3 and
+       len(_frames372) == 44, (_fbad372[:3], len(_frames372)))
+    _gone372 = {nm_: cnt(nm_) for nm_ in ("server room stair tread", "server room stair underside", "server room stair railing",
+                                          "server room landing", "server room landing underside")}
+    _gone372["stair balustrade"] = sum(1 for o_ in added.values() if (o_.get("Name") or "").endswith(" stair balustrade"))
+    _kept372 = collections.Counter()
+    for c_ in collisions.values():
+        nm_ = c_.get("Name") or ""
+        for k_ in (" stair collision", " stair balustrade collision", "server room stair tread collision",
+                   "server room stair railing collision", "server room landing collision"):
+            if nm_.endswith(k_):
+                _kept372[k_.strip()] += 1
+    ok("the open pieces gone (%s), every tread's and railing's collision kept (%s)" % (_gone372, dict(_kept372)),
+       not any(_gone372.values()) and _kept372["stair collision"] == 43 * 24 and
+       _kept372["stair balustrade collision"] == 35 * 8 + 8 * 16 and _kept372["server room stair tread collision"] == 40 and
+       _kept372["server room stair railing collision"] == 80 and _kept372["server room landing collision"] == 1,
+       (_gone372, dict(_kept372)))
+    # -- the Head Admin Dome
+    _ceil372 = 4423.0 + 27.85 - 0.012
+    _bb372 = []
+    for o_ in (_xd29["Changes"]["Added"].values() if _xd29 else []):
+        if "cp_xmas_bauble_giant_" in ((o_.get("Mesh") or {}).get("Path") or ""):
+            q_ = design(o_["Transform"]["Position"])
+            r_ = math.hypot(q_[0] - CX, q_[1] - CY)
+            if r_ < 18.3 and q_[2] > _ceil372 + 1e-3:
+                _bb372.append((round(r_, 2), round(q_[2], 3)))
+    _nb372 = sum(1 for o_ in (_xd29["Changes"]["Added"].values() if _xd29 else [])
+                 if "cp_xmas_bauble_giant_" in ((o_.get("Mesh") or {}).get("Path") or ""))
+    ok("no gold rod in the Head Admin Dome: the giant baubles under the crown hang from its ceiling (%.3f; their cords stood "
+       "1.8 m out of the dome's floor), no beam cone under the DJ booth's moving heads (%d of %d baubles under the crown "
+       "too high, %d beams)" % (_ceil372, len(_bb372), _nb372, cnt("dj booth light beam")),
+       _nb372 >= 15 and not _bb372 and cnt("dj booth light beam") == 0, _bb372[:3])
+    _sofa372 = [box_parts(c_) for c_ in collisions.values() if (c_.get("Name") or "").startswith("dome view lounge sofa collision")]
+    _plant372 = [box_parts(c_) for c_ in collisions.values() if (c_.get("Name") or "") == "planter collision (r16)" and
+                 abs(box_parts(c_)[2] - ADMIN_Z_ - 0.55) < 0.3 and math.hypot(box_parts(c_)[0] - CX, box_parts(c_)[1] - CY) < 18.0]
+
+    def _obb372(a_, b_):
+        """2D separation of two collision boxes (box_parts), True when they overlap."""
+        def axes(q_):
+            return [(math.cos(q_[6]), math.sin(q_[6])), (-math.sin(q_[6]), math.cos(q_[6]))]
+
+        def proj(q_, ax_):
+            c0_, s0_ = math.cos(q_[6]), math.sin(q_[6])
+            cen_ = q_[0] * ax_[0] + q_[1] * ax_[1]
+            rad_ = abs(c0_ * q_[3] * ax_[0] + s0_ * q_[3] * ax_[1]) + abs(-s0_ * q_[4] * ax_[0] + c0_ * q_[4] * ax_[1])
+            return cen_ - rad_, cen_ + rad_
+        for ax_ in axes(a_) + axes(b_):
+            a0_, a1_ = proj(a_, ax_)
+            b0_, b1_ = proj(b_, ax_)
+            if a1_ <= b0_ or b1_ <= a0_:
+                return False
+        return True
+    _ov372 = [(round(math.degrees(math.atan2(a_[1] - CY, a_[0] - CX)), 1), round(math.degrees(math.atan2(b_[1] - CY, b_[0] - CX)), 1))
+              for a_ in _sofa372 for b_ in _plant372 if _obb372(a_, b_)]
+    ok("the dome's view lounge at -135 deg, midway between the palms at -155 and -115: no sofa in a gold planter (%d sofas, "
+       "%d planters; r37: the side sofa 0.73 m into the -155 palm's)" % (len(_sofa372), len(_plant372)),
+       len(_sofa372) == 3 and len(_plant372) == 4 and not _ov372, _ov372)
+    # -- the desk monitors (the owner: "all the monitors on the desk through out the palace ... are backwards"): every desk
+    # screen faces its desk's own chair -- the nearest working chair (not a visitor's, a lounge's, a meeting's, a bar's)
+    _SCR372 = {"old_monitor_thin_16_9.mesh": (0.0, 1.0, 0.0), "monitor_device_c.mesh": (-1.0, 0.0, 0.0)}
+
+    def _rq372(q_, v_):
+        x_, y_, z_, w_ = q_
+        return (v_[0] * (1 - 2 * (y_ * y_ + z_ * z_)) + v_[1] * 2 * (x_ * y_ - z_ * w_) + v_[2] * 2 * (x_ * z_ + y_ * w_),
+                v_[0] * 2 * (x_ * y_ + z_ * w_) + v_[1] * (1 - 2 * (x_ * x_ + z_ * z_)) + v_[2] * 2 * (y_ * z_ - x_ * w_))
+    _mons372, _chairs372 = [], []
+    for _pn, _dd in _P372:
+        if not _dd:
+            continue
+        for o_ in _dd["Changes"]["Added"].values():
+            leaf_ = ((o_.get("Mesh") or {}).get("Path") or "").split("\\")[-1]
+            nm_ = (o_.get("Name") or "").lower()
+            if leaf_ in _SCR372:
+                r0_ = o_["Transform"].get("Rotation") or {}
+                q_ = (r0_.get("X", 0.0), r0_.get("Y", 0.0), r0_.get("Z", 0.0), r0_.get("W", 1.0))
+                _mons372.append((o_.get("Name"), design(o_["Transform"]["Position"]), _rq372(q_, _SCR372[leaf_])))
+            elif ("chair" in nm_ or "stool" in nm_) and not any(k_ in nm_ for k_ in ("visitor", "lounge", "meeting", "dining",
+                                                                                      "sofa", "bar ", "table")):
+                _chairs372.append(design(o_["Transform"]["Position"]))
+    _mbad372 = []
+    for nm_, q_, dv_ in _mons372:
+        near_ = [c_ for c_ in _chairs372 if math.hypot(c_[0] - q_[0], c_[1] - q_[1]) < 2.6 and abs(c_[2] - (q_[2] - 1.0)) < 1.2]
+        if not near_:
+            _mbad372.append((nm_, "no chair"))
+            continue
+        c_ = min(near_, key=lambda c_: math.hypot(c_[0] - q_[0], c_[1] - q_[1]))
+        if (c_[0] - q_[0]) * dv_[0] + (c_[1] - q_[1]) * dv_[1] <= 0.0:
+            _mbad372.append((nm_, "faces away"))
+    _MN372 = R372.get("monitors") or {}
+    ok("every desk monitor faces its desk's chair (%d: the screen's own side measured, old_monitor_thin_16_9's +Y, "
+       "monitor_device_c's -X) -- %d turned round their own footprint's middle (%s), %d facing theirs already (the hotel "
+       "reception's)" % (len(_mons372), _MN372.get("turned", 0), _MN372.get("by_project"), _MN372.get("kept", 0)),
+       len(_mons372) == 68 and not _mbad372 and _MN372.get("turned") == 66 and _MN372.get("kept") == 2, _mbad372[:4])
 
 print("== r36: every lift's floors named as NCWE Studio takes them (1..40 characters), in every project")
 # (r36: the NCART Penthouse Line's lifts had 44-character names: Studio would not open the NCART project)

@@ -1492,6 +1492,10 @@ check("r36 vanilla: a game is told config.vanilla -- the quest tracker, the radi
     vpol and vpol.questTracker == false and vpol.radioport == false and vpol.metroGates == false and vpol.metroTrains == false and
     vpol.trainScanMs == 2500 and vpol.trainWatch == true and H.count("vanilla: player 1's game %(0%.31%.0%) told: quest tracker off, radioport off, the metro gates' prompts off, the base game's trains off %(removed round every player: the rails watched by rays, a look when they find a vehicle%)") == 1,
     vpol)
+check("r37.2 vanilla: ... and the base game's phone off (its HUD row hidden, a missions mod's phone handed back), in the "
+    .. "same line", vpol and vpol.phone == false and
+    H.count("the base game's trains off %(.-%), the base game's phone off %(its HUD row hidden, a missions mod's phone handed back%)$") == 1,
+    vpol)
 
 check("no task errors", (H.errors or 0) == 0, H.errors)
 

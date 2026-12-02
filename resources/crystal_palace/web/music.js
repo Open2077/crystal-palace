@@ -35,7 +35,17 @@
  * the place on), and a song the game says again that already plays here at its place (the next track the player
  * reached by itself, a looping video's start moved) is left playing, not loaded again. The staff's panel has the deck:
  * Play now, Add to queue, Back, Skip, the queue (each link can be taken out) and Empty the queue -- every button only
- * ASKS the server ("music:set"). */
+ * ASKS the server ("music:set").
+ *
+ * r37.2 (0.34.0): a place's song can be a link to a sound or film file (an mp3, an mp4...: server/music.lua). The page
+ * plays it itself, on a media element beside YouTube's player, in step with the server's clock as a video is: loaded,
+ * taken to the palace's place in it (silent until there), looping when it is the place's lone song. This page's browser
+ * decodes an mp3 (and Ogg, Opus, WAV, FLAC, WebM) but not an mp4's AAC or H.264: a file the element cannot decode goes
+ * to the game's own decoder -- the page's host answers /op77/media/probe (what the file is, how long it is) and
+ * /op77/media/stream (the file as WebM from a given second), so the palace's place is reached by loading the stream from
+ * there. A file that cannot be played at all (the decoder not set up on this PC, a link that is not a sound or film)
+ * goes to the game as YouTube's errors do; a file that stalls is loaded again where it stopped (3 times in 10 minutes).
+ * Its length and its end, what plays and where (its name: the file's) go to the game as a video's. */
 (function () {
   "use strict";
   var O = window.Open77;
@@ -218,6 +228,7 @@
   }
   // r36.5: every 30 s while it plays: where, how much buffered ahead, the quality, the volume, the last minute's stalls
   M.status = function () {
+    if (F.cur) return fileStatus();                                    // r37.2: a file plays
     if (!M.cur || !M.player || !M.ready || M.state !== "playing") return null;
     var t = safe(function () { return M.player.getCurrentTime(); });
     var dur = safe(function () { return M.player.getDuration(); }) || 0;
@@ -244,6 +255,7 @@
   // plays (never more often, never when nothing changed but the time)
   M.nowSent = null;
   M.now = function (why) {
+    if (F.cur) { fileNow(why); return; }                              // r37.2: a file plays
     if (!M.player || !M.ready) return;
     var d = safe(function () { return M.player.getVideoData(); }) || {};
     var w = M.cur || {};
@@ -260,7 +272,7 @@
     M.nowSent = key;
     emit("music:now", m);
   };
-  setInterval(function () { if (M.cur) M.now("tick"); }, 2000);
+  setInterval(function () { if (M.cur || F.cur) M.now("tick"); }, 2000);
   function safe(f) { try { return f(); } catch (e) { return null; } }
 
   // where in a video the palace is now: it loops from the moment it was set (the server's clock)
@@ -375,6 +387,7 @@
 
   function setVol(v) {
     M.vol = v;
+    if (F.cur && F.el) { F.el.volume = Math.max(0, Math.min(1, v / 100)); return; }      // r37.2: a file plays
     if (M.player && M.ready) safe(function () { M.player.setVolume(Math.round(v)); if (v > 0 && M.player.isMuted()) M.player.unMute(); });
   }
   function fadeTo(target, ms, then) {
@@ -391,6 +404,7 @@
   }
 
   function start(w) {
+    stopFile("a YouTube song");
     M.cur = w;
     M.synced = false;
     M.state = null;
@@ -422,16 +436,292 @@
   function play(m) {
     var w = { video: m.video, list: m.list, since: m.since, now: m.now, volume: Math.max(0, Math.min(100, Number(m.volume) || 0)),
               fadeMs: m.fadeMs, recvAt: Date.now(), index: m.list ? Math.max(0, Math.floor(Number(m.index) || 0)) : null,
-              loop: m.loop !== false, scope: m.scope || null };
+              loop: m.loop !== false, scope: m.scope || null,
+              url: typeof m.url === "string" ? m.url : null, name: typeof m.name === "string" ? m.name : null };     // r37.2
     M.want = w;
+    if (w.url) {                                                       // r37.2: a file: no YouTube needed
+      if (fileAlready(w)) return;
+      var playingNow = (F.cur || (M.cur && (M.cur.video || M.cur.list))) && M.vol > 0;
+      if (playingNow) fadeTo(0, (w.fadeMs || 1200) / 2, function () { if (M.want === w) startFile(w); });
+      else startFile(w);
+      return;
+    }
     loadApi();
     if (!M.ready) return;
     if (already(w)) return;
-    if (M.cur && (M.cur.video || M.cur.list) && M.vol > 0) {
-      fadeTo(0, (w.fadeMs || 1200) / 2, function () { if (M.want === w) start(w); });       // the old one out, the new in
+    if ((F.cur || (M.cur && (M.cur.video || M.cur.list))) && M.vol > 0) {
+      fadeTo(0, (w.fadeMs || 1200) / 2, function () { if (M.want === w) { stopFile("a YouTube song next"); start(w); } });
     } else {
+      stopFile("a YouTube song next");
       start(w);
     }
+  }
+
+  // ------------------------------------------------------------------ r37.2: a file (an mp3, an mp4...)
+  var F = { el: null, cur: null, state: null, stalls: [] };
+  var FILE_ERRORS = { 1: "its loading was stopped", 2: "the network failed while loading it", 3: "it could not be decoded",
+                      4: "this browser cannot play it" };
+  function hostOf(url) { var m = /^https?:\/\/([^\/?#:]+)/i.exec(String(url || "")); return m ? m[1].replace(/^www\./i, "") : ""; }
+  function fileNameOf(w) {
+    if (w.name) return w.name;
+    var p = String(w.url || "").replace(/^https?:\/\/[^\/]+/i, "").split(/[?#]/)[0];
+    var n = p.split("/").pop() || p;
+    try { n = decodeURIComponent(n); } catch (e) { /* as it is */ }
+    return n.length > 60 ? n.slice(0, 57) + "..." : n;
+  }
+  function fileEl() {
+    if (F.el) return F.el;
+    var el = document.createElement("audio");          // its sound is all that is wanted: the page is never seen
+    el.id = "file";
+    el.preload = "auto";
+    el.addEventListener("loadedmetadata", function () { if (F.cur) fileMeta(F.cur); });
+    el.addEventListener("playing", function () { if (F.cur) filePlaying(F.cur); });
+    el.addEventListener("waiting", function () { if (F.cur) fileState(F.cur, "buffering"); });
+    el.addEventListener("ended", function () { if (F.cur) fileEnded(F.cur); });
+    el.addEventListener("error", function () { if (F.cur) fileError(F.cur); });
+    document.body.appendChild(el);
+    F.el = el;
+    return el;
+  }
+  // where in the file the page is (a stream starts at the second it was asked from)
+  function filePos(w) {
+    var t = F.el ? Number(F.el.currentTime) || 0 : 0;
+    return (w.mode === "stream" ? (w.streamFrom || 0) : 0) + t;
+  }
+  function fileState(w, st) {
+    if (F.state === st) return;
+    F.state = st;
+    emit("music:state", { state: st, url: w.url, name: fileNameOf(w), at: Math.round(filePos(w)) });
+    setTimeout(function () { if (M.now) M.now("state"); }, 0);
+  }
+  function fileTrack(w, ended) {
+    var key = (ended ? "end" : "len") + "|" + w.since;
+    w.told = w.told || {};
+    if (w.told[key] || (!ended && !(w.dur > 0))) return;
+    w.told[key] = true;
+    emit("music:track", { video: null, list: null, url: w.url, index: null, dur: w.dur > 0 ? Math.round(w.dur * 10) / 10 : null,
+                          count: null, ended: !!ended, since: w.since });
+  }
+  function fileNow(why) {
+    var w = F.cur;
+    if (!w) return;
+    var m = { state: F.state || "", title: fileNameOf(w), author: hostOf(w.url), video: "", list: null, url: w.url,
+              at: Math.round(filePos(w) * 10) / 10, dur: w.dur > 0 ? Math.round(w.dur * 10) / 10 : 0, track: null, count: null,
+              index: null, quiet: !!w.quiet, why: why || "" };
+    var key = m.state + "|" + m.url + "|" + m.dur;
+    if (why === "tick" && M.nowSent === key && m.state !== "playing") return;
+    M.nowSent = key;
+    emit("music:now", m);
+  }
+  function fileStatus() {
+    var w = F.cur;
+    if (!w || F.state !== "playing") return null;
+    var el = F.el, ahead = null;
+    try {
+      for (var i = 0; i < el.buffered.length; i++) {
+        if (el.buffered.start(i) <= el.currentTime && el.currentTime <= el.buffered.end(i)) ahead = el.buffered.end(i) - el.currentTime;
+      }
+    } catch (e) { /* none */ }
+    while (F.stalls.length && Date.now() - F.stalls[0] > 60000) F.stalls.shift();
+    var line = "playing the file " + fileNameOf(w) + (w.mode === "stream" ? " (the game's decoder)" : "") + " at " + clock(filePos(w)) +
+      (w.dur > 0 ? " of " + clock(w.dur) : "") + ", " + (ahead == null ? "?" : Math.round(ahead)) + " s buffered ahead, its volume " +
+      Math.round((el.volume || 0) * 100) + "; " + F.stalls.length + " stall(s) in the last minute";
+    log(line);
+    return line;
+  }
+  function stopFile(why) {
+    if (!F.cur) return;
+    var w = F.cur;
+    F.cur = null;
+    F.state = null;
+    clearInterval(F.watch);
+    F.watch = null;
+    if (F.el) {
+      try { F.el.pause(); } catch (e) { /* stopped */ }
+      F.el.removeAttribute("src");
+      try { F.el.load(); } catch (e) { /* emptied */ }
+    }
+    log("the file " + fileNameOf(w) + " stopped (" + why + ")");
+  }
+  function startFile(w) {
+    if (M.cur && M.player && M.ready) { safe(function () { M.player.stopVideo(); }); }
+    M.cur = null;
+    stopFile("another song");
+    F.cur = w;
+    F.state = null;
+    w.mode = "direct";
+    w.quiet = !!(w.since && w.now);                                  // silent until it plays at the palace's place
+    w.quietAt = Date.now();
+    w.loadAt = Date.now();
+    var el = fileEl();
+    el.loop = false;
+    el.volume = 0;
+    M.vol = 0;
+    el.src = w.url;
+    try { el.load(); } catch (e) { /* the error event says */ }
+    log("loading the file " + fileNameOf(w) + " (" + hostOf(w.url) + ")" + (w.loop === false ? ", played once" : ", looping"));
+    fileWatch(w);
+    if (!w.quiet) { fileGo(w); fadeTo(w.volume, w.fadeMs || 1200); }
+  }
+  function fileGo(w) {
+    if (F.cur !== w || !F.el) return;
+    var pr = null;
+    try { pr = F.el.play(); } catch (e) { log("the file would not start: " + (e && e.message ? e.message : e)); }
+    if (pr && pr.catch) pr.catch(function (e) { if (F.cur === w) log("the file would not start: " + (e && e.message ? e.message : e)); });
+  }
+  // its length known (direct): to the palace's place in it, then played
+  function fileMeta(w) {
+    if (w.mode !== "direct") return;
+    var dur = Number(F.el.duration);
+    if (isFinite(dur) && dur > 0) {
+      w.dur = dur;
+      fileTrack(w, false);
+      if (w.resumeAt != null) {                                      // loaded again after a stall: where it stopped
+        try { F.el.currentTime = Math.min(w.resumeAt, Math.max(0, dur - 1)); } catch (e) { /* from its start */ }
+        w.resumeAt = null;
+      } else if (w.since && w.now) {
+        var at = placeIn(w, dur);
+        if (w.loop === false && at >= dur - 0.5) {
+          log("this song ended " + clock(at - dur) + " ago on the palace's clock: the server plays the next");
+          fileTrack(w, true);
+          w.quiet = false;
+          return;
+        }
+        if (at > 1) { try { F.el.currentTime = at; } catch (e) { /* from its start */ } }
+        log("the file is " + clock(dur) + " long: from the palace's place in it, " + clock(at));
+      }
+      F.el.loop = w.loop !== false;
+    }
+    fileGo(w);
+  }
+  function filePlaying(w) {
+    fileState(w, "playing");
+    if (w.stallFrom) {
+      F.stalls.push(Date.now());
+      log("a stall: " + ((Date.now() - w.stallFrom) / 1000).toFixed(1) + " s at " + clock(filePos(w)));
+      w.stallFrom = 0;
+    }
+    if (w.loadAt) {
+      log((w.mode === "stream" ? "playing through the game's decoder: " : "playing: ") + "at " + clock(filePos(w)) + ", " +
+        ((Date.now() - w.loadAt) / 1000).toFixed(1) + " s after the load");
+      w.loadAt = 0;
+    }
+    w.lastGood = filePos(w);
+    if (w.quiet) { w.quiet = false; fadeTo(w.volume, w.fadeMs || 1200); }
+  }
+  function fileEnded(w) {
+    if (w.loop !== false) {                                          // the place's lone song: again, from its start
+      if (w.mode === "stream") { log("the file ended: again from its start"); fileStream(w, 0, "loop"); }
+      else { try { F.el.currentTime = 0; } catch (e) { /* */ } fileGo(w); }
+      return;
+    }
+    fileState(w, "ended");
+    fileTrack(w, true);
+  }
+  function fileFail(w, code, why) {
+    fileState(w, "error");
+    clearInterval(F.watch);
+    emit("music:state", { state: "error", url: w.url, name: fileNameOf(w), code: code, why: why });
+  }
+  function fileError(w) {
+    var err = F.el && F.el.error, code = err ? err.code : 0;
+    if (w.mode === "direct" && (code === 3 || code === 4)) {
+      log("the file " + fileNameOf(w) + ": " + (FILE_ERRORS[code] || "error " + code) + " here -- asking the game's decoder");
+      fileProbe(w);
+      return;
+    }
+    if (canRecover(w)) { fileRecover(w, FILE_ERRORS[code] || ("error " + code)); return; }
+    fileFail(w, "media_" + code, FILE_ERRORS[code] || ("error " + code));
+  }
+  // the game's decoder: what the file is and how long, then the file as WebM from the palace's place
+  function fileProbe(w) {
+    w.mode = "probe";
+    fetch("/op77/media/probe?u=" + encodeURIComponent(w.url), { cache: "no-store" })
+      .then(function (r) { return r.text(); })
+      .then(function (text) {
+        if (F.cur !== w) return;
+        var a = null;
+        try { a = JSON.parse(text); } catch (e) {
+          var fixed = String(text || "").replace(/"detail":""((?:[^"\\]|\\.)*)""(\s*\}\s*)$/, '"detail":"$1"$2');
+          try { a = JSON.parse(fixed); } catch (e2) { a = null; }
+        }
+        if (!a || typeof a !== "object") { fileFail(w, "probe_unreadable", "the game's decoder gave no answer it could read"); return; }
+        if (a.verdict === "transcoded" || a.verdict === "playable") {
+          w.dur = Number(a.duration) > 0 ? Number(a.duration) : 0;
+          if (w.dur > 0) fileTrack(w, false);
+          var at = (w.since && w.now && w.dur > 0) ? placeIn(w, w.dur) : 0;
+          if (w.loop === false && w.dur > 0 && at >= w.dur - 0.5) { fileState(w, "ended"); fileTrack(w, true); return; }
+          log("the game's decoder plays it (" + (a.audio || "?") + (a.video ? " with " + a.video : "") + " in " + (a.container || "?") +
+            (w.dur > 0 ? ", " + clock(w.dur) + " long" : "") + "): from " + clock(at));
+          fileStream(w, at, "sync");
+          return;
+        }
+        if (a.verdict === "disabled") { fileFail(w, "no_decoder", "this game cannot decode it (its decoder is not set up here" + (a.detail ? ": " + String(a.detail).slice(0, 80) : "") + ")"); return; }
+        fileFail(w, "not_media", "it is not a sound or film file this game can play" + (a.detail ? " (" + String(a.detail).slice(0, 80) + ")" : ""));
+      })
+      .catch(function (e) { if (F.cur === w) fileFail(w, "probe_failed", "the game's decoder could not be asked (" + (e && e.message ? e.message : e) + ")"); });
+  }
+  function fileStream(w, from, why) {
+    if (F.cur !== w) return;
+    w.mode = "stream";
+    w.streamFrom = Math.max(0, Math.floor(from || 0));
+    w.loadAt = Date.now();
+    var el = fileEl();
+    el.loop = false;
+    el.src = "/op77/media/stream?u=" + encodeURIComponent(w.url) + "&ss=" + w.streamFrom;
+    try { el.load(); } catch (e) { /* the error event says */ }
+    fileGo(w);
+  }
+  // a file that stalls: loaded again where it stopped (direct: a seek; through the decoder: the stream from there)
+  function fileRecover(w, why) {
+    w.recovered = w.recovered || [];
+    w.recovered.push(Date.now());
+    var at = Math.max(0, w.lastGood || filePos(w));
+    log("the file stopped at " + clock(at) + ": " + why + " -- loading it again there (try " + w.recovered.length + " of " + RECOVER_MAX + " in 10 min)");
+    emit("music:state", { state: "recovering", url: w.url, name: fileNameOf(w), why: why, from: at });
+    if (w.mode === "stream") { fileStream(w, at, "recover"); return; }
+    var el = fileEl();
+    w.resumeAt = at;                                                // its place: where it stopped (fileMeta)
+    w.loadAt = Date.now();
+    el.src = w.url;
+    try { el.load(); } catch (e) { /* the error event says */ }
+    fileGo(w);
+  }
+  // every 2.5 s: a load not playing after 30 s, or a buffering that does not move on for 30 s, is loaded again
+  function fileWatch(w) {
+    clearInterval(F.watch);
+    F.watch = setInterval(function () {
+      if (F.cur !== w) { clearInterval(F.watch); return; }
+      var now = Date.now(), pos = filePos(w);
+      if (w.quiet && now - (w.quietAt || now) > M.quietMaxMs && w.mode !== "probe") {
+        w.quiet = false;
+        log("not at the palace's place " + Math.round(M.quietMaxMs / 1000) + " s after it was asked for: heard from where it is");
+        fadeTo(w.volume, w.fadeMs || 1200);
+        fileGo(w);
+      }
+      if (w.progAt == null || Math.abs(pos - w.progAt) > 0.25) { w.progAt = pos; w.progT = now; }
+      if (F.state === "buffering" && !w.stallFrom) w.stallFrom = now;
+      var stuck = (w.loadAt && w.mode !== "probe" && now - w.loadAt > M.stallMs) ||
+                  (!w.loadAt && F.state === "buffering" && w.progT && now - w.progT > M.stallMs);
+      if (stuck) {
+        if (canRecover(w)) fileRecover(w, w.loadAt ? "not playing 30 s after the load" : "buffering for 30 s, not moving on");
+        else fileFail(w, "stalled", "it would not play (tried again " + RECOVER_MAX + " times)");
+      }
+    }, 2500);
+  }
+  // the same file already playing here at the place the server says (within 4 s): it plays on
+  function fileAlready(w) {
+    var c = F.cur;
+    if (!c || c.url !== w.url || F.state !== "playing" || !(c.dur > 0) || !w.since || !w.now) return false;
+    var at = placeIn(w, c.dur);
+    if (Math.abs(filePos(c) - at) > 4) return false;
+    w.mode = c.mode; w.dur = c.dur; w.streamFrom = c.streamFrom; w.told = c.told; w.lastGood = c.lastGood; w.recovered = c.recovered;
+    F.cur = w;
+    if (F.el) F.el.loop = w.mode === "direct" && w.loop !== false;
+    fadeTo(w.volume, 600);
+    log("already playing the file at the palace's place (" + clock(filePos(w)) + "): it plays on" + (w.loop === false ? ", once" : ""));
+    fileWatch(w);
+    return true;
   }
 
   var handlers = {
@@ -439,11 +729,16 @@
     "music:volume": function (m) {
       var v = Number(m.volume) || 0;
       if (M.want) M.want.volume = v;
+      if (F.cur) { F.cur.volume = v; if (!F.cur.quiet) fadeTo(v, 600); return; }  // r37.2: a file
       if (M.cur) { M.cur.volume = v; if (!M.cur.quiet) fadeTo(v, 600); }        // r36.5: a silent first video keeps it for later
     },
     "music:stop": function (m) {
       M.want = null;
-      fadeTo(0, (m && m.fadeMs) || 1200, function () { if (!M.want && M.player && M.ready) { safe(function () { M.player.stopVideo(); }); M.cur = null; } });
+      fadeTo(0, (m && m.fadeMs) || 1200, function () {
+        if (M.want) return;
+        stopFile("silence here");                                       // r37.2
+        if (M.player && M.ready) { safe(function () { M.player.stopVideo(); }); M.cur = null; }
+      });
     },
     "panel:open": openPanel,
     "panel:result": result,
@@ -466,7 +761,7 @@
     if (!v) return '<span class="s">inherits</span>';
     var q = v.queue && v.queue.length ? " +" + v.queue.length : "";
     if (!v.on) return '<span class="s off">silent' + q + "</span>";
-    return '<span class="s on">' + (v.list ? "playlist" : "video") + " " + esc(v.volume) + "%" + q + "</span>";
+    return '<span class="s on">' + (v.list ? "playlist" : (v.url ? "file" : "video")) + " " + esc(v.volume) + "%" + q + "</span>";
   }
   function nameOf(scope) {
     var d = P.data;
@@ -498,7 +793,7 @@
     var txt;
     if (!v) txt = "Nothing of its own: it plays what the wider setting plays" + (P.sel === "all" ? " (nothing: the palace is quiet)." : ".");
     else if (!v.on) txt = "<b>Silent</b> here (set by " + esc(v.by) + ").";
-    else txt = "Playing <b>" + (v.list ? "the playlist " + esc(v.list) : "the video " + esc(v.video)) + "</b>" +
+    else txt = "Playing <b>" + (v.list ? "the playlist " + esc(v.list) : (v.url ? "the file " + esc(v.title || v.url) : "the video " + esc(v.video))) + "</b>" +
       (v.list ? " (track " + ((v.index || 0) + 1) + (v.count ? " of " + esc(v.count) : "") + ")" : "") + " at <b>" + esc(v.volume) +
       "%</b> (set by " + esc(v.by) + ").";
     $("now").innerHTML = txt;
@@ -511,7 +806,7 @@
   function itemName(it) {
     if (!it) return "";
     if (it.title) return it.title;
-    return it.list ? "the playlist " + it.list : "the video " + it.video;
+    return it.list ? "the playlist " + it.list : (it.url ? "the file " + it.url : "the video " + it.video);
   }
   function renderDeck(v) {
     var playing = !!(v && v.on);
@@ -601,12 +896,12 @@
   $("search").addEventListener("input", function () { P.filter = $("search").value || ""; renderList(); });
   $("b-play").addEventListener("click", function () {
     var link = ($("link").value || "").trim();
-    if (!link) { $("status").className = "status bad"; $("status").textContent = "Paste a YouTube link first."; return; }
+    if (!link) { $("status").className = "status bad"; $("status").textContent = "Paste a YouTube link or an mp3/mp4 link first."; return; }
     ask("play", { link: link });
   });
   $("b-queue").addEventListener("click", function () {
     var link = ($("link").value || "").trim();
-    if (!link) { $("status").className = "status bad"; $("status").textContent = "Paste a YouTube link first."; return; }
+    if (!link) { $("status").className = "status bad"; $("status").textContent = "Paste a YouTube link or an mp3/mp4 link first."; return; }
     ask("queue", { link: link });
   });
   $("b-next").addEventListener("click", function () { ask("next"); });
@@ -632,7 +927,7 @@
       O.on(ev, function (payload) { try { handlers[ev](payload || {}); } catch (e) { log(ev + ": " + (e && e.message ? e.message : e)); } });
     });
   }
-  window.PalaceMusic = { M: M, P: P, handlers: handlers };
+  window.PalaceMusic = { M: M, P: P, F: F, handlers: handlers };
   if (O && O.ready) O.ready();
   emit("music:hello", {});
 })();

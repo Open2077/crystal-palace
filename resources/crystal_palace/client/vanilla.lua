@@ -67,8 +67,27 @@
 -- 2.5 s, every second for 10 s after a find, stretched up to 5 s while slow). A game without the ray (or
 -- config.vanilla.trainWatch = false) has the timed looks. Logged: the watch's start, the first vehicles the rays find,
 -- what each look found, the proof, every miss, a line a minute with the rays' cost.
-local VERSION = "0.31.4"
-local POLICY = { questTracker = false, radioport = false, metroGates = false, metroTrains = false }   -- false: off in this game
+--
+-- r37.2 (0.32.0): the owner (2026-12-02): "remove the base game phone i keep getting messages from aera fix". Open77 refuses
+-- the base game's phone in a multiplayer session (its calls and ringtone, its texts, its screen). A client mod that brings
+-- the base game's missions back into a session puts the phone back with them, over Open77's refusal (his game's log:
+-- "opx_sandy_view quests: missions restored in this session (outermost wrapper: phone, loot, scanner, tracker, markers,
+-- toasts, V's lines)"): the save's contacts text and ring him (Aera). That mod has two switches of its own, and this game
+-- sets both while config.vanilla.phone is off:
+--   * the `phone` HUD component (Open77.hud.setVisible): the mod shows the phone's screen again only while it is on, so a
+--     text waits unseen (the phone's queue holds while its screen is hidden) and a call shows nothing;
+--   * the quest fact opx_quests_off = 1 (MISSIONS_FACT): every piece the mod restored is handed back to Open77's refusal
+--     -- the phone rings for no call, no text, no mission. Set with the game's own SetFactValue through Open77.rtti
+--     (permission rtti.native) once the world is there (no game instance before it: tried every 3 s until it holds),
+--     read back with GetFact, and set again if it is ever found back at 0 (looked at every 30 s). config.vanilla.phone =
+--     true gives both back (the fact to what it was before this game set it).
+-- Logged: the claim, every set and read with what it answered, the first failure's reason; /cp_vanilla says the state.
+local VERSION = "0.32.0"
+local POLICY = { questTracker = false, radioport = false, metroGates = false, metroTrains = false, phone = false }   -- false: off
+local MISSIONS_FACT = "opx_quests_off"     -- r37.2: the missions mod's own switch (1: its pieces back to Open77's refusal)
+local SET_FACT = "SetFactValue;GameInstanceCNameInt32"   -- the game's scripted globals (RTTI's decorated names)
+local GET_FACT = "GetFact;GameInstanceCName"
+local PHONE_TRY_MS, PHONE_WATCH_MS = 3000, 30000
 local TRAIN_RECORDS = { ["Vehicle.av_public_train"] = true, ["Vehicle.av_public_train_b"] = true,
                         ["Vehicle.ue_metro_train"] = true }
 -- r36.2: every train the client can name (Open77's record table): the quests' trains, the monorail, the maglev, the tram
@@ -785,6 +804,107 @@ local function startTrains()
     end)
 end
 
+-- ------------------------------------------------------------------ the phone (r37.2)
+-- The missions mod's switch (MISSIONS_FACT) through the game's own scripted globals, called with Open77.rtti: the game
+-- instance first (none before the world is loaded), released after each call. Answers value or nil, reason.
+local phone = { running = false, state = "not set", value = nil, original = nil, mine = false, sets = 0, reads = 0,
+                fails = 0, firstWhy = nil, lastWhy = nil, back = 0 }
+
+local function rttiFact(fn, value)
+    local R = type(Open77) == "table" and Open77.rtti or nil
+    if type(R) ~= "table" or type(R.call) ~= "function" or type(R.gameInstance) ~= "function" then
+        return nil, "no Open77.rtti in this game"
+    end
+    local okG, game, whyG = pcall(R.gameInstance)
+    if not okG then return nil, "gameInstance: " .. tostring(game) end
+    if game == nil then return nil, "no game instance yet (" .. tostring(whyG or "nil") .. ")" end
+    local ok, v, err
+    if value ~= nil then ok, v, err = pcall(R.call, nil, fn, nil, game, MISSIONS_FACT, value)
+    else ok, v, err = pcall(R.call, nil, fn, nil, game, MISSIONS_FACT) end
+    if type(R.release) == "function" then pcall(R.release, game) end
+    if not ok then return nil, tostring(v) end
+    if err ~= nil then return nil, tostring(err) end
+    return v
+end
+
+local function phoneFail(what, why)
+    phone.fails = phone.fails + 1
+    phone.lastWhy = what .. ": " .. tostring(why)
+    if not phone.firstWhy then
+        phone.firstWhy = phone.lastWhy
+        log("the phone: the missions mod's switch (%s) not set yet -- %s (tried again every %d s)", MISSIONS_FACT,
+            phone.lastWhy, PHONE_TRY_MS // 1000)
+    end
+end
+
+-- Off: the fact to 1 (read first, so it can be given back), then read every 30 s and set again if found back at 0. One
+-- thread owns the fact: when config.vanilla.phone turns the phone on, the same thread gives the fact back (to what it was
+-- before this game set it) and ends.
+local function phoneSwitch(why)
+    if phone.running then return end
+    if POLICY.phone and not phone.mine then
+        phone.state = "left as it is (the phone on)"
+        return
+    end
+    phone.running = true
+    CreateThread(function()
+        local nextRead = 0
+        while not POLICY.phone do
+            if not phone.mine or nowMs() >= nextRead then
+                local cur, e = rttiFact(GET_FACT)
+                phone.reads = phone.reads + 1
+                if cur == nil then
+                    phoneFail("reading", e)
+                    Wait(PHONE_TRY_MS)
+                else
+                    cur = math.floor(tonumber(cur) or 0)
+                    if cur ~= 1 then
+                        local again = phone.mine            -- this game had it at 1: something put it back to 0
+                        if again then phone.back = phone.back + 1 end
+                        if phone.original == nil then phone.original = cur end
+                        local okS, eS = rttiFact(SET_FACT, 1)
+                        if okS == nil and eS ~= nil then
+                            phoneFail("setting", eS)
+                            Wait(PHONE_TRY_MS)
+                        else
+                            local after = rttiFact(GET_FACT)
+                            phone.sets = phone.sets + 1
+                            phone.mine, phone.value = true, after
+                            phone.state = (tonumber(after) == 1) and "set" or ("set, read back as " .. tostring(after))
+                            log("the phone: the missions mod's switch %s = 1 (%s, it was %d; read back %s): the phone, its "
+                                .. "texts and the missions it restored handed back to Open77's refusal", MISSIONS_FACT,
+                                again and "found back at 0, set again" or ("set (" .. tostring(why) .. ")"), cur,
+                                tostring(after))
+                            nextRead = nowMs() + PHONE_WATCH_MS
+                        end
+                    else
+                        if not phone.mine then
+                            phone.mine, phone.state, phone.value = true, "already 1", 1
+                            if phone.original == nil then phone.original = 1 end
+                            log("the phone: the missions mod's switch %s already 1 (%s)", MISSIONS_FACT, tostring(why))
+                        end
+                        nextRead = nowMs() + PHONE_WATCH_MS
+                    end
+                end
+            else
+                Wait(1000)
+            end
+            Wait(0)
+        end
+        -- the phone on (config.vanilla.phone): the fact back to what it was, if this game set it
+        if phone.mine then
+            local v, e = rttiFact(SET_FACT, phone.original or 0)
+            if v == nil and e ~= nil then
+                phoneFail("giving back", e)
+            else
+                phone.mine, phone.state = false, "given back"
+                log("the phone: on -- the missions mod's switch %s given back to %d", MISSIONS_FACT, phone.original or 0)
+            end
+        end
+        phone.running = false
+    end)
+end
+
 -- ------------------------------------------------------------------ the claims
 local function apply(why)
     local O = type(Open77) == "table" and Open77 or {}
@@ -819,7 +939,12 @@ local function apply(why)
         end
     end
     parts[#parts + 1] = "the base game's trains " .. last.metroTrains
+    -- r37.2: the base game's phone (its HUD row: calls and texts), and the missions mod's own switch (phoneSwitch)
+    local okP, rP = call(H.setVisible, "phone", POLICY.phone == true)
+    last.phone = okP and (POLICY.phone and "shown" or "hidden") or ("refused: " .. tostring(rP))
+    parts[#parts + 1] = "the phone " .. last.phone
     log("%s (%s): %s", VERSION, why, table.concat(parts, "; "))
+    phoneSwitch(why)
 end
 
 CreateThread(function()
@@ -830,7 +955,7 @@ end)
 RegisterNetEvent("crystal_palace:vanilla", function(msg)
     if type(msg) ~= "table" then return end
     local changed = false
-    for _, k in ipairs({ "questTracker", "radioport", "metroGates", "metroTrains" }) do
+    for _, k in ipairs({ "questTracker", "radioport", "metroGates", "metroTrains", "phone" }) do
         if type(msg[k]) == "boolean" and POLICY[k] ~= msg[k] then POLICY[k] = msg[k] changed = true end
     end
     local ms = tonumber(msg.trainScanMs)
@@ -857,6 +982,10 @@ RegisterCommand("cp_vanilla", function(_, args)
     else
         w = ("the timed looks (%s)"):format(tostring(watch.why or "not started"))
     end
+    log("%s: the phone %s, the missions mod's switch (%s) %s (%d set(s), %d read(s), %d failure(s)%s%s)", VERSION,
+        tostring(last.phone), MISSIONS_FACT, phone.state, phone.sets, phone.reads, phone.fails,
+        phone.back > 0 and (", found back at 0 " .. phone.back .. " time(s)") or "",
+        phone.lastWhy and ("; last: " .. phone.lastWhy) or "")
     log("%s: quest tracker %s, radioport %s, metro gates' prompts %s, the base game's trains %s (%d scan(s), %d seen, "
         .. "%d removed, %d refused, %d still there after a removal, %d failure(s); the world query %s, %d census(es); "
         .. "%s; %d tick(s) skipped away from the rails); %s%s",

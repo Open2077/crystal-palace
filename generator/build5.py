@@ -776,6 +776,7 @@ exec(open("build36_core.py").read())    # r36: the Palace Core's engineering -- 
 exec(open("build36_audio.py").read())   # r36: the palace's speakers (planned from every project) (r37: no console)
 exec(open("build37_dj.py").read())      # r37: the Head Admin Dome's DJ booth (stage, counter, truss, three screens, PA)
 exec(open("build37_frames.py").read())  # r37: every lift landing, doorway and storefront framed (models/m_trim.py)
+exec(open("build372.py").read())        # r37.2: the walkways, the staircases closed, the dome, the desk monitors turned
 exec(open("build36_ncart_occl.py").read())   # r36: no occluder on any project's meshes round the NCART stations (after every build step)
 exec(open("build5_shift.py").read())
 p.save(dst)
