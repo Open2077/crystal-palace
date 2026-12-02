@@ -82,7 +82,7 @@ end
 at(pts.foodHall)
 FAIL_ASKS = 1
 run(3000)
-check("r36 music client: the start line (the speakers, the console)", H.find("music: 0%.31%.3: a hidden YouTube player plays what the server sets where the player stands; 3 speaker%(s%) in the layout %(louder near them%)") ~= nil)
+check("r36 music client: the start line (the speakers, the console)", H.find("music: 0%.31%.4: a hidden YouTube player plays what the server sets where the player stands; 3 speaker%(s%) in the layout %(louder near them%)") ~= nil)
 check("r36 music client: the game asks the server for the settings", sent("crystal_palace:music?") == 1)
 check("r36.2 music client: the first ask refused (the resource still being prepared) is logged",
     H.find("music: asking the server for the palace's music failed %(try 1%): resource_preparing") ~= nil)
@@ -100,10 +100,11 @@ check("r36 music client: a setting where the player stands makes the page (web/m
     p.opts.entry == "web/music.html" and p.opts.transparent == true and p.opts.visible == true)
 check("r36.2 music client: ... with Open77's media policy (the default strict one refuses YouTube's player script and frame)",
     p and p.opts.policy == "media" and H.find("music: the music player page made %(web/music.html: the hidden YouTube player") ~= nil, p and p.opts.policy)
-check("r36.3 music client: the player is a world-screen page -- 356 x 200, never drawn over the game, 5 frames a second -- "
-    .. "and no full-screen page is made for it (the FPS: r36.2's was the window's size, repainted 30 times a second)",
+check("r36.3 music client: the player is a world-screen page -- 356 x 200, never drawn over the game -- and no full-screen "
+    .. "page is made for it (the FPS: r36.2's was the window's size); r36.5: painted 30 times a second (at 5 YouTube stalled)",
     p and p.opts.worldScreen == true and p.opts.hudSuppressed == true and p.opts.width == 356 and p.opts.height == 200 and
-    p.opts.fps <= 5 and p.opts.layer == nil and #pages == 1, p and p.opts)
+    p.opts.fps == 30 and p.opts.layer == nil and #pages == 1 and
+    H.find("the hidden YouTube player: 356 x 200, never drawn over the game, 30 frames a second, policy media") ~= nil, p and p.opts)
 p:emit("music:hello")
 run(1100)
 local pl = lastPage("music:play")
@@ -127,21 +128,54 @@ wire({ rev = 2, all = { on = true, video = "dQw4w9WgXcQ", volume = 40, since = s
        sectors = { L8 = { on = false, volume = 0, since = since + 9 } } })
 at(pts.foodHall)
 run(1100)
+check("r36.5 music client: in the Food Hall (L8: silence of its own) -- not at once: held 3 s first (logged)",
+    countPage("music:stop") == 0 and H.find("here the music would change %(silence: sector L8%): changing in 3 s unless the player goes back") ~= nil)
+run(3000)
 check("r36 music client: in the Food Hall (L8: silence of its own) the music stops", countPage("music:stop") >= 1)
 at(pts.armsMarket)
 run(1100)
 pl = lastPage("music:play")
 check("r36 music client: in the Arms Market (ring L, no sector setting): the floor's playlist", pl and pl.list == "PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG", pl)
 at(pts.skyport)
-run(1100)
+run(4100)
 pl = lastPage("music:play")
 check("r36 music client: on the Sky Deck (no floor setting): the palace's video", pl and pl.video == "dQw4w9WgXcQ" and pl.list == nil, pl)
+
+-- r36.5: a step over the floor's edge and back (1.5 s in the Arms Market) changes nothing: called off, logged
+local plays35 = countPage("music:play")
+at(pts.armsMarket)
+run(1500)
+at(pts.skyport)
+run(1100)
+check("r36.5 music client: a step into ring L and back within 3 s: the music does not change (no new play), the change "
+    .. "called off (logged)", countPage("music:play") == plays35 and countPage("music:stop") == 1 and
+    H.find("back where it plays %(the palace%): the change to floor ringL called off after %d%.%d s") ~= nil, countPage("music:play") - plays35)
+-- r36.5: the same video set on a floor too: crossing onto that floor, it plays on (no restart), at the floor's volume
+wire({ rev = 3, all = { on = true, video = "dQw4w9WgXcQ", volume = 40, since = since },
+       floors = { ringL = { on = true, video = "dQw4w9WgXcQ", volume = 70, since = since + 600000 } },
+       sectors = { L8 = { on = false, volume = 0, since = since + 9 } } })
+run(1100)
+local plays36 = countPage("music:play")
+at(pts.armsMarket)
+run(4200)
+check("r36.5 music client: the same video set on ring L too (another moment, another volume): onto ring L it plays on -- "
+    .. "no new play, the volume follows (70% x 0.35 far from the speakers: 25%) (logged)", countPage("music:play") == plays36 and
+    lastPage("music:volume") and lastPage("music:volume").volume == 25 and
+    H.find("the same video set here %(floor ringL%): it plays on, at 25%%") ~= nil,
+    { countPage("music:play") - plays36, lastPage("music:volume") })
+at(pts.skyport)
+run(4200)
+check("r36.5 music client: ... and back on the Sky Deck, still no restart", countPage("music:play") == plays36)
+wire({ rev = 4, all = { on = true, video = "dQw4w9WgXcQ", volume = 40, since = since },
+       floors = { ringL = { on = true, list = "PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG", volume = 60, since = since + 5 } },
+       sectors = { L8 = { on = false, volume = 0, since = since + 9 } } })
+run(1100)
 
 -- 4. off the station: nothing
 local stops0 = countPage("music:stop")
 at({ x = -3576.3, y = 383.4, z = 32.1 })
-run(1100)
-check("r36 music client: off the station the music stops", countPage("music:stop") == stops0 + 1)
+run(4100)
+check("r36 music client: off the station the music stops (r36.5: after the 3 s hold)", countPage("music:stop") == stops0 + 1)
 
 -- 5. the player's own volume and off
 at(pts.skyport)

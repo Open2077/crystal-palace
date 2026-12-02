@@ -24,7 +24,18 @@
 -- 4 h 20 min mix (2 h 43 min in), every time -- silence. The page now loads the video at that place (not a seek), and a
 -- video that will not play is loaded again (from its start when the palace's place failed, else on from where it stopped),
 -- up to 3 times in 10 minutes, before the error comes here (web/music.js). The page's "recovering" state is logged.
-local VERSION = "0.31.3"
+-- r36.5 (0.31.4): the owner (2026-12-02): "the audio on the palace player isnt playing tracks from yt link fully ... they
+-- appear to freeze and play". Three causes this side and the page's: (1) the player page was painted 5 times a second
+-- (r36.3) -- Chromium feeds a video from its frames, and YouTube's player at 5 frames a second stalls; it is painted 30
+-- times a second now (356 x 200: 1/57 of r36.2's full-window page); (2) a step over a floor's or a sector's edge (a
+-- stair, a lift, a ramp) changed what plays at once -- faded out and started again at the palace's place, and back the
+-- moment the player stepped back: now a new setting (or silence) must hold for HOLD_MS before the music changes; (3)
+-- the same video or playlist set in two places (a floor and the palace) restarted when the player crossed between them:
+-- now the same video or playlist plays on, only the volume follows. The page (web/music.js) waits longer before it
+-- calls a load stuck (30 s with no progress), says each stall with how long it lasted, and every 30 s while it plays
+-- where it is, how much is buffered ahead and how many stalls the last minute had.
+local VERSION = "0.31.4"
+local HOLD_MS = 3000          -- r36.5: a new setting where the player stands must hold this long before the music changes
 local TICK_MS = 1000
 local CONSOLE_R = 1.8
 local L = CrystalPalace and CrystalPalace.layout or {}
@@ -32,11 +43,12 @@ local AN = type(Open77) == "table" and Open77.anchors or nil
 local CLK = CrystalPalace and CrystalPalace.clock
 
 -- r36.3: the two pages. The player: a world-screen page (fixed at its size, never drawn over the game's picture) at
--- YouTube's minimum player size, painted 5 times a second. The panel: the staff's, full screen, made when first opened.
+-- YouTube's minimum player size (r36.5: painted 30 times a second -- at 5 YouTube's video stalled). The panel: the
+-- staff's, full screen, made when first opened.
 local PAGES = {
-    player = { opts = { entry = "web/music.html", width = 356, height = 200, fps = 5, transparent = true, visible = true,
+    player = { opts = { entry = "web/music.html", width = 356, height = 200, fps = 30, transparent = true, visible = true,
                         worldScreen = true, hudSuppressed = true, policy = "media" },
-               what = "the hidden YouTube player: 356 x 200, never drawn over the game, 5 frames a second, policy media" },
+               what = "the hidden YouTube player: 356 x 200, never drawn over the game, 30 frames a second, policy media" },
     panel = { opts = { entry = "web/music.html", layer = "menu", width = 1920, height = 1080, fps = 30, transparent = true,
                        visible = true, zIndex = 5 },
               what = "the staff's panel: full screen, empty (so free) while closed" },
@@ -199,6 +211,24 @@ end
 local function sameSource(a, b)
     return a and b and a.video == b.video and a.list == b.list and a.since == b.since
 end
+-- r36.5: the same video or playlist (wherever it was set, whenever): it plays on, only the volume follows
+local function sameMusic(a, b)
+    return a and b and a.video == b.video and a.list == b.list
+end
+
+--- r36.5: what plays changes only once the new setting has held HOLD_MS where the player stands (a step over a floor's
+--- edge and back changes nothing); the first music of all starts at once. `key` names the new state, `what` says it.
+local function held(key, what)
+    local t = nowMs()
+    if S.pend == nil or S.pend.key ~= key then
+        S.pend = { key = key, at = t, what = what }
+        if S.playing then
+            S.stats.held = (S.stats.held or 0) + 1
+            log("here the music would change (%s): changing in %.0f s unless the player goes back", what, HOLD_MS / 1000)
+        end
+    end
+    return t - S.pend.at >= HOLD_MS or not S.playing
+end
 
 local function tick()
     local p = myPos()
@@ -208,10 +238,12 @@ local function tick()
     local want = (v and v.on and not S.off and (v.video or v.list)) and v or nil
     if not want then
         if S.playing then
+            -- r36.5: silence here: held HOLD_MS first (but the player's own "off" is at once)
+            if not S.off and not held("stop", "silence: " .. tostring(where)) then return end
             send("player", "music:stop", { fadeMs = S.wire.fadeMs or 1200 })
             S.stats.stops = S.stats.stops + 1
             log("stopped (%s)", S.off and "the player turned the music off" or where)
-            S.playing, S.volume = nil, nil
+            S.playing, S.volume, S.pend = nil, nil, nil
         end
         return
     end
@@ -223,7 +255,16 @@ local function tick()
         elseif d > full then spk = 1.0 - (1.0 - floor_) * (d - full) / (far - full) end
     end
     local vol = math.floor((want.volume or 0) * (S.mine / 100) * spk + 0.5)
+    if S.playing and not sameSource(S.playing, want) and sameMusic(S.playing, want) then
+        -- r36.5: the same video or playlist set here too: it plays on (no restart), at this place's volume
+        if not S.sameSaid or S.sameSaid ~= where then
+            S.sameSaid = where
+            log("the same %s set here (%s): it plays on, at %d%%", want.list and "playlist" or "video", where, vol)
+        end
+        S.playing, S.pend = want, nil
+    end
     if not sameSource(S.playing, want) then
+        if not held("play:" .. tostring(want.video or want.list) .. ":" .. tostring(want.since), where) then return end
         if not makePage("player") then return end
         local now = serverMs()
         send("player", "music:play", { video = want.video, list = want.list, since = want.since, now = now, volume = vol,
@@ -232,10 +273,18 @@ local function tick()
         log("playing %s (%s) at %d%% (setting %d%%, own %d%%, speakers x%.2f)%s", want.list and ("playlist " .. want.list) or
             ("video " .. tostring(want.video)), where, vol, want.volume or 0, S.mine, spk,
             now and "" or " -- no server clock yet: from the start")
-        S.playing, S.volume = want, vol
-    elseif S.volume == nil or math.abs(S.volume - vol) >= 2 then
-        send("player", "music:volume", { volume = vol })
-        S.volume = vol
+        S.playing, S.volume, S.pend = want, vol, nil
+    else
+        if S.pend then                                   -- r36.5: back where the music is: nothing changes
+            log("back where it plays (%s): the change to %s called off after %.1f s", where, tostring(S.pend.what),
+                (nowMs() - S.pend.at) / 1000)
+            S.stats.calledOff = (S.stats.calledOff or 0) + 1
+            S.pend = nil
+        end
+        if S.volume == nil or math.abs(S.volume - vol) >= 2 then
+            send("player", "music:volume", { volume = vol })
+            S.volume = vol
+        end
     end
 end
 

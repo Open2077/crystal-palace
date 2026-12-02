@@ -169,7 +169,7 @@ end
 
 H.run(H.now + 1500)
 check("r33 city client: started -- 6 lines, 19 stations; the trains as this game's props, the stop list on NativeUI, the card, "
-    .. "the keys (logged)", H.find("city: 0%.31%.0: 6 lines, 19 stations; trains " .. (MODE == "noprops" and "NOT shown %(no "
+    .. "the keys (logged)", H.find("city: 0%.31%.4: 6 lines, 19 stations; trains " .. (MODE == "noprops" and "NOT shown %(no "
     .. "Open77%.props%)" or "as this game's props") .. "; the list NativeUI; the prompt card; key E ok, V ok") ~= nil and
     keys.cp_city_use and keys.cp_city_use.key == "E" and keys.cp_city_view and keys.cp_city_view.key == "V")
 check("r33 city client: the server's clock asked for, answered; the trains run on it (logged)", countSent("crystal_palace:clock") >= 1
@@ -219,6 +219,26 @@ else
     for _, p in pairs(props) do moves1 = moves1 + p.moves end
     check("r33 city client: ...moved every frame (within 350 m; every 6th frame beyond)", moves1 - moves0 >= 6 * 60 * 0.15,
         moves1 - moves0)
+    -- r36.5: made within 700 m, removed only beyond 800 m
+    local lidH = nil
+    for _, lid in ipairs(CC.order) do if S.trains[lid] then lidH = lid break end end
+    local function placeFrom(lid, d)
+        local tr = CC.trainAt(lid, nowT())
+        local x, y, z = CC.pathAt(lid, tr.s)
+        body.x, body.y, body.z = x + d, y, z
+    end
+    local made0 = nextId
+    placeFrom(lidH, 760) H.run(H.now + 100)
+    local kept = S.trains[lidH] ~= nil
+    placeFrom(lidH, 850) H.run(H.now + 100)
+    local removed = S.trains[lidH] == nil
+    placeFrom(lidH, 760) H.run(H.now + 100)
+    local notMade = S.trains[lidH] == nil
+    placeFrom(lidH, 650) H.run(H.now + 100)
+    local made = S.trains[lidH] ~= nil
+    check("r36.5 city client: a train's props made within 700 m, removed only beyond 800 m -- a train along the edge of the "
+        .. "view is not made and removed again and again", lidH ~= nil and kept and removed and notMade and made,
+        { line = lidH, kept = kept, removed = removed, notMade = notMade, made = made, propsMade = nextId - made0 })
 end
 
 -- 2. the card: in the hall at the arrival marker; on the platform over the train's spot; none away

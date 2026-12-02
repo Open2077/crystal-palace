@@ -12,8 +12,12 @@
 --     interior drawn round the view, the game's own NCART sounds; V changes the view, E twice skips to the stop; at the
 --     stop the server sets the body down in the station's hall, under a fade. A change waits there for the next train.
 -- Logged: the trains coming into and out of view, the prompt, the list, every ride's start, measures and end.
-local VERSION = "0.31.0"
-local DRAW_R = 700.0                   -- a train's props exist while its middle is this close to the player (horizontally)
+-- r36.5 (0.31.4): a train's props are removed only beyond DRAW_OUT (800 m), made within DRAW_R (700 m): a train running
+-- along the edge of the view no longer has its six props made and removed again and again.
+local VERSION = "0.31.4"
+local DRAW_R = 700.0                   -- a train's props are made when its middle comes this close to the player (horizontally)
+local DRAW_OUT = 800.0                 -- r36.5: ... and removed only when it is this far (a train along the edge: never made
+                                       -- and removed again and again -- six props of the city's NCART units each time)
 local NEAR_R = 350.0                   -- ... moved every frame this close, every FAR_FRAMES frames beyond
 local FAR_FRAMES = 6
 local SCAN_MS = 500
@@ -140,7 +144,7 @@ local function trainMove(lid, tr)
     end
 end
 
---- every line's train within DRAW_R of (px, py): out, moved; the others in. own: the rider's line (always moved)
+--- every line's train within DRAW_R of (px, py): out, moved; out beyond DRAW_OUT: in. own: the rider's line (always moved)
 local function stepTrains(px, py, pz, T, own)
     if not propsOk then return end                    -- a game without props: no trains (the ride goes on without them)
     S.frame = (S.frame or 0) + 1
@@ -148,17 +152,17 @@ local function stepTrains(px, py, pz, T, own)
         local tr = CC.trainAt(lid, T)
         local x, y = CC.pathAt(lid, tr.s)
         local d2 = (x - px) ^ 2 + (y - py) ^ 2
-        if lid == own or d2 <= DRAW_R * DRAW_R then
-            if S.trains[lid] then
+        if S.trains[lid] then
+            if lid == own or d2 <= DRAW_OUT * DRAW_OUT then
                 if lid == own or d2 <= NEAR_R * NEAR_R or S.frame % FAR_FRAMES == 0 then trainMove(lid, tr) end
             else
-                local n = trainOut(lid, T)
-                log("the %s's train comes into view (%s %s, %.0f m away): %d props", CC.lines[lid].name,
-                    tr.state == "dwell" and "standing at" or "running to", CC.stations[tr.station].name, math.sqrt(d2), n)
+                trainIn(lid)
+                log("the %s's train goes out of view (%.0f m away)", CC.lines[lid].name, math.sqrt(d2))
             end
-        elseif S.trains[lid] then
-            trainIn(lid)
-            log("the %s's train goes out of view (%.0f m away)", CC.lines[lid].name, math.sqrt(d2))
+        elseif lid == own or d2 <= DRAW_R * DRAW_R then
+            local n = trainOut(lid, T)
+            log("the %s's train comes into view (%s %s, %.0f m away): %d props", CC.lines[lid].name,
+                tr.state == "dwell" and "standing at" or "running to", CC.stations[tr.station].name, math.sqrt(d2), n)
         end
     end
 end

@@ -77,10 +77,12 @@ window.YT = { Player: function (el, opts) {
   this.getCurrentTime = function () { return window.__yt.t; };
   this.getPlayerState = function () { return window.__yt.state; };
   this.getIframe = function () { return { getAttribute: function (n) { return n === 'allow' ? 'autoplay; encrypted-media' : null; } }; };
-  this.isMuted = function () { return false; };
+  this.isMuted = function () { return !!window.__yt.muted; };
+  this.getVideoLoadedFraction = function () { return window.__yt.frac == null ? 0.5 : window.__yt.frac; };
+  this.getPlaybackQuality = function () { return "small"; };
   this.getVolume = function () { return 40; };
   this.setVolume = function (v) { rec('setVolume', v); };
-  this.unMute = function () {};
+  this.unMute = function () { rec('unMute'); window.__yt.muted = false; };
   this.playVideo = function () { rec('playVideo'); if (!window.__yt.stuck && !window.__yt.hold && window.__yt.state !== 1) setTimeout(function () { to(1); }, 20); };
   this.stopVideo = function () { rec('stopVideo'); window.__yt.state = 5; };
   setTimeout(function () { opts.events.onReady({}); }, 20);
@@ -151,6 +153,11 @@ with sync_playwright() as pw:
           and any(t.startswith("in step with the palace: at 2 min 0") for t in logs), [t for t in logs if "palace" in t][-3:])
     vols = [c[1] for c in calls("setVolume")]
     check("it fades in from silence to 40", vols and vols[0] <= 5 and vols[-1] == 40 and len(vols) >= 5, vols[:3] + vols[-2:])
+    allc = calls()
+    i2 = [i for i, c in enumerate(allc) if c[0] == "loadVideoById"][1]
+    before = [c[1] for c in allc[:i2] if c[0] == "setVolume"]
+    check("r36.5: a video seen for the first time is silent until it plays at the palace's place -- its start and the jump "
+          "(the owner's 'freeze and play') are not heard", before and max(before) == 0 and vols[-1] == 40, before)
     st = [e[1] for e in emits() if e[0] == "music:state"]
     check("YouTube's states are reported (playing, with the video)", any(s.get("state") == "playing" and s.get("video") == "dQw4w9WgXcQ" for s in st), st[-2:])
     # the volume
@@ -280,6 +287,57 @@ with sync_playwright() as pw:
           [s.get("code") for s in st if s.get("state") == "error"] == [150] and len(calls("loadVideoById")) - c3 == 1 and
           len(calls("playVideo")) == p5 and not any(s.get("state") == "recovering" for s in st), (st[-3:], len(calls("playVideo")) - p5))
     page.evaluate("() => { window.__yt.stuck = false; }")
+    send("music:stop", {"fadeMs": 200}, wait=400)
+
+    # ---------------------------------------------------------------- r36.5: stalls said, a moving buffering left alone
+    page.evaluate("() => { window.__yt.dur = 600; window.__yt.hold = false; window.__yt.stuck = false; window.PalaceMusic.M.stallMs = 1000; }")
+    e5, c5, u5 = len(emits()), len(calls("loadVideoById")), len(calls("unMute"))
+    send("music:play", {"video": "jfKfPfyJRdk", "since": now - 30000, "now": now, "volume": 40, "fadeMs": 600}, wait=1200)
+    check("r36.5: the volume's fade does not call unMute at every step (only the start's one, the player not muted)",
+          len(calls("unMute")) - u5 == 1 and len(calls("setVolume")) > 5, (len(calls("unMute")) - u5))
+    # a stall while it plays: playing -> buffering (1.2 s) -> playing: said with how long and where
+    page.evaluate("() => { window.__yt.t = 95; window.__yt.state = 3; window.__ytp.opts.events.onStateChange({ data: 3 }); }")
+    page.wait_for_timeout(1200)
+    page.evaluate("() => { window.__yt.state = 1; window.__ytp.opts.events.onStateChange({ data: 1 }); }")
+    page.wait_for_timeout(100)
+    lg = logs_since(e5)
+    check("r36.5: a stall (playing, buffering, playing) is said with how long it lasted and where",
+          any(t.startswith("a stall: 1.") and " s at 1 min 35 s (1 in the last minute)" in t for t in lg), lg[-3:])
+    line = page.evaluate("() => window.PalaceMusic.M.status()")
+    check("r36.5: the 30 s status line: where, of how long, buffered ahead, the quality, the volume, the last minute's stalls",
+          line and line.startswith("playing the video jfKfPfyJRdk at 1 min 35 s of 10 min 00 s, 205 s buffered ahead, quality small, its volume 40")
+          and "1 stall(s) in the last minute (1." in line, line)
+    # a buffering that still moves on (the video's time advancing) is not called stuck, however long
+    page.evaluate("() => { window.__yt.state = 3; window.__ytp.opts.events.onStateChange({ data: 3 }); "
+                  "window.__tick = setInterval(function () { window.__yt.t += 0.5; }, 250); }")
+    page.wait_for_timeout(5600)
+    page.evaluate("() => { clearInterval(window.__tick); }")
+    check("r36.5: a buffering that moves on (time advancing) is left alone past the stall time (r36.4 loaded it again)",
+          len(calls("loadVideoById")) - c5 <= 2 and not any("not moving on" in t for t in logs_since(e5)), (len(calls("loadVideoById")) - c5))
+    # ... and one that does not move on is loaded again after the stall time
+    page.wait_for_timeout(5200)
+    lg = logs_since(e5)
+    check("r36.5: a buffering that does not move on is loaded again after the stall time (said: not moving on)",
+          any("buffering for" in t and "not moving on" in t and "loading it again from" in t for t in lg), lg[-3:])
+    page.evaluate("() => { window.__yt.state = 1; window.PalaceMusic.M.stallMs = 30000; }")
+    send("music:stop", {"fadeMs": 200}, wait=400)
+    # r36.5: a first video whose load at the palace's place sits buffering: silent (a volume change kept for later), then
+    # heard from where it is after the quiet's limit (10 s in the game; 1 s here)
+    page.evaluate("() => { window.__yt.dur = 240; window.__yt.hold = false; window.__yt.stuck = false; "
+                  "window.PalaceMusic.M.quietMaxMs = 1000; window.__yt.holdAt = (window.__yt.loads || 0) + 2; }")
+    e6, v6 = len(emits()), len(calls("setVolume"))
+    send("music:play", {"video": "kXYiU_JCYtU", "since": now - 70000, "now": now, "volume": 40, "fadeMs": 300}, wait=300)
+    send("music:volume", {"volume": 25}, wait=200)
+    quiet = [c[1] for c in calls("setVolume")[v6:]]
+    page.wait_for_timeout(3600)
+    lg = logs_since(e6)
+    vols = [c[1] for c in calls("setVolume")[v6:]]
+    check("r36.5: a first video not yet in step stays silent -- a volume change meanwhile is kept, not faded to",
+          quiet and max(quiet) == 0, quiet)
+    check("r36.5: ... until the quiet's limit: then heard from where it is, at the volume asked last (said in the log)",
+          vols and vols[-1] == 25 and any(t.startswith("not in step with the palace 1 s after it was asked for: heard from where it is") for t in lg),
+          (vols[-3:], lg[-3:]))
+    page.evaluate("() => { window.__yt.state = 1; window.PalaceMusic.M.quietMaxMs = 10000; window.__yt.holdAt = 0; }")
     send("music:stop", {"fadeMs": 200}, wait=400)
 
     # ---------------------------------------------------------------- the staff's panel

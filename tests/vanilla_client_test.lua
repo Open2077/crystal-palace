@@ -110,7 +110,7 @@ H.run(H.now + 200)
 check("r36 vanilla: at the start the quest tracker is hidden, the radioport's wheel blocked, the metro gates' prompts off, "
     .. "the base game's trains removed round the player (logged)",
     hud.questTracker == false and blocked.PocketRadioWheel == true and devices.DataTerm == false and
-    H.find("vanilla: 0%.31%.3 %(start%): quest tracker hidden; radioport blocked; metro gates' prompts off; the base game's trains removed round the player") ~= nil, calls)
+    H.find("vanilla: 0%.31%.4 %(start%): quest tracker hidden; radioport blocked; metro gates' prompts off; the base game's trains removed round the player") ~= nil, calls)
 check("r36 vanilla: the server is asked for its config.vanilla", sent[1] and sent[1].name == "crystal_palace:vanilla?")
 check("r36.3 vanilla trains: by a city NCART line: looked for (logged once)", H.count("near the city's NCART rails %-%- looked for") == 1)
 check("r36.2 vanilla trains: the world query asked before the first scan; a refused probe is logged (asked again in 5 s)",
@@ -124,15 +124,15 @@ check("r36.2 vanilla trains: ... then proven by the next 5 m look (logged), neve
 -- r36.3: on the station and far from the rails nothing is looked for; back by the rails, it is again
 local n0s = #scans
 POS = STATION
-H.run(H.now + 3000)
+H.run(H.now + 4100)
 check("r36.3 vanilla trains: on the station: no scan at all (logged once) -- r36.2 looked 200 m round the palace twice a second",
     #scans == n0s and H.count("on the station %-%- not looked for %(none can be here%)") == 1, #scans - n0s)
 POS = FAR
-H.run(H.now + 3000)
+H.run(H.now + 4100)
 check("r36.3 vanilla trains: in the city far from every NCART line: no scan (logged once)",
     #scans == n0s and H.count("away from the city's NCART rails %-%- not looked for") == 1, #scans - n0s)
 POS = ONRAIL
-H.run(H.now + 2600)
+H.run(H.now + 4100)
 check("r36.3 vanilla trains: back by a line: looked for again", #scans > n0s and H.count("near the city's NCART rails %-%- looked for") == 2)
 
 -- the base game's trains: an ambient public train 60 m away and one 150 m away, the metro ride's train, a taxi (left
@@ -143,7 +143,7 @@ car("0x00000000000000A3", "Vehicle.ue_metro_train", 30)
 car("0x00000000000000C1", "Vehicle.v_standard2_villefort_cortes_police", 12)
 car("0x00000000000000C2", "", 20)
 local s0 = #scans
-H.run(H.now + 4600)
+H.run(H.now + 6600)
 local radii = {}
 for i = s0 + 1, #scans do radii[#radii + 1] = scans[i].radius end
 local gaps = {}
@@ -151,7 +151,8 @@ for i = s0 + 2, #scans do gaps[#gaps + 1] = scans[i].at - scans[i - 1].at end
 check("r36.4 vanilla trains: one look a tick, 60 m then 150 m in turn (r36.3: two looks every 500 ms), 32 at most",
     #radii >= 3 and (function() for i, r in ipairs(radii) do if r ~= 60 and r ~= 150 then return false end
         if i > 1 and r == radii[i - 1] then return false end end return true end)() and scans[#scans].limit == 32, radii)
-check("r36.4 vanilla trains: ... a tick every 2.5 s, every 1 s for 10 s once a train is found (never closer than 1 s)",
+check("r36.4 vanilla trains (r36.5: the timed looks): a tick every 2.5 s, every 1 s for 10 s once a train is found (never "
+    .. "closer than 1 s)",
     #gaps >= 2 and (function() for _, g in ipairs(gaps) do if g < 1000 or g > 2600 then return false end end return true end)(), gaps)
 check("r36 vanilla trains: every base game train is handed back to the population system (the ambient public trains, "
     .. "the metro ride's train), near and far",
@@ -171,7 +172,7 @@ car("0x00000000000000B2", "Vehicle.q306_monorail_train_new", 35)
 local wide = Open77.vehicles.adoptable({ radius = 200, limit = 32 })
 local wideHasTrain = false
 for _, c in ipairs(wide or {}) do if c.engineEntity == "0x00000000000000B1" then wideHasTrain = true end end
-H.run(H.now + 5200)
+H.run(H.now + 8200)
 check("r36.2 vanilla trains: in a street of 70 parked cars a 200 m look misses the train beside the player (Open77's 64 / 32) "
     .. "-- r36.4: the 60 m look finds it and it goes, and a quest's monorail train too",
     not wideHasTrain and has(released, "0x00000000000000B1") and has(released, "0x00000000000000B2"), wideHasTrain)
@@ -237,7 +238,7 @@ H.deliver("crystal_palace:vanilla", 0, { questTracker = false, radioport = false
 H.run(H.now + 100)
 check("r36 vanilla: the server's config.vanilla applied: the metro gates' prompts the game's own again (the claim cleared)",
     devices.DataTerm == nil and hud.questTracker == false and blocked.PocketRadioWheel == true and
-    H.find("vanilla: 0%.31%.3 %(the server's config%.vanilla%): quest tracker hidden; radioport blocked; metro gates' prompts the game's own; the base game's trains the game's own") ~= nil)
+    H.find("vanilla: 0%.31%.4 %(the server's config%.vanilla%): quest tracker hidden; radioport blocked; metro gates' prompts the game's own; the base game's trains the game's own") ~= nil)
 local n0 = #scans
 car("0x00000000000000A6", "Vehicle.av_public_train", 50)
 H.run(H.now + 3000)
@@ -258,7 +259,7 @@ check("r36 vanilla: a game without Open77.hud: refused, logged (the rest still a
 H.command("cp_vanilla", 0, {})
 H.run(H.now + 100)
 check("r36 vanilla: /cp_vanilla prints the state (the trains' counts, the world query, the censuses)",
-    H.find("vanilla: 0%.31%.3: quest tracker refused: not in this game, radioport blocked") ~= nil and
+    H.find("vanilla: 0%.31%.4: quest tracker refused: not in this game, radioport blocked") ~= nil and
     H.find("the base game's trains removed round the player %(%d+ scan%(s%), %d+ seen, %d+ removed, %d+ refused, %d+ still there after a removal, %d+ failure%(s%); the world query proven, %d+ census%(es%); near the rails; %d+ tick%(s%) skipped away from the rails%)") ~= nil)
 check("r36 vanilla: no Lua errors", (H.errors or 0) == 0, H.errors)
 return results

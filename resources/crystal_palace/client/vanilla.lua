@@ -50,7 +50,24 @@
 -- tracks, a ride on it), one look a tick (60 m, then 150 m, in turn), a tick every 2.5 s (config.vanilla.trainScanMs),
 -- stretched up to 5 s while the looks are slow (over 8 ms) and down to 1 s for 10 s after a train is found (the rest of
 -- it, and the next); the census only on /cp_vanilla census. The cost line a minute says the tick it ran at.
-local VERSION = "0.31.3"
+--
+-- r36.5 (0.31.4): the owner (2026-12-02): "when im in the city on the desktop near a ncart station i can notice very
+-- noticable stutters and frame drops", then "i just got overlapped on the same rail by the base game train". r36.4 ran
+-- the engine's whole targeting search every 2.5 s by the rails -- at a station, in its crowd (24-44 ms each in a crowd:
+-- Open77's notes), a hitch every 2.5 s, every second for 10 s after a find -- and still let a train through between two
+-- looks (one coming at a rider's train closes 150 m in under 4 s). Now the rails are WATCHED, all the time, instead of
+-- searched: rays across the rails (Open77.world.raycast, dynamic things only, naming what they hit -- a ray is a
+-- physics query, microseconds) at spots every 15 m along every line's path within 250 m of the player, 12 rays every
+-- 250 ms (3 a frame): the rails round the player in about a second. Only when a ray finds a vehicle of the game's own
+-- on the rails is the vehicle scan run -- once, as tight as the ray's distance allows -- and the train in it handed
+-- back as before. A check (the scan nobody asked for, 60 m then 150 m in turn) still runs by the rails -- every 6 s
+-- until a ray has found a vehicle (stretched up to 12 s while the checks are slow), every 12 s until a ray has found a
+-- train first, then every 2 minutes -- and a train a check finds close by that no ray saw is a miss: 3 misses before
+-- any ray has found a train and the rays are taken to be blind here: the timed looks come back (r36.4's: a tick every
+-- 2.5 s, every second for 10 s after a find, stretched up to 5 s while slow). A game without the ray (or
+-- config.vanilla.trainWatch = false) has the timed looks. Logged: the watch's start, the first vehicles the rays find,
+-- what each look found, the proof, every miss, a line a minute with the rays' cost.
+local VERSION = "0.31.4"
 local POLICY = { questTracker = false, radioport = false, metroGates = false, metroTrains = false }   -- false: off in this game
 local TRAIN_RECORDS = { ["Vehicle.av_public_train"] = true, ["Vehicle.av_public_train_b"] = true,
                         ["Vehicle.ue_metro_train"] = true }
@@ -68,9 +85,28 @@ local SCAN_LOOKS, SCAN_LIMIT = { 60.0, 150.0 }, 32
 local CENSUS_R = 100.0                     -- r36.4: on /cp_vanilla census only
 local RAILS_M, CELL = 60.0, 25.0           -- looked for only within this of the city's NCART rails' path
 local SLOW_MS = 8.0
-local HURRY_MS, HURRY_FOR_MS = 1000, 10000 -- r36.4: after a train is found, a tick this often for this long
-local SLOW_MAX_MS = 5000                   -- r36.4: slow looks stretch the tick up to this
+local HURRY_MS, HURRY_FOR_MS = 1000, 10000 -- the timed looks: after a train is found, a tick this often for this long
+local SLOW_MAX_MS = 5000                   -- the timed looks: slow looks stretch the tick up to this
 local LOG_FIRST, SUMMARY_MS = 6, 60000
+-- r36.5: the ray watch
+local WATCH_MS = 250                       -- a watch tick by the rails this often
+local WATCH_R = 250.0                      -- the rails' spots within this of the player are watched
+local SPOT_M, SPOT_CELL = 15.0, 50.0       -- a spot every this along each line's path (the rails lines share: once)
+local SHARED_ACROSS = 3.5                  -- two lines' paths this close sideways (and the same way, height): one rail
+local RAY_UP, RAY_HALF = 1.8, 6.0          -- each ray across the rails: this high over the path, this far each side of it
+local RAYS_PER_TICK, RAYS_PER_FRAME = 12, 3
+local LOOK_GAP_MS = 1000                   -- the looks the rays ask for: one this often at most
+local CHECK_MS = { unproven = 6000, vehicles = 12000, proven = 120000 }   -- the check: a look nobody asked for
+local CHECK_SLOW_MAX_MS = 12000            -- slow checks stretch the check's interval up to this (until proven)
+local MISS_R, BLIND_AFTER = 100.0, 3       -- a train a check finds this close that no ray saw: a miss; this many: blind
+local SEEN_MS = 30000                      -- a ray's find counts this long
+local GONE_GRACE_MS = 5000                 -- a train handed back: the rays that find it ignored this long (it is going)
+local NOT_TRAIN_MS = 60000                 -- a ray's vehicle that is no train: its rays ignored this long
+local NOT_OFFERED_MS = { 3000, 10000, 60000 }   -- one not in the look (the scan's 64 examined): 3 s (a train coming
+                                           -- nearer: a tighter look), then 10 s, then a minute
+local REFUSED_MS = 5000                    -- a train the look could not hand back (said by the scan): its rays ignored so long
+local RAY_FAILS_OFF = 20                   -- this many failed rays in a row: the watch given up (the timed looks)
+local RAY_OPTS = { static = false, entities = true }
 local last = {}
 local trains = { scanMs = 2500, scans = 0, seen = 0, removed = 0, refused = 0, failures = 0, byRecord = {}, minute = 0,
                  minuteAt = 0, lastWhy = nil, lastFailAt = nil, running = false, tick = 0, ring = 0,
@@ -112,6 +148,70 @@ do
         end
     end
 end
+
+-- ------------------------------------------------------------------ r36.5: the spots the rays watch
+-- a spot every SPOT_M along every line's path: where it is and the rails' sideways there (a ray goes across them). A spot
+-- within half a spacing along and SHARED_ACROSS sideways of one already made, the same way (either direction) and at its
+-- height, is on the rails lines share (and a shuttle's way back): made once. Kept in SPOT_CELL cells.
+local SPOTS = { x = {}, y = {}, z = {}, nx = {}, ny = {}, n = 0, grid = {}, cells = 0 }
+local NONE = {}
+local function ckey(cx, cy) return cx * 100000 + cy end              -- integer cell keys (|cy| < 50000)
+do
+    local CC = CrystalPalace and CrystalPalace.city
+    if CC and CC.ok and type(CC.pathAt) == "function" then
+        local fine = {}
+        for _, lid in ipairs(CC.order or {}) do
+            local ln = CC.lines[lid]
+            local s = 0.0
+            while ln and s < (ln.L or 0) do
+                local x, y, z = CC.pathAt(lid, s)
+                local ax, ay = CC.pathAt(lid, s - 2.0)
+                local bx, by = CC.pathAt(lid, s + 2.0)
+                local tx, ty = bx - ax, by - ay
+                local h = math.sqrt(tx * tx + ty * ty)
+                if h > 1e-6 then
+                    tx, ty = tx / h, ty / h
+                    local fx, fy = math.floor(x / 10.0), math.floor(y / 10.0)
+                    local dup = false
+                    for ox = -1, 1 do
+                        for oy = -1, 1 do
+                            for _, i in ipairs(fine[ckey(fx + ox, fy + oy)] or NONE) do
+                                local dx, dy, nxi, nyi = x - SPOTS.x[i], y - SPOTS.y[i], SPOTS.nx[i], SPOTS.ny[i]
+                                if math.abs(dx * nxi + dy * nyi) <= SHARED_ACROSS and math.abs(dx * nyi - dy * nxi) <= SPOT_M / 2
+                                    and math.abs(SPOTS.z[i] - z) < 3.0 and math.abs(nxi * -ty + nyi * tx) > 0.8 then
+                                    dup = true break
+                                end
+                            end
+                            if dup then break end
+                        end
+                        if dup then break end
+                    end
+                    if not dup then
+                        local n = SPOTS.n + 1
+                        SPOTS.n = n
+                        SPOTS.x[n], SPOTS.y[n], SPOTS.z[n], SPOTS.nx[n], SPOTS.ny[n] = x, y, z, -ty, tx
+                        local fk = ckey(fx, fy)
+                        local fl = fine[fk]
+                        if not fl then fl = {} fine[fk] = fl end
+                        fl[#fl + 1] = n
+                        local gk = ckey(math.floor(x / SPOT_CELL), math.floor(y / SPOT_CELL))
+                        local gl = SPOTS.grid[gk]
+                        if not gl then gl = {} SPOTS.grid[gk] = gl SPOTS.cells = SPOTS.cells + 1 end
+                        gl[#gl + 1] = n
+                    end
+                end
+                s = s + SPOT_M
+            end
+        end
+    end
+end
+
+-- the watch's state: mode "watch" | "timed" (and why), the spots near the player, what the rays found, the proof
+local watch = { mode = nil, why = nil, cell = nil, near = {}, cursor = 0, flip = false, lastLook = -1e9, lastCheck = nil,
+                checkLook = 0, proven = false, provenBy = nil, sawVehicles = false, misses = 0, seenAt = {}, ignore = {},
+                rays = 0, rayFails = 0, failRun = 0, lastRayWhy = nil, hits = 0, looks = 0, checks = 0, foundFirst = 0,
+                logged = 0, notTrain = 0, notOffered = 0, unoffered = {}, slow = 1.0, gaveUp = nil,
+                minute = { rays = 0, ms = 0.0, max = 0.0, hits = 0, looks = 0, checks = 0, removed = 0 } }
 
 local function myPos()
     local C = type(Open77) == "table" and Open77.character or nil
@@ -201,7 +301,8 @@ end
 
 local function short(id) return tostring(id) end
 
---- One look round the player at `radius`: every train in it handed back to the population system.
+--- One look round the player at `radius`: every train in it handed back to the population system. Answers what it
+--- took (ms) and (r36.5) what it saw: { offered = { [id] = record }, released = { [id] = { rec, d } }, n }
 local function scanAt(V, radius)
     trains.scans = trains.scans + 1
     local t0 = clockMs()
@@ -222,13 +323,14 @@ local function scanAt(V, radius)
             proveLayout("the scan said " .. w)
         end
         trainFailed(("the scan (%.0f m)"):format(radius), w)
-        return took
+        return took, nil
     end
     local t = nowMs()
+    local rep = { offered = {}, released = {}, n = #list }
     for _, car in ipairs(list) do
         local rec = type(car) == "table" and car.record or nil
         local id = type(car) == "table" and car.engineEntity or nil
-        if id then trains.offered[id] = t end
+        if id then trains.offered[id] = t rep.offered[id] = rec or "" end
         if (rec == nil or rec == "") and id and not trains.unnamed[id] and trains.unnamedN < 12 then
             -- a vehicle Open77 cannot name: said once each (its raw record id), in case a train is one of them
             trains.unnamed[id] = true
@@ -253,6 +355,8 @@ local function scanAt(V, radius)
                 trains.minute = trains.minute + 1
                 trains.byRecord[rec] = (trains.byRecord[rec] or 0) + 1
                 trains.gone[id] = trains.gone[id] or { at = t, rec = rec }     -- the first removal's moment
+                trains.gone[id].last = t
+                rep.released[id] = { rec = rec, d = tonumber(car.distance) or -1 }
                 if trains.removed <= LOG_FIRST then
                     log("the base game's train %s (%s) %.0f m away, %.0f km/h (the %.0f m look): removed from this game (%d so far)",
                         rec, short(id), tonumber(car.distance) or -1, tonumber(car.speedKph) or -1, radius, trains.removed)
@@ -263,7 +367,7 @@ local function scanAt(V, radius)
             end
         end
     end
-    return took
+    return took, rep
 end
 
 --- On /cp_vanilla census (r36.4: no longer every minute -- a world query is the engine's whole targeting search): what
@@ -310,17 +414,75 @@ local function census()
     return true
 end
 
+--- Whether the player is by the rails now (said when it changes): near, the position
+local function byRails()
+    local p = myPos()
+    local near, where = nearRails(p)
+    if where ~= trains.where then
+        trains.near, trains.where = near, where
+        log("the base game's trains: %s -- %s", where, near and (watch.mode == "watch" and "watched for (the rays)" or "looked for")
+            or "not looked for (none can be here)")
+    end
+    return near, p
+end
+
+local function proofText()
+    if watch.proven then return "proven" end
+    return watch.sawVehicles and "the rays have found vehicles, no train first yet" or "not proven yet"
+end
+
+--- the check's interval now: until a ray finds a vehicle, until a ray finds a train first (both stretched while the
+--- checks are slow), proven
+local function checkMs()
+    if watch.proven then return CHECK_MS.proven end
+    local base = watch.sawVehicles and CHECK_MS.vehicles or CHECK_MS.unproven
+    return math.floor(math.min(CHECK_SLOW_MAX_MS, base * watch.slow))
+end
+
+--- forget removals and offers a minute old, the rays' finds and ignores when stale; once a minute: the lines
+local function housekeeping()
+    local t = nowMs()
+    for id, g in pairs(trains.gone) do if t - g.at > 60000 then trains.gone[id] = nil end end
+    for id, at in pairs(trains.offered) do if t - at > 60000 then trains.offered[id] = nil end end
+    for id, at in pairs(watch.seenAt) do if t - at > SEEN_MS then watch.seenAt[id] = nil end end
+    for id, till in pairs(watch.ignore) do if t >= till then watch.ignore[id] = nil end end
+    if t - (watch.unofferedAt or 0) > 300000 then watch.unoffered, watch.unofferedAt = {}, t end
+    if t - trains.minuteAt < SUMMARY_MS then return end
+    local c, wt, m = trains.cost, trains.waits, watch.minute
+    if watch.mode == "watch" then
+        if m.rays > 0 or c.n > 0 then
+            log("the base game's trains (the ray watch, %s): the last minute: %d ray(s), %.2f ms in all, the longest tick %.2f ms; "
+                .. "%d vehicle(s) found on the rails, %d look(s) they asked for, %d check(s) (one every %d s now); %d scan(s), "
+                .. "%.2f ms on average, the longest %.1f ms (the %.0f m look); %d train(s) removed", proofText(), m.rays, m.ms,
+                m.max, m.hits, m.looks, m.checks, checkMs() // 1000, c.n, c.n > 0 and c.ms / c.n or 0.0, c.max, c.maxR,
+                m.removed)
+        end
+    elseif c.n > 0 then
+        log("the base game's trains: %d scan(s) in the last minute, %.2f ms on average, the longest %.1f ms (the %.0f m look); "
+            .. "a tick every %d ms on average", c.n, c.ms / c.n, c.max, c.maxR, wt.n > 0 and wt.ms // wt.n or trains.scanMs)
+    end
+    wt.n, wt.ms = 0, 0
+    m.rays, m.ms, m.max, m.hits, m.looks, m.checks, m.removed = 0, 0.0, 0.0, 0, 0, 0, 0
+    if trains.minute > 0 or trains.survived > 0 then
+        local parts = {}
+        for r, n in pairs(trains.byRecord) do parts[#parts + 1] = r .. " " .. n end
+        table.sort(parts)
+        log("the base game's trains: %d removed in the last minute (%d in all: %s); %d scan(s), %d refused, %d still "
+            .. "there after a removal, %d failure(s); the world query %s", trains.minute, trains.removed,
+            table.concat(parts, ", "), trains.scans, trains.refused, trains.survived, trains.failures, tostring(trains.layout))
+    end
+    trains.minute, trains.minuteAt = 0, t
+    c.n, c.ms, c.max, c.maxR = 0, 0.0, 0.0, 0
+end
+
+--- the timed looks (r36.4's, the watch's fallback): one look a tick, near then wide in turn
 local function sweepTrains()
     local V = type(Open77) == "table" and Open77.vehicles or nil
     if type(V) ~= "table" or type(V.adoptable) ~= "function" or type(V.releaseAdopted) ~= "function" then
         trainFailed("the scan", "Open77.vehicles.adoptable / releaseAdopted not in this game")
         return
     end
-    local near, where = nearRails(myPos())
-    if where ~= trains.where then
-        trains.near, trains.where = near, where
-        log("the base game's trains: %s -- %s", where, near and "looked for" or "not looked for (none can be here)")
-    end
+    local near = byRails()
     if not near then
         trains.skipped = trains.skipped + 1
     else
@@ -334,27 +496,261 @@ local function sweepTrains()
         if took and took > SLOW_MS then trains.slow = math.min(SLOW_MAX_MS / math.max(1, trains.scanMs), trains.slow * 1.5)
         elseif took then trains.slow = math.max(1.0, trains.slow * 0.8) end
     end
-    -- forget removals and offers a minute old
+    housekeeping()
+end
+
+-- ------------------------------------------------------------------ r36.5: the ray watch
+--- the spots within WATCH_R of the player, nearest first (made again when the player goes into another SPOT_CELL cell)
+local function nearSpots(p)
+    local cx, cy = math.floor(p.x / SPOT_CELL), math.floor(p.y / SPOT_CELL)
+    local k = ckey(cx, cy)
+    if watch.cell == k then return watch.near end
+    watch.cell = k
+    local reach = math.ceil(WATCH_R / SPOT_CELL)
+    local list, d2 = {}, {}
+    for ox = -reach, reach do
+        for oy = -reach, reach do
+            for _, i in ipairs(SPOTS.grid[ckey(cx + ox, cy + oy)] or NONE) do
+                local d = (SPOTS.x[i] - p.x) ^ 2 + (SPOTS.y[i] - p.y) ^ 2
+                if d <= WATCH_R * WATCH_R then list[#list + 1] = i d2[i] = d end
+            end
+        end
+    end
+    table.sort(list, function(a, b) return d2[a] < d2[b] end)
+    watch.near, watch.cursor = list, 0
+    return list
+end
+
+--- the ray across the rails at spot i, RAY_UP over the path, RAY_HALF each side (one way, or the other)
+local function castAcross(W, i, flip)
+    local x, y, z = SPOTS.x[i], SPOTS.y[i], SPOTS.z[i] + RAY_UP
+    local hx, hy = SPOTS.nx[i] * RAY_HALF, SPOTS.ny[i] * RAY_HALF
+    local a, b = { x = x - hx, y = y - hy, z = z }, { x = x + hx, y = y + hy, z = z }
+    if flip then a, b = b, a end
+    local ok, r, why = pcall(W.raycast, a, b, RAY_OPTS)
+    if not ok then return false, tostring(r) end
+    if type(r) ~= "table" then return false, tostring(why or "no answer") end
+    return true, r
+end
+
+--- the game's own vehicle a ray hit -- not this server's (a vehicleId), not a body, not a prop -- or nil
+local function gameVehicle(r)
+    local e = r.hit and r.entity or nil
+    if type(e) ~= "table" then return nil end
+    if e.vehicleId or e.playerId or e.npcId or e.propId then return nil end
+    if e.family ~= "vehicle" and not tostring(e.className or ""):lower():find("vehicle", 1, true) then return nil end
+    return e
+end
+
+--- an engine entity id as the vehicle scan writes it ("0x" and 16 hex digits); the ray answers a number
+local function engineKey(v)
+    if type(v) == "number" then
+        local n = math.tointeger(v)
+        if n then return ("0x%016X"):format(n) end
+        return tostring(v)
+    end
+    if type(v) == "string" then
+        local hex = v:match("^0[xX](%x+)$")
+        if hex and #hex <= 16 then return "0x" .. ("0"):rep(16 - #hex) .. hex:upper() end
+    end
+    return tostring(v)
+end
+
+local function timedNow(why)
+    watch.gaveUp = why
+    log("the base game's trains: the ray watch given up (%s): back to the timed looks", why)
+end
+
+--- the look a ray asked for: the scan as tight as the ray's distance allows; what it says about the ray's vehicle
+local function lookFor(V, e, key, d)
     local t = nowMs()
-    for id, g in pairs(trains.gone) do if t - g.at > 60000 then trains.gone[id] = nil end end
-    for id, at in pairs(trains.offered) do if t - at > 60000 then trains.offered[id] = nil end end
-    if t - trains.minuteAt >= SUMMARY_MS then
-        local c, wt = trains.cost, trains.waits
-        if c.n > 0 then
-            log("the base game's trains: %d scan(s) in the last minute, %.2f ms on average, the longest %.1f ms (the %.0f m look); "
-                .. "a tick every %d ms on average", c.n, c.ms / c.n, c.max, c.maxR, wt.n > 0 and wt.ms // wt.n or trains.scanMs)
+    watch.lastLook = t
+    watch.looks = watch.looks + 1
+    watch.minute.looks = watch.minute.looks + 1
+    local radius = math.max(30.0, math.min(200.0, d + 25.0))     -- d: to the ray's hit (a car's middle can be 10 m on)
+    local before = trains.removed
+    local took, rep = scanAt(V, radius)
+    watch.minute.removed = watch.minute.removed + (trains.removed - before)
+    if not rep then return end                                   -- the scan failed (said)
+    local cls = tostring(e.className or "?")
+    local rec = rep.offered[key]
+    if rep.released[key] then
+        watch.sawVehicles = true
+        watch.foundFirst = watch.foundFirst + 1
+        if not watch.proven then
+            watch.proven, watch.provenBy = true, rep.released[key].rec
+            log("the base game's trains: the ray watch is proven -- a ray found the base game's train %s (%s) %.0f m away "
+                .. "before any look did, and the %.0f m look it asked for removed it (%.1f ms): a check every %d s from now",
+                tostring(rep.released[key].rec), key, d, radius, took or 0.0, CHECK_MS.proven // 1000)
         end
-        wt.n, wt.ms = 0, 0
-        if trains.minute > 0 or trains.survived > 0 then
-            local parts = {}
-            for r, n in pairs(trains.byRecord) do parts[#parts + 1] = r .. " " .. n end
-            table.sort(parts)
-            log("the base game's trains: %d removed in the last minute (%d in all: %s); %d scan(s), %d refused, %d still "
-                .. "there after a removal, %d failure(s); the world query %s", trains.minute, trains.removed,
-                table.concat(parts, ", "), trains.scans, trains.refused, trains.survived, trains.failures, tostring(trains.layout))
+    elseif rec ~= nil and isTrain(rec) then
+        -- a train the look could not hand back (the scan said why): tried again soon
+        watch.sawVehicles = true
+        watch.ignore[key] = t + REFUSED_MS
+    elseif rec ~= nil then
+        watch.sawVehicles = true
+        watch.notTrain = watch.notTrain + 1
+        watch.ignore[key] = t + NOT_TRAIN_MS
+        if watch.notTrain <= LOG_FIRST then
+            log("the base game's trains: the vehicle a ray found on the rails (%s, %s, %.0f m away) is no train (%s): left "
+                .. "alone, its rays ignored for %d s", cls, key, d, rec ~= "" and rec or "a record Open77 cannot name",
+                NOT_TRAIN_MS // 1000)
         end
-        trains.minute, trains.minuteAt = 0, t
-        c.n, c.ms, c.max, c.maxR = 0, 0.0, 0.0, 0
+    else
+        watch.notOffered = watch.notOffered + 1
+        local n = (watch.unoffered[key] or 0) + 1
+        watch.unoffered[key] = n
+        local ms = NOT_OFFERED_MS[math.min(n, #NOT_OFFERED_MS)]
+        watch.ignore[key] = t + ms
+        if watch.notOffered <= LOG_FIRST then
+            log("the base game's trains: the vehicle a ray found on the rails (%s, %s, %.0f m away) was not in the %.0f m look "
+                .. "(%d vehicle(s) in it; time %d): its rays ignored for %d s", cls, key, d, radius, rep.n or 0, n, ms // 1000)
+        end
+    end
+end
+
+--- the check: a look nobody asked for (near then wide in turn). A train it finds close by that no ray had found: a miss
+local function check(V)
+    local t = nowMs()
+    watch.lastCheck = t
+    watch.checks = watch.checks + 1
+    watch.minute.checks = watch.minute.checks + 1
+    watch.checkLook = watch.checkLook % #SCAN_LOOKS + 1
+    local radius = SCAN_LOOKS[watch.checkLook]
+    local before = trains.removed
+    local took, rep = scanAt(V, radius)
+    watch.minute.removed = watch.minute.removed + (trains.removed - before)
+    -- slow checks stretch the check's interval (until the watch is proven), quick ones bring it back
+    if took and took > SLOW_MS then watch.slow = math.min(CHECK_SLOW_MAX_MS / CHECK_MS.unproven, watch.slow * 1.5)
+    elseif took then watch.slow = math.max(1.0, watch.slow * 0.8) end
+    if not rep then return end
+    local ids = {}
+    for id in pairs(rep.released) do ids[#ids + 1] = id end
+    table.sort(ids)
+    for _, id in ipairs(ids) do
+        local g = rep.released[id]
+        if watch.seenAt[id] then
+            if not watch.proven then                             -- a ray had found it (its look not run yet): proven
+                watch.proven, watch.provenBy = true, g.rec
+                log("the base game's trains: the ray watch is proven -- a ray had found the base game's train %s (%s) "
+                    .. "before the check removed it: a check every %d s from now", tostring(g.rec), id, CHECK_MS.proven // 1000)
+            end
+        elseif g.d >= 0 and g.d <= MISS_R then
+            watch.misses = watch.misses + 1
+            log("the base game's trains: the check (%.0f m) found the base game's train %s (%s) %.0f m away that no ray had "
+                .. "found -- a miss (%d so far%s)", radius, tostring(g.rec), id, g.d, watch.misses,
+                watch.proven and "; the rays have found trains first before" or "")
+            if not watch.proven and watch.misses >= BLIND_AFTER then
+                timedNow(("the rays found none of the %d trains the checks found close by: they do not see the base "
+                    .. "game's trains here"):format(watch.misses))
+                return
+            end
+        end
+    end
+end
+
+--- one watch tick: RAYS_PER_TICK rays across the rails near the player (RAYS_PER_FRAME a frame), round the spots in
+--- turn (each way in turn); a look when a ray finds a vehicle of the game's own there, else the check when it is due
+local function watchStep(V, W)
+    if type(V) ~= "table" or type(V.adoptable) ~= "function" or type(V.releaseAdopted) ~= "function" then
+        trainFailed("the scan", "Open77.vehicles.adoptable / releaseAdopted not in this game")
+        return 5000
+    end
+    local near, p = byRails()
+    housekeeping()
+    if not near or not p then
+        trains.skipped = trains.skipped + 1
+        return 1000
+    end
+    if trains.layout ~= "proven" then proveLayout("before the watch") end
+    local spots = nearSpots(p)
+    local found, fkey, fd = nil, nil, nil
+    local n = math.min(RAYS_PER_TICK, #spots)
+    local spent = 0.0
+    for j = 1, n do
+        watch.cursor = watch.cursor + 1
+        if watch.cursor > #spots then watch.cursor, watch.flip = 1, not watch.flip end
+        local t0 = clockMs()
+        local ok, r = castAcross(W, spots[watch.cursor], watch.flip)
+        spent = spent + (clockMs() - t0)
+        watch.rays = watch.rays + 1
+        watch.minute.rays = watch.minute.rays + 1
+        if not ok then
+            watch.rayFails, watch.failRun = watch.rayFails + 1, watch.failRun + 1
+            if r ~= watch.lastRayWhy then
+                watch.lastRayWhy = r
+                log("the base game's trains: a ray failed: %s (%d failure(s) so far)", tostring(r), watch.rayFails)
+            end
+            if watch.failRun >= RAY_FAILS_OFF then
+                timedNow(("%d rays in a row failed: %s"):format(watch.failRun, tostring(r)))
+                return WATCH_MS
+            end
+        else
+            watch.failRun = 0
+            local e = gameVehicle(r)
+            if e then
+                local key = engineKey(e.engineEntity)
+                local t = nowMs()
+                local g = trains.gone[key]
+                if (watch.ignore[key] or 0) <= t and not (g and t - (g.last or g.at) < GONE_GRACE_MS) then
+                    local hp = (type(r.position) == "table" and r.position) or (type(e.position) == "table" and e.position) or nil
+                    -- the scan measures from the player in 3D (elevated rails over a street): so does this
+                    local d = hp and math.sqrt((hp.x - p.x) ^ 2 + (hp.y - p.y) ^ 2 + ((tonumber(hp.z) or p.z) - (p.z or 0)) ^ 2)
+                        or (tonumber(e.distance) or 100.0)
+                    watch.seenAt[key] = t
+                    watch.hits = watch.hits + 1
+                    watch.minute.hits = watch.minute.hits + 1
+                    if not found or d < fd then found, fkey, fd = e, key, d end
+                end
+            end
+        end
+        if j % RAYS_PER_FRAME == 0 and j < n then Wait(0) end
+    end
+    local m = watch.minute
+    m.ms = m.ms + spent
+    if spent > m.max then m.max = spent end
+    local t = nowMs()
+    if found and t - watch.lastLook >= LOOK_GAP_MS then
+        if watch.logged < LOG_FIRST then
+            watch.logged = watch.logged + 1
+            log("the base game's trains: a ray found a vehicle of the game's own on the rails %.0f m away (%s, %s): a look",
+                fd, tostring(found.className), fkey)
+        end
+        lookFor(V, found, fkey, fd)
+    elseif watch.lastCheck == nil or t - watch.lastCheck >= checkMs() then
+        check(V)
+    end
+    return WATCH_MS
+end
+
+--- the watch or the timed looks: the watch unless config.vanilla.trainWatch is false, the game has no ray, no rails are
+--- known or the watch was given up
+local function modeNow()
+    local W = type(Open77) == "table" and Open77.world or nil
+    if watch.gaveUp then return "timed", watch.gaveUp end
+    if trains.watchConfig == false then return "timed", "config.vanilla.trainWatch is false" end
+    if type(W) ~= "table" or type(W.raycast) ~= "function" then return "timed", "this game has no Open77.world.raycast" end
+    if SPOTS.n == 0 then return "timed", "no rails known" end
+    return "watch", nil
+end
+
+local function announce()
+    if watch.mode == "watch" then
+        log("the base game's trains: watched for along the city's NCART rails (r36.5): rays across the rails at %d spots "
+            .. "(every %.0f m along the lines, the rails they share once; %d cells of %.0f m), those within %.0f m of the "
+            .. "player, %d rays every %d ms (%d a frame), %.1f m over the rails, %.0f m each side; a look (the vehicle scan) only "
+            .. "when a ray finds a vehicle of the game's own on the rails, and a check by the rails (%.0f m then %.0f m in turn) "
+            .. "every %d s until a ray finds a vehicle, every %d s until a ray finds a train first (stretched up to %d s while "
+            .. "slow), then every %d s; by the rails only (within %.0f m of a line's path), never on the station; the census "
+            .. "on /cp_vanilla census", SPOTS.n, SPOT_M, SPOTS.cells, SPOT_CELL, WATCH_R, RAYS_PER_TICK, WATCH_MS,
+            RAYS_PER_FRAME, RAY_UP, RAY_HALF, SCAN_LOOKS[1], SCAN_LOOKS[2], CHECK_MS.unproven // 1000,
+            CHECK_MS.vehicles // 1000, CHECK_SLOW_MAX_MS // 1000, CHECK_MS.proven // 1000, RAILS_M)
+    else
+        log("the base game's trains: looked for and removed by the city's NCART rails only (within %.0f m of a line's path: "
+            .. "%d cells of %.0f m), never on the station: the timed looks (%s): one look a tick, %.0f m then %.0f m in turn, "
+            .. "a tick every %d ms (every %d ms for %d s after a train is found, up to %d ms while the looks take over %.0f ms); "
+            .. "the census on /cp_vanilla census", RAILS_M, RAILS_N, CELL, tostring(watch.why), SCAN_LOOKS[1], SCAN_LOOKS[2],
+            trains.scanMs, HURRY_MS, HURRY_FOR_MS // 1000, SLOW_MAX_MS, SLOW_MS)
     end
 end
 
@@ -364,17 +760,25 @@ local function startTrains()
     trains.gen = (trains.gen or 0) + 1
     local gen = trains.gen
     CreateThread(function()
-        log("the base game's trains: looked for and removed by the city's NCART rails only (within %.0f m of a line's path: "
-            .. "%d cells of %.0f m), never on the station: one look a tick, %.0f m then %.0f m in turn, a tick every %d ms (every "
-            .. "%d ms for %d s after a train is found, up to %d ms while the looks take over %.0f ms); the census on /cp_vanilla census",
-            RAILS_M, RAILS_N, CELL, SCAN_LOOKS[1], SCAN_LOOKS[2], trains.scanMs, HURRY_MS, HURRY_FOR_MS // 1000, SLOW_MAX_MS, SLOW_MS)
         while trains.running and trains.gen == gen and POLICY.metroTrains ~= true do
-            local ok, err = pcall(sweepTrains)
-            if not ok then trainFailed("the sweep", err) end
-            local wait = trains.scanMs
-            if trains.foundAt and nowMs() - trains.foundAt < HURRY_FOR_MS then wait = math.min(wait, HURRY_MS)
-            else wait = math.floor(math.min(SLOW_MAX_MS, trains.scanMs * trains.slow)) end
-            if trains.near then trains.waits.n, trains.waits.ms = trains.waits.n + 1, trains.waits.ms + wait end
+            local mode, why = modeNow()
+            if mode ~= watch.mode then
+                watch.mode, watch.why = mode, why
+                trains.where = nil                                   -- the place said again, in the mode's words
+                announce()
+            end
+            local wait
+            if mode == "watch" then
+                local ok, res = pcall(watchStep, Open77.vehicles, Open77.world)
+                if not ok then trainFailed("the watch", res) wait = WATCH_MS else wait = tonumber(res) or WATCH_MS end
+            else
+                local ok, err = pcall(sweepTrains)
+                if not ok then trainFailed("the sweep", err) end
+                wait = trains.scanMs
+                if trains.foundAt and nowMs() - trains.foundAt < HURRY_FOR_MS then wait = math.min(wait, HURRY_MS)
+                else wait = math.floor(math.min(SLOW_MAX_MS, trains.scanMs * trains.slow)) end
+                if trains.near then trains.waits.n, trains.waits.ms = trains.waits.n + 1, trains.waits.ms + wait end
+            end
             Wait(wait)
         end
         if trains.gen == gen then trains.running = false end
@@ -431,6 +835,7 @@ RegisterNetEvent("crystal_palace:vanilla", function(msg)
     end
     local ms = tonumber(msg.trainScanMs)
     if ms and ms >= 500 and ms <= 10000 then trains.scanMs = math.floor(ms) end
+    if type(msg.trainWatch) == "boolean" then trains.watchConfig = msg.trainWatch end   -- r36.5: false: the timed looks
     if changed or not last.answered then
         last.answered = true
         apply("the server's config.vanilla")
@@ -443,11 +848,20 @@ RegisterCommand("cp_vanilla", function(_, args)
         if not ok then log("the base game's trains: no census: %s", tostring(why)) end
         return
     end
+    local w
+    if watch.mode == "watch" then
+        w = ("the ray watch (%s): %d spot(s) near of %d, %d ray(s) (%d failed), %d vehicle(s) found on the rails, %d look(s) "
+            .. "they asked for (%d train(s) first, %d no train, %d not in the look), %d check(s) (one every %d s now), %d "
+            .. "miss(es)"):format(proofText(), #watch.near, SPOTS.n, watch.rays, watch.rayFails, watch.hits, watch.looks,
+            watch.foundFirst, watch.notTrain, watch.notOffered, watch.checks, checkMs() // 1000, watch.misses)
+    else
+        w = ("the timed looks (%s)"):format(tostring(watch.why or "not started"))
+    end
     log("%s: quest tracker %s, radioport %s, metro gates' prompts %s, the base game's trains %s (%d scan(s), %d seen, "
         .. "%d removed, %d refused, %d still there after a removal, %d failure(s); the world query %s, %d census(es); "
-        .. "%s; %d tick(s) skipped away from the rails)%s",
+        .. "%s; %d tick(s) skipped away from the rails); %s%s",
         VERSION, tostring(last.questTracker), tostring(last.radioport), tostring(last.metroGates), tostring(last.metroTrains),
         trains.scans, trains.seen, trains.removed, trains.refused, trains.survived, trains.failures, tostring(trains.layout),
         trains.census.runs, trains.near == nil and "not looked yet" or (trains.near and "near the rails" or "away from the rails"),
-        trains.skipped, last.answered and "" or " (the server has not answered)")
+        trains.skipped, w, last.answered and "" or " (the server has not answered)")
 end, false)

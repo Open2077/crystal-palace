@@ -1487,9 +1487,10 @@ H.run(H.now + 100)
 local vpol = nil
 for i = vmark, #H.sent do local m = H.sent[i] if m.name == "crystal_palace:vanilla" and m.to == 1 then vpol = m.payload end end
 check("r36 vanilla: a game is told config.vanilla -- the quest tracker, the radioport, the metro gates' prompts and the "
-    .. "base game's trains all off, the trains looked for every half second (r36.2; logged once a player)",
+    .. "base game's trains all off; r36.5: the rails watched by rays (the timed looks, their fallback, every 2.5 s; logged "
+    .. "once a player)",
     vpol and vpol.questTracker == false and vpol.radioport == false and vpol.metroGates == false and vpol.metroTrains == false and
-    vpol.trainScanMs == 2500 and H.count("vanilla: player 1's game %(0%.31%.0%) told: quest tracker off, radioport off, the metro gates' prompts off, the base game's trains off %(removed round every player%)") == 1,
+    vpol.trainScanMs == 2500 and vpol.trainWatch == true and H.count("vanilla: player 1's game %(0%.31%.0%) told: quest tracker off, radioport off, the metro gates' prompts off, the base game's trains off %(removed round every player: the rails watched by rays, a look when they find a vehicle%)") == 1,
     vpol)
 
 check("no task errors", (H.errors or 0) == 0, H.errors)

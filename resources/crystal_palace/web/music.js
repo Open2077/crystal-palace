@@ -16,7 +16,17 @@
  * instead of left silent: an error YouTube can get over (5, not "gone" or "not allowed here") or a load still buffering
  * or unstarted 10 s after it was asked for loads it again -- from its start when the palace's place failed (then not in
  * step with the others, and said so), else a few seconds on from where it stopped -- up to 3 times in 10 minutes; then
- * the error goes to the game as before. Each recovery is logged, with why. And an error stops the watchdog's asks. */
+ * the error goes to the game as before. Each recovery is logged, with why. And an error stops the watchdog's asks.
+ *
+ * r36.5 (0.31.4): the owner: tracks "freeze and play" and are not played through. A buffering is not called stuck while
+ * the video still moves on, and a load not playing gets 30 s (r36.4: 10 s -- a long mix's place can take that long), so
+ * the page no longer jumps on by itself where YouTube would have caught up; each stall (playing -> buffering -> playing)
+ * is said with how long it lasted and where; every 30 s while it plays: where it is, how much is buffered ahead, the
+ * quality, and the stalls of the last minute (the page is painted 30 times a second now: client/music.lua). The volume
+ * no longer calls unMute on every step of a fade (only when muted). And a video seen for the first time (its length not
+ * known yet: loaded from its start to learn it, then loaded again at the palace's place) is silent until it plays at
+ * the palace's place: its first seconds and the jump (a freeze, then the music again elsewhere) are no longer heard --
+ * 10 s at most, then heard from where it is. */
 (function () {
   "use strict";
   var O = window.Open77;
@@ -28,7 +38,9 @@
   // ------------------------------------------------------------------ the player
   var M = { api: false, loading: false, player: null, ready: false, want: null, cur: null, vol: 0, target: 0, fade: null,
             synced: false, startedAt: 0, erred: false, durs: {},
-            stallMs: 10000 };    // r36.4: a load not playing after this long (a buffering: twice this) is tried again
+            stallMs: 30000,      // r36.5: a load not playing (or a buffering with no progress) this long is tried again
+            quietMaxMs: 10000,   // r36.5: a first video silent until in step with the palace -- this long at most
+            stalls: [] };        // r36.5: the stalls' ends and lengths, for the 30 s status line
   var STATES = { "-1": "unstarted", 0: "ended", 1: "playing", 2: "paused", 3: "buffering", 5: "cued" };
   var ERRORS = { 2: "a bad video id", 5: "this player cannot play it", 100: "the video is gone or private",
                  101: "its owner does not allow it to be played on other sites", 150: "its owner does not allow it to be played on other sites" };
@@ -97,11 +109,21 @@
         onStateChange: function (e) {
           var st = STATES[e.data] || String(e.data);
           var w = M.cur;
+          var prev = M.state;
           M.state = st;
           var at = safe(function () { return M.player.getCurrentTime(); });
           emit("music:state", { state: st, video: w && w.video, list: w && w.list, at: at });
           if (w) {
             if (e.data === 3) { if (!w.bufferingAt) w.bufferingAt = Date.now(); } else w.bufferingAt = 0;
+            // r36.5: a stall -- playing, then buffering, then playing again -- timed and said
+            if (e.data === 3 && prev === "playing" && !w.loadAt) { w.stallFrom = Date.now(); w.stallPos = at; }
+            if (e.data === 1 && w.stallFrom) {
+              var ms = Date.now() - w.stallFrom;
+              w.stallFrom = 0;
+              M.stalls.push({ t: Date.now(), ms: ms });
+              while (M.stalls.length && Date.now() - M.stalls[0].t > 60000) M.stalls.shift();
+              if (ms >= 300) log("a stall: " + (ms / 1000).toFixed(1) + " s at " + clock(w.stallPos) + " (" + M.stalls.length + " in the last minute)");
+            }
             if (e.data === 1) {
               w.lastGood = at;
               if (w.loadAt) {
@@ -113,6 +135,8 @@
             }
           }
           if (e.data === 1 && w && w.video && !w.list && !M.synced) sync(w);
+          // r36.5: silent until in step: heard once it plays at the palace's place (or its sync load gave way to another)
+          if (e.data === 1 && w && w.quiet && !(w.loadAt && w.loading === "sync")) unquiet(w, null);
           if (e.data === 0 && w && w.video && !w.list) { M.player.seekTo(0, true); M.player.playVideo(); }    // a video loops
         },
         onError: function (e) {
@@ -140,15 +164,22 @@
       if (M.erred) { clearInterval(M.watchdog); M.watchdog = null; return; }       // r36.4: said once, not asked again
       var code = safe(function () { return M.player.getPlayerState(); });
       var st = STATES[String(code)] || String(code);
-      // r36.4: a load that does not reach "playing", or a buffering that does not end, is tried again
+      // r36.4: a load that does not reach "playing", or a buffering that does not end, is tried again -- r36.5: only a
+      // buffering with no progress (the video not moving on) for M.stallMs, and a load after M.stallMs (30 s)
       var now = Date.now();
+      if (w.quiet && now - (w.quietAt || now) > M.quietMaxMs) {
+        unquiet(w, "not in step with the palace " + Math.round(M.quietMaxMs / 1000) + " s after it was asked for: heard from where it is");
+      }
+      var ct = safe(function () { return M.player.getCurrentTime(); });
+      if (ct != null && (w.progAt == null || Math.abs(ct - w.progAt) > 0.25)) { w.progAt = ct; w.progT = now; }
       if (w.video && !w.list && canRecover(w)) {
         if (w.loadAt && st !== "playing" && now - w.loadAt > M.stallMs) {
           recover(w, "still " + st + " " + Math.round((now - w.loadAt) / 1000) + " s after the load at " + clock(w.loadFrom));
           return;
         }
-        if (!w.loadAt && st === "buffering" && w.bufferingAt && now - w.bufferingAt > M.stallMs * 2) {
-          recover(w, "buffering for " + Math.round((now - w.bufferingAt) / 1000) + " s");
+        if (!w.loadAt && st === "buffering" && w.bufferingAt && now - w.bufferingAt > M.stallMs &&
+            w.progT && now - w.progT > M.stallMs) {
+          recover(w, "buffering for " + Math.round((now - w.bufferingAt) / 1000) + " s, not moving on");
           return;
         }
       }
@@ -165,14 +196,28 @@
       safe(function () { M.player.playVideo(); });
     }, 2500);
   }
-  setInterval(function () {
-    if (!M.cur || !M.player || !M.ready || M.state !== "playing") return;
+  // r36.5: every 30 s while it plays: where, how much buffered ahead, the quality, the volume, the last minute's stalls
+  M.status = function () {
+    if (!M.cur || !M.player || !M.ready || M.state !== "playing") return null;
     var t = safe(function () { return M.player.getCurrentTime(); });
+    var dur = safe(function () { return M.player.getDuration(); }) || 0;
+    var frac = safe(function () { return M.player.getVideoLoadedFraction(); });
+    var q = safe(function () { return M.player.getPlaybackQuality(); });
     var muted = safe(function () { return M.player.isMuted(); });
     var vol = safe(function () { return M.player.getVolume(); });
-    log("playing " + (M.cur.list ? "the playlist " + M.cur.list : "the video " + M.cur.video) + " at " + (t == null ? "?" : Math.round(t)) +
-      " s, its volume " + (vol == null ? "?" : vol) + (muted ? " (muted)" : ""));
-  }, 60000);
+    while (M.stalls.length && Date.now() - M.stalls[0].t > 60000) M.stalls.shift();
+    var stallMs = 0;
+    M.stalls.forEach(function (x) { stallMs += x.ms; });
+    var ahead = (frac != null && dur > 0 && t != null) ? Math.max(0, frac * dur - t) : null;
+    var line = "playing " + (M.cur.list ? "the playlist " + M.cur.list + (safe(function () { return " (track " + (M.player.getPlaylistIndex() + 1) + ")"; }) || "") :
+      "the video " + M.cur.video) + " at " + (t == null ? "?" : clock(t)) + (dur ? " of " + clock(dur) : "") +
+      ", " + (ahead == null ? "?" : Math.round(ahead)) + " s buffered ahead, quality " + (q || "?") +
+      ", its volume " + (vol == null ? "?" : vol) + (muted ? " (muted)" : "") +
+      "; " + M.stalls.length + " stall(s) in the last minute" + (M.stalls.length ? " (" + (stallMs / 1000).toFixed(1) + " s in all)" : "");
+    log(line);
+    return line;
+  };
+  setInterval(function () { M.status(); }, 30000);
   function safe(f) { try { return f(); } catch (e) { return null; } }
 
   // where in a video the palace is now: it loops from the moment it was set (the server's clock)
@@ -232,9 +277,17 @@
     watch(w);
   }
 
+  // r36.5: the first video's silence ends: faded in to its volume
+  function unquiet(w, why) {
+    if (!w || !w.quiet) return;
+    w.quiet = false;
+    if (why) log(why);
+    if (M.cur === w) fadeTo(w.volume, w.fadeMs || 1200);
+  }
+
   function setVol(v) {
     M.vol = v;
-    if (M.player && M.ready) safe(function () { M.player.setVolume(Math.round(v)); if (v > 0) M.player.unMute(); });
+    if (M.player && M.ready) safe(function () { M.player.setVolume(Math.round(v)); if (v > 0 && M.player.isMuted()) M.player.unMute(); });
   }
   function fadeTo(target, ms, then) {
     clearInterval(M.fade);
@@ -265,10 +318,13 @@
       log("loading it at the palace's place in it: " + clock(at) + " of " + clock(M.durs[w.video]));
       loadAt(w, at, "sync");
     } else {
+      // r36.5: its length not known yet: loaded from its start to learn it, then at the palace's place -- silent till then
+      w.quiet = !!(w.since && w.now);
+      w.quietAt = Date.now();
       M.player.loadVideoById({ videoId: w.video, startSeconds: 0 });
     }
     safe(function () { M.player.unMute(); });
-    fadeTo(w.volume, w.fadeMs || 1200);
+    if (!w.quiet) fadeTo(w.volume, w.fadeMs || 1200);
     watch(w);
   }
 
@@ -287,7 +343,11 @@
 
   var handlers = {
     "music:play": play,
-    "music:volume": function (m) { if (M.want) M.want.volume = Number(m.volume) || 0; if (M.cur) fadeTo(Number(m.volume) || 0, 600); },
+    "music:volume": function (m) {
+      var v = Number(m.volume) || 0;
+      if (M.want) M.want.volume = v;
+      if (M.cur) { M.cur.volume = v; if (!M.cur.quiet) fadeTo(v, 600); }        // r36.5: a silent first video keeps it for later
+    },
     "music:stop": function (m) {
       M.want = null;
       fadeTo(0, (m && m.fadeMs) || 1200, function () { if (!M.want && M.player && M.ready) { safe(function () { M.player.stopVideo(); }); M.cur = null; } });

@@ -514,6 +514,13 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
                               "game's trains removed round the player; the server's config.vanilla; r36.3: only near the "
                               "city's rails, timed)", "vanilla_client_test.lua",
                               ("shared/citycart_data.lua", "shared/citycart.lua", "client/vanilla.lua")),
+                             ("client vanilla watch (r36.5: the rails watched by rays, the vehicle scan only when a ray finds a "
+                              "vehicle there; the check, the proof, a car, a vehicle not in the look, a train that stays, "
+                              "this server's own, the config, failing rays)", "vanilla_watch_test.lua",
+                              ("shared/citycart_data.lua", "shared/citycart.lua", "client/vanilla.lua")),
+                             ("client vanilla watch (r36.5: rays that never see the trains -- the checks find them, three "
+                              "misses, the timed looks)", "vanilla_watch_test.lua",
+                              ("shared/citycart_data.lua", "shared/citycart.lua", "client/vanilla.lua")),
                              ("client map (r29: the palace's map at its boards and /palacemap)", "maps_client_test.lua",
                               ("client/maps.lua",)),
                              ("client city timetable (r33: NCART in Night City -- the game's own network, six lines, one train "
@@ -607,6 +614,8 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
         lua.execute("AIRLOCK_CLIENT_MODE = 'pageaudio'")
     if "spawn menu" in title and "without NativeUI" in title:     # r36
         lua.execute("SPAWN_CLIENT_MODE = 'noui'")
+    if "vanilla watch" in title and "never see the trains" in title:   # r36.5
+        lua.execute("VANILLA_WATCH_MODE = 'blind'")
     lua.execute("RESOURCE_DIR = %s" % json.dumps(os.path.abspath(res)))
     load(lua, os.path.join(res, "shared/station.lua"), "shared/station.lua")
     if title.startswith("server"):
@@ -643,6 +652,8 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
         logname = "server-ncart-join36-test.log"
     if title.startswith("client vanilla"):    # r36: the base game's pieces off
         logname = "client-vanilla-test.log"
+    if title.startswith("client vanilla watch"):   # r36.5: the ray watch
+        logname = "client-vanilla-watch" + ("-blind" if "never see the trains" in title else "") + "-test.log"
     if " music " in title:                    # r36: the palace's music
         logname = title.split(" ")[0] + "-music-test.log"
     if "opera seats" in title:                # r36: the opera's seats

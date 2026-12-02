@@ -361,9 +361,13 @@ CrystalPalace.config = {
         radioport = false,
         metroGates = false,
         metroTrains = false,
-        trainScanMs = 2500,                  -- how often each game looks round its player for the base game's trains, by the
-                                             -- rails only (r36.4: 2500, one look a tick -- 60 m, then 150 m; r36.2/r36.3:
-                                             -- 500, two looks: each look is the engine's whole targeting search)
+        trainWatch = true,                   -- r36.5: each game watches the rails near its player with rays across them and
+                                             -- runs the vehicle scan (the engine's whole targeting search) only when a ray
+                                             -- finds a vehicle there (and a check now and then); false: the timed looks
+        trainScanMs = 2500,                  -- the timed looks (without the watch, or when its rays fail or cannot see the
+                                             -- trains): how often each game looks round its player for the base game's
+                                             -- trains, by the rails only (r36.4: 2500, one look a tick -- 60 m, then 150 m;
+                                             -- r36.2/r36.3: 500, two looks)
     },
 
     -- r28b (0.21.0): the palace's CCTV (server/cctv.lua). Security cameras round the palace (layout.cctv.cameras: one in
