@@ -391,8 +391,20 @@ lamp(-15001.8, -5008.0, MT_Z + 3.6, 650, 8, "maintenance lobby light", temp=5200
 lamp(-14993.2, -5008.0, MT_Z + 3.6, 650, 8, "maintenance lobby light", temp=5200)
 for _y in (-5007.6, -5009.4):           # fuse boxes on the east wall
     prop(FUSE_BOX18, LB_X1 - 0.005, _y, MT_Z + 1.45, yaw=90.0, name="maintenance fuse box")
-prop(CAMERA18, LB_X0 + 0.45, Y_N + 0.45, MT_CEIL - 0.02, yaw=_m18.degrees(_m18.atan2(_dxy18[1] - (Y_N + 0.45), _dxy18[0] - (LB_X0 + 0.45))) - 180.0,
-     name="maintenance security camera")
+R18_LAYOUT["cameras"] = []        # r36: the level's three security cameras (their mounts) for the CCTV (build28b)
+
+
+def cam18(x, y, yaw, area, pitch):
+    """A security camera under the ceiling: its bracket (the mesh's local +x end) along yaw, its lens the other way,
+    tilted down by pitch degrees (r36: roll = pitch, as build28b's; it hung level before). Its mount goes to the
+    layout: build28b makes it one of the CCTV's cameras ("MAKE SCREENS WORK FOR CAMERAS DOWN HERE TOO")."""
+    prop(CAMERA18, x, y, MT_CEIL - 0.02, yaw=yaw, roll=pitch, name="maintenance security camera")
+    R18_LAYOUT["cameras"].append({"area": area, "x": round(x, 3), "y": round(y, 3), "z": round(MT_CEIL - 0.02, 3),
+                                  "yaw": round(yaw, 3), "pitch": pitch})
+
+
+cam18(LB_X0 + 0.45, Y_N + 0.45, _m18.degrees(_m18.atan2(_dxy18[1] - (Y_N + 0.45), _dxy18[0] - (LB_X0 + 0.45))) - 180.0,
+      "lobby", -24.0)
 sign18("MAINTENANCE", -14997.5, Y_N + 0.06, MT_Z + 3.55, 0.0, scale=1.25)
 sign18("STAFF ONLY", -14997.5, Y_N + 0.06, MT_Z + 3.12, 0.0, scale=0.9, app="moth_bar_red")
 sign18("GRAND LIFT", -14997.5, Y_N - 0.06, MT_Z + 3.5, 180.0, scale=1.0)
@@ -417,7 +429,7 @@ prop(FUSE_BOX18, X_CW + 0.005, -5022.4, MT_Z + 1.5, yaw=-90.0, name="maintenance
 prop(PANEL_A18, X_CW + 0.127, -5026.4, MT_Z + 1.55, yaw=0.0, name="maintenance security panel")
 prop(PANEL_B18, X_CE - 0.005, -5027.5, MT_Z + 1.55, yaw=180.0, name="maintenance security panel")
 prop(PANEL_B18, X_CE - 0.005, -5019.0, MT_Z + 1.55, yaw=180.0, name="maintenance security panel")
-prop(CAMERA18, -14997.5, Y_S + 0.45, MT_CEIL - 0.02, yaw=-90.0, name="maintenance security camera")
+cam18(-14997.5, Y_S + 0.45, -90.0, "corridor", -14.0)
 prop(CLEAN18 % "wet_sign_a", X_CE - 0.7, -5025.2, MT_Z, yaw=30.0, name="maintenance wet floor sign")
 # the signs over the doors (corridor side)
 for _txt, _x, _y, _yaw in (("SECURITY", X_CW + 0.06, -5017.0, -90.0), ("SERVER ROOM", X_CW + 0.06, -5031.0, -90.0),
@@ -428,10 +440,13 @@ for _txt, _x, _y, _yaw in (("SECURITY", X_CW + 0.06, -5017.0, -90.0), ("SERVER R
 # ---- the security office (x -15012..-15000, y -5024..-5012; its door in the east wall at y -5017)
 # the camera wall (west): 4 x 3 screens, its name over them
 _scr18 = 0
+R18_LAYOUT["camera_wall"] = []    # r36: the wall's screens (their faces: middle, normal, size) for the CCTV (build28b)
 for _ci, _yc in enumerate((-5015.3, -5017.1, -5018.9, -5020.7)):
     for _ri, _zb in enumerate((0.9, 1.9, 2.9)):
         xy_put(SCREEN, X_W + 0.06, _yc, MT_Z + _zb, yaw=-90.0, scale=(1.7 / 1.5, 1, 0.95), anchor=(-0.75, 0.05, 0),
                app="default" if (_ci + _ri) % 3 == 0 else "default_dim", name="maintenance camera screen")
+        R18_LAYOUT["camera_wall"].append({"col": _ci, "row": _ri, "x": round(X_W + 0.06, 3), "y": _yc,
+                                          "z": round(MT_Z + _zb + 0.475, 3), "nx": 1.0, "ny": 0.0, "w": 1.7, "h": 0.95})
         _scr18 += 1
 sign18("SECURITY", X_W + 0.08, -5018.0, MT_Z + 3.95, -90.0, scale=0.9)
 lamp(X_W + 1.6, -5018.0, MT_Z + 2.4, 500, 6, "maintenance camera wall glow", color=BLUE18)
@@ -443,8 +458,12 @@ xy_put(CHAIR_CORPO, _sdx + 1.2, _sdy, MT_Z, yaw=90.0, name="maintenance security
 for _dy in (-0.75, 0.0, 0.75):
     xy_put(MONITOR, _sdx + 0.25, _sdy + _dy, MT_Z + 0.81 + 0.21, yaw=90.0, name="maintenance security desk screen")
 # the Arasaka security consoles along the north wall, facing in, two chairs
-prop(CONSOLE_C18, -15011.7, Y_N - 0.01, MT_Z, yaw=180.0, name="maintenance security console")
-prop(CONSOLE_C18, -15009.65, Y_N - 0.01, MT_Z, yaw=180.0, name="maintenance security console")
+# r36 (the owner: "MAINTENANCE LEVER - SCREENS BACKWARDS IN SECURITY"): the two low consoles (arasaka_control_panel_c,
+# x -2.0..0, y 0..0.76 about their pivot) stood at yaw 180 with their fronts to the wall and their vented backs to the
+# room; at yaw 0 their fronts face the room (south) -- the same x span, their backs on the wall. The tall one (_d, its
+# screens) was right.
+prop(CONSOLE_C18, -15011.7 + 2.004, Y_N - 0.77, MT_Z, yaw=0.0, name="maintenance security console")
+prop(CONSOLE_C18, -15009.65 + 2.004, Y_N - 0.77, MT_Z, yaw=0.0, name="maintenance security console")
 prop(CONSOLE_D18, -15007.6, Y_N - 0.05, MT_Z, yaw=180.0, name="maintenance security console")
 solid18(-15011.72, Y_N - 1.36, -15005.58, Y_N, 1.3, "maintenance security consoles")
 for _x in (-15010.7, -15008.65):
@@ -457,7 +476,7 @@ for _x in (-15008.2, -15007.2):
 for _x in (-15005.6, -15005.0, -15004.4):          # their fronts (local +x) to the room (north)
     prop(WLOCKER18, _x, Y_SV + 0.263, MT_Z, yaw=90.0, name="maintenance weapon locker")
 solid18(-15005.9, Y_SV, -15004.1, Y_SV + 0.52, 2.0, "maintenance weapon lockers")
-prop(CAMERA18, X_CW - 0.45, Y_SV + 0.45, MT_CEIL - 0.02, yaw=-45.0, name="maintenance security camera")
+cam18(X_CW - 0.45, Y_SV + 0.45, -45.0, "security office", -26.0)
 ceil_light(-15006.0, -5015.2, 5.0, 0.6, "maintenance security office ceiling light")
 ceil_light(-15006.0, -5021.0, 5.0, 0.6, "maintenance security office ceiling light")
 lamp(-15006.0, -5015.5, MT_Z + 3.7, 600, 8, "maintenance security office light", temp=5200)

@@ -9,7 +9,7 @@
 -- The models (cards, chips, dice, the ball, the dealer button, the pucks, the roulette layout and the baccarat felt)
 -- come with the casino's packages (crystal_palace_casino and crystal_palace_world): nothing to preload here.
 resource "crystal_palace_games"
-version "1.2.0"
+version "1.3.0"
 auto_start true
 
 -- the tables (generated with the world build), the rules, the settings: both sides
@@ -18,6 +18,10 @@ shared_script "shared/rules.lua"
 shared_script "shared/config.lua"
 -- r29: pool -- the table, the balls' physics and the 8-ball rack (the server simulates, the games replay)
 shared_script "shared/pool.lua"
+-- r36: the slot machines -- every machine (generated with the world build), then the four games, their reels, lines and
+-- paytables (the server spins, the screen draws); shared/slots.lua makes the machines one-seat tables
+shared_script "shared/slots_data.lua"
+shared_script "shared/slots.lua"
 server_script "server/main.lua"
 server_script "server/wallet.lua"
 server_script "server/blackjack.lua"
@@ -26,12 +30,13 @@ server_script "server/roulette.lua"
 server_script "server/craps.lua"
 server_script "server/poker.lua"
 server_script "server/pool.lua"
+server_script "server/slots.lua"
 client_script "client/main.lua"
 client_script "client/camera.lua"
 client_script "client/props.lua"
 
 -- the table's screen: client/main.lua makes it itself (layer menu, kept visible: it hides its own content)
-web_files { "web/index.html", "web/style.css", "web/app.js", "web/pool.js", "web/cards/*.webp" }
+web_files { "web/index.html", "web/style.css", "web/app.js", "web/pool.js", "web/slots.js", "web/cards/*.webp" }
 web_ui_auto_create false
 
 -- network.events: the asks and the table's play (and Open77.notifications for command replies);

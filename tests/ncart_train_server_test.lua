@@ -155,7 +155,7 @@ end
 
 H.run(H.now + 500)
 check("r30 ncart server: the start line says the rides are in the train", H.find(
-    "ncart: 0%.29%.0: 4 lines, 24 stations, 28 seats in the car %(sector NCR%); trains 20 m/s, 1%.2 m/s2, 20 s at a stop; rides in "
+    "ncart: 0%.31%.0: 4 lines, 24 stations, 28 seats in the car %(sector NCR%); trains 20 m/s, 1%.2 m/s2, 20 s at a stop; rides in "
     .. "the train %(the body moved by the rider's game every frame; by this server every 2000 ms if not%)") ~= nil)
 
 -- the shared schedule: the same line in one leg; another line in eleven, the car's way continuous but for the change
@@ -167,9 +167,14 @@ check("r30 ncart shared: the same line: one leg in the train, its stops, the end
 local sch2 = NC.rideSchedule("NC5", "NC15", 1, 6000)
 local kinds = {}
 for _, g in ipairs(sch2 and sch2.legs or {}) do kinds[#kinds + 1] = g.kind end
-check("r30 ncart shared: another line: the train, its spur, the bay, the traverser, the lift, the other bay and spur, the "
-    .. "hold, the other line's train", table.concat(kinds, ",") == "line,spur,bay,traverse,lift,traverse,bay,spur,hold,line",
-    table.concat(kinds, ","))
+local kj = table.concat(kinds, ",")
+check("r36 ncart shared: another line: the train, its spur, the bay, the traverser, the lift, the other bay and spur, (the "
+    .. "signal,) back onto the other line, changing ends, on by itself -- express or coupled behind that line's train 1",
+    (kj == "line,spur,bay,traverse,lift,traverse,bay,spur,back,turn,run" or
+     kj == "line,spur,bay,traverse,lift,traverse,bay,spur,hold,back,turn,run" or
+     kj == "line,spur,bay,traverse,lift,traverse,bay,spur,back,turn,run,line" or
+     kj == "line,spur,bay,traverse,lift,traverse,bay,spur,hold,back,turn,run,line") and
+    (sch2.join == "express") == (kinds[#kinds] == "run") and sch2.k2 == nil, kj .. " " .. tostring(sch2.join))
 local worst, jumps = 0, 0
 local prev = nil
 for t = sch2.Tb, sch2.T1, 0.1 do
@@ -180,13 +185,41 @@ for t = sch2.Tb, sch2.T1, 0.1 do
     end
     prev = p
 end
-check("r30 ncart shared: the car's way is continuous (at most 20 m/s) but for the one change of trains under the fade",
-    jumps == 1 and worst <= 2.05, ("%d jumps, worst %.2f m in 0.1 s"):format(jumps, worst))
-local pj = NC.rideAt(sch2, sch2.legs[10].t0)
+check("r36 ncart shared: the car's way is continuous all the way (at most 20 m/s): no change of trains, no cut",
+    jumps == 0 and worst <= 2.05, ("%d jumps, worst %.2f m in 0.1 s"):format(jumps, worst))
 local sj = NC.lift.spurs.RS
-check("r30 ncart shared: the change is where the Resort Line's turnout is (the joined train's last car at its junction)",
-    math.abs(((NC.trainAt("RS", sch2.k2, sch2.legs[10].t0).s - (NC.units - 1) / 2 * NC.pitch) - sj.junction + NC.lines.RS.L / 2)
-        % NC.lines.RS.L - NC.lines.RS.L / 2) < 0.5 and pj.kind == "line", pj.kind)
+local iT
+for i, g in ipairs(sch2.legs) do if g.kind == "turn" then iT = i end end
+local pt = iT and NC.rideAt(sch2, (sch2.legs[iT].t0 + sch2.legs[iT].t1) / 2)
+local tx, ty = NC.carOnLoop("RS", sj.junction - NC.REV)
+check("r36 ncart shared: the car backs past the Resort Line's turnout onto its loop and changes ends there (its middle "
+    .. "16 m upstream of the junction, on track A, standing)",
+    pt and pt.kind == "turn" and math.abs(pt.x - tx) < 1e-6 and math.abs(pt.y - ty) < 1e-6 and pt.speed == 0 and
+    math.abs(pt.z - NC.lines.RS.z) < 1e-6 and sch2.legs[iT].t1 - sch2.legs[iT].t0 == NC.TURN_S, pt and pt.kind)
+-- clear of the Resort Line's train 1 (the only one on track A) all the while it runs alone (coupling on: its last 6 s)
+local closest, closeAt = math.huge, nil
+local iR = iT and iT + 1
+for t = sch2.legs[iT - 1].t0, sch2.T1, 0.1 do
+    local p = NC.rideAt(sch2, t)
+    local coupling = sch2.join == "couple" and t > sch2.legs[iR].t1 - 6.0
+    if (p.kind == "back" or p.kind == "turn" or p.kind == "run") and not coupling then
+        local tr = NC.trainAt("RS", 1, t)
+        for u = 0, NC.units - 1 do
+            local ux, uy = NC.unitAt("RS", tr.s, u, 1)
+            local d = math.sqrt((ux - p.x) ^ 2 + (uy - p.y) ^ 2)
+            if d < closest then closest, closeAt = d, t - sch2.Tb end
+        end
+    end
+end
+check("r36 ncart shared: alone on the Resort Line the car keeps clear of its train (the cars' middles more than a car's "
+    .. "length and a gap apart)", closest > NC.pitch + 6.0, ("%.1f m at %.1f s"):format(closest, closeAt or -1))
+if sch2.join == "couple" then
+    local pc = NC.rideAt(sch2, sch2.legs[#sch2.legs].t0 + 0.05)
+    local tr = NC.trainAt("RS", 1, sch2.legs[#sch2.legs].t0 + 0.05)
+    local ux, uy = NC.unitAt("RS", tr.s, NC.units, 1)
+    check("r36 ncart shared: coupled on, the car is the train's third car (unit 3), drawn by the rider's game",
+        pc.kind == "line" and pc.link == true and math.abs(pc.x - ux) < 1e-6 and math.abs(pc.y - uy) < 1e-6, pc.kind)
+end
 local pl = NC.rideAt(sch2, (sch2.legs[5].t0 + sch2.legs[5].t1) / 2)
 check("r31 ncart shared: in the lift the car goes up from the Palace Line's landing to the Resort Line's, not turning",
     pl.kind == "lift" and pl.z > NC.lift.landings.PL and pl.z < NC.lift.landings.RS + 1 and math.abs(pl.hdg - 90) < 1e-6,
@@ -298,16 +331,16 @@ s0, m0 = #H.sent, #MOVES
 ask(1, { from = "NC5", to = "NC15" })
 check("r30 ncart server: to the Resort Line in the train (logged: the change)", H.find(
     "ncart: ride #2: player 1 boards train 1 %(track A%) of the Palace Line at Champagne Bar .- for Resort Lobby %(NC15, the Resort Line%): by "
-    .. "the train elevator, changing to train %d of the Resort Line, in the train: %d+%.%d s") ~= nil)
+    .. "the train elevator, then onto the Resort Line [%a ,]+, in the train: %d+%.%d s") ~= nil)
 st = events("crystal_palace:ncart:ride", 1, s0)
 pay = st[1] and st[1].payload or {}
 mine = NC.rideSchedule(pay.from, pay.to, pay.k, pay.Tb)
 local texts = {}
 for _, m in ipairs(pay.stops or {}) do texts[#texts + 1] = m.text end
 local tj = table.concat(texts, " | ")
-check("r30 ncart server: the game is told the legs (the spur, the lift, the other spur, the wait, the Resort Line)",
+check("r36 ncart server: the game is told the legs (the spur, the lift, the other spur, onto the Resort Line)",
     tj:find("Under the Bridge D2 %(galleria%) | Train elevator: up to the Resort Line | Under the Spoke walkway U %(resort ring%) "
-        .. "| Waiting for the Resort Line | The Resort Line") ~= nil, tj)
+        .. "| .-Onto the Resort Line") ~= nil and not tj:find("Waiting for the Resort Line", 1, true), tj)
 H.deliver("crystal_palace:ncart:view", 1, { id = pay.id, ok = true })
 local liftLeg = mine.legs[5]
 H.run(H.now + math.floor((liftLeg.t0 - nowT()) * 1000) + 4000)
@@ -322,9 +355,9 @@ last = hl[#hl]
 check("r30 ncart server: ...then on the Resort Line's", last and math.abs(last.dest.z - (NC.lift.landings.RS + 0.01)) < 1e-6,
     last and last.dest)
 H.run(H.now + math.floor((mine.T1 - nowT()) * 1000) + settleMs + 3300)
-check("r30 ncart server: the train elevator said, the change, and set down at Resort Lobby", H.find(
+check("r36 ncart server: the train elevator said, onto the Resort Line, and set down at Resort Lobby", H.find(
     "ncart: ride #2: player 1 at %d+%.%d s: Train elevator: up to the Resort Line") ~= nil and
-    H.find("ncart: ride #2: player 1 at %d+%.%d s: The Resort Line") ~= nil and near(P[1].pos, N.stations.NC15.arrive, 0.01)
+    H.find("ncart: ride #2: player 1 at %d+%.%d s: Onto the Resort Line") ~= nil and near(P[1].pos, N.stations.NC15.arrive, 0.01)
     and P[1].visible == true and P[1].frozen == false)
 
 -- 3. a game that cannot take the view: the hidden car instead
@@ -407,7 +440,7 @@ check("r30 ncart server: a rider who drops: the ride ends (logged), nothing more
 H.command("cp_ncart", 0, {})
 H.run(H.now + 100)
 check("r30 ncart server: /cp_ncart prints the rides in the train and in the car, the skips, the lost views, the moves",
-    H.find("ncart: NCART 0%.29%.0 on the server's wall clock .-; rides in the train: in the train 5, in the car 2 %(fell back 2%), "
+    H.find("ncart: NCART 0%.31%.0 on the server's wall clock .-; rides in the train: in the train 5, in the car 2 %(fell back 2%), "
         .. "skipped 1, views lost 1, body moves %d+ %(0 failed%)") ~= nil)
 check("r30 ncart server: no Lua errors", (H.errors or 0) == 0, H.errors)
 return results

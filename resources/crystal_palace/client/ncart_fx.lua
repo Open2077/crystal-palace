@@ -26,7 +26,7 @@
 --     _browse, _select_destination_and_close, _close). A wrong name is silent in the game -- the log says what was played.
 --
 -- Logged as "[crystal_palace] ncart fx: ..." in the game's Open77 log; /cp_ncart_fx prints the state.
-local VERSION = "0.30.0"
+local VERSION = "0.31.0"
 local NC = CrystalPalace and CrystalPalace.ncart
 local CLK = CrystalPalace and CrystalPalace.clock
 local CFG = (CrystalPalace and CrystalPalace.config and CrystalPalace.config.ncart) or {}
@@ -637,9 +637,10 @@ local function carScreenStep(r, T)
     local el = T - sch.Tb
     local nextName, nextAt, label = NC.stations[sch.to].name, sch.T1 - NC.ARRIVE_S, "NEXT STOP"
     for _, m in ipairs(sch.marks or {}) do
-        if m.at > el + 0.5 and (m.kind == "stop" or m.kind == "join") then
+        if m.at > el + 0.5 and (m.kind == "stop" or m.kind == "join" or m.kind == "line") then
             nextName, nextAt = m.text, sch.Tb + m.at
-            label = m.kind == "join" and "CHANGING TO" or "NEXT STOP"
+            label = (m.kind == "join" and "COUPLING ON") or (m.kind == "line" and "JOINING") or "NEXT STOP"
+            if m.kind == "join" or m.kind == "line" then nextName = NC.lines[NC.stations[sch.to].line].name end
             break
         end
     end
@@ -805,12 +806,17 @@ function FX.rideFrame(r, p, T)
     if not r.fx then return end
     local F = r.fx
     if p.leg ~= F.leg then
-        if F.leg ~= nil and (p.kind == "spur" or p.kind == "line") then
+        if F.leg ~= nil and (p.kind == "spur" or p.kind == "line" or p.kind == "back" or p.kind == "run") then
             play(EV.speedUp, nil, "leg " .. tostring(p.kind))
-        elseif p.kind == "bay" then
-            play(EV.slowDown, nil, "into the bay")
+        elseif p.kind == "bay" or p.kind == "turn" then
+            play(EV.slowDown, nil, p.kind == "bay" and "into the bay" or "changing ends")
         end
         F.leg = p.leg
+    end
+    if p.kind == "run" and r.sch and r.sch.legs and r.sch.legs[p.leg] and F.runSlow ~= p.leg
+        and r.sch.legs[p.leg].t1 - T < 6.0 then
+        F.runSlow = p.leg                                        -- r36: the car alone slowing for the platform / the coupler
+        play(EV.slowDown, nil, "the car alone slowing down")
     end
     if p.kind == "line" and p.line and p.k then
         local tr = NC.trainAt(p.line, p.k, T)

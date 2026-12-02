@@ -239,8 +239,12 @@ def c_chandelier(th, r, scale, lit):
         _c("lights")
 
 
+SLOT_UNITS = []         # r36: every machine -- its bank's (th, r), its middle along the bank, the side its face is on, its look
+
+
 def slot_bank(th, r, look, name="galleria casino slots"):
-    """Two rows of four machines back to back along the ring (6 m), a stool before each, collision."""
+    """Two rows of four machines back to back along the ring (6 m), a stool before each, collision.
+    r36: each machine goes into SLOT_UNITS (the slot games: build36_slots.py)."""
     for m_ in range(4):
         lx = -3.0 + 1.5 * m_
         put(A["SLOTS"], th, r, C_F, yaw_local=0, lx=lx + 1.5, ly=-0.298, app=look, name=name)
@@ -248,6 +252,7 @@ def slot_bank(th, r, look, name="galleria casino slots"):
         for side in (1, -1):
             put(BAR_STOOL, th, r, C_F, yaw_local=0.0 if side > 0 else 180.0, lx=lx + 0.75, ly=side * 1.05,
                 app=STOOL_APPS[m_ % 2], name=name + " stool")
+            SLOT_UNITS.append({"th": th, "r": r, "lx": lx + 0.75, "side": side, "look": look})
     c_box(th, r, C_F, C_F + 2.3, 6.0, 1.3, name + " collision")
     _c("slot machines", 8)
     _c("slot banks")

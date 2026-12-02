@@ -580,7 +580,8 @@ function M.poolAim(id)
     place(h, wx, wy, wz, (def.yaw + yaw) % 360)
 end
 
-local BUILD = { blackjack = blackjack, baccarat = baccarat, roulette = roulette, craps = craps, poker = poker, pool = pool }
+local BUILD = { blackjack = blackjack, baccarat = baccarat, roulette = roulette, craps = craps, poker = poker, pool = pool,
+                slots = function() end }      -- r36: a slot machine's reels are on its screen (web/slots.js): no props
 
 local function rebuild(id)
     local v = CC.states[id]

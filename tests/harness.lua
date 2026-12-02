@@ -1,3 +1,4 @@
+local io = io   -- r36: the harness's own (the scripts under test run without io, as in Open77)
 -- A small Open77 stand-in for testing crystal_palace outside the game: a cooperative scheduler (CreateThread, Wait,
 -- SetTimeout, GetGameTimer on simulated milliseconds), events, commands, and recorders. Side-specific mocks
 -- (players, environment...) are installed by the test scripts.

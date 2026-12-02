@@ -586,7 +586,9 @@ RegisterNetEvent("cp_games:watch", function(list)
     for i = 1, math.min(#list, 8) do
         local id = list[i]
         local def = type(id) == "string" and C.defs[id] or nil
-        if def and pos and dist2(pos, def) <= cfg.reach.watchServer and math.abs(pos.z - def.z) < 12 then
+        -- r36: a slot machine is followed only by its player (the client sends none; a list that does is trimmed)
+        if def and pos and dist2(pos, def) <= cfg.reach.watchServer and math.abs(pos.z - def.z) < 12
+            and (def.game ~= "slots" or P.table == id) then
             want[id] = true
         end
     end

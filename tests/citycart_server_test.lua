@@ -111,6 +111,8 @@ local function check(name, cond, detail) results[#results + 1] = { name = name, 
 local CC = CrystalPalace.city
 local function nowT() return UNIX0 + H.now / 1000 - CC.EPOCH end
 local function arrivalOf(sid) local a = CC.stations[sid].arrival return { x = a[1], y = a[2], z = a[3] } end
+-- r36: where a rider is set down -- outside the station's gates (3.5 m on from the arrival marker)
+local function exitOf(sid) local a = CC.stations[sid].exit or CC.stations[sid].arrival return { x = a[1], y = a[2], z = a[3] } end
 local function at(id, sid, dx)
     P[id] = P[id] or { bucket = 0, visible = true, fall = true }
     local a = arrivalOf(sid)
@@ -206,9 +208,9 @@ TriggerEvent("onResourceStart", "crystal_palace")
 H.run(H.now + 1000)
 check("r33 city server: started -- 19 stations, 6 lines (each named, its kind, length, stops, period), the trains on the "
     .. "server's wall clock, 56 seats a train, the body moved by the rider's game (logged)",
-    H.find("city: 0%.27%.0: 19 stations, 6 lines: CL City Loop %(loop, [%d%.]+ km, 11 stops, every 930 s%); WL Watson Line "
+    H.find("city: 0%.31%.0: 19 stations, 6 lines: CL City Loop %(loop, [%d%.]+ km, 11 stops, every 930 s%); WL Watson Line "
         .. "%(shuttle") ~= nil and H.find("the trains on the server's wall clock; seats 56 a train; the body moved by the rider's game") ~= nil
-    and H.find("city: trains now: city NCART 0%.27%.0: 6 lines %(CL [at][to]") ~= nil)
+    and H.find("city: trains now: city NCART 0%.31%.0: 6 lines %(CL [at][to]") ~= nil)
 
 -- 1. refusals
 P[1] = { bucket = 0, visible = true, fall = true, pos = { x = 0.0, y = 0.0, z = 300.0 } }
@@ -255,12 +257,26 @@ for i, id in ipairs({ 1, 3, 4, 5, 6, 7, 8 }) do
 end
 local js = lastEvent("crystal_palace:city:journey", 1, "start")
 local plan = js and js.payload
+local exitsOk, exitsWorst = true, 0
+for sid, st in pairs(CC.stations) do
+    local a, e = st.arrival, st.exit
+    if not e then exitsOk = false else
+        local fx, fy = -math.sin(math.rad(a[4])), math.cos(math.rad(a[4]))
+        local on = (e[1] - a[1]) * fx + (e[2] - a[2]) * fy
+        local off = math.abs(-(e[1] - a[1]) * fy + (e[2] - a[2]) * fx)
+        exitsWorst = math.max(exitsWorst, math.abs(on - 3.5) + off)
+        if math.abs(on - 3.5) > 0.02 or off > 0.02 or math.abs(e[3] - a[3]) > 0.35 or e[4] ~= a[4] then exitsOk = false end
+        if select(1, CC.stationAt(e[1], e[2], e[3] + 0.5)) ~= sid then exitsOk = false end
+    end
+end
+check("r36 city server: every station's exit is 3.5 m on from the game's arrival marker along its facing (out through the "
+    .. "gates), on the floor there, still the station's (its hall)", exitsOk, exitsWorst)
 check("r33 city server: a journey planned: the Watson Line from Downtown North to Arasaka Waterfront, no change; the game told "
     .. "(the legs, when)", plan and plan.from == "C07" and plan.to == "C01" and #plan.legs == 1 and plan.legs[1].line == "WL" and
     plan.legs[1].Tb > nowT() + 60, plan and plan.legs[1])
 local Tb, Ta = plan.legs[1].Tb, plan.legs[1].Ta
 check("r33 city server: ...the rider told when the train comes and to stay at the station",
-    lastNote(1):find("^NCART: the Watson Line to Arasaka Waterfront %-%- your train comes in %d+ s%. Stay at the station%.$") ~= nil,
+    lastNote(1):find("^NCART to Arasaka Waterfront: the Watson Line %-%- your train comes in %d+ s%. Stay at the station%.$") ~= nil,
     lastNote(1))
 check("r33 city server: ...logged: the station, where in it, the legs, each leg's train, time aboard, seat and car",
     H.find("city: journey #%d+: player 1 at Downtown North %(C07, [%d%.]+ m from its hall%) to Arasaka Waterfront %(C01%): 1 "
@@ -329,8 +345,8 @@ local skipT = nowT()
 local m3 = nil
 for i = #MOVES, 1, -1 do if MOVES[i].id == 3 then m3 = MOVES[i] break end end
 check("r33 city server: E twice in the train: skipped to the stop -- the game's view let go first, then the body set down at "
-    .. "Arasaka Waterfront's arrival marker, under a fade, long before the train gets there", G3.releases[1] and
-    G3.releases[1].why == "skipped to the stop" and G3.releases[1].place == true and m3 and d2(m3.dest, arrivalOf("C01")) < 0.01
+    .. "Arasaka Waterfront -- r36: outside its gates --, under a fade, long before the train gets there", G3.releases[1] and
+    G3.releases[1].why == "skipped to the stop" and G3.releases[1].place == true and m3 and d2(m3.dest, exitOf("C01")) < 0.01
     and m3.fade and skipT < Ta - 30, { release = G3.releases[1], move = m3 and m3.dest })
 H.run(H.now + 2000)
 check("r33 city server: ...set down seen, solid and free; the journey over (arrived), the game told, logged",
@@ -342,7 +358,7 @@ H.deliver("crystal_palace:city:lost", 4, { id = G4.rides[1].id, why = "camera_un
 H.run(H.now + 4000)
 check("r33 city server: a game that loses its view in the train: its leg ends at once, the body set down at the stop; the "
     .. "journey over (the view was lost), logged", G4.releases[1] and P[4].visible == true and P[4].frozen == false and
-    d2(P[4].pos, arrivalOf("C01")) < 0.01 and lastEvent("crystal_palace:city:journey", 4, "end").payload.why ==
+    d2(P[4].pos, exitOf("C01")) < 0.01 and lastEvent("crystal_palace:city:journey", 4, "end").payload.why ==
     "the view was lost: camera_unavailable" and H.find("journey #%d+: player 4's game lost its view in the train %(camera_unavailable%)") ~= nil)
 -- player 1 rides on: the stations on the way, the arrival
 for _ = 1, 4000 do
@@ -360,8 +376,8 @@ check("r33 city server: the train at the stop: the leg ends as the doors open (2
 H.run(H.now + 3000)
 local m1 = nil
 for i = #MOVES, 1, -1 do if MOVES[i].id == 1 then m1 = MOVES[i] break end end
-check("r33 city server: ...the body set down at the station's arrival marker (the game's own), under a fade, then seen, solid "
-    .. "and free", m1 and d2(m1.dest, arrivalOf("C01")) < 0.01 and m1.fade and P[1].visible == true and P[1].ghost == false and
+check("r36 city server: ...the body set down outside the station's gates (3.5 m past the game's arrival marker), under a fade, then seen, solid "
+    .. "and free", m1 and d2(m1.dest, exitOf("C01")) < 0.01 and m1.fade and P[1].visible == true and P[1].ghost == false and
     P[1].frozen == false, m1 and m1.dest)
 check("r33 city server: ...the journey over (arrived): the game told, \"Mind the gap\", logged (time, legs ridden)",
     lastEvent("crystal_palace:city:journey", 1, "end").payload.why == "arrived" and lastNote(1) == "NCART: Arasaka Waterfront. Mind "
@@ -426,13 +442,13 @@ local setDowns = {}
 for _, m in ipairs(MOVES) do if m.id == 2 and m.fade then setDowns[#setDowns + 1] = m end end
 check("r33 city server: ...the first leg ridden, the rider set down at the change's hall; told which train to take and when; "
     .. "the game told (logged)", #G2.rides == 2 and ch and ch.payload.leg == 2 and ch.payload.at == legs2[1].to and
-    #setDowns == 2 and d2(setDowns[1].dest, arrivalOf(legs2[1].to)) < 0.01 and anyNote(2, "Change here for the " ..
+    #setDowns == 2 and d2(setDowns[1].dest, exitOf(legs2[1].to)) < 0.01 and anyNote(2, "Change here for the " ..
     CC.lines[legs2[2].line].name .. " to " .. CC.stations[best.b].name .. " %-%- your train in %d+ s") ~= nil and
     H.find("journey #%d+: player 2 changes at " .. CC.stations[legs2[1].to].name .. " for the " .. CC.lines[legs2[2].line].name) ~= nil,
     { rides = #G2.rides, sets = #setDowns })
 check("r33 city server: ...the second train boarded when it stands at the change (on its second), ridden to the stop: arrived",
     G2.rides[2] and G2.rides[2].Tb == legs2[2].Tb and G2.rides[2].line == legs2[2].line and G2.rides[2].leg == 2 and
-    G2.rides[2].legs == 2 and setDowns[2] and d2(setDowns[2].dest, arrivalOf(best.b)) < 0.01 and
+    G2.rides[2].legs == 2 and setDowns[2] and d2(setDowns[2].dest, exitOf(best.b)) < 0.01 and
     lastEvent("crystal_palace:city:journey", 2, "end").payload.why == "arrived", G2.rides[2])
 local fallOff2 = nil
 for _, f in ipairs(FALL) do if f.id == 2 and f.on == false then fallOff2 = (fallOff2 or 0) + 1 end end
@@ -478,7 +494,7 @@ check("r33 city server: /citycart <station>: a journey from where you are", last
 H.command("cp_city", 0, {})
 H.run(H.now + 100)
 check("r33 city server: /cp_city on the console: every line's train, the counts, the journeys now and the last ones",
-    H.find("city: city NCART 0%.27%.0: 6 lines %(CL [at][to]") ~= nil and H.find("  journey #%d+: player 9, Downtown North %-> "
+    H.find("city: city NCART 0%.31%.0: 6 lines %(CL [at][to]") ~= nil and H.find("  journey #%d+: player 9, Downtown North %-> "
         .. "Arasaka Waterfront, leg 1/1 %(the Watson Line from Downtown North to Arasaka Waterfront%), waiting") ~= nil and
     H.find("  done #%d+: player 156, C07 %-> C01, player dropped") ~= nil)
 
@@ -493,7 +509,7 @@ TriggerEvent("onResourceStop", "crystal_palace")
 H.run(H.now + 1000)
 local m9 = MOVES[#MOVES]
 check("r33 city server: the resource stops during a ride: the rider seen, solid and free again, moved to the leg's stop "
-    .. "(logged)", #MOVES > nMoves and m9.id == 9 and d2(m9.dest, arrivalOf("C01")) < 0.01 and P[9].visible == true and
+    .. "(logged)", #MOVES > nMoves and m9.id == 9 and d2(m9.dest, exitOf("C01")) < 0.01 and P[9].visible == true and
     P[9].ghost == false and P[9].frozen == false and P[9].fall == true and H.find("journey #%d+: the resource stops during "
     .. "player 9's ride: seen, solid and free again; moved to Arasaka Waterfront: asked") ~= nil)
 check("r33 city server: no Lua errors", (H.errors or 0) == 0, H.errors)

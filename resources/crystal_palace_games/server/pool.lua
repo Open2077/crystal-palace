@@ -83,9 +83,12 @@ local function playShot(T, gen, n, shot)
         local b = s.balls[m]
         if b then before[m] = { n = m, x = b.x, y = b.y, on = b.on } end
     end
-    local t0 = os.clock and os.clock() or 0
-    local res = Pl.simulate(before, shot.angle, speed, shot.spin)
-    local simMs = os.clock and math.floor((os.clock() - t0) * 1000 + 0.5) or -1
+    -- r36: no os on the server (r29 read os.clock here: the table's loop died at the first shot -- "when i shoot the
+    -- ball nothing happens"); the simulation yields every Pool.YIELD_STEPS steps (each entry stays well inside the
+    -- server's 10 million instructions; a break took 24 million in r29's steps of 5 ms)
+    local t0 = GetGameTimer()
+    local res = Pl.simulate(before, shot.angle, speed, shot.spin, function() Wait(0) end)
+    local simMs = GetGameTimer() - t0
     s.shotSeq = s.shotSeq + 1
     s.shots = s.shots + 1
     local pocketed = {}
@@ -115,10 +118,10 @@ local function playShot(T, gen, n, shot)
                 before = before }
     local v = Pl.judge(g, res)
     C.tlog(T, "shot #%d by seat %d (%s)%s: angle %.1f deg, power %.2f (%.2f m/s), spin %+.2f; met %s first; down: %s; "
-        .. "cushions %d (%d after the contact); %.1f s, %d events, simulated in %d ms -> %s", s.shotSeq, n, names(T, n),
+        .. "cushions %d (%d after the contact); %.1f s, %d events, %d steps, simulated in %d ms -> %s", s.shotSeq, n, names(T, n),
         s.isBreak and " -- the break" or "", math.deg(shot.angle), shot.power, speed, shot.spin or 0,
         res.first and tostring(res.first) or "nothing", #pocketed > 0 and table.concat(pocketed, ", ") or "nothing",
-        res.cushions, res.rails, res.t, res.events, simMs,
+        res.cushions, res.rails, res.t, res.events, res.steps or 0, simMs,
         v.win and "a WIN" or v.lose and "a LOSS" or v.foul and ("FOUL: " .. v.foul) or v.keep and "keeps the table" or "the turn passes")
     -- the shot plays in every game: wait it out (and a beat)
     if not C.sleep(T, gen, math.floor(res.t * 1000) + cfg.afterShotMs) then return end

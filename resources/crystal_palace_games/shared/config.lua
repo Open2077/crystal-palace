@@ -1,7 +1,7 @@
 -- Crystal Palace table games (r21): settings both sides read. Times are milliseconds, distances metres, money is
 -- casino chips (the casino's own play chips: kept per player by the server, never the server's money).
 CasinoConfig = {
-    version = "1.2.0",
+    version = "1.3.0",
 
     -- the chips wallet (server/wallet.lua): a new player starts with `start`; once a day (UTC) the cashier tops a
     -- wallet that is under `daily` back up to `daily`
@@ -62,6 +62,13 @@ CasinoConfig = {
     -- after the balls stop; overMs: a game's result shown before the next rack; timeoutsToStand: shot clocks run out in
     -- a row before the player is stood up
     pool = { shotMs = 60000, afterShotMs = 700, overMs = 7000, timeoutsToStand = 3 },
+
+    -- r36: the slot machines (server/slots.lua, shared/slots.lua: four games). spinMs: the reels turn this long on the
+    -- player's screen (the next spin waits for them); featureMs: a spin that wins free spins or the jackpot, longer;
+    -- bets: the stakes a machine offers (within its limits); the progressive jackpot (NIGHT CITY JACKPOT's machines, one
+    -- pool): seeded with jackpotSeed, fed jackpotShare of every stake, kept in the resource's store.
+    slots = { spinMs = 2400, featureMs = 4200, bets = { 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000 },
+              jackpotSeed = 25000, jackpotShare = 0.015 },
 
     flushMs = 100,           -- table updates go out at most this often
     tickMs = 100,

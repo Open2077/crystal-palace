@@ -436,11 +436,20 @@ d_ws, _ = min_sep(built["WL"], built["SL"], built["WL"]["phase"], built["SL"]["p
 assert d_ws >= SEP_MIN, d_ws
 
 # ---- the stations' records
+# r36: where a rider is set down -- outside the gates (data/ncart_exits_r36.json: 3.5 m on from the game's arrival
+# marker along its facing, measured in NCWE Studio; the marker stands in the gates' row and the gates never open here)
+EXITS = json.load(open(os.path.join(HERE, "data", "ncart_exits_r36.json")))["exits"]
 ST = {}
 for num, name in sorted(NAMES.items()):
     plats = {k[2:] or "-": v for k, v in SPOTS.items() if k[:2] == num}
     ar, area = ARRIVE[num], AREAS[num]
+    ex = EXITS[num]["pos"]
+    _fx, _fy = -math.sin(math.radians(ar["yaw"] or 0.0)), math.cos(math.radians(ar["yaw"] or 0.0))
+    _on = (ex[0] - ar["pos"][0]) * _fx + (ex[1] - ar["pos"][1]) * _fy
+    _off = abs(-(ex[0] - ar["pos"][0]) * _fy + (ex[1] - ar["pos"][1]) * _fx)
+    assert abs(_on - 3.5) < 0.02 and _off < 0.02 and abs(ex[2] - ar["pos"][2]) < 0.35, ("ncart exit", num, _on, _off)
     ST[num] = {"name": name, "arrival": [round(c, 3) for c in ar["pos"]] + [round(ar["yaw"] or 0.0, 2)],
+               "exit": [round(c, 3) for c in ex] + [round(ar["yaw"] or 0.0, 2)],
                "area": [round(c, 3) for c in area], "platforms": {k: [round(c, 3) for c in v["pos"]] + [v["yaw"]]
                                                                    for k, v in plats.items()},
                "lines": []}
@@ -475,9 +484,9 @@ lines_out.append("    stations = {")
 for num in sorted(ST):
     s = ST[num]
     pl = ", ".join('%s = { %s }' % ("main" if k == "-" else k, ", ".join(fnum(c) for c in v)) for k, v in sorted(s["platforms"].items()))
-    lines_out.append('        C%s = { name = "%s", arrival = { %s }, area = { %s }, platforms = { %s }, lines = { %s } },' % (
-        num, s["name"], ", ".join(fnum(c) for c in s["arrival"]), ", ".join(fnum(c) for c in s["area"]), pl,
-        ", ".join('"%s"' % l_ for l_ in s["lines"])))
+    lines_out.append('        C%s = { name = "%s", arrival = { %s }, exit = { %s }, area = { %s }, platforms = { %s }, lines = { %s } },' % (
+        num, s["name"], ", ".join(fnum(c) for c in s["arrival"]), ", ".join(fnum(c) for c in s["exit"]),
+        ", ".join(fnum(c) for c in s["area"]), pl, ", ".join('"%s"' % l_ for l_ in s["lines"])))
 lines_out.append("    },")
 lines_out.append("    lines = {")
 for L in LINES:

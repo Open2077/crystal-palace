@@ -117,6 +117,76 @@ def coverage(mesh, mname, R, x_lo, res=160):
     return img.mean(), near, end
 
 
+def tunnel_clearance(m1, label):
+    """r36: the train through the tunnel (cp_xmas_decor's lining, its inside): every car slid along the track through it,
+    each vertex of the car inside the tunnel's angle tested against the lining's cross-section there (the polygon of the
+    lining's arch and the snow under it). Returns the least clearance (m; negative: through the lining), the car and the
+    vertices tested."""
+    with contextlib.redirect_stdout(io.StringIO()):
+        dec = m1.decor()
+        cars = [m1.loco(), m1.tender()] + [m1.car(k) for k in ("gondola", "coach", "caboose")]
+    P_, _ = part(dec, "xmas_snow_shade")
+    R, DH, RT = m1.TRACK_R, m1.DAIS_H, m1.RAIL_TOP
+    th_all = np.arctan2(P_[:, 1], P_[:, 0])
+    # the lining's slices: its vertices grouped by angle (each slice an arch from the outside's foot over to the inside's)
+    order = np.argsort(th_all, kind="stable")
+    slices, cur = [], [order[0]]
+    for a_, b_ in zip(order[:-1], order[1:]):
+        if abs(th_all[b_] - th_all[a_]) < 1e-6:
+            cur.append(b_)
+        else:
+            slices.append(cur)
+            cur = [b_]
+    slices.append(cur)
+    prof = []
+    for sl in slices:
+        pts = P_[sl]
+        u = np.hypot(pts[:, 0], pts[:, 1]) - R
+        h = pts[:, 2] - DH
+        ang = np.arctan2(h, u - (u.max() + u.min()) / 2.0)
+        k = np.argsort(ang)
+        prof.append((float(th_all[sl[0]]), u[k], h[k]))
+    ths = np.array([p_[0] for p_ in prof])
+    th_lo, th_hi = ths.min(), ths.max()
+    worst, worst_car, n = 9.0, None, 0
+    for cm in cars:
+        V = np.concatenate([np.concatenate(p_[0]) for p_ in cm.parts.values()]).reshape(-1, 3)
+        half = max(abs(V[:, 0].min()), abs(V[:, 0].max())) / R
+        for thc in np.arange(th_lo - half - 0.02, th_hi + half + 0.02, 0.01):
+            # the client's placing: the car's middle on the track's circle at thc, its +x along the way (yaw thc + 90),
+            # so its +y points in to the tree; z from the rails' tops
+            tx, ty = -math.sin(thc), math.cos(thc)
+            rx, ry = -math.cos(thc), -math.sin(thc)
+            wx = R * math.cos(thc) + V[:, 0] * tx + V[:, 1] * rx
+            wy = R * math.sin(thc) + V[:, 0] * ty + V[:, 1] * ry
+            wz = RT + V[:, 2]
+            th = np.arctan2(wy, wx)
+            inside = (th >= th_lo) & (th <= th_hi)
+            if not inside.any():
+                continue
+            u = np.hypot(wx[inside], wy[inside]) - R
+            h = wz[inside] - DH
+            idx = np.clip(np.searchsorted(ths, th[inside]), 0, len(prof) - 1)
+            for si in np.unique(idx):
+                sel = idx == si
+                _, pu, ph = prof[si]
+                # the arch's polyline: its distance to each point, and whether the point is under it (inside)
+                qu, qh = u[sel][:, None], h[sel][:, None]
+                au, ah, bu, bh = pu[:-1][None, :], ph[:-1][None, :], pu[1:][None, :], ph[1:][None, :]
+                du, dh = bu - au, bh - ah
+                t = np.clip(((qu - au) * du + (qh - ah) * dh) / np.maximum(du * du + dh * dh, 1e-12), 0.0, 1.0)
+                d = np.sqrt((qu - au - t * du) ** 2 + (qh - ah - t * dh) ** 2).min(axis=1)
+                # inside: a ray up from the point crosses the arch once (the polygon closed by the snow at h 0)
+                crosses = (((au <= qu) & (qu < bu)) | ((bu <= qu) & (qu < au)))
+                hx = ah + (qu - au) * dh / np.where(np.abs(du) < 1e-12, 1e-12, du)
+                above = (crosses & (hx > qh)).sum(axis=1)
+                d = np.where(above % 2 == 1, d, -d)
+                n += len(d)
+                if d.min() < worst:
+                    worst, worst_car = float(d.min()), cm.name
+    return worst, worst_car, n
+
+
 def main(argv):
     m2_path = os.path.join(MODELS_DIR, "m_xmas2.py")
     old = argv[argv.index("--old") + 1] if "--old" in argv else None
@@ -163,6 +233,17 @@ def main(argv):
                 n_d += 1
     ok("the dais's four little canes: their stripes helices too (%d vertices, the worst %.5f of a turn out) on smooth tubes "
        "(r29's: eight-sided red and cream rings)" % (n_d, worst_d), n_d > 400 and worst_d < 1e-4, worst_d)
+    # r36: "XMAS TRAIN - INCREASE SIZE OF TUNNEL" -- the whole train passes inside the tunnel with room; r29's arch
+    # (0.70 x 0.95 over the snow) did not clear it
+    worst_t, car_t, n_t = tunnel_clearance(m1d, "r36")
+    ok("the train through the tunnel (%.2f x %.2f, %.2f m long): every car slid through it inside the lining with %.0f cm to "
+       "spare at the closest (%s; %d vertex places)" % (m1d.TUN_A, m1d.TUN_B, 2 * m1d.TUN_TH * m1d.TRACK_R, worst_t * 100,
+                                                         car_t, n_t), n_t > 100000 and worst_t >= 0.05, (worst_t, car_t))
+    m1o = load(os.path.join(MODELS_DIR, "m_xmas.py"), "m_xmas_old")
+    m1o.TUN_A, m1o.TUN_B, m1o.TUN_OFF, m1o.TUN_TH = 0.70, 0.95, 0.0, 0.22
+    worst_o, car_o, _ = tunnel_clearance(m1o, "r29")
+    ok("...where r29's arch (0.70 x 0.95, centred on the track) would not clear it: %s %.0f cm through its lining" % (
+       car_o, -worst_o * 100), worst_o < -0.2, (worst_o, car_o))
     pts = seams(cane)
     edges = [k for k, v in pts.items() if len(v) > 1]
     ok("...and meet edge to edge: %d stripe-edge vertices each shared by both stripes at the same place" % len(edges),

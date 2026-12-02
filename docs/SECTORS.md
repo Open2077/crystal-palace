@@ -1,4 +1,4 @@
-# Crystal Palace sector map (r35)
+# Crystal Palace sector map (r21)
 
 Every area of the palace has a short sector id. The id shows up in three places:
 
@@ -14,32 +14,45 @@ x +0 y +15500 z +11000. The game and the logs use world coordinates; the build s
 
 | Id | Area | Where (design frame) | Notes |
 |---|---|---|---|
-| NCE24 | NCART Penthouses South-West entrance | 6 x 6 m box round (-15158.9, -5176.3) turned -50 deg, z 3898..3921 |  |
-| NCE23 | NCART Penthouses West entrance | 6 x 6 m box round (-15233.0, -4954.6) turned -109 deg, z 3898..3921 |  |
-| NCE22 | NCART Penthouse Lobby entrance | 6 x 6 m box round (-15032.9, -4764.9) turned 180 deg, z 3898..3921 |  |
-| NCE21 | NCART Penthouses East entrance | 6 x 6 m box round (-14774.2, -4926.8) turned 100 deg, z 3898..3921 |  |
-| NCE20 | NCART Penthouses South-East entrance | 6 x 6 m box round (-14860.6, -5192.1) turned 28 deg, z 3898..3921 |  |
+| NCE24 | NCART Penthouses South-West entrance | 5 x 5 m box round (-15158.2, -5176.5) turned -50 deg, z 3898..3922 |  |
+| NCE23 | NCART Penthouses West entrance | 5 x 5 m box round (-15232.8, -4955.3) turned -109 deg, z 3898..3922 |  |
+| NCE22 | NCART Penthouse Lobby entrance | 5 x 5 m box round (-15033.5, -4765.4) turned 180 deg, z 3898..3922 |  |
+| NCE21 | NCART Penthouses East entrance | 5 x 5 m box round (-14774.8, -4926.2) turned 100 deg, z 3898..3922 |  |
+| NCE20 | NCART Penthouses South-East entrance | 5 x 5 m box round (-14860.3, -5191.4) turned 28 deg, z 3898..3922 |  |
+| NCE19 | NCART Grand Hotel West hall's lift | 3 x 11 m box round (-15392.0, -5168.7) turned 113 deg, z 4179..4183 |  |
+| NCE19 | NCART Grand Hotel West hall's lift (2) | 5 x 5 m box round (-15399.2, -5171.8) turned 113 deg, z 4179..4191 |  |
 | NCE19 | NCART Grand Hotel West hall | angle -159..-154 deg, r 410..438, z 4191..4196 |  |
-| NCE19 | NCART Grand Hotel West hall's stairs | 4 x 14 m box round (-15393.2, -5169.2) turned 113 deg, z 4179..4191 |  |
-| NCE18 | NCART Grand Hotel Lobby entrance | 4 x 16 m box round (-15010.2, -4570.9) turned 0 deg, z 4179..4196 |  |
+| NCE18 | NCART Grand Hotel Lobby entrance | 3 x 11 m box round (-15010.5, -4573.3) turned 0 deg, z 4179..4183 |  |
+| NCE18 | NCART Grand Hotel Lobby entrance (2) | 5 x 5 m box round (-15010.5, -4565.6) turned 0 deg, z 4179..4196 |  |
+| NCE17 | NCART Grand Hotel East hall's lift | 3 x 11 m box round (-14581.4, -5083.3) turned -101 deg, z 4179..4183 |  |
+| NCE17 | NCART Grand Hotel East hall's lift (2) | 5 x 5 m box round (-14573.8, -5084.8) turned -101 deg, z 4179..4191 |  |
 | NCE17 | NCART Grand Hotel East hall | angle -12..-11 deg, r 410..438, z 4191..4196 |  |
-| NCE17 | NCART Grand Hotel East hall's stairs | 4 x 14 m box round (-14580.2, -5083.5) turned -101 deg, z 4179..4191 |  |
-| NCE16 | NCART Pool Deck entrance | 4 x 16 m box round (-14675.8, -5281.2) turned -130 deg, z 4179..4196 |  |
-| NCE15 | NCART Resort Lobby entrance | 4 x 16 m box round (-15000.0, -5429.1) turned 180 deg, z 4179..4196 |  |
-| NCE14 | NCART Hotel Suites entrance | 4 x 16 m box round (-15293.0, -5313.5) turned 137 deg, z 4179..4196 |  |
-| NCE13 | NCART Palace Core entrance | 4 x 16 m box round (-15394.6, -4831.4) turned 66 deg, z 4031..4046 |  |
-| NCE12 | NCART Food Hall entrance | 4 x 16 m box round (-15160.7, -4602.1) turned 22 deg, z 4031..4046 |  |
-| NCE11 | NCART Arms Market entrance | 4 x 16 m box round (-14830.3, -4605.9) turned -23 deg, z 4031..4046 |  |
-| NCE10 | NCART Snow Realm entrance | 4 x 16 m box round (-14575.6, -4936.3) turned -80 deg, z 4031..4046 |  |
-| NCE9 | NCART Sky Lounge entrance | 4 x 15 m box round (-14657.2, -5258.6) turned -130 deg, z 4031..4046 |  |
-| NCE8 | NCART Arrivals Hall entrance | 4 x 16 m box round (-15000.0, -5429.1) turned 180 deg, z 4031..4046 |  |
-| NCE7 | NCART Nightclub entrance | 4 x 15 m box round (-15337.6, -5265.0) turned 130 deg, z 4031..4046 |  |
-| NCE6 | NCART Casino West entrance | 36 x 3 m box round (-15143.2, -5224.7) turned -30 deg, z 4098..4120 |  |
-| NCE5 | NCART Champagne Bar entrance | 36 x 3 m box round (-15262.7, -4955.9) turned -98 deg, z 4098..4120 |  |
-| NCE4 | NCART Cashier entrance | 36 x 3 m box round (-15017.9, -4734.2) turned -174 deg, z 4098..4120 |  |
-| NCE3 | NCART Starlight Lounge entrance | 36 x 3 m box round (-14795.8, -4828.9) turned 132 deg, z 4098..4120 |  |
-| NCE2 | NCART Table Games entrance | 36 x 3 m box round (-14742.0, -5066.8) turned 78 deg, z 4098..4120 |  |
-| NCE1 | NCART Casino East entrance | 36 x 3 m box round (-14885.4, -5240.4) turned 24 deg, z 4098..4120 |  |
+| NCE16 | NCART Pool Deck entrance | 3 x 11 m box round (-14677.8, -5279.9) turned -130 deg, z 4179..4183 |  |
+| NCE16 | NCART Pool Deck entrance (2) | 5 x 5 m box round (-14671.8, -5284.8) turned -130 deg, z 4179..4196 |  |
+| NCE15 | NCART Resort Lobby entrance | 3 x 11 m box round (-15000.0, -5426.8) turned 180 deg, z 4179..4183 |  |
+| NCE15 | NCART Resort Lobby entrance (2) | 5 x 5 m box round (-15000.0, -5434.6) turned 180 deg, z 4179..4196 |  |
+| NCE14 | NCART Hotel Suites entrance | 3 x 11 m box round (-15291.4, -5311.8) turned 137 deg, z 4179..4183 |  |
+| NCE14 | NCART Hotel Suites entrance (2) | 5 x 5 m box round (-15296.8, -5317.5) turned 137 deg, z 4179..4196 |  |
+| NCE13 | NCART Palace Core entrance | 3 x 11 m box round (-15392.5, -4832.4) turned 66 deg, z 4031..4035 |  |
+| NCE13 | NCART Palace Core entrance (2) | 5 x 5 m box round (-15399.6, -4829.2) turned 66 deg, z 4031..4046 |  |
+| NCE12 | NCART Food Hall entrance | 3 x 11 m box round (-15159.9, -4604.3) turned 22 deg, z 4031..4035 |  |
+| NCE12 | NCART Food Hall entrance (2) | 5 x 5 m box round (-15162.8, -4597.1) turned 22 deg, z 4031..4046 |  |
+| NCE11 | NCART Arms Market entrance | 3 x 11 m box round (-14830.9, -4608.1) turned -23 deg, z 4031..4035 |  |
+| NCE11 | NCART Arms Market entrance (2) | 5 x 5 m box round (-14827.9, -4601.0) turned -23 deg, z 4031..4046 |  |
+| NCE10 | NCART Snow Realm entrance | 3 x 11 m box round (-14577.9, -4936.5) turned -80 deg, z 4031..4035 |  |
+| NCE10 | NCART Snow Realm entrance (2) | 5 x 5 m box round (-14570.3, -4935.2) turned -80 deg, z 4031..4046 |  |
+| NCE9 | NCART Sky Lounge entrance | 3 x 10 m box round (-14658.9, -5256.9) turned -130 deg, z 4031..4035 |  |
+| NCE9 | NCART Sky Lounge entrance (2) | 5 x 5 m box round (-14653.2, -5261.7) turned -130 deg, z 4031..4046 |  |
+| NCE8 | NCART Arrivals Hall entrance | 3 x 11 m box round (-15000.0, -5426.8) turned 180 deg, z 4031..4035 |  |
+| NCE8 | NCART Arrivals Hall entrance (2) | 5 x 5 m box round (-15000.0, -5434.6) turned 180 deg, z 4031..4046 |  |
+| NCE7 | NCART Nightclub entrance | 3 x 11 m box round (-15335.8, -5263.5) turned 130 deg, z 4031..4035 |  |
+| NCE7 | NCART Nightclub entrance (2) | 5 x 5 m box round (-15341.7, -5268.4) turned 130 deg, z 4031..4046 |  |
+| NCE6 | NCART Casino West entrance | 5 x 5 m box round (-15131.2, -5232.4) turned -30 deg, z 4098..4120 |  |
+| NCE5 | NCART Champagne Bar entrance | 5 x 5 m box round (-15265.2, -4969.9) turned -98 deg, z 4098..4120 |  |
+| NCE4 | NCART Cashier entrance | 5 x 5 m box round (-15032.2, -4735.0) turned -174 deg, z 4098..4120 |  |
+| NCE3 | NCART Starlight Lounge entrance | 5 x 5 m box round (-14804.9, -4817.8) turned 132 deg, z 4098..4120 |  |
+| NCE2 | NCART Table Games entrance | 5 x 5 m box round (-14738.2, -5052.0) turned 78 deg, z 4098..4120 |  |
+| NCE1 | NCART Casino East entrance | 5 x 5 m box round (-14898.1, -5246.8) turned 24 deg, z 4098..4120 |  |
 | LB | Casino back office | angle -129..-124 deg, r 429..438, z 4040..4047 | staff only: a warning, logged |
 | T2S | Server Room | r < 11 around (-15000.0, -5000.0), z 4458..4466 | the server room over the dome's lifts (staff only, like the dome) |
 | T2M | Monitoring office | angle 116..204 deg, r 11..19, z 4450..4459 | the monitoring office: the screen wall (one screen per sector) and the live staff monitor at its desks |

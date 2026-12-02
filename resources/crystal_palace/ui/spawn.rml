@@ -1,0 +1,50 @@
+<rml>
+<head>
+    <title>Where to?</title>
+    <link type="text/rcss" href="nui://open77/open77.rcss"/>
+    <style>
+        body, #root { width: 100%; height: 100%; pointer-events: none; }
+        /* r36: the spawn menu (client/spawn.lua): where to start -- here, the palace, NCX, an NCART station */
+        #scrim { position: absolute; left: 0dp; top: 0dp; right: 0dp; bottom: 0dp; background-color: #02060c8c; }
+        #panel { position: absolute; left: 50%; top: 9%; width: 560dp; margin-left: -280dp; pointer-events: auto;
+                 background-color: #07101cf5; border-top-width: 4dp; border-color: #6fd6ff; padding: 20dp 22dp 16dp 22dp; }
+        #brandrow { flex-direction: row; align-items: center; }
+        #logo { font-family: "Chakra Petch"; font-size: 30dp; color: #f2f6f8; letter-spacing: 4dp; flex: 1; }
+        #left { font-family: "Roboto Mono"; font-size: 14dp; color: #c9a45c; letter-spacing: 2dp; }
+        #tag { display: block; font-family: "Roboto Mono"; font-size: 11dp; color: #9aa6b4; letter-spacing: 3dp; margin-top: 2dp; }
+        #sub { display: block; font-family: "Chakra Petch"; font-size: 17dp; color: #8affc1; margin-top: 8dp; }
+        #list { margin-top: 12dp; max-height: 470dp; overflow-y: auto; }
+        .group { display: block; font-family: "Roboto Mono"; font-size: 11dp; color: #9aa6b4; letter-spacing: 3dp; margin: 10dp 0dp 3dp 0dp; }
+        .row { flex-direction: row; align-items: center; padding: 6dp 10dp; margin-bottom: 2dp; background-color: #0e1a2a; }
+        .row:hover { background-color: #18283c; }
+        .row.sel { background-color: #22384f; border-left-width: 3dp; border-color: #f2f6f8; }
+        .row.stay .name { color: #8affc1; }
+        .name { font-family: "Chakra Petch"; font-size: 18dp; color: #f2f6f8; }
+        .detail { font-family: "Roboto Mono"; font-size: 11dp; color: #9aa6b4; margin-left: 10dp; flex: 1; text-align: right; }
+        #keys { display: block; font-family: "Roboto Mono"; font-size: 11dp; color: #9aa6b4; letter-spacing: 2dp; margin-top: 12dp; }
+    </style>
+</head>
+<body data-model="spawn">
+<div id="root">
+    <div id="scrim"></div>
+    <div id="panel" class="col">
+        <div id="brandrow">
+            <span id="logo">WHERE TO?</span>
+            <span id="left">{{left}}</span>
+        </div>
+        <span id="tag">CHOOSE WHERE YOU START</span>
+        <span id="sub" data-if="sub != ''">{{sub}}</span>
+        <div id="list" class="col" data-if="!busy">
+            <div data-for="row, i : rows" class="col">
+                <span class="group" data-if="row.group != ''">{{row.group}}</span>
+                <div class="row" data-class-sel="i == sel" data-class-stay="row.id == 'stay'" data-event-click="pick(i)">
+                    <span class="name">{{row.label}}</span>
+                    <span class="detail">{{row.detail}}</span>
+                </div>
+            </div>
+        </div>
+        <span id="keys">UP / DOWN  choose     ENTER  go     ESC  stay here</span>
+    </div>
+</div>
+</body>
+</rml>

@@ -11,10 +11,11 @@
 --     (as the palace's NCART), moved with the car by the rider's own game every frame (watched every second: a body left
 --     WATCH_M from the car WATCH_MISSES times in a row and this server moves it every HOP_MS), fall damage off;
 --   * when it stands at the stop: sets the rider down at that station's arrival marker in its hall (the game's own, where
---     its NCART sets a rider down), seen, solid and free again; a change waits there for the next leg's train;
+--     its NCART sets a rider down) -- r36: 3.5 m on from it, outside the gates (st.exit), so the rider can always walk
+--     out --, seen, solid and free again; a change waits there for the next leg's train;
 --   * E twice in the train: skips to the leg's stop. A rider who leaves the station before the train comes, or the
 --     server, ends the journey. Every step is logged; /cp_city on the console lists the trains and the riders.
-local VERSION = "0.27.0"
+local VERSION = "0.31.0"
 local cfg = CrystalPalace.config
 local ccfg = cfg.city or {}
 local log, notify, fmtPos = CrystalPalace.log, CrystalPalace.notify, CrystalPalace.fmtPos
@@ -299,10 +300,14 @@ local function atStation(pos, sid)
     return best <= LEAVE_M, best
 end
 
---- the rider set down at the leg's stop: the hall's arrival marker (the game's own), the landing watched
+--- the rider set down at the leg's stop: the hall's arrival marker (the game's own), the landing watched -- r36: outside
+--- its gates (st.exit: 3.5 m on from the marker, past the gates, on the street's floor) when the station has one. The
+--- game's marker is in the gates' row, facing them: a rider set down there stood behind gates that never open in
+--- this game (the owner: "spawning players behind the entrance where they cant exit ... spawn them outside the front
+--- of the door so they always have an exit out")
 local function setDown(j, g, why, after)
     local st = CC.stations[g.to]
-    local a = st.arrival
+    local a = st.exit or st.arrival
     local okB, bucket = false, nil
     if type(Open77.routingBuckets) == "table" and type(Open77.routingBuckets.getPlayer) == "function" then
         okB, bucket = pcall(Open77.routingBuckets.getPlayer, j.player)
@@ -617,9 +622,12 @@ local function board(playerId, toText, fromText, via)
                                                                    seconds = plan.seconds })
     local first = plan.legs[1]
     local w = first.Tb - T
-    notify(playerId, "info", w < 1.0 and ("NCART: the %s to %s -- all aboard"):format(CC.lines[first.line].name,
-        CC.stations[first.to].name) or ("NCART: the %s to %s -- your train comes in %d s. Stay at the station."):format(
-        CC.lines[first.line].name, CC.stations[first.to].name, math.ceil(w)), 6000)
+    -- r36: the stop chosen first (the strip and this said the first train's stop: on a journey with a change, the station
+    -- it changes at -- "it chooses an entirely diffrenet one")
+    local how = (#plan.legs > 1) and ("the %s to %s, change there%s"):format(CC.lines[first.line].name, CC.stations[first.to].name,
+        #plan.legs > 2 and (" (%d changes)"):format(#plan.legs - 1) or "") or ("the %s"):format(CC.lines[first.line].name)
+    notify(playerId, "info", w < 1.0 and ("NCART to %s: %s -- all aboard"):format(CC.stations[to].name, how) or
+        ("NCART to %s: %s -- your train comes in %d s. Stay at the station."):format(CC.stations[to].name, how, math.ceil(w)), 6000)
     CreateThread(function() run(j) end)
     return true
 end
@@ -728,7 +736,7 @@ AddEventHandler("onResourceStop", function(name)
             local notes = solidBody(j)
             for _, n in ipairs(unholdBody(j)) do notes[#notes + 1] = n end
             shield(j, false)
-            local a = CC.stations[g.to].arrival
+            local a = CC.stations[g.to].exit or CC.stations[g.to].arrival   -- r36: outside the gates, as setDown
             local okC, pending, why = pcall(Open77.players.teleport, j.player, { x = a[1], y = a[2], z = a[3] },
                 { heading = a[4], fade = true, timeoutMs = 12000 })
             clog("journey #%d: the resource stops during player %d's ride: seen, solid and free again%s; moved to %s: %s",

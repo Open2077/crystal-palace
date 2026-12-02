@@ -46,7 +46,49 @@ local available = lc.enabled ~= false and api
 
 -- ------------------------------------------------------------------ the lifts
 local LIFTS, BYKEY = {}, {}
-for _, spec in ipairs(lc.list or {}) do
+-- r36: NCART's entrance lifts (one at every station: layout.ncart.lifts, the world's) join the configured ones, unless
+-- config.lifts.ncart = false; a configured lift of the same key wins
+local SPECS, NCART_N, OPERA_N, CORE_N = {}, 0, 0, 0
+for _, spec in ipairs(lc.list or {}) do SPECS[#SPECS + 1] = spec end
+do
+    local seen = {}
+    for _, spec in ipairs(SPECS) do seen[spec.key] = true end
+    local LY = CrystalPalace.layout or {}
+    local ly = LY.ncart
+    if lc.ncart ~= false and type(ly) == "table" and type(ly.lifts) == "table" then
+        for _, l in ipairs(ly.lifts) do
+            if not seen[l.key] then
+                SPECS[#SPECS + 1] = { key = l.key, name = l.name, x = l.x, y = l.y, yaw = l.yaw, speed = l.speed,
+                                      start = l.start, floors = l.floors, names = l.names, ncart = l.station }
+                seen[l.key] = true
+                NCART_N = NCART_N + 1
+            end
+        end
+    end
+    -- r36: the Holo Opera House's two lifts (the towers' stairs became lifts), unless config.lifts.opera = false
+    if lc.opera ~= false and type(LY.theaterLifts) == "table" then
+        for _, l in ipairs(LY.theaterLifts) do
+            if not seen[l.key] then
+                SPECS[#SPECS + 1] = { key = l.key, name = l.name, x = l.x, y = l.y, yaw = l.yaw, speed = l.speed,
+                                      start = l.start, floors = l.floors, names = l.names }
+                seen[l.key] = true
+                OPERA_N = OPERA_N + 1
+            end
+        end
+    end
+    -- r36: the Palace Core's lift (its floor and its two catwalk levels), unless config.lifts.core = false
+    if lc.core ~= false and type(LY.coreLifts) == "table" then
+        for _, l in ipairs(LY.coreLifts) do
+            if not seen[l.key] then
+                SPECS[#SPECS + 1] = { key = l.key, name = l.name, x = l.x, y = l.y, yaw = l.yaw, speed = l.speed,
+                                      start = l.start, floors = l.floors, names = l.names }
+                seen[l.key] = true
+                CORE_N = CORE_N + 1
+            end
+        end
+    end
+end
+for _, spec in ipairs(SPECS) do
     local L = { key = spec.key, name = spec.name or spec.key, x = spec.x, y = spec.y, speed = tonumber(spec.speed) or 10,
                 start = math.tointeger(spec.start) or 0, floors = spec.floors, names = spec.names or {},
                 pinned = type(spec.engine) == "string" and spec.engine:match(HEX16) and ("0x" .. spec.engine:sub(3):upper()) or nil,
@@ -57,8 +99,13 @@ for _, spec in ipairs(lc.list or {}) do
     for j, a in ipairs(spec.anchors or { { z = (L.bottom + L.top) / 2 } }) do
         L.anchors[j] = { z = a.z, name = a.name or "mid-shaft", want = a.want }
     end
+    L.ncart = spec.ncart              -- r36: an NCART station's entrance lift (its station's id)
     LIFTS[#LIFTS + 1] = L
     BYKEY[L.key] = L
+end
+if NCART_N + OPERA_N + CORE_N > 0 then
+    log("lifts: %d lifts: %d configured, %d NCART entrance lifts (one at every station), %d of the opera's and %d of the "
+        .. "Palace Core's from the layout", #LIFTS, #LIFTS - NCART_N - OPERA_N - CORE_N, NCART_N, OPERA_N, CORE_N)
 end
 
 local S = {}            -- key -> what the server knows about that lift

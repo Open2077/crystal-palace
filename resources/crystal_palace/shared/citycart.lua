@@ -18,7 +18,7 @@
 -- legs of a ride, changes included), CC.rideAt(leg, unit, T) (the rider's car).
 -- Pure Lua: no native is called here. Both sides load it after shared/citycart_data.lua.
 CrystalPalace = CrystalPalace or {}
-local CC = { VERSION = "0.27.0", ok = false, lines = {}, order = {}, stations = {}, stationOrder = {} }
+local CC = { VERSION = "0.31.0", ok = false, lines = {}, order = {}, stations = {}, stationOrder = {} }
 CrystalPalace.city = CC
 local D = CrystalPalace.cityData
 CC.EPOCH = (D and D.epoch) or 1790000000
@@ -74,7 +74,7 @@ local function prepare()
     CC.speed, CC.accel = tonumber(tm.speed) or 20.0, tonumber(tm.accel) or 1.0
     CC.dwell, CC.doorsClose = tonumber(tm.dwell) or 20.0, tonumber(tm.doorsClose) or 4.0
     for sid, st in pairs(D.stations) do
-        CC.stations[sid] = { id = sid, name = st.name, arrival = st.arrival, area = st.area, platforms = st.platforms,
+        CC.stations[sid] = { id = sid, name = st.name, arrival = st.arrival, exit = st.exit, area = st.area, platforms = st.platforms,
                              lines = st.lines, def = st }
         CC.stationOrder[#CC.stationOrder + 1] = sid
     end

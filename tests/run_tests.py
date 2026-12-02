@@ -41,11 +41,16 @@ def runtime():
     lua.execute(open(os.path.join(here, "harness.lua")).read())
     if echo:
         lua.execute("H.echo = true")
+    # r36: the scripts run as Open77 runs them: no os, io, debug, package, dofile, loadfile or load (the server's and the
+    # game's sandbox). r29's pool table read os.clock on the server: its loop died at the first shot and the tests,
+    # with the whole standard library, never saw it. The tests keep theirs as H_OS and H_IO; files load with H_LOAD.
+    lua.execute("H_OS, H_IO, H_LOAD, H_DEBUG = os, io, load, debug")
+    lua.execute("os, io, debug, package, dofile, loadfile, load, require = nil, nil, nil, nil, nil, nil, nil, nil")
     return lua
 
 
 def load(lua, path, name):
-    fn = lua.eval("function(s, n) local f, e = load(s, n) if not f then error(e) end return f() end")
+    fn = lua.eval("function(s, n) local f, e = H_LOAD(s, n) if not f then error(e) end return f() end")
     return fn(open(path).read(), "@" + name)
 
 
@@ -182,10 +187,33 @@ ok("describe names the room", "room 17" in describe(*[v + o for v, o in zip(HT["
 world_path = os.path.join(os.path.dirname(os.path.abspath(layout_path)), "crystal_palace.ncwe")
 LC = lua.eval("CrystalPalace.config.lifts")
 cfg_lifts = [LC["list"][i] for i in range(1, len(LC["list"]) + 1)]
+# r36: NCART's entrance lifts (the layout's ncart.lifts, in the NCART project) join them on the server (server/lifts.lua)
+NCL_ = lua.eval("CrystalPalace.layout.ncart and CrystalPalace.layout.ncart.lifts")
+ncart_lifts = [NCL_[i] for i in range(1, len(NCL_) + 1)] if NCL_ else []
+ok("r36: NCART's 24 entrance lifts in the layout (one at every station), each its own key", len(ncart_lifts) == 24 and
+   len({c["key"] for c in ncart_lifts}) == 24 and not ({c["key"] for c in ncart_lifts} & {c["key"] for c in cfg_lifts}),
+   len(ncart_lifts))
+# r36: the opera's two lifts (the layout's theaterLifts, in the opera's project) likewise
+THL_ = lua.eval("CrystalPalace.layout.theaterLifts")
+theater_lifts = [THL_[i] for i in range(1, len(THL_) + 1)] if THL_ else []
+ok("r36: the opera's 2 lifts in the layout (one in each tower), 5 stops each", len(theater_lifts) == 2 and
+   all(len(c["floors"]) == 5 for c in theater_lifts), len(theater_lifts))
+# r36: the Palace Core's lift (the layout's coreLifts, in the casino's project) likewise
+CRL_ = lua.eval("CrystalPalace.layout.coreLifts")
+core_lifts = [CRL_[i] for i in range(1, len(CRL_) + 1)] if CRL_ else []
+ok("r36: the Palace Core's lift in the layout (its floor, level 1 and level 2)", len(core_lifts) == 1 and
+   len(core_lifts[0]["floors"]) == 3, len(core_lifts))
+cfg_lifts = cfg_lifts + ncart_lifts + theater_lifts + core_lifts
+ncart_world = os.path.join(os.path.dirname(os.path.abspath(layout_path)), "crystal_palace_ncart.ncwe")
+theater_world = os.path.join(os.path.dirname(os.path.abspath(layout_path)), "crystal_palace_theater.ncwe")
+casino_world = os.path.join(os.path.dirname(os.path.abspath(layout_path)), "crystal_palace_casino.ncwe")
 if os.path.exists(world_path):
-    W = json.load(open(world_path))["Changes"]["Elevators"]
+    W = dict(json.load(open(world_path))["Changes"]["Elevators"])
+    for extra_ in (ncart_world, theater_world, casino_world):
+        if os.path.exists(extra_):
+            W.update(json.loads(open(extra_, "rb").read().decode("utf-8-sig"))["Changes"]["Elevators"])
     world_by_name = {e["Name"]: e for e in W.values()}
-    ok("config.lifts lists the world's %d elevators by name" % len(W),
+    ok("config.lifts lists the world's %d elevators by name (r36: with NCART's entrance lifts from the layout)" % len(W),
        sorted(world_by_name) == sorted(c["name"] for c in cfg_lifts), (sorted(world_by_name), sorted(c["name"] for c in cfg_lifts)))
     bad = []
     for c in cfg_lifts:
@@ -205,7 +233,8 @@ else:
 reach = []
 for c in cfg_lifts:
     zs = [c["floors"][i] for i in range(1, len(c["floors"]) + 1)]
-    pts = [c["anchors"][i]["z"] for i in range(1, len(c["anchors"]) + 1)]
+    pts = ([c["anchors"][i]["z"] for i in range(1, len(c["anchors"]) + 1)] if c["anchors"] else
+           [(min(zs) + max(zs)) / 2.0])           # (no anchors: the server's point is the shaft's middle)
     for f, z in enumerate(zs):
         best = min(abs(z - p) for p in pts)
         name = c["names"][f + 1]
@@ -478,6 +507,12 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
                               "far track's train boarded and ridden on its own track, to another line from the near track's, "
                               "the doors' track)", "ncart32_server_test.lua",
                               ("shared/config.lua", "server/main.lua", "shared/ncart.lua", "server/ncart.lua")),
+                             ("server ncart join36 (r36: the train elevator's car onto the other line by itself -- express or "
+                              "coupled behind its train, never a long wait at the signal, no cut, clear of that train)",
+                              "ncart_join36_test.lua", ("shared/config.lua", "shared/ncart.lua")),
+                             ("client vanilla (r36: the quest tracker, the radioport, the metro gates' prompts off, the base "
+                              "game's trains removed round the player; the server's config.vanilla)", "vanilla_client_test.lua",
+                              ("client/vanilla.lua",)),
                              ("client map (r29: the palace's map at its boards and /palacemap)", "maps_client_test.lua",
                               ("client/maps.lua",)),
                              ("client city timetable (r33: NCART in Night City -- the game's own network, six lines, one train "
@@ -494,7 +529,21 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
                              ("client city trains (r33: a game without scripted cameras)", "citycart_client_test.lua",
                               ("shared/citycart_data.lua", "shared/citycart.lua", "client/clock.lua", "client/citycart.lua")),
                              ("client city trains (r33: a game without props)", "citycart_client_test.lua",
-                              ("shared/citycart_data.lua", "shared/citycart.lua", "client/clock.lua", "client/citycart.lua"))):
+                              ("shared/citycart_data.lua", "shared/citycart.lua", "client/clock.lua", "client/citycart.lua")),
+                             ("server spawn menu (r36: where to start -- offered on every join once a framework's placement "
+                              "has landed; the places, the pick, the deadlines, a placement under it)", "spawn_menu_server_test.lua",
+                              ("shared/config.lua", "server/main.lua", "shared/citycart_data.lua", "shared/citycart.lua",
+                               "server/spawn.lua")),
+                             ("client spawn menu (r36: the menu in the game -- waits for a free screen, the keys, the pick)",
+                              "spawn_menu_client_test.lua", ("client/spawn.lua",)),
+                             ("client spawn menu (r36: a game without NativeUI)", "spawn_menu_client_test.lua",
+                              ("client/spawn.lua",)),
+                             ("server music (r36: the palace's music -- links, the palace, floors, sectors, staff only, the store)",
+                              "music_server_test.lua", ("shared/config.lua", "server/main.lua", "server/music.lua")),
+                             ("server opera seats (r36: the opera's rows are solid -- E takes the nearest free seat, E stands up)",
+                              "opera_server_test.lua", ("shared/config.lua", "server/main.lua", "shared/opera.lua", "server/opera.lua")),
+                             ("client music (r36: what plays where the player stands, the speakers, the page, the panel)",
+                              "music_client_test.lua", ("client/clock.lua", "client/music.lua"))):
     if ONLY and ONLY not in title:
         continue
     lua = runtime()
@@ -555,9 +604,9 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
         lua.execute("BRENDAN_MODE = 'pageaudio'")
     if "its sounds with Web Audio" in title:
         lua.execute("AIRLOCK_CLIENT_MODE = 'pageaudio'")
+    if "spawn menu" in title and "without NativeUI" in title:     # r36
+        lua.execute("SPAWN_CLIENT_MODE = 'noui'")
     lua.execute("RESOURCE_DIR = %s" % json.dumps(os.path.abspath(res)))
-    if title.startswith("client"):
-        lua.execute("os = nil")         # r35: the game's client Lua has no os (r31's board clock read os.date: it failed)
     load(lua, os.path.join(res, "shared/station.lua"), "shared/station.lua")
     if title.startswith("server"):
         load(lua, os.path.join(res, "shared/config.lua"), "shared/config.lua")
@@ -589,6 +638,18 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
         "-pageaudio" if "with Web Audio on" in title and not title.startswith("client audio") else "") + "-test.log"
     if "tracks32" in title:                   # r32: the palace NCART's two tracks
         logname = "server-ncart-tracks32-test.log"
+    if "join36" in title:                     # r36: onto the other line by itself
+        logname = "server-ncart-join36-test.log"
+    if title.startswith("client vanilla"):    # r36: the base game's pieces off
+        logname = "client-vanilla-test.log"
+    if " music " in title:                    # r36: the palace's music
+        logname = title.split(" ")[0] + "-music-test.log"
+    if "opera seats" in title:                # r36: the opera's seats
+        logname = "server-opera-test.log"
+    if "spawn menu" in title:                 # r36: the spawn menu
+        logname = title.split(" ")[0] + "-spawn-menu" + ("-noui" if "without NativeUI" in title else "") + "-test.log"
+    if "spawn menu" in title and "without NativeUI" in title:
+        pass
     if " city " in title:                     # r33: NCART in Night City
         logname = title.split(" ")[0] + "-city-" + title.split(" ")[2].split("(")[0] + (
             "-nocamera" if "without scripted cameras" in title else "-noprops" if "without props" in title else "") + "-test.log"
@@ -596,48 +657,63 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
         f.write("\n".join(logs[i] for i in range(1, len(logs) + 1)) + "\n")
     print("  (%d log lines in %s)" % (len(logs), logname))
 # ---------------------------------------------------------------------------------------------- the palace's sounds end to end (r26d)
-if ONLY:
+GAMES_ONLY = ONLY is not None and ONLY.startswith("games")      # r36: ONLY="games" (or "games:slots") -- the table games alone
+if ONLY and not GAMES_ONLY:
     print("\n%s" % ("ALL PASS (only: %s)" % ONLY if failures == 0 else "%d FAILED (only: %s)" % (failures, ONLY)))
     sys.exit(1 if failures else 0)
-
-# client/audio.lua (in lupa) driving web/audio.js on the real pages in Chromium with the real clips (audio_e2e.py, when
-# Playwright is installed): ready, 3D lines panned and following the player, 2D, decode ahead, the fallbacks, every clip
 import subprocess
-try:
-    import playwright  # noqa: F401
-    r = subprocess.run([sys.executable, os.path.join(here, "audio_e2e.py"), res, here], capture_output=True, text=True)
+if GAMES_ONLY:
+    failures = 0
+    E2E = False
+else:
+    E2E = True
+
+if E2E:
+    # client/audio.lua (in lupa) driving web/audio.js on the real pages in Chromium with the real clips (audio_e2e.py, when
+    # Playwright is installed): ready, 3D lines panned and following the player, 2D, decode ahead, the fallbacks, every clip
+    import subprocess
+    try:
+        import playwright  # noqa: F401
+        r = subprocess.run([sys.executable, os.path.join(here, "audio_e2e.py"), res, here], capture_output=True, text=True)
+        sys.stdout.write(r.stdout)
+        if r.returncode != 0:
+            failures += max(1, sum(1 for line in r.stdout.splitlines() if line.startswith("  FAIL")))
+            sys.stdout.write(r.stderr[-3000:])
+        # r36: the palace's music page (YouTube's player a stand-in; the staff's panel) in Chromium
+        r = subprocess.run([sys.executable, os.path.join(here, "music_page_test.py"), res], capture_output=True, text=True)
+        print("== music page (r36: the hidden YouTube player in step with the server's clock, fades, the staff's panel)")
+        sys.stdout.write(r.stdout)
+        if r.returncode != 0:
+            failures += max(1, sum(1 for line in r.stdout.splitlines() if line.startswith("  FAIL")))
+            sys.stdout.write(r.stderr[-3000:])
+    except ImportError:
+        print("== audio end to end: Playwright is not installed here, skipped")
+    # ---------------------------------------------------------------------------------------------- lifts end to end
+    # the server's lift adoption against a stand-in for Open77's elevator authority, with players' games (lifts_e2e.py)
+    import subprocess
+    r = subprocess.run([sys.executable, os.path.join(here, "lifts_e2e.py"), res], capture_output=True, text=True)
     sys.stdout.write(r.stdout)
     if r.returncode != 0:
         failures += max(1, sum(1 for line in r.stdout.splitlines() if line.startswith("  FAIL")))
         sys.stdout.write(r.stderr[-3000:])
-except ImportError:
-    print("== audio end to end: Playwright is not installed here, skipped")
-# ---------------------------------------------------------------------------------------------- lifts end to end
-# the server's lift adoption against a stand-in for Open77's elevator authority, with players' games (lifts_e2e.py)
-import subprocess
-r = subprocess.run([sys.executable, os.path.join(here, "lifts_e2e.py"), res], capture_output=True, text=True)
-sys.stdout.write(r.stdout)
-if r.returncode != 0:
-    failures += max(1, sum(1 for line in r.stdout.splitlines() if line.startswith("  FAIL")))
-    sys.stdout.write(r.stderr[-3000:])
-# ---------------------------------------------------------------------------------------------- slow doors end to end (r27b)
-# the Sky Port's Cynosure airlock doors in step in every game: the server (doors + airlock) and three games, each its own
-# Lua state on one clock, with the faults seen in the owner's game (doors_e2e.py); then each fix taken away in turn must
-# make it fail
-r = subprocess.run([sys.executable, os.path.join(here, "doors_e2e.py"), res], capture_output=True, text=True)
-sys.stdout.write(r.stdout)
-if r.returncode != 0:
-    failures += max(1, sum(1 for line in r.stdout.splitlines() if line.startswith("  FAIL")))
-    sys.stdout.write(r.stderr[-3000:])
-print("== slow doors end to end, each fix taken away in turn (each run must fail)")
-for mut in ("no-resend", "no-retry", "no-first-seen", "no-slow-hold"):
-    r = subprocess.run([sys.executable, os.path.join(here, "doors_e2e.py"), res, "--mutate", mut], capture_output=True, text=True)
-    caught = r.returncode != 0 and "Traceback" not in r.stderr
-    nfail = sum(1 for line in r.stdout.splitlines() if line.startswith("  FAIL"))
-    print("  %s  with the fix taken away (%s): the test fails (%d check(s))" % ("PASS" if caught else "FAIL", mut, nfail))
-    if not caught:
-        failures += 1
-        sys.stdout.write(r.stderr[-2000:])
+    # ---------------------------------------------------------------------------------------------- slow doors end to end (r27b)
+    # the Sky Port's Cynosure airlock doors in step in every game: the server (doors + airlock) and three games, each its own
+    # Lua state on one clock, with the faults seen in the owner's game (doors_e2e.py); then each fix taken away in turn must
+    # make it fail
+    r = subprocess.run([sys.executable, os.path.join(here, "doors_e2e.py"), res], capture_output=True, text=True)
+    sys.stdout.write(r.stdout)
+    if r.returncode != 0:
+        failures += max(1, sum(1 for line in r.stdout.splitlines() if line.startswith("  FAIL")))
+        sys.stdout.write(r.stderr[-3000:])
+    print("== slow doors end to end, each fix taken away in turn (each run must fail)")
+    for mut in ("no-resend", "no-retry", "no-first-seen", "no-slow-hold"):
+        r = subprocess.run([sys.executable, os.path.join(here, "doors_e2e.py"), res, "--mutate", mut], capture_output=True, text=True)
+        caught = r.returncode != 0 and "Traceback" not in r.stderr
+        nfail = sum(1 for line in r.stdout.splitlines() if line.startswith("  FAIL"))
+        print("  %s  with the fix taken away (%s): the test fails (%d check(s))" % ("PASS" if caught else "FAIL", mut, nfail))
+        if not caught:
+            failures += 1
+            sys.stdout.write(r.stderr[-2000:])
 # ---------------------------------------------------------------------------------------------- the table games (r21)
 # crystal_palace_games next to crystal_palace: the server's games with rigged decks and dice and three simulated hours of
 # bots (games_server_test.lua), the game side fed the server's own views (games_client_test.lua, games_states.json made
@@ -645,10 +721,12 @@ for mut in ("no-resend", "no-retry", "no-first-seen", "no-slow-hold"):
 games = os.path.join(os.path.dirname(os.path.abspath(res)), "crystal_palace_games")
 if os.path.isdir(games):
     # the shared and side scripts in the manifest's order (open77.lua): each suite loads what a real server or game loads
-    GSHARED = ("shared/tables.lua", "shared/rules.lua", "shared/config.lua", "shared/pool.lua")
+    GSHARED = ("shared/tables.lua", "shared/rules.lua", "shared/config.lua", "shared/pool.lua", "shared/slots_data.lua",
+               "shared/slots.lua")
     GSERVER = ("server/main.lua", "server/wallet.lua", "server/blackjack.lua", "server/baccarat.lua", "server/roulette.lua",
-               "server/craps.lua", "server/poker.lua", "server/pool.lua")
+               "server/craps.lua", "server/poker.lua", "server/pool.lua", "server/slots.lua")
     GCLIENT = ("client/main.lua", "client/camera.lua", "client/props.lua")
+    GONLY = ONLY.split(":", 1)[1] if GAMES_ONLY and ":" in ONLY else None
     for title, test, shared, scripts, logname in (
             ("games server (r21: blackjack, baccarat, roulette, craps, poker, the wallet)", "games_server_test.lua",
              GSHARED, GSERVER, "games-server-test.log"),
@@ -662,7 +740,12 @@ if os.path.isdir(games):
             ("pool server (r29: 8-ball rules, turns, fouls, practice, bots playing whole games)", "pool_server_test.lua",
              GSHARED, GSERVER, "pool-server-test.log"),
             ("pool client (r29: the balls, the cue, the replay and the camera in a player's game)", "pool_client_test.lua",
-             GSHARED, GCLIENT, "pool-client-test.log")):
+             GSHARED, GCLIENT, "pool-client-test.log"),
+            # r36: the slot machines -- four games, their exact returns, the spins, free spins, the jackpot, a long run
+            ("slots server (r36: the machines, the games' returns, spins, free spins, the jackpot, a long run)",
+             "slots_server_test.lua", GSHARED, GSERVER, "slots-server-test.log")):
+        if GONLY and GONLY not in title:
+            continue
         if not os.path.exists(os.path.join(here, test)):
             print("== %s: %s not found, skipped" % (title, test))
             continue
@@ -695,10 +778,20 @@ if os.path.isdir(games):
         if r.returncode != 0:
             failures += max(1, sum(1 for line in r.stdout.splitlines() if line.startswith("  FAIL")))
             sys.stdout.write(r.stderr[-3000:])
+        # r36: the slot machines' screen: the reels landing where the server stopped them, the wins, free spins, auto, the jackpot
+        r = subprocess.run([sys.executable, os.path.join(here, "slots_screen_test.py"), games, here], capture_output=True, text=True)
+        print("== slots screen (r36: the machines' screen in Chromium -- the reels, the lines, free spins, auto, the jackpot)")
+        sys.stdout.write(r.stdout)
+        if r.returncode != 0:
+            failures += max(1, sum(1 for line in r.stdout.splitlines() if line.startswith("  FAIL")))
+            sys.stdout.write(r.stderr[-3000:])
     except ImportError:
         print("== games screen: Playwright is not installed here, skipped")
 else:
     print("== games: %s not found, skipped" % games)
+if GAMES_ONLY:
+    print("\n%s" % ("ALL PASS (only: %s)" % ONLY if failures == 0 else "%d FAILED (only: %s)" % (failures, ONLY)))
+    sys.exit(1 if failures else 0)
 # ---------------------------------------------------------------------------------------------- world project
 world = os.path.join(os.path.dirname(os.path.abspath(layout_path)), "crystal_palace.ncwe")
 if os.path.exists(world):

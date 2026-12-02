@@ -101,6 +101,14 @@ def ncu_door(S, s_mid, t_c, z, outn, nm):
     return rec
 
 
+def ncu_planter_box(m, u, v, z, name):
+    """r36 (the owner: "COLLISION ON PLANTS IN TRAIN STATION"): a planter (lpalm's: 2 x 2 x 1.1 m, at its polar spot,
+    turned with it) is solid now."""
+    th_, r_ = to_polar(m, u, v)
+    x_, y_ = P(th_, r_)
+    p.box((x_, y_, z + 0.55), (1.95, 1.95, 1.1), yaw=th_ + 90.0, name=name)
+
+
 def build_unit(LN, S, E, nm):
     z_p, z_f, zs, n = E["z_p"], E["z_f"], E["zs"], E["n"]
     U_, N_ = S.U, S.N
@@ -114,6 +122,24 @@ def build_unit(LN, S, E, nm):
     FB = _AxE(S.xy(0.0, tB), mU)                                     # lane B: climbing -s (along = -s)
     s_a1 = NCU_S0 + NCU_LA                                           # end A's landings: NCU_S0 .. s_a1
     s_b0 = s_a1 + NCU_RUN                                            # end B's: s_b0 .. NCU_S1
+    if E.get("lift"):
+        # r36: a lift instead of the stairs (build36_ncart_lifts.py): in the platform's end walkway against the end wall
+        # and the back wall, its door towards the platform; up in the hall (the unit over it)
+        lift_x, lift_rm, cut = ncl_unit_lift(LN, S, E, nm)
+        hall = build_unit_hall(LN, S, E, nm, col)
+        lo, hi, t_lo, t_hi = E["well"]
+        sid = ncl_sectors(S, E, [(lo, hi, t_lo, t_hi, z_p - 0.5, z_f + NCL_CAB_H)], "NCART %s entrance" % S.name)
+        rec_ = lift_x["lift_rec"]
+        out = {"kind": "unit", "sector": sid, "hall": hall["sector"], "unit": E["unit"], "door": None, "lift": rec_["key"],
+               "hall_door": hall["door"], "door_pos": hall["door_pos"],
+               "booth": [rec_["x"], rec_["y"], round(z_f, 3), round(heading_of(rec_["face"]), 2)],
+               "foot": lift_x["foot"], "exit": lift_x["exit"], "shaft": lift_x["shaft"],
+               "map_board": hall["map_board"], "board": hall["board"], "gap": [NC_BOX, NC_BOX],
+               "keep": [round(E["keep"][0], 3), round(E["keep"][1], 3)], "removed": lift_rm, "floor_cut": cut,
+               "rise": round(z_f - z_p, 3), "moved": 0.0}
+        _logE("%s %s: r36: a lift in the platform's end walkway up into the hall in unit %d (%s), the hall's front door %s; "
+              "floor cut: %d" % (S.id, S.name, E["unit"], hall["sector"], hall["door"], len(cut)))
+        return out
     # ---- the hall's floor opened over the stairs' head (end A's top landing is the hall's floor itself)
     hole = nce_box_obb(S, s_a1, NCU_S1, NCU_T0, NCU_T1)
     cut = nce_cut_floor(_MAINN, hole, z_f, S.name)
@@ -216,7 +242,7 @@ def build_unit_hall(LN, S, E, nm, col):
              ((s_a1, NCU_T0), (s_a1, NCU_LANE_B[0]), (-U_[0], -U_[1])),                 # over lane A and the spine
              ((s_a1, (NCU_LANE_A[1] + NCU_LANE_B[0]) / 2.0), (s_a1 + NCU_RUN, (NCU_LANE_A[1] + NCU_LANE_B[0]) / 2.0),
               (N_[0], N_[1]))]                                                        # on the spine: the wells apart
-    for (sa, ta), (sb, tb), f_ in rails:
+    for (sa, ta), (sb, tb), f_ in ([] if E.get("lift") else rails):       # (r36: a lift's shaft has no opening round it)
         chord_wall(S.xy(sa, ta), S.xy(sb, tb), z_f, [(GLASS_RAIL, RAIL_H)], f_, name=nm + " stair head railing",
                    coll_top=z_f + RAIL_H + 0.1)
     # the line's colour lamps low at the footprint's corners (r29b: no posts -- in Studio they stood as black poles)
@@ -224,9 +250,9 @@ def build_unit_hall(LN, S, E, nm, col):
     for s_, t_ in ((lo - 0.15, t_lo - 0.15), (lo - 0.15, t_hi + 0.15), (hi + 0.15, t_lo - 0.15), (hi + 0.15, t_hi + 0.15)):
         x_, y_ = S.xy(s_, t_)
         p.light((x_, y_, z_f + 0.5), 320, 3.0, color=col, name=nm + " stair head corner lamp")
-    for s_ in (lo + 1.5, hi - 1.5):
+    for s_ in ((lo - 2.0,) if E.get("lift") else (lo + 1.5, hi - 1.5)):     # r36: before the lift's door
         x_, y_ = S.xy(s_, (t_lo + t_hi) / 2.0)
-        p.light((x_, y_, z_f + 3.6), 900, 8.0, temp=5600, name=nm + " stair head light")
+        p.light((x_, y_, z_f + 3.6), 900, 8.0, temp=5600, name=nm + (" lift light" if E.get("lift") else " stair head light"))
     # signs: NCART inside over the front door (and the line, the station), NCART on the promenade beside the door
     o_ = outw(m)
     hx_, hy_ = lxy(m, 0.0, R_PO + 0.05)
@@ -258,6 +284,7 @@ def build_unit_hall(LN, S, E, nm, col):
     # palms in planters, chandeliers, the line's colour along the party walls
     for u_, v_, big in ((-11.5, 246.0, False), (11.5, 246.0, False), (-9.4, 268.4, True), (9.4, 268.4, True)):
         lpalm(m, u_, v_, z_f, big=big)
+        ncu_planter_box(m, u_, v_, z_f, nm + " hall planter collision")
     # the two glass rooms in the corners on the glass (build13: the shell's): the lounge (CW), the station office (CCW)
     v1_, v2_ = a_u + (b_u - a_u) / PH_NSEG, a_u + (b_u - a_u) * (PH_NSEG - 1) / PH_NSEG
     lput(PH_A["RICH_SOFA"], m, -15.0, 264.6, z_f, yaw=180.0, name=nm + " lounge sofa")
@@ -266,9 +293,21 @@ def build_unit_hall(LN, S, E, nm, col):
     for du in (-2.3, 2.3):
         lput(PH_A["CHAIR"], m, -15.0 + du, 266.4, z_f, yaw=90.0 if du < 0 else -90.0, name=nm + " lounge chair")
     lpalm(m, -17.2, 268.9, z_f, big=False)
+    ncu_planter_box(m, -17.2, 268.9, z_f, nm + " lounge planter collision")
     llight(m, -15.0, 265.5, z_f + 3.4, 900, 8, temp=3200, name=nm + " lounge light")
-    lput(DESK_C, m, 15.0, 264.8, z_f, yaw=0.0, name=nm + " office desk")
+    # r36 (the owner: "sTATION OFFICE - DESK IS BACKWARDS - DECORATE THE STATION OFFICES"): the desk's working side (its
+    # local +y, as the server room's and the maintenance office's) towards its chair, outwards -- it stood the other way
+    # round, the chair at its back; dressed: two screens and a rug, a visitor's chair, a palm in the corner by the glass
+    lput(DESK_C, m, 15.0, 264.8, z_f, yaw=180.0, name=nm + " office desk")
+    lbox(m, 15.0, 264.8, z_f, z_f + 0.81, 2.7, 1.58, nm + " office desk collision")
     lput(CHAIR_RICH, m, 15.0, 265.9, z_f, yaw=0.0, name=nm + " office chair")
+    for du_ in (-0.42, 0.42):                 # the screens' faces (local -y) towards the chair
+        lput(MONITOR, m, 15.0 + du_, 264.6, z_f + 0.81 + 0.21, yaw=(-12.0 if du_ < 0 else 12.0), name=nm + " office desk screen")
+    lput(RUG, m, 15.0, 265.3, z_f + 0.004, scale=(1.9, 1.5, 1.0), app="default", name=nm + " office rug")
+    lput(CHAIR_ARA, m, 15.0, 263.55, z_f, yaw=180.0, name=nm + " office visitor chair")
+    lpalm(m, 13.0, 268.8, z_f, big=False)
+    ncu_planter_box(m, 13.0, 268.8, z_f, nm + " office planter collision")
+    llight(m, 15.0, 264.6, z_f + 1.6, 160, 2.2, temp=3000, name=nm + " office desk glow")
     put(PH_A["GLASS_CAB"], b_u - _mU.degrees(0.48 / 262.6), 262.6, z_f, yaw_local=90.0, name=nm + " office cabinet")
     put(PH_A["WARDROBE"], b_u - _mU.degrees(0.45 / 267.6), 267.6, z_f, yaw_local=90.0, name=nm + " office lockers")
     llight(m, 15.0, 265.0, z_f + 3.4, 900, 8, temp=4800, name=nm + " office light")

@@ -1,0 +1,316 @@
+-- Crystal Palace (client): the palace's music in a player's game (r36, 0.31.0).
+--
+-- The server says what plays where (server/music.lua: the whole palace, a floor, a sector -- the most precise wins; each a
+-- YouTube video or playlist and a volume, the moment it was set on the server's clock). Every second this game looks where
+-- its player stands (on the station: the sector, the floor by height) and plays that on its own page (web/music.html: a
+-- hidden YouTube player), a video in step with the server's clock, faded in and out on a change, louder near the
+-- palace's speakers (layout.speakers, when the build has them) -- nothing off the station. The player's own volume:
+-- /palacemusic [on|off|0-100]. Staff: the dome's audio console (E) or /cp_music opens the panel on the same page (the
+-- palace, each floor, each sector: a link, stop, clear, the volume). Logged as "[crystal_palace] music: ...".
+local VERSION = "0.31.0"
+local TICK_MS = 1000
+local CONSOLE_R = 1.8
+local L = CrystalPalace and CrystalPalace.layout or {}
+local AN = type(Open77) == "table" and Open77.anchors or nil
+local CLK = CrystalPalace and CrystalPalace.clock
+
+local S = { wire = nil, page = nil, ready = false, why = nil, queue = {}, playing = nil, volume = nil, mine = 100, off = false,
+            panel = false, place = nil, errors = {}, stats = { plays = 0, stops = 0, errors = 0 } }
+
+local function log(fmt, ...)
+    local ok, line = pcall(string.format, fmt, ...)
+    print("[crystal_palace] music: " .. (ok and line or tostring(fmt)))
+end
+local function nowMs() return math.floor(tonumber(GetGameTimer()) or 0) end
+local function serverMs()
+    if CLK and type(CLK.nowOrLocal) == "function" then
+        local ok, s = pcall(CLK.nowOrLocal)
+        if ok and type(s) == "number" then return math.floor(s * 1000) end
+    end
+    return nil
+end
+
+local function myPos()
+    local C = type(Open77) == "table" and Open77.character or nil
+    if type(C) ~= "table" or type(C.position) ~= "function" then return nil end
+    local ok, x, y, z = pcall(C.position)
+    if not ok then return nil end
+    if type(x) == "table" then return { x = x.x, y = x.y, z = x.z } end
+    if type(x) == "number" then return { x = x, y = y, z = z } end
+    return nil
+end
+
+-- ------------------------------------------------------------------ the speakers (a grid for the nearest)
+local SPK = type(L.speakers) == "table" and L.speakers or {}
+local GRID = 20.0
+local grid = {}
+for _, s in ipairs(SPK) do
+    local k = math.floor(s.x / GRID) .. ":" .. math.floor(s.y / GRID)
+    grid[k] = grid[k] or {}
+    table.insert(grid[k], s)
+end
+local function nearestSpeaker(p)
+    local best = nil
+    local gx, gy = math.floor(p.x / GRID), math.floor(p.y / GRID)
+    for dx = -2, 2 do
+        for dy = -2, 2 do
+            for _, s in ipairs(grid[(gx + dx) .. ":" .. (gy + dy)] or {}) do
+                local d = math.sqrt((s.x - p.x) ^ 2 + (s.y - p.y) ^ 2 + ((s.z - p.z) * 1.5) ^ 2)
+                if not best or d < best then best = d end
+            end
+        end
+    end
+    return best
+end
+
+-- ------------------------------------------------------------------ the page
+local function send(ev, payload)
+    if not S.page then return false end
+    if not S.ready then
+        S.queue[#S.queue + 1] = { ev, payload }
+        if #S.queue > 20 then table.remove(S.queue, 1) end
+        return true
+    end
+    local ok, err = pcall(S.page.send, S.page, ev, payload)
+    if not ok then log("the page refused %s: %s", ev, tostring(err)) end
+    return ok
+end
+
+local function focus(on, why)
+    if not S.page then return end
+    local ok, res, reason = pcall(S.page.setFocus, S.page, on, on)
+    log("the panel %s the keyboard and mouse (%s)%s", on and "takes" or "gives back", why,
+        (ok and res ~= false) and "" or (" -- refused: " .. tostring(ok and reason or res)))
+end
+
+local function makePage()
+    if S.page or S.why then return S.page end
+    local make = (type(Open77) == "table" and type(Open77.webui) == "table" and Open77.webui.create) or
+        (type(WebUI) == "table" and WebUI.create) or nil
+    if not make then
+        S.why = "no WebUI in this game"
+        log("NO WebUI in this game: no music here")
+        return nil
+    end
+    local ok, p, why = pcall(make, { entry = "web/music.html", layer = "menu", width = 1920, height = 1080, fps = 30,
+                                     transparent = true, visible = true, zIndex = 5 })
+    if not ok or not p then
+        S.why = tostring(ok and why or p)
+        log("the music page could not be made: %s", S.why)
+        return nil
+    end
+    S.page = p
+    local function on(ev, fn)
+        pcall(p.on, p, ev, function(payload)
+            local okH, err = pcall(fn, type(payload) == "table" and payload or {})
+            if not okH then log("the page's %s failed here: %s", ev, tostring(err)) end
+        end)
+    end
+    local function ready(why)
+        if S.ready then return end
+        S.ready = true
+        log("the music page is ready (%d message(s) waited)", #S.queue)
+        local q = S.queue
+        S.queue = {}
+        for _, m in ipairs(q) do send(m[1], m[2]) end
+    end
+    on("ui:ready", function() ready("ui:ready") end)
+    on("music:hello", function() ready("music:hello") end)
+    on("music:state", function(m)
+        local st = tostring(m.state)
+        if st == "error" then
+            S.stats.errors = S.stats.errors + 1
+            local key = tostring(m.video or m.list) .. ":" .. tostring(m.code)
+            if not S.errors[key] then
+                S.errors[key] = true
+                log("YouTube cannot play %s here: error %s (%s)", tostring(m.video or m.list), tostring(m.code), tostring(m.why))
+                TriggerServerEvent("crystal_palace:music:error", { video = m.video, list = m.list, code = m.code, why = m.why })
+            end
+        elseif st ~= S.lastState then
+            log("the player: %s%s%s", st, m.video and (" " .. tostring(m.video)) or "", m.at and (" at %.0f s"):format(tonumber(m.at) or 0) or "")
+        end
+        S.lastState = st
+    end)
+    on("music:set", function(m)
+        TriggerServerEvent("crystal_palace:music:set", { scope = tostring(m.scope or ""):sub(1, 40), action = tostring(m.action or ""),
+            link = type(m.link) == "string" and m.link:sub(1, 400) or nil, volume = tonumber(m.volume) })
+    end)
+    on("music:close", function()
+        S.panel = false
+        focus(false, "the panel closed")
+    end)
+    on("music:log", function(m) log("page: %s", tostring(m.text):sub(1, 200)) end)
+    log("the music page made (web/music.html: a hidden YouTube player and the staff's panel)")
+    return p
+end
+
+-- ------------------------------------------------------------------ what plays here
+local function floorOf(p)
+    local w = S.wire
+    for _, f in ipairs(w and w.floors or {}) do
+        if p.z >= f.z0 and p.z < f.z1 then return f end
+    end
+    return nil
+end
+
+--- The setting where the player stands: the sector's, the floor's, the palace's (the first that exists), and which.
+local function settingAt(p)
+    local w = S.wire
+    if not w or not CrystalPalace.onStation or not CrystalPalace.onStation(p) then return nil, "off the station" end
+    local sec = CrystalPalace.sectorAt and CrystalPalace.sectorAt(p) or nil
+    local fl = floorOf(p)
+    if sec and w.sectors and w.sectors[sec.id] then return w.sectors[sec.id], "sector " .. sec.id, sec, fl end
+    if fl and w.floors_set and w.floors_set[fl.id] then return w.floors_set[fl.id], "floor " .. fl.id, sec, fl end
+    if w.all then return w.all, "the palace", sec, fl end
+    return nil, "nothing set", sec, fl
+end
+
+local function sameSource(a, b)
+    return a and b and a.video == b.video and a.list == b.list and a.since == b.since
+end
+
+local function tick()
+    local p = myPos()
+    if not p or not S.wire then return end
+    local v, where, sec, fl = settingAt(p)
+    S.place = { sector = sec and sec.id or nil, floor = fl and fl.id or nil, where = where }
+    local want = (v and v.on and not S.off and (v.video or v.list)) and v or nil
+    if not want then
+        if S.playing then
+            send("music:stop", { fadeMs = S.wire.fadeMs or 1200 })
+            S.stats.stops = S.stats.stops + 1
+            log("stopped (%s)", S.off and "the player turned the music off" or where)
+            S.playing, S.volume = nil, nil
+        end
+        return
+    end
+    local spk = 1.0
+    if #SPK > 0 then
+        local d = nearestSpeaker(p)
+        local full, far, floor_ = S.wire.speakerFull or 9.0, S.wire.speakerFar or 28.0, S.wire.speakerFloor or 0.35
+        if not d or d >= far then spk = floor_
+        elseif d > full then spk = 1.0 - (1.0 - floor_) * (d - full) / (far - full) end
+    end
+    local vol = math.floor((want.volume or 0) * (S.mine / 100) * spk + 0.5)
+    if not sameSource(S.playing, want) then
+        if not makePage() then return end
+        local now = serverMs()
+        send("music:play", { video = want.video, list = want.list, since = want.since, now = now, volume = vol,
+                             fadeMs = S.wire.fadeMs or 1200 })
+        S.stats.plays = S.stats.plays + 1
+        log("playing %s (%s) at %d%% (setting %d%%, own %d%%, speakers x%.2f)%s", want.list and ("playlist " .. want.list) or
+            ("video " .. tostring(want.video)), where, vol, want.volume or 0, S.mine, spk,
+            now and "" or " -- no server clock yet: from the start")
+        S.playing, S.volume = want, vol
+    elseif S.volume == nil or math.abs(S.volume - vol) >= 2 then
+        send("music:volume", { volume = vol })
+        S.volume = vol
+    end
+end
+
+CreateThread(function()
+    Wait(2500)
+    TriggerServerEvent("crystal_palace:music?", {})
+    if CLK and type(CLK.want) == "function" then pcall(CLK.want, "music", true) end
+    while true do
+        local ok, err = pcall(tick)
+        if not ok then log("the tick failed: %s", tostring(err)) end
+        Wait(TICK_MS)
+    end
+end)
+
+RegisterNetEvent("crystal_palace:music", function(w)
+    if type(w) ~= "table" then return end
+    -- floors' settings come as w.floors (by id); the floors' bands with them (w.bands)
+    S.wire = { rev = w.rev, all = w.all, sectors = w.sectors or {}, floors_set = w.floors or {}, floors = w.bands or (S.wire and S.wire.floors) or {},
+               fadeMs = w.fadeMs, speakerFull = w.speakerFull, speakerFar = w.speakerFar, speakerFloor = w.speakerFloor,
+               console = w.console }
+    log("the server's settings (rev %s): the palace %s, %d floor(s) and %d sector(s) of their own", tostring(w.rev),
+        w.all and (w.all.on and ("playing at " .. tostring(w.all.volume) .. "%") or "silent") or "unset",
+        (function() local n = 0 for _ in pairs(w.floors or {}) do n = n + 1 end return n end)(),
+        (function() local n = 0 for _ in pairs(w.sectors or {}) do n = n + 1 end return n end)())
+    pcall(tick)
+end)
+
+-- ------------------------------------------------------------------ the staff's panel
+RegisterNetEvent("crystal_palace:music:panel", function(m)
+    if type(m) ~= "table" then return end
+    if not m.allowed then
+        log("the music panel: staff only")
+        if type(Open77.notify) == "function" then pcall(Open77.notify, "Palace music: staff only.") end
+        return
+    end
+    if not makePage() then return end
+    S.panel = true
+    send("panel:open", { panel = m.panel, place = S.place })
+    focus(true, "the panel opened")
+    log("the music panel is open (%d floors, %d sectors)", #(m.panel.floors or {}), #(m.panel.sectors or {}))
+end)
+
+RegisterNetEvent("crystal_palace:music:result", function(m)
+    if type(m) ~= "table" then return end
+    send("panel:result", m)
+end)
+
+-- the dome's audio console: E within reach
+local CONSOLE = type(L.points) == "table" and L.points.audioConsole or nil
+local promptH = nil
+local function nearConsole(p)
+    return CONSOLE and p and math.abs(p.z - CONSOLE.z) < 3.0 and math.sqrt((p.x - CONSOLE.x) ^ 2 + (p.y - CONSOLE.y) ^ 2) <= CONSOLE_R
+end
+CreateThread(function()
+    if not CONSOLE then return end
+    while true do
+        Wait(500)
+        local near = nearConsole(myPos())
+        if near and not promptH and AN and type(AN.create) == "function" then
+            local ok, h = pcall(AN.create, { render = "card", position = { x = CONSOLE.x, y = CONSOLE.y, z = CONSOLE.z + 1.1 },
+                maxDistance = CONSOLE_R + 3.0, tag = "music-console",
+                presentation = { label = "Palace audio", sublabel = "Staff: what plays where, the volume", key = "E",
+                                 color = "#F2F6F8", accent = "#6FD6FF", background = "#0A1220F0" } })
+            if ok and h then promptH = h end
+        elseif not near and promptH then
+            if type(AN.remove) == "function" then pcall(AN.remove, promptH) end
+            promptH = nil
+        end
+    end
+end)
+if type(RegisterKeyMapping) == "function" then
+    pcall(RegisterKeyMapping, "cp_music_console", "Crystal Palace: the dome's audio console", "E", function()
+        if nearConsole(myPos()) and not S.panel then TriggerServerEvent("crystal_palace:music:panel", {}) end
+    end)
+end
+
+-- ------------------------------------------------------------------ the player's own volume
+RegisterCommand("palacemusic", function(_, args)
+    local a = args and args[1] and tostring(args[1]):lower() or nil
+    if a == "off" then S.off = true
+    elseif a == "on" then S.off = false
+    elseif tonumber(a) then S.mine = math.max(0, math.min(100, math.floor(tonumber(a)))) S.off = false
+    end
+    local text = S.off and "Palace music: off for you (/palacemusic on)" or ("Palace music: your volume %d%% (/palacemusic 0-100, off)"):format(S.mine)
+    log("%s", text)
+    if type(Open77.notify) == "function" then pcall(Open77.notify, text) end
+    S.volume = nil
+    pcall(tick)
+end, false)
+
+-- Esc on the focused panel is the platform's pause key: the panel closes
+AddEventHandler("open77:pauseKey", function()
+    if S.panel then
+        S.panel = false
+        send("panel:close", {})
+        focus(false, "Esc")
+    end
+end)
+
+AddEventHandler("onClientResourceStop", function(name)
+    if name ~= GetCurrentResourceName() then return end
+    if promptH and AN and type(AN.remove) == "function" then pcall(AN.remove, promptH) end
+end)
+
+CreateThread(function()
+    log("%s: a hidden YouTube player plays what the server sets where the player stands; %d speaker(s) in the layout%s; "
+        .. "the dome's audio console %s; /palacemusic", VERSION, #SPK, #SPK > 0 and " (louder near them)" or "",
+        CONSOLE and "at the dome's desk" or "not in this build (staff: /cp_music)")
+end)

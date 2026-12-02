@@ -484,8 +484,8 @@ PROM_PLANTS, PROM_BENCHES = 0, 0
 while _th < CIN_W - 1.0:
     if not _inside(_th, [(lo - 1.2, hi + 1.2) for lo, hi in PH_MOUTHS]):
         if _k % 2 == 0:
-            palm(_th, R_PI + 1.6, PH_F1, big=(_k % 4 == 0))
-            PROM_PLANTS += 1
+            pass        # r36: no palm here (the owner: "remove the trees in the penthouse walkways ... those trees dont fit
+                        # in the hallway"); the benches stay
         else:
             x_, y_ = P(_th, R_PI + 1.05)
             yaw_ = _th - 90.0          # the bench faces the glass (the core)

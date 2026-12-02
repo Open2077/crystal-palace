@@ -169,7 +169,7 @@ end
 
 H.run(H.now + 1500)
 check("r33 city client: started -- 6 lines, 19 stations; the trains as this game's props, the stop list on NativeUI, the card, "
-    .. "the keys (logged)", H.find("city: 0%.27%.0: 6 lines, 19 stations; trains " .. (MODE == "noprops" and "NOT shown %(no "
+    .. "the keys (logged)", H.find("city: 0%.31%.0: 6 lines, 19 stations; trains " .. (MODE == "noprops" and "NOT shown %(no "
     .. "Open77%.props%)" or "as this game's props") .. "; the list NativeUI; the prompt card; key E ok, V ok") ~= nil and
     keys.cp_city_use and keys.cp_city_use.key == "E" and keys.cp_city_view and keys.cp_city_view.key == "V")
 check("r33 city client: the server's clock asked for, answered; the trains run on it (logged)", countSent("crystal_palace:clock") >= 1

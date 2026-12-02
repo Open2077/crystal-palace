@@ -11,11 +11,16 @@
 -- rebindable: Pause -> Settings -> Key bindings). The player's own avatar is hidden on this screen while it lasts
 -- (players.local.visibility). When the view is taken from this game (a death, another resource taking the camera, the
 -- world unloading) the server is told and ends it.
+-- r36 (0.31.0): two walls of CCTV screens -- the dome's monitoring office and the maintenance level's security office
+-- (layout.cctv.screens[n].wall; layout.cctv.walls: the sectors whose staff watch at each). Each wall has its own prompt
+-- in front of its screens, shown only in its own sectors.
 -- Logged as "[crystal_palace] cctv: ..." in the game's Open77 log: the start line (the camera API, the overlay, the
--- keys), every camera shown with what the scripted camera answered, every refusal and loss with its reason.
-local VERSION = "0.26.0"
+-- keys, each wall's prompt), every camera shown with what the scripted camera answered, every refusal and loss with its
+-- reason.
+local VERSION = "0.31.0"
 local CAMS = (CrystalPalace.layout and CrystalPalace.layout.cctv and CrystalPalace.layout.cctv.cameras) or {}
 local SCREENS = (CrystalPalace.layout and CrystalPalace.layout.cctv and CrystalPalace.layout.cctv.screens) or {}
+local WALLS = (CrystalPalace.layout and CrystalPalace.layout.cctv and CrystalPalace.layout.cctv.walls) or {}
 local DOC = "ui/cctv.rml"
 local PROMPT_R = 6.0            -- the prompt and E work this close to the CCTV screens (across)
 local PROMPT_OUT = 0.6          -- the prompt stands this far into the room from the wall ...
@@ -46,17 +51,37 @@ local function myPos()
     return nil
 end
 
--- the prompt's place: in front of the middle of the six CCTV screens
-local PROMPT = nil
-if #SCREENS > 0 then
-    local sx, sy, sz, nx, ny = 0, 0, 0, 0, 0
+-- the prompts' places: in front of the middle of each wall's screens (r36: the dome's six, the maintenance level's six);
+-- each prompt's sectors: the walls list's (a station list without one: the dome, every sector T2...)
+local PROMPTS = {}
+do
+    local acc, order = {}, {}
     for _, s in ipairs(SCREENS) do
-        sx, sy, sz, nx, ny = sx + s.x, sy + s.y, sz + s.z, nx + (s.nx or 0), ny + (s.ny or 0)
+        if type(s.x) == "number" and type(s.y) == "number" and type(s.z) == "number" then
+            local wl = tostring(s.wall or "dome")
+            local a = acc[wl]
+            if not a then
+                a = { k = 0, sx = 0, sy = 0, sz = 0, nx = 0, ny = 0 }
+                acc[wl], order[#order + 1] = a, wl
+            end
+            a.k = a.k + 1
+            a.sx, a.sy, a.sz = a.sx + s.x, a.sy + s.y, a.sz + s.z
+            a.nx, a.ny = a.nx + (tonumber(s.nx) or 0), a.ny + (tonumber(s.ny) or 0)
+        end
     end
-    local k = #SCREENS
-    local nl = math.sqrt(nx * nx + ny * ny)
-    if nl > 0 then nx, ny = nx / nl, ny / nl end
-    PROMPT = { x = sx / k + nx * PROMPT_OUT, y = sy / k + ny * PROMPT_OUT, z = sz / k - PROMPT_DROP }
+    for _, wl in ipairs(order) do
+        local a = acc[wl]
+        local nx, ny = a.nx, a.ny
+        local nl = math.sqrt(nx * nx + ny * ny)
+        if nl > 0 then nx, ny = nx / nl, ny / nl end
+        local sectors = nil
+        if type(WALLS[wl]) == "table" then
+            sectors = {}
+            for _, id in ipairs(WALLS[wl]) do sectors[tostring(id)] = true end
+        end
+        PROMPTS[#PROMPTS + 1] = { wall = wl, screens = a.k, sectors = sectors,
+                                  x = a.sx / a.k + nx * PROMPT_OUT, y = a.sy / a.k + ny * PROMPT_OUT, z = a.sz / a.k - PROMPT_DROP }
+    end
 end
 
 -- the lens and a point ahead along its view (yaw 0 looks along +y, 90 along -x; pitch negative looks down)
@@ -271,40 +296,56 @@ end)
 
 -- ------------------------------------------------------------------ the prompt and the keys
 local AN = type(Open77.anchors) == "table" and Open77.anchors or nil
-local promptHandle = nil
+local promptHandle, promptAt = nil, nil     -- the prompt shown and the wall's (one of PROMPTS)
 local nearScreens = false
 
-local function inDome(pos)
+-- the player stands in one of this wall's sectors
+local function inWall(pos, pr)
     if type(CrystalPalace.describe) ~= "function" then return false end
     local ok, _, sector = pcall(CrystalPalace.describe, pos)
-    return ok and type(sector) == "table" and tostring(sector.id):find("^T2") ~= nil
+    if not ok or type(sector) ~= "table" then return false end
+    local id = tostring(sector.id)
+    if pr.sectors then return pr.sectors[id] == true end
+    return id:find("^T2") ~= nil
 end
 
-local function setPrompt(on)
-    if not AN or not PROMPT then return end
-    if on and not promptHandle then
-        local ok, h = pcall(AN.create, { render = "card", position = PROMPT, maxDistance = PROMPT_R + 3.0, tag = "cctv-prompt",
-            presentation = { label = "Watch the CCTV", sublabel = "16 cameras round the palace, live", key = "E",
-                             color = "#F2F6F8", accent = "#FF4D5E", background = "#0A1220F0" } })
-        if ok and h then promptHandle = h end
-    elseif not on and promptHandle then
+local function setPrompt(pr)
+    if not AN then return end
+    if promptHandle and promptAt ~= pr then
         if type(AN.remove) == "function" then pcall(AN.remove, promptHandle) else pcall(AN.update, promptHandle, { visible = false }) end
-        promptHandle = nil
+        promptHandle, promptAt = nil, nil
     end
+    if pr and not promptHandle then
+        local ok, h = pcall(AN.create, { render = "card", position = { x = pr.x, y = pr.y, z = pr.z },
+            maxDistance = PROMPT_R + 3.0, tag = "cctv-prompt",
+            presentation = { label = "Watch the CCTV", sublabel = #CAMS .. " cameras round the palace, live", key = "E",
+                             color = "#F2F6F8", accent = "#FF4D5E", background = "#0A1220F0" } })
+        if ok and h then promptHandle, promptAt = h, pr end
+    end
+end
+
+-- the nearest wall whose prompt is within reach (and the player in its sectors)
+local function nearWall(p)
+    local best, bestD = nil, nil
+    for _, pr in ipairs(PROMPTS) do
+        if math.abs((p.z or 0) - pr.z) < 3.0 then
+            local dx, dy = p.x - pr.x, p.y - pr.y
+            local d = math.sqrt(dx * dx + dy * dy)
+            if d <= PROMPT_R and (not bestD or d < bestD) and inWall(p, pr) then best, bestD = pr, d end
+        end
+    end
+    return best
 end
 
 CreateThread(function()
     while true do
         Wait(SCAN_MS)
-        local near = false
-        if PROMPT and not view then
+        local near = nil
+        if #PROMPTS > 0 and not view then
             local p = myPos()
-            if p and math.abs((p.z or 0) - PROMPT.z) < 3.0 then
-                local dx, dy = p.x - PROMPT.x, p.y - PROMPT.y
-                near = math.sqrt(dx * dx + dy * dy) <= PROMPT_R and inDome(p)
-            end
+            if p then near = nearWall(p) end
         end
-        nearScreens = near
+        nearScreens = near ~= nil
         setPrompt(near)
     end
 end)
@@ -344,12 +385,19 @@ end, false)
 AddEventHandler("onClientResourceStop", function(name)
     if name ~= GetCurrentResourceName() then return end
     close("the palace stopped")
-    setPrompt(false)
+    setPrompt(nil)
 end)
 
 CreateThread(function()
-    log("%s ready: %d camera(s), the prompt %s, scripted cameras %s, the overlay %s, keys %s", VERSION, #CAMS,
-        PROMPT and ("at %.1f %.1f %.1f"):format(PROMPT.x, PROMPT.y, PROMPT.z) or "nowhere (no screens)",
+    local where = {}
+    for _, pr in ipairs(PROMPTS) do
+        local secs = {}
+        if pr.sectors then for id in pairs(pr.sectors) do secs[#secs + 1] = id end table.sort(secs) end
+        where[#where + 1] = ("%s at %.1f %.1f %.1f (%d screen(s), %s)"):format(pr.wall, pr.x, pr.y, pr.z, pr.screens,
+            #secs > 0 and table.concat(secs, "/") or "T2...")
+    end
+    log("%s ready: %d camera(s), the prompt%s %s, scripted cameras %s, the overlay %s, keys %s", VERSION, #CAMS,
+        #PROMPTS > 1 and "s" or "", #where > 0 and table.concat(where, "; ") or "nowhere (no screens)",
         camApi() and "available" or "NOT available (no Open77.camera.create)", nativeUi() and "NativeUI" or "not available",
         table.concat(keyState, ", "))
 end)

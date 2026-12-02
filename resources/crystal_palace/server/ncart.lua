@@ -33,7 +33,7 @@
 -- body is the palace's own doing: the guards, the hotel and the left-behind watch leave it alone (CrystalPalace.ncartAway).
 -- Every step of every ride is logged as "[crystal_palace] ncart: ride #n ..." with the player, the stations and the
 -- reasons; /cp_ncart prints the trains, the rides and the counts.
-local VERSION = "0.29.0"
+local VERSION = "0.31.0"
 local cfg = CrystalPalace.config
 local ncfg = cfg.ncart or {}
 local log, notify, fmtPos = CrystalPalace.log, CrystalPalace.notify, CrystalPalace.fmtPos
@@ -731,8 +731,9 @@ local function trainRun(r)
         local el = T - r.sched.Tb
         while nextM <= #marks and el >= marks[nextM].at do
             local m = marks[nextM]
-            nlog("ride #%d: player %d at %.1f s: %s", r.id, r.player, el, m.text)
-            notify(r.player, "info", ("NCART: %s"):format(m.text), m.kind == "stop" and 4000 or 5000)
+            nlog("ride #%d: player %d at %.1f s: %s%s", r.id, r.player, el, m.kind == "pass" and "passing " or "", m.text)
+            notify(r.player, "info", ("NCART: %s%s"):format(m.kind == "pass" and "passing " or "", m.text),
+                (m.kind == "stop" or m.kind == "pass") and 4000 or 5000)
             nextM = nextM + 1
         end
         if T >= r.sched.T1 then
@@ -878,7 +879,9 @@ local function board(playerId, toText, fromText, via)
             NC.lines[fs.line].name, fs.name, from,
             away or -1, left or 0, ts.name, to, NC.lines[ts.line].name,
             plan.same and ("%d stop%s on the way"):format(#plan.stops, #plan.stops == 1 and "" or "s") or
-                ("by the train elevator, changing to train %d of the %s"):format(sch.k2 or 0, NC.lines[ts.line].name),
+                (sch.join and ("by the train elevator, then onto the %s %s"):format(NC.lines[ts.line].name,
+                    sch.join == "couple" and "coupled on behind its train" or "alone, express")
+                 or ("by the train elevator, changing to train %d of the %s"):format(sch.k2 or 0, NC.lines[ts.line].name)),
             r.seconds, via)
         trainStart(r)
     else

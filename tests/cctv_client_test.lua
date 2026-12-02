@@ -102,18 +102,24 @@ end
 local function press(id) keys[id].fn(id) end
 local function view(msg) H.deliver("crystal_palace:cctv:view", 0, msg) end
 local function camId(id) for n, c in ipairs(CAMS) do if c.id == id then return n end end end
--- the screens' middle (where the prompt stands) and a spot 3 m into the room from it, on the dome's floor
-local sx, sy, sz, nx, ny = 0, 0, 0, 0, 0
-for _, s in ipairs(L.cctv.screens) do sx, sy, sz, nx, ny = sx + s.x, sy + s.y, sz + s.z, nx + s.nx, ny + s.ny end
-local k = #L.cctv.screens
-sx, sy, sz = sx / k, sy / k, sz / k
-local nl = math.sqrt(nx * nx + ny * ny)
-nx, ny = nx / nl, ny / nl
+-- a wall's screens' middle (where its prompt stands) and its normal into the room (r36: the dome's; the maintenance
+-- level's)
+local function wallMid(wall)
+    local x, y, z, ax, ay, k = 0, 0, 0, 0, 0, 0
+    for _, s in ipairs(L.cctv.screens) do
+        if (s.wall or "dome") == wall then x, y, z, ax, ay, k = x + s.x, y + s.y, z + s.z, ax + s.nx, ay + s.ny, k + 1 end
+    end
+    local l = math.sqrt(ax * ax + ay * ay)
+    return x / k, y / k, z / k, ax / l, ay / l, k
+end
+local sx, sy, sz, nx, ny = wallMid("dome")
+local mx, my, mz, mnx, mny, mk = wallMid("maintenance")
 local function stand(x, y, z) me.x, me.y, me.z = x, y, z end
 
 H.run(H.now + 500)
 check("r28b.2 cctv client: the start line names the cameras, the prompt's place, the camera API, the overlay and the keys",
-    H.find("cctv: 0%.26%.0 ready: " .. #CAMS .. " camera%(s%), the prompt at %-15%d+%.%d %d+%.%d 154%d%d%.%d, scripted cameras "
+    H.find("cctv: 0%.31%.0 ready: " .. #CAMS .. " camera%(s%), the prompts dome at %-15%d+%.%d %d+%.%d 154%d%d%.%d %(6 screen%(s%), "
+        .. "T2/T2M/T2S%); maintenance at %-150%d%d%.%d 104%d%d%.%d 149%d%d%.%d %(6 screen%(s%), MT%), scripted cameras "
         .. (NOCAM and "NOT available %(no Open77%.camera%.create%)" or "available") .. ", the overlay NativeUI, keys E ok, RIGHT ok, LEFT ok, BACKSPACE ok") ~= nil,
     H.logs[#H.logs])
 check("r28b.2 cctv client: four rebindable keys (watch E, next RIGHT, previous LEFT, leave BACKSPACE)",
@@ -225,6 +231,32 @@ check("r28b.2 cctv client: close: the avatar shown again, the overlay down, the 
 stand(sx + nx * 3.0, sy + ny * 3.0, sz - 2.135)     -- the dome's floor (r29: 25 m higher), 2.135 m under the screens
 H.run(H.now + 600)
 check("r28b.2 cctv client: back at the screens after leaving: the prompt again", #live("cctv-prompt") == 1)
+
+-- r36: the maintenance level's security office -- its camera wall's six screens have their own prompt, in the level
+check("r36 cctv client: the maintenance wall: six screens (CCTV 7..12) facing into the security office (+x), in sector MT",
+    mk == 6 and math.abs(mnx - 1) < 1e-6 and (select(2, CrystalPalace.describe({ x = mx + 1.5, y = my, z = mz - 1.4 })) or {}).id == "MT",
+    { mk, mnx, mny })
+local nPrompts = nAnchors
+stand(mx + mnx * 2.5, my + mny * 2.5, mz - 1.4)     -- the level's floor (MT_Z): the screens' middle is 1.4 m over it
+H.run(H.now + 600)
+local pm = live("cctv-prompt")[1]
+check("r36 cctv client: 2.5 m in front of the maintenance camera wall: the prompt shows there (Watch the CCTV, E), the dome's gone",
+    #live("cctv-prompt") == 1 and pm and nAnchors == nPrompts + 1 and math.abs(pm.opts.position.x - (mx + 0.6)) < 0.01 and
+    math.abs(pm.opts.position.y - my) < 0.01 and math.abs(pm.opts.position.z - (mz - 0.75)) < 0.01 and
+    pm.opts.presentation.sublabel == #CAMS .. " cameras round the palace, live", pm and pm.opts)
+local before = countAsks("crystal_palace:cctv:ask", "start")
+press("cp_cctv_watch")
+check("r36 cctv client: E at the maintenance wall asks the server to start the CCTV view",
+    countAsks("crystal_palace:cctv:ask", "start") == before + 1)
+H.run(H.now + 300)
+-- the same spot one floor up (out of the level's sector, 3 m over its z range): no prompt
+stand(mx + mnx * 2.5, my + mny * 2.5, mz - 1.4 + 4.0)
+H.run(H.now + 600)
+check("r36 cctv client: off the maintenance level (4 m up): no prompt", #live("cctv-prompt") == 0)
+-- across the level, 8 m from the wall: no prompt
+stand(mx + mnx * 8.0, my + mny * 8.0, mz - 1.4)
+H.run(H.now + 600)
+check("r36 cctv client: 8 m from the maintenance wall: no prompt", #live("cctv-prompt") == 0)
 check("r28b.2 cctv client: no errors", (H.errors or 0) == 0, H.errors)
 return results
 end

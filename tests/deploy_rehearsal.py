@@ -24,6 +24,7 @@ usage: python3 tests/deploy_rehearsal.py [cp-kit.tgz]     (default: dist/cp-kit.
 import hashlib
 import http.server
 import json
+import atexit
 import os
 import re
 import shutil
@@ -190,8 +191,13 @@ exit 0
 '''
 
 
+_TMPS = []      # r36: every rehearsal's stand-in server is removed at the end (130 MB each: a run left 1.3 GB in /tmp)
+atexit.register(lambda: [shutil.rmtree(d_, ignore_errors=True) for d_ in _TMPS])
+
+
 def rehearse(name, kit_tgz, mutate=None, players=0):
     w = tempfile.mkdtemp(prefix="cp-rehearsal-")
+    _TMPS.append(w)
     kit = os.path.join(w, "kit")
     os.makedirs(kit)
     with tarfile.open(kit_tgz) as t:

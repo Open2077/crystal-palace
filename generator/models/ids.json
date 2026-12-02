@@ -186,7 +186,7 @@
     "cp_xmas_presents": "cp_xmas_presents_fd1370",
     "cp_xmas_dais": "cp_xmas_dais_eb84b7",
     "cp_xmas_track": "cp_xmas_track_ec04b1",
-    "cp_xmas_decor": "cp_xmas_decor_052f6a",
+    "cp_xmas_decor": "cp_xmas_decor_7d00d2",
     "cp_xmas_loco": "cp_xmas_loco_466364",
     "cp_xmas_tender": "cp_xmas_tender_28109d",
     "cp_xmas_car_gondola": "cp_xmas_car_gondola_4f86a2",
@@ -210,7 +210,11 @@
     "cp_th_seats_stalls_b": "cp_th_seats_stalls_b_ebd4ac",
     "cp_th_seats_tiers_a": "cp_th_seats_tiers_a_907ab8",
     "cp_th_seats_tiers_b": "cp_th_seats_tiers_b_0534fe",
-    "cp_skyport_cradles": "cp_skyport_cradles_037623_d02564"
+    "cp_skyport_cradles": "cp_skyport_cradles_037623_d02564",
+    "cp_speaker": "cp_speaker_d76917",
+    "cp_audio_console": "cp_audio_console_8b1df4",
+    "cp_pool_lamp_hanging": "cp_pool_lamp_hanging_98e8cf",
+    "cp_pool_cue_rail": "cp_pool_cue_rail_84ee19"
   },
   "effects": {
     "cp_snowfall": "cp_snowfall_39d982",

@@ -95,6 +95,7 @@ end
 CrystalPalace.spawnSpots = SPOTS            -- for the tests
 
 local joins = {}     -- playerId -> the join in progress
+local menus = {}     -- r36: playerId -> the spawn menu in progress (its join is joins[playerId])
 local gen = {}       -- playerId -> generation: a newer join (or a disconnect) ends an older one's thread
 local recent = {}    -- the last 30 joins, newest last
 local taken = {}     -- playerId -> session (or true) of the connection a join was started for
@@ -166,6 +167,7 @@ local function current(j) return joins[j.id] == j and gen[j.id] == j.gen end
 local function finish(j, outcome)
     if not current(j) then return end
     joins[j.id] = nil
+    if menus[j.id] and menus[j.id].j == j then menus[j.id] = nil end       -- r36: the spawn menu's join
     local entry = { player = j.id, outcome = outcome, seconds = secs(now() - j.started), replaced = j.replaced,
         detail = j.detail, from = j.from }
     recent[#recent + 1] = entry
@@ -233,6 +235,7 @@ local watchAfter   -- forward
 --- onPlaced(placed, already) runs when they are there.
 local function placeAt(j, why, onPlaced)
     local point, label = j.spot and j.spot.point or point, j.spot and j.spot.label or label   -- r28: this join's dock
+    local bucket = j.spot and j.spot.bucket or bucket       -- r36: a spawn menu's place in Night City is the world's
     j.placing = why        -- 0.23.1: until they are placed, the left-behind sweep (server/main.lua) leaves them to it
     CreateThread(function()
         local tries = 0
@@ -321,7 +324,7 @@ watchAfter = function(j)
             if not Open77.players.get(j.id) then finish(j, "left the server after the spawn") return end
             local t = now()
             local guarding = t - j.placedAt < GUARD_MS
-            local watching = t - j.started < WATCH_MS
+            local watching = (not j.guardOnly) and t - j.started < WATCH_MS     -- r36: a spawn menu's move: the guard only
             if not guarding and not watching then finish(j, "placed at " .. label) return end
             if CrystalPalace.movesOf(j.id) ~= j.mark then
                 finish(j, "placed at " .. label .. " (then moved on by crystal_palace itself)")
@@ -414,6 +417,403 @@ local function startJoin(id, detail, how)
     return j
 end
 
+-- ------------------------------------------------------------------ r36 (0.31.0): the spawn menu
+-- The owner (2026-12-01): "turn off the spawn location on join i want players to be able to pick a spawn location with a
+-- spawn menu build a proper spawn menu that players get after join or after they create there charachter".
+-- config.spawn.menu: every join (config.spawn.onJoin off) is offered a list of places once the player can be moved
+-- (alive, the gate open, still for settleMs, not before afterGateMs), a character framework's own placement has landed
+-- (one that starts within placementWaitMs of the gate: opx_infinity puts a returning character back where it left the
+-- moment the gate opens) and -- the game's side, client/spawn.lua -- nothing else has been on the screen for quietMs (a
+-- new character's name, outfit and the framework's own spawn choice come first). The player picks (the id only: the
+-- place is looked up here) and is moved there with a fade, in the place's bucket (the palace's, or Night City's);
+-- "stay", Esc or nothing within timeoutS of the menu showing leaves them where they are. A framework's placement while
+-- the menu is offered (a new character placed after its creator) takes it down and offers it again once it has landed;
+-- one after the player stayed, within placementWatchMs of the gate, offers it again too (reofferMax times in all), and
+-- one within guardMs of a chosen move is undone (the framework racing the choice). Logged step by step ("spawn menu:")
+-- and mirrored to the player's own game log.
+local mcfg = type(spc.menu) == "table" and spc.menu or {}
+local MENU_ON = mcfg.enabled ~= false and spc.onJoin ~= true
+local M_TIMEOUT_MS = math.floor(math.max(10, tonumber(mcfg.timeoutS) or 60) * 1000)
+local M_HOLD_MS = math.floor(math.max(60, tonumber(mcfg.holdMaxS) or 420) * 1000)
+local M_PLACE_WAIT_MS = math.floor(math.max(0, tonumber(mcfg.placementWaitMs) or 12000))
+local M_QUIET_MS = math.floor(math.max(0, tonumber(mcfg.quietMs) or 2500))
+local M_REOFFER = math.max(0, math.floor(tonumber(mcfg.reofferMax) or 2))
+local menuToken = 0
+local menuStats = { offered = 0, opened = 0, chosen = 0, stayed = 0, timedOut = 0, failed = 0, withdrawn = 0 }
+
+-- The catalogue: the places, looked up by id (the game sends nothing else). Built once, after every script has loaded
+-- (the city's NCART stations come from shared/citycart.lua).
+local CATALOGUE, CAT_ORDER, catNotes = nil, {}, {}
+local function headingOf(h) return ((tonumber(h) or 0.0) % 360.0 + 360.0) % 360.0 end
+local function buildCatalogue()
+    if CATALOGUE then return CATALOGUE end
+    CATALOGUE = {}
+    local function add(sp)
+        if CATALOGUE[sp.id] then catNotes[#catNotes + 1] = ("%s listed twice: the first kept"):format(sp.id) return end
+        CATALOGUE[sp.id] = sp
+        CAT_ORDER[#CAT_ORDER + 1] = sp.id
+    end
+    for i, c in ipairs(type(mcfg.spots) == "table" and mcfg.spots or {}) do
+        local at = type(c) == "table" and tostring(c.at or "") or ""
+        local id = type(c) == "table" and c.id and tostring(c.id) or nil
+        if type(c) ~= "table" or not id or id == "" or id == "stay" then
+            catNotes[#catNotes + 1] = ("spot %d has no usable id: skipped"):format(i)
+        elseif at == "spawn" then
+            if point.x then
+                add({ id = id, group = c.group or "", label = c.label or label, detail = c.detail or "", docks = true,
+                      pos = point, bucket = bucket })
+            else
+                catNotes[#catNotes + 1] = ("%s: %s"):format(id, tostring(problem))
+            end
+        elseif at:sub(1, 8) == "station:" then
+            local name = at:sub(9)
+            local p = type(CrystalPalace.layout.points) == "table" and CrystalPalace.layout.points[name] or nil
+            if type(p) == "table" and tonumber(p.x) and tonumber(p.y) and tonumber(p.z) then
+                local pos = { x = p.x, y = p.y, z = p.z, heading = headingOf(p.heading) }
+                if CrystalPalace.onStation(pos) then
+                    add({ id = id, group = c.group or "", label = c.label or name, detail = c.detail or "", pos = pos,
+                          bucket = cfg.bucket })
+                else
+                    catNotes[#catNotes + 1] = ("%s: the station's point %s is off the station: skipped"):format(id, name)
+                end
+            else
+                catNotes[#catNotes + 1] = ("%s: the station has no point called %s (an older build): skipped"):format(id, name)
+            end
+        elseif at == "ncx" then
+            local a = cfg.ncx and cfg.ncx.arrival
+            if type(a) == "table" and tonumber(a.x) then
+                add({ id = id, group = c.group or "", label = c.label or tostring(cfg.ncx.name), detail = c.detail or "",
+                      pos = { x = a.x, y = a.y, z = a.z, heading = headingOf(a.heading) }, bucket = 0 })
+            else
+                catNotes[#catNotes + 1] = ("%s: config.ncx.arrival has no x, y, z: skipped"):format(id)
+            end
+        elseif at == "city:*" then
+            local CC = CrystalPalace.city
+            if type(CC) == "table" and CC.ok and type(CC.stationOrder) == "table" then
+                for _, sid in ipairs(CC.stationOrder) do
+                    local st = CC.stations[sid]
+                    local a = st and (st.exit or st.arrival)
+                    if type(a) == "table" and tonumber(a[1]) then
+                        local names = {}
+                        for _, l in ipairs(st.lines or {}) do
+                            if CC.lines[l] then names[#names + 1] = CC.lines[l].name end
+                        end
+                        add({ id = id .. "_" .. sid, group = c.group or "", label = st.name,
+                              detail = table.concat(names, ", "), pos = { x = a[1], y = a[2], z = a[3], heading = headingOf(a[4]) },
+                              bucket = 0, city = sid })
+                    end
+                end
+            else
+                catNotes[#catNotes + 1] = ("%s: NCART in Night City is not in this build: no stations listed"):format(id)
+            end
+        elseif tonumber(c.x) and tonumber(c.y) and tonumber(c.z) then
+            local pos = { x = tonumber(c.x), y = tonumber(c.y), z = tonumber(c.z), heading = headingOf(c.heading) }
+            add({ id = id, group = c.group or "", label = c.label or id, detail = c.detail or "", pos = pos,
+                  bucket = tonumber(c.bucket) or (CrystalPalace.onStation(pos) and cfg.bucket or 0) })
+        else
+            catNotes[#catNotes + 1] = ("%s: no place (at = %q)"):format(id, at)
+        end
+    end
+    return CATALOGUE
+end
+
+--- Where a position is, in words a player reads: the palace's sector, else the NCART station nearest in Night City.
+local function placeName(pos)
+    if type(pos) ~= "table" or not tonumber(pos.x) then return "where you are" end
+    if CrystalPalace.onStation(pos) then
+        local s = CrystalPalace.sectorAt and CrystalPalace.sectorAt(pos) or nil
+        return s and ("the Crystal Palace, " .. tostring(s.name)) or "the Crystal Palace"
+    end
+    local CC, best, bestD = CrystalPalace.city, nil, 900.0
+    if type(CC) == "table" and type(CC.stations) == "table" then
+        for _, st in pairs(CC.stations) do
+            local a = st.exit or st.arrival
+            if type(a) == "table" and tonumber(a[1]) then
+                local d = math.sqrt((pos.x - a[1]) ^ 2 + (pos.y - a[2]) ^ 2)
+                if d < bestD then best, bestD = st, d end
+            end
+        end
+    end
+    return best and ("Night City, near " .. best.name .. " NCART") or "Night City"
+end
+
+local function mlog(id, fmt, ...)
+    jlog(id, "spawn menu: " .. fmt, ...)
+end
+
+--- The rows the game draws (no coordinates: the id is all that comes back).
+local function rowsFor(id)
+    local rows = { { id = "stay", group = "", label = "Stay here", detail = placeName(Open77.players.position(id)) } }
+    for _, sid in ipairs(CAT_ORDER) do
+        local sp = CATALOGUE[sid]
+        rows[#rows + 1] = { id = sp.id, group = sp.group, label = sp.label, detail = sp.detail }
+    end
+    return rows
+end
+
+local function lifeRev(id)
+    local life = lifeOf(id)
+    return type(life) == "table" and tonumber(life.revision) or nil
+end
+
+--- A placement by another resource since life revision rev (the platform announced the death): its death, or nil.
+local function placementSince(id, rev)
+    local d = lastDeath[id]
+    if d and tonumber(d.revision) and (rev == nil or tonumber(d.revision) > rev) and placementKill(d) then return d end
+    return nil
+end
+
+local function closeMenu(m, reason, place)
+    if m.token then
+        pcall(TriggerClientEvent, "crystal_palace:spawn:close", m.j.id, { token = m.token, reason = reason, place = place })
+    end
+end
+
+local offerMenu     -- forward
+
+--- The menu is over for this join (whichever way): logged, and the join recorded (cp_status).
+local function menuDone(m, outcome)
+    if menus[m.j.id] ~= m then return end
+    menus[m.j.id] = nil
+    m.phase = "done"
+    finish(m.j, "spawn menu: " .. outcome)
+end
+
+--- After the player stayed (or chose nothing): a framework's placement within placementWatchMs of the gate (a new
+--- character placed after its creator) offers the menu again, reofferMax times in all.
+local function watchStayed(m)
+    local j = m.j
+    local rev = lifeRev(j.id)
+    CreateThread(function()
+        while true do
+            Wait(1000)
+            if not current(j) or menus[j.id] ~= m then return end
+            if not Open77.players.get(j.id) then menuDone(m, "left the server") return end
+            if now() - j.started >= WATCH_MS then menuDone(m, m.outcome or "stayed") return end
+            local d = placementSince(j.id, rev)
+            if d then
+                if m.offers > M_REOFFER then
+                    menuDone(m, (m.outcome or "stayed") .. "; placed by another resource afterwards" .. deathNote(d) ..
+                        " -- no more offers")
+                    return
+                end
+                mlog(j.id, "player %d placed by another resource%s after the menu: offered again once it has landed",
+                    j.id, deathNote(d))
+                offerMenu(m, "again: placed by another resource after the menu")
+                return
+            end
+        end
+    end)
+end
+
+--- The chosen place: moved there (a fade, the place's bucket), then guarded for guardMs against a framework's
+--- placement racing the choice.
+local function goTo(m, sp)
+    local j = m.j
+    m.phase = "placing"
+    j.placing = "spawn menu"
+    local dest = { pos = sp.pos, bucket = sp.bucket, label = sp.label }
+    local spot = { point = sp.pos, label = sp.label, bucket = sp.bucket, place = (CrystalPalace.describe(sp.pos)) }
+    if sp.docks then
+        local dock = takeSpot()
+        if dock then
+            dest.pos = dock.point
+            spot = { point = dock.point, label = sp.label, bucket = sp.bucket, place = dock.place, dock = dock.dock }
+        end
+    end
+    mlog(j.id, "player %d chose %s (%s): moving them from %s to %s, bucket %d", j.id, sp.label, sp.id,
+        fmtPos(Open77.players.position(j.id)), fmtPos(dest.pos), sp.bucket)
+    local okT, reason = CrystalPalace.travel(j.id, dest, "spawn menu: " .. sp.id, function(at, why)
+        if menus[j.id] ~= m then return end
+        j.placing = nil
+        if at then
+            menuStats.chosen = menuStats.chosen + 1
+            mlog(j.id, "player %d placed at %s (%s, %s) %.1f s after the gate opened", j.id, sp.label, fmtPos(at),
+                tostring(spot.place), secs(now() - j.started))
+            notify(j.id, "success", ("Welcome to %s."):format(sp.label), 6000)
+            if sp.bucket == cfg.bucket and spc.welcome then notify(j.id, "info", spc.welcome, 9000) end
+            -- the guard: a framework's placement within guardMs of the move is put back (as the join spawn's)
+            j.spot, j.placedAt, j.replaced = spot, now(), j.replaced or 0
+            m.outcome = "placed at " .. sp.label
+            m.phase = "guard"
+            j.guardOnly, j.welcomed = true, true
+            watchAfter(j)
+        else
+            menuStats.failed = menuStats.failed + 1
+            mlog(j.id, "player %d NOT moved to %s: %s", j.id, sp.label, tostring(why))
+            notify(j.id, "error", ("Could not take you to %s (%s). You are where you were."):format(sp.label, tostring(why)), 9000)
+            menuDone(m, "FAILED: not moved to " .. sp.label .. " (" .. tostring(why) .. ")")
+        end
+    end)
+    if not okT then
+        menuStats.failed = menuStats.failed + 1
+        j.placing = nil
+        mlog(j.id, "player %d NOT moved to %s: %s", j.id, sp.label, tostring(reason))
+        notify(j.id, "error", ("Could not take you to %s (%s)."):format(sp.label, tostring(reason)), 9000)
+        menuDone(m, "FAILED: not moved to " .. sp.label .. " (" .. tostring(reason) .. ")")
+    end
+end
+
+--- Offer the menu: wait until the player can be moved and a framework's own placement has landed, then put it on the
+--- wire, and watch it -- the deadlines, a death or a placement under it.
+offerMenu = function(m, why)
+    local j = m.j
+    m.phase = "waiting"
+    m.token = nil
+    m.offers = (m.offers or 0) + 1
+    local gen0 = j.gen
+    CreateThread(function()
+        local rev0 = m.offers == 1 and j.rev0 or lifeRev(j.id)
+        while true do
+            local ok, whyNot, phase = waitPlaceable(j, j.notBefore or 0, "the spawn menu")
+            if not ok then
+                if whyNot == "left the server" then menuDone(m, "left the server before the menu")
+                elseif whyNot ~= "superseded" then menuDone(m, "not offered: " .. whyNot) end
+                return
+            end
+            if j.gen ~= gen0 or menus[j.id] ~= m then return end
+            local landed = placementSince(j.id, rev0)
+            local busy = CrystalPalace.travelling and CrystalPalace.travelling(j.id)
+            if not busy and (landed or m.offers > 1 or m.now or now() - j.started >= M_PLACE_WAIT_MS) then
+                if landed and not m.loggedLanded then
+                    m.loggedLanded = true
+                    mlog(j.id, "player %d: another resource's placement has landed%s", j.id, deathNote(landed))
+                end
+                break
+            end
+            Wait(250)
+        end
+        menuToken = menuToken + 1
+        m.token = menuToken
+        m.phase = "offered"
+        m.offeredAt = now()
+        m.holdUntil = now() + M_HOLD_MS
+        m.rev = lifeRev(j.id)
+        menuStats.offered = menuStats.offered + 1
+        local rows = rowsFor(j.id)
+        local okS, err = pcall(TriggerClientEvent, "crystal_palace:spawn:offer", j.id, { token = m.token, rows = rows,
+            timeoutMs = M_TIMEOUT_MS, quietMs = M_QUIET_MS, v = "0.31.0" })
+        mlog(j.id, "player %d offered the menu (%s; offer %d, token %d): %d places, standing at %s (%s)%s", j.id, why,
+            m.offers, m.token, #rows, fmtPos(Open77.players.position(j.id)), rows[1].detail,
+            okS and "" or (" -- NOT SENT: " .. tostring(err)))
+        -- the watch: the deadlines, a death or a placement under the menu
+        local token = m.token
+        while true do
+            Wait(500)
+            if not current(j) or menus[j.id] ~= m or m.token ~= token then return end
+            if not Open77.players.get(j.id) then menuDone(m, "left the server with the menu up") return end
+            if m.phase ~= "offered" and m.phase ~= "open" then return end      -- chosen: goTo has it
+            local life, phase = lifeOf(j.id)
+            local r = type(life) == "table" and tonumber(life.revision) or nil
+            if phase ~= "alive" and phase ~= "?" or (r and m.rev and r ~= m.rev) then
+                menuStats.withdrawn = menuStats.withdrawn + 1
+                closeMenu(m, "died")
+                local d = placementSince(j.id, m.rev)
+                if d and m.offers <= M_REOFFER then
+                    mlog(j.id, "player %d placed by another resource%s with the menu %s: taken down, offered again once it "
+                        .. "has landed", j.id, deathNote(d), m.phase == "open" and "on screen" or "offered")
+                    m.token = nil
+                    offerMenu(m, "again: placed by another resource")
+                else
+                    mlog(j.id, "player %d: life %s with the menu %s%s -- taken down, left to whatever revives them", j.id,
+                        phase, m.phase == "open" and "on screen" or "offered", deathNote(life))
+                    menuDone(m, "taken down: life " .. phase)
+                end
+                return
+            end
+            if m.phase == "open" and now() >= m.expiresAt then
+                menuStats.timedOut = menuStats.timedOut + 1
+                closeMenu(m, "timeout")
+                mlog(j.id, "player %d picked nothing in %.0f s: stays at %s", j.id, secs(M_TIMEOUT_MS),
+                    fmtPos(Open77.players.position(j.id)))
+                m.outcome = "nothing picked: stayed"
+                m.phase = "stayed"
+                watchStayed(m)
+                return
+            end
+            if m.phase == "offered" and now() >= m.holdUntil then
+                closeMenu(m, "never shown")
+                mlog(j.id, "player %d's game never put the menu up in %.0f s: given up, they stay where they are", j.id,
+                    secs(M_HOLD_MS))
+                m.outcome = "never shown: stayed"
+                m.phase = "stayed"
+                watchStayed(m)
+                return
+            end
+        end
+    end)
+end
+
+local function startMenu(id, detail, how)
+    gen[id] = (gen[id] or 0) + 1
+    taken[id] = sessionOf(id)
+    buildCatalogue()
+    local j = { id = id, gen = gen[id], started = now(), detail = detail and tostring(detail) or "", replaced = 0,
+                mode = "menu" }
+    j.notBefore = j.started + AFTER_GATE_MS
+    j.rev0 = lifeRev(id)
+    joins[id] = j
+    local m = { j = j, offers = 0 }
+    menus[id] = m
+    local pos = Open77.players.position(id)
+    local _, phase = lifeOf(id)
+    j.from = pos and fmtPos(pos) or "?"
+    mlog(id, "player %d's gate opened (%s)%s; now at %s (%s, bucket %s), life %s: the menu once they can be moved", id,
+        j.detail ~= "" and j.detail or "no detail", how and (" -- " .. how) or "", pos and fmtPos(pos) or "no position yet",
+        pos and placeName(pos) or "-", tostring(bucketOf(id)), phase)
+    offerMenu(m, "the join")
+    return m
+end
+
+-- the game: the menu is on its screen (the choice's clock starts now)
+RegisterNetEvent("crystal_palace:spawn:opened", function(msg)
+    local id = tonumber(source)
+    local m = id and menus[id]
+    if not m or type(msg) ~= "table" or tonumber(msg.token) ~= m.token or m.phase ~= "offered" then return end
+    m.phase = "open"
+    m.openedAt = now()
+    m.expiresAt = now() + M_TIMEOUT_MS
+    menuStats.opened = menuStats.opened + 1
+    mlog(id, "player %d's game shows the menu (%.1f s after the offer%s): %.0f s to choose", id,
+        secs(now() - m.offeredAt), type(msg.waited) == "string" and (", " .. msg.waited:sub(1, 80)) or "", secs(M_TIMEOUT_MS))
+end)
+
+-- the game: the player's pick (an id: the place is looked up here)
+RegisterNetEvent("crystal_palace:spawn:choose", function(msg)
+    local id = tonumber(source)
+    local m = id and menus[id]
+    if not m or type(msg) ~= "table" or tonumber(msg.token) ~= m.token then
+        if id then log("spawn menu: player %d sent a stray choice (%s): dropped", id, type(msg) == "table" and tostring(msg.id) or "?") end
+        return
+    end
+    if m.phase ~= "open" and m.phase ~= "offered" then return end   -- one shot: a second pick finds nothing to take
+    local pick = type(msg.id) == "string" and msg.id:sub(1, 48) or ""
+    local sp = CATALOGUE and CATALOGUE[pick]
+    if pick ~= "stay" and not sp then
+        log("spawn menu: player %d picked an unknown place %q: dropped", id, pick)
+        return
+    end
+    m.phase = "chosen"
+    if pick == "stay" then
+        menuStats.stayed = menuStats.stayed + 1
+        closeMenu(m, msg.esc and "closed" or "chosen", "here")
+        mlog(id, "player %d stays where they are (%s)%s", id, placeName(Open77.players.position(id)), msg.esc and " -- Esc" or "")
+        m.outcome = "stayed"
+        m.phase = "stayed"
+        watchStayed(m)
+        return
+    end
+    closeMenu(m, "chosen", sp.label)
+    goTo(m, sp)
+end)
+
+--- r36: what the spawn menu is doing for a player ("waiting", "offered", "open", "placing", "guard", "stayed"), or nil.
+function CrystalPalace.spawnMenuPhase(playerId)
+    local m = menus[tonumber(playerId) or -1]
+    return m and m.phase or nil
+end
+CrystalPalace.spawnMenuCatalogue = function() return buildCatalogue(), CAT_ORDER end   -- for the tests
+
 --- 0.23.1: what the join spawn is doing with this player now ("join spawn", "join spawn (put back)"), or nil: while it
 --- is placing them -- waiting until they are alive and still, or moving them -- the left-behind sweep leaves them alone.
 function CrystalPalace.joinPlacing(playerId)
@@ -423,9 +823,14 @@ end
 
 --- Called by server/main.lua's onPlayerReady. True when the join spawn takes this player (then nothing else runs).
 function CrystalPalace.joinSpawn(playerId, detail)
-    if not enabled then return false end
     local id = tonumber(playerId)
     if not id then return false end
+    if not enabled then
+        -- r36: the spawn menu; false all the same -- the rejoin rule (server/main.lua) still puts a player who quit on
+        -- the station back into its bucket, and the menu waits for that move to end
+        if MENU_ON then startMenu(id, detail) end
+        return false
+    end
     startJoin(id, detail)
     return true
 end
@@ -434,7 +839,7 @@ end
 CreateThread(function()
     Wait(2000)
     while true do
-        if enabled and type(Open77.players.all) == "function" then
+        if (enabled or MENU_ON) and type(Open77.players.all) == "function" then
             local ok, ids = pcall(Open77.players.all)
             for _, raw in ipairs(ok and type(ids) == "table" and ids or {}) do
                 local id = tonumber(raw)
@@ -451,8 +856,9 @@ CreateThread(function()
                             f.readySince = f.readySince or now()
                             if now() - f.readySince >= FALLBACK_MS then
                                 firstSeen[id] = nil
-                                startJoin(id, "", ("no onPlayerReady reached crystal_palace; ready and alive %.0f s")
-                                    :format(secs(FALLBACK_MS)))
+                                local how = ("no onPlayerReady reached crystal_palace; ready and alive %.0f s"):format(
+                                    secs(FALLBACK_MS))
+                                if enabled then startJoin(id, "", how) else startMenu(id, "", how) end
                             end
                         else
                             f.readySince = nil
@@ -468,6 +874,20 @@ end)
 function CrystalPalace.spawnStatus()
     if not enabled then
         log("status: join spawn off (%s)", problem or "config.spawn.onJoin is not true")
+        if MENU_ON then
+            log("status: spawn menu on: %d places; offered %d, shown %d, chosen %d, stayed %d, nothing picked %d, failed %d, "
+                .. "taken down %d", #CAT_ORDER, menuStats.offered, menuStats.opened, menuStats.chosen, menuStats.stayed,
+                menuStats.timedOut, menuStats.failed, menuStats.withdrawn)
+            for id, m in pairs(menus) do
+                log("status: spawn menu for player %d: %s, offer %d, %.1f s after the gate", id, tostring(m.phase), m.offers or 0,
+                    secs(now() - m.j.started))
+            end
+            for _, r in ipairs(recent) do
+                log("status: join player %d: %s after %.1f s (from %s)", r.player, r.outcome, r.seconds, tostring(r.from))
+            end
+        else
+            log("status: spawn menu off")
+        end
         return
     end
     local n = 0
@@ -571,8 +991,9 @@ end)
 AddEventHandler("playerDropped", function()
     local id = tonumber(source)
     if not id then return end
-    if joins[id] then log("join: player %d left during the join spawn", id) end
+    if joins[id] then log("join: player %d left during the %s", id, joins[id].mode == "menu" and "spawn menu" or "join spawn") end
     joins[id] = nil
+    menus[id] = nil
     gen[id] = (gen[id] or 0) + 1
     taken[id], known[id], firstSeen[id], lastDeath[id] = nil, nil, nil, nil
 end)
@@ -603,4 +1024,59 @@ AddEventHandler("onResourceStart", function(name)
     else
         log("join spawn: off (%s)", problem or "config.spawn.onJoin is not true")
     end
+    -- r36: the spawn menu
+    if MENU_ON then
+        buildCatalogue()
+        local groups, last = {}, nil
+        for _, sid in ipairs(CAT_ORDER) do
+            local sp = CATALOGUE[sid]
+            if sp.group ~= last then groups[#groups + 1] = { name = sp.group, n = 0 } last = sp.group end
+            groups[#groups].n = groups[#groups].n + 1
+        end
+        local parts = {}
+        for _, g in ipairs(groups) do parts[#parts + 1] = ("%s %d"):format(g.name ~= "" and g.name or "-", g.n) end
+        log("spawn menu: on -- every join is offered %d places (%s) and staying where they are, once alive and still %.1f s "
+            .. "(not before %.1f s after the gate), a framework's placement within %.0f s of the gate landed and the screen "
+            .. "free %.1f s; %.0f s to choose (then they stay), an offer never shown given up after %.0f s, offered again "
+            .. "after a later placement up to %d time%s; /cp_spawnmenu <id>%s", #CAT_ORDER, table.concat(parts, ", "),
+            secs(SETTLE_MS), secs(AFTER_GATE_MS), secs(M_PLACE_WAIT_MS), secs(M_QUIET_MS), secs(M_TIMEOUT_MS),
+            secs(M_HOLD_MS), M_REOFFER, M_REOFFER == 1 and "" or "s", mcfg.command == true and ", /spawnmenu for everyone" or "")
+        for _, n in ipairs(catNotes) do log("spawn menu: %s", n) end
+    elseif mcfg.enabled ~= false and spc.onJoin == true then
+        log("spawn menu: off -- config.spawn.onJoin places every joiner (the menu is offered only with onJoin = false)")
+    else
+        log("spawn menu: off (config.spawn.menu.enabled = false)")
+    end
 end)
+
+-- r36: /cp_spawnmenu <id> (operators): offer the spawn menu to a player now (to test it, or for a player who asks);
+-- /spawnmenu: the player's own, when config.spawn.menu.command is true.
+local function offerNow(target, by)
+    if not MENU_ON then return false, "the spawn menu is off" end
+    if not Open77.players.get(target) then return false, "no player " .. tostring(target) end
+    local old = menus[target]
+    if old and (old.phase == "waiting" or old.phase == "offered" or old.phase == "open" or old.phase == "placing") then
+        return false, "player " .. target .. " has the menu already (" .. old.phase .. ")"
+    end
+    if old then menus[target] = nil end
+    local m = startMenu(target, "", "offered by " .. by)
+    m.j.notBefore = now()           -- no wait after a gate that opened long ago, nor for a framework's placement
+    m.now = true
+    return true
+end
+RegisterCommand("cp_spawnmenu", function(source, args)
+    local src = tonumber(source) or 0
+    local target = tonumber(args and args[1]) or src
+    if target == 0 then log("cp_spawnmenu: from the console, name a player: cp_spawnmenu <id>") return end
+    local ok, why = offerNow(target, src == 0 and "the console" or ("player " .. src))
+    log("cp_spawnmenu: player %d: %s", target, ok and "offered" or tostring(why))
+    if src ~= 0 then notify(src, ok and "success" or "error", ok and ("Spawn menu offered to " .. target .. ".") or tostring(why)) end
+end, true)
+if mcfg.command == true then
+    RegisterCommand("spawnmenu", function(source)
+        local src = tonumber(source) or 0
+        if src == 0 then return end
+        local ok, why = offerNow(src, "themselves (/spawnmenu)")
+        if not ok then notify(src, "error", tostring(why)) end
+    end, false)
+end

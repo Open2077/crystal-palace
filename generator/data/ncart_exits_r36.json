@@ -1,0 +1,25 @@
+{
+ "_about": "r36: where a rider of NCART in Night City is set down -- outside the station's gates. The game's arrival marker (ue_metro_station_NN_<name>_arrival) stands in the row of the fast travel gates (fast_travel_gate_1.ent, class DataTerm), 0.42..0.50 m behind them, facing out; the gates never open in this game, so a rider set down there was shut in the station's hall (the owner, 2026-12-01: 'the ncart in the city is spawning players behind the entrance where they cant exit the fix is to spawn them outside the front of the door'). Each exit is 3.5 m on from the marker along its facing, measured in NCWE Studio with rays (2026-12-01): the gates' face ahead of the marker (forward ray), the floor there (down rays past the game's LOD proxies, worldCookedGenericProxyMeshNode / worldBuildingProxyMeshNode, which are hidden near a player), clear to the sides and ahead. z: the floor + 0.05 m. yaw: the marker's (facing out).",
+ "measured": "2026-12-01 NCWE Studio (game 2.3x), rays from the marker",
+ "exits": {
+  "01": {"pos": [-1771.079, 1869.440, 18.311], "floor_id": "instanced floor grate (int_common_techpanel_a_floor_grate)", "gate_ahead_m": 0.47},
+  "02": {"pos": [-1416.789, 1756.581, 16.316], "gate_ahead_m": 0.48},
+  "03": {"pos": [-1608.331, 1473.627, 18.263], "gate_ahead_m": 0.48},
+  "04": {"pos": [-1389.758, 1031.439, 27.164], "gate_ahead_m": 0.48, "note": "a landing before stairs up to the street"},
+  "05": {"pos": [-528.971, 1132.308, 34.744], "gate_ahead_m": 0.47},
+  "06": {"pos": [-569.251, 207.119, 22.335], "gate_ahead_m": 0.48},
+  "07": {"pos": [-2069.280, 481.603, 8.103], "gate_ahead_m": 0.48},
+  "08": {"pos": [-1069.708, -1428.557, 30.849], "gate_ahead_m": 0.49},
+  "09": {"pos": [-1473.411, 459.036, 5.867], "gate_ahead_m": 0.47},
+  "10": {"pos": [-1333.430, -84.511, -3.745], "gate_ahead_m": 0.42},
+  "11": {"pos": [-2117.200, -694.187, 6.854], "gate_ahead_m": 0.49},
+  "12": {"pos": [-1554.106, -642.927, 5.691], "gate_ahead_m": 0.47},
+  "13": {"pos": [-1590.144, -1301.655, 48.036], "gate_ahead_m": 0.49, "note": "a forecourt with stairs up"},
+  "14": {"pos": [-1027.414, -347.895, 5.784], "gate_ahead_m": 0.48},
+  "15": {"pos": [119.197, -1157.179, 31.615], "gate_ahead_m": 0.48},
+  "16": {"pos": [-1455.557, 1182.062, 45.970], "gate_ahead_m": 0.50},
+  "17": {"pos": [-115.336, 121.828, 12.445], "gate_ahead_m": 0.47},
+  "18": {"pos": [-1362.375, -657.733, 5.893], "gate_ahead_m": 0.49},
+  "19": {"pos": [-1543.080, -1938.838, 62.895], "gate_ahead_m": 0.49}
+ }
+}

@@ -41,7 +41,7 @@ local HIDE_VOICE = vc.hideVoice ~= false
 local ASK_PER_S = math.max(2, math.floor(num(vc.asksPerSecond, 8)))
 local PERMS = cc.permissions or { "crystal_palace.staff", "crystal_palace.admin", "command.cp_go" }
 local SECTORS = {}
-for _, id in ipairs(cc.sectors or { "T2", "T2M", "T2S" }) do SECTORS[id] = true end
+for _, id in ipairs(cc.sectors or { "T2", "T2M", "T2S", "MT" }) do SECTORS[id] = true end
 
 -- the cameras in station.lua's order (the same n as server/cctv.lua's), each with its body spot
 local CAMS = {}
@@ -358,7 +358,8 @@ local function start(id, camArg, how)
     local staff, why = false, nil
     if not operator then
         if not sector then
-            return refuse(id, how, "not in the dome", "The CCTV is watched from the Head Admin Dome's monitoring office.")
+            return refuse(id, how, "not in the dome", "The CCTV is watched from the Head Admin Dome's monitoring office "
+                .. "or the maintenance level's security office.")
         end
         staff, why = CrystalPalace.permitted(id, PERMS)
         if not staff then return refuse(id, how, "not staff", "The CCTV is for palace staff.") end
@@ -514,7 +515,7 @@ CreateThread(function()
     for _, c in ipairs(CAMS) do if c.body then spots = spots + 1 end end
     log("cctv view: %s -- %d camera(s), %d with a body spot; a camera within %.0f m is watched from where the player stands; "
         .. "staff in %s or operators anywhere; E at the CCTV screens or /%s watch [camera]", ENABLED and "on" or
-        "OFF (config.cctv.view.enabled)", #CAMS, spots, LOCAL_M, table.concat(cc.sectors or { "T2", "T2M", "T2S" }, "/"), COMMAND)
+        "OFF (config.cctv.view.enabled)", #CAMS, spots, LOCAL_M, table.concat(cc.sectors or { "T2", "T2M", "T2S", "MT" }, "/"), COMMAND)
     while true do
         Wait(1000)
         local t = now()

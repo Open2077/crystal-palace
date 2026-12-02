@@ -38,6 +38,18 @@ function M.shot(def, seat, mode)
     dx, dy = dx / L, dy / L                      -- from the seat to the table's middle
     local rx, ry = dy, -dx                       -- to the sitter's right
     local eye = def.z + (SEAT_EYE[s.type] or 1.3)
+    if def.game == "slots" then
+        -- r36: a slot machine -- "seat" over the player's shoulder onto the screen, "table" the screen close up, "dealer"
+        -- the machine from the side, "wide" the bank
+        if mode == "table" then
+            return V(cx - dx * 0.95, cy - dy * 0.95, cz + 0.08), V(cx, cy, cz), 50
+        elseif mode == "dealer" then
+            return V(cx - dx * 1.2 + rx * 1.1, cy - dy * 1.2 + ry * 1.1, cz + 0.35), V(cx, cy, cz - 0.1), 56
+        elseif mode == "wide" then
+            return V(s.x - dx * 1.3 - rx * 1.6, s.y - dy * 1.3 - ry * 1.6, eye + 0.9), V(cx, cy, cz - 0.2), 60
+        end
+        return V(s.x - dx * 0.45 + rx * 0.18, s.y - dy * 0.45 + ry * 0.18, eye + 0.30), V(cx, cy, cz), 55
+    end
     if def.game == "pool" then
         -- r29: pool -- "table" straight down over the felt (the screen's own view), "seat" high over the player's
         -- shoulder, "dealer" from across, "wide" from a corner

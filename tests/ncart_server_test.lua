@@ -130,7 +130,7 @@ local function near(p, q, r) return math.sqrt((p.x - q.x) ^ 2 + (p.y - q.y) ^ 2 
 
 H.run(H.now + 500)
 check("r29 ncart server: the start line (lines, stations, seats, timing, the train elevator)", H.find(
-    "ncart: 0%.29%.0: 4 lines, 24 stations, 28 seats in the car %(sector NCR%); trains 20 m/s, 1%.2 m/s2, 20 s at a stop; rides "
+    "ncart: 0%.31%.0: 4 lines, 24 stations, 28 seats in the car %(sector NCR%); trains 20 m/s, 1%.2 m/s2, 20 s at a stop; rides "
     .. "in the hidden car %(in the car x0%.50 between 20 and 110 s%); the train elevator joins 4 lines %(landings PL ") ~= nil)
 check("r29 ncart shared: four lines in loop order with their stations, a timetable each", NC.ok and #NC.order == 4 and
     #NC.lines.PL.stops == 6 and #NC.lines.RL.stops == 7 and #NC.lines.RS.stops == 6 and #NC.lines.PH.stops == 5 and
@@ -312,7 +312,7 @@ check("r29 ncart server: the freed seat is taken again (seat 1)", H.find("ncart:
 H.command("cp_ncart", 0, {})
 H.run(H.now + 100)
 check("r29 ncart server: /cp_ncart prints the counts, each line's trains and the rides", H.find(
-    "ncart: NCART 0%.29%.0 on the server's wall clock %(T %d+%.%d%): rides asked %d+, refused %d+, started 5, arrived 2, walked off 1, left 1, failed 0") ~= nil
+    "ncart: NCART 0%.31%.0 on the server's wall clock %(T %d+%.%d%): rides asked %d+, refused %d+, started 5, arrived 2, walked off 1, left 1, failed 0") ~= nil
     and H.find("ncart:   Ring Line %(7 stops, a lap %d+ s, two tracks, a train on each, half a lap apart %(B stands %d+%.%d s a "
         .. "stop%)%): 1 %(track A%) ") ~= nil and H.find("ncart:   ride #5: player 5 NC12 %-> NC13") ~= nil)
 H.command("ncart", 1, {})

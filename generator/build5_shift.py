@@ -28,6 +28,9 @@ if _cp is not None:
         for obj in table.values():
             _shift(obj["Transform"]["Position"])
             casino_moved[key] += 1
+    for lift_ in _cp.d["Changes"]["Elevators"].values():          # r36: the Palace Core's lift (build36_core)
+        _shift(lift_["Position"])
+        casino_moved["elevators"] = casino_moved.get("elevators", 0) + 1
     print("shift: the casino project moved", casino_moved)
 # r24: the accent lights' project (build24) too
 _lp = globals().get("LIGHTS_P")
@@ -57,6 +60,7 @@ for _xp in _r29p:
             _xpm[key] += 1
     for lift_ in _xp.d["Changes"]["Elevators"].values():
         _shift(lift_["Position"])
+        _xpm["elevators"] = _xpm.get("elevators", 0) + 1         # (r36: NCART's 24 entrance lifts)
     print("shift: the %s project moved" % _xp.d.get("Name"), _xpm)
 worst = 0.0
 for table in (p.added, p.elements, p.collisions) + ((_cp.added, _cp.elements, _cp.collisions) if _cp is not None else ()) + \
@@ -87,5 +91,6 @@ with open(os.path.join(out_dir, os.path.splitext(os.path.basename(dst))[0] + ".l
                 "r25": globals().get("R25_LAYOUT"), "r26": globals().get("R26_LAYOUT"),
                 "r26b": globals().get("R26B_LAYOUT"), "r27": globals().get("R27_LAYOUT"),
                 "r28": globals().get("R28_LAYOUT"), "r28b": globals().get("R28B_LAYOUT"),
-                "r28c": globals().get("R28C_LAYOUT"), "r29": globals().get("R29_LAYOUT"), "r30": globals().get("R30_LAYOUT")},
+                "r28c": globals().get("R28C_LAYOUT"), "r29": globals().get("R29_LAYOUT"), "r30": globals().get("R30_LAYOUT"),
+                "r36": globals().get("R36_LAYOUT")},
                f_, indent=1)

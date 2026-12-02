@@ -31,6 +31,11 @@
 -- has them taken back at once (which ends the loop), is not granted again until it rejoins (or /cp_cctv clear), and is
 -- told why; the log has the counts and the reasons its game gave.
 --
+-- r36 (0.31.0): a second wall -- the maintenance level's security office (six screens on its camera wall, CCTV 7..12;
+-- layout.cctv.screens[n].wall = "maintenance"); its staff (sector MT, in config.cctv.sectors) are granted the cameras
+-- as in the dome. Each wall cycles round all the cameras on its own (one screen of each wall moves on every cycleMs; a
+-- camera is on one screen of a wall at most, and may be on both walls); a pin without a screen takes one on the wall
+-- of the sector its staff member stands in.
 -- Logged as "[crystal_palace] cctv: ...": the service found or not (and when it comes and goes), every camera and screen
 -- created (or why not), every viewer granted and taken back with the reason, every pin, a cycle line per move while
 -- anyone watches, and every logEveryMs while anyone watches the wall as each viewer's game reports it (drawn, pending,
@@ -55,7 +60,7 @@ local MODEL = cc.model or "surface"
 local DEPTH = num(cc.depthM, 0.02)
 local PERMS = cc.permissions or { "crystal_palace.staff", "crystal_palace.admin", "command.cp_go" }
 local SECTORS = {}
-for _, id in ipairs(cc.sectors or { "T2", "T2M", "T2S" }) do SECTORS[id] = true end
+for _, id in ipairs(cc.sectors or { "T2", "T2M", "T2S", "MT" }) do SECTORS[id] = true end
 local LOOP_BREAK = cc.breakLoops ~= false
 local LOOP_WINDOW_MS = math.max(200, math.floor(num(cc.loopWindowMs, 1000)))
 local LOOP_MAX = math.max(8, math.floor(num(cc.loopMax, 24)))
@@ -72,8 +77,32 @@ end
 for i, s in ipairs(L.screens or {}) do
     if type(s.x) == "number" and type(s.nx) == "number" then
         SCREENS[#SCREENS + 1] = { n = tonumber(s.n) or i, x = s.x, y = s.y, z = s.z, nx = s.nx, ny = s.ny, nz = num(s.nz, 0),
-                                  w = num(s.w, 1.12), h = num(s.h, 0.63) }
+                                  w = num(s.w, 1.12), h = num(s.h, 0.63), wall = tostring(s.wall or "dome") }
     end
+end
+-- r36: the walls (in the order their screens come) and each one's screens; the sectors whose staff watch at each
+local WALLS, WALL_SCREENS, WALL_OF = {}, {}, {}
+for _, s in ipairs(SCREENS) do
+    if not WALL_SCREENS[s.wall] then
+        WALL_SCREENS[s.wall] = {}
+        WALLS[#WALLS + 1] = s.wall
+    end
+    local ws = WALL_SCREENS[s.wall]
+    ws[#ws + 1] = s
+    WALL_OF[s.n] = s.wall
+end
+local WALL_SECTORS = {}
+for wl, list in pairs(type(L.walls) == "table" and L.walls or {}) do
+    for _, id in ipairs(list) do WALL_SECTORS[tostring(id)] = tostring(wl) end
+end
+local function wallsLine()
+    local parts = {}
+    for _, wl in ipairs(WALLS) do
+        local ns = {}
+        for _, s in ipairs(WALL_SCREENS[wl]) do ns[#ns + 1] = s.n end
+        parts[#parts + 1] = ("%s %d..%d"):format(wl, ns[1] or 0, ns[#ns] or 0)
+    end
+    return table.concat(parts, ", ")
 end
 
 local function now() return GetGameTimer() end
@@ -107,7 +136,6 @@ local onScreen = {}        -- screen n -> camera n
 local pinned = {}          -- screen n -> true while pinned
 local viewers = {}         -- playerId -> { since = ms, why = permission, sector = id }
 local ready = false        -- cameras and screens made
-local turn = 0             -- the screen that moves next
 local lastCycle = 0        -- when a screen last moved on (the first watcher in starts the clock: no jump as they walk in)
 local stats = { moves = 0, granted = 0, revoked = 0, failures = 0, setups = 0, answers = 0, lost = 0, loops = 0 }
 local traffic = {}         -- playerId -> this window's answers from that game to the camera service (the loop breaker)
@@ -256,32 +284,37 @@ local function setup(why)
         failed("creating the cameras", table.concat(refused, "; "))
         return false
     end
-    -- the screens: each starts on its own camera (1..6), the cycle moves them on
+    -- the screens: each wall's start on cameras in turn (each its own: the dome's 1, 2, 3 ..., the next wall's from
+    -- the middle of the list on, so the walls show different cameras), the cycle moves them on
     local screensMade, screenRefused = 0, {}
-    local nextCam = 1
-    for _, s in ipairs(SCREENS) do
-        if not scrIds[s.n] then
-            while nextCam <= #CAMERAS and not camIds[nextCam] do nextCam = nextCam + 1 end
-            local cam = onScreen[s.n] and camIds[onScreen[s.n]] and onScreen[s.n] or nextCam
-            if cam > #CAMERAS then cam = 1 end
-            local id, why3 = call("createScreen", camIds[cam], placementOf(s))
-            if id then
-                scrIds[s.n], onScreen[s.n] = id, cam
-                screensMade = screensMade + 1
-            else
-                screenRefused[#screenRefused + 1] = ("screen %d (%s)"):format(s.n, tostring(why3))
+    for wi, wl in ipairs(WALLS) do
+        local nextCam = 1 + (wi - 1) * math.floor(#CAMERAS / #WALLS)
+        for _, s in ipairs(WALL_SCREENS[wl]) do
+            if not scrIds[s.n] then
+                while nextCam <= #CAMERAS and not camIds[nextCam] do nextCam = nextCam + 1 end
+                local cam = onScreen[s.n] and camIds[onScreen[s.n]] and onScreen[s.n] or nextCam
+                if cam > #CAMERAS then cam = 1 end
+                local id, why3 = call("createScreen", camIds[cam], placementOf(s))
+                if id then
+                    scrIds[s.n], onScreen[s.n] = id, cam
+                    screensMade = screensMade + 1
+                else
+                    screenRefused[#screenRefused + 1] = ("screen %d (%s)"):format(s.n, tostring(why3))
+                end
+                nextCam = cam + 1
+            elseif onScreen[s.n] then
+                nextCam = onScreen[s.n] + 1
             end
-            nextCam = cam + 1
         end
     end
     ready = screensMade > 0 or next(scrIds) ~= nil
     local wall = {}
     for _, s in ipairs(SCREENS) do wall[#wall + 1] = ("%d %s"):format(s.n, onScreen[s.n] and CAMERAS[onScreen[s.n]].id or "-") end
-    log("cctv: set up (%s) with %s: %d of %d camera(s) made%s; %d of %d screen(s) on the video wall%s -- %s; bucket %d, "
-        .. "the screens drawn within %.0f m for staff in the dome (%s), a screen moves on every %.0f s",
+    log("cctv: set up (%s) with %s: %d of %d camera(s) made%s; %d of %d screen(s) on the video walls (%s)%s -- %s; bucket %d, "
+        .. "the screens drawn within %.0f m for staff in %s, a screen of each wall moves on every %.0f s",
         why, PROVIDER, made, #CAMERAS, #refused > 0 and (" (refused: " .. table.concat(refused, "; ") .. ")") or "",
-        screensMade, #SCREENS, #screenRefused > 0 and (" (refused: " .. table.concat(screenRefused, "; ") .. ")") or "",
-        table.concat(wall, ", "), cfg.bucket, RADIUS, table.concat(cc.sectors or { "T2", "T2M", "T2S" }, "/"), CYCLE_MS / 1000)
+        screensMade, #SCREENS, wallsLine(), #screenRefused > 0 and (" (refused: " .. table.concat(screenRefused, "; ") .. ")") or "",
+        table.concat(wall, ", "), cfg.bucket, RADIUS, table.concat(cc.sectors or { "T2", "T2M", "T2S", "MT" }, "/"), CYCLE_MS / 1000)
     -- anyone already watching gets their grants again (a service restart forgot them)
     for id in pairs(viewers) do
         local okN, bad = grantAll(id, true)
@@ -291,9 +324,11 @@ local function setup(why)
 end
 
 -- ------------------------------------------------------------------ the cycle
-local function nextFree(after)
+local function nextFree(after, wl)
     local used = {}
-    for _, c in pairs(onScreen) do used[c] = true end
+    for n, c in pairs(onScreen) do
+        if not wl or WALL_OF[n] == wl then used[c] = true end
+    end
     for k = 1, #CAMERAS do
         local n = (after + k - 1) % #CAMERAS + 1
         if not used[n] and camIds[n] then return n end
@@ -318,18 +353,30 @@ local function move(screenN, camN, why)
     return true
 end
 
-local function cycleOnce(why)
-    if not ready or #CAMERAS <= #SCREENS then return false end
-    for _ = 1, #SCREENS do
-        turn = turn % #SCREENS + 1
-        local s = SCREENS[turn]
+local turns = {}            -- r36: each wall's screen that moves next
+local function cycleWall(wl, why)
+    local ws = WALL_SCREENS[wl]
+    if not ws or #CAMERAS <= #ws then return false end
+    for _ = 1, #ws do
+        turns[wl] = (turns[wl] or 0) % #ws + 1
+        local s = ws[turns[wl]]
         if s and not pinned[s.n] and scrIds[s.n] then
-            local cam = nextFree(onScreen[s.n] or 0)
+            local cam = nextFree(onScreen[s.n] or 0, wl)
             if cam then return move(s.n, cam, why or "cycle") end
             return false
         end
     end
     return false
+end
+
+-- one screen of each wall moves on
+local function cycleOnce(why)
+    if not ready then return false end
+    local moved = false
+    for _, wl in ipairs(WALLS) do
+        if cycleWall(wl, why) then moved = true end
+    end
+    return moved
 end
 
 -- ------------------------------------------------------------------ who watches
@@ -339,6 +386,19 @@ local function inDome(playerId, positions)
     local _, sector = CrystalPalace.describe(pos)
     if sector and SECTORS[sector.id] then return sector.id end
     return nil
+end
+
+-- r36: where a watcher is, for the log ("in the dome", "in the maintenance level"), and their wall's screens
+local function placeOf(sector)
+    local wl = sector and WALL_SECTORS[sector]
+    if wl and wl ~= "dome" then return "in the " .. wl .. " level" end
+    return "in the dome"
+end
+local function wallShows(sector)
+    local out = {}
+    local ws = (sector and WALL_SECTORS[sector] and WALL_SCREENS[WALL_SECTORS[sector]]) or WALL_SCREENS[WALLS[1]] or SCREENS
+    for _, s in ipairs(ws) do out[#out + 1] = ("%d %s"):format(s.n, onScreen[s.n] and CAMERAS[onScreen[s.n]].id or "-") end
+    return table.concat(out, ", ")
 end
 
 local function accessPass()
@@ -359,8 +419,8 @@ local function accessPass()
             if b then
                 if sector and staff and not b.noted then
                     b.noted = true
-                    log("cctv: player %d (%s) in the dome (%s): not given the feeds -- its game looped on the camera service "
-                        .. "%.0f s ago (%s); /%s clear %d to try again", id, nameOf(id), sector, (now() - b.since) / 1000,
+                    log("cctv: player %d (%s) %s (%s): not given the feeds -- its game looped on the camera service "
+                        .. "%.0f s ago (%s); /%s clear %d to try again", id, nameOf(id), placeOf(sector), sector, (now() - b.since) / 1000,
                         b.why, COMMAND, id)
                 elseif not sector then
                     b.noted = false
@@ -371,10 +431,8 @@ local function accessPass()
                 local okN, bad = grantAll(id, true)
                 viewers[id] = { since = now(), why = why, sector = sector }
                 stats.granted = stats.granted + 1
-                local wall = {}
-                for _, s in ipairs(SCREENS) do wall[#wall + 1] = ("%d %s"):format(s.n, onScreen[s.n] and CAMERAS[onScreen[s.n]].id or "-") end
-                log("cctv: player %d (%s) in the dome (%s), staff (%s): %d camera grant(s)%s -- the wall shows %s",
-                    id, nameOf(id), sector, tostring(why), okN, bad and (", refused: " .. bad) or "", table.concat(wall, ", "))
+                log("cctv: player %d (%s) %s (%s), staff (%s): %d camera grant(s)%s -- the wall shows %s",
+                    id, nameOf(id), placeOf(sector), sector, tostring(why), okN, bad and (", refused: " .. bad) or "", wallShows(sector))
             elseif v and not (sector and staff) then
                 local okN, bad = grantAll(id, false)
                 viewers[id] = nil
@@ -443,7 +501,7 @@ function CrystalPalace.cctvWall()
     if not enabled or not ready then return out end
     for _, s in ipairs(SCREENS) do
         local c = CAMERAS[onScreen[s.n] or 0]
-        out[#out + 1] = { n = s.n, cam = c and c.id or "-", name = c and c.name or "", pinned = pinned[s.n] == true }
+        out[#out + 1] = { n = s.n, cam = c and c.id or "-", name = c and c.name or "", pinned = pinned[s.n] == true, wall = s.wall }
     end
     return out
 end
@@ -550,7 +608,7 @@ RegisterCommand(COMMAND, function(src, args)
     local staffHere = src ~= 0 and inDome(src) ~= nil and CrystalPalace.permitted(src, PERMS)
     if not operator and not (staffHere and (sub == "pin" or sub == "unpin" or sub == "list" or sub == "status")) then
         log("cctv: player %d typed /%s %s: refused (%s)", src, COMMAND, sub, inDome(src) and "not staff" or "not in the dome")
-        notify(src, "error", "The CCTV is for palace staff in the Head Admin Dome.", 5000)
+        notify(src, "error", "The CCTV is for palace staff in the Head Admin Dome or the maintenance level's security office.", 5000)
         return
     end
     if sub == "clear" then
@@ -587,14 +645,22 @@ RegisterCommand(COMMAND, function(src, args)
         local cam = findCam(args[2])
         if not cam then say("error", ("no camera %s (/%s list)"):format(tostring(args[2]), COMMAND)) return end
         local screen = tonumber(args[3])
-        if not screen then        -- the screen it is on already, else the first one not pinned
-            for s, c in pairs(onScreen) do if c == cam then screen = s end end
-            if not screen then for _, s in ipairs(SCREENS) do if not pinned[s.n] then screen = s.n break end end end
+        if not screen then        -- the wall where they stand (else the dome's): the screen it is on, else the first not pinned
+            local wl = WALLS[1]
+            local okP, pos = pcall(Open77.players.position, src)
+            if src ~= 0 and okP and pos then
+                local _, sec = CrystalPalace.describe(pos)
+                if sec and WALL_SECTORS[sec.id] and WALL_SCREENS[WALL_SECTORS[sec.id]] then wl = WALL_SECTORS[sec.id] end
+            end
+            for s, c in pairs(onScreen) do if c == cam and WALL_OF[s] == wl then screen = s end end
+            if not screen then
+                for _, s in ipairs(WALL_SCREENS[wl] or {}) do if not pinned[s.n] then screen = s.n break end end
+            end
         end
         if not screen or not scrIds[screen] then say("error", "no such screen (1.." .. #SCREENS .. "), or the CCTV is off") return end
-        -- a camera on another screen swaps places with this screen's
+        -- a camera on another screen of the same wall swaps places with this screen's
         for s, c in pairs(onScreen) do
-            if c == cam and s ~= screen then
+            if c == cam and s ~= screen and WALL_OF[s] == WALL_OF[screen] then
                 if onScreen[screen] then move(s, onScreen[screen], "swapped for the pin") end
             end
         end

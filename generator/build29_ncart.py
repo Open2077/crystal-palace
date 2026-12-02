@@ -306,6 +306,7 @@ def line_loop(spec):
 exec(open("build29_ncart_entr.py").read())
 exec(open("build29_ncart_hall.py").read())
 exec(open("build29_ncart_unit.py").read())          # r29b: the Penthouse Line's entrances in penthouse units
+exec(open("build36_ncart_lifts.py").read())         # r36: lifts instead of the stairs (wraps plan_ and build_entrance)
 exec(open("build31_ncart_psd.py").read())           # r31: the platform screen doors, the station boards, the occluders
 
 # ---- the stations and the tunnels of every line
@@ -373,9 +374,11 @@ for _spec in NC_LINE_SPECS:
             for k_ in range(_nw):
                 S.put(MK % "wall_l600_h800_a", KIT["wall_l600_h800_a"], 180, _w0 + (_w1 - _w0) * k_ / _nw, NC_BACK_T,
                       Z["plat"] - 2.6, scale=((_w1 - _w0) / _nw / 6.0, 1.0, _bz), name=nm + " back wall")
-        if E["kind"] == "along":                                    # over the doorway: wall up to the ceiling
-            S.put(MK % "wall_l600_h800_a", KIT["wall_l600_h800_a"], 180, _g0, NC_BACK_T, Z["plat"] + 3.0,
-                  scale=((_g1 - _g0) / 6.0, 1.0, (Z["ceil"] + 0.3 - Z["plat"] - 3.0) / 7.8), name=nm + " back wall")
+        # over the doorway (r36: the lift passage's mouth): wall up to the ceiling; r36: none where a lift's shaft fills the gap
+        _lin = E.get("lintel", 3.0 if E["kind"] == "along" else None)
+        if _lin is not None and _g1 - _g0 > 0.05:
+            S.put(MK % "wall_l600_h800_a", KIT["wall_l600_h800_a"], 180, _g0, NC_BACK_T, Z["plat"] + _lin,
+                  scale=((_g1 - _g0) / 6.0, 1.0, (Z["ceil"] + 0.3 - Z["plat"] - _lin) / 7.8), name=nm + " back wall")
         if _g1 - _g0 > 0.05:                                        # (r29b: kind "unit" has no doorway in it)
             S.put(MK % "wall_l600_h800_a", KIT["wall_l600_h800_a"], 180, _g0, NC_BACK_T, Z["plat"] - 2.6,
                   scale=((_g1 - _g0) / 6.0, 1.0, 2.6 / 7.8), name=nm + " back wall footing")
@@ -383,28 +386,36 @@ for _spec in NC_LINE_SPECS:
             s0_ = -NC_BOX + 6.0 * k_
             S.put(MK % "wall_l600_h800_a", KIT["wall_l600_h800_a"], 0, s0_, NC_OUT_T - NC_B_OFF - 0.2, Z["trough"] - 1.6,
                   scale=(1.0, 1.0, 1.32), name=nm + " track wall")
-        # the ceiling over the platform and the track (r29b, kind "unit": open over the stairwell at the platform's end --
-        # its shaft goes on up to the hall's floor -- but for a strip between the track's tiles and its track-side wall)
-        _wl = E.get("well")                                         # the stairwell's footprint: s0, s1, t0, t1
+        # the ceiling over the platform and the track, its lid and their collision (r29b, kind "unit": open over the
+        # stairwell at the platform's end; r36: open over a lift's shaft only -- on the platform's back, or in its end
+        # walkway -- the shaft's walls go on up to the room's floor)
+        _wl = E.get("well")                                         # the shaft's (the stairwell's) footprint: s0, s1, t0, t1
+
+        def _minus(r_, w_):
+            """the rectangle r_ (s0, s1, t0, t1) less w_: up to four rectangles"""
+            s0_, s1_, t0_, t1_ = r_
+            if w_ is None or w_[1] <= s0_ or w_[0] >= s1_ or w_[3] <= t0_ or w_[2] >= t1_:
+                return [r_]
+            out_ = []
+            if w_[0] > s0_:
+                out_.append((s0_, w_[0], t0_, t1_))
+            if w_[1] < s1_:
+                out_.append((w_[1], s1_, t0_, t1_))
+            m0_, m1_ = max(s0_, w_[0]), min(s1_, w_[1])
+            if w_[2] > t0_:
+                out_.append((m0_, m1_, t0_, w_[2]))
+            if w_[3] < t1_:
+                out_.append((m0_, m1_, w_[3], t1_))
+            return [q_ for q_ in out_ if q_[1] - q_[0] > 0.02 and q_[3] - q_[2] > 0.02]
+
         for k_ in range(12):
             s0_ = -NC_BOX + 6.0 * k_
-            in_wl = _wl is not None and s0_ >= _wl[0] - 0.25 and s0_ + 6.0 <= _wl[1] + 0.25
-            for t0_ in (NC_OUT_T - NC_B_OFF, NC_OUT_T, NC_OUT_T + 6.0):
-                if in_wl and t0_ > NC_OUT_T:
-                    continue
-                S.put(MK % "ceiling_l600_b", KIT["ceiling_l600_b"], 0, s0_, t0_, Z["ceil"], name=nm + " ceiling")
-            if in_wl:
-                S.put(MK % "ceiling_l600_b", KIT["ceiling_l600_b"], 0, s0_, NC_OUT_T + 6.0, Z["ceil"],
-                      scale=(1.0, (_wl[2] - (NC_OUT_T + 6.0)) / 6.0, 1.0), name=nm + " ceiling")
-            else:
-                S.put(MK % "ceiling_l600_b", KIT["ceiling_l600_b"], 0, s0_, NC_OUT_T + 12.0, Z["ceil"],
-                      scale=(1.0, 0.1, 1.0), name=nm + " ceiling")
-        if _wl is None:
-            S.lid(-NC_BOX, NC_BOX, NC_OUT_T - NC_B_OFF, NC_OUT_T + 12.6, Z["ceil"] + 0.35, nm + " ceiling lid")
-        else:
-            assert _wl[1] >= NC_BOX - 1e-6, ("ncart: kind unit's stairwell at the platform's +s end", _sid)
-            S.lid(-NC_BOX, _wl[0] + 0.2, NC_OUT_T - NC_B_OFF, NC_OUT_T + 12.6, Z["ceil"] + 0.35, nm + " ceiling lid")
-            S.lid(_wl[0] + 0.2, NC_BOX, NC_OUT_T - NC_B_OFF, _wl[2], Z["ceil"] + 0.35, nm + " ceiling lid")
+            for t0_, h_ in ((NC_OUT_T - NC_B_OFF, 6.0), (NC_OUT_T, 6.0), (NC_OUT_T + 6.0, 6.0), (NC_OUT_T + 12.0, 0.6)):
+                for a_, b_, c_, d_ in _minus((s0_, s0_ + 6.0, t0_, t0_ + h_), _wl):
+                    S.put(MK % "ceiling_l600_b", KIT["ceiling_l600_b"], 0, a_, c_, Z["ceil"], scale=((b_ - a_) / 6.0, (d_ - c_) / 6.0, 1.0),
+                          name=nm + " ceiling")
+        for a_, b_, c_, d_ in _minus((-NC_BOX, NC_BOX, NC_OUT_T - NC_B_OFF, NC_OUT_T + 12.6), _wl):
+            S.lid(a_, b_, c_, d_, Z["ceil"] + 0.35, nm + " ceiling lid")
         # the ends (faced inwards): the tunnel's mouth over the track (raised NC_MOUTH_UP: the cars clear its arch), plain
         # beside it over the end walkway, a strip over the arch, a filler to the track wall; beyond each, 9 m of tunnel
         # (the chord runs straight to +/-45 m) so the trains come out of the dark
@@ -432,7 +443,9 @@ for _spec in NC_LINE_SPECS:
         # r29b: the entrance -- the staircase to the booth upstairs, its real door (build29_ncart_entr.py); EXIT over its way
         ENT = build_entrance(LN, S, E)
         p.folder("CP NCART %s %s %s (r29)" % (LN["name"], _sid, _snm), LN["color"])
-        if E["kind"] == "unit":       # r29b: on the stairwell's face over its door, read from the platform
+        if ENT.get("exit"):           # r36: on the lift's shaft over its door, or on the lintel over the passage's mouth
+            _ex_p, _ex_z, _ex_h = (ENT["exit"][0], ENT["exit"][1]), ENT["exit"][2], ENT["exit"][3]
+        elif E["kind"] == "unit":     # r29b: on the stairwell's face over its door, read from the platform
             _ex_p, _ex_h, _ex_z = S.xy(_wl[0] - 0.03, ENT["door_t"]), heading_of((-S.U[0], -S.U[1])), Z["plat"] + 3.75
         else:
             _ex_p, _ex_h = S.xy((_g0 + _g1) / 2.0, NC_BACK_T - 0.03), heading_of(_toN)
@@ -443,8 +456,8 @@ for _spec in NC_LINE_SPECS:
         # the platform's furniture along the back wall: benches in pairs (facing the track), timetables, the route map, a
         # vending machine; NCART signs high on the wall; the station's name over the track in lit letters; the line board.
         # r29b: each where it was, or the nearest place clear of the stairs' way (and of what is already there)
-        _occ = [(_g0 - 0.5, _g1 + 0.5)] if _wl is None else [(_wl[0] - 3.0, NC_BOX)]       # (unit: the way to its door)
-        _occ_hi = [(_g0 - 1.2, _g1 + 1.2)] if _wl is None else [(_wl[0] - 3.0, NC_BOX)]
+        _occ = [(_g0 - 0.5, _g1 + 0.5)] if E["kind"] != "unit" else [(_wl[0] - 3.0, NC_BOX)]       # (unit: the way to its door)
+        _occ_hi = [(_g0 - 1.2, _g1 + 1.2)] if E["kind"] != "unit" else [(_wl[0] - 3.0, NC_BOX)]
 
         def _free(s_c, w, occ):
             for k_f in range(0, 240):
@@ -513,15 +526,12 @@ for _spec in NC_LINE_SPECS:
         for _w0, _w1 in ((-NC_BOX, _g0), (_g1, NC_BOX)):
             if _w1 - _w0 > 0.05:
                 S.box(_w0, _w1, NC_BACK_T, NC_BACK_T + 0.3, Z["plat"], Z["plat"] + 5.8, nm + " back wall collision")
-        if E["kind"] == "along":
-            S.box(_g0, _g1, NC_BACK_T, NC_BACK_T + 0.3, Z["plat"] + 3.0, Z["plat"] + 5.8, nm + " back wall collision")
+        if _lin is not None and _g1 - _g0 > 0.05:
+            S.box(_g0, _g1, NC_BACK_T, NC_BACK_T + 0.3, Z["plat"] + _lin, Z["plat"] + 5.8, nm + " back wall collision")
         for s_e in (-NC_BOX - 0.3, NC_BOX):
             S.box(s_e, s_e + 0.3, NC_PLAT_T0 - 0.2, NC_BACK_T, Z["plat"], Z["plat"] + 5.8, nm + " end collision")
-        if _wl is None:
-            S.box(-NC_BOX, NC_BOX, NC_OUT_T - NC_B_OFF, NC_BACK_T + 0.3, Z["ceil"], Z["ceil"] + 0.4, nm + " ceiling collision")
-        else:          # r29b: open over the stairwell
-            S.box(-NC_BOX, _wl[0], NC_OUT_T - NC_B_OFF, NC_BACK_T + 0.3, Z["ceil"], Z["ceil"] + 0.4, nm + " ceiling collision")
-            S.box(_wl[0], NC_BOX, NC_OUT_T - NC_B_OFF, _wl[2], Z["ceil"], Z["ceil"] + 0.4, nm + " ceiling collision")
+        for a_, b_, c_, d_ in _minus((-NC_BOX, NC_BOX, NC_OUT_T - NC_B_OFF, NC_BACK_T + 0.3), _wl):    # (open over a well)
+            S.box(a_, b_, c_, d_, Z["ceil"], Z["ceil"] + 0.4, nm + " ceiling collision")
         # the record: where a train stops (its middle at the platform's middle), the boarding strip and where riders step
         # out (r29b: clear of the stairs' foot and its turnstiles), the entrance (its stairs, booth, door: ENT)
         _kp = ENT.get("keep")                        # r31: and clear of the stairs' turned last flight and its gate
@@ -606,6 +616,7 @@ _cas_n = lambda n_: sum(1 for o_ in CASINO_P.added.values() if o_["Name"] == n_)
 _cas_gone = [g_ for why_, gs_ in NCE["removed"] for g_ in gs_ if why_ in [s_[1] for s_ in NC_LINE_SPECS[0]["stations"]]]
 NC_CASINO = {"booths": sum(1 for s_ in NCE["stations"].values() if s_["kind"] == "along" and s_["door"] and
                            s_.get("sector", "").startswith("NCE") and int(s_["sector"][3:]) <= 6),
+             "lifts": sum(1 for s_ in NCE["stations"].values() if s_["kind"] == "along" and s_.get("lift")),
              "removed": len(_cas_gone), "light_bars_before": CAS20["light_bars"],
              "grilles_before": dict(CAS20["grilles"]).get("supply"), "meshes_before": (CAS20.get("objects") or {}).get("meshes")}
 CAS20["light_bars"] = _cas_n("galleria casino light bar")
@@ -616,8 +627,8 @@ CAS20["counts"]["palms"] = sum(1 for c_ in CASINO_P.collisions.values() if c_.ge
 CAS20["objects"] = {"meshes": len(CASINO_P.added), "elements": len(CASINO_P.elements), "collisions": len(CASINO_P.collisions),
                     "lights": CASINO_P.count["lights"]}
 CAS20["ncart_doors"] = []
-_logN("the casino: %d NCART booths; %d things made room (%s); %d light bars, %d supply and %d return grilles left (were %d, "
-      "%d); %d meshes (were %s)" % (NC_CASINO["booths"], len(_cas_gone), ", ".join(sorted(set(_cas_gone)))[:200],
+_logN("the casino: %d NCART booths, %d lifts; %d things made room (%s); %d light bars, %d supply and %d return grilles left (were %d, "
+      "%d); %d meshes (were %s)" % (NC_CASINO["booths"], NC_CASINO["lifts"], len(_cas_gone), ", ".join(sorted(set(_cas_gone)))[:200],
                                      CAS20["light_bars"], CAS20["grilles"]["supply"], CAS20["grilles"]["return"],
                                      NC_CASINO["light_bars_before"], NC_CASINO["grilles_before"], CAS20["objects"]["meshes"],
                                      NC_CASINO["meshes_before"]))
@@ -698,6 +709,7 @@ R29_LAYOUT["ncart"] = {
     "ride": {"x": round(_rx, 3), "y": round(_ry, 3), "z": _RZ, "yaw": round(_ryaw, 2), "sector": "NCR"},
     "train": NC_TRAIN, "timing": {"speed": 20.0, "accel": 1.2, "dwell": 20.0, "doors_close": 4.0},
     "lift": NCL_REC,
+    "lifts": NCL_LIFTS,             # r36: every station's entrance lift (build36_ncart_lifts.py; server/lifts.lua runs them)
     "floor": {k_: v_ for k_, v_ in NCF.items() if k_ != "lines"},
     "counts": {"troughs": _nt, "meshes": len(NCART_P.added), "elements": len(NCART_P.elements),
                "collisions": len(NCART_P.collisions), "doors": len(NCE["doors"]),

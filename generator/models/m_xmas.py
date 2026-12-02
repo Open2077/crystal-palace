@@ -39,6 +39,9 @@ from candykit import cane as candy_cane  # noqa: E402
 DAIS_R, DAIS_H = 7.4, 0.30          # the dais: its radius and the snow's level (the deck's floor is 0)
 TRACK_R, GAUGE = 6.0, 0.36          # the track's middle line and the rails' spacing
 RAIL_TOP = DAIS_H + 0.11            # the rails' tops (the train's z 0)
+# r36: the tunnel (decor): its arch's half-width and height over the snow (outside), its wall's thickness, its middle's
+# offset outward from the track's middle line, its half-length in angle (each way of th 0)
+TUN_A, TUN_B, TUN_T, TUN_OFF, TUN_TH = 1.00, 1.80, 0.06, 0.06, 0.27
 TREE_Z = DAIS_H                     # the tree stands on the dais
 H = 18.0                            # the tree's height over the dais
 Z_LOW = 1.05                        # its lowest whorl
@@ -714,24 +717,22 @@ def decor():
              cpt + np.array([-ca * 0.62, -sa * 0.62, 0.16]), two_sided=True)
     box(m, GOLD, (cx, cy, DAIS_H + 0.86), (0.08, 0.08, 0.1), yaw=yaw)          # the clock tower's lantern
     ball(m, LAMP, (cx, cy, DAIS_H + 0.94), 0.05, nu=8, nv=6)
-    # the tunnel: east (th 0), an arch of snow over the track, stone portals
-    for k in range(9):
-        tha = -0.20 + 0.40 * k / 8
-        r0 = TRACK_R
-        x, y = r0 * math.cos(tha), r0 * math.sin(tha)
-        prof = []
-        for j in range(13):
-            ang = math.pi * j / 12
-            prof.append((0.62 * math.cos(ang), DAIS_H + 0.85 * math.sin(ang) + 0.02))
-    nt, nj = 24, 16
+    # the tunnel: east (th 0), an arch of snow over the track, stone portals.
+    # r36 (the owner: "XMAS TRAIN - INCREASE SIZE OF TUNNEL"): r29's arch was 0.70 wide and 0.95 high over the snow (its
+    # inside 0.64 x 0.89, lumps of +-0.10 / 0.06 on top) and the train is 1.375 high over the snow (the caboose's cupola;
+    # the locomotive's stack 1.265) and 0.38 to each side, its long cars' ends swinging 0.15 out on the curve: the train
+    # ran through the tunnel's roof and sides. Now the arch is TUN_A wide and TUN_B high (half-ellipse; lumps +-0.07 /
+    # 0.04), its inside 6 cm in, centred TUN_OFF outward on the track (the cars' ends swing out), TUN_TH long each way of
+    # th 0: the train passes inside with room (tests/xmas_models_test.py checks every car along the curve).
+    nt, nj = 28, 18
     pos, tris = [], []
     for i in range(nt + 1):
-        tha = -0.22 + 0.44 * i / nt
+        tha = -TUN_TH + 2 * TUN_TH * i / nt
         for j in range(nj + 1):
             ang = math.pi * j / nj
-            w = 0.70 + 0.10 * math.sin(3 * tha * 10 + j)
-            rr = TRACK_R + w * math.cos(ang)
-            zz = DAIS_H + (0.95 + 0.06 * math.sin(7 * tha * 10 + j * 0.7)) * math.sin(ang)
+            w = TUN_A + 0.07 * math.sin(3 * tha * 10 + j)
+            rr = TRACK_R + TUN_OFF + w * math.cos(ang)
+            zz = DAIS_H + (TUN_B + 0.04 * math.sin(7 * tha * 10 + j * 0.7)) * math.sin(ang)
             pos.append((rr * math.cos(tha), rr * math.sin(tha), zz))
     for i in range(nt):
         for j in range(nj):
@@ -741,15 +742,15 @@ def decor():
     # r29c: the arch's inside (it was one-sided: from the portals the tunnel was see-through): a lining 6 cm in, facing in
     pos_in = []
     for i in range(nt + 1):
-        tha = -0.22 + 0.44 * i / nt
+        tha = -TUN_TH + 2 * TUN_TH * i / nt
         for j in range(nj + 1):
             ang = math.pi * j / nj
-            w = 0.70 + 0.10 * math.sin(3 * tha * 10 + j) - 0.06
-            rr = TRACK_R + w * math.cos(ang)
-            zz = DAIS_H + (0.95 + 0.06 * math.sin(7 * tha * 10 + j * 0.7) - 0.06) * math.sin(ang)
+            w = TUN_A + 0.07 * math.sin(3 * tha * 10 + j) - TUN_T
+            rr = TRACK_R + TUN_OFF + w * math.cos(ang)
+            zz = DAIS_H + (TUN_B + 0.04 * math.sin(7 * tha * 10 + j * 0.7) - TUN_T) * math.sin(ang)
             pos_in.append((rr * math.cos(tha), rr * math.sin(tha), zz))
     m.add_smooth(SNOW_SHADE, pos_in, [(a, c, b) for a, b, c in tris])
-    for tha in (-0.22, 0.22):                      # the portals: the arch's cut faces, then the stone arches
+    for tha in (-TUN_TH, TUN_TH):                  # the portals: the arch's cut faces, then the stone arches
         i = 0 if tha < 0 else nt
         ring_o = [pos[i * (nj + 1) + j] for j in range(nj + 1)]
         ring_i = [pos_in[i * (nj + 1) + j] for j in range(nj + 1)]
@@ -761,13 +762,16 @@ def decor():
                 fn = np.cross(np.array(fpos[t3[1]]) - np.array(fpos[t3[0]]), np.array(fpos[t3[2]]) - np.array(fpos[t3[0]]))
                 ftri.append(t3 if np.dot(fn, want) >= 0 else (t3[0], t3[2], t3[1]))
         m.add(SNOW, fpos, [want] * len(fpos), ftri)
-    for tha in (-0.22, 0.22):                      # the portals' stone arches
+    for tha in (-TUN_TH, TUN_TH):                  # the portals' stone arches: over the cut face, between in and out
         arc = []
-        for j in range(15):
-            ang = math.pi * j / 14
-            rr = TRACK_R + 0.66 * math.cos(ang)
-            arc.append((rr * math.cos(tha), rr * math.sin(tha), DAIS_H + 0.88 * math.sin(ang)))
-        tube(m, STONE, arc, 0.07, n=6)
+        for j in range(19):
+            ang = math.pi * j / 18
+            rr = TRACK_R + TUN_OFF + (TUN_A - 0.04) * math.cos(ang)
+            arc.append((rr * math.cos(tha), rr * math.sin(tha), DAIS_H + (TUN_B - 0.04) * math.sin(ang)))
+        tube(m, STONE, arc, 0.075, n=8)
+        # the keystone at the arch's crown
+        kx, ky = (TRACK_R + TUN_OFF) * math.cos(tha), (TRACK_R + TUN_OFF) * math.sin(tha)
+        box(m, STONE, (kx, ky, DAIS_H + TUN_B - 0.02), (0.17, 0.20, 0.22), yaw=math.degrees(tha) + 90.0)
     # lanterns: six on the snow between the track and the fence
     for k in range(6):
         tha = 2 * math.pi * k / 6 + 0.52

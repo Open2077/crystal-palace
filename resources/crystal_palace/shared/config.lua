@@ -34,8 +34,10 @@ CrystalPalace.config = {
     -- scripted kill whose weapon contains one of placementKills) is undone once it has landed -- maxReplace times.
     -- A real death, an admin move and the player's own /shuttle are left alone.
     -- onJoin = false: no join spawn; a player who quit on the station is only put back into its bucket.
+    -- r36 (0.31.0): off -- the owner (2026-12-01): "turn off the spawn location on join i want players to be able to
+    -- pick a spawn location with a spawn menu". The spawn menu below takes its place.
     spawn = {
-        onJoin = true,
+        onJoin = false,
         -- r26b: in the NCX ship's cabin at the Sky Port (sector SH), at the front by the Orbital Air wall -- the owner's
         -- point (2026-11-18); out through the ship's hatch (D712) and the Sky Deck's airlock (D028) to the station
         point = { name = "here", label = "Here", x = -14996.34, y = 10439.77, z = 15416.00, heading = 91.8 },
@@ -53,6 +55,54 @@ CrystalPalace.config = {
         fallbackMs = 15000,            -- a joiner whose onPlayerReady never arrived: taken after ready and alive this long
         mirrorToPlayer = true,         -- every join line also goes to that player's game log ([crystal_palace] server:)
         welcome = "Welcome aboard the Crystal Palace. /shuttle takes you down to NCX Spaceport.",
+
+        -- r36 (0.31.0): the spawn menu (server/spawn.lua, client/spawn.lua, ui/spawn.rml). The owner: "build a proper spawn
+        -- menu that players get after join or after they create there charachter". On every join, once the player is
+        -- alive and has stood still settleMs, a character framework's own placement has landed (opx_infinity puts a
+        -- returning character back where it left the moment the gate opens, and a new one after its name, its outfit
+        -- and its own spawn choice) and nothing else is on their screen for quietMs, the player picks where to start:
+        -- where they stand, a place in the palace, NCX Spaceport or an NCART station in Night City (outside its gates).
+        -- Nothing picked within timeoutS of the menu showing (or Esc): they stay where they are. A framework's placement
+        -- while the menu is offered (a new character placed after its creator) takes the menu down; it is offered again
+        -- once that has landed (reofferMax times). Every step is logged ("spawn menu: ...") and mirrored to the player's
+        -- own game log. /cp_spawnmenu <id> (operators) offers it to a player now.
+        menu = {
+            enabled = true,
+            timeoutS = 60,            -- the choice's clock, from the moment the menu is on the player's screen
+            holdMaxS = 420,           -- an offer the player's game never puts up (its own questions, a dead page): ended
+            placementWaitMs = 12000,  -- after the gate: a framework's own placement that starts within this is waited out
+            quietMs = 2500,           -- nothing else on the player's screen this long before the menu opens
+            reofferMax = 2,
+            command = false,          -- true: /spawnmenu for every player (a free move anywhere: off by default)
+            -- The places (ids are permanent: the menu sends the id, the server looks the place up here). at = "spawn" (the
+            -- join point above, the docks taking turns), "station:<name>" (CrystalPalace.layout.points), "ncx" (NCX
+            -- Spaceport's arrival) or "city:*" (every NCART station in Night City, 3.5 m out of its gates); or x, y, z,
+            -- heading and bucket. "stay" (where the player stands) is always first.
+            spots = {
+                { id = "skyport", group = "THE CRYSTAL PALACE", label = "Sky Port", detail = "the NCX shuttle's cabin",
+                  at = "spawn" },
+                { id = "skydeck", group = "THE CRYSTAL PALACE", label = "Sky Deck", detail = "the Sky Port's arrivals",
+                  at = "station:skyport" },
+                { id = "hotel", group = "THE CRYSTAL PALACE", label = "Grand Hotel", detail = "the lobby",
+                  at = "station:hotelLobby" },
+                { id = "foodhall", group = "THE CRYSTAL PALACE", label = "Food Hall", detail = "ring L",
+                  at = "station:foodHall" },
+                { id = "arms", group = "THE CRYSTAL PALACE", label = "Arms Market", detail = "ring L",
+                  at = "station:armsMarket" },
+                { id = "cloudnine", group = "THE CRYSTAL PALACE", label = "Cloud Nine", detail = "the lounge in the clouds",
+                  at = "station:cloudNine" },
+                { id = "snow", group = "THE CRYSTAL PALACE", label = "Snow Realm", detail = "ring L",
+                  at = "station:snowRealm" },
+                { id = "casino", group = "THE CRYSTAL PALACE", label = "Crystal Casino", detail = "the Galleria",
+                  at = "station:casino" },
+                { id = "opera", group = "THE CRYSTAL PALACE", label = "Holo Opera House", detail = "by the North Lift",
+                  at = "station:opera" },
+                { id = "arrivals", group = "THE CRYSTAL PALACE", label = "Arrivals hall", detail = "the old Sky Port",
+                  at = "station:oldArrival" },
+                { id = "ncx", group = "NIGHT CITY", label = "NCX Spaceport", detail = "the terminal, Morro Rock", at = "ncx" },
+                { id = "city", group = "NCART STATIONS", at = "city:*" },
+            },
+        },
     },
 
     -- NCX Spaceport at Morro Rock: Night City's end of the shuttle line.
@@ -280,6 +330,55 @@ CrystalPalace.config = {
         logEveryMs = 60000,
     },
 
+    -- r36 (0.31.0): the palace's music (server/music.lua, client/music.lua, web/music.*). The owner (2026-12-01): "add mall
+    -- style hallway audio all throughout the palace with speakers placed in the corners and close to roof wire it up to
+    -- the admin dome so staff can play audio through a youtube web link make sure staff can properly manage it and
+    -- adjust audio and change it for each sector and floor". A YouTube link (a video, a playlist) plays for the whole
+    -- palace, a floor or a sector (the most precise setting wins: a sector's over its floor's over the palace's), at its
+    -- volume; every game on the station plays what is set where its player stands (its own hidden YouTube player), in
+    -- step with the server's clock (a video loops from when it was set), louder near the speakers (speakers: the
+    -- layout's audio speakers, when the build has them). Staff set it at the dome's audio console (E) or anywhere with
+    -- /cp_music; every player can turn it down or off for themselves (/palacemusic). Settings are kept across restarts
+    -- (the resource's store). Logged as "music: ...".
+    music = {
+        enabled = true,
+        command = "cp_music",                 -- staff: the panel (or cp_music <scope> <link|stop|clear|volume N>)
+        playerCommand = "palacemusic",        -- everyone: palacemusic [on|off|<0-100>]
+        permissions = { "crystal_palace.staff", "crystal_palace.admin", "command.cp_go" },
+        -- the floors (world z bands; the lift shafts count where the player stands); a sector's own setting wins
+        floors = {
+            { id = "penthouses", name = "Penthouse level", z0 = 14880.0, z1 = 14940.0 },
+            { id = "opera", name = "Holo Opera House", z0 = 14940.0, z1 = 15020.0 },
+            { id = "ringL", name = "Ring L (casino ring)", z0 = 15020.0, z1 = 15090.0 },
+            { id = "galleria", name = "The Galleria", z0 = 15090.0, z1 = 15160.0 },
+            { id = "ringU", name = "Ring U (resort ring)", z0 = 15160.0, z1 = 15240.0 },
+            { id = "skygarden", name = "Sky Garden", z0 = 15240.0, z1 = 15300.0 },
+            { id = "residences", name = "Staff Residences", z0 = 15385.0, z1 = 15412.0 },
+            { id = "skydeck", name = "Sky Deck and Sky Port", z0 = 15412.0, z1 = 15448.0 },
+            { id = "dome", name = "Head Admin Dome", z0 = 15448.0, z1 = 15480.0 },
+        },
+        defaultVolume = 35,                   -- a new setting's volume (0..100)
+        fadeMs = 1200,                        -- a change of track fades out and in this long
+        speakerFull = 9.0,                    -- full volume within this of a speaker (when the build has speakers)
+        speakerFar = 28.0,                    -- ... down to speakerFloor of it this far from the nearest
+        speakerFloor = 0.35,
+        consoleRadius = 1.8,                  -- the dome's audio console answers this close (E)
+        maxLinkLength = 300,
+    },
+
+    -- r36 (0.31.0): the base game's pieces each game turns off (client/vanilla.lua; false: off, true: the game's own):
+    -- the quest tracker (the objective panel and its GPS route: "Welcome to ..."), the radioport (the pocket radio's wheel),
+    -- the prompts of the city's NCART gates (the game's own metro and fast travel, past this server's NCART) and the base
+    -- game's own trains on the city's NCART rails (its ambient public trains and its metro ride's train: they ran on the
+    -- same rails as this server's NCART, through its trains). Every player's game applies it.
+    vanilla = {
+        questTracker = false,
+        radioport = false,
+        metroGates = false,
+        metroTrains = false,
+        trainScanMs = 1000,                  -- how often each game looks round its player for the base game's trains
+    },
+
     -- r28b (0.21.0): the palace's CCTV (server/cctv.lua). Security cameras round the palace (layout.cctv.cameras: one in
     -- each of sixteen areas, on a wall or under a ceiling), live on six screens in the middle of the monitoring office's
     -- video wall (CCTV 1..6), through Open77's open77_remote_camera service: a render camera at each lens, drawn by the
@@ -293,7 +392,9 @@ CrystalPalace.config = {
         command = "cp_cctv",
         provider = "open77_remote_camera",
         permissions = { "crystal_palace.staff", "crystal_palace.admin", "command.cp_go" },
-        sectors = { "T2", "T2M", "T2S" },  -- the Head Admin Dome (its monitoring office, its server room)
+        -- the Head Admin Dome (its monitoring office, its server room); r36: the maintenance level (its security
+        -- office's camera wall: CCTV 7..12)
+        sectors = { "T2", "T2M", "T2S", "MT" },
         cycleMs = 10000,                   -- while anyone watches, a screen moves on this often (each one every minute)
         accessMs = 1000,                   -- how often the dome is looked at (grants given and taken back)
         retryMs = 15000,                   -- the service not running yet: try again this often
@@ -339,6 +440,20 @@ CrystalPalace.config = {
         sweepMs = 1000,                -- how often everyone's position is checked against the rooms
     },
 
+    -- r36: the Holo Opera House's seats (server/opera.lua, client/opera.lua). The owner: "opera house room - collision on
+    -- chairs" -- the rows are solid now, so a seat is taken with E: in the hall a card shows on the nearest seat, E sits the
+    -- player down in the nearest free seat within reach (the chair posture on it, facing the stage; their own body waits on
+    -- the row's top meanwhile), E again -- or the posture ending -- stands them up back where they were
+    opera = {
+        enabled = true,
+        reach = 4.5,                   -- the seat's middle this close to the player (Open77's playAt reaches 5 m)
+        forward = 0.15,                -- the chair posture's anchor this far in front of the seat's front edge
+        sitMs = 600000,                -- a sitting lasts this long at most (then the player stands up in the aisle)
+        rowTop = 1.15,                 -- the player's own (hidden) body waits this high over the row's floor meanwhile
+        sitTries = 3,
+        command = "cp_opera",          -- operators: who sits where
+    },
+
     -- The station's eight lifts (server/lifts.lua, client/lifts.lua). In Cyberpunk a lift runs in each player's own
     -- game: one player calls it and only their game sees it come. The server ADOPTS each lift (Open77's network
     -- elevators): from then on it owns the lift's state in the station's bucket and every game near the lift shows the
@@ -368,6 +483,11 @@ CrystalPalace.config = {
         restMs = 30000,                -- with nobody near either end, the Grand Lift goes back to its first point
         waitWarnMs = 10000,            -- a game within reach that still shows its own copy this long is logged
         toPlayer = true,               -- lift lines about a player's game also go to that game's log
+        -- r36: NCART's entrance lifts -- one at every station, its platform up to the room over it (the world's: the
+        -- layout's ncart.lifts) -- are adopted with these (false: each game runs its own copy of them)
+        ncart = true,
+        opera = true,                  -- r36: the Holo Opera House's two lifts (the layout's theaterLifts) likewise
+        core = true,                   -- r36: the Palace Core's lift to its catwalks (the layout's coreLifts) likewise
         list = {
             { key = "grand", name = "Grand Lift", x = -14996.18, y = 10500.0, yaw = 0, speed = 20, start = 2,
               floors = { 14908.0, 14918.0, 15055.0, 15116.0, 15192.0, 15250.0, 15416.0, 15451.0 },   -- r29: the dome 25 m up

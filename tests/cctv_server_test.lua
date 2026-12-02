@@ -1,5 +1,5 @@
 -- crystal_palace server: the palace's CCTV (server/cctv.lua, r28b) -- cameras round the palace, live on six screens of
--- the Head Admin Dome's video wall through Open77's open77_remote_camera service. Run by run_tests.py after harness.lua,
+-- the Head Admin Dome's video wall (r36: and six on the maintenance level's security office's camera wall) through Open77's open77_remote_camera service. Run by run_tests.py after harness.lua,
 -- shared/station.lua and shared/config.lua, with server/main.lua, server/monitor.lua and server/cctv.lua.
 -- The service is a stand-in that keeps records the way the real one does (cameras, screens, grants; a screen's viewers
 -- are the granted players within its radius) and records every call. CCTV_MODE = "missing": the service is not on the
@@ -138,8 +138,13 @@ local MO = L.monitorDesks[2] or L.monitorDesks[1]
 local DOME = { x = MO.x, y = MO.y, z = MO.z + 0.05 }
 local DECK = { x = -15000.0, y = 10470.0, z = 15416.05 }
 
-check("r28b cctv: the station list has the cameras round the palace (at least 12, in distinct sectors) and six wall screens",
-    NC >= 12 and NS == 6, { NC, NS })
+-- r36: two walls -- the dome's (screens 1..6) and the maintenance level's security office's (7..12)
+local WALLN = {}
+for _, s in ipairs(CC.screens) do WALLN[s.wall or "dome"] = (WALLN[s.wall or "dome"] or 0) + 1 end
+check("r28b cctv: the station list has the cameras round the palace (at least 12, in distinct sectors) and twelve wall "
+    .. "screens (r36: the dome's six, the maintenance level's six)",
+    NC >= 12 and NS == 12 and WALLN.dome == 6 and WALLN.maintenance == 6 and CC.screens[1].wall == "dome" and
+    CC.screens[7].wall == "maintenance", { NC, NS, WALLN })
 
 if MISSING then
     H.run(H.now + 20000)
@@ -170,15 +175,18 @@ for i, c in ipairs(sc) do
     local yaw = math.deg(math.atan(s.nx, -s.ny))
     okScr = okScr and pl.model == "surface" and pl.access == "granted" and math.abs(pl.width - s.w) < 1e-9 and
         math.abs(pl.position.x - (s.x + s.nx * 0.02)) < 1e-6 and math.abs(pl.rotation.yaw - yaw) < 1e-6 and
-        math.abs(pl.rotation.pitch) < 1e-9 and pl.radius == cfg.cctv.screenRadius and c.args[1] == i
+        math.abs(pl.rotation.pitch) < 1e-9 and pl.radius == cfg.cctv.screenRadius     -- (r36: its camera: first[] below)
 end
--- the screens start on cameras 1..6
+-- the screens start on cameras in turn: the dome's on 1..6, the maintenance level's from the middle of the list on
 local first = {}
 for i, c in ipairs(sc) do first[i] = c.args[1] end
-check("r28b cctv: six frameless panels over the wall's six CCTV screens (2 cm in front, facing the room, granted access), on cameras 1..6",
-    okScr and first[1] == 1 and first[6] == 6, sc[1] and sc[1].args[2])
-check("r28b cctv: the setup is logged (cameras made, the screens and what they show)",
-    H.find("cctv: set up %(start%) with open77_remote_camera: " .. NC .. " of " .. NC .. " camera%(s%) made; 6 of 6 screen%(s%)") ~= nil,
+local M0 = 1 + math.floor(NC / 2)
+check("r28b cctv: a frameless panel over each of the walls' twelve CCTV screens (2 cm in front, facing the room, granted "
+    .. "access): the dome's on cameras 1..6, the maintenance level's on the next six from the middle of the list",
+    okScr and first[1] == 1 and first[6] == 6 and first[7] == M0 and first[12] == M0 + 5, { first, sc[1] and sc[1].args[2] })
+check("r28b cctv: the setup is logged (cameras made, the screens and what they show, the walls)",
+    H.find("cctv: set up %(start%) with open77_remote_camera: " .. NC .. " of " .. NC .. " camera%(s%) made; 12 of 12 screen%(s%) "
+        .. "on the video walls %(dome 1%.%.6, maintenance 7%.%.12%)") ~= nil,
     (select(2, H.find("cctv: set up"))))
 
 -- nobody watching: the wall holds still
@@ -212,19 +220,27 @@ P[2] = nil
 local n3 = #SVC.calls
 H.run(H.now + 6 * (cfg.cctv.cycleMs or 10000) + 500)
 local mv = calls("updateScreen", n3)
-local onWall = {}
-for _, s in pairs(SVC.screens) do onWall[#onWall + 1] = s.cameraId end
-table.sort(onWall)
-local dup = false
-for i = 2, #onWall do if onWall[i] == onWall[i - 1] then dup = true end end
-check("r28b cctv: while staff watch, a screen moves on every cycle (six in a minute), each to a camera not on the wall",
-    #mv == 6 and not dup and onWall[1] >= 7, { #mv, onWall })
+-- each wall's cameras (the screens were made in order: the dome's six first)
+local function wallCams(a, b)
+    local ids_ = {}
+    for sidv in pairs(SVC.screens) do ids_[#ids_ + 1] = sidv end
+    table.sort(ids_)
+    local out = {}
+    for k = a, b do out[#out + 1] = SVC.screens[ids_[k]] and SVC.screens[ids_[k]].cameraId end
+    table.sort(out)
+    return out
+end
+local function dups(t) for i = 2, #t do if t[i] == t[i - 1] then return true end end return false end
+local domeCams, mtCams = wallCams(1, 6), wallCams(7, 12)
+check("r28b cctv: while staff watch, a screen of each wall moves on every cycle (twelve in a minute), each to a camera not "
+    .. "on its wall: the dome's moved on to 7..12",
+    #mv == 12 and not dups(domeCams) and not dups(mtCams) and domeCams[1] == 7 and domeCams[6] == 12, { #mv, domeCams, mtCams })
 check("r28b cctv: each move is logged (screen, from, to)", H.find("cctv: screen 1: CAM01 .- %-> CAM07 .- %(cycle%)") ~= nil,
     (select(2, H.find("cctv: screen 1:"))))
 
 -- each viewer's game as the service sees it, every minute while anyone watches
 check("r28b cctv: every minute while staff watch: the wall and each viewer's screens (drawn or why not)",
-    H.find("cctv: on, open77_remote_camera running; " .. NC .. " camera%(s%), 6 screen%(s%)") ~= nil and
+    H.find("cctv: on, open77_remote_camera running; " .. NC .. " camera%(s%), 12 screen%(s%)") ~= nil and
     H.find("cctv:   player 1: 1 active, 2 active, 3 active, 4 active, 5 active, 6 active") ~= nil,
     (select(2, H.find("cctv:   player 1"))))
 
@@ -322,8 +338,9 @@ check("r28b cctv: /cp_cctv on: set up again, the watcher granted again", #calls(
 
 -- the live staff monitor's view of the wall
 local wall = CrystalPalace.cctvWall()
-check("r28b cctv: the live staff monitor gets the wall: six screens with their camera's id and name", #wall == 6 and
-    type(wall[1].name) == "string" and wall[1].name ~= "" and wall[1].cam:match("^CAM%d%d$") ~= nil, wall[1])
+check("r28b cctv: the live staff monitor gets the walls: twelve screens with their camera's id and name and their wall",
+    #wall == 12 and type(wall[1].name) == "string" and wall[1].name ~= "" and wall[1].cam:match("^CAM%d%d$") ~= nil and
+    wall[1].wall == "dome" and wall[7].wall == "maintenance", wall[1])
 
 -- r28b.1: the loop breaker. A game that cannot draw a remote camera has each screen's binding removed the moment it is
 -- made and the camera service presents it again at once: its game answers in a loop (present-lost, failed results) until

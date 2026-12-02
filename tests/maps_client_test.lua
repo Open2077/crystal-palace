@@ -124,7 +124,7 @@ H.run(H.now + 100)
 check("r29 map: /cp_map prints the state", H.find("map: closed; 9 levels, 29 boards; the prompt %-; opened 3, closed 3") ~= nil)
 check("r29 map: every level's picture is in the resource's files", (function()
     for _, l in ipairs(M.levels) do
-        local f = io.open(RESOURCE_DIR .. "/" .. l.image, "rb")
+        local f = H_IO.open(RESOURCE_DIR .. "/" .. l.image, "rb")
         if not f then return false end
         f:close()
     end

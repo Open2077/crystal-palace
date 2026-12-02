@@ -248,7 +248,7 @@ end
 
 H.run(H.now + 3000)
 check("r31 ncart fx: the start: the server asked for every station's doors (logged: screens, sounds, the emitters)",
-    lastSent("crystal_palace:ncart:doors?") ~= nil and H.find(("ncart fx: 0%%.30%%.0: asked the server for every station's doors %%(sent%%); "
+    lastSent("crystal_palace:ncart:doors?") ~= nil and H.find(("ncart fx: 0%%.31%%.0: asked the server for every station's doors %%(sent%%); "
     .. "screens %s, sounds on, the emitters on"):format(MODE == "noscreens" and "not in this game" or "on")) ~= nil)
 check("r31 ncart fx: the snapshot of every station's doors taken (logged)", H.find("doors: every station's doors from the server %(24%)") ~= nil)
 
@@ -634,7 +634,7 @@ check("r31 ncart fx: away from the stations: the leaves, the boards' panels and 
     count(projected) == 0 and H.find("the platform doors' leaves of NC8 go in %(the player moved on%): 8") ~= nil and
     H.find("away from the stations: the trains go in") ~= nil, count(projected))
 H.commands.cp_ncart_fx.fn(0, {})
-check("r31 ncart fx: /cp_ncart_fx prints the state (r34: the screens' verdicts)", H.find("ncart fx: 0%.30%.0: doors heard %d+ %(snapshots 1") ~= nil
+check("r31 ncart fx: /cp_ncart_fx prints the state (r34: the screens' verdicts)", H.find("ncart fx: 0%.31%.0: doors heard %d+ %(snapshots 1") ~= nil
     and H.find(MODE == "noscreens" and "the boards' not made, the car's not made" or (MODE == "nolive" and "the boards' failed, the car's not made; off: the station boards' screen: never live in 15 s"
         or (MODE == "uiblack" and "the boards' live %(web page%), the car's live %(web page%)" or "the boards' live %(NativeUI%), the car's live %(NativeUI%)")), 1, true) ~= nil)
 check("r31 ncart fx: no Lua errors", (H.errors or 0) == 0, H.errors)

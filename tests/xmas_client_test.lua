@@ -16,6 +16,7 @@ local EPOCH = 1790000000
 local player = { x = L.points.skyport.x, y = L.points.skyport.y, z = L.points.skyport.z }
 local props, nextId = {}, 0
 local rec = { created = 0, removed = 0, moved = 0, updated = 0 }
+local failCreates = 0      -- r36: the next n creates are refused as the game does while the world loads at a join
 local sent = {}
 local answering = MODE ~= "noanswer"
 
@@ -30,6 +31,7 @@ Open77 = {
 if MODE ~= "noprops" then
     Open77.props = {
         create = function(o)
+            if failCreates > 0 then failCreates = failCreates - 1 return nil, "world_unavailable" end
             nextId = nextId + 1
             local id = tostring(nextId)
             props[id] = { model = o.model, kind = o.kind, light = o.light, pos = { x = o.position.x, y = o.position.y, z = o.position.z },
@@ -115,7 +117,7 @@ end
 walkTo(-1400, 120, 20)
 H.run(H.now + 3000)
 check("r29 xmas: the start line names the tree, the train and the show", H.find(
-    "xmas: 0%.26%.0: the Christmas tree at %-14981%.5 10496%.5: a 5%-car train round r 6%.0 at 1%.15 m/s, 4 coloured strands, 4 glows") ~= nil)
+    "xmas: 0%.31%.0: the Christmas tree at %-14981%.5 10496%.5: a 5%-car train round r 6%.0 at 1%.15 m/s, 4 coloured strands, 4 glows") ~= nil)
 check("r29 xmas: far from the tree nothing is made and the clock is not asked", count(props) == 0 and asks("crystal_palace:clock") == 0)
 
 -- 2. the player walks onto the Sky Deck (the arrival point, ~21 m from the tree)
@@ -127,7 +129,7 @@ if MODE == "noanswer" then
     H.run(H.now + 4000)
     check("r29 xmas (no answer): after 4 s the train comes out on the game's own clock (logged)",
         count(props) == 14 and H.find("the server has not answered for its clock in %d+ ms: the train comes out on this game's own") ~= nil
-        and H.find("the train is out %(the player came near%): 14 of 14 props made %(5 cars, 4 strands, 4 glows, the lamp%) on this game's own clock") ~= nil)
+        and H.find("the train is out %(the player came near%): 14 of 14 props made %(5 cars, 4 strands, 4 glows, the lamp%) in [%d.]+ ms on this game's own clock") ~= nil)
     answering = true
     H.run(H.now + 7000)
     check("r29 xmas (no answer): the answer comes: the train moves onto the server's clock (logged)",
@@ -191,11 +193,14 @@ local y0, tt0 = red.yaw, H.now
 H.run(H.now + 3000)
 local turned = ((red.yaw - y0) % 360)
 check("r29 xmas: the red strand turns about the tree's axis at 9 deg/s (stays round the tree)",
-    math.abs(turned - 9.0 * (H.now - tt0) / 1000) < 0.6 and red.pos.x == X.x and red.pos.y == X.y and red.pos.z == X.floor, turned)
+    math.abs(turned - 9.0 * (H.now - tt0) / 1000) < 1.0 and red.pos.x == X.x and red.pos.y == X.y and red.pos.z == X.floor, turned)
 local gold = byModel(X.strands[4].model)
 local g0, gt0 = gold.yaw, H.now
+local gm0 = gold.moves
 H.run(H.now + 2000)
-check("r29 xmas: the gold strand the other way (-11 deg/s)", math.abs((((gold.yaw - g0) + 540) % 360 - 180) + 11.0 * (H.now - gt0) / 1000) < 0.6)
+check("r29 xmas: the gold strand the other way (-11 deg/s)", math.abs((((gold.yaw - g0) + 540) % 360 - 180) + 11.0 * (H.now - gt0) / 1000) < 1.0)
+check("r36 xmas: the strands move every other step close by (50 ms or more apart: ~16 times a second, 0.4..0.7 degrees "
+    .. "a move), not every 30 ms", gold.moves - gm0 >= 28 and gold.moves - gm0 <= 36, gold.moves - gm0)
 
 -- 5. the glows' show, from the server's clock: all on, a chase, pairs; switched with the whole light table
 local function litNow()
@@ -242,19 +247,84 @@ H.run(H.now + 100)
 check("r29 xmas: /cp_xmas prints the state (near, the clock, the locomotive, the show, the props)",
     H.find("xmas: near the tree; the server's clock; the locomotive at %-?%d+%.%d %-?%d+%.%d %(lap 32%.8 s%); glows: %a+; props made 14") ~= nil)
 
--- 7. the player goes (120 m away): everything removed; back: everything again
+-- 7. the player goes (120 m away): r36 -- every prop parked 3 km east (nothing removed; the glows and the lamp off);
+-- back: the same props on the track again (nothing made)
+local made7, removed7 = rec.created, rec.removed
 walkTo(X.x + 125, X.y, X.floor)
 H.run(H.now + 1500)
-check("r29 xmas: gone 125 m away: every prop removed (logged), the clock no longer wanted",
-    count(props) == 0 and H.find("the train is in %(the player went 12%d m away%): 14 props removed") ~= nil and
-    CrystalPalace.clock.wanted.xmas == nil)
+local allParked, lightsOff = true, true
+for _, p in pairs(props) do
+    if math.abs(p.pos.x - (X.x + 3000)) > 1e-6 or math.abs(p.pos.y - X.y) > 1e-6 then allParked = false end
+    if p.kind == "light" and p.light and p.light.enabled ~= false then lightsOff = false end
+end
+check("r36 xmas: gone 125 m away: every prop parked 3 km east, nothing removed, the glows and the lamp off (logged with "
+    .. "the cost while near), the clock no longer wanted",
+    count(props) == 14 and rec.removed == removed7 and allParked and lightsOff and
+    H.find("the train is parked %(the player went 12%d m away%): 14 of 14 props parked 3000 m east in [%d.]+ ms") ~= nil and
+    H.find("xmas: leaving: %d+ step%(s%), [%d.]+ ms each on average %(the worst [%d.]+ ms%), %d+ moves a second") ~= nil and
+    CrystalPalace.clock.wanted.xmas == nil, { count(props), allParked, lightsOff })
+local movesParked = rec.moved
+H.run(H.now + 5000)
+check("r36 xmas: parked, nothing moves (no step while away)", rec.moved == movesParked, rec.moved - movesParked)
 walkTo(X.x - 8, X.y + 3, X.floor)
 H.run(H.now + 1500)
-check("r29 xmas: back near the tree: all 14 again", count(props) == 14 and H.count("the train is out") == 2)
--- 8. a summary every two minutes while near
+local onTrack = true
+for k, c in ipairs(X.train) do
+    local p = byModel(c.model)
+    local ex7, ey7 = XMS.carAt(k, trueT())
+    if not p or math.sqrt((p.pos.x - ex7) ^ 2 + (p.pos.y - ey7) ^ 2) > 0.06 then onTrack = false end
+end
+local lampOn7 = false
+for _, p in pairs(props) do if p.kind == "light" and p.light and p.light.radius == 3.5 then lampOn7 = p.light.enabled == true end end
+check("r36 xmas: back near the tree: the same 14 props out again (nothing made), the cars on the track, the lamp lit (logged)",
+    count(props) == 14 and rec.created == made7 and onTrack and lampOn7 and H.count("the train is out") == 2 and
+    H.find("the train is out again %(the player came near%): its 14 parked props back on the track in [%d.]+ ms %(nothing made%)") ~= nil,
+    { count(props), rec.created - made7, onTrack, lampOn7 })
+-- 7b. r36: from across the deck (60 m: beyond 40 m) the train moves every 60 ms
+walkTo(X.x + 60, X.y, X.floor + 6)
+H.run(H.now + 1000)
+local loco7 = byModel(X.train[1].model)
+local lm0 = loco7.moves
+H.run(H.now + 3000)
+check("r36 xmas: 60 m from the tree the train moves ~16 times a second (every 60 ms), close by ~33",
+    loco7.moves - lm0 >= 45 and loco7.moves - lm0 <= 52, loco7.moves - lm0)
+-- 7c. r36: /cp_xmas off parks it in this game (to see what it costs); on lets it out again
+walkTo(X.x - 8, X.y + 3, X.floor)
+H.run(H.now + 1000)
+H.command("cp_xmas", 0, { "off" })
+H.run(H.now + 1500)
+check("r36 xmas: /cp_xmas off: the train parks, near the tree as the player is (logged)",
+    XMS.parked == true and XMS.near == false and H.find("the train is parked %(/cp_xmas off%)") ~= nil and count(props) == 14)
+H.command("cp_xmas", 0, { "on" })
+H.run(H.now + 1500)
+check("r36 xmas: /cp_xmas on: out again (nothing made)", XMS.near == true and rec.created == made7 and H.count("the train is out again") == 2)
+-- 8. a summary every two minutes while near (r36: with what the props cost)
 H.run(H.now + 125000)
 check("r29 xmas: a summary every two minutes while near", H.find("xmas: summary: near the tree; the server's clock") ~= nil)
--- 9. the resource stops: the props go
+check("r36 xmas: the summary says what it costs: the props alive, the making, the parking, the steps and the moves a second",
+    H.find("xmas: summary: near the tree; .-; r36: 14 of 14 alive, made in [%d.]+ ms, parked 2 time%(s%) %([%d.]+ ms%), back "
+        .. "from the park 2, made again 0; %d+ step%(s%), [%d.]+ ms each on average %(the worst [%d.]+ ms%), %d+ moves a second") ~= nil,
+    (select(2, H.find("xmas: summary"))))
+-- 8b. r36: ten minutes away: the parked props are removed; coming back makes them again -- the game refusing some at
+-- first (world_unavailable, as at a join), the missing ones made again 2 s later
+walkTo(X.x + 125, X.y, X.floor)
+H.run(H.now + 1500)
+H.run(H.now + 600000)
+check("r36 xmas: parked ten minutes: every prop removed (logged)", count(props) == 0 and
+    H.find("the train is in %(parked for 10 min%): 14 props removed") ~= nil)
+failCreates = 3
+walkTo(X.x - 8, X.y + 3, X.floor)
+H.run(H.now + 1500)
+local n8 = count(props)
+H.run(H.now + 2500)
+check("r36 xmas: back after that: made again; 3 the game would not make yet (world_unavailable) made 2 s later (logged)",
+    n8 == 11 and count(props) == 14 and H.find("the train is out %(the player came near%): 11 of 14 props made") ~= nil and
+    H.find("made 3 prop%(s%) the game had not made yet: 14 of 14 out") ~= nil and H.find("world_unavailable") ~= nil,
+    { n8, count(props) })
+-- 9. the resource stops: the props go (r36: parked ones too)
+walkTo(X.x + 125, X.y, X.floor)
+H.run(H.now + 1500)
+check("r36 xmas: away again: parked", XMS.parked == true and count(props) == 14)
 for _, fn in ipairs(H.handlers["onResourceStop"] or {}) do fn("crystal_palace") end
 H.run(H.now + 100)
 check("r29 xmas: the resource stopping removes every prop", count(props) == 0 and H.find("the train is in %(the resource stopped%)") ~= nil)

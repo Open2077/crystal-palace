@@ -1,0 +1,156 @@
+-- crystal_palace client: the palace's music in a player's game (r36, 0.31.0: client/music.lua). Run by run_tests.py after
+-- harness.lua and shared/station.lua, with client/clock.lua and client/music.lua. The page (web/music.html) is a recorder
+-- that can say it is ready; the server's settings and clock arrive as network events; the player walks between places.
+local UNIX = 1796000000.0
+local ME = { x = 0, y = 0, z = 0 }
+local out, pages, anchors = {}, {}, {}
+local pts = CrystalPalace.layout.points
+-- three speakers on ring L by the Food Hall (the build's layout.speakers): louder near them
+CrystalPalace.layout.speakers = {
+    { x = pts.foodHall.x + 2, y = pts.foodHall.y, z = pts.foodHall.z + 3.6 },
+    { x = pts.foodHall.x + 40, y = pts.foodHall.y + 5, z = pts.foodHall.z + 3.6 },
+    { x = pts.casino.x, y = pts.casino.y + 1, z = pts.casino.z + 3.6 },
+}
+Open77 = {
+    character = { position = function() return ME.x, ME.y, ME.z end },
+    time = { monotonic = function() return H.now / 1000 end },
+    webui = { create = function(o)
+        local p = { opts = o, sent = {}, handlers = {}, focus = nil }
+        function p:send(ev, payload) self.sent[#self.sent + 1] = { ev = ev, payload = payload, at = H.now } return true end
+        function p:on(ev, fn) self.handlers[ev] = fn return true end
+        function p:setFocus(a, b) self.focus = a return true end
+        function p:emit(ev, payload) local f = self.handlers[ev] if f then f(payload or {}) end end
+        pages[#pages + 1] = p
+        return p
+    end },
+    anchors = {
+        create = function(o) anchors[#anchors + 1] = o return #anchors end,
+        remove = function(h) anchors[h] = false return true end,
+    },
+    notify = function() return true end,
+}
+function RegisterKeyMapping(id, name, key, fn) _G.KEYS = _G.KEYS or {} _G.KEYS[id] = fn return true, key end
+function TriggerServerEvent(name, payload)
+    out[#out + 1] = { name = name, payload = payload, at = H.now }
+    if name == "crystal_palace:clock" then
+        SetTimeout(40, function() H.deliver("crystal_palace:clock", nil, { unix = UNIX + H.now / 1000, t = payload.t, n = payload.n }) end)
+    end
+    return true
+end
+
+local T = {}
+function T.run()
+local results = {}
+local function check(name, cond, detail) results[#results + 1] = { name = name, ok = cond and true or false, detail = detail } end
+local function run(ms) H.run(H.now + ms) end
+local function at(p, dz) ME = { x = p.x, y = p.y, z = p.z + (dz or 0) } end
+local function page() return pages[1] end
+local function lastPage(ev)
+    local p = page()
+    if not p then return nil end
+    for i = #p.sent, 1, -1 do if p.sent[i].ev == ev then return p.sent[i].payload end end
+end
+local function countPage(ev) local n = 0 for _, m in ipairs(page() and page().sent or {}) do if m.ev == ev then n = n + 1 end end return n end
+local function sent(name) local n = 0 for _, m in ipairs(out) do if m.name == name then n = n + 1 end end return n end
+local function wire(t)
+    t.bands = t.bands or { { id = "penthouses", z0 = 14880, z1 = 14940 }, { id = "ringL", z0 = 15020, z1 = 15090 },
+                           { id = "galleria", z0 = 15090, z1 = 15160 }, { id = "skydeck", z0 = 15412, z1 = 15448 } }
+    t.fadeMs, t.speakerFull, t.speakerFar, t.speakerFloor = 1200, 9.0, 28.0, 0.35
+    H.deliver("crystal_palace:music", nil, t)
+    run(50)
+end
+
+at(pts.foodHall)
+run(3000)
+check("r36 music client: the start line (the speakers, the console)", H.find("music: 0%.31%.0: a hidden YouTube player plays what the server sets where the player stands; 3 speaker%(s%) in the layout %(louder near them%)") ~= nil)
+check("r36 music client: the game asks the server for the settings", sent("crystal_palace:music?") == 1)
+check("r36 music client: no page while nothing plays", #pages == 0)
+
+-- 1. the palace plays a video: the page is made and told (the id, the moment it was set, the server's time)
+local since = math.floor((UNIX + 1) * 1000)
+wire({ rev = 1, all = { on = true, video = "dQw4w9WgXcQ", volume = 40, since = since }, floors = {}, sectors = {} })
+run(1100)
+local p = page()
+check("r36 music client: a setting where the player stands makes the page (web/music.html, transparent, visible)", p and
+    p.opts.entry == "web/music.html" and p.opts.transparent == true and p.opts.visible == true)
+p:emit("music:hello")
+run(1100)
+local pl = lastPage("music:play")
+check("r36 music client: the page is told to play the palace's video from its moment on the server's clock", pl and pl.video == "dQw4w9WgXcQ" and
+    pl.since == since and type(pl.now) == "number" and math.abs(pl.now - (UNIX * 1000 + H.now)) < 5000, pl)
+check("r36 music client: by a speaker (2 m): the setting's volume (40%)", pl and pl.volume == 40, pl and pl.volume)
+
+-- 2. walking away from the speakers turns it down, not off (35% far from them)
+at({ x = pts.foodHall.x + 20, y = pts.foodHall.y - 15, z = pts.foodHall.z })
+run(1100)
+local vol = lastPage("music:volume")
+check("r36 music client: 20-odd m from the nearest speaker: quieter, not silent", vol and vol.volume < 40 and vol.volume >= 14, vol and vol.volume)
+
+-- 3. a floor of its own, a sector of its own: the most precise wins
+wire({ rev = 2, all = { on = true, video = "dQw4w9WgXcQ", volume = 40, since = since },
+       floors = { ringL = { on = true, list = "PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG", volume = 60, since = since + 5 } },
+       sectors = { L8 = { on = false, volume = 0, since = since + 9 } } })
+at(pts.foodHall)
+run(1100)
+check("r36 music client: in the Food Hall (L8: silence of its own) the music stops", countPage("music:stop") >= 1)
+at(pts.armsMarket)
+run(1100)
+pl = lastPage("music:play")
+check("r36 music client: in the Arms Market (ring L, no sector setting): the floor's playlist", pl and pl.list == "PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG", pl)
+at(pts.skyport)
+run(1100)
+pl = lastPage("music:play")
+check("r36 music client: on the Sky Deck (no floor setting): the palace's video", pl and pl.video == "dQw4w9WgXcQ" and pl.list == nil, pl)
+
+-- 4. off the station: nothing
+local stops0 = countPage("music:stop")
+at({ x = -3576.3, y = 383.4, z = 32.1 })
+run(1100)
+check("r36 music client: off the station the music stops", countPage("music:stop") == stops0 + 1)
+
+-- 5. the player's own volume and off
+at(pts.skyport)
+run(1100)
+H.command("palacemusic", 0, { "50" })
+run(1100)
+vol = lastPage("music:volume")
+check("r36 music client: /palacemusic 50 halves it for this player (40% x 0.35 far from the speakers -> 14%, halved 7%)",
+    vol and vol.volume == 7, vol and vol.volume)
+H.command("palacemusic", 0, { "off" })
+run(1100)
+check("r36 music client: /palacemusic off stops it for this player", countPage("music:stop") == stops0 + 2)
+H.command("palacemusic", 0, { "on" })
+run(1100)
+
+-- 6. the staff's panel: opened on the page, the keyboard taken; a change goes to the server; Esc gives it back
+H.deliver("crystal_palace:music:panel", nil, { allowed = true, panel = { floors = { { id = "ringL", name = "Ring L" } }, sectors = { { id = "L8", name = "Food Hall" } } } })
+run(100)
+local po = lastPage("panel:open")
+check("r36 music client: the panel opens on the page with where the player stands, and takes the keyboard", po and po.place and
+    po.place.sector == "T1" and p.focus == true, po and po.place)
+p:emit("music:set", { scope = "sector:L8", action = "play", link = "https://youtu.be/dQw4w9WgXcQ" })
+run(50)
+local ask = out[#out]
+check("r36 music client: the panel's ask goes to the server as it is (the server checks it)", ask.name == "crystal_palace:music:set" and
+    ask.payload.scope == "sector:L8" and ask.payload.action == "play")
+H.deliver("crystal_palace:music:result", nil, { ok = true, text = "video dQw4w9WgXcQ at 35%" })
+run(50)
+check("r36 music client: the server's answer reaches the panel", lastPage("panel:result") and lastPage("panel:result").ok == true)
+TriggerEvent("open77:pauseKey")
+run(50)
+check("r36 music client: Esc closes the panel and gives the keyboard back", lastPage("panel:close") ~= nil and p.focus == false)
+H.deliver("crystal_palace:music:panel", nil, { allowed = false })
+run(50)
+check("r36 music client: a guest's ask for the panel opens nothing", countPage("panel:open") == 1)
+
+-- 7. a video YouTube will not play here: said to the server once
+p:emit("music:state", { state = "error", code = 150, why = "its owner does not allow it", video = "dQw4w9WgXcQ" })
+p:emit("music:state", { state = "error", code = 150, why = "its owner does not allow it", video = "dQw4w9WgXcQ" })
+run(50)
+check("r36 music client: an error from YouTube goes to the server once (and is logged)", sent("crystal_palace:music:error") == 1 and
+    H.find("music: YouTube cannot play dQw4w9WgXcQ here: error 150") ~= nil)
+check("r36 music client: no Lua errors", (H.errors or 0) == 0 and H.find("failed") == nil, H.find("failed") and H.logs[H.find("failed")])
+return results
+end
+
+return T

@@ -31,6 +31,8 @@ P.FRICTION_CUSHION = 0.94
 P.FOLLOW = 0.45
 P.VMIN, P.VMAX = 0.25, 8.6
 P.MAX_T = 40.0                     -- a shot never runs longer (seconds)
+P.STEP = 0.05                      -- r36: the simulation's step (seconds; r29: 0.005 -- see P.simulate)
+P.YIELD_STEPS = 100                -- r36: P.simulate's onStep every this many steps (the server yields there)
 P.HEAD_X = -P.XL + 2 * P.XL / 4    -- the head string (the kitchen: x < HEAD_X): -0.695
 P.FOOT = { x = P.XL - 2 * P.XL / 4, y = 0.0 }   -- the foot spot: +0.695
 P.CORNER_GAP, P.SIDE_GAP = 0.105, 0.07          -- the pockets' mouths along the cushions
@@ -149,6 +151,9 @@ end
 -- ------------------------------------------------------------------ motion
 local DECEL = P.DECEL
 local sqrt, abs, min, max = math.sqrt, math.abs, math.min, math.max
+-- r36: how far a ball's slowing bends its path from the straight line in a step (one ball; two balls together)
+local PAD1 = 0.5 * DECEL * P.STEP * P.STEP + 1e-6
+local PAD2 = DECEL * P.STEP * P.STEP + 1e-6
 
 --- where a ball is u seconds into a segment { t, x, y, vx, vy }: x, y (and whether it has stopped)
 function P.along(seg, u)
@@ -222,6 +227,16 @@ local function refine(a, b, qx, qy, r, t)
     return t
 end
 
+--- r36: is the true touch at t one -- the distance r (to a micrometre) and closing?
+local function touches(a, b, qx, qy, r, t)
+    local ax, ay, avx, avy = qpos(a, t)
+    local bx, by, bvx, bvy = qx, qy, 0.0, 0.0
+    if b then bx, by, bvx, bvy = qpos(b, t) end
+    local dx, dy = ax - bx, ay - by
+    local f = dx * dx + dy * dy - r * r
+    return abs(f) <= 2e-6 * r + 1e-12 and dx * (avx - bvx) + dy * (avy - bvy) < 0
+end
+
 --- the first time in (0, dt] the point p + v t comes within r of q, approaching; nil if not
 local function meetPoint(px, py, vx, vy, qx, qy, r, dt)
     local dx, dy = px - qx, py - qy
@@ -242,7 +257,7 @@ end
 --- table frame) with `spin` (-1 draw .. +1 follow). Returns { segs = { [n] = {...} }, balls = final, t = duration,
 --- first = the first object ball the cue ball met (or nil), pocketed = { { n, pocket, t } in order }, rails = number of
 --- cushion hits after the first contact, cushions = all cushion hits, events = count }.
-function P.simulate(balls0, angle, speed, spin)
+function P.simulate(balls0, angle, speed, spin, onStep)
     local B = {}
     for n = 0, 15 do
         local b = balls0[n]
@@ -263,9 +278,12 @@ function P.simulate(balls0, angle, speed, spin)
     for n = 0, 15 do if B[n] then seg(B[n], 0.0) end end
     local T = 0.0
     local guard = 0
+    local steps = 0
     while T < P.MAX_T do
         guard = guard + 1
         if guard > 400000 then break end
+        steps = steps + 1
+        if onStep and steps % P.YIELD_STEPS == 0 then onStep(steps) end      -- r36: the server yields (its budget)
         local vmax = 0.0
         for n = 0, 15 do
             local b = B[n]
@@ -275,23 +293,31 @@ function P.simulate(balls0, angle, speed, spin)
             end
         end
         if vmax == 0.0 then break end
-        local dt = 0.005                    -- events found by swept tests, then made exact (the balls' own slowing)
-        -- the earliest event in (0, dt]
+        -- r36: steps of STEP (r29: 5 ms -- a break took 24 million Lua instructions, over the server's 10 million an
+        -- entry: the table's loop died there and the shot never played). Every event is still found exactly: the
+        -- swept tests take a radius padded by how far the balls' slowing can bend their straight paths in a step, the
+        -- touch is then solved on the true paths (refine) and kept only if it is one (touching, approaching).
+        local dt = P.STEP
+        -- the earliest stop first: no ball's path is followed past its own stop
         local tE, kind, i, j, extra = dt, nil, nil, nil, nil
         for n = 0, 15 do
             local b = B[n]
             if b and moving(b) then
-                local s = sqrt(b.vx * b.vx + b.vy * b.vy)
-                local ts = s / DECEL
+                local ts = sqrt(b.vx * b.vx + b.vy * b.vy) / DECEL
                 if ts < tE then tE, kind, i = ts, "stop", n end
+            end
+        end
+        for n = 0, 15 do
+            local b = B[n]
+            if b and moving(b) then
                 -- the other balls
                 for m = 0, 15 do
                     local o = B[m]
                     if m ~= n and o and o.on and (m > n or not moving(o)) then
-                        local t = meetPoint(b.x, b.y, b.vx - o.vx, b.vy - o.vy, o.x, o.y, 2 * R, tE + 0.001)
+                        local t = meetPoint(b.x, b.y, b.vx - o.vx, b.vy - o.vy, o.x, o.y, 2 * R + PAD2, tE + 0.001)
                         if t then
                             t = refine(b, o, 0, 0, 2 * R, t)
-                            if t < tE then tE, kind, i, j = t, "ball", n, m end
+                            if t < tE and touches(b, o, 0, 0, 2 * R, t) then tE, kind, i, j = t, "ball", n, m end
                         end
                     end
                 end
@@ -323,18 +349,18 @@ function P.simulate(balls0, angle, speed, spin)
                 end
                 -- the jaws
                 for ji, jw in ipairs(P.JAWS) do
-                    local t = meetPoint(b.x, b.y, b.vx, b.vy, jw.x, jw.y, R, tE + 0.001)
+                    local t = meetPoint(b.x, b.y, b.vx, b.vy, jw.x, jw.y, R + PAD1, tE + 0.001)
                     if t then
                         t = refine(b, nil, jw.x, jw.y, R, t)
-                        if t < tE then tE, kind, i, extra = t, "jaw", n, ji end
+                        if t < tE and touches(b, nil, jw.x, jw.y, R, t) then tE, kind, i, extra = t, "jaw", n, ji end
                     end
                 end
                 -- the pockets
                 for pi_, pk in ipairs(P.POCKETS) do
-                    local t = meetPoint(b.x, b.y, b.vx, b.vy, pk.x, pk.y, pk.r, tE + 0.001)
+                    local t = meetPoint(b.x, b.y, b.vx, b.vy, pk.x, pk.y, pk.r + PAD1, tE + 0.001)
                     if t then
                         t = refine(b, nil, pk.x, pk.y, pk.r, t)
-                        if t < tE then tE, kind, i, extra = t, "pocket", n, pi_ end
+                        if t < tE and touches(b, nil, pk.x, pk.y, pk.r, t) then tE, kind, i, extra = t, "pocket", n, pi_ end
                     end
                 end
             end
@@ -432,6 +458,7 @@ function P.simulate(balls0, angle, speed, spin)
         end
     end
     res.t = T
+    res.steps = steps
     res.balls = {}
     for n = 0, 15 do
         local b = B[n]

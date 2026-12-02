@@ -84,8 +84,16 @@ SLOPE = -Z_SF / (RHO_B - RHO_F)
 STALL_ROW_D = 1.15
 STALL_ROWS = 46
 STALL_CROSS = (22, 23)                 # rows left out: the cross aisle half way
-STALL_AISLES = (-130.0, -106.0, -74.0, -50.0)    # radial aisles (degrees from RC, -90 straight back)
+STALL_AISLES = (-130.0, -106.0, -90.0, -74.0, -50.0)    # radial aisles (degrees from RC, -90 straight back)
 STALL_AISLE_W = 1.6
+# r36 (the owner: "opera house room - collision on chairs and isle down the middle"): an aisle straight down the middle
+# from the foyer's doors to the stage, wider than the others
+STALL_AISLE_WS = {-90.0: 2.4}
+
+
+def stall_aisle_w(a):
+    """A stalls aisle's width (its angle from RC in degrees)."""
+    return STALL_AISLE_WS.get(a, STALL_AISLE_W)
 WALL_AISLE = 1.8        # the aisle along the round wall
 FRONT_AISLE = 3.0       # kept clear before the stage's edge
 STAGE_STEPS_X = (21.0, 24.0)           # steps up to the stage either side, x 21 .. 24 (mirrored)
@@ -104,6 +112,14 @@ UNDER_Z = -6.0          # the building's underside (design 3944)
 DOOR_MAIN_HW = 4.0      # the bridge's door and the doors into the stalls: x -4 .. 4
 DOOR_MAIN_H = 5.0
 
+# r36: the foyer's dressing -- the stanchions either side of the runner (x), their runs (y: open at the columns' line and
+# at both ends); the statues' plinths (x, y, width, height): two lions at the stalls' doors, four figures on the south
+# wall between the windows
+FOYER_STANCHION_X = 1.75
+FOYER_STANCHION_RUNS = ((-62.6, -55.6), (-52.4, -45.8))
+FOYER_PLINTHS = ((-7.4, -46.4, 3.2, 0.8), (7.4, -46.4, 3.2, 0.8),
+                 (-31.0, -62.4, 1.6, 1.2), (-21.0, -62.4, 1.6, 1.2), (21.0, -62.4, 1.6, 1.2), (31.0, -62.4, 1.6, 1.2))
+
 # the stair towers (the east one; the west one is its mirror image in x = 0)
 TW_X0, TW_X1, TW_Y0, TW_Y1 = 32.0, 44.0, -44.0, -31.0
 TW_T = 0.3              # their walls
@@ -112,6 +128,21 @@ TW_RISE = 1.75          # a side's rise (a turn of four sides: 7 m, a tier's hei
 TW_STEPS = 10           # steps in a side's flight
 TW_TREAD = 0.30
 TW_TOP = 34.0           # the towers' ceiling
+# r36 (the owner: "elevators to upper floors instead of stairs"): each stair tower is a lift's lobby now -- NCWE's common
+# elevator against the tower's outer wall (east in the east tower), its doors towards the passages' side (west) at the
+# foyer's level and at every tier; a carpeted floor at every tier (its corridor through the chamfer's passage); no stairs
+TW_SHAFT = (2.24, 2.27, 2.27)                  # the shaft from the lift's middle: its front (the doors' wall), back, half width
+TW_LIFT_X = TW_X1 - TW_T - TW_SHAFT[1] - 0.02  # the lift's middle: the shaft's back on the tower's inner face
+TW_LIFT_Y = (TW_Y0 + TW_Y1) / 2.0
+TW_LOBBY_T = 0.35                              # a lobby floor's thickness
+
+
+def tower_lobby_rects():
+    """The east tower's lobby floor at a tier as rectangles (x0, x1, y0, y1): the tower's inside less the lift's shaft."""
+    xi0, xi1 = TW_X0 + TW_T, TW_X1 - TW_T
+    yi0, yi1 = TW_Y0 + TW_T, TW_Y1 - TW_T
+    sx0, sy0, sy1 = TW_LIFT_X - TW_SHAFT[0], TW_LIFT_Y - TW_SHAFT[2], TW_LIFT_Y + TW_SHAFT[2]
+    return [(xi0, sx0, yi0, yi1), (sx0, xi1, yi0, sy0), (sx0, xi1, sy1, yi1)]
 
 # the bridge (main project: built by build30_theater.py with the walkways' pieces)
 BRIDGE_W = 11.0
@@ -216,7 +247,7 @@ def stall_seat_ok(x, y):
     if y > apron_y(x) - FRONT_AISLE:
         return False
     for a in STALL_AISLES:
-        if _ray_dist(x, y, a) < STALL_AISLE_W / 2.0 + SEAT_W / 2.0:
+        if _ray_dist(x, y, a) < stall_aisle_w(a) / 2.0 + SEAT_W / 2.0:
             return False
     return True
 

@@ -210,11 +210,19 @@ local sFar, whyFar = NC.rideSchedule("NC5", "NC15", 2, 6000)
 local k2ok, n2 = true, 0
 for T0 = 6000, 6000 + NC.lines.PL.cycle, 13 do
     local sch = NC.rideSchedule("NC5", "NC15", 1, T0)
-    if sch then n2 = n2 + 1 if sch.k2 ~= 1 then k2ok = false end end
+    if sch then
+        n2 = n2 + 1
+        -- r36: onto the other line's track A by itself (its spur meets A): express, or coupled behind A's train 1
+        local last = sch.legs[#sch.legs]
+        if sch.k2 ~= nil or not ((sch.join == "express" and last.kind == "run") or
+                                 (sch.join == "couple" and last.kind == "line" and last.k == 1 and last.u == NC.units)) then
+            k2ok = false
+        end
+    end
 end
 check("r32 ncart shared: to another line from the far track's train: no ride (far track); from the near track's: always "
-    .. "into the other line's train 1 (its track A meets the spur)", sFar == nil and whyFar == "far track" and k2ok and n2 >= 15,
-    { why = whyFar, rides = n2 })
+    .. "onto the other line's track A (its spur meets it) -- r36: by itself, express or coupled behind its train 1",
+    sFar == nil and whyFar == "far track" and k2ok and n2 >= 15, { why = whyFar, rides = n2 })
 local sSame = NC.rideSchedule("NC2", "NC5", 2, 6000)
 check("r32 ncart shared: the same line on the far track's train: one leg, train 2, its stops", sSame and sSame.same and
     #sSame.legs == 1 and sSame.legs[1].k == 2 and #sSame.marks == 2, sSame and #sSame.legs)
@@ -268,9 +276,9 @@ H.run(H.now + 4500)
 waitTrain("NC5", 10, 1)
 local sA = #H.sent
 ask(1, { from = "NC5", to = "NC15" })
-check("r32 ncart server: the near track's train takes it to the Resort Line (into its train 1)", H.find(
-    "ncart: ride #2: player 1 boards train 1 %(track A%) of the Palace Line at Champagne Bar .- by the train elevator, changing to "
-    .. "train 1 of the Resort Line") ~= nil and #events("crystal_palace:ncart:ride", 1, sA) == 1)
+check("r32 ncart server: the near track's train takes it to the Resort Line (r36: onto its track A by itself)", H.find(
+    "ncart: ride #2: player 1 boards train 1 %(track A%) of the Palace Line at Champagne Bar .- by the train elevator, then onto "
+    .. "the Resort Line") ~= nil and #events("crystal_palace:ncart:ride", 1, sA) == 1)
 local pay2 = (events("crystal_palace:ncart:ride", 1, sA)[1] or {}).payload or {}
 H.deliver("crystal_palace:ncart:view", 1, { id = pay2.id, ok = true })
 local sch2 = pay2.k and NC.rideSchedule(pay2.from, pay2.to, pay2.k, pay2.Tb, pay2.unit)

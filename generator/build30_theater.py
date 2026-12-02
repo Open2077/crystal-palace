@@ -34,8 +34,10 @@
 #     front, where the bridge's tube is sealed on
 # A project of its own (crystal_palace_theater); the bridge, the lift's stop and the sectors are the world's.
 # Deterministic: no random choices.
+import copy as _cL30
 import math as _m30
 import sys as _sys30
+import uuid as _uL30
 
 _sys30.path.insert(0, os.path.join(os.path.dirname(os.path.abspath("build5.py")), "models"))
 import th_geom as TG  # noqa: E402
@@ -177,9 +179,13 @@ p.added[_ch30]["StreamingDistance"] = TH_STREAM
 for _xc in (-16.0, 0.0, 16.0):
     _c = p.mesh(CHAND_AB, TP(_xc, -54.0, TG.FOYER_TOP), scale=0.85, name="opera foyer chandelier")
     p.added[_c]["StreamingDistance"] = TH_STREAM
+# r36: the towers are the lifts' lobbies: a small chandelier in each lobby over its middle, west of the lift's doors
+_LOB30 = [0.0] + list(TG.TIER_L)
 for _sx in (1.0, -1.0):
-    _c = p.mesh(CHAND_AA, TP(_sx * 38.0, -37.5, TG.TW_TOP), scale=1.5, name="opera stair tower chandelier")
-    p.added[_c]["StreamingDistance"] = TH_STREAM
+    for _k, _zl in enumerate(_LOB30):
+        _zc = (TG.TIER_L[_k] - TG.TW_LOBBY_T) if _k < len(TG.TIER_L) else TG.TW_TOP
+        _c = p.mesh(CHAND_AA, TP(_sx * 35.6, -37.5, _zc), scale=0.55, name="opera lift lobby chandelier")
+        p.added[_c]["StreamingDistance"] = TH_STREAM
 
 # ---- the foyer's bars (one at each end: counters facing the foyer, a back-bar of cabinets and shelves on the end wall,
 # stools, lamps) and lounges of velvet sofas round low tables
@@ -253,8 +259,8 @@ for _sx in (1.0, -1.0):
     p.light(TP(_sx * 40.0, -55.0, 3.6), 700, 8, temp=2600, name="opera foyer bar light")
     p.light(TP(_sx * 27.0, -54.0, 4.0), 600, 9, temp=2700, name="opera foyer lounge light")
     _L30["foyer"] += 2
-    for _z in (6.0, 18.0, 29.0):
-        p.light(TP(_sx * 38.0, -37.5, _z), 900, 11, temp=2700, name="opera stair tower light")
+    for _zl in _LOB30:                       # r36: a light in each of the lifts' lobbies
+        p.light(TP(_sx * 35.6, -37.5, _zl + 4.2), 900, 10, temp=2700, name="opera lift lobby light")
         _L30["towers"] += 1
 # outside (r30b): soft floods up the hull's sides and back from below its base band (the window bands glow by themselves)
 for _sx in (1.0, -1.0):
@@ -434,8 +440,8 @@ for _sx in (1.0, -1.0):
         _cbmm("stage step", (_xa, _y1s - 0.3, _zlo + _rise * _j - 0.2), (_xb, _y1s + 0.02, _zlo + _rise * (_j + 1)))
 _cbmm("stage house back wall", (-TG.SH_HW, TG.SH_YB, TG.Z_STAGE), (TG.SH_HW, TG.SH_Y1, TG.SH_TOP))
 
-# ---- the stair towers (the west one the east's mirror image): floor, walls with their doors, the spiral's steps one box
-# each, landings, the well's balustrade, the passages to the tiers
+# ---- the towers (the west one the east's mirror image): floor, walls with their doors, (r36) a lobby floor at every tier
+# round the lift's shaft, the passages to the tiers
 for _sx in (1.0, -1.0):
     def X(x, sx=_sx):
         return sx * x
@@ -459,49 +465,11 @@ for _sx in (1.0, -1.0):
     for _j in range(0, len(_chz) - 1, 2):
         _za, _zb = _chz[_j], _chz[_j + 1]
         _cb("tower chamfer", TP(X(_cm[0]), _cm[1], (_za + _zb) / 2.0), (2.5, 0.3, _zb - _za), yaw=45.0 * _sx)
-    for (_side, _z0, _z1) in TG.tower_flights():
-        (_fx0, _fx1, _fy0, _fy1), _d = TG.tower_flight_box(_side, _z0)
-        _rise = (_z1 - _z0) / TG.TW_STEPS
-        _s0 = (_fx0 if _d[0] > 0 else _fx1) if _d[0] != 0 else (_fy0 if _d[1] > 0 else _fy1)
-        for _j in range(TG.TW_STEPS):
-            _zt = _z0 + _rise * (_j + 1)
-            _a0, _a1 = _s0 + (_d[0] + _d[1]) * TG.TW_TREAD * _j, _s0 + (_d[0] + _d[1]) * TG.TW_TREAD * (_j + 1)
-            _lo, _hi = min(_a0, _a1), max(_a0, _a1)
-            if _d[0] != 0:
-                bmm("tower step", (_lo - 0.01, _fy0, _zt - 0.4), (_hi + 0.01, _fy1, _zt))
-            else:
-                bmm("tower step", (_fx0, _lo - 0.01, _zt - 0.4), (_fx1, _hi + 0.01, _zt))
-        # the balustrade on the well's side: a slab pitched with the flight
-        _run = TG.TW_STEPS * TG.TW_TREAD
-        if _side in ("W", "E"):
-            _xw_ = _fx1 + 0.06 if _side == "W" else _fx0 - 0.06
-            _pa, _pb = (_xw_, _s0, _z0 + 0.6), (_xw_, _s0 + _d[1] * _run, _z1 + 0.6)
-        else:
-            _yw_ = _fy0 - 0.06 if _side == "N" else _fy1 + 0.06
-            _pa, _pb = (_s0, _yw_, _z0 + 0.6), (_s0 + _d[0] * _run, _yw_, _z1 + 0.6)
-        _ramp30(p, TP(X(_pa[0]), _pa[1], _pa[2] + 0.9), TP(X(_pb[0]), _pb[1], _pb[2] + 0.9), 0.15, 1.8,
-                "opera tower flight balustrade collision")
-        lo_, hi_ = TG.tower_side_landing(_side)
-        for (_b, _z) in ((lo_, _z0), (hi_, _z1)):
-            if _z > 0.01 and _b[1] - _b[0] > 0.05 and _b[3] - _b[2] > 0.05:
-                bmm("tower landing", (_b[0], _b[2], _z - 0.35), (_b[1], _b[3], _z))
-    for (_corner, _z) in TG.tower_landings():
-        if _z > 0.01:
-            _c0, _c1, _c2, _c3 = TG.tower_corner_box(_corner)
-            bmm("tower landing", (_c0, _c2, _z - 0.35), (_c1, _c3, _z))
-    # the well's balustrade along the landings' edges at every level
-    _wx0, _wx1 = _xi0 + TG.TW_LAND, _xi1 - TG.TW_LAND
-    _wy0, _wy1 = _yi0 + TG.TW_LAND, _yi1 - TG.TW_LAND
-    _half = (TG.TW_STEPS * TG.TW_TREAD) / 2.0
-    for _z in sorted(set(round(z_, 3) for _, z_ in TG.tower_landings() if z_ > 0.01)):
-        for (_ax, _ay, _bx, _by) in ((_wx0, _wy0, _wx1, _wy0), (_wx1, _wy0, _wx1, _wy1), (_wx1, _wy1, _wx0, _wy1), (_wx0, _wy1, _wx0, _wy0)):
-            _Lr = _m30.hypot(_bx - _ax, _by - _ay)
-            _tx, _ty = (_bx - _ax) / _Lr, (_by - _ay) / _Lr
-            for (_s0_, _s1_) in ((0.0, _Lr / 2.0 - _half), (_Lr / 2.0 + _half, _Lr)):
-                _qa = (_ax + _tx * _s0_, _ay + _ty * _s0_)
-                _qb = (_ax + _tx * _s1_, _ay + _ty * _s1_)
-                bmm("tower well balustrade", (min(_qa[0], _qb[0]) - 0.08, min(_qa[1], _qb[1]) - 0.08, _z),
-                    (max(_qa[0], _qb[0]) + 0.08, max(_qa[1], _qb[1]) + 0.08, _z + 1.35))
+    # r36 (the owner: "elevators to upper floors instead of stairs"): no spiral -- each tier a lobby floor round the lift's
+    # shaft (the shaft's walls carry their own collision: the lifts below)
+    for _Lz in TG.TIER_L:
+        for (_bx0, _bx1, _by0, _by1) in TG.tower_lobby_rects():
+            bmm("tower lobby floor", (_bx0, _by0, _Lz - TG.TW_LOBBY_T), (_bx1, _by1, _Lz))
     # the passages: floor and both sides, from the chamfer to the round wall's back
     _ux, _uy = TG.passage_axis()
     _ux, _uy = -_ux, -_uy
@@ -516,6 +484,156 @@ for _sx in (1.0, -1.0):
                 (0.3, _plen, TG.TOWER_DOOR_H), yaw=_pyaw * _sx)
         _cb("tower passage ceiling", TP(X(_pc[0]), _pc[1], _Lz + TG.TOWER_DOOR_H + 0.25), (TG.TOWER_DOOR_W + 0.6, _plen, 0.5),
             yaw=_pyaw * _sx)
+# ---- r36 (the owner: "opera house room - collision on chairs"): the seats are solid -- every run of seats (a row between
+# two aisles) a row of boxes over its seats' footprint (their front edges to their backs, 1.1 m up: no walking through
+# the chairs, nor over them), in chords of at most 3 m along its arc; each of the boxes' rows one box
+def _seat_runs30(seats):
+    runs, cur = [], []
+    for st_ in seats:
+        cur.append(st_)
+        if st_.get("last"):
+            runs.append(cur)
+            cur = []
+    if cur:
+        runs.append(cur)
+    return runs
+
+
+_SEAT_H30 = 1.1
+_nsc30 = {"stalls": 0, "tiers": 0, "boxes": 0}
+for _blk, _seats, _cen in (("stalls", TG.stall_seats(), TG.RC), ("tiers", TG.tier_seats(), (0.0, 0.0))):
+    for _run in _seat_runs30(_seats):
+        _a0 = _m30.atan2(_run[0]["y"] - _cen[1], _run[0]["x"] - _cen[0])
+        _angs = [_a0 + ((_m30.atan2(st_["y"] - _cen[1], st_["x"] - _cen[0]) - _a0 + _m30.pi) % (2 * _m30.pi) - _m30.pi)
+                 for st_ in _run]
+        _rs = _m30.hypot(_run[0]["x"] - _cen[0], _run[0]["y"] - _cen[1])        # the seats' front edges
+        _half = (TG.SEAT_W / 2.0) / _rs
+        _lo, _hi = min(_angs) - _half, max(_angs) + _half
+        _r0, _r1 = _rs, _rs + TG.SEAT_DEPTH
+        _n = max(1, int(_m30.ceil((_hi - _lo) * _r1 / 3.0 - 1e-9)))
+        _z = _run[0]["z"]
+        for _k in range(_n):
+            _ta, _tb = _lo + (_hi - _lo) * _k / _n, _lo + (_hi - _lo) * (_k + 1) / _n
+            _tm, _hh = (_ta + _tb) / 2.0, (_tb - _ta) / 2.0
+            _chord = 2.0 * _r1 * _m30.sin(_hh) + 0.02
+            _rm = (_r0 * _m30.cos(_hh) + _r1) / 2.0
+            _dep = _r1 - _r0 * _m30.cos(_hh)
+            _cb("seats", TP(_cen[0] + _rm * _m30.cos(_tm), _cen[1] + _rm * _m30.sin(_tm), _z + _SEAT_H30 / 2.0),
+                (_chord, _dep, _SEAT_H30), yaw=_m30.degrees(_tm) + 90.0)
+            _nsc30[_blk] += 1
+for _run in _seat_runs30(TG.box_seats()):          # the boxes: two short straight rows each, the seats turned 65 degrees
+    # each seat from just before its front edge to its back (0.75 m behind, the way it does not face), 0.3 m either side
+    _cx30, _cy30 = [], []
+    for st_ in _run:
+        _yw = _m30.radians(st_["yaw"])
+        _f30, _s30 = (-_m30.sin(_yw), _m30.cos(_yw)), (_m30.cos(_yw), _m30.sin(_yw))
+        for _dd, _ss in ((0.05, -0.3), (0.05, 0.3), (-0.75, -0.3), (-0.75, 0.3)):
+            _cx30.append(st_["x"] + _f30[0] * _dd + _s30[0] * _ss)
+            _cy30.append(st_["y"] + _f30[1] * _dd + _s30[1] * _ss)
+    _cbmm("seats", (min(_cx30), min(_cy30), _run[0]["z"]), (max(_cx30), max(_cy30), _run[0]["z"] + _SEAT_H30))
+    _nsc30["boxes"] += 1
+_log30("r36: the seats solid: %s boxes (stalls' and tiers' runs in chords, the boxes' rows)" % _nsc30)
+
+# ---- r36 (the owner: "elevators to upper floors instead of stairs"): a lift in each tower (NCWE's common elevator in a
+# hotel look) against its outer wall, its doors towards the lobby -- the passages' side -- at the foyer's level and at
+# every tier, in a shaft of the palace's own (build7's faces), its landings dressed (glowing posts, OPERA over the door, a
+# light); the server runs them for everyone (the layout's theater.lifts: server/lifts.lua)
+TH_LIFT_APP = "common_lift_appearances_neomilitary_a_hotel_1_door"       # NCWE's catalogue: "Neomilitary hotel 1 door"
+assert abs(NCL_FRONT - TG.TW_SHAFT[0]) < 1e-6 and abs(NCL_BACK - TG.TW_SHAFT[1]) < 1e-6 and abs(NCL_SIDE - TG.TW_SHAFT[2]) < 1e-6, \
+    ("the towers' shafts were sized for the common lift", NCL_FRONT, NCL_BACK, NCL_SIDE, TG.TW_SHAFT)
+TH_LIFTS = []
+p.folder("CP Opera lifts (r36)", "#C8D2DC")
+for _sx, _side in ((1.0, "East"), (-1.0, "West")):
+    _lx, _ly, _ = TP(_sx * TG.TW_LIFT_X, TG.TW_LIFT_Y, 0.0)
+    _face = (-_sx, 0.0)
+    _yaw = _m30.degrees(_m30.atan2(_face[0], -_face[1]))
+    _lid = "l:" + _uL30.uuid4().hex
+    _e = _cL30.deepcopy(TEMPLATE_LIFT)
+    _fl = [{"Height": 0.0, "Name": "Opera foyer", "Door": True}] + \
+          [{"Height": round(L_, 3), "Name": "Opera tier %d" % (k_ + 1), "Door": True} for k_, L_ in enumerate(TG.TIER_L)]
+    _e.update({"Id": _lid, "Name": "Opera %s lift" % _side, "Position": {"X": round(_lx, 4), "Y": round(_ly, 4), "Z": round(Z_TH, 4)},
+               "Yaw": round(_yaw, 3), "Floors": _fl, "Appearance": TH_LIFT_APP, "CabinAppearance": TH_LIFT_APP, "Speed": 6,
+               "StartFloor": 0, "PanelOnLeft": True, "Shaft": True})
+    p.d["Changes"]["Elevators"][_lid] = _e
+    p.outliner["Entries"][_lid] = {"Folder": p.folder_id, "Color": None, "Order": 0, "Label": None, "Hidden": False,
+                                   "Locked": False, "IsEmpty": False}
+    _L = lift_info(_e)
+    _ox = SHAFT_C + SHAFT_T
+    _xl, _xr, _yb, _yf = _L["minx"] - _ox, _L["maxx"] + _ox, _L["maxy"] + _ox, _L["wall_y"] - FRONT_OUT
+    _c = {k_: lw(_L, *v_) for k_, v_ in {"fl": (_xl, _yf), "fr": (_xr, _yf), "br": (_xr, _yb), "bl": (_xl, _yb)}.items()}
+    _z0 = min(_L["stops"])
+    _z1 = min(max(_L["stops"]) + _L["above"], Z_TH + TG.TW_TOP - 0.02)
+    assert _z1 - max(_L["stops"]) >= NCL_CAB_H - 1e-6, ("opera lift: no room over its top stop", _side, _z1 - max(_L["stops"]))
+    _n = lw({"x": 0.0, "y": 0.0, "yaw": _L["yaw"]}, 0.0, -1.0)
+    _sv = lw({"x": 0.0, "y": 0.0, "yaw": _L["yaw"]}, 1.0, 0.0)
+    shaft_face(_c["fl"], _c["fr"], _z0, _z1, _n, [(_L["door_c"] - _xl, _L["door_w"], _L["door_h"], _L["stops"])] +
+               panel_windows(_L, _c["fl"], _c["fr"]), A["AR_WALL"], _L["name"] + " shaft front", inner=True)
+    panel_niches(_L)
+    shaft_face(_c["fr"], _c["br"], _z0, _z1, _sv, [], A["AR_WALL"], _L["name"] + " shaft side", inner=True)
+    shaft_face(_c["bl"], _c["fl"], _z0, _z1, (-_sv[0], -_sv[1]), [], A["AR_WALL"], _L["name"] + " shaft side", inner=True)
+    shaft_face(_c["br"], _c["bl"], _z0, _z1, (-_n[0], -_n[1]), [], A["AR_WALL"], _L["name"] + " shaft back", inner=True)
+    ncl_cap(_L, _xl, _xr, _yf, _yb, _z1, True, _L["name"] + " shaft roof")
+    ncl_cap(_L, _xl, _xr, _yf, _yb, _z1 - 0.02, False, _L["name"] + " shaft ceiling")
+    ncl_cap(_L, _xl, _xr, _yf, _yb, _z0 - 0.03, True, _L["name"] + " shaft pit floor")
+    landing_dress(_L, "OPERA", glow_col=(1.0, 0.78, 0.45))
+    _dp = door_point(_L)
+    TH_LIFTS.append({"key": "opera_" + _side.lower(), "name": _L["name"], "x": round(_lx, 4), "y": round(_ly, 4),
+                     "yaw": round(_yaw, 3), "speed": 6, "start": 0, "floors": [round(z_, 3) for z_ in _L["stops"]],
+                     "names": [f_["Name"] for f_ in _fl], "door": [round(_dp[0], 3), round(_dp[1], 3)],
+                     "face": [round(_n[0], 6), round(_n[1], 6)], "shaft": [[round(v_[0], 3), round(v_[1], 3)] for v_ in _c.values()],
+                     "z0": round(_z0, 3), "z1": round(_z1, 3), "appearance": TH_LIFT_APP})
+_log30("r36: the lifts: %s (%d stops each: the foyer and the four tiers), in the towers instead of the stairs" % (
+    ", ".join(l_["name"] for l_ in TH_LIFTS), len(TG.TIER_L) + 1))
+
+# ---- r36 (the owner: "statues in the opera lobby , little more decorations"): the statues on their plinths (the foyer's
+# model has the plinths, the runner and the stanchions): two lions at the stalls' doors looking at the visitors, four
+# figures on the south wall between the windows facing the foyer; potted palms; paintings on the north wall; the name
+# over the stalls' doors; their collision
+p.folder("CP Opera foyer dressing (r36)", "#B8860B")
+TH_STATUES = {"lion": ("ep1\\environment\\architecture\\pacifica\\combat_zone\\statues\\statue_lion_a.mesh", 0.16, (-2.157, -0.042)),
+              "lady": ("ep1\\environment\\architecture\\pacifica\\combat_zone\\statues\\statue_lady_with_ball.mesh", 2.1, (-0.001, 0.001)),
+              "water": ("ep1\\environment\\architecture\\pacifica\\combat_zone\\statues\\statue_water_woman_a.mesh", 1.7, (0.0, -0.143))}
+_ST30 = []
+for (_px, _py, _w, _h) in TG.FOYER_PLINTHS:
+    _kind = "lion" if _w > 2.0 else ("water" if abs(_px) > 26.0 else "lady")
+    _path, _sc, (_ocx, _ocy) = TH_STATUES[_kind]
+    _f = (0.0, -1.0) if _py > -55.0 else (0.0, 1.0)            # the lions face the visitors (south), the figures the foyer
+    _syaw = _m30.degrees(_m30.atan2(_f[0], -_f[1]))             # (the statues face their local -y)
+    _ca, _sa = _m30.cos(_m30.radians(_syaw)), _m30.sin(_m30.radians(_syaw))
+    _qx, _qy = _px - (_ocx * _sc * _ca - _ocy * _sc * _sa), _py - (_ocx * _sc * _sa + _ocy * _sc * _ca)   # its bounds centred
+    _o = p.mesh(_path, TP(_qx, _qy, _h), yaw=_syaw, scale=_sc, name="opera foyer statue (%s)" % _kind)
+    p.added[_o]["StreamingDistance"] = TH_STREAM
+    _cbmm("foyer statue plinth", (_px - _w / 2.0 - 0.05, _py - _w / 2.0 - 0.05, 0.0), (_px + _w / 2.0 + 0.05, _py + _w / 2.0 + 0.05, _h + 1.6))
+    p.light(TP(_px + _f[0] * 2.2, _py + _f[1] * 2.2, _h + 3.8), 900, 7.0, temp=3200, spot=True, yaw=_m30.degrees(_m30.atan2(_f[0], -_f[1])),
+            pitch=-55.0, inner=20, outer=40, name="opera foyer statue light")
+    _ST30.append({"kind": _kind, "x": round(X_TH + _px, 3), "y": round(Y_TH + _py, 3), "z": Z_TH + _h, "facing": list(_f)})
+# the stanchions' ropes: a thin box along each run (posts and ropes 0.9 m up)
+for (_ya, _yb) in TG.FOYER_STANCHION_RUNS:
+    for _sx in (1.0, -1.0):
+        _cbmm("foyer stanchions", (_sx * TG.FOYER_STANCHION_X - 0.06, _ya - 0.17, 0.0), (_sx * TG.FOYER_STANCHION_X + 0.06, _yb + 0.17, 1.0))
+# potted palms (their pots solid), north by the lions and south by the bridge's door
+for (_px, _py) in ((-18.5, -46.3), (18.5, -46.3), (-11.0, -62.3), (11.0, -62.3)):
+    _ox_, _oy_, _oz_ = TP(_px, _py, 0.0)
+    xy_put(A["PLANTER"], _ox_, _oy_, _oz_, anchor=(0.915, 0.915, 0.0), app="gold_like", name="opera foyer planter")
+    xy_put(PALM_LOW_F, _ox_, _oy_, _oz_ + 1.1, yaw=(_px * 37.0) % 360.0, name="opera foyer palm")
+    _cbmm("foyer planter", (_px - 1.0, _py - 1.0, 0.0), (_px + 1.0, _py + 1.0, 1.1))
+# paintings on the north wall (its face at the foyer's inner face, facing south), over the lounges and beside the doors
+# (build12's frame_at: its picker was overwritten by build23 -- the canvases here are picked in turn from the end of the list)
+for _k, _px in enumerate((-27.5, -12.5, 12.5, 27.5)):
+    _fx_, _fy_, _ = TP(_px, TG.Y_F1 - 0.4, 0.0)
+    _cv = CANVAS["land"][-1 - _k]
+    _pyaw = _m30.degrees(_m30.atan2(0.0, 1.0))                    # local -Y (the canvas's face) along (0, -1)
+    _sc = 2.0
+    _ppx, _ppy = _fx_, _fy_ - (0.031 * _sc + 0.01)
+    p.mesh(FRAME["land"], (_ppx, _ppy, Z_TH + 5.6), yaw=_pyaw, scale=_sc, app="gold", name="opera foyer painting frame")
+    p.mesh(_cv, (_ppx, _ppy, Z_TH + 5.6), yaw=_pyaw, scale=_sc, name="opera foyer painting")
+    p.light((_fx_, _fy_ - 1.6, Z_TH + 5.6 + FRAME_H["land"] * _sc / 2.0 + 0.6), 420, 4.5, temp=3000, name="opera foyer picture light")
+# the name over the stalls' doors, in the foyer's gold letters
+_nx_, _ny_, _ = TP(0.0, TG.Y_F1 - 0.4 - 0.05, 0.0)
+plate_text("HOLO OPERA HOUSE", _nx_, _ny_, Z_TH + TG.DOOR_MAIN_H + 1.2, 180.0, scale=1.6, app="horus_club_letters_emissive",
+           name="opera foyer name")
+_log30("r36: the foyer dressed: %d statues on plinths (%s), 4 palms, 4 paintings, the stanchions, the name over the doors" % (
+    len(_ST30), ", ".join(sorted(set(s_["kind"] for s_ in _ST30)))))
 _log30("collision: %d boxes %s" % (sum(_C30.values()), dict(sorted(_C30.items()))))
 
 THEATER_P = p
@@ -611,6 +729,8 @@ R30_LAYOUT["theater"] = {
     "foyer": {"x": [round(X_TH - TG.FOYER_X, 3), round(X_TH + TG.FOYER_X, 3)], "y": [round(Y_TH + TG.Y_F0, 3), round(Y_TH + TG.Y_F1, 3)],
               "z": Z_TH},
     "lift_stop": TH_Z, "lights": _L30, "collisions": dict(_C30), "monitoring": _MON30,
+    # r36: the towers' lifts (server/lifts.lua runs them: station.lua's theaterLifts), the foyer's statues, the seats' boxes
+    "lifts": TH_LIFTS, "statues": _ST30, "seat_boxes": dict(_nsc30),
     "counts": {"meshes": len(THEATER_P.added), "elements": len(THEATER_P.elements), "collisions": len(THEATER_P.collisions)},
 }
 _log30("the Holo Opera House: a project of its own (%s): %d meshes, %d elements, %d collision boxes; %s seats; the hologram's spot "

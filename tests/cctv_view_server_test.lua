@@ -125,7 +125,7 @@ for _, c in ipairs(CAMS) do if type(c.body) == "table" then spots = spots + 1 en
 check("r28b.2 cctv view: every camera in the station list has its body spot (on the floor by it)", spots == NC and NC >= 12, { spots, NC })
 check("r28b.2 cctv view: the start line names the cameras, the spots, the local radius and how to watch",
     H.find("cctv view: on %-%- " .. NC .. " camera%(s%), " .. NC .. " with a body spot; a camera within 150 m is watched from where "
-        .. "the player stands; staff in T2/T2M/T2S or operators anywhere; E at the CCTV screens or /cp_cctv watch") ~= nil,
+        .. "the player stands; staff in T2/T2M/T2S/MT or operators anywhere; E at the CCTV screens or /cp_cctv watch") ~= nil,
     (select(2, H.find("cctv view: on"))))
 
 -- a guest in the dome: refused, told why

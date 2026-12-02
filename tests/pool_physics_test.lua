@@ -127,9 +127,9 @@ check("r29 pool: a ball hugging the long cushion past the side pocket stays on t
     restOk(rj) and (rj.balls[0].on or #rj.pocketed == 1))
 -- 6. the break: from the kitchen, full power
 local brk = P.rack(function(a, b) return math.floor((a + b) / 2) end)
-local clk = os.clock()
+local clk = H_OS.clock()
 local rb = P.simulate(brk, 0.0, P.speed(1.0), 0)
-local ms = (os.clock() - clk) * 1000
+local ms = (H_OS.clock() - clk) * 1000
 local moved = 0
 for n = 1, 15 do if dist(rb.balls[n], brk[n]) > 0.05 or not rb.balls[n].on then moved = moved + 1 end end
 local okB, badB = restOk(rb)
@@ -163,9 +163,9 @@ for i = 1, 300 do
             until balls[n] or tries > 5000
         end
     end
-    local c0 = os.clock()
+    local c0 = H_OS.clock()
     local r_ = P.simulate(balls, rnd() * 2 * math.pi, P.speed(rnd()), rnd() * 2 - 1)
-    maxMsF = math.max(maxMsF, (os.clock() - c0) * 1000)
+    maxMsF = math.max(maxMsF, (H_OS.clock() - c0) * 1000)
     eventsF = eventsF + r_.events
     pottedF = pottedF + #r_.pocketed
     local okx, bad = restOk(r_)
@@ -225,6 +225,41 @@ check("r29 pool: a break with nothing down and no cushion is no foul (the turn p
 local sx, sy = P.spotFree(rk, 8)
 check("r29 pool: the 8's spot: the foot spot or behind it, clear of the balls there", sx >= P.FOOT.x and sy == 0.0 and
     (function() for n = 0, 15 do if n ~= 8 and rk[n].on and (rk[n].x - sx) ^ 2 + rk[n].y ^ 2 < (2 * R) ^ 2 then return false end end return true end)())
+-- r36: the server's budget -- Open77 ends an entry after 10,000,000 Lua instructions (its loop never resumes). r29's 5 ms
+-- steps took up to 24 million for a break: the table's loop died there. Counted here as the VM counts them: the whole
+-- shot, and the most between two of the simulation's yields (onStep: the server Waits there)
+local function counted(fn)
+    local n = 0
+    H_DEBUG.sethook(function() n = n + 1000 end, "", 1000)
+    local ok, r_ = pcall(fn)
+    H_DEBUG.sethook()
+    return n, ok and r_ or nil
+end
+local worstAll, worstSeg, yields, breaks = 0, 0, 0, 0
+local seedB = 3601
+local function rndB() seedB = (seedB * 1103515245 + 12345) % 2147483648 return seedB / 2147483648 end
+for i = 1, 40 do
+    local rk2 = P.rack(function(a, b) return a + math.floor(rndB() * (b - a + 1)) end)
+    local ang = math.atan(P.FOOT.y - rk2[0].y, P.FOOT.x - rk2[0].x) + (rndB() - 0.5) * 0.06
+    local seg, lastMark = 0, 0
+    local nAll = counted(function()
+        return P.simulate(rk2, ang, P.speed(1.0), rndB() * 2 - 1, function()
+            yields = yields + 1
+        end)
+    end)
+    -- the most between yields: the shot again, its count read at each yield
+    local marks = {}
+    local n2 = 0
+    H_DEBUG.sethook(function() n2 = n2 + 1000 end, "", 1000)
+    P.simulate(rk2, ang, P.speed(1.0), 0, function() marks[#marks + 1] = n2 end)
+    H_DEBUG.sethook()
+    marks[#marks + 1] = n2
+    for k = 1, #marks do seg = math.max(seg, marks[k] - (marks[k - 1] or 0)) end
+    worstAll, worstSeg, breaks = math.max(worstAll, nAll), math.max(worstSeg, seg), breaks + 1
+end
+check(("r36 pool: within the server's budget -- 40 full-power breaks: at most %d Lua instructions a shot (r29: 24.5 million), "
+    .. "at most %d between two yields (the budget: 10 million an entry); %d yields"):format(worstAll, worstSeg, yields),
+    breaks == 40 and worstAll < 6000000 and worstSeg < 2500000, { all = worstAll, seg = worstSeg })
 check("r29 pool: no Lua errors", (H.errors or 0) == 0, H.errors)
 return results
 end

@@ -138,7 +138,8 @@ for i in range(24):
     if _in(th_, [(SR_MOUTH[0] - 4.0, SR_MOUTH[1] + 4.0)]):
         continue
     if i % 2 == 0:
-        palm(th_, SR_PI + 1.6, SR_F1, big=(i % 4 == 0))
+        continue    # r36: no palm in the staff promenade (the owner: "remove the trees in the penthouse walkways next to
+                    # cinema and staff penthouses those trees dont fit in the hallway"); the benches stay
     else:
         x_, y_ = P(th_, SR_PI + 1.05)
         p.mesh(CP_BENCH["path"], (x_, y_, SR_F1), yaw=th_ - 90.0, app="rich", name="staff promenade bench")

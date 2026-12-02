@@ -111,6 +111,16 @@ for (_cid, _nm, _sec, _mt, _pzs, _hd, _pt, _fov) in CCTV28B:
     p.mesh(CAMERA28B, (_px, _py, _z0), yaw=_m28b.degrees(_m28b.atan2(-_fy, -_fx)), roll=_pt, name="cctv camera")
     CCTV28B_MESHES += 1
     _cam28b(_cid, _nm, _sec, (_px + _fx * AHEAD28B, _py + _fy * AHEAD28B, _z0 - DROP28B), _hd, _pt, _fov, _mt[0])
+# ---- 3b. r36: the maintenance level's three security cameras (build18's, under its ceiling: the lobby, the corridor,
+# the security office) are the CCTV's too (CAM17..19, sector MT) -- "MAKE SCREENS WORK FOR CAMERAS DOWN HERE TOO"
+_mtc28b = R18_LAYOUT.get("cameras", [])
+assert [c_["area"] for c_ in _mtc28b] == ["lobby", "corridor", "security office"], _mtc28b
+for _k, _c in enumerate(_mtc28b):
+    _bx, _by = _m28b.cos(_m28b.radians(_c["yaw"])), _m28b.sin(_m28b.radians(_c["yaw"]))    # the bracket's way
+    _fx, _fy = -_bx, -_by                                                                    # the lens's
+    _hd = _m28b.degrees(_m28b.atan2(-_fx, _fy))
+    _cam28b("CAM%02d" % (17 + _k), "Maintenance %s" % _c["area"], "MT",
+            (_c["x"] + _fx * AHEAD28B, _c["y"] + _fy * AHEAD28B, _c["z"] - DROP28B), _hd, _c["pitch"], 72.0, "ceiling (r18)")
 CCTV28B_CAMS.sort(key=lambda c_: c_["id"])
 assert [c_["id"] for c_ in CCTV28B_CAMS] == ["CAM%02d" % (i_ + 1) for i_ in range(len(CCTV28B_CAMS))], "camera ids"
 assert len(set(c_["sector"] for c_ in CCTV28B_CAMS)) >= 12, "the cameras in at least 12 areas"
@@ -141,6 +151,20 @@ for _i, _s in enumerate(reversed(_row28b[7:13])):
                             "z": round(_s["z"] + 0.315, 3), "nx": round(-_m28b.cos(_t), 6), "ny": round(-_m28b.sin(_t), 6),
                             "nz": 0.0, "w": 1.12, "h": 0.63})
     _s.update({"id": "CCTV%d" % (_i + 1), "label": "CCTV %d LIVE" % (_i + 1), "was": _s["id"]})
+for _s in CCTV28B_SCREENS:
+    _s["wall"] = "dome"
+# r36 (the owner: "MAKE SCREENS WORK FOR CAMERAS DOWN HERE TOO"): the maintenance level's security office -- the middle
+# two columns of its camera wall (six screens, CCTV 7..12, numbered left to right as the desk sees them: the wall faces
+# east, so left is north) carry the cameras too, for staff in the maintenance level (sector MT); its prompt (E: the CCTV
+# view, client/cctv.lua) works there as at the dome's wall
+_mw28b = [s_ for s_ in R18_LAYOUT.get("camera_wall", []) if s_["col"] in (1, 2)]
+assert len(_mw28b) == 6, len(_mw28b)
+_mw28b.sort(key=lambda s_: (-s_["z"], -s_["y"]))
+for _i, _s in enumerate(_mw28b):
+    CCTV28B_SCREENS.append({"n": 7 + _i, "was": "MT wall %d/%d" % (_s["col"] + 1, _s["row"] + 1), "x": _s["x"], "y": _s["y"],
+                            "z": _s["z"], "nx": _s["nx"], "ny": _s["ny"], "nz": 0.0, "w": _s["w"], "h": _s["h"],
+                            "wall": "maintenance"})
+CCTV28B_WALLS = {"dome": ["T2", "T2M", "T2S"], "maintenance": ["MT"]}
 p.folder("CP CCTV (r28b)", "#5B6B7C")
 
 # r28b.2: each camera's body spot (where a player's body waits while they watch it from far away: the CCTV view),
@@ -152,7 +176,7 @@ _bodies28b = _json28b.load(open(_bp28b)) if _os28b.path.exists(_bp28b) else {}
 for _c in CCTV28B_CAMS:
     if _c["id"] in _bodies28b:
         _c["body"] = _bodies28b[_c["id"]]
-R28B_LAYOUT = {"cctv": {"cameras": CCTV28B_CAMS, "screens": CCTV28B_SCREENS, "meshes": CCTV28B_MESHES,
+R28B_LAYOUT = {"cctv": {"cameras": CCTV28B_CAMS, "screens": CCTV28B_SCREENS, "walls": CCTV28B_WALLS, "meshes": CCTV28B_MESHES,
                         "mesh": CAMERA28B, "ahead": AHEAD28B, "drop": DROP28B, "bracket": BRACKET28B}}
 _log28b("cctv: %d cameras (%d new camera meshes; the 3 checkpoints' are r28's), %d screens relabelled (%d old label letters out)"
         % (len(CCTV28B_CAMS), CCTV28B_MESHES, len(CCTV28B_SCREENS), _gone28b))

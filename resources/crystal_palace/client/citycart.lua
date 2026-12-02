@@ -12,7 +12,7 @@
 --     interior drawn round the view, the game's own NCART sounds; V changes the view, E twice skips to the stop; at the
 --     stop the server sets the body down in the station's hall, under a fade. A change waits there for the next train.
 -- Logged: the trains coming into and out of view, the prompt, the list, every ride's start, measures and end.
-local VERSION = "0.27.0"
+local VERSION = "0.31.0"
 local DRAW_R = 700.0                   -- a train's props exist while its middle is this close to the player (horizontally)
 local NEAR_R = 350.0                   -- ... moved every frame this close, every FAR_FRAMES frames beyond
 local FAR_FRAMES = 6
@@ -866,11 +866,18 @@ local function rideOn(r, msg)
     return true
 end
 
+-- r36 (the owner: "when i use the cart in the city and set a destination it chooses an entirely diffrenet one"): the
+-- strip named the LEG's stop -- on a journey with a change, the station it changes at -- as if it were where the
+-- journey went. It shows the stop chosen; a leg that ends at a change says so.
 local function stripModel(r)
     local ln = CC.lines[r.line]
     local what = ln and ln.name:upper() or "NCART"
-    if (r.legs or 1) > 1 then what = what .. ("  (%d/%d)"):format(r.leg or 1, r.legs) end
-    return { mode = "ride", color = ln and ln.color or "#E8B04A", what = what, route = r.fromName .. "  >  " .. r.toName,
+    local final = (r.final and r.final ~= "" and r.final ~= "nil") and r.final or r.toName
+    if (r.legs or 1) > 1 then
+        what = what .. ("  (%d/%d)"):format(r.leg or 1, r.legs)
+        if final ~= r.toName then what = what .. ("  CHANGE AT %s"):format(r.toName:upper()) end
+    end
+    return { mode = "ride", color = ln and ln.color or "#E8B04A", what = what, route = r.fromName .. "  >  " .. final,
              now = "Doors closing", eta = "", pct = 0,
              keys = ("V  VIEW (%s)     E E  SKIP TO %s"):format(VIEWS[S.lastView or 1]:upper(), r.toName:upper()) }
 end
@@ -992,9 +999,14 @@ CreateThread(function()
             elseif j and not j.inTrain then
                 local g = j.legs[j.leg or 1]
                 if g then
+                    local what = CC.lines[g.line].name:upper()
+                    if #j.legs > 1 then
+                        what = what .. ("  (%d/%d)"):format(j.leg or 1, #j.legs)
+                        if g.to ~= j.to then what = what .. ("  CHANGE AT %s"):format(CC.stations[g.to].name:upper()) end
+                    end
                     pcall(function()
-                        ui:merge("city", { mode = "ride", color = CC.lines[g.line].color, what = CC.lines[g.line].name:upper(),
-                                           route = CC.stations[g.from].name .. "  >  " .. CC.stations[g.to].name,
+                        ui:merge("city", { mode = "ride", color = CC.lines[g.line].color, what = what,
+                                           route = CC.stations[g.from].name .. "  >  " .. CC.stations[j.to].name,
                                            now = ("Your train comes in %s -- stay at the station"):format(mmss(g.Tb - T)),
                                            eta = "", pct = 0, keys = "" })
                     end)

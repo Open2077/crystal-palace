@@ -608,6 +608,18 @@ def drum(m):
         t0, t1 = math.radians(a0), math.radians(a1)
         quad(m, GOLD_D, (R * math.cos(t0), R * math.sin(t0), z1), (G.R_WB * math.cos(t0), G.R_WB * math.sin(t0), z1),
              (G.R_WB * math.cos(t1), G.R_WB * math.sin(t1), z1), (R * math.cos(t1), R * math.sin(t1), z1))
+    # r36 (the owner: "door way floors need fixing I can see through them"): the openings to the towers' passages had no
+    # floor through the wall's thickness (R 42 .. 43: the tier's corridor ends at the wall's face, the passage's floor at
+    # its back) -- a carpeted sill through it at every tier
+    for a0, a1, z0, z1 in ops:
+        if z0 <= 0.0:
+            continue
+        n_s = 6
+        poly = [(R * math.cos(math.radians(a0 + (a1 - a0) * k / n_s)), R * math.sin(math.radians(a0 + (a1 - a0) * k / n_s)))
+                for k in range(n_s + 1)]
+        poly += [(G.R_WB * math.cos(math.radians(a1 - (a1 - a0) * k / n_s)), G.R_WB * math.sin(math.radians(a1 - (a1 - a0) * k / n_s)))
+                 for k in range(n_s + 1)]
+        flat_poly(m, CARPET, poly, z0, up=True)
     # gilded rails: a dado at every corridor (1 m up) and the line where each tier meets the wall, split at the doors
     def rail(z, h, d):
         spans, s = [], DRUM_A0
@@ -645,6 +657,21 @@ def drum(m):
             ((R - 0.8, zt - 0.1), GOLD), ((R - 0.8, zt - 0.4), GOLD), ((R - 0.55, zt - 0.55), CREAM), ((R - 0.15, zt - 0.9), GOLD),
             ((R - 0.15, zt - 1.1), GOLD), ((R, zt - 1.2), None)]
     lathe_strips(m, corn, DRUM_A0, DRUM_A1, step=1.5)
+
+
+def _aisle_runner_end(a):
+    """How far from RC the runner of the stalls' aisle at angle a reaches (stalls_floor lays it in 1.2 m pieces from
+    RHO_F - 1 while the piece stays inside the wall's face)."""
+    ux, uy = math.cos(math.radians(a)), math.sin(math.radians(a))
+    px, py = -uy, ux
+    hw = G.stall_aisle_w(a) / 2.0
+    rho = G.RHO_F - 1.0
+    while True:
+        r2 = rho + 1.2
+        if any(math.hypot(G.RC[0] + ux * rr + px * hw * sg, G.RC[1] + uy * rr + py * hw * sg) > G.R_IN - 0.05
+               for rr in (rho, r2) for sg in (-1.0, 1.0)):
+            return rho
+        rho = r2
 
 
 def stalls_floor(m):
@@ -689,7 +716,7 @@ def stalls_floor(m):
     for a in G.STALL_AISLES:
         ux, uy = math.cos(math.radians(a)), math.sin(math.radians(a))
         px, py = -uy, ux
-        hw = G.STALL_AISLE_W / 2.0
+        hw = G.stall_aisle_w(a) / 2.0
         rho = G.RHO_F - 1.0
         while True:
             r2 = rho + 1.2
@@ -1231,112 +1258,24 @@ def _tower(m):
                              (p0l[0], p0l[1], L + G.TOWER_DOOR_H)], (-px, -py, 0.0))
         vert_poly(m, CREAM, [(p0r[0], p0r[1], L), (p1r[0], p1r[1], L), (p1r[0], p1r[1], L + G.TOWER_DOOR_H),
                              (p0r[0], p0r[1], L + G.TOWER_DOOR_H)], (px, py, 0.0))
-    # the spiral: flights (carpeted steps with gilded nosings, a sloping underside, the stringer on the well's side)
-    for side, z0, z1 in G.tower_flights():
-        (fx0, fx1, fy0, fy1), d = G.tower_flight_box(side, z0)
-        run = G.TW_STEPS * G.TW_TREAD
-        rise = (z1 - z0) / G.TW_STEPS
-        # the flight's start (its lowest step's foot) along d
-        if d[0] != 0:
-            s_start = fx0 if d[0] > 0 else fx1
-        else:
-            s_start = fy0 if d[1] > 0 else fy1
-        for j in range(G.TW_STEPS):
-            a0, a1 = s_start + d[0] * G.TW_TREAD * j + d[1] * G.TW_TREAD * j, s_start + (d[0] + d[1]) * G.TW_TREAD * (j + 1)
-            zt = z0 + rise * (j + 1)
-            if d[0] != 0:
-                xa, xb = sorted((s_start + d[0] * G.TW_TREAD * j, s_start + d[0] * G.TW_TREAD * (j + 1)))
-                abox(m, CARPET_PLAIN, xa, xb, fy0, fy1, zt - rise - 0.12, zt)
-                xn = xb if d[0] < 0 else xa
-                abox(m, GOLD, xn - 0.02, xn + 0.02, fy0 + 0.1, fy1 - 0.1, zt - 0.04, zt + 0.005)
-            else:
-                ya, yb = sorted((s_start + d[1] * G.TW_TREAD * j, s_start + d[1] * G.TW_TREAD * (j + 1)))
-                abox(m, CARPET_PLAIN, fx0, fx1, ya, yb, zt - rise - 0.12, zt)
-                yn = yb if d[1] < 0 else ya
-                abox(m, GOLD, fx0 + 0.1, fx1 - 0.1, yn - 0.02, yn + 0.02, zt - 0.04, zt + 0.005)
-        # the underside: a sloping plane from under the first step to under the last
-        if d[0] != 0:
-            xs_, xe_ = s_start, s_start + d[0] * run
-            q = [(xs_, fy0, z0 - 0.12), (xe_, fy0, z1 - 0.12 - rise), (xe_, fy1, z1 - 0.12 - rise), (xs_, fy1, z0 - 0.12)]
-        else:
-            ys_, ye_ = s_start, s_start + d[1] * run
-            q = [(fx0, ys_, z0 - 0.12), (fx0, ye_, z1 - 0.12 - rise), (fx1, ye_, z1 - 0.12 - rise), (fx1, ys_, z0 - 0.12)]
-        vert_poly(m, CREAM, q, (0.0, 0.0, -1.0) if True else None)
-        # the balustrade along the well's side of the flight: a cream panel up to a gilded handrail 1 m over the nosings
-        if side == "W":
-            xw = fx1
-            pa, pb = (xw, s_start), (xw, s_start + d[1] * run)
-        elif side == "E":
-            xw = fx0
-            pa, pb = (xw, s_start), (xw, s_start + d[1] * run)
-        elif side == "N":
-            yw = fy0
-            pa, pb = (s_start, yw), (s_start + d[0] * run, yw)
-        else:
-            yw = fy1
-            pa, pb = (s_start, yw), (s_start + d[0] * run, yw)
-        well_c = ((xi0 + xi1) / 2.0, (yi0 + yi1) / 2.0)
-        nrm = np.array([well_c[0] - (pa[0] + pb[0]) / 2.0, well_c[1] - (pa[1] + pb[1]) / 2.0, 0.0])
-        nrm /= np.linalg.norm(nrm)
-        bot_a, bot_b = z0 - 0.4, z1 - 0.4 - rise
-        top_a, top_b = z0 + 0.9, z1 + 0.9
-        vert_poly(m, CREAM, [(pa[0], pa[1], bot_a), (pb[0], pb[1], bot_b), (pb[0], pb[1], top_b), (pa[0], pa[1], top_a)], nrm)
-        off = -nrm * 0.12
-        vert_poly(m, CREAM, [(pa[0] + off[0], pa[1] + off[1], bot_a), (pb[0] + off[0], pb[1] + off[1], bot_b),
-                             (pb[0] + off[0], pb[1] + off[1], top_b), (pa[0] + off[0], pa[1] + off[1], top_a)], -nrm)
-        tube(m, GOLD, [(pa[0] + off[0] / 2, pa[1] + off[1] / 2, top_a + 0.05), (pb[0] + off[0] / 2, pb[1] + off[1] / 2, top_b + 0.05)],
-             0.06, n=8)
-        tdir = np.array([pb[0] - pa[0], pb[1] - pa[1], 0.0])
-        tdir /= np.linalg.norm(tdir)
-        for (q, zb_, zt_, sg) in ((pa, bot_a, top_a, -1.0), (pb, bot_b, top_b, 1.0)):
-            vert_poly(m, CREAM, [(q[0], q[1], zb_), (q[0] + off[0], q[1] + off[1], zb_), (q[0] + off[0], q[1] + off[1], zt_),
-                                 (q[0], q[1], zt_)], tdir * sg)
-        # its sloping underside between the two faces (facing down)
-        bn = np.cross(tdir, np.array([off[0], off[1], 0.0]))
-        vert_poly(m, CREAM, [(pa[0], pa[1], bot_a), (pb[0], pb[1], bot_b), (pb[0] + off[0], pb[1] + off[1], bot_b),
-                             (pa[0] + off[0], pa[1] + off[1], bot_a)], (0.0, 0.0, -1.0))
-        vert_poly(m, CREAM, [(pa[0], pa[1], top_a), (pb[0], pb[1], top_b), (pb[0] + off[0], pb[1] + off[1], top_b),
-                             (pa[0] + off[0], pa[1] + off[1], top_a)], (0.0, 0.0, 1.0))
-    # landings: the corner squares and the level pieces either side of every flight (carpeted top, cream underside)
-    done = set()
-    for corner, z in G.tower_landings():
-        x0, x1, y0, y1 = G.tower_corner_box(corner)
-        key = (corner, round(z, 3))
-        if key in done:
-            continue
-        done.add(key)
-        if corner == "NW":
-            poly = [(x0, y0), (x1, y0), (x1, y1), (x0 + ch, y1), (x0, y1 - ch)]
-        else:
-            poly = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
-        if z > 0.01:
-            flat_poly(m, CARPET, poly, z, up=True)
-            flat_poly(m, CREAM, poly, z - 0.3, up=False)
-            _slab_sides(m, poly, z - 0.3, z)
-    for side, z0, z1 in G.tower_flights():
-        lo, hi = G.tower_side_landing(side)
-        for (bx0, bx1, by0, by1), z in ((lo, z0), (hi, z1)):
-            if bx1 - bx0 < 0.05 or by1 - by0 < 0.05 or z < 0.01:
-                continue
-            floor_cells(m, CARPET, bx0, bx1, by0, by1, z, 1.2)
-            floor_cells(m, CREAM, bx0, bx1, by0, by1, z - 0.3, 3.0, up=False)
-            _slab_sides(m, [(bx0, by0), (bx1, by0), (bx1, by1), (bx0, by1)], z - 0.3, z)
-    # the well's balustrade along the landings (level runs) at every level
-    wx0, wx1, wy0, wy1 = xi0 + G.TW_LAND, xi1 - G.TW_LAND, yi0 + G.TW_LAND, yi1 - G.TW_LAND
-    levels = sorted(set(round(z, 3) for _, z in G.tower_landings() if z > 0.01))
-    for z in levels:
-        for (pa, pb) in (((wx0, wy0), (wx1, wy0)), ((wx1, wy0), (wx1, wy1)), ((wx1, wy1), (wx0, wy1)), ((wx0, wy1), (wx0, wy0))):
-            # only along the landings' edges (the flights' own balustrades cover the sides' middles)
-            Lr = math.hypot(pb[0] - pa[0], pb[1] - pa[1])
-            t = ((pb[0] - pa[0]) / Lr, (pb[1] - pa[1]) / Lr)
-            for (s0, s1) in ((0.0, (Lr - G.TW_STEPS * G.TW_TREAD) / 2.0), ((Lr + G.TW_STEPS * G.TW_TREAD) / 2.0, Lr)):
-                qa = (pa[0] + t[0] * s0, pa[1] + t[1] * s0)
-                qb = (pa[0] + t[0] * s1, pa[1] + t[1] * s1)
-                nin = (t[1], -t[0])                    # into the well
-                obox(m, CREAM, ((qa[0] + qb[0]) / 2 - nin[0] * 0.06, (qa[1] + qb[1]) / 2 - nin[1] * 0.06, z + 0.45),
-                     (t[0], t[1], 0.0), (nin[0], nin[1], 0.0), ((s1 - s0) / 2.0, 0.06, 0.45))
-                tube(m, GOLD, [(qa[0] - nin[0] * 0.06, qa[1] - nin[1] * 0.06, z + 0.95), (qb[0] - nin[0] * 0.06, qb[1] - nin[1] * 0.06, z + 0.95)],
-                     0.06, n=8)
+    # r36 (the owner: "elevators to upper floors instead of stairs"): no spiral -- a lift's lobby at the foyer's level and
+    # at every tier: a carpeted floor (its cream underside the ceiling of the lobby under it) round the lift's shaft (the
+    # shaft's walls, the lift and its landings: build30_theater.py), a gilded skirting along the walls
+    rects = G.tower_lobby_rects()
+    for L in G.TIER_L:
+        for (x0, x1, y0, y1) in rects:
+            floor_cells(m, CARPET, x0, x1, y0, y1, L, 1.2)
+            floor_cells(m, CREAM, x0, x1, y0, y1, L - G.TW_LOBBY_T, 3.0, up=False)
+        # the slab's open edge along the lift's front (the shaft stands on it: hidden) -- none; its gilded edge band where it
+        # meets the walls (a skirting on the walls, 0.12 m tall)
+    for z in (0.0,) + tuple(G.TIER_L):
+        x_s = TOWER_DOOR_X[1] if z < 0.01 else xi0          # (the foyer's door at the ground floor's SW corner)
+        for (pa, pb, n_) in (((x_s, yi0), (xi1, yi0), (0.0, 1.0)), ((xi1, yi1), (xi0 + ch, yi1), (0.0, -1.0)),
+                             ((xi0, yi1 - ch), (xi0, yi0), (1.0, 0.0))):
+            L_ = math.hypot(pb[0] - pa[0], pb[1] - pa[1])
+            t = ((pb[0] - pa[0]) / L_, (pb[1] - pa[1]) / L_)
+            c = ((pa[0] + pb[0]) / 2 + n_[0] * 0.02, (pa[1] + pb[1]) / 2 + n_[1] * 0.02)
+            obox(m, GOLD_D, (c[0], c[1], z + 0.07), (t[0], t[1], 0.0), (n_[0], n_[1], 0.0), (L_ / 2.0, 0.02, 0.07))
 
 
 def foyer_mesh(name="cp_th_foyer"):
@@ -1414,7 +1353,42 @@ def foyer_mesh(name="cp_th_foyer"):
     # columns down the foyer's middle (the path from the bridge to the stalls between them)
     for xc in (-22.0, -10.0, 10.0, 22.0):
         _column(m, xc, -54.0, 0.0, G.FOYER_TOP)
-    # the stair towers
+    # r36 (the owner: "door way floors need fixing I can see through them"): the doorways had no floor through the walls --
+    # the bridge's door (its reveal and the hull's front: the bridge's floor ends at the hull, the foyer's at its inner
+    # face, 0.8 m apart) and the towers' doors (0.7 m: the foyer's wall to the tower's floor) -- a marble sill in each
+    floor_cells(m, MARBLE, -G.DOOR_MAIN_HW, G.DOOR_MAIN_HW, G.HULL_Y0, FY0, 0.0, 2.0)
+    for sx in (-1.0, 1.0):
+        xa, xb = sorted((sx * TOWER_DOOR_X[0], sx * TOWER_DOOR_X[1]))
+        floor_cells(m, MARBLE, xa, xb, FY1, G.TW_Y0 + G.TW_T, 0.0, 2.0)
+    # r36 (the owner: "statues in the opera lobby , little more decorations"): a red runner from the bridge's door to the
+    # stalls' doors (on into the stalls' middle aisle), gold edges, brass stanchions with velvet ropes either side (open
+    # at the columns' line and at both ends), marble plinths for the statues (two lions at the stalls' doors, four
+    # figures on the south wall between the windows: build30_theater.py puts the statues on them)
+    rw = G.stall_aisle_w(-90.0) / 2.0
+    y_run = G.RC[1] - _aisle_runner_end(-90.0)          # where the stalls' middle aisle's runner ends (it goes on there)
+    floor_cells(m, CARPET, -rw, rw, G.HULL_Y0, y_run, 0.012, 1.2)
+    for sx in (-1.0, 1.0):
+        abox(m, GOLD, sx * rw - 0.03, sx * rw + 0.03, G.HULL_Y0, y_run, 0.0, 0.016)
+    for (ya, yb) in G.FOYER_STANCHION_RUNS:
+        n_p = max(1, int(round((yb - ya) / 2.5)))
+        for sx in (-1.0, 1.0):
+            x = sx * G.FOYER_STANCHION_X
+            posts = [ya + (yb - ya) * k / n_p for k in range(n_p + 1)]
+            for y in posts:
+                lathe(m, GOLD, [(0.0, 0.0), (0.17, 0.0), (0.17, 0.025), (0.06, 0.07), (0.035, 0.1), (0.035, 0.88), (0.05, 0.9),
+                                (0.06, 0.93), (0.05, 0.97), (0.0, 0.985)], n=16, center=(x, y, 0.0))
+            for y0, y1 in zip(posts, posts[1:]):
+                pts = []
+                for k in range(9):
+                    u = k / 8.0
+                    pts.append((x, y0 + (y1 - y0) * u, 0.9 - 0.16 * math.sin(math.pi * u)))
+                tube(m, VELVET, pts, 0.028, n=8)
+    for (px, py, w, h) in G.FOYER_PLINTHS:
+        abox(m, MARBLE_G, px - w / 2.0, px + w / 2.0, py - w / 2.0, py + w / 2.0, 0.0, h - 0.08)
+        abox(m, GOLD_D, px - w / 2.0 - 0.04, px + w / 2.0 + 0.04, py - w / 2.0 - 0.04, py + w / 2.0 + 0.04, 0.0, 0.1)
+        abox(m, GOLD, px - w / 2.0 - 0.05, px + w / 2.0 + 0.05, py - w / 2.0 - 0.05, py + w / 2.0 + 0.05, h - 0.08, h - 0.02)
+        abox(m, MARBLE_W, px - w / 2.0 - 0.02, px + w / 2.0 + 0.02, py - w / 2.0 - 0.02, py + w / 2.0 + 0.02, h - 0.02, h)
+    # the stair towers (r36: the lifts' lobbies)
     east = Mesh("east")
     _tower(east)
     merge_into(m, east)

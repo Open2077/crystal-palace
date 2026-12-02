@@ -380,6 +380,39 @@ end
 check(("the busiest poker room (%d full tables): %d props, never over the budget; the player's own table whole (%d)"):format(busy, propCount(), mine),
     busy >= 3 and propCount() <= 230 and propCount() >= 150 and mine >= 7 * 15 + 5 and H.find("the budget of 230 is full") ~= nil,
     { busy, propCount(), mine })
+-- ============================================================================================ r36: the slot machines
+server("cp_games:left", { why = "test", chips = 5000 })
+run(300)
+local SLOT
+for _, t in ipairs(D.tables) do if t.game == "slots" and t.theme == "crystal" then SLOT = t break end end
+-- at the machine's stool: the prompt names its game and its stakes; no slot machine is followed (only its player's)
+ME = { x = SLOT.seats[1].x + 0.2, y = SLOT.seats[1].y, z = SLOT.z }
+local pmark = page and #page.sent + 1 or 1
+local smark = #sent + 1
+run(1500)
+local hint = pageSent("hint", pmark)
+check("r36 slots: at a machine's stool the prompt says Play - CRYSTAL FORTUNE, its stakes (10 - 2,000)", hint and hint.show and
+    hint.game == "slots" and hint.title == "CRYSTAL FORTUNE" and hint.limits == "stakes 10 - 2,000", hint and (tostring(hint.title) .. " / " .. tostring(hint.limits)))
+local wl = lastSent("cp_games:watch", smark)
+local anySlot = false
+for _, id in ipairs(wl or {}) do if byId[id] and byId[id].game == "slots" then anySlot = true end end
+check("r36 slots: the machines round the player are not followed (the list sent to the server has none)", not anySlot, wl)
+keys.cp_games_use.fn()
+local sitReq = lastSent("cp_games:sit", smark)
+check("r36 slots: E asks for the machine's one seat", sitReq and sitReq.table == SLOT.id and sitReq.seat == 1)
+server("cp_games:seated", { table = SLOT.id, seat = 1, game = "slots", chips = 5000, posed = true, pose = "barsit" })
+run(300)
+local seatedMsg = pageSent("seated", pmark)
+check("r36 slots: seated: the screen is told the machine's game", seatedMsg and seatedMsg.game == "slots" and seatedMsg.title == "CRYSTAL FORTUNE")
+-- the camera: over the shoulder onto the machine's screen (in front of the face, looking at it)
+local cam = cams[cams.active]
+local fx, fy = -math.sin(math.rad(SLOT.yaw)), math.cos(math.rad(SLOT.yaw))
+local out_ = cam and ((cam.pos.x - SLOT.x) * fx + (cam.pos.y - SLOT.y) * fy) or -1
+local lookAt = cam and math.sqrt((cam.look.x - SLOT.x) ^ 2 + (cam.look.y - SLOT.y) ^ 2) or 99
+check("r36 slots: the seat camera stands in front of the machine (1.0-1.4 m out, over the stool) and looks at its screen",
+    cam and out_ > 1.0 and out_ < 1.4 and lookAt < 0.05 and math.abs(cam.look.z - (SLOT.z + 1.30)) < 0.01, { out_, lookAt })
+server("cp_games:left", { why = "test", chips = 5000 })
+run(300)
 check("the client logged no errors", errors() == 0, H.find("ERROR") and H.logs[H.find("ERROR")])
 return results
 end

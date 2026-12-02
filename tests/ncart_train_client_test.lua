@@ -191,7 +191,7 @@ local function d3(a, b) return math.sqrt((a.x - b.x) ^ 2 + (a.y - b.y) ^ 2 + (a.
 
 H.run(H.now + 1000)
 check("r30 ncart client: the start line (the V key too)", H.find(
-    "ncart: 0%.30%.0: 4 lines, 24 stations; trains as this game's props; the list NativeUI; the prompt card; key E ok, V ok") ~= nil)
+    "ncart: 0%.31%.0: 4 lines, 24 stations; trains as this game's props; the list NativeUI; the prompt card; key E ok, V ok") ~= nil)
 -- onto Table Games' platform: the clock is asked, the trains come out
 local b = N.stations.NC2.board
 player.x, player.y, player.z = b.x, b.y, b.z
@@ -284,7 +284,7 @@ check("r30 ncart client: the end: the ride over (the view let go once), the stri
     view.deactivations == 1 and count(cams) == 0 and puppet.visible == true and d.model.mode == "" and
     H.find("ride #11 over: skipped to the destination") ~= nil, view.deactivations)
 
--- 2. another line: Champagne Bar -> Resort Lobby (the train elevator's car runs alone, a fade at the change)
+-- 2. another line: Champagne Bar -> Resort Lobby (the train elevator's car runs alone; r36: on by itself onto the Resort Line)
 b = N.stations.NC5.board
 player.x, player.y, player.z = b.x, b.y, b.z
 H.run(H.now + 1500)
@@ -311,16 +311,26 @@ check("r31 ncart client: in the train elevator the lift table rides under the ca
     .. "floor) on its deck (6 x 24 m, 0.62 m under)", pp.kind == "lift" and #deck == 1 and #track == 1 and deck[1].collision == false
     and track[1].collision == false and math.abs(deck[1].pos.z - (fz - 0.62)) < 0.3 and math.abs(track[1].pos.z - (fz - 0.305)) < 0.3,
     { deck = deck[1] and deck[1].pos, track = track[1] and track[1].pos, fz = fz })
-local joinT = sch.legs[#sch.legs].t0
-H.run(H.now + math.floor((joinT - nowT()) * 1000) - 200)
-check("r30 ncart client: a fade just before the change of trains (logged)", #fades == fadesBefore + 1 and fades[#fades].kind == "fade"
-    and H.find("ride #12: changing into train %d of the Resort Line") ~= nil, #fades - fadesBefore)
-H.run(H.now + 1500)
+-- r36: onto the Resort Line the car goes on by itself (backing past the turnout, changing ends, running on): no change
+-- of trains, no fade
+local iBack
+for i, g in ipairs(sch.legs) do if g.kind == "back" then iBack = i end end
+local runL = sch.legs[iBack + 2]
+H.run(H.now + math.floor(((runL.t0 + runL.t1) / 2 - nowT()) * 1000))
+pp = NC.rideAt(sch, nowT())
+shell = byModel("public_train_a")
+alone = 0
+for _, pr in ipairs(shell) do if math.sqrt((pr.pos.x - pp.x) ^ 2 + (pr.pos.y - pp.y) ^ 2) < 12 then alone = alone + 1 end end
 local tk = byModel("railtrack_a_trough_single")
-check("r31 ncart client: in the Resort Line's train the car is in a train again (logged); the lift table left in the Resort Line's "
-    .. "bay (logged)", H.find("ride #12: the car is in a train again") ~= nil and NC.rideAt(sch, nowT()).kind == "line" and #tk == 1
-    and math.abs(tk[1].pos.z - (NC.lift.landings.RS - 0.305)) < 0.5 and H.find("ride #12: the lift table left in the bay") ~= nil,
-    tk[1] and tk[1].pos)
+check("r36 ncart client: on the Resort Line the car runs on by itself (its own unit at it), no fade on the way (no change of "
+    .. "trains); the lift table left in the Resort Line's bay (logged)", pp.kind == "run" and pp.link == true and alone == 3 and
+    #fades == fadesBefore and H.find("changing into train") == nil and #tk == 1 and
+    math.abs(tk[1].pos.z - (NC.lift.landings.RS - 0.305)) < 0.5 and H.find("ride #12: the lift table left in the bay") ~= nil,
+    { kind = pp.kind, alone = alone, fades = #fades - fadesBefore, join = sch.join })
+H.run(H.now + math.floor((runL.t1 - nowT()) * 1000) + 500)
+check("r36 ncart client: ...to the end of its run (" .. tostring(sch.join) .. "): still no fade, the car where the schedule says",
+    #fades == fadesBefore and (sch.join == "express" and NC.rideAt(sch, nowT()).kind == "run" or NC.rideAt(sch, nowT()).kind == "line"),
+    { fades = #fades - fadesBefore, kind = NC.rideAt(sch, nowT()).kind })
 
 -- 3. the view taken away and not given back: lost, told to the server
 view.held, view.active, view.refuse = false, nil, "camera_unavailable"

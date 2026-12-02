@@ -122,6 +122,8 @@ local moves = {}        -- playerId -> how many moves this resource has started 
 --- How many moves crystal_palace has started for a player: a change means one of ours (shuttle, hotel, guard, /cp_*)
 --- moved them, not another resource.
 function CrystalPalace.movesOf(playerId) return moves[tonumber(playerId) or -1] or 0 end
+--- r36: where the palace is moving a player now (the move's label), or nil -- the spawn menu waits for it to end.
+function CrystalPalace.travelling(playerId) return travelling[tonumber(playerId) or -1] end
 
 local function remember(entry)
     history[#history + 1] = entry
@@ -575,6 +577,25 @@ RegisterNetEvent("crystal_palace:hello", function(info)
     if pos and CrystalPalace.onStation(pos) then skyFor(id, true, "game asked on the station") end
     if debugOn[id] then TriggerClientEvent("crystal_palace:debug", id, true) end
 end)
+
+-- r36: a game asks which base-game pieces stay off (client/vanilla.lua): config.vanilla
+local vanillaAsked = {}
+RegisterNetEvent("crystal_palace:vanilla?", function(info)
+    local id = tonumber(source)
+    if not id then return end
+    local v = cfg.vanilla or {}
+    local policy = { questTracker = v.questTracker == true, radioport = v.radioport == true, metroGates = v.metroGates == true,
+                     metroTrains = v.metroTrains == true, trainScanMs = tonumber(v.trainScanMs) or 1000 }
+    TriggerClientEvent("crystal_palace:vanilla", id, policy)
+    if not vanillaAsked[id] then
+        vanillaAsked[id] = true
+        log("vanilla: player %d's game (%s) told: quest tracker %s, radioport %s, the metro gates' prompts %s, the base "
+            .. "game's trains %s", id, type(info) == "table" and tostring(info.v) or "?", policy.questTracker and "on" or "off",
+            policy.radioport and "on" or "off", policy.metroGates and "on" or "off",
+            policy.metroTrains and "on" or "off (removed round every player)")
+    end
+end)
+AddEventHandler("playerDropped", function() local id = tonumber(source) if id then vanillaAsked[id] = nil end end)
 
 -- Every minute: who is where on the station (server positions, independent of what the games report), and the
 -- guards checked again from the server's side (a game that never reports cannot dodge them).

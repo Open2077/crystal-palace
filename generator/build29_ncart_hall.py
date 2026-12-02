@@ -158,38 +158,44 @@ def build_hall(LN, S, E, nm):
         "sectors": [(sector_of(dx_ - into[0] * 1.5, dy_ - into[1] * 1.5, z_f + 1.0) or {}).get("id"), "NCE" + S.id[2:]],
         "element": oid})
     NCE["doors"].append(did)
-    # the stairs: as the ring lines' -- from the platform straight out, coming up in the hall
-    F = _AxE(S.xy(0.0, 0.0), S.N)
-    half, c = NCE_HALF, -E["s_k"]
-    p.folder("CP NCART %s %s %s hall (r29b)" % (LN["name"], S.id, S.name), LN["color"])
-    hole_s = nce_box_obb(S, E["s_k"] - half, E["s_k"] + half, E["t_op"], E["t_top"])
-    cut = nce_cut_floor(p, hole_s, z_f, S.name)
-    run, a_top, z_top, TB = nce_turned_bottom(S, E, F, c, z_p, nm)      # r31: the last flight turned along the platform
-    assert abs(z_top - z_f) < 1e-6
-    t_b = NC_BACK_T + 0.2
-    for sg in (-1, 1):
-        nce_wall(F.xy(NC_BACK_T, c + sg * half), F.xy(E["t_top"] + 0.02, c + sg * half), z_p - 0.6, z_f - 0.08 - (z_p - 0.6),
-                 (-F.b[0] * sg, -F.b[1] * sg), nm + " stair wall")
-    nce_floor_rect(F, NC_BACK_T, E["t_top"], c - half, c + half, z_p - 0.04, nm + " stair well floor", collision=False)
-    nce_wall(F.xy(E["t_top"] + 0.02, c - half - 0.02), F.xy(E["t_top"] + 0.02, c + half + 0.02), z_p - 0.6,
-             z_f - 0.08 - (z_p - 0.6), (-F.a[0], -F.a[1]), nm + " stair end wall")
-    _ceiling_over(F, run, c - half, c + half, t_b - 0.25, E["t_op"], nm)
-    z_c8 = z_p + (NC_BACK_T - E["t_foot"]) * E["slope"] + NCE_HEAD
-    nce_wall(S.xy(E["s_k"] - half - NCE_SKIN, NC_BACK_T), S.xy(E["s_k"] + half + NCE_SKIN, NC_BACK_T), z_c8 - 0.05,
-             LN["z"]["ceil"] + 0.35 - z_c8, (-S.N[0], -S.N[1]), nm + " stair lintel", collision=False)
-    for k_ in range(8):
-        a_l = E["t_foot"] + 4.5 + 6.0 * k_                    # r31: from the landing up
-        zl = z_p + (a_l - E["t_foot"]) * E["slope"] + NCE_HEAD - 0.35
-        if a_l > E["t_top"] or zl > z_f - 0.4:
-            break
-        nce_light(F, a_l, c, zl, nm + " stair lamp", intensity=650, radius=6.5)
-    # round the opening: a glass balustrade (both sides and the near end), the stairs' sides on the floor
-    for (ta, ca_), (tb, cb_) in (((E["t_op"], c - half), (E["t_top"], c - half)), ((E["t_op"], c + half), (E["t_top"], c + half)),
-                                 ((E["t_op"], c - half), (E["t_op"], c + half))):
-        pa, pb = F.xy(ta, ca_), F.xy(tb, cb_)
-        dv = _unitN((pb[0] - pa[0], pb[1] - pa[1]))
-        chord_wall(pa, pb, z_f, wall_rows(GLASS_RAIL, RAIL_H, RAIL_H), (-dv[1], dv[0]), name=nm + " hall balustrade",
-                   collision=True, coll_depth=0.08)
+    if E.get("lift"):
+        # r36: a lift instead of the stairs (build36_ncart_lifts.py): against the hall's outer wall, its door into the hall;
+        # the passage to it from the platform
+        p.folder("CP NCART %s %s %s hall (r29b)" % (LN["name"], S.id, S.name), LN["color"])
+        lift_boxes, lift_x, lift_rm, cut = ncl_hall_lift(LN, S, E, nm, HZ)
+    else:
+        # the stairs: as the ring lines' -- from the platform straight out, coming up in the hall
+        F = _AxE(S.xy(0.0, 0.0), S.N)
+        half, c = NCE_HALF, -E["s_k"]
+        p.folder("CP NCART %s %s %s hall (r29b)" % (LN["name"], S.id, S.name), LN["color"])
+        hole_s = nce_box_obb(S, E["s_k"] - half, E["s_k"] + half, E["t_op"], E["t_top"])
+        cut = nce_cut_floor(p, hole_s, z_f, S.name)
+        run, a_top, z_top, TB = nce_turned_bottom(S, E, F, c, z_p, nm)      # r31: the last flight turned along the platform
+        assert abs(z_top - z_f) < 1e-6
+        t_b = NC_BACK_T + 0.2
+        for sg in (-1, 1):
+            nce_wall(F.xy(NC_BACK_T, c + sg * half), F.xy(E["t_top"] + 0.02, c + sg * half), z_p - 0.6, z_f - 0.08 - (z_p - 0.6),
+                     (-F.b[0] * sg, -F.b[1] * sg), nm + " stair wall")
+        nce_floor_rect(F, NC_BACK_T, E["t_top"], c - half, c + half, z_p - 0.04, nm + " stair well floor", collision=False)
+        nce_wall(F.xy(E["t_top"] + 0.02, c - half - 0.02), F.xy(E["t_top"] + 0.02, c + half + 0.02), z_p - 0.6,
+                 z_f - 0.08 - (z_p - 0.6), (-F.a[0], -F.a[1]), nm + " stair end wall")
+        _ceiling_over(F, run, c - half, c + half, t_b - 0.25, E["t_op"], nm)
+        z_c8 = z_p + (NC_BACK_T - E["t_foot"]) * E["slope"] + NCE_HEAD
+        nce_wall(S.xy(E["s_k"] - half - NCE_SKIN, NC_BACK_T), S.xy(E["s_k"] + half + NCE_SKIN, NC_BACK_T), z_c8 - 0.05,
+                 LN["z"]["ceil"] + 0.35 - z_c8, (-S.N[0], -S.N[1]), nm + " stair lintel", collision=False)
+        for k_ in range(8):
+            a_l = E["t_foot"] + 4.5 + 6.0 * k_                    # r31: from the landing up
+            zl = z_p + (a_l - E["t_foot"]) * E["slope"] + NCE_HEAD - 0.35
+            if a_l > E["t_top"] or zl > z_f - 0.4:
+                break
+            nce_light(F, a_l, c, zl, nm + " stair lamp", intensity=650, radius=6.5)
+        # round the opening: a glass balustrade (both sides and the near end), the stairs' sides on the floor
+        for (ta, ca_), (tb, cb_) in (((E["t_op"], c - half), (E["t_top"], c - half)), ((E["t_op"], c + half), (E["t_top"], c + half)),
+                                     ((E["t_op"], c - half), (E["t_op"], c + half))):
+            pa, pb = F.xy(ta, ca_), F.xy(tb, cb_)
+            dv = _unitN((pb[0] - pa[0], pb[1] - pa[1]))
+            chord_wall(pa, pb, z_f, wall_rows(GLASS_RAIL, RAIL_H, RAIL_H), (-dv[1], dv[0]), name=nm + " hall balustrade",
+                       collision=True, coll_depth=0.08)
     # the hall's furniture: the NCART sign facing the door, the line's colour, benches, plants, light
     cxh, cyh = P((a0 + a1) / 2.0, 424.0)
     sxy = P(th_o, 423.0)
@@ -212,6 +218,26 @@ def build_hall(LN, S, E, nm):
         lx_, ly_ = P(th_d + toward_d * _mH.degrees(0.6 / r_l), r_l)
         p.light((lx_, ly_, z_f + 2.9), 220, 3.5, color=lc, name=nm + " hall door lamp")
     nce_cut_strips((dx_, dy_, FRAME_OUTER / 2.0 + 0.05, 0.6, outw(th_d)[0], outw(th_d)[1]), z_f, S.name)
+    if E.get("lift"):
+        # the record and the sectors (the hall; the passage and the shaft under it)
+        sec = {"id": "NCE" + S.id[2:], "name": "NCART %s hall" % S.name, "kind": "ring", "a0": round(min(a0, a1), 3),
+               "a1": round(max(a0, a1), 3), "r0": 410.5, "r1": 438.5, "z0": round(z_f - 1.0, 3), "z1": round(z_f + HZ + 0.3, 3)}
+        SECTORS.insert(0, sec)
+        ncl_sectors(S, E, lift_boxes, "NCART %s hall's lift" % S.name)
+        ox, oy = dx_ - into[0] * 1.2, dy_ - into[1] * 1.2
+        rec_ = lift_x["lift_rec"]
+        out = {"kind": "hall", "sector": sec["id"], "door": did, "lift": rec_["key"],
+               "door_pos": [round(ox, 3), round(oy, 3), round(z_f, 3), round(heading_of(into), 2)],
+               "booth": [rec_["x"], rec_["y"], round(z_f, 3), round(heading_of(rec_["face"]), 2)],
+               "foot": lift_x["foot"], "exit": lift_x["exit"], "passage": lift_x["passage"],
+               "keep": [round(E["keep"][0], 3), round(E["keep"][1], 3)],
+               "gap": [round(E["gap"][0], 3), round(E["gap"][1], 3)], "removed": lift_rm, "floor_cut": cut,
+               "rise": round(z_f - z_p, 3), "moved": E["lift"]["moved"],
+               "hall": {"a0": a0, "a1": a1, "door_wall_pieces": len(gone), "door_wall_boxes_cut": cut_boxes}}
+        _logE("%s %s: a hall over the gap %.2f..%.2f deg (the wing's corridor's end wall: %d piece(s) rebuilt round the door %s, "
+              "%d collision box(es) cut); r36: its lift against the hall's outer wall" % (
+                  S.id, S.name, a0, a1, len(gone), did, cut_boxes))
+        return out
     nce_gate(S, TB["s_gate"], TB["t_mid"], z_p, nm, along_s=True)       # r31: at the turned flight's foot
     # the record and the sector (the hall and the stairs under it)
     fx, fy = S.xy(TB["s_foot"] + TB["turn"] * 0.6, TB["t_mid"])

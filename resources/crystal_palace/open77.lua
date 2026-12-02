@@ -1,5 +1,5 @@
 resource "crystal_palace"
-version "0.30.0"
+version "0.31.0"
 auto_start true
 
 -- The station's geometry (shared/station.lua, generated with the world build) runs on both sides: the server logs and
@@ -12,6 +12,8 @@ shared_script "shared/ncart.lua"
 -- six lines, one train each, on the same clock
 shared_script "shared/citycart_data.lua"
 shared_script "shared/citycart.lua"
+-- r36: the Holo Opera House's seats as places to sit (its runs of seats from the layout)
+shared_script "shared/opera.lua"
 server_script "shared/config.lua"
 server_script "server/main.lua"
 server_script "server/spawn.lua"
@@ -33,6 +35,10 @@ server_script "server/clock.lua"
 server_script "server/ncart.lua"
 -- r33: NCART in Night City: journeys (the legs, the changes), the seats, the rider in the train
 server_script "server/citycart.lua"
+-- r36: the palace's music (YouTube links per palace, floor and sector; the staff's panel)
+server_script "server/music.lua"
+-- r36: the opera's seats are solid: E takes the nearest free one (the chair posture), E again stands up
+server_script "server/opera.lua"
 server_script "server/brendan_lines.lua"
 server_script "server/brendan_voice.lua"
 server_script "server/brendan.lua"
@@ -58,6 +64,10 @@ client_script "client/citycart.lua"
 -- r29: the palace's map at its map boards (and /palacemap): one picture a level, a "you are here" marker
 client_script "client/maps.lua"
 client_script "client/brendan.lua"
+client_script "client/vanilla.lua"            -- r36: the quest tracker, the radioport, the metro gates' prompts off
+client_script "client/spawn.lua"              -- r36: the spawn menu (the server offers it on every join)
+client_script "client/music.lua"              -- r36: the palace's music (a hidden YouTube player; the staff's panel)
+client_script "client/opera.lua"              -- r36: the opera's seats (a card on the nearest, E sits down / stands up)
 client_script "client/airlock.lua"
 client_script "client/scanners.lua"
 -- r28b.2: the CCTV view (the dome's prompt, the scripted camera at a camera's lens, the overlay)
@@ -67,7 +77,7 @@ client_script "client/cctv.lua"
 -- r26: the airlock's sounds (the announcer, Windows' text-to-speech made a PA; the vent, the release and the seal,
 -- synthesized); r26b: each game plays them on the server's cue (client/airlock.lua); r26c: Brendan's voice -- every line he
 -- says has its clip (server/brendan_voice.lua), played at the machine by each game near (client/brendan.lua)
-files { "ui/monitor.rml", "ui/zone.rml", "ui/cctv.rml", "ui/ncart.rml", "ui/ncart_board.rml", "ui/ncart_car.rml", "ui/citycart.rml", "ui/map.rml", "ui/maps/*.png", "audio/brendan/*.mp3",
+files { "ui/monitor.rml", "ui/zone.rml", "ui/cctv.rml", "ui/ncart.rml", "ui/ncart_board.rml", "ui/ncart_car.rml", "ui/citycart.rml", "ui/map.rml", "ui/spawn.rml", "ui/maps/*.png", "audio/brendan/*.mp3",
         "audio/airlock_vent.mp3", "audio/airlock_release.mp3", "audio/airlock_seal.mp3",
         "audio/airlock_pressure_zira.mp3", "audio/airlock_welcome_zira.mp3", "audio/airlock_departure_zira.mp3",
         "audio/airlock_pressure_david.mp3", "audio/airlock_welcome_david.mp3", "audio/airlock_departure_david.mp3",
@@ -78,7 +88,7 @@ files { "ui/monitor.rml", "ui/zone.rml", "ui/cctv.rml", "ui/ncart.rml", "ui/ncar
 -- for a game without Brendan's); the clips come from `files` above as open77://crystal_palace/audio/...
 -- r34: NCART's boards and car screens as a web page, when the NativeUI documents draw nothing on a world screen
 web_files { "web/brendan.html", "web/brendan.css", "web/brendan.js", "web/audio.html", "web/audio.js", "web/ncart_screen.html",
-            "web/ncart_screen.js" }
+            "web/ncart_screen.js", "web/music.html", "web/music.js" }
 web_ui_auto_create false
 
 -- players.animations.control: the shuttle's seats (the chair posture); players.life.falldamage: no fall damage while a
@@ -112,9 +122,13 @@ web_ui_auto_create false
 -- the change of trains). r31: player.travel -- the rider's own game moves the body with the car every frame
 -- (client/ncart.lua: Open77.travel.teleport, the view riding on the body); players.controls -- the mouse kept from turning the
 -- body meanwhile (Open77.players.freezeRotation).
+-- r36: world.devices -- the base game's NCART gates' prompts off (client/vanilla.lua: the DataTerm class), so a player
+-- rides this server's NCART, not the game's own metro and fast travel. session.menus -- the spawn menu waits until no other
+-- menu is on the player's screen (client/spawn.lua: Open77.session.isMenuOpen, a framework's name form or creator first).
 permissions { "players.teleport", "players.life.read", "players.life.falldamage", "players.animations.control",
               "players.screenfx", "world.environment", "network.events", "acl.read", "perspective.policy",
               "world.elevators", "elevators.read", "ui.vanilla.hud", "world.doors", "input.actions",
               "players.stats.apply", "players.damage.apply", "world.props", "audio.network", "world.effects",
               "audio.play", "camera.script", "players.local.visibility", "players.life.visibility", "players.life.ghost",
-              "players.life.freeze", "voice.manage", "screen.effects", "player.travel", "players.controls" }
+              "players.life.freeze", "voice.manage", "screen.effects", "player.travel", "players.controls", "world.devices", "session.menus",
+              "vehicles.read", "vehicles.adopt" }

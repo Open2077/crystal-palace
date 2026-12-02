@@ -18,7 +18,7 @@
 -- keep their places on the clock. Only A meets the train elevator's spur: a ride to another line boards train 1.
 -- Pure Lua: no native is called here. Both sides load it after shared/station.lua.
 CrystalPalace = CrystalPalace or {}
-local NC = { VERSION = "0.29.0", EPOCH = 1790000000, ok = false, lines = {}, stations = {}, order = {} }
+local NC = { VERSION = "0.31.0", EPOCH = 1790000000, ok = false, lines = {}, stations = {}, order = {} }
 CrystalPalace.ncart = NC
 local LY = CrystalPalace.layout and CrystalPalace.layout.ncart
 NC.layout = LY
@@ -299,9 +299,12 @@ end
 -- the way. To another line that car leaves its train at the line's turnout (the train elevator's spur), runs up the spur
 -- to the bay, the traverser takes it into the lift (r31: no turntable -- a 20.7 m car turning in the 8 m wide shaft
 -- swept through its walls; it rides up or down facing the way it came and runs BACKWARDS down the other spur), the other spur takes
--- it down to a hold point by the other line's turnout, and when the next train of that line passes the turnout the
--- rider changes into its last car (a cut under a fade: the spur meets the loop facing the way the trains come from)
--- and rides it to the destination. Both sides reckon every moment of it from the boarding
+-- it down to the signal by the other line's turnout -- r36: and on by itself: it backs past the turnout onto that
+-- line's loop (the spur meets it facing the way the trains come from), changes ends and runs express to the
+-- destination's platform, or behind that line's train to couple on as its third car where it stands at a station
+-- (NC.joinPlan: whichever arrives first, clear of that train all the way; r30..r35 waited at the signal for that train
+-- to pass, up to a whole cycle of the line, and cut into its last car under a fade). Both sides reckon every moment of
+-- it from the boarding
 -- train, the boarding time and the timetable: the server moves the rider's (hidden) body along, the game puts its view
 -- and its own car there.
 local TRL = (LY and LY.train) or {}
@@ -532,55 +535,274 @@ function NC.rideSchedule(fromId, toId, k, Tb, unit)
     t = t + m1.T
     -- 3. the bay, the traverser, the lift, the traverser, the other bay (r31: the car keeps facing up the spur it came up:
     --    it runs back down the other spur tail first -- `back` tells the view which way the car goes)
-    legs[#legs + 1] = { kind = "bay", z = zA, x = bay.x, hdg = 90.0, t0 = t, t1 = t + dwell }
-    t = t + dwell
+    -- 4. down the other spur to the signal by its turnout (NC.HOLD m up from it)
+    -- (r36: built by upTo at the lift's and the spur's speeds: again slower when the car would wait at the signal)
+    local tStart3, nLegs3, nMarks3 = t, #legs, #marks
     local tr = math.abs((bay.liftX or bay.x) - bay.x)
     local tT = runTime(tr, math.min(aS, 1.0), vT)
-    legs[#legs + 1] = { kind = "traverse", z = zA, xa = bay.x, xb = bay.liftX or bay.x, hdg = 90.0, t0 = t, t1 = t + tT,
-                        a = math.min(aS, 1.0), v = vT }
-    t = t + tT
     local dz = math.abs(zB - zA)
-    local tL = runTime(dz, aL, vL)
-    legs[#legs + 1] = { kind = "lift", za = zA, zb = zB, x = bay.liftX or bay.x, t0 = t, t1 = t + tL, dz = dz, a = aL, v = vL }
-    mark(t, "lift", ("Train elevator: %s to the %s"):format(zB > zA and "up" or "down", lb.name))
-    t = t + tL
-    legs[#legs + 1] = { kind = "traverse", z = zB, xa = bay.liftX or bay.x, xb = bay.x, hdg = 90.0, back = true, t0 = t,
-                        t1 = t + tT, a = math.min(aS, 1.0), v = vT }
-    t = t + tT
-    legs[#legs + 1] = { kind = "bay", z = zB, x = bay.x, hdg = 90.0, back = true, t0 = t, t1 = t + dwell }
-    t = t + dwell
-    -- 4. down the other spur to the hold point by its turnout
     local stopB = tonumber(sb.def.stop) or (sb.L - 14.0)
-    local m2 = NC.motion(stopB - NC.HOLD, 0.0, 0.0, vS, aS)
-    legs[#legs + 1] = { kind = "spur", line = lb.id, t0 = t, t1 = t + m2.T, motion = m2, d0 = stopB, dir = -1 }
-    mark(t, "spur", ("Under the %s"):format(sb.def.walkway or "walkway"))
-    t = t + m2.T
-    -- 5. wait at the hold point for the next train of that line to pass the turnout: the rider changes into its last
-    --    car (the spur meets the loop facing the way the trains come from: the change is a cut, under a fade)
-    local function passAfter(kk, T0)
-        local s0 = NC.trainAt(lb.id, kk, T0).s
-        local D2 = (sb.def.junction - (s0 - rearBack())) % lb.L
-        if D2 < 0.5 then D2 = D2 + lb.L end
-        return NC.timeAfter(lb.id, kk, T0, D2)
+    local D2 = stopB - NC.HOLD
+    local function upTo(vLift, vSpur)
+        for i = #legs, nLegs3 + 1, -1 do legs[i] = nil end
+        for i = #marks, nMarks3 + 1, -1 do marks[i] = nil end
+        local t3 = tStart3
+        legs[#legs + 1] = { kind = "bay", z = zA, x = bay.x, hdg = 90.0, t0 = t3, t1 = t3 + dwell }
+        t3 = t3 + dwell
+        legs[#legs + 1] = { kind = "traverse", z = zA, xa = bay.x, xb = bay.liftX or bay.x, hdg = 90.0, t0 = t3, t1 = t3 + tT,
+                            a = math.min(aS, 1.0), v = vT }
+        t3 = t3 + tT
+        local tL = runTime(dz, aL, vLift)
+        legs[#legs + 1] = { kind = "lift", za = zA, zb = zB, x = bay.liftX or bay.x, t0 = t3, t1 = t3 + tL, dz = dz, a = aL,
+                            v = vLift }
+        mark(t3, "lift", ("Train elevator: %s to the %s"):format(zB > zA and "up" or "down", lb.name))
+        t3 = t3 + tL
+        legs[#legs + 1] = { kind = "traverse", z = zB, xa = bay.liftX or bay.x, xb = bay.x, hdg = 90.0, back = true, t0 = t3,
+                            t1 = t3 + tT, a = math.min(aS, 1.0), v = vT }
+        t3 = t3 + tT
+        legs[#legs + 1] = { kind = "bay", z = zB, x = bay.x, hdg = 90.0, back = true, t0 = t3, t1 = t3 + dwell }
+        t3 = t3 + dwell
+        local m2 = NC.motion(D2, 0.0, 0.0, vSpur, aS)
+        legs[#legs + 1] = { kind = "spur", line = lb.id, t0 = t3, t1 = t3 + m2.T, motion = m2, d0 = stopB, dir = -1 }
+        mark(t3, "spur", ("Under the %s"):format(sb.def.walkway or "walkway"))
+        return t3 + m2.T
+    end
+    t = upTo(vL, vS)
+    -- 5. r36: onto the other line by itself -- its own way, not a change of trains. r31..r35 waited at the signal for
+    --    that line's train 1 (the only one on the spur's track A) to pass the turnout, up to a whole cycle of the line
+    --    (4..6.5 min), then cut into its last car under a fade (the owner: "towards the end of the ride on the train it
+    --    seams to be stopping and freezing saying waiting for penthouse line next then afterawile the screen goes black
+    --    and the cart starts again fix fully in the right way"). Now the car backs down the spur past the turnout onto
+    --    the loop (the spur meets it facing the way the trains come from), changes ends and runs on by itself: express to
+    --    the destination's platform when the line is clear for it, or behind that line's train to couple on as its third
+    --    car at a station where it stands, then on with it -- whichever arrives first; it waits at the signal only while
+    --    that train is about to pass the turnout. No cut, no fade.
+    local join = NC.joinPlan(lb.id, sb.def.junction, b.index, t, u)
+    if not join then return nil, "the timetable has no way onto the " .. lb.name end
+    -- ... and the car keeps moving: a wait at the signal is taken up first by a slower run down the spur (to NC.SLOW_SPUR
+    -- m/s), then by a slower lift (to NC.SLOW_LIFT); only what is left of it stands at the signal
+    local W = join.go - NC.SIGNAL_S - t
+    if W > 0.5 then
+        local tS0, tS1 = NC.motion(D2, 0.0, 0.0, vS, aS).T, NC.motion(D2, 0.0, 0.0, math.min(vS, NC.SLOW_SPUR), aS).T
+        local tL0, tL1 = runTime(dz, aL, vL), runTime(dz, aL, math.min(vL, NC.SLOW_LIFT))
+        local eS = math.min(W, math.max(0.0, tS1 - tS0))
+        local eL = math.min(W - eS, math.max(0.0, tL1 - tL0))
+        t = upTo(NC.cruiseFor(dz, aL, tL0 + eL, vL), NC.cruiseFor(D2, aS, tS0 + eS, vS))
+        sch.slowed = { spur = eS, lift = eL, left = math.max(0.0, join.go - NC.SIGNAL_S - t) }
+    end
+    if join.go > t + 0.05 then
+        legs[#legs + 1] = { kind = "hold", line = lb.id, d = NC.HOLD, t0 = t, t1 = join.go }
+        if join.go - t >= 4.0 then mark(t, "hold", ("Waiting for the signal onto the %s"):format(lb.name)) end
+    end
+    for _, g in ipairs(join.legs) do legs[#legs + 1] = g end
+    mark(join.go, "line", ("Onto the %s"):format(lb.name))
+    for _, m in ipairs(join.marks) do mark(m.at, m.kind, m.text) end
+    sch.join, sch.k2 = join.how, nil
+    sch.T1 = join.T1
+    return sch
+end
+
+-- ------------------------------------------------------------------ r36: the link car on the other line by itself
+-- Every place on a line's track A as a car's middle s: the chord between two points 6.5 m either side (its bogies)
+local function carOnLoop(lineId, s)
+    local ax, ay = NC.pointAt(lineId, s - 6.5, 1)
+    local bx, by = NC.pointAt(lineId, s + 6.5, 1)
+    local dx, dy = bx - ax, by - ay
+    local l = math.sqrt(dx * dx + dy * dy)
+    if l < 1e-6 then dx, dy, l = 1, 0, 1 end
+    return (ax + bx) / 2, (ay + by) / 2, atan2d(dy / l, dx / l)
+end
+NC.carOnLoop = carOnLoop
+
+NC.REV = 16.0          -- the car backs this far past the turnout onto the loop (its nose clear of the spur), then
+NC.TURN_S = 3.0        -- ... stands this long (the driver changes ends) and runs on nose first
+NC.REV_V = 6.0         -- backing down the spur and onto the loop at most this fast (m/s)
+NC.GAP_M = 14.0        -- the car keeps at least this far from that line's train (its ends) while it runs alone
+NC.GAP_END = 6.0       -- ... and this far as it stands at the platform at the end (the ride over, the screen black)
+NC.SIGNAL_S = 2.0      -- at least this long at the signal before it goes
+NC.WAIT_MAX = 150.0    -- the plans tried: going at the signal within this long
+NC.SLOW_SPUR = 5.0     -- a wait at the signal taken up by running down the spur as slowly as this (m/s) ...
+NC.SLOW_LIFT = 3.0     -- ... and by the lift as slowly as this
+
+--- the cruising speed (at most vmax) of a run of d metres from rest to rest at a that takes Tw seconds (as NC.motion and
+--- runTime reckon it: d / v + v / a while it cruises)
+function NC.cruiseFor(d, a, Tw, vmax)
+    if d <= 0 or Tw <= 0 then return vmax end
+    local disc = Tw * Tw * a * a - 4.0 * d * a
+    if disc < 0 then return vmax end                     -- shorter than it can be: as fast as it may
+    local v = (Tw * a - math.sqrt(disc)) / 2.0
+    return math.max(0.5, math.min(vmax, v))
+end
+
+--- where the car is on a join leg at T: s along track A, its speed, and whether it is still on the spur (d up it)
+local function joinS(g, T)
+    local run, v = g.motion.at(math.max(0.0, T - g.t0))
+    if g.kind == "back" then
+        if run < g.d0 then return nil, v, g.d0 - run end         -- still on the spur, d m up it
+        return g.sj - (run - g.d0), v, nil
+    end
+    return g.s0 + run, v, nil
+end
+
+local JDT = 0.25       -- the plans are checked every quarter second
+
+--- r36: the way onto line lineId for a car ready at its spur's signal at Tr (up the spur NC.HOLD m from the turnout at
+--- sj, along track A), to stop index j of that line: { go (when it leaves the signal), legs, marks, T1, how } -- the plan
+--- that arrives first of: express (alone to the platform, clear of train 1 all the way) and couple (behind train 1 to a
+--- station where it stands, on as its third car, unit NC.units, to the destination). Train 1's places and the car's are
+--- sampled once into arrays (every JDT s) and the candidates compared on them: a few hundred thousand steps at most (the
+--- server's entries have 10 million).
+function NC.joinPlan(lineId, sj, j, Tr, unit)
+    local ln = NC.lines[lineId]
+    if not ln then return nil end
+    local tk = trackOf(ln, 1)
+    local L = tk.L
+    local sDest = tk.stops[j].s
+    local sr = sj - NC.REV
+    local aS = tonumber((NC.lift and NC.lift.speed or {}).accel) or 1.0
+    local mb = NC.motion(NC.HOLD + NC.REV, 0.0, 0.0, NC.REV_V, aS)
+    local _, _, h0 = carOnLoop(lineId, sj)
+    local HL, hl = NC.units * NC.pitch / 2.0, NC.pitch / 2.0
+    local Dx = (sDest - sr) % L
+    if Dx < 1.0 then Dx = Dx + L end
+    local mx = NC.motion(Dx, 0.0, 0.0, NC.speed, NC.accel)
+    local T0 = Tr + NC.SIGNAL_S
+    -- train 1's middle s every JDT s from T0 over the horizon
+    local horizon = NC.WAIT_MAX + ln.cycle + mb.T + NC.TURN_S + mx.T + NC.ARRIVE_S + 30.0
+    local nT = math.floor(horizon / JDT) + 2
+    local tS = {}
+    for i = 0, nT do tS[i] = NC.trainAt(lineId, 1, T0 + i * JDT).s end
+    -- the car's place along the loop from leaving the signal (index 0), every JDT s: s, or false up the spur clear of the
+    -- turnout (more than 34 m up), for a forward run of motion mf; `tail` s standing at its end
+    local function profile(mf, tail)
+        local out, n = {}, math.floor((mb.T + NC.TURN_S + mf.T + tail) / JDT) + 1
+        local tb, tt = mb.T, mb.T + NC.TURN_S
+        for i = 0, n do
+            local tau = i * JDT
+            if tau < tb then
+                local run = mb.at(tau)
+                if run < NC.HOLD then
+                    local d = NC.HOLD - run
+                    out[i] = d <= 34.0 and (sj + d) or false
+                else
+                    out[i] = sj - (run - NC.HOLD)
+                end
+            elseif tau < tt then
+                out[i] = sr
+            else
+                out[i] = sr + mf.at(tau - tt)
+            end
+        end
+        return out, n
+    end
+    -- is the car clear of train 1 by gap all along, leaving the signal at sample w? (the last `near` samples: by nearGap
+    -- -- coupling on: nothing; standing at the platform as the ride ends: a train rolling in behind may close up)
+    local half, ends = L / 2.0, HL + hl
+    local function clearStep(w, prof, n, gap, lim, nearGap, step)
+        for i = 0, n, step do
+            local sc = prof[i]
+            local st = tS[w + i]
+            if not st then return false end
+            if sc then
+                local g = (i <= lim) and gap or nearGap
+                if g then
+                    local dd = (sc - st) % L                -- the car's middle from the train's, either way round
+                    if dd > half then dd = L - dd end
+                    if dd - ends < g then return false end   -- the gap between their ends (negative: one in the other)
+                end
+            end
+        end
+        return true
+    end
+    local function clearFrom(w, prof, n, gap, near, nearGap)
+        local lim = n - (near or 0)
+        return clearStep(w, prof, n, gap, lim, nearGap, 4) and clearStep(w, prof, n, gap, lim, nearGap, 1)
+    end
+    local function legsFrom(go, s1, mf)
+        local t = go
+        local g1 = { kind = "back", line = lineId, t0 = t, t1 = t + mb.T, motion = mb, d0 = NC.HOLD, sj = sj, h0 = h0 }
+        t = t + mb.T
+        local g2 = { kind = "turn", line = lineId, s = sr, t0 = t, t1 = t + NC.TURN_S }
+        t = t + NC.TURN_S
+        local g3 = { kind = "run", line = lineId, s0 = sr, s1 = s1, t0 = t, t1 = t + mf.T, motion = mf }
+        return { g1, g2, g3 }, t + mf.T
     end
     local best = nil
-    for kk = 1, lb.trains do
-        if not lb.double or kk == 1 then                    -- r32: the spur meets track A: its train
-            local Tp = passAfter(kk, t + NC.MIN_WAIT)
-            if Tp and (not best or Tp < best.Tp) then best = { k = kk, Tp = Tp } end
+    local maxW = math.floor(NC.WAIT_MAX / JDT)
+    -- express: alone to the destination's platform (its middle at the platform's), clear of train 1 until the ride is
+    -- over (and the fade after it)
+    local px, nx = profile(mx, NC.ARRIVE_S + 0.5)
+    local nearX = math.floor((NC.ARRIVE_S + 0.5 + 3.0) / JDT)
+    for w = 0, maxW, 2 do
+        if clearFrom(w, px, nx, NC.GAP_M, nearX, NC.GAP_END) then
+            local go = T0 + w * JDT
+            local gl, Tarr = legsFrom(go, sr + Dx, mx)
+            best = { how = "express", go = go, legs = gl, T1 = Tarr + NC.ARRIVE_S, arrive = Tarr }
+            break
         end
     end
-    if not best then return nil, "the timetable has no train to join on the " .. lb.name end
-    legs[#legs + 1] = { kind = "hold", line = lb.id, d = NC.HOLD, t0 = t, t1 = best.Tp }
-    mark(t, "hold", ("Waiting for the %s"):format(lb.name))
-    -- 6. that train's last car to the destination
-    local Ta = NC.nextDwellAt(lb.id, best.k, best.Tp, b.index)
-    legs[#legs + 1] = { kind = "line", line = lb.id, k = best.k, t0 = best.Tp, t1 = Ta }
-    mark(best.Tp, "join", ("The %s"):format(lb.name))
-    for _, st in ipairs(stopsBetween(lb, best.k, best.Tp, Ta, nil)) do mark(st.at, "stop", st.name) end
-    sch.k2 = best.k
-    sch.T1 = Ta + NC.ARRIVE_S
-    return sch
+    -- couple: behind train 1 to a station of the way where it stands, at its rear's coupler; on with it (unit NC.units)
+    local coupleOff = (NC.units - (NC.units - 1) / 2.0) * NC.pitch      -- the third car's middle behind the train's
+    local Tq = T0
+    for _ = 1, #tk.stops + 1 do
+        if best and Tq >= best.T1 then break end
+        local tr = NC.trainAt(lineId, 1, Tq)
+        local idx = tr.stop
+        local Td0 = (tr.state == "dwell") and (Tq - (tk.dwell - tr.left)) or NC.nextDwellAt(lineId, 1, Tq, idx)
+        local Td1 = Td0 + tk.dwell
+        local ds = (tk.stops[idx].s - sr) % L
+        if ds <= Dx + 1e-6 and ds > coupleOff + 1.0 then
+            local Dc = ds - coupleOff
+            local mf = NC.motion(Dc, 0.0, 0.0, NC.speed, NC.accel)
+            local lead = mb.T + NC.TURN_S + mf.T                   -- leaving the signal to standing coupled
+            local lo = math.max(0, math.ceil((Td0 + 1.0 - lead - T0) / JDT))
+            local hi = math.min(maxW + math.floor(ln.cycle / JDT), math.floor((Td1 - NC.doorsClose - lead - T0) / JDT))
+            if lo <= hi then
+                local pc, nc = profile(mf, 0.0)
+                for w = lo, hi, 2 do
+                    if clearFrom(w, pc, nc, NC.GAP_M, math.floor(6.0 / JDT)) then
+                        local go = T0 + w * JDT
+                        local gl, Tc = legsFrom(go, sr + Dc, mf)
+                        local Ta = (idx == j) and Tc or NC.nextDwellAt(lineId, 1, Td0 + 0.5, j)
+                        if not best or Ta + NC.ARRIVE_S < best.T1 - 1e-6 then
+                            gl[#gl + 1] = { kind = "line", line = lineId, k = 1, u = NC.units, link = true, t0 = Tc,
+                                            t1 = math.max(Tc, Ta), coupled = true }
+                            best = { how = "couple", go = go, legs = gl, T1 = Ta + NC.ARRIVE_S, arrive = Ta, at = idx,
+                                     coupleT = Tc }
+                        end
+                        break
+                    end
+                end
+            end
+            if best and best.how == "couple" then break end
+        end
+        Tq = Td1 + 0.5
+    end
+    if not best then return nil end
+    -- the marks: the stations it passes (express) or stands at with the train (coupled)
+    local marks = {}
+    local runL = best.legs[3]
+    if best.how == "express" then
+        for _, stp in ipairs(tk.stops) do
+            local ds = (stp.s - sr) % L
+            if ds > 1.0 and ds < Dx - 1.0 then
+                local lo, hi = 0.0, runL.motion.T                -- when the car's middle passes it
+                for _ = 1, 40 do
+                    local mid = (lo + hi) / 2
+                    if runL.motion.at(mid) < ds then lo = mid else hi = mid end
+                end
+                marks[#marks + 1] = { at = runL.t0 + hi, kind = "pass", text = stp.name }
+            end
+        end
+    else
+        marks[#marks + 1] = { at = best.coupleT, kind = "join", text = ("Coupled to the %s's train"):format(ln.name) }
+        for _, st in ipairs(stopsBetween(ln, 1, best.coupleT + 1.0, best.arrive, nil)) do
+            if st.id ~= tk.stops[j].id then marks[#marks + 1] = { at = st.at, kind = "stop", text = st.name } end
+        end
+    end
+    table.sort(marks, function(p, q) return p.at < q.at end)
+    best.marks = marks
+    return best
 end
 
 --- where the rider's car is at wall time T: { x, y, z (the car's pivot: its deck + dtrain), hdg (the way its nose
@@ -594,10 +816,40 @@ function NC.rideAt(sch, T)
     local dt = sch.dtrain or 0.58
     if g.kind == "line" then
         local tr = NC.trainAt(g.line, g.k, math.max(g.t0, math.min(T, g.t1)))
-        local mx, my, hdg = NC.unitAt(g.line, tr.s, sch.unit or (NC.units - 1), g.k)     -- r31: the rider's car
+        -- r31: the rider's car; r36: coupled on behind a train as its third car (g.u: unit NC.units, drawn by the rider's
+        -- game only: link)
+        local mx, my, hdg = NC.unitAt(g.line, tr.s, g.u or sch.unit or (NC.units - 1), g.k)
         local ln = NC.lines[g.line]
-        return { x = mx, y = my, z = ln.z, hdg = hdg, leg = i, kind = "line", link = false, line = g.line, k = g.k,
-                 floorZ = ln.deck, speed = tr.speed, state = tr.state, station = tr.station }
+        return { x = mx, y = my, z = ln.z, hdg = hdg, leg = i, kind = "line", link = g.link == true, line = g.line, k = g.k,
+                 floorZ = ln.deck, speed = tr.speed, state = tr.state, station = tr.station, coupled = g.coupled == true }
+    elseif g.kind == "back" or g.kind == "turn" or g.kind == "run" then
+        -- r36: the link car on the other line by itself: backing down the spur and onto the loop, changing ends, running
+        local ln = NC.lines[g.line]
+        local sCar, v, dSpur
+        if g.kind == "turn" then sCar, v = g.s, 0.0
+        else
+            local run, sp = g.motion.at(math.max(0.0, T - g.t0))
+            v = sp
+            if g.kind == "back" then
+                if run < g.d0 then dSpur = g.d0 - run else sCar = g.sj - (run - g.d0) end
+            else
+                sCar = g.s0 + run
+            end
+        end
+        if dSpur then
+            local x, y, z, h = NC.spurPoint(g.line, dSpur)
+            local hdg = h
+            if g.h0 and dSpur < SPUR_BLEND then             -- the spur's heading turns into the line's at the turnout
+                local f = math.max(0.0, dSpur / SPUR_BLEND)
+                f = f * f * (3.0 - 2.0 * f)
+                hdg = g.h0 + ((((h - g.h0) + 180.0) % 360.0) - 180.0) * f
+            end
+            return { x = x, y = y, z = z + dt, hdg = ((hdg + 180.0) % 360.0) - 180.0, leg = i, kind = g.kind, link = true,
+                     line = g.line, floorZ = z, speed = v, back = true }
+        end
+        local mx, my, hdg = carOnLoop(g.line, sCar)
+        return { x = mx, y = my, z = ln.z, hdg = hdg, leg = i, kind = g.kind, link = true, line = g.line, floorZ = ln.deck,
+                 speed = v, back = g.kind == "back", s = sCar % ln.L }
     elseif g.kind == "spur" or g.kind == "hold" then
         local d, v = g.d or g.d0, 0.0
         if g.kind == "spur" then

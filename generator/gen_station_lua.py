@@ -48,10 +48,26 @@ pt("cabin", pts["cabin_spot"])
 pt("oldArrival", pts["old_arrival"])
 for key, name in (("dome_entry", "domeEntry"), ("hotel_lobby", "hotelLobby"), ("food_hall", "foodHall"),
                   ("arms_market", "armsMarket"), ("snow_realm", "snowRealm"), ("staff_residences", "staffResidences"),
-                  ("server_room", "serverRoom"), ("monitor_desk", "monitorDesk"), ("casino", "casino")):
+                  ("server_room", "serverRoom"), ("monitor_desk", "monitorDesk"), ("casino", "casino"),
+                  ("clouds", "cloudNine"), ("opera", "opera"),       # r36: the spawn menu's Cloud Nine and opera house
+                  ("audio_console", "audioConsole")):                # r36: the dome's audio console (its operator's spot)
     if key in pts:
         pt(name, pts[key])
 emit("    },")
+R36 = L.get("r36") or {}
+if R36.get("speakers"):
+    # r36: the palace's speakers (build36_audio): the music plays louder near them (client/music.lua)
+    emit("    speakers = {   -- %d speakers: corners first, close under the roof (world, the cabinet's wall plate)" % len(R36["speakers"]))
+    row = []
+    for s_ in R36["speakers"]:
+        x, y, z = w(s_["x"], s_["y"], s_["z"])
+        row.append("{ x = %s, y = %s, z = %s }" % (num(round(x, 2)), num(round(y, 2)), num(round(z, 2))))
+        if len(row) == 4:
+            emit("        " + ", ".join(row) + ",")
+            row = []
+    if row:
+        emit("        " + ", ".join(row) + ",")
+    emit("    },")
 MON = (L.get("r15") or {}).get("monitoring")
 if MON:
     emit("    monitorDesks = {   -- the monitoring office's operator desks (the live staff monitor comes on at them)")
@@ -252,10 +268,18 @@ if CC:
     emit("        screens = {")
     for s_ in CC["screens"]:
         sx_, sy_, sz_ = w(s_["x"], s_["y"], s_["z"])
-        emit("            { n = %d, x = %s, y = %s, z = %s, nx = %s, ny = %s, nz = %s, w = %s, h = %s }," % (
+        wall_ = (", wall = %s" % json.dumps(s_["wall"])) if s_.get("wall") else ""
+        emit("            { n = %d, x = %s, y = %s, z = %s, nx = %s, ny = %s, nz = %s, w = %s, h = %s%s }," % (
             s_["n"], num(round(sx_, 3)), num(round(sy_, 3)), num(round(sz_, 3)), num(round(float(s_["nx"]), 6)),
-            num(round(float(s_["ny"]), 6)), num(float(s_["nz"])), num(float(s_["w"])), num(float(s_["h"]))))
+            num(round(float(s_["ny"]), 6)), num(float(s_["nz"])), num(float(s_["w"])), num(float(s_["h"])), wall_))
     emit("        },")
+    if CC.get("walls"):
+        # r36: which sectors' staff may watch at each wall (the dome's monitoring office; the maintenance level's
+        # security office)
+        emit("        walls = {")
+        for k_ in sorted(CC["walls"]):
+            emit("            %s = { %s }," % (k_, ", ".join(json.dumps(v_) for v_ in CC["walls"][k_])))
+        emit("        },")
     emit("    },")
 
 XM = (L.get("r29") or {}).get("xmas")
@@ -378,8 +402,13 @@ if NC:
             emit("                boards = { %s }," % ", ".join("{ %s, yaw = %s }" % (xyz(b2_), num(float(b2_[3])))
                                                             for b2_ in st_.get("boards") or []))
         if e_.get("door_pos"):
-            emit("                door = { id = %s, %s, heading = %s }, booth = %s }," % (
-                json.dumps(e_.get("door")), xyz(e_["door_pos"]), num(float(e_["door_pos"][3])), json.dumps(e_.get("sector"))))
+            # r36: an entrance's lift (its key in lifts below); the hotel halls' and the penthouse halls' real doors stay
+            emit("                door = { %s%s, heading = %s }, booth = %s }," % (
+                ("id = %s, " % json.dumps(e_["door"])) if e_.get("door") else "", xyz(e_["door_pos"]),
+                num(float(e_["door_pos"][3])), json.dumps(e_.get("sector"))) if not e_.get("lift") else
+                 "                door = { %s%s, heading = %s, lift = %s }, booth = %s }," % (
+                ("id = %s, " % json.dumps(e_["door"])) if e_.get("door") else "", xyz(e_["door_pos"]),
+                num(float(e_["door_pos"][3])), json.dumps(e_["lift"]), json.dumps(e_.get("sector"))))
         else:
             emit("            },")
     emit("        },")
@@ -418,6 +447,109 @@ if NC:
             emit("                } },")
         emit("            },")
         emit("        },")
+    NL_ = NC.get("lifts") or []
+    if NL_:
+        # r36: every station's entrance lift (build36_ncart_lifts.py): server/lifts.lua adopts each as config.lifts.list's
+        emit("        -- r36: the stations' entrance lifts (the game's common elevator, NCWE's): server/lifts.lua adopts them as it does")
+        emit("        -- config.lifts.list's (key, place, yaw, floors' world z, names, speed, start floor); door: the landing door's")
+        emit("        -- middle in its wall's outer plane, face: the way its doors open")
+        emit("        lifts = {")
+        for l_ in NL_:
+            wx_, wy_, _ = w(l_["x"], l_["y"], 0.0)
+            dx_, dy_, _ = w(l_["door"][0], l_["door"][1], 0.0)
+            emit("            { key = %s, name = %s, station = %s, x = %s, y = %s, yaw = %s, speed = %s, start = %d," % (
+                json.dumps(l_["key"]), json.dumps(l_["name"]), json.dumps(l_["station"]), num(round(wx_, 4)), num(round(wy_, 4)),
+                num(float(l_["yaw"])), num(float(l_["speed"])), int(l_["start"])))
+            emit("              floors = { %s }, names = { %s }," % (
+                ", ".join(num(round(z_ + sz, 3)) for z_ in l_["floors"]), ", ".join(json.dumps(n_) for n_ in l_["names"])))
+            emit("              door = { x = %s, y = %s }, face = { x = %s, y = %s } }," % (
+                num(round(dx_, 3)), num(round(dy_, 3)), num(float(l_["face"][0])), num(float(l_["face"][1]))))
+        emit("        },")
+    emit("    },")
+TH_ = (L.get("r30") or {}).get("theater") or {}
+if TH_.get("frame"):
+    # r36: the opera's seats, to sit in (server/opera.lua): every run of seats (a row between two aisles) as an arc -- its
+    # centre, the seats' front edges' radius, the first seat's angle and the step (degrees anticlockwise from +x), how many,
+    # the floor; how they face: "c" towards the arc's centre (the stalls: the stage's middle), "t" towards the hall's
+    # centre turned to the stage (the tiers: turn = 0.75 of the way, at most maxTurn degrees); the boxes' seats one by one
+    import os as _os_g
+    sys.path.insert(0, _os_g.path.join(_os_g.path.dirname(_os_g.path.abspath(__file__)), "models"))
+    import th_geom as _TG
+    fx_, fy_, fz_ = TH_["frame"]
+    ox_, oy_, oz_ = w(fx_, fy_, fz_)
+
+    def _runs(seats, cen):
+        out, cur = [], []
+        for st in seats:
+            cur.append(st)
+            if st.get("last"):
+                out.append(cur)
+                cur = []
+        if cur:
+            out.append(cur)
+        res = []
+        for run in out:
+            a0 = math.degrees(math.atan2(run[0]["y"] - cen[1], run[0]["x"] - cen[0]))
+            r = math.hypot(run[0]["x"] - cen[0], run[0]["y"] - cen[1])
+            if len(run) > 1:
+                a1 = math.degrees(math.atan2(run[1]["y"] - cen[1], run[1]["x"] - cen[0]))
+                da = (a1 - a0 + 180.0) % 360.0 - 180.0
+            else:
+                da = 0.0
+            res.append((a0, da, r, len(run), run[0]["z"]))
+        return res
+    emit("    -- r36: the Holo Opera House's seats to sit in (server/opera.lua): the hall's centre (o), the stage's middle (holo),")
+    emit("    -- each run of seats an arc (c: its centre, r: the seats' front edges, a0/da: the first seat's angle and the step,")
+    emit("    -- degrees anticlockwise from +x; n seats; z: the floor; f: c faces the arc's centre, t the hall's centre turned to")
+    emit("    -- the stage); the boxes' seats one by one (heading: the game's, 0 = +y)")
+    emit("    opera = {")
+    emit("        o = { x = %s, y = %s, z = %s }, holo = { x = %s, y = %s }, maxTurn = %s, turnPart = 0.75, seatDepth = %s," % (
+        num(round(ox_, 3)), num(round(oy_, 3)), num(round(oz_, 3)), num(round(ox_ + _TG.HOLO[0], 3)), num(round(oy_ + _TG.HOLO[1], 3)),
+        num(_TG.SEAT_TURN_MAX), num(_TG.SEAT_DEPTH)))
+    emit("        runs = {")
+    for kind_, seats_, cen_ in (("c", _TG.stall_seats(), _TG.RC), ("t", _TG.tier_seats(), (0.0, 0.0))):
+        for (a0, da, r, n, z) in _runs(seats_, cen_):
+            emit("            { c = { %s, %s }, r = %s, a0 = %s, da = %s, n = %d, z = %s, f = %s }," % (
+                num(round(ox_ + cen_[0], 3)), num(round(oy_ + cen_[1], 3)), num(round(r, 4)), num(round(a0, 5)), num(round(da, 6)),
+                n, num(round(oz_ + z, 3)), json.dumps(kind_)))
+    emit("        },")
+    emit("        boxes = {")
+    for st in _TG.box_seats():
+        emit("            { x = %s, y = %s, z = %s, heading = %s }," % (num(round(ox_ + st["x"], 3)), num(round(oy_ + st["y"], 3)),
+                                                                   num(round(oz_ + st["z"], 3)), num(st["yaw"])))
+    emit("        },")
+    emit("    },")
+TL_ = TH_.get("lifts") or []
+if TL_:
+    # r36: the opera's lifts (build30_theater.py: one in each tower instead of the stairs): server/lifts.lua adopts them too
+    emit("    -- r36: the Holo Opera House's lifts (one in each tower: the foyer and the four tiers), as ncart.lifts")
+    emit("    theaterLifts = {")
+    for l_ in TL_:
+        wx_, wy_, _ = w(l_["x"], l_["y"], 0.0)
+        dx_, dy_, _ = w(l_["door"][0], l_["door"][1], 0.0)
+        emit("        { key = %s, name = %s, x = %s, y = %s, yaw = %s, speed = %s, start = %d," % (
+            json.dumps(l_["key"]), json.dumps(l_["name"]), num(round(wx_, 4)), num(round(wy_, 4)), num(float(l_["yaw"])),
+            num(float(l_["speed"])), int(l_["start"])))
+        emit("          floors = { %s }, names = { %s }," % (
+            ", ".join(num(round(z_ + sz, 3)) for z_ in l_["floors"]), ", ".join(json.dumps(n_) for n_ in l_["names"])))
+        emit("          door = { x = %s, y = %s }, face = { x = %s, y = %s } }," % (
+            num(round(dx_, 3)), num(round(dy_, 3)), num(float(l_["face"][0])), num(float(l_["face"][1]))))
+    emit("    },")
+CL_ = ((((L.get("r20") or {}).get("ring_l") or {}).get("core36") or {}).get("lifts")) or []
+if CL_:
+    # r36: the Palace Core's lift (build36_core.py: the floor and its two catwalk levels), as theaterLifts
+    emit("    -- r36: the Palace Core's lift (its floor, level 1 and level 2 of its catwalks), as ncart.lifts")
+    emit("    coreLifts = {")
+    for l_ in CL_:
+        wx_, wy_, _ = w(l_["x"], l_["y"], 0.0)
+        dx_, dy_, _ = w(l_["door"][0], l_["door"][1], 0.0)
+        emit("        { key = %s, name = %s, x = %s, y = %s, yaw = %s, speed = %s, start = %d," % (
+            json.dumps(l_["key"]), json.dumps(l_["name"]), num(round(wx_, 4)), num(round(wy_, 4)), num(float(l_["yaw"])),
+            num(float(l_["speed"])), int(l_["start"])))
+        emit("          floors = { %s }, names = { %s }," % (
+            ", ".join(num(round(z_ + sz, 3)) for z_ in l_["floors"]), ", ".join(json.dumps(n_) for n_ in l_["names"])))
+        emit("          door = { x = %s, y = %s }, face = { x = %s, y = %s } }," % (
+            num(round(dx_, 3)), num(round(dy_, 3)), num(float(l_["face"][0])), num(float(l_["face"][1]))))
     emit("    },")
 emit("}")
 emit("""

@@ -86,11 +86,22 @@ end
 CC.myPos = myPos
 
 local GAME_NAME = { blackjack = "Blackjack", baccarat = "Baccarat", roulette = "Roulette", craps = "Craps", poker = "Texas Hold'em",
-                    pool = "Pool" }
+                    pool = "Pool", slots = "Slots" }
 CC.GAME_NAME = GAME_NAME
+
+--- r36: a table's name for the player -- a slot machine's is its game's (NEON SEVENS, CRYSTAL FORTUNE...)
+local function titleOf(def)
+    if def.game == "slots" and type(CasinoSlots) == "table" then
+        local G = CasinoSlots.THEMES[def.theme or CasinoSlots.THEME_OF_LOOK[def.look or ""] or "neon"]
+        if G then return G.name end
+    end
+    return GAME_NAME[def.game]
+end
+CC.titleOf = titleOf
 
 local function limitsText(def)
     if def.game == "pool" then return "8-ball, no chips" end              -- r29: a friendly game
+    if def.game == "slots" then return ("stakes %s - %s"):format(R.fmt(def.limits[1]), R.fmt(def.limits[2])) end   -- r36
     if def.game == "poker" then return ("blinds %s/%s"):format(R.fmt(def.limits[1]), R.fmt(def.limits[2])) end
     return ("%s - %s"):format(R.fmt(def.limits[1]), R.fmt(def.limits[2]))
 end
@@ -189,7 +200,7 @@ local function showHint(h)
         send("hint", { show = false })
     elseif h.kind == "seat" then
         local def = h.def
-        send("hint", { show = true, kind = "seat", key = "E", game = def.game, title = GAME_NAME[def.game], room = def.room,
+        send("hint", { show = true, kind = "seat", key = "E", game = def.game, title = titleOf(def), room = def.room,
                        limits = limitsText(def), tier = def.tier, taken = h.taken, by = h.by, seat = h.n, chips = CC.wallet.chips })
     else
         send("hint", { show = true, kind = "cashier", key = "E", chips = CC.wallet.chips, topup = CC.wallet.topup,
@@ -322,7 +333,7 @@ function CC.seatedInfo()
     local s = CC.seated
     if not s then return nil end
     local def = CC.defs[s.table]
-    return { table = def.id, seat = s.seat, game = def.game, title = GAME_NAME[def.game], room = def.room, tier = def.tier,
+    return { table = def.id, seat = s.seat, game = def.game, title = titleOf(def), room = def.room, tier = def.tier,
              limits = def.limits, limitsText = limitsText(def), seats = #def.seats, chips = CC.wallet.chips,
              camera = CC.cam and CC.cam.mode() or "seat", poker = def.game == "poker" and cfg.poker or nil }
 end
@@ -424,7 +435,8 @@ CreateThread(function()
             if CC.seated then ids[1] = CC.seated.table end
             for _, e in ipairs(near) do
                 if #ids >= 8 then break end
-                if e.def.id ~= (CC.seated and CC.seated.table) then ids[#ids + 1] = e.def.id end
+                -- r36: a slot machine is followed only by the one playing it (its screen is theirs: nothing on it to watch)
+                if e.def.id ~= (CC.seated and CC.seated.table) and e.def.game ~= "slots" then ids[#ids + 1] = e.def.id end
             end
             for i, id in ipairs(ids) do keyParts[i] = id end
             local key = table.concat(keyParts, ",")

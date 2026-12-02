@@ -2,6 +2,8 @@
 -- sector reports, cp_where, cp_status, disconnects. Run by run_tests.py after harness.lua and the resource's
 -- shared/station.lua + shared/config.lua.
 local L = CrystalPalace.layout
+-- r36: the join spawn ships off (the spawn menu takes its place: spawn_menu_server_test.lua); its own tests switch it on
+CrystalPalace.config.spawn.onJoin = true
 local P = { }            -- playerId -> { pos = {x,y,z}, bucket = n }
 local notes = {}         -- playerId -> list of notification messages
 local allowedPerms = {}  -- playerId -> set of permissions
@@ -112,7 +114,7 @@ end
 -- boot
 TriggerEvent("onResourceStart", "crystal_palace")
 H.run(H.now + 10)
-check("starts and logs the layout", H.find("started 0%.26%.0: build r35") ~= nil, H.logs[1])
+check("starts and logs the layout", H.find("started 0%.26%.0: build r36") ~= nil, H.logs[1])
 -- r22: the guards and the sectors each holds (the deploy kit checks the VIP rooms' guard and that none is unset)
 check("logs its guards: the VIP rooms' guard holds the three VIP rooms, every guarded sector has settings",
     H.find("guards: crew 1 %(eject%), dome 3 %(eject%), maintenance 1 %(eject%), residences 11 %(eject%), staff 2 %(warn%), vip 3 %(out%)$") ~= nil
@@ -1476,6 +1478,19 @@ check("0.23.1: cp_status says how many were put back",
     H.find("status: left behind on, back into bucket 0 after 2 sweeps of 2 s: 9 put back, 3 failed, 2 no longer counted; the last: player 176 at %-1427%.0 1260%.0 23%.1, the station's bucket 77 %-> 0$", LBL) ~= nil,
     (function() for i = #H.logs, 1, -1 do if H.logs[i]:find("status: left behind") then return H.logs[i] end end end)())
 check("0.23.1: the sweep never failed", H.find("left behind: the sweep FAILED", LBL) == nil)
+
+-- r36: a game asks which base-game pieces stay off (config.vanilla): all four off, the trains' scan pace, logged once
+local vmark = #H.sent + 1
+H.deliver("crystal_palace:vanilla?", 1, { v = "0.31.0" })
+H.deliver("crystal_palace:vanilla?", 1, { v = "0.31.0" })
+H.run(H.now + 100)
+local vpol = nil
+for i = vmark, #H.sent do local m = H.sent[i] if m.name == "crystal_palace:vanilla" and m.to == 1 then vpol = m.payload end end
+check("r36 vanilla: a game is told config.vanilla -- the quest tracker, the radioport, the metro gates' prompts and the "
+    .. "base game's trains all off, the trains looked for every second (logged once a player)",
+    vpol and vpol.questTracker == false and vpol.radioport == false and vpol.metroGates == false and vpol.metroTrains == false and
+    vpol.trainScanMs == 1000 and H.count("vanilla: player 1's game %(0%.31%.0%) told: quest tracker off, radioport off, the metro gates' prompts off, the base game's trains off %(removed round every player%)") == 1,
+    vpol)
 
 check("no task errors", (H.errors or 0) == 0, H.errors)
 

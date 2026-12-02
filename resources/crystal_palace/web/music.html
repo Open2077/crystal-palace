@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Crystal Palace music</title>
+<style>
+  :root { --ink: #f2f6f8; --muted: #9aa6b4; --accent: #6fd6ff; --panel: rgba(7, 16, 28, 0.96); --line: rgba(111, 214, 255, 0.35);
+          --ok: #8affc1; --bad: #ff6b7e; --font: "Bahnschrift", "Segoe UI", Arial, sans-serif; }
+  html, body { margin: 0; width: 100%; height: 100%; background: transparent; overflow: hidden; font-family: var(--font); color: var(--ink); }
+  /* the player: on the page (a player off the page may not play), too small and faint to see */
+  #yt-wrap { position: fixed; left: 0; bottom: 0; width: 4px; height: 4px; opacity: 0.01; pointer-events: none; overflow: hidden; }
+  #panel { position: fixed; inset: 0; display: none; background: rgba(2, 6, 12, 0.55); }
+  #panel.open { display: block; }
+  .box { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 1180px; height: 760px; background: var(--panel);
+         border-top: 4px solid var(--accent); border-radius: 10px; display: flex; flex-direction: column; box-shadow: 0 20px 60px rgba(0,0,0,0.6); }
+  .head { display: flex; align-items: baseline; gap: 18px; padding: 18px 24px 8px; }
+  .title { font-size: 30px; font-weight: 800; letter-spacing: 0.1em; }
+  .sub { color: var(--muted); font-size: 16px; flex: 1; }
+  .close { background: none; border: 1px solid var(--line); color: var(--ink); font: inherit; padding: 6px 14px; border-radius: 6px; cursor: pointer; }
+  .body { flex: 1; display: flex; min-height: 0; padding: 0 24px 18px; gap: 18px; }
+  .scopes { width: 430px; display: flex; flex-direction: column; min-height: 0; }
+  .search { margin: 6px 0 8px; padding: 8px 10px; background: #0e1a2a; border: 1px solid var(--line); color: var(--ink); font: inherit; font-size: 16px; border-radius: 6px; }
+  .list { flex: 1; overflow-y: auto; border: 1px solid rgba(255,255,255,0.06); border-radius: 6px; }
+  .grp { font-size: 12px; letter-spacing: 0.2em; color: var(--muted); padding: 10px 10px 4px; }
+  .row { display: flex; align-items: center; gap: 8px; padding: 6px 10px; cursor: pointer; border-left: 3px solid transparent; }
+  .row:hover { background: #12233a; }
+  .row.sel { background: #1c3350; border-left-color: var(--ink); }
+  .row .n { flex: 1; font-size: 16px; }
+  .row .s { font-size: 12px; color: var(--muted); }
+  .row .s.on { color: var(--ok); } .row .s.off { color: var(--bad); }
+  .here { color: var(--accent); font-size: 12px; }
+  .detail { flex: 1; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .where { font-size: 24px; font-weight: 700; }
+  .now { font-size: 16px; color: var(--muted); line-height: 1.5; }
+  .now b { color: var(--ink); }
+  label { font-size: 12px; letter-spacing: 0.2em; color: var(--muted); }
+  input.link { width: 100%; box-sizing: border-box; padding: 10px 12px; background: #0e1a2a; border: 1px solid var(--line); color: var(--ink); font: inherit; font-size: 17px; border-radius: 6px; }
+  .btns { display: flex; gap: 10px; flex-wrap: wrap; }
+  .btn { padding: 10px 18px; font: inherit; font-size: 16px; font-weight: 700; border-radius: 6px; cursor: pointer; border: 1px solid var(--line); background: #13263c; color: var(--ink); }
+  .btn.play { background: linear-gradient(180deg, #6fd6ff, #2a8fc0); color: #04121c; border: none; }
+  .btn.stop { border-color: rgba(255,107,126,0.6); }
+  .vol { display: flex; align-items: center; gap: 14px; }
+  .vol input { flex: 1; }
+  .vol .v { width: 56px; text-align: right; font-size: 20px; font-weight: 800; }
+  .status { min-height: 24px; font-size: 16px; }
+  .status.ok { color: var(--ok); } .status.bad { color: var(--bad); }
+  .hint { font-size: 13px; color: var(--muted); line-height: 1.45; }
+  .preview { font-size: 13px; color: var(--muted); }
+</style>
+</head>
+<body>
+<div id="yt-wrap"><div id="yt"></div></div>
+<div id="panel">
+  <div class="box">
+    <div class="head">
+      <span class="title">PALACE AUDIO</span>
+      <span class="sub" id="sub">What plays where -- the most precise setting wins: a sector's over its floor's over the whole palace's.</span>
+      <button class="close" id="close">Close (Esc)</button>
+    </div>
+    <div class="body">
+      <div class="scopes">
+        <input class="search" id="search" placeholder="Find a floor or sector...">
+        <div class="list" id="list"></div>
+      </div>
+      <div class="detail">
+        <div class="where" id="where"></div>
+        <div class="now" id="now"></div>
+        <label for="link">YOUTUBE LINK (A VIDEO OR A PLAYLIST)</label>
+        <input class="link" id="link" placeholder="https://www.youtube.com/watch?v=...  or  https://youtube.com/playlist?list=...">
+        <div class="btns">
+          <button class="btn play" id="b-play">Play here</button>
+          <button class="btn stop" id="b-stop">Silence here</button>
+          <button class="btn" id="b-clear">Clear (use the wider setting)</button>
+        </div>
+        <label>VOLUME HERE</label>
+        <div class="vol"><input type="range" id="vol" min="0" max="100" step="1"><span class="v" id="vol-v"></span><button class="btn" id="b-vol">Set volume</button></div>
+        <div class="status" id="status"></div>
+        <div class="hint">A video loops from the moment it is set; a playlist plays on from its first video. Every player hears what is set where
+          they stand, louder near the palace's speakers, and can turn it down for themselves with /palacemusic.
+          A video whose owner does not allow playing it on other sites will not play: choose another.</div>
+        <div class="preview" id="preview"></div>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="music.js"></script>
+</body>
+</html>

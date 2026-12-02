@@ -30,7 +30,7 @@
 --     the car comes out facing the way it went in and runs back down the other spur tail first (the view turns with it).
 -- Logged as "[crystal_palace] ncart: ..." in the game's Open77 log: the start line, the trains coming out and going in,
 -- the prompt, the list, every ride, every failure (at most once a minute each); /cp_ncart_client prints the state.
-local VERSION = "0.30.0"
+local VERSION = "0.31.0"
 local NEAR_M = 170.0              -- the trains come out this close to a station's boarding point ...
 local FAR_M = 200.0               -- ... and go in beyond this
 local TRAIN_R = 260.0             -- a train's props exist while its middle is this close to the player
@@ -456,11 +456,17 @@ end
 -- ------------------------------------------------------------------ the ride (the server says)
 local function rideText(r, el)
     local nowText, nextText = ("Leaving %s"):format(r.fromName), nil
+    local cur = nil
     for _, m in ipairs(r.stops or {}) do
         if el >= m.at then
-            if m.kind == "stop" then nowText = (r.mode == "train" and "Calling at " or "Passing ") .. m.text else nowText = m.text end
+            cur = m
+            if m.kind == "stop" then nowText = (r.mode == "train" and "Calling at " or "Passing ") .. m.text
+            elseif m.kind == "pass" then nowText = "Passing " .. m.text           -- r36: the car alone, no stop there
+            else nowText = m.text end
         else
-            nextText = m.text
+            nextText = (m.kind == "pass" and "passing " or "") .. m.text
+            -- r36: at the signal onto the other line: how long it stands there
+            if cur and cur.kind == "hold" then nowText = ("%s (%d s)"):format(nowText, math.max(0, math.ceil(m.at - el))) end
             break
         end
     end
@@ -1161,8 +1167,11 @@ local function trainLoop(r)
     local C = camApi()
     local TV = travelApi()
     local lastCheck, misses = 0, 0
+    -- r30..r35 changed trains under a fade at the other line's turnout; r36's car goes on by itself (express or coupled
+    -- behind that line's train: shared/ncart.lua NC.joinPlan) -- no cut, no fade. Only a schedule that still says so
+    -- (sch.cut) gets the old change.
     local joinAt = nil
-    if not r.sch.same then
+    if not r.sch.same and r.sch.cut then
         for i = #r.sch.legs, 1, -1 do
             if r.sch.legs[i].kind == "line" then joinAt = r.sch.legs[i].t0 break end
         end
@@ -1234,6 +1243,7 @@ local function trainOn(r, msg)
     r.lines = { [la] = true, [lb] = true }
     r.own = { [la .. tostring(sch.k)] = true }
     if sch.k2 then r.own[lb .. tostring(sch.k2)] = true end
+    if sch.join == "couple" then r.own[lb .. "1"] = true end          -- r36: the train the car couples on behind
     -- who moves the body: this game when the server lets it (msg.body) and it can
     local TV = travelApi()
     if msg.body ~= "client" then
@@ -1316,8 +1326,9 @@ local function trainOn(r, msg)
     fxCall("rideStart", r)                                      -- r31: the car's own sounds and screens
     CreateThread(function() trainLoop(r) end)
     log("ride #%s: in train %s of the %s (%s, %d legs, %.0f s), view %s; the body moved by %s", tostring(r.id), tostring(msg.k),
-        NC.lines[NC.stations[msg.from].line].name, sch.same and "the same line" or ("then train " .. tostring(sch.k2) ..
-        " of the " .. NC.lines[NC.stations[msg.to].line].name), #sch.legs, sch.T1 - sch.Tb, VIEWS[r.view],
+        NC.lines[NC.stations[msg.from].line].name, sch.same and "the same line" or (("then the train elevator and the %s, %s"):format(
+        NC.lines[NC.stations[msg.to].line].name, sch.join == "couple" and "coupled on behind its train" or
+        (sch.join == "express" and "the car alone, express" or ("train " .. tostring(sch.k2))))), #sch.legs, sch.T1 - sch.Tb, VIEWS[r.view],
         r.body == "client" and "this game, every frame" or ("the server (" .. tostring(r.bodyWhy) .. ")"))
     return true
 end

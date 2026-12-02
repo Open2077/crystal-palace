@@ -263,8 +263,10 @@ local okE = true
 for id = 21, 24 do if not st3[id] or st3[id].seat.u ~= 1 or st3[id].unit ~= 1 then okE = false end end
 check("r31 ncart seats: by the train elevator the riders sit in the last car (four), the fifth is refused (4 seats)", okE and
     st3[25] == nil and lastNote(25):find("^NCART: this train is full %(4 seats%)") ~= nil, lastNote(25))
-check("r31 ncart seats: ...each with a seat in the Resort Line's train it joins too (logged)", H.find(
-    "ncart: ride #%d+: player 21's seat: car 2 of train " .. k .. ", the %a+ side, seat %d of 2, and one in train %d+ of the Resort Line %(car 2%)") ~= nil)
+check("r36 ncart seats: ...each keeps its seat in its own car onto the Resort Line (the car goes on by itself: no seat taken "
+    .. "in a train of that line)", H.find(
+    "ncart: ride #%d+: player 21's seat: car 2 of train " .. k .. ", the %a+ side, seat %d of 2; %d+ seat%(s%) taken in all") ~= nil
+    and H.find("player 21's seat: .-and one in train") == nil)
 for id = 21, 24 do for _, fn in ipairs(H.handlers["playerDropped"] or {}) do source = id fn() end end
 H.run(H.now + 500)
 H.command("cp_ncart", 0, {})
