@@ -1,4 +1,4 @@
--- crystal_palace client: the palace's music in a player's game (r36, 0.31.1: client/music.lua). Run by run_tests.py after
+-- crystal_palace client: the palace's music in a player's game (r36, 0.31.2: client/music.lua). Run by run_tests.py after
 -- harness.lua and shared/station.lua, with client/clock.lua and client/music.lua. The page (web/music.html) is a recorder
 -- that can say it is ready; the server's settings and clock arrive as network events; the player walks between places.
 local UNIX = 1796000000.0
@@ -49,13 +49,27 @@ local results = {}
 local function check(name, cond, detail) results[#results + 1] = { name = name, ok = cond and true or false, detail = detail } end
 local function run(ms) H.run(H.now + ms) end
 local function at(p, dz) ME = { x = p.x, y = p.y, z = p.z + (dz or 0) } end
-local function page() return pages[1] end
+-- r36.3: two pages -- the player (a world-screen page, never drawn over the game) and the staff's panel (made on demand)
+local function playerPage() for _, pg in ipairs(pages) do if pg.opts.worldScreen then return pg end end end
+local function panelPage() for _, pg in ipairs(pages) do if pg.opts.layer == "menu" then return pg end end end
+local function page() return playerPage() end
 local function lastPage(ev)
-    local p = page()
-    if not p then return nil end
-    for i = #p.sent, 1, -1 do if p.sent[i].ev == ev then return p.sent[i].payload end end
+    local best = nil
+    for _, pg in ipairs(pages) do
+        for i = #pg.sent, 1, -1 do
+            if pg.sent[i].ev == ev then
+                if not best or pg.sent[i].at >= best.at then best = pg.sent[i] end
+                break
+            end
+        end
+    end
+    return best and best.payload
 end
-local function countPage(ev) local n = 0 for _, m in ipairs(page() and page().sent or {}) do if m.ev == ev then n = n + 1 end end return n end
+local function countPage(ev)
+    local n = 0
+    for _, pg in ipairs(pages) do for _, m in ipairs(pg.sent) do if m.ev == ev then n = n + 1 end end end
+    return n
+end
 local function sent(name) local n = 0 for _, m in ipairs(out) do if m.name == name then n = n + 1 end end return n end
 local function wire(t)
     t.bands = t.bands or { { id = "penthouses", z0 = 14880, z1 = 14940 }, { id = "ringL", z0 = 15020, z1 = 15090 },
@@ -68,7 +82,7 @@ end
 at(pts.foodHall)
 FAIL_ASKS = 1
 run(3000)
-check("r36 music client: the start line (the speakers, the console)", H.find("music: 0%.31%.1: a hidden YouTube player plays what the server sets where the player stands; 3 speaker%(s%) in the layout %(louder near them%)") ~= nil)
+check("r36 music client: the start line (the speakers, the console)", H.find("music: 0%.31%.2: a hidden YouTube player plays what the server sets where the player stands; 3 speaker%(s%) in the layout %(louder near them%)") ~= nil)
 check("r36 music client: the game asks the server for the settings", sent("crystal_palace:music?") == 1)
 check("r36.2 music client: the first ask refused (the resource still being prepared) is logged",
     H.find("music: asking the server for the palace's music failed %(try 1%): resource_preparing") ~= nil)
@@ -85,7 +99,11 @@ local p = page()
 check("r36 music client: a setting where the player stands makes the page (web/music.html, transparent, visible)", p and
     p.opts.entry == "web/music.html" and p.opts.transparent == true and p.opts.visible == true)
 check("r36.2 music client: ... with Open77's media policy (the default strict one refuses YouTube's player script and frame)",
-    p and p.opts.policy == "media" and H.find("music: the music page made %(web/music.html, policy media") ~= nil, p and p.opts.policy)
+    p and p.opts.policy == "media" and H.find("music: the music player page made %(web/music.html: the hidden YouTube player") ~= nil, p and p.opts.policy)
+check("r36.3 music client: the player is a world-screen page -- 356 x 200, never drawn over the game, 5 frames a second -- "
+    .. "and no full-screen page is made for it (the FPS: r36.2's was the window's size, repainted 30 times a second)",
+    p and p.opts.worldScreen == true and p.opts.hudSuppressed == true and p.opts.width == 356 and p.opts.height == 200 and
+    p.opts.fps <= 5 and p.opts.layer == nil and #pages == 1, p and p.opts)
 p:emit("music:hello")
 run(1100)
 local pl = lastPage("music:play")
@@ -139,13 +157,23 @@ check("r36 music client: /palacemusic off stops it for this player", countPage("
 H.command("palacemusic", 0, { "on" })
 run(1100)
 
--- 6. the staff's panel: opened on the page, the keyboard taken; a change goes to the server; Esc gives it back
+-- 6. the staff's panel: its own page (made now, full screen), the keyboard taken; a change goes to the server; Esc gives it back
 H.deliver("crystal_palace:music:panel", nil, { allowed = true, panel = { floors = { { id = "ringL", name = "Ring L" } }, sectors = { { id = "L8", name = "Food Hall" } } } })
+run(100)
+local pp = panelPage()
+check("r36.3 music client: the panel is its own page, made when staff first open it (full screen, the menu layer; no "
+    .. "media policy, nothing to play)", pp and #pages == 2 and pp.opts.width == 1920 and pp.opts.height == 1080 and
+    pp.opts.policy == nil and pp.opts.worldScreen == nil, pp and pp.opts)
+pp:emit("music:hello")
 run(100)
 local po = lastPage("panel:open")
 check("r36 music client: the panel opens on the page with where the player stands, and takes the keyboard", po and po.place and
-    po.place.sector == "T1" and p.focus == true, po and po.place)
-p:emit("music:set", { scope = "sector:L8", action = "play", link = "https://youtu.be/dQw4w9WgXcQ" })
+    po.place.sector == "T1" and pp.focus == true, po and po.place)
+check("r36.3 music client: ... the panel's messages go to the panel's page, the music's to the player's", (function()
+    for _, m in ipairs(p.sent) do if m.ev:find("^panel:") then return false end end
+    for _, m in ipairs(pp.sent) do if m.ev:find("^music:") then return false end end
+    return true end)())
+pp:emit("music:set", { scope = "sector:L8", action = "play", link = "https://youtu.be/dQw4w9WgXcQ" })
 run(50)
 local ask = out[#out]
 check("r36 music client: the panel's ask goes to the server as it is (the server checks it)", ask.name == "crystal_palace:music:set" and
@@ -155,7 +183,7 @@ run(50)
 check("r36 music client: the server's answer reaches the panel", lastPage("panel:result") and lastPage("panel:result").ok == true)
 TriggerEvent("open77:pauseKey")
 run(50)
-check("r36 music client: Esc closes the panel and gives the keyboard back", lastPage("panel:close") ~= nil and p.focus == false)
+check("r36 music client: Esc closes the panel and gives the keyboard back", lastPage("panel:close") ~= nil and pp.focus == false)
 H.deliver("crystal_palace:music:panel", nil, { allowed = false })
 run(50)
 check("r36 music client: a guest's ask for the panel opens nothing", countPage("panel:open") == 1)

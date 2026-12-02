@@ -857,6 +857,7 @@ esac
 if [ -f "$KIT/resources/crystal_palace/server/music.lua" ]; then
   log "in game (r36): the palace's music -- staff at the audio console in the Head Admin Dome (or /cp_music) paste a YouTube link for the whole palace, a floor or a sector and set its volume; it plays from the speakers up in the corners for everyone there (/palacemusic: what plays where you stand)"
   log "in game (r36.2): the music page can reach YouTube now (it could not in r36: nothing played); a link YouTube refuses tells whoever set it. The base game's trains are found and removed round every player (r36's scan never ran: Open77's world query was never made ready); /cp_vanilla shows the counts"
+  log "in game (r36.3): the music plays from a small page never drawn over the game (r36.2's repainted the whole screen while it played: the low FPS), the staff's panel its own page; the base game's trains are looked for only near the city's NCART rails, never on the station, every scan timed in the game's log"
 fi
 if [ -f "$KIT/resources/crystal_palace/server/opera.lua" ]; then
   log "in game (r36): the Holo Opera House -- E at a seat sits down (E again stands up), an aisle down the middle, a lift in each tower; NCART: a lift down to every platform; the slot machines in the Galleria Casino (four games); the Medbay's rooms and the Palace Core's engineering; /palacemap shows each level in 3D"

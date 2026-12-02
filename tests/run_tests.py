@@ -511,8 +511,9 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
                               "coupled behind its train, never a long wait at the signal, no cut, clear of that train)",
                               "ncart_join36_test.lua", ("shared/config.lua", "shared/ncart.lua")),
                              ("client vanilla (r36: the quest tracker, the radioport, the metro gates' prompts off, the base "
-                              "game's trains removed round the player; the server's config.vanilla)", "vanilla_client_test.lua",
-                              ("client/vanilla.lua",)),
+                              "game's trains removed round the player; the server's config.vanilla; r36.3: only near the "
+                              "city's rails, timed)", "vanilla_client_test.lua",
+                              ("shared/citycart_data.lua", "shared/citycart.lua", "client/vanilla.lua")),
                              ("client map (r29: the palace's map at its boards and /palacemap)", "maps_client_test.lua",
                               ("client/maps.lua",)),
                              ("client city timetable (r33: NCART in Night City -- the game's own network, six lines, one train "

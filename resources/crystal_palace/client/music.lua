@@ -13,14 +13,31 @@
 -- player API never loaded, so nothing ever played. It is made with the "media" policy now (YouTube's player script and
 -- frame, as the TV room's page), its refusals are logged, and the settings are asked for until the server answers (the
 -- first ask can be refused while the resource is still being prepared).
-local VERSION = "0.31.1"
+--
+-- r36.3 (0.31.2): the owner (2026-12-02): "fps is super low now". The one page was a full-screen surface (the game's
+-- window size, 2560 x 1600 on his laptop) composited over every frame; while YouTube played in it -- which it could at
+-- last in r36.2 -- the browser repainted all of it 30 times a second. Two pages now: the player is a world-screen page
+-- (exactly 356 x 200, never drawn over the game's picture, painted 5 times a second: only its sound is wanted), and the
+-- staff's panel is its own full-screen page, made the first time a member of staff opens it and empty (so free) while
+-- it is closed.
+local VERSION = "0.31.2"
 local TICK_MS = 1000
 local CONSOLE_R = 1.8
 local L = CrystalPalace and CrystalPalace.layout or {}
 local AN = type(Open77) == "table" and Open77.anchors or nil
 local CLK = CrystalPalace and CrystalPalace.clock
 
-local S = { wire = nil, page = nil, ready = false, why = nil, queue = {}, playing = nil, volume = nil, mine = 100, off = false,
+-- r36.3: the two pages. The player: a world-screen page (fixed at its size, never drawn over the game's picture) at
+-- YouTube's minimum player size, painted 5 times a second. The panel: the staff's, full screen, made when first opened.
+local PAGES = {
+    player = { opts = { entry = "web/music.html", width = 356, height = 200, fps = 5, transparent = true, visible = true,
+                        worldScreen = true, hudSuppressed = true, policy = "media" },
+               what = "the hidden YouTube player: 356 x 200, never drawn over the game, 5 frames a second, policy media" },
+    panel = { opts = { entry = "web/music.html", layer = "menu", width = 1920, height = 1080, fps = 30, transparent = true,
+                       visible = true, zIndex = 5 },
+              what = "the staff's panel: full screen, empty (so free) while closed" },
+}
+local S = { wire = nil, pages = { player = {}, panel = {} }, playing = nil, volume = nil, mine = 100, off = false,
             panel = false, place = nil, errors = {}, stats = { plays = 0, stops = 0, errors = 0 } }
 
 local function log(fmt, ...)
@@ -70,59 +87,62 @@ local function nearestSpeaker(p)
 end
 
 -- ------------------------------------------------------------------ the page
-local function send(ev, payload)
-    if not S.page then return false end
-    if not S.ready then
-        S.queue[#S.queue + 1] = { ev, payload }
-        if #S.queue > 20 then table.remove(S.queue, 1) end
+local function send(kind, ev, payload)
+    local pg = S.pages[kind]
+    if not pg.page then return false end
+    if not pg.ready then
+        pg.queue[#pg.queue + 1] = { ev, payload }
+        if #pg.queue > 20 then table.remove(pg.queue, 1) end
         return true
     end
-    local ok, err = pcall(S.page.send, S.page, ev, payload)
-    if not ok then log("the page refused %s: %s", ev, tostring(err)) end
+    local ok, err = pcall(pg.page.send, pg.page, ev, payload)
+    if not ok then log("the %s page refused %s: %s", kind, ev, tostring(err)) end
     return ok
 end
 
 local function focus(on, why)
-    if not S.page then return end
-    local ok, res, reason = pcall(S.page.setFocus, S.page, on, on)
+    local pg = S.pages.panel
+    if not pg.page then return end
+    local ok, res, reason = pcall(pg.page.setFocus, pg.page, on, on)
     log("the panel %s the keyboard and mouse (%s)%s", on and "takes" or "gives back", why,
         (ok and res ~= false) and "" or (" -- refused: " .. tostring(ok and reason or res)))
 end
 
-local function makePage()
-    if S.page or S.why then return S.page end
+--- The player's or the panel's page, made the first time it is wanted.
+local function makePage(kind)
+    local pg = S.pages[kind]
+    if pg.page or pg.why then return pg.page end
+    pg.queue = pg.queue or {}
     local make = (type(Open77) == "table" and type(Open77.webui) == "table" and Open77.webui.create) or
         (type(WebUI) == "table" and WebUI.create) or nil
     if not make then
-        S.why = "no WebUI in this game"
-        log("NO WebUI in this game: no music here")
+        pg.why = "no WebUI in this game"
+        log("NO WebUI in this game: no %s here", kind == "player" and "music" or "music panel")
         return nil
     end
-    -- policy "media": YouTube's player script and its frame (the default "strict" policy refuses both)
-    local ok, p, why = pcall(make, { entry = "web/music.html", layer = "menu", width = 1920, height = 1080, fps = 30,
-                                     transparent = true, visible = true, zIndex = 5, policy = "media" })
+    local ok, p, why = pcall(make, PAGES[kind].opts)
     if not ok or not p then
-        S.why = tostring(ok and why or p)
-        log("the music page could not be made: %s", S.why)
+        pg.why = tostring(ok and why or p)
+        log("the music %s page could not be made: %s", kind, pg.why)
         return nil
     end
-    S.page = p
+    pg.page = p
     local function on(ev, fn)
         pcall(p.on, p, ev, function(payload)
             local okH, err = pcall(fn, type(payload) == "table" and payload or {})
-            if not okH then log("the page's %s failed here: %s", ev, tostring(err)) end
+            if not okH then log("the %s page's %s failed here: %s", kind, ev, tostring(err)) end
         end)
     end
-    local function ready(why)
-        if S.ready then return end
-        S.ready = true
-        log("the music page is ready (%d message(s) waited)", #S.queue)
-        local q = S.queue
-        S.queue = {}
-        for _, m in ipairs(q) do send(m[1], m[2]) end
+    local function ready()
+        if pg.ready then return end
+        pg.ready = true
+        log("the music %s page is ready (%d message(s) waited)", kind, #pg.queue)
+        local q = pg.queue
+        pg.queue = {}
+        for _, m in ipairs(q) do send(kind, m[1], m[2]) end
     end
-    on("ui:ready", function() ready("ui:ready") end)
-    on("music:hello", function() ready("music:hello") end)
+    on("ui:ready", ready)
+    on("music:hello", ready)
     on("music:state", function(m)
         local st = tostring(m.state)
         if st == "error" then
@@ -146,8 +166,8 @@ local function makePage()
         S.panel = false
         focus(false, "the panel closed")
     end)
-    on("music:log", function(m) log("page: %s", tostring(m.text):sub(1, 200)) end)
-    log("the music page made (web/music.html, policy media: a hidden YouTube player and the staff's panel)")
+    on("music:log", function(m) log("%s page: %s", kind, tostring(m.text):sub(1, 200)) end)
+    log("the music %s page made (web/music.html: %s)", kind, PAGES[kind].what)
     return p
 end
 
@@ -184,7 +204,7 @@ local function tick()
     local want = (v and v.on and not S.off and (v.video or v.list)) and v or nil
     if not want then
         if S.playing then
-            send("music:stop", { fadeMs = S.wire.fadeMs or 1200 })
+            send("player", "music:stop", { fadeMs = S.wire.fadeMs or 1200 })
             S.stats.stops = S.stats.stops + 1
             log("stopped (%s)", S.off and "the player turned the music off" or where)
             S.playing, S.volume = nil, nil
@@ -200,9 +220,9 @@ local function tick()
     end
     local vol = math.floor((want.volume or 0) * (S.mine / 100) * spk + 0.5)
     if not sameSource(S.playing, want) then
-        if not makePage() then return end
+        if not makePage("player") then return end
         local now = serverMs()
-        send("music:play", { video = want.video, list = want.list, since = want.since, now = now, volume = vol,
+        send("player", "music:play", { video = want.video, list = want.list, since = want.since, now = now, volume = vol,
                              fadeMs = S.wire.fadeMs or 1200 })
         S.stats.plays = S.stats.plays + 1
         log("playing %s (%s) at %d%% (setting %d%%, own %d%%, speakers x%.2f)%s", want.list and ("playlist " .. want.list) or
@@ -210,7 +230,7 @@ local function tick()
             now and "" or " -- no server clock yet: from the start")
         S.playing, S.volume = want, vol
     elseif S.volume == nil or math.abs(S.volume - vol) >= 2 then
-        send("music:volume", { volume = vol })
+        send("player", "music:volume", { volume = vol })
         S.volume = vol
     end
 end
@@ -267,16 +287,16 @@ RegisterNetEvent("crystal_palace:music:panel", function(m)
         if type(Open77.notify) == "function" then pcall(Open77.notify, "Palace music: staff only.") end
         return
     end
-    if not makePage() then return end
+    if not makePage("panel") then return end
     S.panel = true
-    send("panel:open", { panel = m.panel, place = S.place })
+    send("panel", "panel:open", { panel = m.panel, place = S.place })
     focus(true, "the panel opened")
     log("the music panel is open (%d floors, %d sectors)", #(m.panel.floors or {}), #(m.panel.sectors or {}))
 end)
 
 RegisterNetEvent("crystal_palace:music:result", function(m)
     if type(m) ~= "table" then return end
-    send("panel:result", m)
+    send("panel", "panel:result", m)
 end)
 
 -- the dome's audio console: E within reach
@@ -326,7 +346,7 @@ end, false)
 AddEventHandler("open77:pauseKey", function()
     if S.panel then
         S.panel = false
-        send("panel:close", {})
+        send("panel", "panel:close", {})
         focus(false, "Esc")
     end
 end)

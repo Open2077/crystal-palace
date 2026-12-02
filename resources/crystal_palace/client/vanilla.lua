@@ -34,7 +34,14 @@
 -- Any record of a train the client can name counts (the ambient public trains, the metro ride's, the quests' trains and
 -- monorail); a train found again after its removal is logged as still there; and every 30 s a census of what is round
 -- the player (Open77.world.nearby: the engine's classes) shows what the scan sees and what it cannot.
-local VERSION = "0.31.1"
+--
+-- r36.3 (0.31.2): the owner (2026-12-02): "fps is super low now". r36's scans had never run (refused at once); r36.2's
+-- did, everywhere -- on the palace too, where a 200 m look round the player takes in thousands of the station's objects,
+-- twice a second. Now the trains are looked for only where they can be: near the city's NCART rails (within 300 m of a
+-- line's path, CrystalPalace.city) and never on the station. There a 50 m look goes every half second and a wider one
+-- (110 or 200 m) every 2 s; the census is once a minute at 100 m. Every scan is timed (Open77.time.monotonic): a line a
+-- minute with how many, how long on average and the longest, and a slow one (over 8 ms) said at once.
+local VERSION = "0.31.2"
 local POLICY = { questTracker = false, radioport = false, metroGates = false, metroTrains = false }   -- false: off in this game
 local TRAIN_RECORDS = { ["Vehicle.av_public_train"] = true, ["Vehicle.av_public_train_b"] = true,
                         ["Vehicle.ue_metro_train"] = true }
@@ -48,14 +55,81 @@ local function isTrain(rec)
 end
 -- r36.2: a near look every tick, and a wider one in turn every other tick (Open77 examines 64 vehicles and returns the
 -- nearest 32: a wide look in a street of parked cars can miss a train a narrow one finds)
-local SCAN_NEAR, SCAN_RING, SCAN_LIMIT = 40.0, { 90.0, 150.0, 200.0 }, 32
-local CENSUS_MS, CENSUS_R = 30000, 150.0
+local SCAN_NEAR, SCAN_RING, SCAN_LIMIT = 50.0, { 110.0, 200.0 }, 32
+local RING_EVERY = 4                       -- ticks: the wider look every 2 s at 500 ms a tick
+local CENSUS_MS, CENSUS_R = 60000, 100.0
+local RAILS_M, CELL = 300.0, 100.0         -- looked for only within this of the city's NCART rails
+local SLOW_MS = 8.0
 local LOG_FIRST, SUMMARY_MS = 6, 60000
 local last = {}
 local trains = { scanMs = 500, scans = 0, seen = 0, removed = 0, refused = 0, failures = 0, byRecord = {}, minute = 0,
                  minuteAt = 0, lastWhy = nil, lastFailAt = nil, running = false, tick = 0, ring = 0,
                  layout = nil, layoutAsks = 0, layoutAt = nil, gone = {}, survived = 0, unnamed = {}, unnamedN = 0,
-                 census = { at = 0, runs = 0, classes = {}, trainLike = {} }, offered = {} }
+                 census = { at = 0, runs = 0, classes = {}, trainLike = {} }, offered = {},
+                 near = nil, skipped = 0, cost = { n = 0, ms = 0.0, max = 0.0, maxR = 0, slowAt = nil } }
+
+-- ------------------------------------------------------------------ r36.3: where the trains can be
+-- the city's NCART rails as 100 m cells, each marked with every cell within RAILS_M of a point on a line's path
+local RAILS, RAILS_N = {}, 0
+do
+    local CC = CrystalPalace and CrystalPalace.city
+    local reach = math.ceil(RAILS_M / CELL)
+    local function mark(x, y)
+        local cx, cy = math.floor(x / CELL), math.floor(y / CELL)
+        for dx = -reach, reach do
+            for dy = -reach, reach do
+                local k = (cx + dx) .. ":" .. (cy + dy)
+                if not RAILS[k] then RAILS[k] = true RAILS_N = RAILS_N + 1 end
+            end
+        end
+    end
+    if CC and CC.ok then
+        for _, lid in ipairs(CC.order or {}) do
+            local ln = CC.lines[lid]
+            local P = ln and ln.P or {}
+            local n = #P // 3
+            for i = 1, n do
+                local x, y = P[3 * i - 2], P[3 * i - 1]
+                mark(x, y)
+                if i < n then                                  -- every 50 m along a long stretch
+                    local nx, ny = P[3 * i + 1], P[3 * i + 2]
+                    local d = math.sqrt((nx - x) ^ 2 + (ny - y) ^ 2)
+                    local k = math.floor(d / 50.0)
+                    for j = 1, k do mark(x + (nx - x) * j / (k + 1), y + (ny - y) * j / (k + 1)) end
+                end
+            end
+        end
+    end
+end
+
+local function myPos()
+    local C = type(Open77) == "table" and Open77.character or nil
+    if type(C) ~= "table" or type(C.position) ~= "function" then return nil end
+    local ok, x, y, z = pcall(C.position)
+    if not ok then return nil end
+    if type(x) == "table" then return { x = x.x, y = x.y, z = x.z } end
+    if type(x) == "number" then return { x = x, y = y, z = z } end
+    return nil
+end
+
+--- Whether a base game train can be near: in Night City (not on the station) within RAILS_M of a line's path. Without
+--- the city's lines (or a position) it answers true: better a scan than a train left running.
+local function nearRails(p)
+    if not p then return true, "no position" end
+    if CrystalPalace and CrystalPalace.onStation and CrystalPalace.onStation(p) then return false, "on the station" end
+    if RAILS_N == 0 then return true, "no rails known" end
+    if RAILS[math.floor(p.x / CELL) .. ":" .. math.floor(p.y / CELL)] then return true, "near the city's NCART rails" end
+    return false, "away from the city's NCART rails"
+end
+
+local function clockMs()
+    local T = type(Open77) == "table" and Open77.time or nil
+    if T and type(T.monotonic) == "function" then
+        local ok, v = pcall(T.monotonic)
+        if ok and type(v) == "number" then return v * 1000.0 end
+    end
+    return tonumber(GetGameTimer()) or 0
+end
 
 local function log(fmt, ...)
     local ok, line = pcall(string.format, fmt, ...)
@@ -119,7 +193,17 @@ local function short(id) return tostring(id) end
 --- One look round the player at `radius`: every train in it handed back to the population system.
 local function scanAt(V, radius)
     trains.scans = trains.scans + 1
+    local t0 = clockMs()
     local ok, list, why = pcall(V.adoptable, { radius = radius, limit = SCAN_LIMIT })
+    local took = clockMs() - t0
+    local c = trains.cost
+    c.n, c.ms = c.n + 1, c.ms + took
+    if took > c.max then c.max, c.maxR = took, radius end
+    if took > SLOW_MS and (c.slowAt == nil or nowMs() - c.slowAt >= SUMMARY_MS) then
+        c.slowAt = nowMs()
+        log("the base game's trains: a slow scan: %.1f ms for the %.0f m look (%d vehicle(s) in it)", took, radius,
+            type(list) == "table" and #list or 0)
+    end
     if not ok or type(list) ~= "table" then
         local w = tostring(ok and why or list)
         if w == "world_query_layout_unknown" or w == "part_layout_not_proven" then
@@ -179,11 +263,14 @@ local function census()
     if t - trains.census.at < CENSUS_MS then return end
     trains.census.at = t
     trains.census.runs = trains.census.runs + 1
+    local t0 = clockMs()
     local ok, hits, why = pcall(W.nearby, CENSUS_R)
+    local took = clockMs() - t0
     if not ok or type(hits) ~= "table" then
         trainFailed("the census", ok and why or hits)
         return
     end
+    if took > SLOW_MS then log("the base game's trains: the census took %.1f ms (%d thing(s) within %.0f m)", took, #hits, CENSUS_R) end
     local counts, nearest = {}, {}
     for _, h in ipairs(hits) do
         if type(h) == "table" and h.family == "vehicle" then
@@ -214,19 +301,33 @@ local function sweepTrains()
         trainFailed("the scan", "Open77.vehicles.adoptable / releaseAdopted not in this game")
         return
     end
-    if trains.layout ~= "proven" then proveLayout("before the scan") end
-    trains.tick = trains.tick + 1
-    scanAt(V, SCAN_NEAR)
-    if trains.tick % 2 == 0 then
-        trains.ring = trains.ring % #SCAN_RING + 1
-        scanAt(V, SCAN_RING[trains.ring])
+    local near, where = nearRails(myPos())
+    if where ~= trains.where then
+        trains.near, trains.where = near, where
+        log("the base game's trains: %s -- %s", where, near and "looked for" or "not looked for (none can be here)")
     end
-    pcall(census)
+    if not near then
+        trains.skipped = trains.skipped + 1
+    else
+        if trains.layout ~= "proven" then proveLayout("before the scan") end
+        trains.tick = trains.tick + 1
+        scanAt(V, SCAN_NEAR)
+        if trains.tick % RING_EVERY == 0 then
+            trains.ring = trains.ring % #SCAN_RING + 1
+            scanAt(V, SCAN_RING[trains.ring])
+        end
+        pcall(census)
+    end
     -- forget removals and offers a minute old
     local t = nowMs()
     for id, g in pairs(trains.gone) do if t - g.at > 60000 then trains.gone[id] = nil end end
     for id, at in pairs(trains.offered) do if t - at > 60000 then trains.offered[id] = nil end end
     if t - trains.minuteAt >= SUMMARY_MS then
+        local c = trains.cost
+        if c.n > 0 then
+            log("the base game's trains: %d scan(s) in the last minute, %.2f ms on average, the longest %.1f ms (the %.0f m look)",
+                c.n, c.ms / c.n, c.max, c.maxR)
+        end
         if trains.minute > 0 or trains.survived > 0 then
             local parts = {}
             for r, n in pairs(trains.byRecord) do parts[#parts + 1] = r .. " " .. n end
@@ -236,6 +337,7 @@ local function sweepTrains()
                 table.concat(parts, ", "), trains.scans, trains.refused, trains.survived, trains.failures, tostring(trains.layout))
         end
         trains.minute, trains.minuteAt = 0, t
+        c.n, c.ms, c.max, c.maxR = 0, 0.0, 0.0, 0
     end
 end
 
@@ -245,10 +347,10 @@ local function startTrains()
     trains.gen = (trains.gen or 0) + 1
     local gen = trains.gen
     CreateThread(function()
-        log("the base game's trains: looked for round the player every %d ms (within %.0f m every time, and %.0f, %.0f, %.0f m "
-            .. "in turn) and removed; a census of what is round the player every %d s", trains.scanMs, SCAN_NEAR,
-            SCAN_RING[1], SCAN_RING[2], SCAN_RING[3], CENSUS_MS // 1000)
-        proveLayout("the start")
+        log("the base game's trains: looked for and removed near the city's NCART rails only (within %.0f m of a line: %d "
+            .. "cells of %.0f m), never on the station: a %.0f m look every %d ms and a %.0f or %.0f m one every %d ms; a census "
+            .. "every %d s", RAILS_M, RAILS_N, CELL, SCAN_NEAR, trains.scanMs, SCAN_RING[1], SCAN_RING[2],
+            trains.scanMs * RING_EVERY, CENSUS_MS // 1000)
         while trains.running and trains.gen == gen and POLICY.metroTrains ~= true do
             local ok, err = pcall(sweepTrains)
             if not ok then trainFailed("the sweep", err) end
@@ -316,8 +418,10 @@ end)
 
 RegisterCommand("cp_vanilla", function()
     log("%s: quest tracker %s, radioport %s, metro gates' prompts %s, the base game's trains %s (%d scan(s), %d seen, "
-        .. "%d removed, %d refused, %d still there after a removal, %d failure(s); the world query %s, %d census(es))%s",
+        .. "%d removed, %d refused, %d still there after a removal, %d failure(s); the world query %s, %d census(es); "
+        .. "%s; %d tick(s) skipped away from the rails)%s",
         VERSION, tostring(last.questTracker), tostring(last.radioport), tostring(last.metroGates), tostring(last.metroTrains),
         trains.scans, trains.seen, trains.removed, trains.refused, trains.survived, trains.failures, tostring(trains.layout),
-        trains.census.runs, last.answered and "" or " (the server has not answered)")
+        trains.census.runs, trains.near == nil and "not looked yet" or (trains.near and "near the rails" or "away from the rails"),
+        trains.skipped, last.answered and "" or " (the server has not answered)")
 end, false)
