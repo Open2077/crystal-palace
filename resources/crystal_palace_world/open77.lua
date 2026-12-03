@@ -2,7 +2,7 @@
 -- The package is preloaded as the required mod "crystal_palace_world-assets": the launcher installs it
 -- before Cyberpunk starts. Changing it needs a dedicated-server restart, then a fresh game launch.
 resource "crystal_palace_world"
-version "1.0.36"
+version "1.0.37"
 auto_start true
 
 dependency "archivexl >=1.28.0"

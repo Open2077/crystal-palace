@@ -71,7 +71,7 @@ AddEventHandler("onResourceStart", function(name)
         return
     end
     if dc.enabled ~= false and dc.media == false and dc.world == false then
-        -- r37.3: the default -- the booth's screens are the Sky Studio model's own pictures, stuck to its frame
+        -- the booth's screens show the Sky Studio model's own pictures, stuck to its frame (r37.4's default: world screens)
         log("dj booth: %s: no anchors and no world screens (config.djBooth.media and .world = false): the booth's screens show "
             .. "the pictures in the Sky Studio's model", VERSION)
         return

@@ -1,15 +1,14 @@
-"""m_studio (r37.3): the Sky Studio -- the DJ booth's glass studio on the Sky Deck.
+"""m_studio (r37.3, r37.4): the Sky Studio -- the DJ booth's glass studio that rises out of the Sky Deck's floor.
 
   python3 m_studio.py <out dir> [--preview <png dir>]
 
 The owner (2026-12-02): "move the dj booth out the head admin dome ... build a super high tech futuristic elevator that is
 under neath the skydeck that brings the entire studio up to inside the skydeck wrapped in glass make it build seamlessley
 into the floor so it can retract underneath the skydeck as a white floor only a person can get in the dj booth studio
-when the floor elevator has been called". The studio was drawn to rise out of the deck's floor, but it stands on the deck
-(generator/build373.py, B): Open77 moves only its catalogue's props on the game's 2.31 build, so a custom model cannot be
-lifted. cp_studio_cap, cp_studio_pillar and cp_studio_housing (the lift's parts) are kept here, unused; the visualizer's
-bars stand at a spectrum's heights (build373.py) instead of moving with the music.
-
+when the floor elevator has been called"; r37.4: "the booth is to small make it larger". The owner's game is 2.50, where
+Open77 draws a raw .mesh as a prop and moves it in place every frame: cp_studio_body (the whole studio in one model) is
+each game's own prop, raised and lowered on the server's clock (generator/build373.py B, client/studio.lua,
+server/studio.lua); cp_studio_housing (the pit) and cp_studio_pillar (the call point) stand in the world.
 Every model is built facing +y (the audience), in metres, z up:
 
   cp_studio_shell    the studio: an 8.0 x 5.2 m floor slab (a black gloss floor in a white body, a cyan line round its
@@ -46,50 +45,81 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from meshkit import Material, Mesh, box, cbox, frustum_smooth, torus  # noqa: E402
 
 # ------------------------------------------------------------------------------------------------ dimensions
-W, D = 8.0, 5.2                 # outside of the frame (x, y)
+W, D = 12.0, 7.6               # outside of the frame (x, y) -- r37.4: larger (r37.3: 8.0 x 5.2)
 SLAB = 0.25                     # the floor slab under the floor's top (z = 0)
-H_IN = 3.30                     # floor to ceiling
+H_IN = 3.70                     # floor to ceiling (r37.3: 3.30)
 ROOF = 0.25                     # the roof's thickness: its top (TOP) is the deck's floor when the studio is down
-TOP = H_IN + ROOF               # 3.55
+TOP = H_IN + ROOF               # 3.95
 POST = 0.12                     # the frame's steel (posts, mullions, beams)
 SILL = 0.10
 GLASS_T = 0.024
 HX, HY = W / 2.0, D / 2.0
 # the front's sliding door: the opening between two jambs, the leaf on a track just inside the glass, sliding toward -x
-DOOR_X0, DOOR_X1 = 1.20, 2.50   # the clear opening (x)
+DOOR_X0, DOOR_X1 = 2.00, 3.40   # the clear opening (x)
 DOOR_H = 2.45                   # the leaf's height (and the opening's)
 LEAF_W = DOOR_X1 - DOOR_X0 + 0.06
 LEAF_Y = HY - POST / 2.0 - 0.075     # the leaf's plane: inside the front glass
-DOOR_SLIDE = 1.36               # open: the leaf this far toward -x (behind the fixed glass)
-FRONT_MULLIONS = (-1.30, DOOR_X0 - POST / 2.0, DOOR_X1 + POST / 2.0)
-BACK_MULLIONS = (-1.30, 1.30)
-SIDE_MULLIONS = (0.0,)
+DOOR_SLIDE = LEAF_W             # open: the leaf this far toward -x (behind the fixed glass)
+FRONT_MULLIONS = (-3.0, 0.0, DOOR_X0 - POST / 2.0, DOOR_X1 + POST / 2.0)
+BACK_MULLIONS = (-3.0, 0.0, 3.0)
+SIDE_MULLIONS = (-1.27, 1.27)
 # inside: the DJ's counter (m_dj.cp_dj_booth: origin under the middle of its audience face), the DJ, the PA stacks
-BOOTH = (0.0, 0.60, 0.0)
-OPERATOR = (0.0, -0.60, 0.05, 0.0)        # the DJ's spot (x, y, z over the floor, heading: facing +y)
-PA = [(-3.30, 1.80, -10.0), (3.30, 1.80, 10.0)]     # x, y, yaw (toed in toward the middle)
+BOOTH = (0.0, 0.40, 0.0)
+OPERATOR = (0.0, -0.80, 0.05, 0.0)        # the DJ's spot (x, y, z over the floor, heading: facing +y)
+PA = [(-4.60, 2.40, -10.0), (4.60, 2.40, 10.0)]     # x, y, yaw (toed in toward the middle)
 # the media wall behind the DJ (its front face at MW_Y), the screens on it, the visualizer's bars under them
-MW_Y, MW_T = -2.18, 0.12        # the wall's front face, its thickness (it stands 0.30 m inside the back glass)
-MW_X, MW_Z0, MW_Z1 = 3.40, 0.92, 3.18
+MW_Y, MW_T = -HY + 0.42, 0.12   # the wall's front face, its thickness (it stands 0.30 m inside the back glass)
+MW_X, MW_Z0, MW_Z1 = 5.0, 0.92, 3.42
 SCREEN_PROUD = 0.012            # the pictures this far in front of the wall's face
 SCREENS = [
-    {"name": "left", "x": -2.45, "z": 2.32, "w": 1.50, "h": 0.84, "px": (1024, 576)},
-    {"name": "middle", "x": 0.0, "z": 2.24, "w": 2.40, "h": 1.35, "px": (1280, 720)},
-    {"name": "right", "x": 2.45, "z": 2.32, "w": 1.50, "h": 0.84, "px": (1024, 576)},
+    {"name": "left", "x": -3.45, "z": 2.45, "w": 2.00, "h": 1.125, "px": (640, 360)},      # r37.4: larger, the live
+    {"name": "middle", "x": 0.0, "z": 2.40, "w": 3.00, "h": 1.6875, "px": (960, 540)},    # pictures low resolution
+    {"name": "right", "x": 3.45, "z": 2.45, "w": 2.00, "h": 1.125, "px": (640, 360)},
 ]
-NBARS, BAR_PITCH, BAR_W, BAR_T = 32, 0.20, 0.155, 0.03
-BAR_Z0, BAR_HMAX, BAR_HMIN = 1.04, 0.52, 0.035
+NBARS, BAR_PITCH, BAR_W, BAR_T = 40, 0.22, 0.17, 0.03
+BAR_Z0, BAR_HMAX, BAR_HMIN = 1.04, 0.48, 0.035
 BAR_Y = MW_Y + BAR_T / 2.0 + 0.004
 BARS_X = [round(-BAR_PITCH * (NBARS - 1) / 2.0 + BAR_PITCH * i, 4) for i in range(NBARS)]
 # lights the client hangs in the studio (local lights: they rise with it)
-LIGHTS = [{"x": -1.6, "y": 0.2, "z": 3.15, "intensity": 700, "radius": 7.5, "temp": 5200},
-          {"x": 1.6, "y": 0.2, "z": 3.15, "intensity": 700, "radius": 7.5, "temp": 5200},
-          {"x": 0.0, "y": -1.7, "z": 0.25, "intensity": 220, "radius": 3.5, "color": (0.25, 0.85, 1.0)}]
+LIGHTS = [{"x": -3.0, "y": 0.6, "z": H_IN - 0.15, "intensity": 750, "radius": 8.5, "temp": 5200},
+          {"x": 3.0, "y": 0.6, "z": H_IN - 0.15, "intensity": 750, "radius": 8.5, "temp": 5200},
+          {"x": 0.0, "y": -2.2, "z": H_IN - 0.15, "intensity": 450, "radius": 6.0, "temp": 5600},
+          {"x": 0.0, "y": MW_Y + 0.6, "z": 0.25, "intensity": 260, "radius": 4.0, "color": (0.25, 0.85, 1.0)}]
+# r37.4: Cloud Nine's roof clouds under the ceiling (the owner: "cloudnine clouds at roof"): the game's own balloon clouds
+# (q105, Cloud Nine's), hanging from the ceiling -- each game's props, rising with the studio (client/studio.lua). x, y in
+# the studio's frame, the mesh's letter, its scale, its turn. Their origin is at their top: hung 2 cm over the ceiling.
+CLOUD_MESH = "base\\environment\\decoration\\unique\\quest\\q105\\q105_clouds_roof\\clouds_roof_ballons_%s.mesh"
+CLOUD_HALF = {"a": (0.459, 0.543, 0.398), "b": (0.412, 0.455, 0.398), "c": (0.192, 0.19, 0.34), "d": (0.117, 0.117, 0.229),
+              "e": (0.149, 0.15, 0.151)}       # the meshes' half extents (x, y) and their drop below the origin (m)
+CLOUD_Z = H_IN + 0.02
+CLOUDS = [(-4.9, 2.6, "a", 1.6), (-3.7, 1.2, "b", 1.3), (-4.6, -0.6, "c", 1.1), (-2.6, 2.9, "e", 1.0), (-2.2, 0.0, "a", 1.7),
+          (-1.0, 2.2, "b", 1.4), (-0.8, -1.4, "c", 1.2), (0.6, 0.8, "a", 1.8), (0.4, 3.0, "d", 1.0), (1.8, 2.1, "b", 1.3),
+          (2.2, -0.7, "a", 1.5), (3.3, 1.0, "c", 1.2), (3.0, 3.0, "e", 1.1), (4.4, 2.4, "a", 1.6), (4.8, -0.4, "b", 1.2),
+          (-3.4, -1.9, "d", 1.0)]
+
+
+def clouds():
+    """The clouds as [{x, y, z, model, yaw, scale}] in the studio's frame (z over its floor); checked to hang inside the
+    glass, clear of the media wall's top and over everyone's head."""
+    out = []
+    for i, (x, y, k, sc) in enumerate(CLOUDS):
+        hx, hy, dz = CLOUD_HALF[k]
+        r = math.hypot(hx, hy) * sc                       # any turn: its circle
+        xm, y0, y1 = HX - POST - 0.08 - r, MW_Y + 0.25 + r, HY - POST - 0.08 - r
+        x, y = max(-xm, min(xm, x)), max(y0, min(y1, y))   # drawn near the glass: drawn in to clear it
+        assert abs(x) + r <= HX - POST - 0.08 + 1e-9 and abs(y) + r <= HY - POST - 0.08 + 1e-9, ("a cloud through the glass", i)
+        assert y - r >= MW_Y + 0.25, ("a cloud over the media wall", i)
+        assert CLOUD_Z - dz * sc >= 2.75, ("a cloud too low", i)
+        out.append({"x": round(x, 3), "y": round(y, 3), "z": round(CLOUD_Z, 3), "model": CLOUD_MESH % k, "yaw": float((i * 47) % 360),
+                    "scale": sc})
+    return out
+
+
 # the pit under the deck (the housing) and the cap in the deck
 CAP_T = 0.02
 HOUSING_IN = (W / 2.0 + 0.20, D / 2.0 + 0.20)    # its inside's half extents
-HOUSING_DEPTH = 4.25                              # from the deck's underside down to its floor
-PILLAR = (3.45, 4.05)          # the call point beside the door (studio frame: in front of it, outside)
+HOUSING_DEPTH = round(TOP + 0.70, 2)              # from the deck's underside down to its floor (4.65)
+PILLAR = (DOOR_X1 + 0.95, HY + 1.45)   # the call point beside the door (studio frame: in front of it, outside)
 PILLAR_H = 1.16
 
 # ------------------------------------------------------------------------------------------------ materials
@@ -281,7 +311,8 @@ SCREEN_TEX = {"left": tex_left, "middle": tex_middle, "right": tex_right}
 
 # ------------------------------------------------------------------------------------------------ helpers
 def quad(m, mat, c, right, up, w, h, uv=True):
-    """A one-sided rectangle centred on c, spanning right (w) and up (h); its front faces right x up."""
+    """A one-sided rectangle centred on c, spanning right (w) and up (h); its front faces right x up. `right` is the right
+    hand of someone looking at its front (the picture reads left to right for them)."""
     c, r, u = np.array(c, float), np.array(right, float), np.array(up, float)
     r, u = r / np.linalg.norm(r), u / np.linalg.norm(u)
     n = np.cross(r, u)
@@ -362,8 +393,8 @@ def shell():
                              (HX - 0.10, 0, 0.03, D - 0.2), (-HX + 0.10, 0, 0.03, D - 0.2)):
         box(m, LED_C, (cx, cy, TOP + 0.0008), (sx, sy, 0.002))
     box(m, WHITE_MATTE, (0, 0, H_IN - 0.004), (W - 2 * POST, D - 2 * POST, 0.008))
-    for y in (-1.0, 1.0):
-        box(m, LED_W, (0, y, H_IN - 0.011), (6.0, 0.24, 0.006))
+    for y in (-1.6, 0.0, 1.6):
+        box(m, LED_W, (0, y, H_IN - 0.011), (W - 3.0, 0.24, 0.006))
     for (cx, cy, sx, sy) in ((0, HY - POST - 0.06, W - 2 * POST - 0.12, 0.04), (0, -HY + POST + 0.06, W - 2 * POST - 0.12, 0.04),
                              (HX - POST - 0.06, 0, 0.04, D - 2 * POST - 0.12), (-HX + POST + 0.06, 0, 0.04, D - 2 * POST - 0.12)):
         box(m, LED_C, (cx, cy, H_IN - 0.012), (sx, sy, 0.006))
@@ -378,11 +409,12 @@ def shell():
         cbox(m, bez, (sc["x"], MW_Y + 0.006, sc["z"]), (sc["w"] + 0.06, 0.012, sc["h"] + 0.06), ch=0.004)
         mat = Material("studio screen %s" % sc["name"], (1.0, 1.0, 1.0), rough=0.12, metal=0.0,
                        emissive=(1.0, 1.0, 1.0), texture=SCREEN_TEX[sc["name"]](), emissive_map=True)
-        quad(m, mat, (sc["x"], MW_Y + SCREEN_PROUD + 0.001, sc["z"]), (1, 0, 0), (0, 0, 1), sc["w"], sc["h"])
+        # r37.4: facing +y, the room (r37.3 passed +x as the right: its pictures faced the back glass, unseen)
+        quad(m, mat, (sc["x"], MW_Y + SCREEN_PROUD + 0.001, sc["z"]), (-1, 0, 0), (0, 0, 1), sc["w"], sc["h"])
     cbox(m, STEEL, (0, MW_Y + 0.03, BAR_Z0 - 0.025), (2 * MW_X - 0.2, 0.06, 0.04), ch=0.005)
     back_mat = Material("studio media wall crest", (1.0, 1.0, 1.0), rough=0.3, emissive=(1.0, 1.0, 1.0), texture=tex_back(),
                         emissive_map=True)
-    quad(m, back_mat, (0, MW_Y - MW_T - 0.002, (MW_Z0 + MW_Z1) / 2.0 + 0.1), (-1, 0, 0), (0, 0, 1), 4.2, 1.575)
+    quad(m, back_mat, (0, MW_Y - MW_T - 0.002, (MW_Z0 + MW_Z1) / 2.0 + 0.1), (1, 0, 0), (0, 0, 1), 6.0, 2.25)   # faces -y
     return m
 
 
@@ -427,7 +459,7 @@ def pillar():
     a = math.radians(35.0)
     c = (0.0, 0.11, PILLAR_H - 0.22)
     up = (0.0, -math.sin(a), math.cos(a))
-    quad(m, icon, c, (1, 0, 0), up, 0.16, 0.16)
+    quad(m, icon, c, (-1, 0, 0), up, 0.16, 0.16)      # r37.4: faces +y and up (r37.3: away)
     cbox(m, DARK, (c[0], c[1] - 0.012 * math.cos(a), c[2] - 0.012 * math.sin(a)), (0.2, 0.02, 0.2), ch=0.004, pitch=-35.0)
     return m
 
@@ -464,10 +496,39 @@ def bar(mat):
     return m
 
 
+def bar_heights():
+    """r37.3: the visualizer's bars as a still spectrum (low end high, a lift in the middle, the top falling away), metres."""
+    out = []
+    for i in range(NBARS):
+        t = i / (NBARS - 1.0)
+        f = 0.30 + 0.55 * math.exp(-((t - 0.18) / 0.20) ** 2) + 0.35 * math.exp(-((t - 0.58) / 0.16) ** 2) \
+            + 0.10 * math.sin(i * 1.7) ** 2
+        out.append(round(BAR_HMIN + (BAR_HMAX - BAR_HMIN) * min(1.0, f), 4))
+    return out
+
+
+def body():
+    """r37.4: the whole studio as one model -- the shell, the door's leaf open (slid behind the fixed glass), the DJ's
+    counter, the two PA stacks and the visualizer's bars at their still spectrum -- so the one prop each game moves up out
+    of the deck and down into it again carries all of it rigidly. Origin: the floor's top under the studio's middle."""
+    import m_dj
+    dj = m_dj.build_all()
+    m = Mesh("cp_studio_body")
+    m.merge(shell())
+    m.merge(door(), offset=((DOOR_X0 + DOOR_X1) / 2.0 - DOOR_SLIDE, LEAF_Y, 0.0))
+    m.merge(dj["cp_dj_booth"], offset=BOOTH)
+    for x, y, yw in PA:
+        m.merge(dj["cp_dj_pa"], offset=(x, y, 0.0), yaw=yw)
+    mats = {"cp_studio_bar_c": LED_C, "cp_studio_bar_m": LED_M, "cp_studio_bar_v": LED_V}
+    for i, (x, h) in enumerate(zip(BARS_X, bar_heights())):
+        m.merge(bar(mats[bar_mesh_key(i)]), offset=(x, BAR_Y, BAR_Z0), scale=(1.0, 1.0, h))
+    return m
+
+
 def build_all():
     return {"cp_studio_shell": shell(), "cp_studio_door": door(), "cp_studio_cap": cap(), "cp_studio_pillar": pillar(),
             "cp_studio_housing": housing(), "cp_studio_bar_c": bar(LED_C), "cp_studio_bar_m": bar(LED_M),
-            "cp_studio_bar_v": bar(LED_V)}
+            "cp_studio_bar_v": bar(LED_V), "cp_studio_body": body()}
 
 
 def bar_mesh_key(i):

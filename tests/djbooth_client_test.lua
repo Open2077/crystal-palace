@@ -14,6 +14,9 @@
 --   "uinolive"    (world) a NativeUI source never goes live (r37 gave up): its web page after 6 s, live
 --   "nolive"      (world) nothing ever goes live: page after 6 s, then given up after 10 s -- said on screen, reported
 --   "noscreens"   neither Open77.media nor Open77.screens
+--   "studio"      r37.4's default (media off, world screens, the page first): the screens are the Sky Studio's -- none while
+--                 it is down, made at its height while it rises, each panel riding it (CrystalPalace.studioRide)
+-- The r37 / r37.1 world-screen runs ask for the NativeUI source (dj.source = "ui"), as r37.4 does not by default.
 local L = CrystalPalace.layout
 local DJ = L.djBooth
 local MODE = DJ_MODE
@@ -24,6 +27,13 @@ local props, nextProp = {}, 0
 local screens, screenSeq, attaches, detaches = {}, 0, {}, {}
 local docs, pages, out, anchors, notes = {}, {}, {}, {}, {}
 local media, mediaSeq, updates = {}, 0, {}
+local RIDE, STUDIO = {}, { state = "down", off = -3.964 }
+if MODE == "studio" then
+    CrystalPalace.studioState = function() return STUDIO.state end
+    CrystalPalace.studioOffset = function() return STUDIO.off end
+    CrystalPalace.studioRide = function(id, up, yaw, what) RIDE[id] = { up = up, yaw = yaw, what = what } end
+    CrystalPalace.studioUnride = function(id) RIDE[id] = nil end
+end
 
 local function newDoc(o)
     local d = { opts = o, model = nil, name = nil, visible = o.visible, merges = {}, errors = {}, created = H.now }
@@ -209,8 +219,10 @@ for i, s in ipairs(DJ.screens) do
     ANCH[s.name] = { id = tostring(400 + i), x = s.x - s.fx * 0.059, y = s.y - s.fy * 0.059, z = s.z - 0.05, yaw = 0.0 }
 end
 local function wire(all, rev, extra)
-    local dj = { enabled = true, near = 32.0, far = 38.0, dz = 8.0, brightness = 1.25, barsHz = 15, media = MODE ~= "off", world = MODE ~= "off",
-                 anchors = (MODE ~= "noanchors" and not WORLD) and ANCH or nil }
+    local dj = { enabled = true, near = 32.0, far = 38.0, dz = 8.0, brightness = 1.25, barsHz = 15,
+                 media = MODE ~= "off" and MODE ~= "studio", world = MODE ~= "off",
+                 source = MODE ~= "studio" and "ui" or nil,
+                 anchors = (MODE ~= "noanchors" and not WORLD and MODE ~= "studio") and ANCH or nil }
     H.deliver("crystal_palace:music", nil, {
         rev = rev, all = all, floors = {}, sectors = {},
         bands = { { id = "penthouses", z0 = 14880, z1 = 14940 }, { id = "ringL", z0 = 15020, z1 = 15090 },
@@ -227,7 +239,7 @@ local PLAYING = { on = true, video = "dQw4w9WgXcQ", volume = 60, since = since, 
 
 run(4000)
 check("r37.1 dj booth: the start line -- its three screens on the truss, the ways this game has", H.find(
-    "dj booth: 0%.34%.0: 3 screens on the booth's truss at %-15001%.0 10518%.0 15416%.0; they come up within the music's settings' distance, " ..
+    "dj booth: 0%.36%.0: 3 screens on the booth's truss at %-15001%.0 10519%.4 15416%.0; they come up within the music's settings' distance, " ..
     "the TV rooms' way %(Open77%.media%) when this game and the server can, else as world screens %(media " ..
     (WORLD and "no" or "yes") .. ", world screens " .. (MODE == "noscreens" and "no" or "yes") .. ", NativeUI yes, WebUI yes%)") ~= nil)
 check("r37 dj booth: 100 m from the stage: no screens, no panels", #docs == 0 and nProps() == 0 and screenSeq == 0 and nMedia() == 0)
@@ -243,6 +255,49 @@ if MODE == "noscreens" then
         #notes == 1 and notes[1]:find("cannot draw the booth's screens", 1, true) and #r == 1 and r[1].verdict == "failed" and
         r[1].apis == "media no, world screens no, NativeUI yes, WebUI yes", { notes, r })
     check("r37 dj booth: no Lua errors", (H.errors or 0) == 0, H.errors)
+    return results
+end
+
+if MODE == "studio" then
+    -- r37.4: the server's default -- world screens, the page first; the screens are the Sky Studio's
+    wire(PLAYING, 1)
+    ME = { x = DJ.dj.x, y = DJ.dj.y, z = DJ.dj.z }
+    run(3000)
+    check("r37.4 dj booth (the studio down in its pit): at its place nothing is made -- no panels, no world screens, no pages",
+        nProps() == 0 and screenSeq == 0 and #djPages() == 0 and #docs == 0, { nProps(), screenSeq, #djPages() })
+    STUDIO.state, STUDIO.off = "rising", -2.0
+    run(1500)
+    local okP, whyP, n = true, nil, 0
+    for id, pr in pairs(props) do
+        n = n + 1
+        local r = RIDE[id]
+        local s
+        for _, d in ipairs(DJ.screens) do if r and r.what == "dj screen " .. d.name then s = d end end
+        if not (r and s and math.abs(pr.pos.z - (s.z - 2.0)) < 1e-6 and math.abs(r.up.z - s.z) < 1e-6 and
+                math.abs(r.up.x - pr.pos.x) < 1e-6 and math.abs(r.up.y - pr.pos.y) < 1e-6 and r.yaw == pr.yaw) then okP, whyP = false, id end
+    end
+    check("r37.4 dj booth (the studio rising, 2 m down): three panels made at its height, each riding it (its up place given)",
+        okP and n == 3, { whyP, n })
+    local pgs = djPages()
+    local okS = #pgs == 3 and #docs == 0
+    for _, pg in ipairs(pgs) do
+        local o = pg.opts
+        if not (o.worldScreen == true and ((o.width == 960 and o.height == 540 and o.fps == 8) or (o.width == 640 and o.height == 360 and
+                (o.fps == 12 or o.fps == 2)))) then okS = false end
+    end
+    check("r37.4 dj booth: world screens with the page first (no NativeUI) -- 960 x 540 at 8 frames, 640 x 360 at 12 and 2",
+        okS and screenSeq == 3 and nMedia() == 0, { #pgs, #docs, screenSeq })
+    run(2000)
+    check("r37.4 dj booth: the screens go live (the page drawn into each panel's material) -- logged, reported",
+        H.count("screen is live: its web page draws on its world screen") == 3 and
+        #(function() local o = {} for _, x in ipairs(reports()) do if x.verdict == "live" and x.path == "world" then o[#o + 1] = x end end return o end)() == 3)
+    STUDIO.state, STUDIO.off = "down", -3.964
+    run(600)
+    local nr = 0
+    for _ in pairs(RIDE) do nr = nr + 1 end
+    check("r37.4 dj booth: the studio back down in its pit -- the panels go, none rides it, said once",
+        nProps() == 0 and nr == 0 and H.count("the booth's screens are down %(the Sky Studio is down in its pit%)") == 1, { nProps(), nr })
+    check("r37 dj booth: no Lua errors", (H.errors or 0) == 0 and H.find("failed %(") == nil, H.errors)
     return results
 end
 
@@ -286,12 +341,12 @@ if not WORLD and MODE ~= "noanchors" then
     local okPg = true
     for name, m in pairs(byName) do
         local o = m.opts.page.opts
-        local want = name == "middle" and { 1280, 720, 15 } or (name == "left" and { 1024, 576, 15 } or { 1024, 576, 4 })
+        local want = name == "middle" and { 960, 540, 8 } or (name == "left" and { 640, 360, 12 } or { 640, 360, 2 })
         if not (o.entry == "web/dj_screen.html" and o.hudSuppressed == true and o.layer == "hud" and o.width == want[1] and
                 o.height == want[2] and o.fps == want[3] and o.transparent == false and o.worldScreen == nil and o.maxDeviceScale == 1.0) then okPg = false end
     end
-    check("r37.1 dj booth: each page as the TV rooms' (web/dj_screen.html, hud-suppressed: never over the view, 1280 x 720 / "
-        .. "1024 x 576, 15 frames a second, the places' screen 4)", okPg)
+    check("r37.1 dj booth: each page as the TV rooms' (web/dj_screen.html, hud-suppressed: never over the view; r37.4: 960 x 540 / "
+        .. "640 x 360, 8 and 12 frames a second, the places' screen 2)", okPg)
     local okQ, whyQ = true, nil
     for _, s in ipairs(DJ.screens) do
         local m = byName[s.name]
@@ -334,8 +389,8 @@ if not WORLD and MODE ~= "noanchors" then
     run(1000)
     local r = reports()
     check("r37.1 dj booth: the three screens are drawn: live, logged (the anchor, how far) and reported to the server (live by "
-        .. "media, with what this game has)", H.count("screen is live: drawn the TV rooms' way on anchor #40%d, 6 m away") == 3 and
-        #r == 3 and r[1].verdict == "live" and r[1].path == "media" and r[1].v == "0.34.0" and
+        .. "media, with what this game has)", H.count("screen is live: drawn the TV rooms' way on anchor #40%d, %d m away") == 3 and
+        #r == 3 and r[1].verdict == "live" and r[1].path == "media" and r[1].v == "0.36.0" and
         r[1].apis == "media yes, world screens yes, NativeUI yes, WebUI yes", r)
     local kinds = {}
     for _, pg in ipairs(dp) do for _, m in ipairs(pg.sent) do if m.ev == "dj:kind" then kinds[#kinds + 1] = m.m.kind end end end
@@ -407,8 +462,8 @@ if not WORLD and MODE ~= "noanchors" then
     H.command("cp_djbooth", 0, {})
     run(100)
     check("r37.1 dj booth: /cp_djbooth says each screen's way and verdict -- in the log and on screen",
-        H.find("dj booth: 0%.34%.0: up; left media #401/live; middle media #402/live; right media #403/live; levels state; %d+ bar frame") ~= nil and
-        notes[#notes] and notes[#notes]:find("^DJ booth 0%.34%.0: up; left media #401/live"), notes[#notes])
+        H.find("dj booth: 0%.36%.0: up; left media #401/live; middle media #402/live; right media #403/live; levels state; %d+ bar frame") ~= nil and
+        notes[#notes] and notes[#notes]:find("^DJ booth 0%.36%.0: up; left media #401/live"), notes[#notes])
     check("r37 dj booth: no Lua errors", (H.errors or 0) == 0 and H.find("failed %(") == nil, H.errors)
     return results
 end
@@ -425,9 +480,9 @@ end
 
 -- ==================================================================== r37's world screens (a game without Open77.media)
 local dNow, dViz, dZones = docOf("ui/dj_now.rml"), docOf("ui/dj_viz.rml"), docOf("ui/dj_zones.rml")
-check("r37 dj booth: at the stage, three NativeUI documents on world screens: what plays (1280 x 720), the visualizer and the "
-    .. "palace's places (1024 x 576 each)", #docs == 3 and dNow and dViz and dZones and dNow.opts.worldScreen.width == 1280 and
-    dNow.opts.worldScreen.height == 720 and dViz.opts.worldScreen.width == 1024 and dZones.opts.worldScreen.height == 576 and
+check("r37 dj booth: at the stage, three NativeUI documents on world screens: what plays (r37.4: 960 x 540), the visualizer and "
+    .. "the palace's places (640 x 360 each)", #docs == 3 and dNow and dViz and dZones and dNow.opts.worldScreen.width == 960 and
+    dNow.opts.worldScreen.height == 540 and dViz.opts.worldScreen.width == 640 and dZones.opts.worldScreen.height == 360 and
     dNow.name == "dj" and dViz.name == "viz" and dZones.name == "zones", #docs)
 check("r37 dj booth: each document made with its model as Open77 needs it (an object, every variable there): no model error",
     dNow and #dNow.errors == 0 and #dViz.errors == 0 and #dZones.errors == 0 and #dNow.model.bars == 32 and #dViz.model.bars == 40 and
@@ -463,10 +518,10 @@ if MODE == "nolive" then
     local r = reports()
     local failedN = 0
     for _, x in ipairs(r) do if x.verdict == "failed" then failedN = failedN + 1 end end
-    check("r37.1 dj booth (never live): ... and the page not live in 10 s either: every panel goes (the booth's own black panel "
+    check("r37.1 dj booth (never live): ... and the page not live in 10 s either: every panel goes (the studio model's still picture "
         .. "stays) -- logged with the state, said once on screen, reported to the server", nProps() == 0 and
         H.count("its world screen was never live in 10 s %(state waiting_texture") == 3 and failedN == 3 and #notes == 1 and
-        notes[1]:find("DJ booth: this game cannot draw the booth's", 1, true), { nProps(), failedN, notes })
+        notes[1]:find("DJ booth: the %a+ screen shows its still picture") ~= nil, { nProps(), failedN, notes })
     ME = { x = DJ.stage.x + 60, y = DJ.stage.y, z = DJ.stage.z }
     run(1000)
     ME = { x = DJ.dj.x, y = DJ.dj.y, z = DJ.dj.z }
@@ -491,7 +546,7 @@ if MODE == "uiblack" then
     local dp = djPages()
     check("r37 dj booth (a document drawing nothing): after 5 s each screen's web page takes over (web/dj_screen.html at the "
         .. "screen's size, a world-screen page), logged", #dp == 3 and dp[1].opts.worldScreen == true and
-        (dp[1].opts.width == 1280 or dp[1].opts.width == 1024) and H.count("NativeUI document draws nothing in 5 s") == 3 and
+        (dp[1].opts.width == 960 or dp[1].opts.width == 640) and H.count("NativeUI document draws nothing in 5 s") == 3 and
         (function() for _, s in pairs(screens) do if s.src ~= "page" then return false end end return true end)(), #dp)
     run(2000)
     local kinds = {}
@@ -613,10 +668,10 @@ H.command("cp_djbooth", 0, {})
 run(100)
 check("r37 dj booth: /cp_djbooth says the state (each screen, its way, live, its panel; the levels -- back to the music's "
     .. "state 2 s after the WebUI's went; the counts) -- in the log and on screen",
-    H.find("dj booth: 0%.34%.0: up; left world ui/live, panel up; middle world ui/live, panel up; right world ui/live, panel up; levels state; %d+ bar frame") ~= nil and
-    H.count("dj booth: levels: from the music's state") == 2 and notes[#notes] and notes[#notes]:find("^DJ booth 0%.34%.0: up; left world ui/live"))
+    H.find("dj booth: 0%.36%.0: up; left world ui/live, panel up; middle world ui/live, panel up; right world ui/live, panel up; levels state; %d+ bar frame") ~= nil and
+    H.count("dj booth: levels: from the music's state") == 2 and notes[#notes] and notes[#notes]:find("^DJ booth 0%.36%.0: up; left world ui/live"))
 run(61000)
-check("r37 dj booth: a line a minute while the screens are up", H.find("dj booth: 0%.34%.0: up; .- bar frame%(s%)") ~= nil)
+check("r37 dj booth: a line a minute while the screens are up", H.find("dj booth: 0%.36%.0: up; .- bar frame%(s%)") ~= nil)
 check("r37 dj booth: no Lua errors", (H.errors or 0) == 0 and H.find("failed %(") == nil, H.errors)
 
 -- 7. the documents and what the client gives them: every variable an RML binds is in its model; every row field too

@@ -554,7 +554,7 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
                               "djbooth_server_test.lua", ("shared/config.lua", "server/main.lua", "server/music.lua", "server/djbooth.lua")),
                              ("server dj booth (r37.1: a server without Open77.props)",
                               "djbooth_server_test.lua", ("shared/config.lua", "server/main.lua", "server/music.lua", "server/djbooth.lua")),
-                             ("server dj booth (r37.3: the shipped settings -- media and world off: no anchors, said once)",
+                             ("server dj booth (r37.4: the shipped settings -- media off, world screens on, the page first: no anchors, said once)",
                               "djbooth_server_test.lua", ("shared/config.lua", "server/main.lua", "server/music.lua", "server/djbooth.lua")),
                              ("server opera seats (r36: the opera's rows are solid -- E takes the nearest free seat, E stands up)",
                               "opera_server_test.lua", ("shared/config.lua", "server/main.lua", "shared/opera.lua", "server/opera.lua")),
@@ -570,6 +570,12 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
                               "refusal logged)", "vantaos_server_test.lua", ("shared/config.lua", "server/main.lua", "server/vantaos.lua")),
                              ("server vantaos r37.3 (open77_vantaos started late: the consoles wait, then placed)",
                               "vantaos_server_test.lua", ("shared/config.lua", "server/main.lua", "server/vantaos.lua")),
+                             ("server studio r37.4 (the Sky Studio: down at the start, its sector off; staff call it at the call "
+                              "point -- refusals; walked off its place before it rises; up; sent down, walked out first, sinks; "
+                              "/cp_studio)", "studio_server_test.lua", ("shared/config.lua", "server/main.lua", "server/studio.lua")),
+                             ("client studio r37.4 (the Sky Studio drawn: its model, lights, clouds; raised and lowered on the "
+                              "server's clock, every part in the same frame, riders too; the call point's card and E; far: dropped)",
+                              "studio_client_test.lua", ("client/clock.lua", "client/studio.lua")),
                              ("client r37.3 (the benches' and stools' cards, the Food Hall's menus, Orbital Air's desk: the "
                               "booking menu, the hand scan, the launch's view, the arrival's view)", "r373_client_test.lua",
                               ("client/seats.lua", "client/food.lua", "client/flights.lua")),
@@ -600,8 +606,10 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
                               "djbooth_client_test.lua", ("client/clock.lua", "client/music.lua", "client/djbooth.lua")),
                              ("client dj booth (r37: a game with neither Open77.media nor Open77.screens)", "djbooth_client_test.lua",
                               ("client/clock.lua", "client/music.lua", "client/djbooth.lua")),
-                             ("client dj booth (r37.3: the server's default -- media and world off: nothing drawn over the "
-                              "model's pictures)", "djbooth_client_test.lua", ("client/clock.lua", "client/music.lua", "client/djbooth.lua"))):
+                             ("client dj booth (r37.3: the server's settings -- media and world off: nothing drawn over the "
+                              "model's pictures)", "djbooth_client_test.lua", ("client/clock.lua", "client/music.lua", "client/djbooth.lua")),
+                             ("client dj booth (r37.4: the Sky Studio's screens -- world screens, the page first, none while it is down, "
+                              "each panel riding it)", "djbooth_client_test.lua", ("client/clock.lua", "client/music.lua", "client/djbooth.lua"))):
     if ONLY and ONLY not in title:
         continue
     lua = runtime()
@@ -677,14 +685,15 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
             lua.execute("DJ_SERVER_MODE = 'late'")
         elif "without Open77.props" in title:
             lua.execute("DJ_SERVER_MODE = 'noprops'")
-        elif "media and world off" in title:     # r37.3: the shipped settings
+        elif "the shipped settings" in title:    # r37.3, r37.4: the shipped settings
             lua.execute("DJ_SERVER_MODE = 'off'")
     dj_mode = None
     if "dj booth" in title and title.startswith("client"):   # r37: the DJ booth's screens
         dj_mode = ("off" if "media and world off" in title else "uiblack" if "draws nothing" in title else "uinolive" if "source never live" in title else
                    "nolive" if "never live" in title else "noscreens" if "neither Open77.media" in title else
                    "medianoprop" if "never comes in" in title else "mediaback" if "behind its panel" in title else
-                   "noanchors" if "sent no anchors" in title else "world" if "without Open77.media" in title else None)
+                   "noanchors" if "sent no anchors" in title else "world" if "without Open77.media" in title else
+                   "studio" if "the Sky Studio's screens" in title else None)
         if dj_mode:
             lua.execute("DJ_MODE = '%s'" % dj_mode)
     lua.execute("RESOURCE_DIR = %s" % json.dumps(os.path.abspath(res)))
@@ -692,7 +701,7 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
     if title.startswith("server"):
         load(lua, os.path.join(res, "shared/config.lua"), "shared/config.lua")
         scripts = scripts[1:]
-        if title.startswith("server dj booth") and "media and world off" not in title:
+        if title.startswith("server dj booth") and "the shipped settings" not in title:
             # r37.3: the booth's screens are off by default (their pictures in the studio's model); these runs test the
             # ways a server that turns them on draws them
             lua.execute("CrystalPalace.config.djBooth.media = true; CrystalPalace.config.djBooth.world = true")
@@ -734,7 +743,7 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
     if "dj booth" in title:                   # r37: the DJ booth's screens
         logname = "client-djbooth" + ("-" + dj_mode if dj_mode else "") + "-test.log"
     if title.startswith("server dj booth"):   # r37.1: the anchors
-        logname = "server-djbooth" + ("-late" if "up late" in title else "-noprops" if "without Open77.props" in title else "-off" if "media and world off" in title else "") + "-test.log"
+        logname = "server-djbooth" + ("-late" if "up late" in title else "-noprops" if "without Open77.props" in title else "-off" if "the shipped settings" in title else "") + "-test.log"
     if "opera seats" in title:                # r36: the opera's seats
         logname = "server-opera-test.log"
     if "seats r37.3" in title:                # r37.3: the benches and the stools
@@ -745,6 +754,8 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
         logname = title.split(" ")[0] + "-flights" + ("-nocamera" if "without scripted cameras" in title else "") + "-test.log"
     if title.startswith("client r37.3"):      # r37.3: the seats', food's and flights' games
         logname = "client-r373-test.log"
+    if "studio r37.4" in title:               # r37.4: the Sky Studio rises
+        logname = title.split(" ")[0] + "-studio-test.log"
     if "vantaos r37.3" in title:              # r37.3: VANTA//OS
         logname = "server-vantaos" + ("-late" if "started late" in title else "") + "-test.log"
     if "spawn menu" in title:                 # r36: the spawn menu

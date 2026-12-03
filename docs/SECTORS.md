@@ -1,4 +1,4 @@
-# Crystal Palace sector map (r37.3)
+# Crystal Palace sector map (r37.4)
 
 Every area of the palace has a short sector id. The id shows up in three places:
 
@@ -63,7 +63,7 @@ x +0 y +15500 z +11000. The game and the logs use world coordinates; the build s
 | SHB | Shuttle cabin (dock 2) | 32 x 12 m box round (-14957.1, -4958.5) turned 120 deg, z 4415..4420 | inside dock 2's ship |
 | T3C | Sky Port gangway (dock 3) | 9 x 19 m box round (-15038.1, -4980.9) turned 240 deg, z 4415..4420 | dock 3's gangway (its two airlock doors) |
 | SHC | Shuttle cabin (dock 3) | 32 x 12 m box round (-15057.4, -4983.6) turned 240 deg, z 4415..4420 | inside dock 3's ship |
-| STU | The Sky Studio | 8 x 5 m box round (-15001.0, -4982.0) turned 180 deg, z 4415..4420 |  |
+| STU | The Sky Studio | 12 x 7 m box round (-15001.0, -4980.6) turned 180 deg, z 4415..4420 |  |
 | T1 | Sky Port and Sky Deck | r < 34 around (-15000.0, -5000.0), z 4415..4445 | default arrival (`cp_go`); the round lobby (r28) |
 | MT | Maintenance level | x -15013..-14982, y -5036..-5003, z 3906..3913 | the maintenance level, the Grand Lift's lowest stop (r18); staff only (moved back to the Sky Deck) |
 | C0 | Grand Lift | r < 5 around (-14996.2, -5000.0), z 3902..4460 | the lift cabin itself |

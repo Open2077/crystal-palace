@@ -1,5 +1,5 @@
 resource "crystal_palace"
-version "0.35.0"
+version "0.36.0"
 auto_start true
 
 -- The station's geometry (shared/station.lua, generated with the world build) runs on both sides: the server logs and
@@ -43,6 +43,8 @@ server_script "server/citycart.lua"
 server_script "server/music.lua"
 -- r37.1: the DJ booth's screens' anchors (the TV rooms' way: Open77.media) and what each game says of its screens
 server_script "server/djbooth.lua"
+-- r37.4: the Sky Studio rises out of the Sky Deck's floor (its state on the server's clock; the staff's call)
+server_script "server/studio.lua"
 -- r36: the opera's seats are solid: E takes the nearest free one (the chair posture), E again stands up
 server_script "server/opera.lua"
 -- r37.3: the benches and the Food Hall's stools to sit on; the Food Hall's vendors; VANTA//OS on the desks
@@ -77,7 +79,8 @@ client_script "client/brendan.lua"
 client_script "client/vanilla.lua"            -- r36: the quest tracker, the radioport, the metro gates' prompts off
 client_script "client/spawn.lua"              -- r36: the spawn menu (the server offers it on every join)
 client_script "client/music.lua"              -- r36: the palace's music (a hidden YouTube player; the staff's panel)
-client_script "client/djbooth.lua"            -- r37: the dome's DJ booth: its three screens (NativeUI) and the visualizer
+client_script "client/studio.lua"             -- r37.4: the Sky Studio drawn here, raised and lowered on the server's clock
+client_script "client/djbooth.lua"            -- r37: the DJ booth's three screens (r37.4: world screens riding the studio)
 client_script "client/opera.lua"              -- r36: the opera's seats (a card on the nearest, E sits down / stands up)
 client_script "client/seats.lua"              -- r37.3: the benches and the Food Hall's stools (a card, E sits / stands)
 client_script "client/food.lua"               -- r37.3: the Food Hall's vendors (a card at each, E: the menu)

@@ -1,4 +1,4 @@
-"""m_cctv (r37.3): the CCTV walls' pictures -- what each camera sees, drawn into the screens themselves.
+"""m_cctv (r37.3, r37.4: not mirrored): the CCTV walls' pictures -- what each camera sees, drawn into the screens themselves.
 
   python3 m_cctv.py <stills dir> <layout.json> <out dir> [--png <dir>]
 
@@ -141,7 +141,9 @@ def feed_mesh(key, tex_png, w, h):
     mat = Material(key + " picture", (1.0, 1.0, 1.0), rough=0.15, metal=0.0, emissive=(1.0, 1.0, 1.0), texture=tex_png,
                    emissive_map=True)
     P = [(-w / 2, 0, h / 2), (w / 2, 0, h / 2), (w / 2, 0, -h / 2), (-w / 2, 0, -h / 2)]
-    m.add(mat, P, [(0, 1, 0)] * 4, [(0, 1, 2), (0, 2, 3)], [(0, 0), (1, 0), (1, 1), (0, 1)])
+    # r37.4: someone in front (+y) has -x on the right: the picture's left edge (u 0) at +x (r37.3 had it at -x: every
+    # picture, its letters too, mirrored -- the owner: "the letters on the cctv in admin dome are backwards")
+    m.add(mat, P, [(0, 1, 0)] * 4, [(0, 1, 2), (0, 2, 3)], [(1, 0), (0, 0), (0, 1), (1, 1)])
     return m
 
 

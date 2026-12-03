@@ -390,12 +390,15 @@ CrystalPalace.config = {
         dz = 14.0,
         brightness = 1.25,                    -- the world screens' glow (1: the game's own screens)
         barsHz = 15,                          -- the visualizer's bars this many times a second
-        -- r37.3: the booth is the Sky Studio's now, and its three screens carry their pictures in the studio's model (the
-        -- owner: "it should be stuck frozen on the mesh frame"): nothing is drawn over them by default -- the TV rooms' way
-        -- (Open77.media) is drawn from the camera's thread and swam on the owner's screen, and a world screen draws black
-        -- on the game's 2.31 build. world = true on a server whose games are on 2.5 (live screens, anchored).
+        -- r37.4: the booth is the Sky Studio's, which rises out of the Sky Deck's floor. Its three screens are world
+        -- screens (the owner: "the tv isnt working anymore in dj booth ... keep the performance low keep the res low"):
+        -- the page drawn into each screen panel's own material, as VANTA//OS's consoles are, at 640 x 360 / 960 x 540, so
+        -- the picture is part of the panel; each panel rides the studio, moved with it in the same frame (the owner: "it
+        -- should be stuck frozen on the mesh frame"). A game that cannot draw one shows the studio model's still picture.
+        -- The TV rooms' way (Open77.media) stays off: it is drawn over the frame from the camera's thread, and swam.
         media = false,                        -- r37.1: the TV rooms' way first (false: not used)
-        world = false,                        -- r37.1: the world screens (false: not used)
+        world = true,                         -- r37.1: the world screens (r37.4: on)
+        source = "page",                      -- r37.4: the world screens' source: "page" (web/dj_screen.html) or "ui" (NativeUI)
         anchorModel = "sign.arrow.left",      -- r37.1: the server's anchor props (an 8 x 10 cm sign, hidden)
         anchorBack = 0.059,                   -- ... this far behind the picture's plane (inside the screen's back box)
         anchorDrop = 0.05,                    -- ... and this far down (the sign's middle on the picture's)
@@ -774,6 +777,27 @@ CrystalPalace.config = {
         -- name = "the club's back room" }, "0xFC85EAE29622BAC2" }.
         exclude = {},
         logEveryMs = 60000,            -- a summary line at most this often, when anything happened
+    },
+
+    -- r37.4: the Sky Studio rises out of the Sky Deck's floor and sinks back into its pit (server/studio.lua,
+    -- client/studio.lua). Down, its white roof is the deck's floor; staff call it up and send it down -- E at the call
+    -- point beside its door (within callRadius), or /cp_studio [up | down | state] (permissions below). Before it rises,
+    -- anyone standing on its place is walked to the deck in front of its door; before it sinks, anyone inside is walked
+    -- out and it waits clearMs. Each game draws it (one model, its lights, Cloud Nine's clouds, the DJ screens' panels) as
+    -- its own props within `near` (and dz in height), every part moved together in the same frame on the server's clock.
+    -- While it is down its sector (STU) is off: its guard and its music place come back when it is up.
+    studio = {
+        enabled = true,
+        permissions = { "crystal_palace.staff", "crystal_palace.admin", "command.cp_go" },
+        riseMs = 9000,                 -- the ride up
+        lowerMs = 9000,                -- the ride down
+        clearMs = 2500,                -- before it sinks: everyone inside walked out, then this long
+        callRadius = 2.2,              -- E at the call point works this close (across; within 2 m in height)
+        startUp = false,               -- the resource starts with it down (true: up)
+        near = 160.0,                  -- each game draws it this close (across) ...
+        dz = 60.0,                     -- ... and within this much in height
+        clouds = true,                 -- Cloud Nine's clouds under its ceiling
+        command = "cp_studio",
     },
 
     -- r37.3: paying for things (server/money.lua): the Food Hall's vendors and the flights to the palace take the price from

@@ -7560,7 +7560,7 @@ if R373:
     _ms373 = ST373.get("meshes") or {}
     _mbad373 = [k_ for k_, v_ in _ms373.items() if v_ != _p373(k_)]
     ok("the studio's models are NCWE's imports (models/ids.json): %s" % ", ".join(sorted(_ms373)),
-       len(_ms373) == 7 and not _mbad373, _mbad373)
+       len(_ms373) == 3 and not _mbad373 and ST373.get("body") == _p373("cp_studio_body"), _mbad373)
 
     def _at373(o_, x_, y_, z_, yaw_=None, tol=2e-3):
         q_ = design(o_["Transform"]["Position"])
@@ -7573,33 +7573,64 @@ if R373:
     def _sw373(lx_, ly_):
         return (_sx + lx_ * math.cos(_a373) - ly_ * math.sin(_a373), _sy + lx_ * math.sin(_a373) + ly_ * math.cos(_a373))
 
+    # r37.4: it rises -- in the world only what does not move: the pit under the deck, the call point (and its collision),
+    # the model's one copy at 1 % in the pit's floor (so the package carries it); each game draws the studio itself
     _spo373 = collections.Counter(o_["Name"] for o_ in s_added.values() if (o_.get("Name") or "").startswith("sky studio"))
-    _shell373 = [o_ for o_ in s_added.values() if o_.get("Name") == "sky studio"]
-    ok("in the Sky Port's project at the layout's place, turned to face the lifts (%.0f): the studio (glass all round in its "
-       "steel frame, the white roof, the media wall and its screens), its door's leaf open, the DJ's counter, two PA stacks, "
-       "32 visualizer bars, three lights (%s)" % (_syaw, dict(_spo373)),
-       len(_shell373) == 1 and _at373(_shell373[0], _sx, _sy, _fl373s, _syaw)
-       and _shell373[0]["Mesh"]["Path"] == _ms373.get("cp_studio_shell") and 0.0 < _fl373s - _deck373 <= 0.03
-       and _spo373.get("sky studio door (open)") == 1 and _spo373.get("sky studio DJ counter") == 1
-       and _spo373.get("sky studio PA stack") == 2 and _spo373.get("sky studio visualizer bar") == 32
-       and sum(1 for e_ in s_elements.values() if e_.get("Name") == "sky studio light") == 3, dict(_spo373))
+    _pit373 = [o_ for o_ in s_added.values() if o_.get("Name") == "sky studio pit"]
+    _cp373 = [o_ for o_ in s_added.values() if o_.get("Name") == "sky studio call point"]
+    _cpy373 = [o_ for o_ in s_added.values() if (o_.get("Name") or "").startswith("sky studio model")]
+    _pl373 = ST373.get("pillar") or {}
+    _pt373 = (ST373.get("pit") or {}).get("top", 0.0)
+    ok("r37.4: in the Sky Port's project only what does not move: its pit under the deck's floor (turned with it, %.0f), the "
+       "call point beside its door (and its collision), the model's one copy at 1 %% in the pit's floor; no static studio, no "
+       "lights of it (%s)" % (_syaw, dict(_spo373)),
+       len(_pit373) == 1 and _at373(_pit373[0], _sx, _sy, _pt373, _syaw) and _pit373[0]["Mesh"]["Path"] == _ms373.get("cp_studio_housing")
+       and len(_cp373) == 1 and _at373(_cp373[0], _pl373.get("x", 0), _pl373.get("y", 0), _pl373.get("z", 0), _syaw)
+       and _cp373[0]["Mesh"]["Path"] == _ms373.get("cp_studio_pillar") and len(_cpy373) == 1
+       and _cpy373[0]["Mesh"]["Path"] == ST373.get("body") and abs(_cpy373[0]["Transform"]["Scale"]["X"] - 0.01) < 1e-9
+       and design(_cpy373[0]["Transform"]["Position"])[2] < _pt373 - (ST373.get("pit") or {}).get("depth", 0)
+       and set(_spo373) == {"sky studio pit", "sky studio call point", "sky studio model (in the package: each game's prop draws it)"}
+       and not any(e_.get("Name") == "sky studio light" for e_ in s_elements.values())
+       and sum(1 for c_ in s_collisions.values() if c_.get("Name") == "sky studio call point collision") == 1, dict(_spo373))
     _sf373 = {({f_["Id"]: f_["Name"] for f_ in spd["Changes"]["Outliner"]["Folders"].values()}).get(
         (spd["Changes"]["Outliner"]["Entries"].get(k_) or {}).get("Folder"), "") for k_, o_ in s_added.items()
         if (o_.get("Name") or "").startswith("sky studio")} if spd else set()
-    ok("all of it in one folder, \"CP Sky Deck - Sky Studio (r37.3)\"", _sf373 == {"CP Sky Deck - Sky Studio (r37.3)"}, _sf373)
-    # solid all round but for its doorway; the doorway open; inside clear to walk; the deck's floor under it
+    ok("all of it in one folder, \"CP Sky Deck - Sky Studio (r37.3, r37.4: it rises)\"",
+       _sf373 == {"CP Sky Deck - Sky Studio (r37.3, r37.4: it rises)"}, _sf373)
+    _cut373 = ST373.get("cut") or {}
+    _drop373 = ST373.get("drop", 0.0)
+    ok("r37.4: the deck's floor cut open over its footprint (%d tiles out, %d fillers round the hole; its collision whole), "
+       "down it waits %.3f m below its up place (its roof %.0f mm proud of the deck's floor), its pit %.2f m deep"
+       % (_cut373.get("tiles", 0), _cut373.get("fillers", 0), _drop373, (ST373.get("top", 0) - _drop373 + _fl373s - _deck373) * 1000,
+          (ST373.get("pit") or {}).get("depth", 0)),
+       _cut373.get("tiles", 0) >= 2 and _cut373.get("fillers", 0) >= 1
+       and 0.0 < (_fl373s - _drop373 + ST373.get("top", 0)) - _deck373 <= 0.01
+       and (ST373.get("pit") or {}).get("depth", 0) >= ST373.get("top", 0) + 0.3, _cut373)
     _hx373, _hy373 = ST373.get("w", 0.0) / 2.0, ST373.get("d", 0.0) / 2.0
+    _cl373 = ST373.get("clouds") or []
+    _clbad373 = []
+    for c_ in _cl373:
+        lx_ = (c_["x"] - _sx) * math.cos(_a373) + (c_["y"] - _sy) * math.sin(_a373)
+        ly_ = -(c_["x"] - _sx) * math.sin(_a373) + (c_["y"] - _sy) * math.cos(_a373)
+        if not (abs(lx_) < _hx373 - 0.2 and abs(ly_) < _hy373 - 0.2 and abs(c_["z"] - (_fl373s + ST373.get("inside", [0, 0, 0])[2] + 0.02)) < 1e-3
+                and "q105_clouds_roof" in c_["model"]):
+            _clbad373.append(c_)
+    ok("r37.4: the larger studio (%.1f x %.1f m, %.2f m inside) with Cloud Nine's roof clouds under its ceiling (%d, inside its "
+       "glass) and its own lights (%d), each game's props" % (ST373.get("w", 0), ST373.get("d", 0), ST373.get("inside", [0, 0, 0])[2],
+                                                            len(_cl373), len(ST373.get("lights") or [])),
+       ST373.get("w") == 12.0 and ST373.get("d") == 7.6 and len(_cl373) == 16 and not _clbad373 and len(ST373.get("lights") or []) == 4,
+       _clbad373[:2])
+    # the deck over its footprint: walkable both ways (the deck's floor collision whole), nothing else standing there
     _dr373 = ST373.get("door") or {}
-    _wall373, _in373, _nofloor373 = [], [], []
-    for k_ in range(1, 40):
-        t_ = -_hx373 + 2.0 * _hx373 * k_ / 40.0
-        for (lx_, ly_, side_) in ((t_, -_hy373 + 0.07, "back"), (t_, _hy373 - 0.07, "front"),
-                                  (-_hx373 + 0.07, t_ * _hy373 / _hx373, "left"), (_hx373 - 0.07, t_ * _hy373 / _hx373, "right")):
-            if side_ == "front" and _dr373.get("x0", 0) - 0.05 <= lx_ <= _dr373.get("x1", 0) + 0.05:
-                continue
+    _in373, _nofloor373 = [], []
+    for lx_ in (-5.0, -3.0, -1.0, 1.0, 3.0, 5.0):
+        for ly_ in (-3.0, -1.0, 1.0, 3.0):
             x_, y_ = _sw373(lx_, ly_)
-            if not hits((x_, y_, _deck373 + 1.2), lambda n_: n_.startswith("sky studio")):
-                _wall373.append((side_, round(lx_, 2), round(ly_, 2)))
+            if not hits((x_, y_, _deck373 - 0.05)):
+                _nofloor373.append((lx_, ly_))
+            b_ = [c_["Name"] for c_ in hits((x_, y_, _deck373 + 1.0)) if not c_["Name"].endswith(_FLOORISH)]
+            if b_:
+                _in373.append(("its place", lx_, ly_, b_[:1]))
     for lx_ in (_dr373.get("x0", 0) + 0.2, (_dr373.get("x0", 0) + _dr373.get("x1", 0)) / 2.0, _dr373.get("x1", 0) - 0.2):
         for ly_ in (_hy373 + 0.8, _hy373 - 0.07, _hy373 - 0.8):
             x_, y_ = _sw373(lx_, ly_)
@@ -7607,18 +7638,7 @@ if R373:
                 b_ = [c_["Name"] for c_ in hits((x_, y_, _deck373 + dz_)) if not c_["Name"].endswith(_FLOORISH)]
                 if b_:
                     _in373.append(("doorway", round(lx_, 2), round(ly_, 2), dz_, b_[:1]))
-    for lx_ in (-3.2, -1.6, 0.0, 1.6, 3.2):
-        for ly_ in (-1.4, -0.6, 1.3, 2.0):
-            x_, y_ = _sw373(lx_, ly_)
-            if not hits((x_, y_, _deck373 - 0.05)):
-                _nofloor373.append((lx_, ly_))
-            if ly_ in (-1.4, 1.3, 2.0) and not (abs(lx_) > 2.5 and ly_ > 1.0):          # (not at the PA stacks)
-                b_ = [c_["Name"] for c_ in hits((x_, y_, _deck373 + 1.0)) if not c_["Name"].endswith(_FLOORISH)]
-                if b_:
-                    _in373.append(("inside", lx_, ly_, b_[:1]))
-    ok("its glass solid all round (collision every 0.2 m of its sides, 1.2 m up) but for its doorway", not _wall373,
-       (len(_wall373), _wall373[:4]))
-    ok("its doorway open and its inside clear to walk (in front of the counter, behind it where the DJ stands), the deck's "
+    ok("r37.4: its place on the deck clear to walk (no collision standing there, down or up) and its doorway open, the deck's "
        "floor under all of it", not _in373 and not _nofloor373, (_in373[:3], _nofloor373[:3]))
     # staff only: sector STU (first match before the deck), its guard; the DJ's spot inside
     _secs373 = [s_["id"] for s_ in (L.get("sectors") or [])]
@@ -7924,5 +7944,29 @@ _size = os.path.getsize(world_path)
 ok("the project under NCWE Studio's 64 MiB (%d bytes, %.2f MiB)" % (_size, _size / 1048576.0), _size < 64 * 1048576)
 
 
+R374 = L.get("r374") or {}
+if R374.get("monitor_pics"):
+    # r37.4 (the owner: "only a few tvs in admin dome are showing fix i want em all to show keep the performance low keep the
+    # res low"): a picture on every sector screen of the monitoring wall -- one model, one material, one low-resolution sheet
+    print("== r37.4: the monitoring wall's pictures (every sector screen shows)")
+    MP374 = R374["monitor_pics"]
+    try:
+        _ids374 = json.load(open(os.path.join(os.path.dirname(os.path.abspath(layout_path)), "..", "generator", "models",
+                                              "ids.json"))).get("meshes") or {}
+    except (OSError, ValueError):
+        _ids374 = {}
+    _id374 = _ids374.get("cp_monitor_wall_pics")
+    _mp374 = [o_ for o_ in added.values() if o_.get("Name") == "monitoring wall pictures"]
+    _sc374 = [s_ for s_ in ((L.get("r15") or {}).get("monitoring") or {}).get("screens", []) if not str(s_["id"]).startswith("CCTV")]
+    ok("one model over the 94 sector screens (%d in the layout), NCWE's import, at the station's middle unturned, %d x %d "
+       "pictures on a %d sheet" % (len(_sc374), MP374["tile"][0], MP374["tile"][1], MP374["sheet"]),
+       len(_mp374) == 1 and _id374 and _mp374[0]["Mesh"]["Path"] == "ncwe\\custom\\%s\\%s.mesh" % (_id374, _id374)
+       and MP374["screens"] == len(_sc374) == 94
+       and max(abs(a_ - b_) for a_, b_ in zip(design(_mp374[0]["Transform"]["Position"]), MP374["origin"])) < 2e-3
+       and abs(yaw_of(_mp374[0])) < 0.05 and MP374["tile"] == [256, 144], (len(_mp374), _id374))
+    _cc374 = [o_ for o_ in added.values() if (o_.get("Name") or "").startswith("cctv ") and (o_.get("Name") or "").endswith(" picture")]
+    _cbad374 = [o_["Name"] for o_ in _cc374
+                if o_["Mesh"]["Path"] != "ncwe\\custom\\%s\\%s.mesh" % ((_ids374.get("cp_cctv_feed_%02d" % int(o_["Name"].split()[1])),) * 2)]
+    ok("the CCTV pictures are r37.4's imports (no longer mirrored: models/uvcheck.py)", len(_cc374) == 12 and not _cbad374, _cbad374[:3])
 print("world checks: %d, failed %d" % (checks, fails))
 sys.exit(1 if fails else 0)

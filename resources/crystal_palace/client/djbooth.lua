@@ -26,7 +26,16 @@
 --
 -- r37.2 (0.34.0): an mp3 / mp4 link plays where a YouTube link did (client/music.lua): the screens name a file by its
 -- name (the server's title for it), "a file" until one is known -- in what plays, what is next and each place's row.
-local VERSION = "0.34.0"
+--
+-- r37.4 (0.36.0): the owner (2026-12-02): "the tv isnt working anymore in dj booth ... keep the performance low keep the
+-- res low". The booth is the Sky Studio's, which rises out of the Sky Deck's floor (client/studio.lua). Its three screens
+-- are world screens again -- the page (web/dj_screen.html) drawn into a screen panel's own material, as VANTA//OS's
+-- consoles are, so the picture is part of the panel and moves with it -- at 640 x 360 and 960 x 540, 8, 12 and 2 frames a
+-- second. Each panel rides the studio (CrystalPalace.studioRide: moved with it in the same frame, up and down); none is
+-- made while the studio is down. A screen that cannot be drawn live leaves its panel off: the studio model's own still
+-- picture shows (r37.3's pictures faced the back glass; they face the room now). The TV rooms' way (Open77.media) stays
+-- off: it draws over the frame and swam.
+local VERSION = "0.36.0"
 local L = CrystalPalace and CrystalPalace.layout or {}
 local DJ = type(L.djBooth) == "table" and L.djBooth or nil
 local PR = type(Open77) == "table" and Open77.props or nil
@@ -37,9 +46,9 @@ local CLK = CrystalPalace and CrystalPalace.clock
 local PANEL = "base\\environment\\decoration\\electronics\\devices\\monitor_device\\monitor_device_c_screen_a.mesh"
 local PANEL_W, PANEL_H, PANEL_FACE = 1.396, 0.585, 0.099    -- the mesh's screen (local y, z) and its face (local -x)
 local KINDS = {
-    middle = { doc = "ui/dj_now.rml", model = "dj", kind = "now", fps = 15 },
-    left = { doc = "ui/dj_viz.rml", model = "viz", kind = "viz", fps = 15 },
-    right = { doc = "ui/dj_zones.rml", model = "zones", kind = "zones", fps = 4 },
+    middle = { doc = "ui/dj_now.rml", model = "dj", kind = "now", fps = 8 },      -- r37.4: low rates (the owner: "keep the
+    left = { doc = "ui/dj_viz.rml", model = "viz", kind = "viz", fps = 12 },      -- performance low keep the res low"; the
+    right = { doc = "ui/dj_zones.rml", model = "zones", kind = "zones", fps = 2 },  -- pictures 640 x 360 and 960 x 540)
 }
 local NBARS_NOW, NBARS_VIZ, MAX_ROWS = 32, 40, 9
 local TICK_MS, MODEL_MS = 250, 500
@@ -85,7 +94,13 @@ local function cfg(st)
     local d = st and st.wire and type(st.wire.dj) == "table" and st.wire.dj or {}
     return { enabled = d.enabled ~= false, near = tonumber(d.near) or 45.0, far = tonumber(d.far) or 55.0,
              dz = tonumber(d.dz) or 14.0, brightness = tonumber(d.brightness) or 1.25, barsHz = tonumber(d.barsHz) or 15,
-             media = d.media ~= false, world = d.world ~= false, anchors = type(d.anchors) == "table" and d.anchors or nil }
+             media = d.media ~= false, world = d.world ~= false, anchors = type(d.anchors) == "table" and d.anchors or nil,
+             source = d.source == "ui" and "ui" or "page" }
+end
+
+--- r37.4: the screens are the Sky Studio's: none while it is down in its pit (client/studio.lua)
+local function studioDown()
+    return CrystalPalace.studioState ~= nil and CrystalPalace.studioState() == "down"
 end
 
 local function myPos()
@@ -463,7 +478,8 @@ end
 local function worldMake(sr)
     local K = KINDS[sr.name]
     sr.docWhy = nil
-    if uiApi() then
+    -- r37.4: the page first (VANTA//OS's way, which draws on the owner's game); the NativeUI document only when asked
+    if uiApi() and cfg(music()).source == "ui" then
         local ok, d, why = pcall(Open77.ui.create, { document = K.doc, visible = true, worldScreen = { width = sr.w, height = sr.h },
                                                      models = { [K.model] = initModel(K.kind) } })
         if ok and d then sr.doc, sr.src = d, "ui" else sr.docWhy = tostring(ok and why or d) end
@@ -501,10 +517,13 @@ local function panelUp(sr)
     local fx, fy = (tonumber(s.fx) or 0) + 0.0, (tonumber(s.fy) or 1) + 0.0
     local yaw = math.deg(math.atan(-fy, -fx))
     local px, py = s.x - fx * PANEL_FACE, s.y - fy * PANEL_FACE
-    local ok, id, why = pcall(PR.create, { model = PANEL, position = { x = px, y = py, z = s.z }, yaw = yaw,
+    -- r37.4: the screens are the Sky Studio's: where it is now (up, rising, sinking), and moved with it every frame after
+    local off = (CrystalPalace.studioOffset and CrystalPalace.studioOffset()) or 0.0
+    local ok, id, why = pcall(PR.create, { model = PANEL, position = { x = px, y = py, z = s.z + off }, yaw = yaw,
                                            scale = { x = 1.0, y = s.w / PANEL_W, z = s.h / PANEL_H }, collision = false })
     if not ok or not id then return false, "its panel: " .. tostring(ok and why or id) end
     sr.prop = id
+    if CrystalPalace.studioRide then CrystalPalace.studioRide(id, { x = px, y = py, z = s.z }, yaw, "dj screen " .. sr.name) end
     local okA, done, whyA = pcall(SC.attach, sr.id, { localProp = id })
     if not okA or done == false then
         pcall(PR.remove, id)
@@ -517,6 +536,7 @@ end
 
 local function panelDown(sr)
     if sr.prop then
+        if CrystalPalace.studioUnride then CrystalPalace.studioUnride(sr.prop) end
         pcall(SC.detach, sr.id, { localProp = sr.prop })
         pcall(PR.remove, sr.prop)
         sr.prop = nil
@@ -556,13 +576,13 @@ local goWorld
 local function giveUp(sr, why)
     sr.verdict, sr.why = "failed", why
     B.stats.failed = B.stats.failed + 1
-    log("the %s screen cannot be drawn on this game (%s): it stays the booth's own black panel (until the resource restarts)",
-        sr.name, why)
+    log("the %s screen cannot be drawn live on this game (%s): its picture in the studio's model shows (until the resource "
+        .. "restarts)", sr.name, why)
     if sr.path == "media" then mediaDrop(sr) else worldDrop(sr) end
     report(sr, "failed", why)
     if not B.toldPlayer then
         B.toldPlayer = true
-        tell(("DJ booth: this game cannot draw the booth's %s screen (%s). Type /cp_djbooth for its state."):format(sr.name,
+        tell(("DJ booth: the %s screen shows its still picture (live: %s). Type /cp_djbooth for its state."):format(sr.name,
             tostring(why):sub(1, 90)))
     end
 end
@@ -817,14 +837,16 @@ CreateThread(function()
             -- r37.1: the anchors come with the music's settings: wait for them a little before choosing the world way
             local ready = c.anchors ~= nil or not c.media or not mediaApi() or (B.waitAnchorsFrom and nowMs() - B.waitAnchorsFrom > 4000)
             if c.enabled and not c.media and not c.world then
-                -- r37.3: the server's default -- nothing drawn over the booth's screens: their pictures are in the Sky
-                -- Studio's model, stuck to its frame (the TV rooms' way swam with the camera; a world screen is black on 2.31)
+                -- the server's settings: nothing drawn over the booth's screens -- their pictures are the Sky Studio
+                -- model's own, stuck to its frame (r37.4's default is the world screens: live, and moving with it)
                 if inRange and d <= c.near then
                     once("off", "the booth's screens: nothing drawn over them (the server's settings: media and world off) -- "
                         .. "their pictures are the studio model's own, %.0f m from the stage", d)
                 end
                 if B.up then takeDown("media and world switched off in the settings") end
-            elseif c.enabled and not B.up and inRange and d <= c.near then
+            elseif B.up and studioDown() then
+                takeDown("the Sky Studio is down in its pit")
+            elseif c.enabled and not B.up and inRange and d <= c.near and not studioDown() then
                 B.waitAnchorsFrom = B.waitAnchorsFrom or nowMs()
                 if ready then bringUp(d, c) end
             elseif B.up and (not c.enabled or not inRange or d > c.far) then

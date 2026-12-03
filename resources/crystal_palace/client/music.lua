@@ -504,6 +504,8 @@ end
 local CONSOLE = type(L.points) == "table" and L.points.audioConsole or nil
 local promptH = nil
 local function nearConsole(p)
+    -- r37.4: the console is the Sky Studio's DJ counter: only while the studio is up (down, its spot is under the deck)
+    if CrystalPalace.studioState and CrystalPalace.studioState() ~= "up" then return false end
     return CONSOLE and p and math.abs(p.z - CONSOLE.z) < 3.0 and math.sqrt((p.x - CONSOLE.x) ^ 2 + (p.y - CONSOLE.y) ^ 2) <= CONSOLE_R
 end
 CreateThread(function()

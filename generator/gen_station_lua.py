@@ -149,11 +149,49 @@ if VO373:
     emit("    },")
 ST373 = R373.get("studio")
 if ST373:
-    # r37.3: the Sky Studio on the Sky Deck (its sector STU and guard are in the sectors below)
+    # r37.3: the Sky Studio on the Sky Deck (its sector STU and guard are in the sectors below); r37.4: it rises out of the
+    # deck -- each game's prop of its model (client/studio.lua), moved on the server's clock (server/studio.lua)
     x, y, z = w(ST373["x"], ST373["y"], ST373["floor"])
-    emit("    studio = { x = %s, y = %s, floor = %s, yaw = %s, w = %s, d = %s, sector = \"STU\" },   -- r37.3: the Sky Studio" % (
-        num(round(x, 3)), num(round(y, 3)), num(round(z, 3)), num(float(ST373["yaw"])), num(float(ST373["w"])),
-        num(float(ST373["d"]))))
+    deck = w(ST373["x"], ST373["y"], ST373["deck"])[2]
+    emit("    studio = {   -- r37.3: the Sky Studio; r37.4: it rises out of the Sky Deck's floor (world)")
+    emit("        x = %s, y = %s, floor = %s, deck = %s, yaw = %s, w = %s, d = %s, top = %s, sector = \"STU\"," % (
+        num(round(x, 3)), num(round(y, 3)), num(round(z, 3)), num(round(deck, 3)), num(float(ST373["yaw"])),
+        num(float(ST373["w"])), num(float(ST373["d"])), num(float(ST373["top"]))))
+    if ST373.get("body"):
+        pt = w(ST373["x"], ST373["y"], ST373["pit"]["top"])[2]
+        emit("        body = %s, drop = %s,   -- the model each game moves; down, its floor this far below its up place" % (
+            json.dumps(ST373["body"]), num(float(ST373["drop"]))))
+        emit("        inside = { %s, %s, %s }, hole = { %s, %s },   -- the inside's half extents and height; the deck's hole" % (
+            tuple(num(round(float(v_), 3)) for v_ in ST373["inside"]) + tuple(num(round(float(v_), 3)) for v_ in ST373["hole"])))
+        dr = ST373["door"]
+        emit("        door = { x0 = %s, x1 = %s, h = %s, front = %s },   -- the doorway in the studio's frame (+y its front)" % (
+            num(float(dr["x0"])), num(float(dr["x1"])), num(float(dr["h"])), num(float(dr["front"]))))
+        emit("        pit = { top = %s, depth = %s }," % (num(round(pt, 3)), num(float(ST373["pit"]["depth"]))))
+        pl = ST373["pillar"]
+        px, py, pz = w(pl["x"], pl["y"], pl["z"])
+        emit("        pillar = { x = %s, y = %s, z = %s, heading = %s, h = %s },   -- the call point (its panel faces out)" % (
+            num(round(px, 3)), num(round(py, 3)), num(round(pz, 3)), num(float(pl["heading"])), num(float(pl["h"]))))
+        o = ST373["out"]
+        ox, oy, oz = w(o[0], o[1], o[2])
+        emit("        out = { x = %s, y = %s, z = %s, heading = %s },   -- where whoever is on its place is walked to" % (
+            num(round(ox, 3)), num(round(oy, 3)), num(round(oz, 3)), num(float(o[3]))))
+        emit("        lights = {   -- its own lights, up (they move with it)")
+        for l_ in ST373["lights"]:
+            lx, ly, lz = w(l_["x"], l_["y"], l_["z"])
+            tail = ("color = { %s, %s, %s }" % tuple(num(float(c_)) for c_ in l_["color"])) if "color" in l_ else \
+                ("temp = %s" % num(float(l_["temp"])))
+            emit("            { x = %s, y = %s, z = %s, intensity = %s, radius = %s, %s }," % (
+                num(round(lx, 3)), num(round(ly, 3)), num(round(lz, 3)), num(float(l_["intensity"])), num(float(l_["radius"])), tail))
+        emit("        },")
+        if ST373.get("clouds"):
+            emit("        clouds = {   -- r37.4: Cloud Nine's clouds under its ceiling, up (they move with it)")
+            for c_ in ST373["clouds"]:
+                kx_, ky_, kz_ = w(c_["x"], c_["y"], c_["z"])       # (not cx, cy: the station's middle, used below)
+                emit("            { x = %s, y = %s, z = %s, yaw = %s, scale = %s, model = %s }," % (
+                    num(round(kx_, 3)), num(round(ky_, 3)), num(round(kz_, 3)), num(float(c_["yaw"])), num(float(c_["scale"])),
+                    json.dumps(c_["model"])))
+            emit("        },")
+    emit("    },")
 MON = (L.get("r15") or {}).get("monitoring")
 if MON:
     emit("    monitorDesks = {   -- the monitoring office's operator desks (the live staff monitor comes on at them)")
@@ -684,8 +722,9 @@ function CrystalPalace.sectorAt(pos)
     end
     local dx, dy = pos.x - layout.axis.x, pos.y - layout.axis.y
     local r, th = math.sqrt(dx * dx + dy * dy), angle(dy, dx)
+    local off = CrystalPalace.sectorOff     -- r37.4: a sector switched off (the Sky Studio's while it is down in its pit)
     for _, s in ipairs(layout.sectors) do
-        if inside(s, pos.x, pos.y, pos.z, r, th) then return s, r, th end
+        if not (off and off[s.id]) and inside(s, pos.x, pos.y, pos.z, r, th) then return s, r, th end
     end
     return nil, r, th
 end

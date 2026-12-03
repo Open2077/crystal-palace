@@ -337,6 +337,7 @@ local function wire()
              sectorNames = sectorNames,
              dj = { enabled = dj.enabled ~= false, near = dj.near, far = dj.far, dz = dj.dz, brightness = dj.brightness,
                     barsHz = dj.barsHz, media = dj.media ~= false, world = dj.world ~= false,
+                    source = dj.source == "ui" and "ui" or "page",      -- r37.4: the world screens' source (the page first)
                     -- r37.1: the screens' anchors the server made (server/djbooth.lua): the games bind the pages to them
                     anchors = CrystalPalace.djboothServer and CrystalPalace.djboothServer.wire() or nil } }
 end

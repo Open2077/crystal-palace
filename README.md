@@ -141,10 +141,19 @@ holographic screen plain (both are holograms in game).
 
 ## Features
 
+**The owner's r37.4 list** (r37.4, `crystal_palace` 0.36.0), from the server owner (2026-12-02):
+- **The Sky Studio rises out of the Sky Deck's floor** (staff: E at the white call point by its door, or `/cp_studio up`)
+  and sinks back into its pit, its roof the deck's white floor again -- each game draws it and moves every part of it
+  in the same frame on the server's clock. **Larger** (12.0 x 7.6 m, 3.7 m inside), **Cloud Nine's clouds** under its
+  ceiling, its **three screens live** (world screens: the page in each panel's own material, low resolution, riding the
+  studio; its still pictures, now facing the room, where a game cannot draw them).
+- **Every screen of the monitoring wall shows**: each of its 94 sector screens its sector (one low-resolution sheet).
+- **The CCTV pictures read the right way round** (r37.3's were mirrored).
+
 **The owner's r37.3 list** (r37.3, `crystal_palace` 0.35.0), from the server owner (2026-12-02):
 - **The Sky Studio**: the DJ booth out of the Head Admin Dome, in a glass studio in a steel frame on the Sky Deck --
-  staff only (anyone else is walked back out). It stands on the deck: the floor lift that would raise it cannot be
-  built on the game's 2.31 build. Its screens' pictures are part of its model, fixed to the frame.
+  staff only (anyone else is walked back out). r37.3 stood it on the deck, wrongly saying the game could not move it
+  (the owner's game is 2.50); r37.4 raises it out of the floor.
 - **The CCTV walls** show each camera's picture in the screen's own model, fixed to the wall.
 - **The resort's pools** gone but the long infinity pool; **25 infinity water falls** round the Galleria Casino.
 - **Every lift's doorway clear** (NCWE's invisible shaft walls off), **no occluders** on glass or round the lifts,
@@ -2325,6 +2334,48 @@ presents".
    models** (each package's archive lists the hash of every custom model its project places: a project changed and not
    exported again is caught); in NCWE Studio the clouds from the deck, the canes and presents close up.
 
+### r37.4: the Sky Studio rises, the monitoring wall shows, the CCTV reads right (r37.4)
+
+From the server owner (2026-12-02): "so it cant rise up ? i refuse to belevie that we are on game version 2.5 not 2.31",
+"the tv isnt working anymore in dj booth and the booth is to small make it larger also it doesnt have the cloud nine
+clouds at the roof like i asked for also only a few tvs in admin dome are showing fix i want em all to show keep the
+performance low keep the res low", "the letters on the cctv in admin dome are backwards". What changed
+(`generator/build373.py` B, `generator/build374.py`; `crystal_palace` 0.36.0, world 1.0.37, skyport 1.0.5):
+
+1. **The Sky Studio rises out of the Sky Deck's floor** (`server/studio.lua`, `client/studio.lua`). In the world stand
+   only what does not move: its pit under the deck (`cp_studio_housing`, 4.65 m deep), the deck's floor cut open over
+   its footprint (its collision whole: you walk over its roof down, across its floor up) and the call point beside its
+   door (`cp_studio_pillar`). The studio itself -- one model, `cp_studio_body` -- is each game's own prop, with its four
+   lights, Cloud Nine's sixteen roof clouds under its ceiling (the game's own `q105` balloon clouds) and the DJ screens'
+   panels riding it. The server keeps its state (down, rising, up, lowering) and when the ride began on its wall clock;
+   every game works out the height from that clock each frame and moves **every part in the same frame**, so nothing
+   slides against the frame whatever the frame rate. Down, its white roof is the deck's floor (6 mm proud, a cyan seam
+   round it). **Staff call it**: E at the call point (staff only: the server checks who and how close) or
+   `/cp_studio up | down | state`; before it rises anyone standing on its place is walked to the deck in front of its
+   door; before it sinks anyone inside is walked out and it waits 2.5 s. While it is down its sector (`STU`) is off --
+   no guard and no music place over its roof (`CrystalPalace.sectorOff`); the DJ's music console works only while it is
+   up. Settings: `config.studio` (ride times, the call point's reach, who may call it, the drawing distance, the clouds).
+2. **Larger**: 12.0 x 7.6 m, 3.7 m inside (r37.3: 8.0 x 5.2 m, 3.3 m), a wider media wall with larger screens and 40
+   bars, four lights; 1.4 m further north so its front stays as far from the North Lift.
+3. **The DJ booth's screens live** (`client/djbooth.lua`): world screens -- `web/dj_screen.html` drawn into each screen
+   panel's own material, as VANTA//OS's consoles are, so the picture is part of the panel -- at 640 x 360 and 960 x 540,
+   8, 12 and 2 frames a second; each panel rides the studio (made at its height, moved with it every frame); none while
+   it is down. A game that cannot draw one leaves its panel off and shows the model's still picture, which faces the
+   room now (r37.3's faced the back glass). The TV rooms' way stays off: it is drawn over the frame and swam.
+4. **Every screen of the monitoring wall shows** (`generator/models/m_monitors.py`): each of the 94 sector screens
+   shows its sector -- its id and name, its plan (drawn from the sector table, people as dots, the cameras' views),
+   its level and readings, a locator -- all on one model, one material and one 2048 x 2048 sheet of 256 x 144 pictures
+   (low resolution, one draw). The six CCTV screens keep their camera pictures.
+5. **The CCTV pictures read the right way round** (`generator/models/m_cctv.py`): r37.3's ran their pictures right to
+   left (every sign and label in them mirrored). `generator/models/uvcheck.py` now proves for every picture the palace
+   draws that it reads left to right for whoever stands in front of it and faces the way it is seen.
+
+Checked: the world checks (807: the studio's pit, cut, call point and package copy; the clouds inside its glass; the
+monitoring wall's model; the CCTV pictures' imports), the Lua suite's new runs (the studio's server: calls, refusals,
+walks, rides, the sector; its client: drawn, every part moved together in every frame of a ride at 30 frames a second,
+the call point, far; the DJ booth's screens riding it), `uvcheck.py`, and the deploy rehearsal; NCWE Studio's render of
+the monitoring wall and of the studio (its screens facing the room, the clouds) is how they were looked at.
+
 ### r37.3: the Sky Studio, the casino's falls, the Food Hall's vendors, seats, VANTA//OS and Orbital Air (r37.3)
 
 From the server owner (2026-12-02): the CCTV screens to show their cameras "stuck frozen on the mesh frame", the DJ booth
@@ -2339,15 +2390,15 @@ and "an actual book a flight to crystal palace menu" at NCX. What changed (`gene
 1. **The Sky Studio** (`crystal_palace_skyport`, `generator/models/m_studio.py`). The DJ booth left the Head Admin Dome
    (its stage, counter, truss, PA stacks, collision, lights) for a glass studio on the Sky Deck's north side, facing the
    lifts: 8.0 x 5.2 m, 3.3 m inside, glass all round in a brushed-steel frame, a white roof, a lit ceiling, the r37
-   booth's DJ counter and PA stacks, a media wall of three screens and 32 visualizer bars. **It does not rise out of the
-   floor**: on the game's 2.31 build Open77 moves only its catalogue's props (a custom model asked of `Open77.props`
-   draws the catalogue's marker) and NCWE's lifts are the game's cabins, so a studio that sinks under the deck cannot be
-   built yet; it stands on the deck. **Staff only**: its doorway leads into sector `STU`, whose guard walks anyone else
+   booth's DJ counter and PA stacks, a media wall of three screens and 32 visualizer bars. r37.3 stood it on the deck,
+   saying the game's 2.31 build could not move a custom model: **wrong** -- the owner's game is 2.50, where Open77 draws
+   a raw `.mesh` as a prop and moves it every frame; [r37.4](#r374-the-sky-studio-rises-the-monitoring-wall-shows-the-cctv-reads-right-r374)
+   raises it out of the floor. **Staff only**: its doorway leads into sector `STU`, whose guard walks anyone else
    back out to the deck in front of it (`guards.studio`); the DJ's spot inside is the audio console (E: the music panel).
    **The screens are the model's own pictures** -- the palace's crest, the sound's rings, the palace's places -- part of
    the mesh, so they stay on the frame however the camera moves. r37.1's pages (drawn from the camera's thread: they
-   swam) and r37's world screens (black on 2.31) are off by default (`djBooth.media`, `djBooth.world`: `true` on a
-   server whose games are on 2.5).
+   swam) and r37's world screens were off by default (r37.4 turns the world screens back on, riding the studio). r37.3's
+   pictures faced the back glass, away from the room (r37.4: they face it).
 2. **The CCTV walls' pictures** (`crystal_palace_world`, `generator/models/m_cctv.py`). Each of the twelve CCTV screens
    (the dome's monitoring office 1..6, the maintenance security office 7..12) carries its camera's picture -- a still of
    that camera's view taken at its lens in NCWE Studio -- in its own model, 6 mm in front of the screen's face: fixed to
@@ -3893,9 +3944,12 @@ crystal-palace/
 
 ## Known limits and what still needs an in-game check
 
-- **New in r37.3, to check in game.** The Sky Studio stands on the deck: the rising floor lift the owner asked for
-  needs moving custom models, which Open77 does not draw on the game's 2.31 build (its catalogue's props only); it
-  can be built once it does. The seats, the Food Hall, the flights and VANTA//OS were tested against stand-ins (the
+- **New in r37.4, to check in game.** The Sky Studio's ride (each game moves the model, its lights, its clouds and its
+  screens' panels together every frame on the server's clock) and its live screens (world screens: a game whose
+  Open77 client cannot draw them shows the studio's still pictures) were tested against stand-ins (the Lua suites) and
+  looked at in NCWE Studio, not yet in a game. The studio has no collision of its own (a moving prop cannot carry any):
+  its guard walks anyone who is not staff out, and staff could walk through its glass.
+- **New in r37.3, to check in game.** The seats, the Food Hall, the flights and VANTA//OS were tested against stand-ins (the
   Lua suites and the pages in Chromium) and in NCWE Studio, not yet in a game: the opera's and the benches' sitting
   height comes from Open77 putting the body on the floor under the anchor. **Payments**: opx_infinity takes money
   only for the resources in its `EXPORTS.WRITERS` -- add `crystal_palace` to it (its `config/server.lua`), else
@@ -4224,6 +4278,7 @@ crystal-palace/
 
 | Kit | World | Resource | Highlights |
 |---|---|---|---|
+| r37.4 | 1.0.37 + casino 1.0.7 + lights 1.0.9 + skyport 1.0.5 + ncart 1.0.8 + xmas 1.0.3 + theater 1.0.3 | 0.36.0 + games 1.3.0 + open77_vantaos 0.1.0 | From the server owner: **the Sky Studio rises out of the Sky Deck's floor** (staff call it at its call point or `/cp_studio`; each game moves every part of it in the same frame on the server's clock) and sinks back into its pit; **larger** (12.0 x 7.6 m), **Cloud Nine's clouds** under its ceiling, **its three screens live** (world screens riding it, low resolution; still pictures facing the room otherwise); **every monitoring-wall screen shows its sector** (one low-resolution sheet); **the CCTV pictures no longer mirrored** ([r37.4](#r374-the-sky-studio-rises-the-monitoring-wall-shows-the-cctv-reads-right-r374)) |
 | r37.3 | 1.0.36 + casino 1.0.7 + lights 1.0.9 + skyport 1.0.4 + ncart 1.0.8 + xmas 1.0.3 + theater 1.0.3 | 0.35.0 + games 1.3.0 + open77_vantaos 0.1.0 | From the server owner's two lists: **the Sky Studio** (the DJ booth in a staff-only glass studio on the Sky Deck), the CCTV walls' pictures fixed to the wall, the resort's pools gone but the infinity pool, **25 infinity falls** round the Galleria Casino, every lift's doorway clear, no occluders in the walkways, the checkpoints framed with red scanner lines, the map board under the tree gone, **the Food Hall's vendors** (menus, payments, staff stock), TVs and stools, **seats that sit** (the opera fixed, every bench and stool), **VANTA//OS** on the desks, **Orbital Air's flights** from NCX ([how](#r373-the-sky-studio-the-casinos-falls-the-food-halls-vendors-seats-vantaos-and-orbital-air-r373)). |
 | r37.2 | 1.0.35 + casino 1.0.6 + lights 1.0.8 + skyport 1.0.3 + ncart 1.0.7 + xmas 1.0.3 + theater 1.0.2 (r37) | 0.34.0 + games 1.3.0 (r37) | From the server owner: collisions in the lifts' walkways, staircases whose frame you can see through, the TV scripts in the repository, gold rods and a chair in a tree in the admin dome, backwards desk monitors, mp3 and mp4 for the palace's music, the base game's phone ([how](#r372-walkways-clear-staircases-closed-desk-monitors-turned-mp3-and-mp4-the-phone-off-r372)). **The walkways** clear (the arrivals hall's bar moved 2 m, the Palace Core's manifold along the wall), **every staircase closed** (43 frames and the server room's spiral stair, made for them), **66 desk monitors** turned to their chairs, the dome's gold rods gone and its lounge out of the palm, **mp3 and mp4 links** (the game's own decoder for an mp4 the browser cannot play), **the base game's phone off** (its HUD row hidden, a missions mod's switch set), **the televisions** (`resources/open77_media`) with their suites. 4,175 checks pass, and the televisions' 2,515. |
 | r37.1 | 1.0.34 + casino 1.0.5 + lights 1.0.7 + skyport 1.0.2 + ncart 1.0.6 + xmas 1.0.2 + theater 1.0.2 (r37) | 0.33.0 + games 1.3.0 (r37) | From the server owner: the DJ booth's screens black; skip and queue songs ([how](#r371-the-dj-booths-screens-never-black-the-deck-skip-back-and-a-queue-r371)). **The booth's screens** drawn the way the TV rooms draw their televisions (Open77.media: each screen's page on a prop the server hides in the screen), the world screens for a game without it, a screen no way can draw said on screen, every game's screens in the server's log, up anywhere on the dome's floor. **The deck**: per place, Skip (a playlist's next track, else the queue's next link), Back, Add to queue, Remove, Empty the queue, at the booth's panel and with `/cp_music`; the server moves every game on to the next song together when a song ends (the games tell it each song's length); UP NEXT on the booth's middle screen. The deploy reports the booth's props. 4114 checks pass. |

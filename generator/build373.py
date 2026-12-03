@@ -7,11 +7,11 @@
 #    floor elevator has been called"
 #       A. The Head Admin Dome's DJ booth (build37_dj.py: stage, counter, truss, PA stacks, their collision and lights) goes.
 #       B. The Sky Studio (models/m_studio.py), on the Sky Deck's north side facing the lifts (the Sky Port's project): a
-#          glass studio in a steel frame (8.0 x 5.2 m, 3.3 m inside) with the r37 booth's DJ counter, its PA stacks, a
-#          media wall of three screens (their pictures in the model) and the visualizer's bars. It stands on the deck: the
-#          lift the owner asked for cannot be built on the game's 2.31 build (Open77 moves only its catalogue's props there;
-#          a custom model asked of Open77.props draws the catalogue's marker; NCWE's lifts are the game's cabins). Staff
-#          only: its doorway leads into sector STU, whose guard walks anyone else back out to the deck in front of it.
+#          glass studio in a steel frame (r37.4: 12.0 x 7.6 m, 3.7 m inside; r37.3: 8.0 x 5.2 m) with the r37 booth's DJ
+#          counter, its PA stacks, a media wall of three screens (their pictures in the model) and the visualizer's bars.
+#          r37.4: it rises out of the deck's floor and sinks back into its pit (the owner's game is 2.50: Open77 draws the
+#          model as each game's prop and moves it every frame; r37.3 stood it on the deck, wrongly saying 2.31 could not).
+#          Staff only: its doorway leads into sector STU, whose guard (while it is up) walks anyone else back out.
 #       The layout: the studio (R373_LAYOUT["studio"]); the DJ booth's layout (R37_LAYOUT["dj"]: client/djbooth.lua,
 #       client/music.lua's console) is the studio's -- its DJ, its three screens, its bars.
 #   "remove the pools in the way in the resort we only needthe big long infinity that goes all the way down"
@@ -78,15 +78,20 @@ assert _n373a > 20 and not _left373, (_n373a, _left373[:5])
 _log373("A. the Head Admin Dome's DJ booth gone: %d objects (its stage, counter, truss, PA stacks, collision, lights)" % _n373a)
 
 # ======================================================================================== B. the Sky Studio
-# The owner asked for the studio to rise out of the deck's floor on a lift and sink back under it as a white floor. The
-# game cannot do that here: Open77 moves only its catalogue's props on the game's 2.31 build (a custom model asked of
-# Open77.props draws the catalogue's marker instead, docs: props.md, "Models"), and NCWE's lifts are the game's cabins.
-# So the studio stands on the Sky Deck, built as it was drawn: glass all round in a steel frame, a white roof, the media
-# wall with its three screens (their pictures in the model), the DJ's counter and two PA stacks, the visualizer's bars,
-# its lights. Staff only: its doorway (the sliding leaf open, slid behind the fixed glass) leads into sector STU, whose
-# guard walks anyone else back out to the deck in front of it (config.guards.studio); the DJ's spot inside is the
-# audio_console point (E there: the music panel, staff only).
-STU_X, STU_Y = -15001.0, -4982.0          # the studio's middle (design; world -15001, 10518): the Sky Deck's north side
+# r37.4: it rises out of the Sky Deck's floor, as the owner drew it. (r37.3 stood it on the deck, saying Open77 could not
+# move a custom model there: wrong -- the owner's game is 2.50, where Open77 (Stable 156 on) draws a raw .mesh as a prop,
+# as the palace's Christmas train and the Terrarium's snakes always have.) What stands in the world
+# is what does not move: the pit under the deck (cp_studio_housing: the Staff Residences' bridge looks up at it through
+# its glass roof), the deck's floor cut open over the studio's footprint (its collision stays: you walk over it, down or
+# up), and the call point beside the door (cp_studio_pillar). The studio itself -- one model (cp_studio_body: the shell,
+# its door open, the DJ's counter, the PA stacks, the visualizer's bars) -- is each game's own prop
+# (client/studio.lua), moved on the server's clock (server/studio.lua): down, its white roof is the deck's floor (6 mm
+# proud, a cyan seam round it); called up by staff (E at the call point, or /cp_studio), it rises out of the floor; sent
+# down, it sinks back. Staff only: its doorway leads into sector STU, whose guard (on only while it is up) walks anyone
+# else back out to the deck in front of it; the DJ's spot inside is the audio_console point (E there: the music panel,
+# staff only, while it is up). One copy of the model stands in the pit's floor at 1 % so the package carries it.
+STU_X, STU_Y = -15001.0, -4980.6          # the studio's middle (design; world -15001, 10519.4): the Sky Deck's north side
+                                           # (r37.4: 1.4 m further north, larger -- 12.0 x 7.6 m -- its front as far from the lifts)
 STU_YAW = 180.0                            # its front (door, DJ's audience) faces south: the lifts' landings, the deck
 STU_DECK = DECK_Z                          # 4416: the deck's floor
 STU_FLOOR = round(STU_DECK + 0.02, 4)      # the studio's floor top (2 cm over the deck's; its slab sunk in the deck)
@@ -105,7 +110,8 @@ for _nm, _prj in (("main", _MAIN_P), ("skyport", SKYPORT_P), ("ncart", globals()
                   ("lights", globals().get("LIGHTS_P"))):
     if _prj is not None:
         _obst373 += [b_ for b_ in _boxes373(_prj, _nm) if not _L373.NOT_OBSTACLE_RE.search(b_.name)]
-_up373 = _L373.Box("the studio", (STU_X, STU_Y, STU_DECK + 1.9), STU_YAW, (_ST.HX + 0.3, _ST.HY + 0.3, 1.85))
+_up373 = _L373.Box("the studio", (STU_X, STU_Y, STU_DECK + _ST.TOP / 2.0 + 0.05), STU_YAW,
+                   (_ST.HX + 0.3, _ST.HY + 0.3, _ST.TOP / 2.0 + 0.05))
 _hit373 = [b_.name for b_ in _obst373 if _L373.boxes_touch(_up373, b_, 0.0)]
 assert not _hit373, ("the Sky Studio's place is not clear", _hit373[:8])
 _mh373 = []
@@ -114,7 +120,7 @@ for _nm, _prj in (("main", _MAIN_P), ("skyport", SKYPORT_P), ("ncart", globals()
         continue
     for o_ in list(_prj.added.values()) + list(_prj.elements.values()):
         x_, y_, z_ = _pos373(o_)
-        if _up373.contains2d(x_, y_) and STU_DECK + 0.05 < z_ < STU_DECK + 3.8:
+        if _up373.contains2d(x_, y_) and STU_DECK + 0.05 < z_ < STU_DECK + _ST.TOP + 0.25:
             _mh373.append((_nm, o_.get("Name")))
 assert not _mh373, ("something stands where the Sky Studio goes", _mh373[:8])
 # the North Lift's landing: its walkway (5 m out of the door, the door's width) is clear of the studio
@@ -122,50 +128,109 @@ _walk373 = _L373.Box("north lift walkway", (-15003.84, 10504.01 - 15500.0 + 2.5,
 assert not _walk373.contains2d(*_sw373(0.0, _ST.HY)[:2], pad=0.6), "the studio's front in the North Lift's walkway"
 assert _sw373(0.0, _ST.HY)[1] - (_walk373.cy + _walk373.hy) > 5.5, "the studio's front 5.5 m past the walkway's end"
 
+STU_BODY = custom29("cp_studio_body")
+STU_DROP = round(_ST.TOP + 0.014, 4)       # down: the floor's top this far below its up place (the roof 6 mm proud)
+STU_PIT = round(STU_DECK - 0.03, 4)        # the deck's underside: the pit housing's open top
+STU_MESHES = {"cp_studio_body": STU_BODY, "cp_studio_housing": custom29("cp_studio_housing"),
+              "cp_studio_pillar": custom29("cp_studio_pillar")}
+
+# ---- the pit: the housing's box (its ribs and rams) under the deck is clear of everything but the deck's floor
+_hx373, _hy373 = _ST.HOUSING_IN[0] + 0.10 + 0.34, _ST.HOUSING_IN[1] + 0.10 + 0.34
+_pit373 = (STU_X, STU_Y, _hx373 + 0.10, _hy373 + 0.10, _m373.cos(_m373.radians(STU_YAW)), _m373.sin(_m373.radians(STU_YAW)))
+_pz0, _pz1 = STU_PIT - _ST.HOUSING_DEPTH - 0.30, STU_DECK - 0.06
+_pithit373 = []
+for _nm, _prj in (("main", _MAIN_P), ("skyport", SKYPORT_P), ("ncart", globals().get("NCART_P")), ("xmas", globals().get("XMAS_P")),
+                  ("lights", globals().get("LIGHTS_P")), ("theater", globals().get("THEATER_P")), ("casino", CASINO_P)):
+    if _prj is None:
+        continue
+    for _t in (_prj.added, _prj.elements, _prj.collisions):
+        for _k, _o in _t.items():
+            _x, _y, _z = obj_pos(_o)
+            if abs(_x - STU_X) > 40.0 or abs(_y - STU_Y) > 40.0:
+                continue
+            _ln = (_o.get("Name") or "").lower()
+            if "floor" in _ln and "lamp" not in _ln and "light" not in _ln:
+                continue                            # the deck's own floor (its tiles are cut below, its collision stays)
+            _b = _obbE(_o)
+            if _b[7] < _pz0 or _b[6] > _pz1 or not _obb_hit(_pit373, _b[:6]):
+                continue
+            _pithit373.append((_nm, _o.get("Name")))
+assert not _pithit373, ("the Sky Studio's pit is not clear", _pithit373[:8])
+
+# ---- the deck's floor cut open over the footprint (its tiles and their undersides: pieces fill round the hole; the
+# floor's collision is left whole -- it carries you over the hole, the studio down or up)
+_hole373 = (STU_X, STU_Y, _ST.HX + 0.005, _ST.HY + 0.005, _m373.cos(_m373.radians(STU_YAW)), _m373.sin(_m373.radians(STU_YAW)))
+STU_CUT = {"tiles": 0, "fillers": 0, "patches": 0, "names": []}
+
+
+def _cut_deck373(prj, hole, z_f):
+    R = _m373.hypot(hole[2], hole[3]) + 30.0
+    for k, o in list(prj.added.items()):
+        ln = (o.get("Name") or "").lower()
+        if "floor" not in ln or "lamp" in ln or "light" in ln or "collision" in ln:
+            continue
+        x, y, z = obj_pos(o)
+        if abs(x - hole[0]) > R or abs(y - hole[1]) > R or abs(z - z_f) > 0.35:
+            continue
+        b = _obbE(o)
+        if not _obb_hit(hole, b[:6]):
+            continue
+        bb = _boundsE(o)
+        assert bb is not None, ("the Sky Studio: a floor piece of unknown size over the pit", o.get("Name"))
+        mn, mx = bb
+        hx0, hx1, hy0, hy1, ax, ay = _local_rect(o, hole)
+        hx0, hx1, hy0, hy1 = max(hx0, mn[0]), min(hx1, mx[0]), max(hy0, mn[1]), min(hy1, mx[1])
+        path = o["Mesh"]["Path"]
+        app = o["Mesh"].get("Appearance", "default")
+        sc = o["Transform"].get("Scale") or {"X": 1, "Y": 1, "Z": 1}
+        b0 = ASSET_BOUNDS16[path]
+        ux0, ux1, uy0, uy1 = b0[0][0], b0[1][0], b0[0][1], b0[1][1]
+        q = o["Transform"]["Rotation"]
+        prj.delete(k)
+        STU_CUT["tiles"] += 1
+        STU_CUT["names"].append(o.get("Name"))
+        for fx0, fx1, fy0, fy1 in ((mn[0], hx0, mn[1], mx[1]), (hx1, mx[0], mn[1], mx[1]), (hx0, hx1, mn[1], hy0),
+                                   (hx0, hx1, hy1, mx[1])):
+            if fx1 - fx0 < 0.02 or fy1 - fy0 < 0.02:
+                continue
+            sx_, sy_ = (fx1 - fx0) / (ux1 - ux0), (fy1 - fy0) / (uy1 - uy0)
+            lx, ly = fx0 - ux0 * sx_, fy0 - uy0 * sy_
+            px, py = x + ax[0] * lx + ay[0] * ly, y + ax[1] * lx + ay[1] * ly
+            nid = prj.mesh(path, (px, py, z), scale=(sx_, sy_, sc["Z"]), app=app, name=o.get("Name"))
+            prj.added[nid]["Transform"]["Rotation"] = dict(q)
+            STU_CUT["fillers"] += 1
+        if hx1 > hx0 and hy1 > hy0:
+            yaw_h = _m373.degrees(_m373.atan2(hole[5], hole[4]))
+            u_, v_ = (hole[4], hole[5]), (-hole[5], hole[4])
+            for ua, ub, va, vb in _nce_patch_strips((x, y), ax, ay, (hx0, hx1, hy0, hy1), hole):
+                sx_, sy_ = (ub - ua) / (ux1 - ux0), (vb - va) / (uy1 - uy0)
+                lu, lv = ua - ux0 * sx_, va - uy0 * sy_
+                px, py = hole[0] + u_[0] * lu + v_[0] * lv, hole[1] + u_[1] * lu + v_[1] * lv
+                prj.mesh(path, (px, py, z - 0.01), yaw=yaw_h, scale=(sx_, sy_, sc["Z"]), app=app, name=o.get("Name"))
+                STU_CUT["patches"] += 1
+
+
+for _prj in (SKYPORT_P, _MAIN_P):
+    _cut_deck373(_prj, _hole373, STU_DECK)
+assert STU_CUT["tiles"] >= 2, ("the Sky Studio: no deck tiles over its footprint?", STU_CUT)
+
+# ---- the call point beside the door, in front of the studio: its place is clear
+_pil373 = _sw373(_ST.PILLAR[0], _ST.PILLAR[1], -0.02)
+_pb373 = _L373.Box("the call point", (_pil373[0], _pil373[1], STU_DECK + 0.6), STU_YAW, (0.45, 0.45, 0.55))
+_pilhit373 = [b_.name for b_ in _obst373 if _L373.boxes_touch(_pb373, b_, 0.0)]
+assert not _pilhit373, ("the Sky Studio's call point is not clear", _pilhit373[:6])
+
 _saved373 = SKYPORT_P.folder_id
-_fd373 = SKYPORT_P.folder("CP Sky Deck - Sky Studio (r37.3)", "#6FD6FF")
-SKYPORT_P.mesh(STU_MESHES["cp_studio_shell"], (STU_X, STU_Y, STU_FLOOR), yaw=STU_YAW, name="sky studio", folder=_fd373)
-_dx373 = (_ST.DOOR_X0 + _ST.DOOR_X1) / 2.0 - _ST.DOOR_SLIDE          # the leaf open: slid behind the fixed glass
-SKYPORT_P.mesh(STU_MESHES["cp_studio_door"], _sw373(_dx373, _ST.LEAF_Y), yaw=STU_YAW, name="sky studio door (open)",
-               folder=_fd373)
-SKYPORT_P.mesh(STU_MESHES["cp_dj_booth"], _sw373(_ST.BOOTH[0], _ST.BOOTH[1], _ST.BOOTH[2]), yaw=STU_YAW,
-               name="sky studio DJ counter", folder=_fd373)
-for _x, _y, _yw in _ST.PA:
-    SKYPORT_P.mesh(STU_MESHES["cp_dj_pa"], _sw373(_x, _y), yaw=STU_YAW + _yw, name="sky studio PA stack", folder=_fd373)
-    SKYPORT_P.box(_sw373(_x, _y, 1.05), (0.62, 0.70, 2.10), yaw=STU_YAW + _yw, name="sky studio PA stack collision",
-                  folder=_fd373)
-# the visualizer's bars: a still spectrum (low end high, a lift in the middle, the top falling away), each its colour
-_bars373 = []
-for _i, _bx in enumerate(_ST.BARS_X):
-    _t = _i / (_ST.NBARS - 1.0)
-    _f = 0.30 + 0.55 * _m373.exp(-((_t - 0.18) / 0.20) ** 2) + 0.35 * _m373.exp(-((_t - 0.58) / 0.16) ** 2) \
-        + 0.10 * _m373.sin(_i * 1.7) ** 2
-    _h = round(_ST.BAR_HMIN + (_ST.BAR_HMAX - _ST.BAR_HMIN) * min(1.0, _f), 4)
-    _key = _ST.bar_mesh_key(_i)
-    SKYPORT_P.mesh(STU_MESHES[_key], _sw373(_bx, _ST.BAR_Y, _ST.BAR_Z0), yaw=STU_YAW, scale=(1.0, 1.0, _h),
-                   name="sky studio visualizer bar", folder=_fd373)
-    _bars373.append(_h)
-for _l in _ST.LIGHTS:
-    _kw = {"color": tuple(_l["color"])} if "color" in _l else {"temp": _l["temp"]}
-    SKYPORT_P.light(_sw373(_l["x"], _l["y"], _l["z"]), _l["intensity"], _l["radius"], name="sky studio light", folder=_fd373,
-                    **_kw)
-# collision: the glass all round (the front either side of the doorway), the roof, the DJ's counter
+_fd373 = SKYPORT_P.folder("CP Sky Deck - Sky Studio (r37.3, r37.4: it rises)", "#6FD6FF")
+SKYPORT_P.mesh(STU_MESHES["cp_studio_housing"], (STU_X, STU_Y, STU_PIT), yaw=STU_YAW, name="sky studio pit", folder=_fd373)
+SKYPORT_P.mesh(STU_MESHES["cp_studio_pillar"], _pil373, yaw=STU_YAW, name="sky studio call point", folder=_fd373)
+SKYPORT_P.box((_pil373[0], _pil373[1], STU_DECK + _ST.PILLAR_H / 2.0), (0.34, 0.34, _ST.PILLAR_H), yaw=STU_YAW,
+              name="sky studio call point collision", folder=_fd373)
+# the package carries the studio's model: one copy at 1 % inside the pit's floor slab (nobody sees it)
+SKYPORT_P.mesh(STU_BODY, (STU_X, STU_Y, STU_PIT - _ST.HOUSING_DEPTH - 0.075 - 0.016), yaw=STU_YAW, scale=(0.01, 0.01, 0.01),
+               name="sky studio model (in the package: each game's prop draws it)", folder=_fd373)
+_bars373 = _ST.bar_heights()
 _T373 = 0.14
-for (_x0, _x1, _y0, _y1) in ((-_ST.HX, _ST.HX, -_ST.HY, -_ST.HY + _T373),                 # the back
-                             (-_ST.HX, -_ST.HX + _T373, -_ST.HY, _ST.HY),                 # the sides
-                             (_ST.HX - _T373, _ST.HX, -_ST.HY, _ST.HY),
-                             (-_ST.HX, _ST.DOOR_X0 - 0.02, _ST.HY - _T373, _ST.HY),        # the front: left of the door
-                             (_ST.DOOR_X1 + 0.02, _ST.HX, _ST.HY - _T373, _ST.HY)):       # ... and right of it
-    SKYPORT_P.box(_sw373((_x0 + _x1) / 2.0, (_y0 + _y1) / 2.0, _ST.TOP / 2.0), (_x1 - _x0, _y1 - _y0, _ST.TOP), yaw=STU_YAW,
-                  name="sky studio glass collision", folder=_fd373)
-SKYPORT_P.box(_sw373((_ST.DOOR_X0 + _ST.DOOR_X1) / 2.0, _ST.HY - _T373 / 2.0, (_ST.DOOR_H + 0.05 + _ST.TOP) / 2.0),
-              (_ST.DOOR_X1 - _ST.DOOR_X0 + 0.04, _T373, _ST.TOP - _ST.DOOR_H - 0.05), yaw=STU_YAW,
-              name="sky studio door head collision", folder=_fd373)
-SKYPORT_P.box(_sw373(0.0, 0.0, _ST.H_IN + _ST.ROOF / 2.0), (_ST.W, _ST.D, _ST.ROOF), yaw=STU_YAW,
-              name="sky studio roof collision", folder=_fd373)
-_bd373 = 0.90 + 0.04
-SKYPORT_P.box(_sw373(_ST.BOOTH[0], _ST.BOOTH[1] - _bd373 / 2.0 + 0.02, 1.03 / 2.0), (3.2 + 0.04, _bd373, 1.03), yaw=STU_YAW,
-              name="sky studio DJ counter collision", folder=_fd373)
 SKYPORT_P.folder_id = _saved373
 
 # ---- the layout: the studio (its sector and guard: build5's sector table below), the DJ booth in it (music.lua)
@@ -184,12 +249,29 @@ SECTORS.insert([s_["id"] for s_ in SECTORS].index("T1"), {
     "id": "STU", "name": "The Sky Studio", "kind": "obox", "x": STU_X, "y": STU_Y, "yaw": STU_YAW,
     "hx": round(_ST.HX - _T373, 3), "hy": round(_ST.HY - _T373, 3), "z0": round(STU_DECK - 1.0, 3),
     "z1": round(STU_DECK + _ST.TOP, 3), "guard": "studio", "out": list(STU_OUT)})
+_lights373 = []
+for _l in _ST.LIGHTS:
+    _x, _y, _z = _sw373(_l["x"], _l["y"], _l["z"])
+    _d = {"x": round(_x, 3), "y": round(_y, 3), "z": round(_z, 3), "intensity": _l["intensity"], "radius": _l["radius"]}
+    if "color" in _l:
+        _d["color"] = [round(c_, 3) for c_ in _l["color"]]
+    else:
+        _d["temp"] = _l["temp"]
+    _lights373.append(_d)
 R373_LAYOUT["studio"] = {
     "x": STU_X, "y": STU_Y, "yaw": STU_YAW, "deck": STU_DECK, "floor": STU_FLOOR, "w": _ST.W, "d": _ST.D, "top": _ST.TOP,
     "inside": [_ST.HX - _T373, _ST.HY - _T373, _ST.H_IN],
     "door": {"x0": _ST.DOOR_X0, "x1": _ST.DOOR_X1, "h": _ST.DOOR_H, "front": _ST.HY},
-    "booth": list(_ST.BOOTH), "pa": [list(p_) for p_ in _ST.PA], "bars": _bars373, "lights": len(_ST.LIGHTS),
+    "booth": list(_ST.BOOTH), "pa": [list(p_) for p_ in _ST.PA], "bars": _bars373, "lights": _lights373,
     "meshes": STU_MESHES, "sector": "STU", "out": list(STU_OUT),
+    # r37.4: it rises: the model each game moves, how far down it waits, the pit, the deck's cut, the call point
+    "body": STU_BODY, "drop": STU_DROP, "pit": {"top": STU_PIT, "depth": _ST.HOUSING_DEPTH, "hx": _hx373, "hy": _hy373},
+    "hole": [_ST.HX + 0.005, _ST.HY + 0.005], "cut": {k_: v_ for k_, v_ in STU_CUT.items() if k_ != "names"},
+    "pillar": {"x": round(_pil373[0], 3), "y": round(_pil373[1], 3), "z": round(STU_DECK, 3),
+               "heading": round(STU_YAW % 360.0, 1), "h": _ST.PILLAR_H},
+    # r37.4: Cloud Nine's clouds under its ceiling, up (each game's props: they rise with it)
+    "clouds": [dict(c_, **dict(zip(("x", "y", "z"), [round(v_, 3) for v_ in _sw373(c_["x"], c_["y"], c_["z"])])),
+                    yaw=round((STU_YAW + c_["yaw"]) % 360.0, 1)) for c_ in _ST.clouds()],
 }
 R37_LAYOUT["dj"] = {
     "x": STU_X, "y": STU_Y, "z": STU_DECK, "deck": STU_FLOOR, "yaw": STU_YAW, "studio": True,
@@ -197,9 +279,12 @@ R37_LAYOUT["dj"] = {
     "operator": list(STU_OPERATOR), "screens": _scr373, "heads": [], "pa": [], "meshes": STU_MESHES,
 }
 NEW_POINTS["audio_console"] = STU_OPERATOR
-_log373("B. the Sky Studio at %.1f %.1f (design) on the Sky Deck, facing the lifts: glass all round, the media wall, the DJ's "
-        "counter, two PA stacks, %d bars, %d lights; sector STU (staff: the guard walks others out to %s); the DJ at %s" % (
-            STU_X, STU_Y, len(_bars373), len(_ST.LIGHTS), STU_OUT[:2], STU_OPERATOR[:3]))
+_log373("B. the Sky Studio at %.1f %.1f (design) on the Sky Deck, facing the lifts -- r37.4: it rises: each game's prop of "
+        "cp_studio_body (%d bars, %d lights of its own), %.3f m down in the pit (%.2f m deep) under the deck's floor cut "
+        "open (%d tiles, %d fillers, %d patches; its collision whole), the call point at %s; sector STU (staff, while it "
+        "is up: the guard walks others out to %s); the DJ at %s" % (
+            STU_X, STU_Y, len(_bars373), len(_ST.LIGHTS), STU_DROP, _ST.HOUSING_DEPTH, STU_CUT["tiles"], STU_CUT["fillers"],
+            STU_CUT["patches"], (round(_pil373[0], 2), round(_pil373[1], 2)), STU_OUT[:2], STU_OPERATOR[:3]))
 
 # ======================================================================================== C. the casino's infinity falls
 FALL_R = C_RI + 1.0                       # the monolith's face (its back 0.55 m behind it, 0.45 m off the glass)
