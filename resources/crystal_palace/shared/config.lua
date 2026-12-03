@@ -396,8 +396,10 @@ CrystalPalace.config = {
         -- the picture is part of the panel; each panel rides the studio, moved with it in the same frame (the owner: "it
         -- should be stuck frozen on the mesh frame"). A game that cannot draw one shows the studio model's still picture.
         -- The TV rooms' way (Open77.media) stays off: it is drawn over the frame from the camera's thread, and swam.
-        media = false,                        -- r37.1: the TV rooms' way first (false: not used)
-        world = true,                         -- r37.1: the world screens (r37.4: on)
+        -- r37.5 (the owner: "make the tvs play live like early"): the TV rooms' way again first -- live on the owner's
+        -- games -- while the studio is up (its anchors stand at its up place; the screens come down while it moves)
+        media = true,                         -- r37.1: the TV rooms' way first (r37.5: on again)
+        world = true,                         -- r37.1: the world screens (r37.4: on; the way when the TV rooms' way cannot)
         source = "page",                      -- r37.4: the world screens' source: "page" (web/dj_screen.html) or "ui" (NativeUI)
         anchorModel = "sign.arrow.left",      -- r37.1: the server's anchor props (an 8 x 10 cm sign, hidden)
         anchorBack = 0.059,                   -- ... this far behind the picture's plane (inside the screen's back box)
@@ -797,6 +799,7 @@ CrystalPalace.config = {
         near = 160.0,                  -- each game draws it this close (across) ...
         dz = 60.0,                     -- ... and within this much in height
         clouds = true,                 -- Cloud Nine's clouds under its ceiling
+        barsNear = 40.0,               -- r37.5: the visualizer's bars dance this close (across)
         command = "cp_studio",
     },
 

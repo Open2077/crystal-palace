@@ -183,6 +183,33 @@ if ST373:
             emit("            { x = %s, y = %s, z = %s, intensity = %s, radius = %s, %s }," % (
                 num(round(lx, 3)), num(round(ly, 3)), num(round(lz, 3)), num(float(l_["intensity"])), num(float(l_["radius"])), tail))
         emit("        },")
+        if ST373.get("button"):
+            bt = ST373["button"]
+            bx, by, bz = w(bt["x"], bt["y"], bt["z"])
+            emit("        button = { x = %s, y = %s, z = %s, r = %s },   -- r37.5: the control post inside (up), its reach" % (
+                num(round(bx, 3)), num(round(by, 3)), num(round(bz, 3)), num(float(bt["r"]))))
+            emit("        pitFloor = %s,   -- r37.5: the pit's floor: a rider's feet when it is down" % num(round(w(z=ST373["pit_floor"])[2], 3)))
+        if ST373.get("panes"):
+            emit("        glass = %s,   -- r37.5: the game's window glass, each pane a prop" % json.dumps(ST373["glass"]))
+            emit("        panes = {   -- r37.5: its glass, up (world: the bottom's middle; yaw; the glass's size)")
+            for q_ in ST373["panes"]:
+                qx, qy, qz = w(q_["x"], q_["y"], q_["z"])
+                emit("            { x = %s, y = %s, z = %s, yaw = %s, sx = %s, sy = %s, sz = %s }," % (
+                    num(round(qx, 3)), num(round(qy, 3)), num(round(qz, 3)), num(float(q_["yaw"])), num(float(q_["sx"])),
+                    num(float(q_["sy"])), num(float(q_["sz"]))))
+            emit("        },")
+            fz = ST373["fence"]
+            emit("        fence = { inner = { %s, %s }, outer = { %s, %s }, back = %s, door = { %s, %s },   -- r37.5: in its frame" % (
+                tuple(num(float(v_)) for v_ in fz["inner"] + fz["outer"]) + (num(float(fz["back"])),) +
+                tuple(num(float(v_)) for v_ in fz["door"])))
+            emit("            boxes = { %s } }," % ", ".join("{ %s }" % ", ".join(num(float(v_)) for v_ in b_) for b_ in fz["boxes"]))
+            br = ST373["bars"]
+            emit("        bars = { y = %s, z0 = %s, len = %s, hmin = %s, hmax = %s,   -- r37.5: the dancing bars (its frame)" % (
+                num(float(br["y"])), num(float(br["z0"])), num(float(br["len"])), num(float(br["hmin"])), num(float(br["hmax"]))))
+            emit("            x = { %s }," % ", ".join(num(float(v_)) for v_ in br["x"]))
+            ms_ = sorted(set(br["mesh"]))
+            emit("            meshes = { %s }," % ", ".join(json.dumps(m_) for m_ in ms_))
+            emit("            mesh = { %s } }," % ", ".join(str(ms_.index(m_) + 1) for m_ in br["mesh"]))
         if ST373.get("clouds"):
             emit("        clouds = {   -- r37.4: Cloud Nine's clouds under its ceiling, up (they move with it)")
             for c_ in ST373["clouds"]:

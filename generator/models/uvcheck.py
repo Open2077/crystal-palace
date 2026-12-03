@@ -84,7 +84,8 @@ def check(mesh, flat_up=None, only=None, facing=None):
 if __name__ == "__main__":
     import m_studio
     faults = []
-    STUDIO_FACING = {"studio screen": (0, 1, 0), "studio media wall crest": (0, -1, 0), "studio pillar icon": (0, 1, 0.7)}
+    STUDIO_FACING = {"studio screen": (0, 1, 0), "studio media wall crest": (0, -1, 0), "studio pillar icon": (0, 1, 0.7),
+                     "studio inside button icon": (1, 0, 0.7)}
     for key, m in m_studio.build_all().items():
         faults += ["%s %s" % (key, f) for f in check(m, facing=STUDIO_FACING)]
     try:

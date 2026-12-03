@@ -554,7 +554,7 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
                               "djbooth_server_test.lua", ("shared/config.lua", "server/main.lua", "server/music.lua", "server/djbooth.lua")),
                              ("server dj booth (r37.1: a server without Open77.props)",
                               "djbooth_server_test.lua", ("shared/config.lua", "server/main.lua", "server/music.lua", "server/djbooth.lua")),
-                             ("server dj booth (r37.4: the shipped settings -- media off, world screens on, the page first: no anchors, said once)",
+                             ("server dj booth (r37.4: the TV rooms' way off -- world screens, the page first: no anchors, said once)",
                               "djbooth_server_test.lua", ("shared/config.lua", "server/main.lua", "server/music.lua", "server/djbooth.lua")),
                              ("server opera seats (r36: the opera's rows are solid -- E takes the nearest free seat, E stands up)",
                               "opera_server_test.lua", ("shared/config.lua", "server/main.lua", "shared/opera.lua", "server/opera.lua")),
@@ -685,7 +685,7 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
             lua.execute("DJ_SERVER_MODE = 'late'")
         elif "without Open77.props" in title:
             lua.execute("DJ_SERVER_MODE = 'noprops'")
-        elif "the shipped settings" in title:    # r37.3, r37.4: the shipped settings
+        elif "the TV rooms' way off" in title:   # r37.4: a server with the TV rooms' way off (r37.5 ships it on)
             lua.execute("DJ_SERVER_MODE = 'off'")
     dj_mode = None
     if "dj booth" in title and title.startswith("client"):   # r37: the DJ booth's screens
@@ -701,7 +701,9 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
     if title.startswith("server"):
         load(lua, os.path.join(res, "shared/config.lua"), "shared/config.lua")
         scripts = scripts[1:]
-        if title.startswith("server dj booth") and "the shipped settings" not in title:
+        if title.startswith("server dj booth") and "the TV rooms' way off" in title:
+            lua.execute("CrystalPalace.config.djBooth.media = false; CrystalPalace.config.djBooth.world = true")
+        elif title.startswith("server dj booth"):
             # r37.3: the booth's screens are off by default (their pictures in the studio's model); these runs test the
             # ways a server that turns them on draws them
             lua.execute("CrystalPalace.config.djBooth.media = true; CrystalPalace.config.djBooth.world = true")
@@ -743,7 +745,7 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
     if "dj booth" in title:                   # r37: the DJ booth's screens
         logname = "client-djbooth" + ("-" + dj_mode if dj_mode else "") + "-test.log"
     if title.startswith("server dj booth"):   # r37.1: the anchors
-        logname = "server-djbooth" + ("-late" if "up late" in title else "-noprops" if "without Open77.props" in title else "-off" if "the shipped settings" in title else "") + "-test.log"
+        logname = "server-djbooth" + ("-late" if "up late" in title else "-noprops" if "without Open77.props" in title else "-off" if "the TV rooms' way off" in title else "") + "-test.log"
     if "opera seats" in title:                # r36: the opera's seats
         logname = "server-opera-test.log"
     if "seats r37.3" in title:                # r37.3: the benches and the stools

@@ -226,6 +226,23 @@ SKYPORT_P.mesh(STU_MESHES["cp_studio_housing"], (STU_X, STU_Y, STU_PIT), yaw=STU
 SKYPORT_P.mesh(STU_MESHES["cp_studio_pillar"], _pil373, yaw=STU_YAW, name="sky studio call point", folder=_fd373)
 SKYPORT_P.box((_pil373[0], _pil373[1], STU_DECK + _ST.PILLAR_H / 2.0), (0.34, 0.34, _ST.PILLAR_H), yaw=STU_YAW,
               name="sky studio call point collision", folder=_fd373)
+# r37.5: the pit is a room when the studio is down with people in it (they ride down with it: the control post inside,
+# client/studio.lua): a floor at the studio floor's down height and walls round its glass up to under the deck's floor
+# collision -- all under the deck: nobody reaches them but a rider
+_dfl373 = round(STU_FLOOR - STU_DROP, 4)
+_wz0, _wz1 = _dfl373, STU_DECK - 0.3
+_pc373 = _sw373(0.0, 0.0)
+SKYPORT_P.box((_pc373[0], _pc373[1], _dfl373 - 0.25), (_ST.W - 0.1, _ST.D - 0.1, 0.5), yaw=STU_YAW,
+              name="sky studio pit floor collision", folder=_fd373)
+for (_lx, _ly, _sx, _sy) in ((_ST.HX + 0.12, 0.0, 0.2, _ST.D + 0.44), (-_ST.HX - 0.12, 0.0, 0.2, _ST.D + 0.44),
+                             (0.0, _ST.HY + 0.12, _ST.W + 0.44, 0.2), (0.0, -_ST.HY - 0.12, _ST.W + 0.44, 0.2)):
+    _wc = _sw373(_lx, _ly)
+    SKYPORT_P.box((_wc[0], _wc[1], (_wz0 + _wz1) / 2.0), (_sx, _sy, _wz1 - _wz0), yaw=STU_YAW,
+                  name="sky studio pit wall collision", folder=_fd373)
+# r37.5: the dancing bars' models ride in the package too (each game's props): one copy of each at 1 % beside the body's
+for _k, _bk in enumerate(("cp_studio_bar_c", "cp_studio_bar_m", "cp_studio_bar_v")):
+    SKYPORT_P.mesh(custom29(_bk), (STU_X - 1.0 + _k, STU_Y, STU_PIT - _ST.HOUSING_DEPTH - 0.075 - 0.016), yaw=STU_YAW,
+                   scale=(0.01, 0.01, 0.01), name="sky studio bar model (in the package: each game's props draw it)", folder=_fd373)
 # the package carries the studio's model: one copy at 1 % inside the pit's floor slab (nobody sees it)
 SKYPORT_P.mesh(STU_BODY, (STU_X, STU_Y, STU_PIT - _ST.HOUSING_DEPTH - 0.075 - 0.016), yaw=STU_YAW, scale=(0.01, 0.01, 0.01),
                name="sky studio model (in the package: each game's prop draws it)", folder=_fd373)
@@ -269,6 +286,18 @@ R373_LAYOUT["studio"] = {
     "hole": [_ST.HX + 0.005, _ST.HY + 0.005], "cut": {k_: v_ for k_, v_ in STU_CUT.items() if k_ != "names"},
     "pillar": {"x": round(_pil373[0], 3), "y": round(_pil373[1], 3), "z": round(STU_DECK, 3),
                "heading": round(STU_YAW % 360.0, 1), "h": _ST.PILLAR_H},
+    # r37.5: the control post inside (E: down with whoever is in it, and up again), where it is when the studio is up;
+    # the pit's floor (a rider's feet when it is down)
+    "button": dict(zip(("x", "y"), [round(v_, 3) for v_ in _sw373(_ST.INSIDE_BTN[0], _ST.INSIDE_BTN[1])[:2]]),
+                   z=round(STU_FLOOR, 3), r=1.6),
+    "pit_floor": round(STU_FLOOR - STU_DROP, 4),
+    # r37.5: the glass (the game's window glass, each pane a prop), the fence (where nobody stands while it is up: its
+    # frame), the dancing bars (props sliding out of the ledge's slot)
+    "panes": [dict(q_, **dict(zip(("x", "y"), [round(v_, 3) for v_ in _sw373(q_["x"], q_["y"])[:2]])),
+                   z=round(STU_FLOOR + q_["z"], 3), yaw=round((STU_YAW + q_["yaw"]) % 360.0, 1)) for q_ in _ST.panes()],
+    "glass": _ST.GLASS_MESH, "fence": _ST.fence(),
+    "bars": {"y": round(_ST.BAR_Y, 4), "z0": _ST.BAR_Z0, "len": _ST.BAR_LEN, "hmin": _ST.BAR_HMIN, "hmax": _ST.BAR_HMAX,
+             "x": list(_ST.BARS_X), "mesh": [custom29(_ST.bar_mesh_key(i_)) for i_ in range(len(_ST.BARS_X))]},
     # r37.4: Cloud Nine's clouds under its ceiling, up (each game's props: they rise with it)
     "clouds": [dict(c_, **dict(zip(("x", "y", "z"), [round(v_, 3) for v_ in _sw373(c_["x"], c_["y"], c_["z"])])),
                     yaw=round((STU_YAW + c_["yaw"]) % 360.0, 1)) for c_ in _ST.clouds()],

@@ -26,8 +26,9 @@ Every model is built facing +y (the audience), in metres, z up:
                      slanted glass panel with the up/down mark. Origin: the floor under its middle.
   cp_studio_housing  the lift's pit under the deck (static): a dark steel box with ribs that hides the parked studio from
                      the Staff Residences' bridge (its glass roof is 16 m under the deck). Origin: its open top's middle.
-  cp_studio_bar_c/_m/_v  one bar of the visualizer (cyan, magenta, violet): 0.155 x 0.03 x 1.0 m, lit; the client scales
-                     its height with the music (r37.3: placed at fixed heights). Origin: its bottom's middle.
+  cp_studio_bar_c/_m/_v  one bar of the visualizer (cyan, magenta, violet): 0.155 x 0.03 x 1.0 m, lit; r37.5: each game
+                     makes it BAR_LEN long (scaled once) and slides it up and down out of the ledge's slot with the music
+                     (moved only: r37.3 placed them at fixed heights). Origin: its bottom's middle.
 
 The DJ's counter and the PA stacks are the r37 booth's own models (m_dj.py: cp_dj_booth, cp_dj_pa), placed in the studio
 by the same offsets (BOOTH, PA below). Deterministic.
@@ -84,7 +85,14 @@ BARS_X = [round(-BAR_PITCH * (NBARS - 1) / 2.0 + BAR_PITCH * i, 4) for i in rang
 LIGHTS = [{"x": -3.0, "y": 0.6, "z": H_IN - 0.15, "intensity": 750, "radius": 8.5, "temp": 5200},
           {"x": 3.0, "y": 0.6, "z": H_IN - 0.15, "intensity": 750, "radius": 8.5, "temp": 5200},
           {"x": 0.0, "y": -2.2, "z": H_IN - 0.15, "intensity": 450, "radius": 6.0, "temp": 5600},
-          {"x": 0.0, "y": MW_Y + 0.6, "z": 0.25, "intensity": 260, "radius": 4.0, "color": (0.25, 0.85, 1.0)}]
+          {"x": 0.0, "y": MW_Y + 0.6, "z": 0.25, "intensity": 260, "radius": 4.0, "color": (0.25, 0.85, 1.0)},
+          # r37.5: Cloud Nine's glow in the clouds (pink, blue)
+          {"x": -2.6, "y": 1.2, "z": H_IN - 0.55, "intensity": 320, "radius": 5.5, "color": (1.0, 0.45, 0.85)},
+          {"x": 2.6, "y": 1.2, "z": H_IN - 0.55, "intensity": 320, "radius": 5.5, "color": (0.45, 0.7, 1.0)}]
+# r37.5 (the owner: "make button on inside to retract under floor while dj is inside booth"): the control post inside, by
+# the DJ's counter, its panel turned to the DJ (+x): E there takes the studio down with whoever is in it, and up again
+INSIDE_BTN = (-2.05, -0.95)
+INSIDE_BTN_YAW = -90.0          # its panel (built facing +y) turned to face +x
 # r37.4: Cloud Nine's roof clouds under the ceiling (the owner: "cloudnine clouds at roof"): the game's own balloon clouds
 # (q105, Cloud Nine's), hanging from the ceiling -- each game's props, rising with the studio (client/studio.lua). x, y in
 # the studio's frame, the mesh's letter, its scale, its turn. Their origin is at their top: hung 2 cm over the ceiling.
@@ -96,6 +104,15 @@ CLOUDS = [(-4.9, 2.6, "a", 1.6), (-3.7, 1.2, "b", 1.3), (-4.6, -0.6, "c", 1.1), 
           (-1.0, 2.2, "b", 1.4), (-0.8, -1.4, "c", 1.2), (0.6, 0.8, "a", 1.8), (0.4, 3.0, "d", 1.0), (1.8, 2.1, "b", 1.3),
           (2.2, -0.7, "a", 1.5), (3.3, 1.0, "c", 1.2), (3.0, 3.0, "e", 1.1), (4.4, 2.4, "a", 1.6), (4.8, -0.4, "b", 1.2),
           (-3.4, -1.9, "d", 1.0)]
+# r37.5 (the owner: "add more clouds in dj both at roof"): a fuller ceiling -- 28 more, on a jittered grid between the
+# sixteen (deterministic), the bigger balloons toward the middle, the small ones toward the glass
+_CJ = [(0.31, -0.22), (-0.27, 0.35), (0.12, 0.41), (-0.38, -0.15), (0.22, 0.05), (-0.09, -0.33), (0.36, 0.28)]
+for _i, (_gx, _gy) in enumerate([(gx, gy) for gy in (-2.05, -0.75, 0.55, 1.85, 3.0) for gx in (-4.6, -3.25, -1.6, 0.0, 1.6, 3.25, 4.6)
+                                  if not (gy == 3.0 and abs(gx) < 1.0)][:28]):
+    _jx, _jy = _CJ[_i % len(_CJ)]
+    _k = "abcde"[(_i * 3) % 5]
+    _mid = 1.0 - min(1.0, abs(_gx) / 5.0)
+    CLOUDS.append((round(_gx + _jx, 2), round(_gy + _jy, 2), _k, round(0.85 + 0.75 * _mid + 0.1 * (_i % 3), 2)))
 
 
 def clouds():
@@ -372,21 +389,14 @@ def shell():
     spans = [(front[i], front[i + 1]) for i in range(0, len(front), 2)]
     for (x0, x1) in spans:
         if x0 >= DOOR_X0 - 0.01 and x1 <= DOOR_X1 + 0.01:
-            # the door's opening: a transom over it
-            _glass_panel(m, x0, x1, yF, DOOR_H + 0.12, gz1)
+            # the door's opening: a transom over it (r37.5: its glass is a prop -- panes())
             cbox(m, STEEL, ((x0 + x1) / 2.0, yF, DOOR_H + 0.06), (x1 - x0, POST, 0.12), ch=0.006)
             # the leaf's track inside, over the opening and the fixed pane it slides behind
             cbox(m, DARK, ((DOOR_X1 - DOOR_SLIDE - LEAF_W / 2.0 + DOOR_X1) / 2.0 - 0.2, LEAF_Y, DOOR_H + 0.05),
                  (DOOR_SLIDE + LEAF_W + 0.1, 0.06, 0.08), ch=0.006)
             continue
-        _glass_panel(m, x0, x1, yF, gz0, gz1)
-    back = [-HX + POST] + [v for x in BACK_MULLIONS for v in (x - POST / 2.0, x + POST / 2.0)] + [HX - POST]
-    for i in range(0, len(back), 2):
-        _glass_panel(m, back[i], back[i + 1], yB, gz0, gz1)
-    side = [-HY + POST] + [v for x in SIDE_MULLIONS for v in (x - POST / 2.0, x + POST / 2.0)] + [HY - POST]
-    for i in range(0, len(side), 2):
-        _glass_panel(m, side[i], side[i + 1], xR, gz0, gz1, axis="y")
-        _glass_panel(m, side[i], side[i + 1], xL, gz0, gz1, axis="y")
+    # r37.5 (the owner: "there isnt actual glass walls"): the glass is the game's own window glass now, each pane a prop
+    # of each game moved with the studio (panes(): solid where the game's glass is) -- the model keeps the steel frame
     # the roof: white, its top the deck's floor when down; an inset cyan seam round its top; the ceiling under it lit
     box(m, WHITE, (0, 0, H_IN + ROOF / 2.0), (W, D, ROOF))
     for (cx, cy, sx, sy) in ((0, HY - 0.10, W - 0.2, 0.03), (0, -HY + 0.10, W - 0.2, 0.03),
@@ -464,6 +474,65 @@ def pillar():
     return m
 
 
+GLASS_MESH = "base\\environment\\architecture\\common\\windows\\window_generic\\window_glass_1x1x1m_a.mesh"
+
+
+def panes():
+    """r37.5: the studio's glass panes, each the game's 1 x 1 x 1 m window glass (the Sky Deck dome's) scaled to its pane:
+    [{x, y, z, yaw, sx, sy, sz}] in the studio's frame (its bottom's middle, z over the floor; yaw 0: along x)."""
+    out = []
+    gz0, gz1 = SILL, H_IN - 0.18
+    yF, yB = HY - POST / 2.0, -HY + POST / 2.0
+    xR, xL = HX - POST / 2.0, -HX + POST / 2.0
+
+    def spans(lo, hi, mull):
+        e = [lo] + [v for x in mull for v in (x - POST / 2.0, x + POST / 2.0)] + [hi]
+        return [(e[i], e[i + 1]) for i in range(0, len(e), 2)]
+    for (a, b) in spans(-HX + POST, HX - POST, FRONT_MULLIONS):
+        if a >= DOOR_X0 - 0.01 and b <= DOOR_X1 + 0.01:
+            out.append({"x": (a + b) / 2.0, "y": yF, "z": DOOR_H + 0.12, "yaw": 0.0, "sx": b - a, "sy": GLASS_T, "sz": gz1 - DOOR_H - 0.12})
+        else:
+            out.append({"x": (a + b) / 2.0, "y": yF, "z": gz0, "yaw": 0.0, "sx": b - a, "sy": GLASS_T, "sz": gz1 - gz0})
+    for (a, b) in spans(-HX + POST, HX - POST, BACK_MULLIONS):
+        out.append({"x": (a + b) / 2.0, "y": yB, "z": gz0, "yaw": 0.0, "sx": b - a, "sy": GLASS_T, "sz": gz1 - gz0})
+    for (a, b) in spans(-HY + POST, HY - POST, SIDE_MULLIONS):
+        for x in (xR, xL):
+            out.append({"x": x, "y": (a + b) / 2.0, "z": gz0, "yaw": 90.0, "sx": b - a, "sy": GLASS_T, "sz": gz1 - gz0})
+    return [{k: (round(v, 4) if isinstance(v, float) else v) for k, v in q.items()} for q in out]
+
+
+def fence():
+    """r37.5 (the owner: "add colliosn to the whole studio"): where nobody may stand while it is up, in its frame -- boxes
+    [x0, x1, y0, y1] (a body's half width added) and the doorway, for client/studio.lua's fence (the studio's walls and
+    furniture cannot carry collision as props that move: each game keeps its own body out of them)."""
+    r = 0.3
+    boxes = [[-1.62 - r, 1.62 + r, BOOTH[1] - 0.92 - r, BOOTH[1] + 0.04 + r]]                   # the DJ's counter
+    for x, y, _ in PA:
+        boxes.append([x - 0.36 - r, x + 0.36 + r, y - 0.4 - r, y + 0.4 + r])                       # the PA stacks
+    boxes.append([INSIDE_BTN[0] - 0.13 - r, INSIDE_BTN[0] + 0.13 + r, INSIDE_BTN[1] - 0.13 - r, INSIDE_BTN[1] + 0.13 + r])
+    return {"inner": [HX - POST - r, HY - POST - r], "outer": [HX + r, HY + r], "back": round(MW_Y + r, 3),
+            "door": [DOOR_X0 + 0.08, DOOR_X1 - 0.08], "boxes": [[round(v, 3) for v in b] for b in boxes]}
+
+
+def control_post():
+    """r37.5: the control post inside the studio (built facing +y, like the call point; body() turns it to the DJ): a white
+    post with a steel band, a lit ring and a slanted panel with the up/down mark. Origin: the floor under its middle."""
+    m = Mesh("cp_studio_control_post")
+    h = 1.08
+    frustum_smooth(m, WHITE, (0, 0, 0.0), (0, 0, h - 0.10), 0.11, 0.095, n=32)
+    frustum_smooth(m, STEEL, (0, 0, 0.0), (0, 0, 0.05), 0.13, 0.13, n=32)
+    frustum_smooth(m, STEEL, (0, 0, h - 0.12), (0, 0, h - 0.06), 0.105, 0.105, n=32)
+    frustum_smooth(m, LED_M, (0, 0, h - 0.06), (0, 0, h - 0.035), 0.107, 0.107, n=32)
+    frustum_smooth(m, STEEL, (0, 0, h - 0.035), (0, 0, h), 0.105, 0.09, n=32)
+    icon = Material("studio inside button icon", (1, 1, 1), rough=0.1, emissive=(1, 1, 1), texture=tex_pillar(), emissive_map=True)
+    a = math.radians(35.0)
+    c = (0.0, 0.085, h - 0.2)
+    up = (0.0, -math.sin(a), math.cos(a))
+    quad(m, icon, c, (-1, 0, 0), up, 0.13, 0.13)
+    cbox(m, DARK, (c[0], c[1] - 0.012 * math.cos(a), c[2] - 0.012 * math.sin(a)), (0.16, 0.02, 0.16), ch=0.004, pitch=-35.0)
+    return m
+
+
 def housing():
     m = Mesh("cp_studio_housing")
     ix, iy = HOUSING_IN
@@ -509,8 +578,9 @@ def bar_heights():
 
 def body():
     """r37.4: the whole studio as one model -- the shell, the door's leaf open (slid behind the fixed glass), the DJ's
-    counter, the two PA stacks and the visualizer's bars at their still spectrum -- so the one prop each game moves up out
-    of the deck and down into it again carries all of it rigidly. Origin: the floor's top under the studio's middle."""
+    counter, the two PA stacks (r37.5: the control post inside, the bars' slot; the bars are props) -- so the one prop
+    each game moves up out of the deck and down into it again carries all of it rigidly. Origin: the floor's top under
+    the studio's middle."""
     import m_dj
     dj = m_dj.build_all()
     m = Mesh("cp_studio_body")
@@ -519,9 +589,29 @@ def body():
     m.merge(dj["cp_dj_booth"], offset=BOOTH)
     for x, y, yw in PA:
         m.merge(dj["cp_dj_pa"], offset=(x, y, 0.0), yaw=yw)
-    mats = {"cp_studio_bar_c": LED_C, "cp_studio_bar_m": LED_M, "cp_studio_bar_v": LED_V}
-    for i, (x, h) in enumerate(zip(BARS_X, bar_heights())):
-        m.merge(bar(mats[bar_mesh_key(i)]), offset=(x, BAR_Y, BAR_Z0), scale=(1.0, 1.0, h))
+    m.merge(control_post(), offset=(INSIDE_BTN[0], INSIDE_BTN[1], 0.0), yaw=INSIDE_BTN_YAW)     # r37.5
+    # r37.5 (the owner: "make ... the visulizer dance"): the bars are each game's props now, sliding up out of a slot in
+    # the ledge with the music (client/studio.lua); the model carries the slot: a black skirt in front of the bars under
+    # the ledge, a back plate behind them under the wall, the ends closed -- what of a bar is down in it, nobody sees
+    m.merge(bar_slot())
+    return m
+
+
+BAR_LEN = round(BAR_HMAX + 0.04, 3)     # r37.5: a dancing bar's length (its top BAR_HMIN..BAR_HMAX over the ledge)
+
+
+def bar_slot():
+    m = Mesh("cp_studio_bar_slot")
+    x0 = BARS_X[0] - BAR_W / 2.0 - 0.06
+    x1 = BARS_X[-1] + BAR_W / 2.0 + 0.06
+    zb = BAR_Z0 - BAR_LEN - 0.03
+    yf = BAR_Y + BAR_T / 2.0 + 0.012                  # the skirt's back face: in front of the bars
+    box(m, SATIN, ((x0 + x1) / 2.0, yf + 0.01, (zb + BAR_Z0) / 2.0 - 0.001), (x1 - x0, 0.02, BAR_Z0 - zb - 0.002))
+    yb = BAR_Y - BAR_T / 2.0 - 0.006                  # the back plate's front face: behind the bars
+    box(m, SATIN, ((x0 + x1) / 2.0, yb - 0.01, (zb + MW_Z0) / 2.0), (x1 - x0, 0.02, MW_Z0 - zb + 0.01))
+    for x in (x0 - 0.01, x1 + 0.01):
+        box(m, SATIN, (x, (yf + yb) / 2.0, (zb + BAR_Z0) / 2.0), (0.02, yf - yb + 0.04, BAR_Z0 - zb))
+    box(m, SATIN, ((x0 + x1) / 2.0, (yf + yb) / 2.0, zb - 0.01), (x1 - x0 + 0.04, yf - yb + 0.04, 0.02))
     return m
 
 

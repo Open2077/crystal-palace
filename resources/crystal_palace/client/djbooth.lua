@@ -35,7 +35,7 @@
 -- made while the studio is down. A screen that cannot be drawn live leaves its panel off: the studio model's own still
 -- picture shows (r37.3's pictures faced the back glass; they face the room now). The TV rooms' way (Open77.media) stays
 -- off: it draws over the frame and swam.
-local VERSION = "0.36.0"
+local VERSION = "0.37.0"
 local L = CrystalPalace and CrystalPalace.layout or {}
 local DJ = type(L.djBooth) == "table" and L.djBooth or nil
 local PR = type(Open77) == "table" and Open77.props or nil
@@ -98,9 +98,10 @@ local function cfg(st)
              source = d.source == "ui" and "ui" or "page" }
 end
 
---- r37.4: the screens are the Sky Studio's: none while it is down in its pit (client/studio.lua)
+--- r37.4: the screens are the Sky Studio's: none while it is down in its pit (client/studio.lua); r37.5: none while it
+--- moves either (the TV rooms' way is bound to the server's props, which stand at its up place)
 local function studioDown()
-    return CrystalPalace.studioState ~= nil and CrystalPalace.studioState() == "down"
+    return CrystalPalace.studioState ~= nil and CrystalPalace.studioState() ~= "up"
 end
 
 local function myPos()
@@ -369,6 +370,11 @@ local function bars(n, t, st)
         out[i] = math.floor(v + 0.5)
     end
     return out, beat
+end
+--- r37.5: the studio's dancing bars (client/studio.lua) take the same levels: n bars (0..100) at time t (seconds)
+function CrystalPalace.djBarsAt(n, t)
+    local b = bars(n, t, music())
+    return b
 end
 
 -- ------------------------------------------------------------------ the reports (the server's log) and the player
@@ -845,7 +851,7 @@ CreateThread(function()
                 end
                 if B.up then takeDown("media and world switched off in the settings") end
             elseif B.up and studioDown() then
-                takeDown("the Sky Studio is down in its pit")
+                takeDown("the Sky Studio is not up (" .. tostring(CrystalPalace.studioState()) .. ")")
             elseif c.enabled and not B.up and inRange and d <= c.near and not studioDown() then
                 B.waitAnchorsFrom = B.waitAnchorsFrom or nowMs()
                 if ready then bringUp(d, c) end

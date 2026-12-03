@@ -142,6 +142,17 @@ R373_DJ = ("[crystal_palace] dj booth: 0.33.0: no anchors (config.djBooth.media 
 R374_STUDIO = ("[crystal_palace] studio 0.36.0: the Sky Studio at -15001.0 10519.4 (deck 15416.00, 12.0 x 7.6 m, 3.964 m down "
                "in its pit); down; up 9.0 s, down 9.0 s; the call point at -15005.4 10514.1 15416.0 (E within 2.2 m; staff: "
                "crystal_palace.staff, crystal_palace.admin, command.cp_go); /cp_studio [up | down | state]")
+# r37.5: the shipped settings draw the booth's screens the TV rooms' way again (config.djBooth.media = true): the anchors'
+# line as server/djbooth.lua logs it on a server with the Sky Studio down at the start (made in its pit, moved with it);
+# and the Sky Studio's start line with the control post inside (tests/run_tests.py's run)
+R375_DJ = ("[crystal_palace] dj booth: 0.33.0: 3 of 3 anchor(s) for the screens' pages (sign.arrow.left, bucket 77, hidden in "
+           "the screens' back boxes, streamed 90 m): left #401 at -14997.55 10522.83 15418.42; middle #402 at -15001.00 "
+           "10522.83 15418.37; right #403 at -15004.45 10522.83 15418.42; made 3.96 m under those places, in the Sky Studio's "
+           "pit with it (they move with it)")
+R375_STUDIO = ("[crystal_palace] studio 0.37.0: the Sky Studio at -15001.0 10519.4 (deck 15416.00, 12.0 x 7.6 m, 3.964 m down "
+               "in its pit); down; up 9.0 s, down 9.0 s; the call point at -15005.4 10514.1 15416.0 (E within 2.2 m; staff: "
+               "crystal_palace.staff, crystal_palace.admin, command.cp_go); the control post inside at -14999.0 10520.4 "
+               "15416.0 (down with whoever is in it, the pit's floor 15412.06); /cp_studio [up | down | state]")
 R373_LINES = ("[crystal_palace] money: purchases are paid from opx_infinity's cash account (started; nothing sold while it is "
               "not running)",
               "[crystal_palace] seats 0.35.0: 737 places to sit (343 benches, two each, the chair posture; 51 stools, the barsit "
@@ -231,7 +242,7 @@ def new_run(mutate=None, games_line=None, vos=True, drop=()):
     assert n1 == 1 and n2 == 1, (n1, n2)
     text = re.sub(r"(?m)^(.*\[resource:crystal_palace\] )\[crystal_palace\] spawn menu: on -- .*$",
                   lambda m_: m_.group(0) + "\n" + m_.group(1) + R36_MUSIC + "\n" + m_.group(1) + R36_OPERA + "\n" +
-                  m_.group(1) + R373_DJ + "\n" + m_.group(1) + R374_STUDIO + "".join("\n" + m_.group(1) + l_ for l_ in R373_LINES) +
+                  m_.group(1) + R375_DJ + "\n" + m_.group(1) + R375_STUDIO + "".join("\n" + m_.group(1) + l_ for l_ in R373_LINES) +
                   ("".join("\n" + m_.group(1) + l_ for l_ in R373_VOS) if vos else
                    "\n" + m_.group(1) + "[crystal_palace] vantaos 0.35.0: 5 consoles from the layout (palace_security_1, "
                    "palace_monitoring_2, palace_monitoring_3, palace_monitoring_4, palace_monitoring_5); open77_vantaos is "
@@ -410,11 +421,13 @@ def main():
                                    "the opera's seats (r36): 8970 seats to sit in", "the join spawn is off (r36",
                                    "in game (r36): every player who joins is offered the spawn menu")),
           re.findall(r".*(?:spawn menu|music|opera|join spawn).*", out)[:8])
-    check("...r37.4: the DJ booth's screens with the shipped settings reported (world screens riding the Sky Studio), the "
-          "Sky Studio's start line, and what r37.1 and r37.4 brought said in game",
-          "the DJ booth's screens (r37.4): world screens riding the Sky Studio (0.33.0: no anchors" in out and
-          "the Sky Studio (r37.4): 0.36.0: the Sky Studio at -15001.0 10519.4" in out and
+    check("...r37.5: the DJ booth's screens with the shipped settings reported (live the TV rooms' way, the anchors riding the "
+          "Sky Studio), the Sky Studio's start line (the control post inside), and what r37.1, r37.4 and r37.5 brought said in game",
+          "the DJ booth's screens (r37.5): live the TV rooms' way, riding the Sky Studio (0.33.0: 3 of 3 anchor(s)" in out and
+          "the Sky Studio (r37.5): 0.37.0: the Sky Studio at -15001.0 10519.4" in out and
+          "the control post inside at -14999.0 10520.4 15416.0" in out and
           "in game (r37.4): the Sky Studio rises out of the Sky Deck's floor" in out and
+          "in game (r37.5): the Sky Studio -- E at the control post inside" in out and
           "dj booth  : " in out and "in game (r37.1): the DJ booth's screens drawn the way the TV rooms draw" in out,
           re.findall(r".*(?:dj booth|DJ booth).*", out)[:4])
     vk_ = re.search(r'^version "(.*)"', open(os.path.join(w, "kit", "resources", "open77_vantaos", "open77.lua")).read(), re.M).group(1)

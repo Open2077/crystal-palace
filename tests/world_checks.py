@@ -7589,7 +7589,9 @@ if R373:
        and _cp373[0]["Mesh"]["Path"] == _ms373.get("cp_studio_pillar") and len(_cpy373) == 1
        and _cpy373[0]["Mesh"]["Path"] == ST373.get("body") and abs(_cpy373[0]["Transform"]["Scale"]["X"] - 0.01) < 1e-9
        and design(_cpy373[0]["Transform"]["Position"])[2] < _pt373 - (ST373.get("pit") or {}).get("depth", 0)
-       and set(_spo373) == {"sky studio pit", "sky studio call point", "sky studio model (in the package: each game's prop draws it)"}
+       and set(_spo373) == {"sky studio pit", "sky studio call point", "sky studio model (in the package: each game's prop draws it)",
+                            "sky studio bar model (in the package: each game's props draw it)"}
+       and _spo373.get("sky studio bar model (in the package: each game's props draw it)") == 3
        and not any(e_.get("Name") == "sky studio light" for e_ in s_elements.values())
        and sum(1 for c_ in s_collisions.values() if c_.get("Name") == "sky studio call point collision") == 1, dict(_spo373))
     _sf373 = {({f_["Id"]: f_["Name"] for f_ in spd["Changes"]["Outliner"]["Folders"].values()}).get(
@@ -7618,8 +7620,20 @@ if R373:
     ok("r37.4: the larger studio (%.1f x %.1f m, %.2f m inside) with Cloud Nine's roof clouds under its ceiling (%d, inside its "
        "glass) and its own lights (%d), each game's props" % (ST373.get("w", 0), ST373.get("d", 0), ST373.get("inside", [0, 0, 0])[2],
                                                             len(_cl373), len(ST373.get("lights") or [])),
-       ST373.get("w") == 12.0 and ST373.get("d") == 7.6 and len(_cl373) == 16 and not _clbad373 and len(ST373.get("lights") or []) == 4,
+       ST373.get("w") == 12.0 and ST373.get("d") == 7.6 and len(_cl373) == 44 and not _clbad373 and len(ST373.get("lights") or []) == 6,
        _clbad373[:2])
+    # r37.5: the pit is a room for riders (its floor at the studio floor's down height, walls round its glass), all under
+    # the deck; the glass panes, the fence and the dancing bars in the layout
+    _pf373 = [c_ for c_ in s_collisions.values() if c_.get("Name") == "sky studio pit floor collision"]
+    _pw373 = [c_ for c_ in s_collisions.values() if c_.get("Name") == "sky studio pit wall collision"]
+    _ptop373 = max((design(c_["Transform"]["Position"])[2] for c_ in _pw373), default=1e9)
+    ok("r37.5: its pit a room for riders: a floor at the studio floor's down height (%.3f), four walls round its glass, all "
+       "under the deck's floor; its glass (%d panes of the game's window glass), its fence and its 40 dancing bars in the layout"
+       % (ST373.get("pit_floor", 0), len(ST373.get("panes") or [])),
+       len(_pf373) == 1 and len(_pw373) == 4 and _ptop373 < _deck373 - 1.0 and len(ST373.get("panes") or []) == 15
+       and "window_glass_1x1x1m_a" in (ST373.get("glass") or "") and len((ST373.get("bars") or {}).get("x") or []) == 40
+       and len((ST373.get("fence") or {}).get("boxes") or []) == 4 and (ST373.get("button") or {}).get("r") == 1.6,
+       (len(_pf373), len(_pw373), _ptop373))
     # the deck over its footprint: walkable both ways (the deck's floor collision whole), nothing else standing there
     _dr373 = ST373.get("door") or {}
     _in373, _nofloor373 = [], []

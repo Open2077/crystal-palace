@@ -24,6 +24,7 @@ local RADIUS = tonumber(dc.anchorStreaming) or 90.0
 local TRIES, TRY_MS = 6, 5000
 
 local B = { anchors = {}, made = 0, failed = 0, tries = 0, reports = {}, count = {}, said = {}, stats = { reports = 0, dropped = 0 } }
+local L_ST = CrystalPalace.layout and CrystalPalace.layout.studio or nil
 CrystalPalace.djboothServer = B
 
 local function props()
@@ -48,11 +49,15 @@ local function makeAnchors()
     for _, s in ipairs(DJ.screens or {}) do
         if not B.anchors[s.name] then
             local p = anchorAt(s)
-            local ok, id, why = pcall(P.create, { model = MODEL, position = { x = p.x, y = p.y, z = p.z }, yaw = 0.0,
+            -- r37.5: made where the Sky Studio is now (its pit while it is down): moved with it after (B.studioMoved)
+            local sd = CrystalPalace.studioServer and CrystalPalace.studioServer.state and CrystalPalace.studioServer.state()
+            local zo = (sd and sd ~= "up" and L_ST and tonumber(L_ST.drop)) and -tonumber(L_ST.drop) or 0.0
+            local ok, id, why = pcall(P.create, { model = MODEL, position = { x = p.x, y = p.y, z = p.z + zo }, yaw = 0.0,
                                                   bucket = cfg.bucket or 77, collision = false, streamingRadius = RADIUS })
             if ok and id then
                 B.anchors[s.name] = { id = tostring(id), x = p.x, y = p.y, z = p.z, yaw = 0.0 }
                 B.made = B.made + 1
+                B.madeOff = zo
             else
                 missing = missing + 1
                 B.failed = B.failed + 1
@@ -99,11 +104,27 @@ AddEventHandler("onResourceStart", function(name)
             parts[#parts + 1] = ("%s %s"):format(s.name, a and ("#" .. a.id .. (" at %.2f %.2f %.2f"):format(a.x, a.y, a.z)) or "MISSING")
         end
         log("dj booth: %s: %d of %d anchor(s) for the screens' pages (%s, bucket %d, hidden in the screens' back boxes, "
-            .. "streamed %.0f m): %s", VERSION, anchorCount(), #DJ.screens, MODEL, cfg.bucket or 77, RADIUS, table.concat(parts, "; "))
+            .. "streamed %.0f m): %s%s", VERSION, anchorCount(), #DJ.screens, MODEL, cfg.bucket or 77, RADIUS, table.concat(parts, "; "),
+            (B.madeOff or 0) ~= 0 and ("; made %.2f m under those places, in the Sky Studio's pit with it (they move with it)"):format(
+                -B.madeOff) or "")
         local M = CrystalPalace.music
         if anchorCount() > 0 and M and type(M.broadcast) == "function" then M.broadcast("dj anchors") end
     end)
 end)
+
+--- r37.5: the Sky Studio moved (server/studio.lua): its screens' anchors follow it -- down into its pit with it, up again
+--- (offset: its height against its up place) -- so none hangs over the deck while it is down
+function B.studioMoved(offset)
+    local P = props()
+    if not P or type(P.setTransform) ~= "function" then return end
+    local n = 0
+    for name, a in pairs(B.anchors) do
+        local ok, done, why = pcall(P.setTransform, tonumber(a.id) or a.id, { position = { x = a.x, y = a.y, z = a.z + offset }, yaw = a.yaw })
+        if ok and done ~= false then n = n + 1
+        else log("dj booth: moving the %s screen's anchor with the studio failed: %s", name, tostring(ok and why or done)) end
+    end
+    if n > 0 then log("dj booth: %d screen anchor(s) moved with the Sky Studio (%.2f m from its up place)", n, offset) end
+end
 
 --- What music.lua's settings carry for the games: each screen's anchor { id, x, y, z, yaw }, or nil
 function B.wire()

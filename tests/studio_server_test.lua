@@ -50,7 +50,7 @@ local roof = { x = ST.x + 1.0, y = ST.y, z = ST.deck + 0.05 }       -- on its ro
 
 H.run(H.now + 500)
 check("r37.4 studio: the start line -- the studio, its ride times, the call point, the command",
-    H.find("studio 0%.36%.0: the Sky Studio at %-15001%.0 10519%.4 %(deck 15416%.00, 12%.0 x 7%.6 m, 3%.964 m down in its pit%); down; "
+    H.find("studio 0%.37%.0: the Sky Studio at %-15001%.0 10519%.4 %(deck 15416%.00, 12%.0 x 7%.6 m, 3%.964 m down in its pit%); down; "
         .. "up 9%.0 s, down 9%.0 s") ~= nil)
 check("r37.4 studio: down at the start -- its sector off: over its roof is the Sky Deck's (T1), not the studio's",
     off() and sectorHere(roof) ~= "STU", sectorHere(roof))
@@ -118,8 +118,67 @@ check("r37.4 studio: /cp_studio up by a player who is not staff is refused", las
 H.command("cp_studio", 2, { "state" })
 H.run(H.now + 100)
 check("r37.4 studio: /cp_studio state -- its state, rides, calls, walks, sector (log and on screen)",
-    H.find("studio 0%.36%.0: on; down; rides 2, calls %d+ %(refused 2%), walked off 2") ~= nil and notes[2] and
-    notes[2][#notes[2]]:find("^studio 0%.36%.0: on; down"), notes[2])
+    H.find("studio 0%.37%.0: on; down; rides 2, calls %d+ %(refused 2, from inside 0%), walked off 2") ~= nil and notes[2] and
+    notes[2][#notes[2]]:find("^studio 0%.37%.0: on; down"), notes[2])
+-- r37.5: the control post inside -- down with whoever is in it, and up again; nobody walked out
+local BT = ST.button
+H.command("cp_studio", 1, { "up" })
+H.run(H.now + 9400)
+check("r37.5 studio: up again for the control post's runs", lastState().state == "up")
+local walked0 = #moves
+P[1] = { x = BT.x + 0.5, y = BT.y, z = ST.floor + 0.02 }
+P[4] = { x = ST.x + 1.0, y = ST.y - 0.5, z = ST.floor + 0.02 }      -- a second staff member's spot (not staff: player 4)
+P[2] = { x = ST.x + 9.0, y = ST.y - 6.0, z = ST.deck }               -- outside it, on the deck
+H.deliver("crystal_palace:studio:inside", 2, {})
+H.run(H.now + 100)
+check("r37.5 studio: the control post pressed from outside it: refused (not inside it), nothing moves",
+    lastState().state == "up" and H.find("pressed the control post from .* %(not inside it, it is up%): refused") ~= nil)
+H.deliver("crystal_palace:studio:inside", 4, {})
+H.run(H.now + 100)
+check("r37.5 studio: pressed inside by a player who is not staff: refused (staff only)", lastState().state == "up" and
+    H.find("player 4 %(4%) pressed the control post: refused") ~= nil)
+H.deliver("crystal_palace:studio:inside", 1, {})
+H.run(H.now + 300)
+s = lastState()
+check("r37.5 studio: staff at the control post inside -- it goes down at once WITH whoever is in it (riders), nobody "
+    .. "walked out", s.state == "lowering" and s.riders == true and s.dur == 9000 and #moves == walked0, { s, #moves - walked0 })
+H.run(H.now + 9300)
+check("r37.5 studio: ... down, its sector off", lastState().state == "down" and off())
+P[1] = { x = BT.x + 0.4, y = BT.y, z = ST.pitFloor + 0.02 }                 -- the rider, down in its pit
+H.deliver("crystal_palace:studio:inside", 1, {})
+H.run(H.now + 300)
+s = lastState()
+check("r37.5 studio: pressed again down in its pit -- it rises with them (riders)", s.state == "rising" and s.riders == true, s)
+H.run(H.now + 9300)
+check("r37.5 studio: ... up again", lastState().state == "up")
+-- r37.5: nobody left under the deck -- the rider's game missed the ride up (still in the empty pit): walked out
+local m0 = #moves
+H.run(H.now + 6000)
+check("r37.5 studio: a rider left in its empty pit after it rose (their game missed the ride) is walked out to the deck "
+    .. "(seen twice, 2 s apart, it up 3 s)", (function()
+        for i = m0 + 1, #moves do local m = moves[i]
+            if m.id == 1 and math.abs(m.dest.x - ST.out.x) < 0.01 and math.abs(m.dest.y - ST.out.y) < 0.01 then return true end end
+    end)() and H.find("walking .- %(1%) at .- to the deck in front of its door %(found in its empty pit after it rose%)") ~= nil,
+    { #moves - m0 })
+-- down again from inside, a player who is not staff aboard: down in its pit, E walks them out (they cannot take it up)
+P[1] = { x = BT.x + 0.5, y = BT.y, z = ST.floor + 0.02 }
+P[4] = { x = ST.x + 1.0, y = ST.y - 0.5, z = ST.floor + 0.02 }
+H.deliver("crystal_palace:studio:inside", 1, {})
+H.run(H.now + 9400)
+check("r37.5 studio: down again from inside, with a player who is not staff aboard", lastState().state == "down")
+P[4] = { x = BT.x + 0.3, y = BT.y + 0.2, z = ST.pitFloor + 0.02 }
+m0 = #moves
+H.deliver("crystal_palace:studio:inside", 4, {})
+H.run(H.now + 300)
+check("r37.5 studio: down in its pit, a player who is not staff presses the control post: walked out to the deck (told), "
+    .. "it stays down", lastState().state == "down" and (function()
+        for i = m0 + 1, #moves do local m = moves[i]
+            if m.id == 4 and math.abs(m.dest.x - ST.out.x) < 0.01 and math.abs(m.dest.y - ST.out.y) < 0.01 then return true end end
+    end)() and H.find("player 4 %(4%) pressed the control post down in its pit: not staff") ~= nil and notes[4] and
+    notes[4][#notes[4]]:find("walked out of its pit", 1, true), notes[4])
+H.command("cp_studio", 2, { "state" })
+H.run(H.now + 100)
+check("r37.5 studio: /cp_studio state counts who left its pit", H.find("out of its pit 2, states sent") ~= nil)
 check("r37.4 studio: no Lua errors", (H.errors or 0) == 0, H.errors)
 return results
 end

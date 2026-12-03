@@ -853,6 +853,7 @@ fi
 # screens as world screens (r37's way): a warning, not undone
 if [ -f "$KIT/resources/crystal_palace/server/djbooth.lua" ]; then
   case "$djline" in
+    *": 3 of 3 anchor(s) "*"the Sky Studio's pit"*) log "the DJ booth's screens (r37.5): live the TV rooms' way, riding the Sky Studio (${djline##*dj booth: })" ;;
     *": 3 of 3 anchor(s) "*) log "the DJ booth's screens (r37.1): ${djline##*dj booth: }" ;;
     *"no anchors and no world screens"*) log "the DJ booth's screens (r37.3): ${djline##*dj booth: }" ;;
     *"no anchors (config.djBooth.media = false)"*) log "the DJ booth's screens (r37.4): world screens riding the Sky Studio (${djline##*dj booth: })" ;;
@@ -862,6 +863,7 @@ if [ -f "$KIT/resources/crystal_palace/server/djbooth.lua" ]; then
 fi
 if [ -f "$KIT/resources/crystal_palace/server/studio.lua" ]; then
   case "$studioline" in
+    *"the Sky Studio at "*"the control post inside"*) log "the Sky Studio (r37.5): ${studioline##*] studio }" ;;
     *"the Sky Studio at "*) log "the Sky Studio (r37.4): ${studioline##*] studio }" ;;
     "") log "WARNING: crystal_palace's Sky Studio did not log its start line (r37.4, server/studio.lua): it stays down in its pit" ;;
     *) log "WARNING: the Sky Studio (r37.4): ${studioline##*] studio }" ;;
@@ -1036,6 +1038,7 @@ if [ -f "$KIT/resources/crystal_palace/server/music.lua" ]; then
   log "in game (r37.2): the palace's music takes an mp3 or mp4 link too (a direct https link to the file: played by every game's music page, an mp4 it cannot decode through the game's own decoder; queued, skipped and named on the DJ booth's screens like a YouTube link); the base game's phone off (its HUD row hidden, and a client mod that brings the base game's missions back told by its own switch to hand them back: no more calls or texts -- /cp_vanilla shows it); every staircase closed (no seeing through its frame), the lifts' walkways clear, the desk monitors facing their chairs, no gold rods in the Head Admin Dome, its lounge sofa out of the palm"
   log "in game (r37.3): the Sky Studio -- the DJ booth moved out of the Head Admin Dome into a staff-only glass studio on the Sky Deck; the resort's pools gone but the long infinity pool; 25 infinity water falls round the Galleria Casino; the arrival docks' checkpoints framed, red scanner lines in every gate; no map board under the Christmas tree; the CCTV wall's screens show their cameras' pictures; every lift landing's doorway clear; no occluders on the walkways; the Food Hall's six vendors (E at a counter: the menu, paid in eddies; staff stock and price each dish), TVs over the booths and stools to sit on; E on a bench or a stool sits down (the opera's seats fixed: on the seat, not above it); VANTA//OS on the operators' desks and the security desk; Orbital Air's desk at NCX (E: a ticket to the palace, a hand scan, the launch seen from the ground, then aboard a docked shuttle, seated)"
   log "in game (r37.4): the Sky Studio rises out of the Sky Deck's floor (staff: E at the white call point by its door, or /cp_studio up | down) and sinks back into its pit, its roof the deck's white floor again; larger (12 x 7.6 m), Cloud Nine's clouds under its ceiling, its three screens live (world screens in their panels' own material, low resolution, moving with it -- the still pictures, now facing the room, where a game cannot draw them); every sector screen of the monitoring wall shows its sector (one low-resolution sheet); the CCTV pictures read the right way round (r37.3's were mirrored)"
+  log "in game (r37.5): the Sky Studio -- E at the control post inside (by the DJ's counter; staff) takes it down WITH whoever is in it (they ride down into its pit, a room under the deck, and up again; anyone else down there: E walks them out, and nobody is left in its empty pit); solid -- its glass, counter and walls keep players out (in and out by the doorway), the game's own window glass in its frame; its screens live again the way the TV rooms draw (the server's props riding it up and down: /cp_music status); its visualizer's 40 bars dance; 44 of Cloud Nine's clouds under its ceiling with two glows"
 fi
 if [ -f "$KIT/resources/crystal_palace/server/opera.lua" ]; then
   log "in game (r36): the Holo Opera House -- E at a seat sits down (E again stands up), an aisle down the middle, a lift in each tower; NCART: a lift down to every platform; the slot machines in the Galleria Casino (four games); the Medbay's rooms and the Palace Core's engineering; /palacemap shows each level in 3D"
