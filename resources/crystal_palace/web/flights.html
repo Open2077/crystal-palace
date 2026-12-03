@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Orbital Air</title>
+<link rel="stylesheet" href="flights.css">
+</head>
+<body>
+<!-- r37.3: Orbital Air's booking menu at NCX Spaceport (client/flights.lua opens it; booking asks server/flights.lua) -->
+<div id="panel" class="panel hidden" role="dialog" aria-labelledby="title">
+  <header class="head">
+    <div>
+      <div class="brand">ORBITAL AIR</div>
+      <h1 id="title">Fly to the Crystal Palace</h1>
+      <div class="route">NCX SPACEPORT <span class="arrow">&#8594;</span> CRYSTAL PALACE &middot; SKY PORT</div>
+    </div>
+    <div class="side">
+      <div id="balance" class="balance"></div>
+      <button id="close" class="close" title="Close (Esc)">Close</button>
+    </div>
+  </header>
+  <section id="choose" class="pane">
+    <div id="wait" class="wait hidden"></div>
+    <div id="classes" class="classes"></div>
+  </section>
+  <section id="scan" class="pane scanpane hidden">
+    <div class="scanner">
+      <svg class="hand" viewBox="0 0 120 160" aria-hidden="true">
+        <path d="M38 150 C24 128 18 104 22 84 L24 52 C24 44 34 44 35 52 L36 78 L38 22 C38 12 50 12 50 22 L51 72 L54 14
+                 C54 4 66 4 66 14 L66 72 L70 22 C70 12 82 12 82 22 L81 80 L88 60 C92 50 104 54 100 66 L90 104
+                 C84 126 76 140 70 150 Z" />
+      </svg>
+      <div class="beam"></div>
+    </div>
+    <div id="scanText" class="scantext">PLACE YOUR HAND ON THE SCANNER</div>
+    <div class="bar"><div id="scanBar" class="fill"></div></div>
+  </section>
+  <footer class="foot">
+    <div id="toast" class="toast"></div>
+    <div class="hint">Esc to close</div>
+  </footer>
+</div>
+<script src="flights.js"></script>
+</body>
+</html>

@@ -554,8 +554,31 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
                               "djbooth_server_test.lua", ("shared/config.lua", "server/main.lua", "server/music.lua", "server/djbooth.lua")),
                              ("server dj booth (r37.1: a server without Open77.props)",
                               "djbooth_server_test.lua", ("shared/config.lua", "server/main.lua", "server/music.lua", "server/djbooth.lua")),
+                             ("server dj booth (r37.3: the shipped settings -- media and world off: no anchors, said once)",
+                              "djbooth_server_test.lua", ("shared/config.lua", "server/main.lua", "server/music.lua", "server/djbooth.lua")),
                              ("server opera seats (r36: the opera's rows are solid -- E takes the nearest free seat, E stands up)",
                               "opera_server_test.lua", ("shared/config.lua", "server/main.lua", "shared/opera.lua", "server/opera.lua")),
+                             ("server seats r37.3 (the benches and the Food Hall's stools: the posture on the floor under the "
+                              "seat, the places, E, the shuttle's held seat)", "seats_server_test.lua",
+                              ("shared/config.lua", "server/main.lua", "server/seats.lua")),
+                             ("server food r37.3 (the Food Hall's vendors: the menus, a sale paid through the RP framework, "
+                              "refusals, refunds, the staff's stock and prices, the store)", "food_server_test.lua",
+                              ("shared/config.lua", "server/main.lua", "server/money.lua", "server/food.lua")),
+                             ("server food r37.3 (the RP framework not running: nothing sold)", "food_server_test.lua",
+                              ("shared/config.lua", "server/main.lua", "server/money.lua", "server/food.lua")),
+                             ("server vantaos r37.3 (the consoles placed through open77_vantaos, again when it restarts, a "
+                              "refusal logged)", "vantaos_server_test.lua", ("shared/config.lua", "server/main.lua", "server/vantaos.lua")),
+                             ("server vantaos r37.3 (open77_vantaos started late: the consoles wait, then placed)",
+                              "vantaos_server_test.lua", ("shared/config.lua", "server/main.lua", "server/vantaos.lua")),
+                             ("client r37.3 (the benches' and stools' cards, the Food Hall's menus, Orbital Air's desk: the "
+                              "booking menu, the hand scan, the launch's view, the arrival's view)", "r373_client_test.lua",
+                              ("client/seats.lua", "client/food.lua", "client/flights.lua")),
+                             ("client flights r37.3 (a game without scripted cameras: the launch's view skipped)",
+                              "r373_client_test.lua", ("client/seats.lua", "client/food.lua", "client/flights.lua")),
+                             ("server flights r37.3 (Orbital Air's desk: the menu, paid, the hand scan, the launch, aboard and "
+                              "seated in a docked shuttle, E stands up; refusals, the cooldown, refunds)", "flights_server_test.lua",
+                              ("shared/config.lua", "server/main.lua", "server/money.lua", "server/shuttle.lua", "server/seats.lua",
+                               "server/flights.lua")),
                              ("client music (r36: what plays where the player stands, the speakers, the page, the panel; r37.2: files)",
                               "music_client_test.lua", ("client/clock.lua", "client/music.lua")),
                              ("client dj booth (r37.1: the TV rooms' way -- three pages bound to the server's anchors, drawn, "
@@ -576,7 +599,9 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
                              ("client dj booth (r37: the screens are never live -- given up, said on screen, reported)",
                               "djbooth_client_test.lua", ("client/clock.lua", "client/music.lua", "client/djbooth.lua")),
                              ("client dj booth (r37: a game with neither Open77.media nor Open77.screens)", "djbooth_client_test.lua",
-                              ("client/clock.lua", "client/music.lua", "client/djbooth.lua"))):
+                              ("client/clock.lua", "client/music.lua", "client/djbooth.lua")),
+                             ("client dj booth (r37.3: the server's default -- media and world off: nothing drawn over the "
+                              "model's pictures)", "djbooth_client_test.lua", ("client/clock.lua", "client/music.lua", "client/djbooth.lua"))):
     if ONLY and ONLY not in title:
         continue
     lua = runtime()
@@ -637,6 +662,12 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
         lua.execute("BRENDAN_MODE = 'pageaudio'")
     if "its sounds with Web Audio" in title:
         lua.execute("AIRLOCK_CLIENT_MODE = 'pageaudio'")
+    if "food r37.3" in title and "not running" in title:
+        lua.execute("FOOD_MODE = 'noprovider'")
+    if "flights r37.3" in title and "without scripted cameras" in title:
+        lua.execute("FLIGHTS_MODE = 'nocamera'")
+    if "vantaos r37.3" in title and "started late" in title:
+        lua.execute("VANTAOS_MODE = 'late'")
     if "spawn menu" in title and "without NativeUI" in title:     # r36
         lua.execute("SPAWN_CLIENT_MODE = 'noui'")
     if "vanilla watch" in title and "never see the trains" in title:   # r36.5
@@ -646,9 +677,11 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
             lua.execute("DJ_SERVER_MODE = 'late'")
         elif "without Open77.props" in title:
             lua.execute("DJ_SERVER_MODE = 'noprops'")
+        elif "media and world off" in title:     # r37.3: the shipped settings
+            lua.execute("DJ_SERVER_MODE = 'off'")
     dj_mode = None
     if "dj booth" in title and title.startswith("client"):   # r37: the DJ booth's screens
-        dj_mode = ("uiblack" if "draws nothing" in title else "uinolive" if "source never live" in title else
+        dj_mode = ("off" if "media and world off" in title else "uiblack" if "draws nothing" in title else "uinolive" if "source never live" in title else
                    "nolive" if "never live" in title else "noscreens" if "neither Open77.media" in title else
                    "medianoprop" if "never comes in" in title else "mediaback" if "behind its panel" in title else
                    "noanchors" if "sent no anchors" in title else "world" if "without Open77.media" in title else None)
@@ -659,6 +692,10 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
     if title.startswith("server"):
         load(lua, os.path.join(res, "shared/config.lua"), "shared/config.lua")
         scripts = scripts[1:]
+        if title.startswith("server dj booth") and "media and world off" not in title:
+            # r37.3: the booth's screens are off by default (their pictures in the studio's model); these runs test the
+            # ways a server that turns them on draws them
+            lua.execute("CrystalPalace.config.djBooth.media = true; CrystalPalace.config.djBooth.world = true")
     T = load(lua, os.path.join(here, test), test)
     for s in scripts:
         load(lua, os.path.join(res, s), s)
@@ -697,9 +734,19 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
     if "dj booth" in title:                   # r37: the DJ booth's screens
         logname = "client-djbooth" + ("-" + dj_mode if dj_mode else "") + "-test.log"
     if title.startswith("server dj booth"):   # r37.1: the anchors
-        logname = "server-djbooth" + ("-late" if "up late" in title else "-noprops" if "without Open77.props" in title else "") + "-test.log"
+        logname = "server-djbooth" + ("-late" if "up late" in title else "-noprops" if "without Open77.props" in title else "-off" if "media and world off" in title else "") + "-test.log"
     if "opera seats" in title:                # r36: the opera's seats
         logname = "server-opera-test.log"
+    if "seats r37.3" in title:                # r37.3: the benches and the stools
+        logname = title.split(" ")[0] + "-seats-test.log"
+    if "food r37.3" in title:                 # r37.3: the Food Hall's vendors
+        logname = title.split(" ")[0] + "-food" + ("-noprovider" if "not running" in title else "") + "-test.log"
+    if "flights r37.3" in title:              # r37.3: Orbital Air's flights
+        logname = title.split(" ")[0] + "-flights" + ("-nocamera" if "without scripted cameras" in title else "") + "-test.log"
+    if title.startswith("client r37.3"):      # r37.3: the seats', food's and flights' games
+        logname = "client-r373-test.log"
+    if "vantaos r37.3" in title:              # r37.3: VANTA//OS
+        logname = "server-vantaos" + ("-late" if "started late" in title else "") + "-test.log"
     if "spawn menu" in title:                 # r36: the spawn menu
         logname = title.split(" ")[0] + "-spawn-menu" + ("-noui" if "without NativeUI" in title else "") + "-test.log"
     if "spawn menu" in title and "without NativeUI" in title:
@@ -746,6 +793,14 @@ if E2E:
         r = subprocess.run([sys.executable, os.path.join(here, "dj_screen_page_test.py"), res], capture_output=True, text=True)
         print("== dj booth screen page (r37: the three layouts as a web page under Open77's strict policy -- hello, the "
               "layout from the game, every model as text, the bars, no errors)")
+        sys.stdout.write(r.stdout)
+        if r.returncode != 0:
+            failures += max(1, sum(1 for line in r.stdout.splitlines() if line.startswith("  FAIL")))
+            sys.stdout.write(r.stderr[-3000:])
+        # r37.3: the Food Hall's menu page and Orbital Air's booking page
+        r = subprocess.run([sys.executable, os.path.join(here, "r373_pages_test.py"), res], capture_output=True, text=True)
+        print("== the Food Hall's menu and Orbital Air's booking pages (r37.3: under Open77's strict policy -- hello, the menu, "
+              "Buy and the staff's buttons only ask, Esc; the classes, Pay & scan hand, the hand scan, the cooldown; no errors)")
         sys.stdout.write(r.stdout)
         if r.returncode != 0:
             failures += max(1, sum(1 for line in r.stdout.splitlines() if line.startswith("  FAIL")))

@@ -121,11 +121,11 @@ w = last("crystal_palace:music", -1)
 local npre = 0
 for _ in pairs(w.fxPresets or {}) do npre = npre + 1 end
 check("r37 music: the wire carries the sounds -- 9 presets (each its name, equalizer and room), the sectors' defaults, the "
-    .. "palace's default, the sectors' names -- and the DJ booth's settings", npre == 9 and w.fxPresets.club.name == "Club (deep bass)" and
+    .. "palace's default, the sectors' names -- and the DJ booth's settings (r37.3: media and world off by default)", npre == 9 and w.fxPresets.club.name == "Club (deep bass)" and
     w.fxPresets.club.eq.low == 6 and w.fxPresets.club.room.mix == 0.10 and w.fxPresets.flat.room == nil and
     w.fxSectors.T2 == "club" and w.fxSectors.OH == "opera" and w.fxDefault == "walkway" and type(w.sectorNames.T2) == "string" and
     w.dj and w.dj.enabled == true and w.dj.near == 45.0 and w.dj.far == 55.0 and w.dj.dz == 14.0 and w.dj.barsHz == 15 and
-    w.dj.media == true and w.dj.world == true and w.dj.anchors == nil, w.dj)
+    w.dj.media == false and w.dj.world == false and w.dj.anchors == nil, w.dj)
 H.deliver("crystal_palace:music:set", 2, { scope = "sector:L8", action = "fx", fx = "club" })
 H.deliver("crystal_palace:music:set", 2, { scope = "floor:ringL", action = "fx", fx = "hall" })
 H.deliver("crystal_palace:music:set", 2, { scope = "all", action = "fx", fx = "lounge" })

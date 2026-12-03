@@ -816,7 +816,15 @@ CreateThread(function()
             local inRange = math.abs(p.z - DJ.stage.z) <= c.dz
             -- r37.1: the anchors come with the music's settings: wait for them a little before choosing the world way
             local ready = c.anchors ~= nil or not c.media or not mediaApi() or (B.waitAnchorsFrom and nowMs() - B.waitAnchorsFrom > 4000)
-            if c.enabled and not B.up and inRange and d <= c.near then
+            if c.enabled and not c.media and not c.world then
+                -- r37.3: the server's default -- nothing drawn over the booth's screens: their pictures are in the Sky
+                -- Studio's model, stuck to its frame (the TV rooms' way swam with the camera; a world screen is black on 2.31)
+                if inRange and d <= c.near then
+                    once("off", "the booth's screens: nothing drawn over them (the server's settings: media and world off) -- "
+                        .. "their pictures are the studio model's own, %.0f m from the stage", d)
+                end
+                if B.up then takeDown("media and world switched off in the settings") end
+            elseif c.enabled and not B.up and inRange and d <= c.near then
                 B.waitAnchorsFrom = B.waitAnchorsFrom or nowMs()
                 if ready then bringUp(d, c) end
             elseif B.up and (not c.enabled or not inRange or d > c.far) then

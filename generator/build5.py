@@ -627,16 +627,17 @@ PROWS = [412.0, 420.5, 424.5, 432.5, 437.0]
 INF = (-82.5, -46.5, 412.0, 420.5)    # infinity pool against the glass: the station core beyond the water
 MAIN = (-73.5, -58.5, 424.5, 432.5)
 JACS = [(-79.5, -76.5, 424.5, 432.5), (-55.5, -52.5, 424.5, 432.5)]
-POOLS_U = [INF, MAIN] + JACS
+# r37.3 (the owner, 2026-12-02: "remove the pools in the way in the resort we only need the big long infinity that goes all
+# the way down"): the main pool and the two jacuzzis are gone -- their cells are the deck's floor (with its collision), a
+# second row of loungers stands where the main pool was; the infinity pool (264 m along the glass) stays, and the spa's
+# lap pool and hot tubs (U3, a room of their own) with it. MAIN and JACS stay named: the pool bars stand between them.
+POOLS_U = [INF]
 shell(FU, -84, -30, lambda m, r: None if in_box(m, r, POOLS_U) else "mikoshi_white", ceiling="none", height=HU, rows=PROWS,
       name="pool deck", lid=ROOF_U)
 partition(-30.0, FU, 6.0, HU, door=(420.5, 428.5, 6.0), name="staff gate wall")   # r5: the staff area lies beyond
 roof_polar(-84, -30, ROOF_U - 0.3, PROWS, name="pool deck glass roof")
 pilasters(FU, -84, -30, HU, skip=[sign_skip("SKY BAR", -37.0, 4)], name="deck pilaster", light_every=4, temp=SOFT)
 polar_pool(*INF, FU, depth=1.2, light_every=3, name="infinity pool")
-polar_pool(*MAIN, FU, depth=1.4, light_every=2, name="main pool")
-for j in JACS:
-    polar_pool(*j, FU, depth=0.9, light_color=(1.0, 0.62, 0.3), light_every=1, name="jacuzzi")
 for k in range(25):  # loungers on the walk between the pools, facing the infinity pool and the glass
     th = -82.5 + 1.5 * k
     put(A["DECK_CHAIR"], th, 421.6, FU, yaw_local=180, app="white", name="lounger")
@@ -644,6 +645,15 @@ for k in range(25):  # loungers on the walk between the pools, facing the infini
         put(A["UMBRELLA"], th + 0.75, 424.2, FU, yaw_local=0, name="umbrella")
 for th in (-82.5, -81.0, -48.0, -46.5):  # loungers on the deck cells beside the main pool (r11: -57 is a pool bar)
     put(A["DECK_CHAIR"], th, 426.0, FU, yaw_local=180, app="white", name="lounger")
+# r37.3: where the main pool and the jacuzzis were, a second row of loungers facing the infinity pool (none within 3 deg
+# of the pool bars at -75 and -57: their stools and their walk), an umbrella over every other one
+_r373_lng = [round(-79.5 + 1.5 * k, 2) for k in range(23)]
+_r373_lng = [th for th in _r373_lng if in_box(th, 428.5, [MAIN] + JACS) and abs(th + 75.0) > 3.0 and abs(th + 57.0) > 3.0]
+assert _r373_lng == [-79.5, -70.5, -69.0, -67.5, -66.0, -64.5, -63.0, -61.5, -52.5], _r373_lng
+for k, th in enumerate(_r373_lng):
+    put(A["DECK_CHAIR"], th, 426.0, FU, yaw_local=180, app="white", name="lounger")
+    if k % 2 == 1:
+        put(A["UMBRELLA"], th - 0.75, 428.6, FU, yaw_local=0, name="umbrella")
 for k in range(12):  # palms along the outer wall, none behind the sky bar
     if not -41.5 <= -81.75 + 4.5 * k <= -33.5:
         palm(-81.75 + 4.5 * k, 434.0, FU, big=(k % 2 == 0))
@@ -777,6 +787,7 @@ exec(open("build36_audio.py").read())   # r36: the palace's speakers (planned fr
 exec(open("build37_dj.py").read())      # r37: the Head Admin Dome's DJ booth (stage, counter, truss, three screens, PA)
 exec(open("build37_frames.py").read())  # r37: every lift landing, doorway and storefront framed (models/m_trim.py)
 exec(open("build372.py").read())        # r37.2: the walkways, the staircases closed, the dome, the desk monitors turned
+exec(open("build373.py").read())        # r37.3: the Sky Studio (the DJ booth out of the dome), the casino's infinity falls
 exec(open("build36_ncart_occl.py").read())   # r36: no occluder on any project's meshes round the NCART stations (after every build step)
 exec(open("build5_shift.py").read())
 p.save(dst)

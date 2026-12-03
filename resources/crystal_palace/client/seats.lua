@@ -1,0 +1,185 @@
+-- Crystal Palace (client): r37.3 -- the palace's benches and the Food Hall's stools (server/seats.lua sits the player).
+--
+-- Near a bench or a venue's stool (the layout's benches: two places each; food.stools) a card shows on the nearest
+-- place within reach ("Sit  -  E"); E asks the server to sit the player down on the nearest free place. Seated, E stands
+-- them up again. Where another of the palace's cards is nearer (a Food Hall venue's order point, client/food.lua), that
+-- one shows and takes E instead (CrystalPalace.promptWins). Logged as "[crystal_palace] seats: ..." in the game's
+-- Open77 log: the start line, every ask and its answer, the prompt's place; /cp_seats_client prints the state.
+local VERSION = "0.35.0"
+local SCAN_MS = 300
+local REACH = 1.7
+local L = CrystalPalace and CrystalPalace.layout or {}
+local AN = type(Open77) == "table" and Open77.anchors or nil
+local S = { seated = false, label = nil, prompt = nil, promptKey = nil, asks = 0, lastAsk = -10000, places = 0 }
+CrystalPalace.seatsClient = S
+
+local function log(fmt, ...)
+    local ok, line = pcall(string.format, fmt, ...)
+    print("[crystal_palace] seats: " .. (ok and line or tostring(fmt)))
+end
+local function nowMs() return math.floor(tonumber(GetGameTimer()) or 0) end
+
+local failNote = {}
+local function failed(what, reason)
+    local t = nowMs()
+    if failNote[what] == nil or t - failNote[what] >= 60000 then
+        failNote[what] = t
+        log("%s failed: %s", what, tostring(reason))
+    end
+end
+
+--- r37.3: the palace's cards near each other (a venue's order point and its stools): each script claims with its
+--- distance every scan; the nearest claim of the last 1.5 s wins the card and E.
+function CrystalPalace.promptWins(name, d)
+    local C = CrystalPalace.promptClaims or {}
+    CrystalPalace.promptClaims = C
+    local t = nowMs()
+    if not d then C[name] = nil return false end
+    C[name] = { d = d, t = t }
+    for k, c in pairs(C) do
+        if k ~= name and t - c.t < 1500 and c.d < d then return false end
+    end
+    return true
+end
+
+local function here()
+    if type(Open77) ~= "table" or type(Open77.character) ~= "table" or type(Open77.character.position) ~= "function" then
+        return nil
+    end
+    local ok, x, y, z = pcall(Open77.character.position)
+    if ok and type(x) == "table" then return { x = x.x, y = x.y, z = x.z } end
+    if ok and type(x) == "number" then return { x = x, y = y, z = z } end
+    return nil
+end
+
+-- ------------------------------------------------------------------ the places (as the server makes them)
+local PLACES, GRID = {}, {}
+do
+    local function add(p)
+        PLACES[#PLACES + 1] = p
+        local k = math.floor(p.x / 4) .. ":" .. math.floor(p.y / 4)
+        GRID[k] = GRID[k] or {}
+        table.insert(GRID[k], p)
+    end
+    local B = type(L.benches) == "table" and L.benches or nil
+    for bi, b in ipairs(B and B.list or {}) do
+        local a = math.rad(tonumber(b[4]) or 0)
+        local c, s = math.cos(a), math.sin(a)
+        local depth = tonumber(B.depth) or 0.05
+        for si, off in ipairs(B.seats or { -0.5, 0.5 }) do
+            add({ key = ("bench:%d:%d"):format(bi, si), kind = "bench", x = b[1] + off * c - depth * s,
+                  y = b[2] + off * s + depth * c, z = b[3], label = "Sit", sub = "Bench" })
+        end
+    end
+    local F = type(L.food) == "table" and L.food or nil
+    local names = {}
+    for _, v in ipairs(F and F.venues or {}) do names[v.id] = v.name end
+    for si, st in ipairs(F and F.stools or {}) do
+        add({ key = ("stool:%d"):format(si), kind = "stool", x = st[1], y = st[2], z = st[3], label = "Sit",
+              sub = names[st[5]] or "Food Hall" })
+    end
+    S.places = #PLACES
+end
+
+local function nearest(p)
+    local best, bd = nil, nil
+    local gx, gy = math.floor(p.x / 4), math.floor(p.y / 4)
+    for dx = -1, 1 do
+        for dy = -1, 1 do
+            for _, q in ipairs(GRID[(gx + dx) .. ":" .. (gy + dy)] or {}) do
+                if math.abs((p.z or q.z) - q.z) <= 1.6 then
+                    local d = math.sqrt((q.x - p.x) ^ 2 + (q.y - p.y) ^ 2)
+                    if d <= REACH and (not bd or d < bd) then best, bd = q, d end
+                end
+            end
+        end
+    end
+    return best, bd
+end
+S.nearest = nearest
+
+local function setPrompt(place)
+    if not AN or type(AN.create) ~= "function" then return end
+    if not place then
+        if S.prompt then
+            if type(AN.remove) == "function" then pcall(AN.remove, S.prompt) else pcall(AN.update, S.prompt, { visible = false }) end
+            S.prompt, S.promptKey = nil, nil
+        end
+        return
+    end
+    if S.promptKey == place.key then return end
+    if S.prompt then setPrompt(nil) end
+    local ok, h, why = pcall(AN.create, { render = "card", position = { x = place.x, y = place.y, z = place.z + 1.15 },
+        maxDistance = REACH + 3.0, tag = "palace-seat", presentation = { label = place.label, sublabel = place.sub, key = "E",
+        color = "#EAF6FF", accent = "#5FD3FF", background = "#08121CF0" } })
+    if ok and h then
+        S.prompt, S.promptKey = h, place.key
+    else
+        failed("the prompt", ok and why or h)
+    end
+end
+
+local function onKey()
+    if S.places == 0 then return end
+    local now = nowMs()
+    if now - S.lastAsk < 700 then return end
+    if S.seated then
+        S.lastAsk = now
+        S.asks = S.asks + 1
+        log("E: stand up (%s)", tostring(S.label))
+        TriggerServerEvent("crystal_palace:seats:sit", { stand = true })
+        return
+    end
+    if not S.promptKey then return end
+    local p = here()
+    S.lastAsk = now
+    S.asks = S.asks + 1
+    log("E: sit down at %s (the card on %s)", p and ("%.1f %.1f %.1f"):format(p.x, p.y, p.z) or "?", tostring(S.promptKey))
+    TriggerServerEvent("crystal_palace:seats:sit", { key = S.promptKey })
+end
+S.onKey = onKey
+
+RegisterNetEvent("crystal_palace:seats:state", function(msg)
+    if type(msg) ~= "table" then return end
+    S.seated = msg.seated == true
+    S.label = msg.label
+    if S.seated then setPrompt(nil) end
+    log("%s%s", S.seated and ("seated on " .. tostring(msg.label)) or "stood up", msg.why and (" (" .. tostring(msg.why) .. ")") or "")
+end)
+
+local keyState = "no RegisterKeyMapping in this game"
+if type(RegisterKeyMapping) == "function" then
+    local ok, res, why = pcall(RegisterKeyMapping, "cp_sit", "Benches and stools: sit down / stand up", "E", onKey)
+    keyState = (ok and res ~= false) and "E" or ("refused: " .. tostring(ok and why or res))
+elseif type(RegisterCommand) == "function" then
+    RegisterCommand("cp_sit", function() onKey() end, false)
+    keyState = "/cp_sit (no key mapping)"
+end
+
+if type(RegisterCommand) == "function" then
+    RegisterCommand("cp_seats_client", function()
+        log("%s: %d places; seated %s (%s); card at %s; %d asks; key %s", VERSION, S.places, tostring(S.seated),
+            tostring(S.label or "-"), tostring(S.promptKey or "-"), S.asks, keyState)
+    end, false)
+end
+
+CreateThread(function()
+    if S.places == 0 then
+        log("%s: no benches or stools in this layout: off", VERSION)
+        return
+    end
+    log("%s: %d places (benches and the Food Hall's stools); the nearest within %.1f m gets a card, E sits down / stands up "
+        .. "(key %s)", VERSION, S.places, REACH, keyState)
+    while true do
+        Wait(SCAN_MS)
+        local p = not S.seated and here() or nil
+        local place, d = nil, nil
+        if p then place, d = nearest(p) end
+        if place and CrystalPalace.promptWins("seats", d) then
+            setPrompt(place)
+        else
+            if not place then CrystalPalace.promptWins("seats", nil) end
+            if S.prompt then setPrompt(nil) end
+        end
+    end
+end)

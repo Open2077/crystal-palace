@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Crystal Palace Food Hall</title>
+<link rel="stylesheet" href="food.css">
+</head>
+<body>
+<!-- r37.3: a Food Hall venue's menu (client/food.lua opens it; every button asks the server: server/food.lua) -->
+<div id="menu" class="menu hidden" role="dialog" aria-labelledby="name">
+  <header class="head">
+    <div class="titles">
+      <div class="eyebrow">CRYSTAL PALACE · FOOD HALL</div>
+      <h1 id="name">Venue</h1>
+    </div>
+    <div class="status">
+      <span id="openBadge" class="badge open">OPEN</span>
+      <span id="balance" class="balance"></span>
+      <button id="close" class="close" title="Close (Esc)">Close</button>
+    </div>
+  </header>
+  <nav class="tabs" id="tabs">
+    <button class="tab active" data-tab="order">Order</button>
+    <button class="tab" data-tab="staff" id="staffTab">Staff</button>
+  </nav>
+  <section id="order" class="pane">
+    <div id="closedNote" class="closed hidden">This venue is closed right now.</div>
+    <div id="items" class="items"></div>
+  </section>
+  <section id="staff" class="pane hidden">
+    <div class="staffbar">
+      <button id="openToggle" class="wide">Close the venue</button>
+      <span class="sep"></span>
+      <span>Stock up every dish:</span>
+      <button data-all="5">+5</button><button data-all="10">+10</button><button data-all="25">+25</button>
+    </div>
+    <table class="stock">
+      <thead><tr><th>Dish</th><th>In stock</th><th>Stock up</th><th>Set stock</th><th>Price</th></tr></thead>
+      <tbody id="stockRows"></tbody>
+    </table>
+  </section>
+  <footer class="foot">
+    <div id="toast" class="toast"></div>
+    <div class="hint">Esc to close</div>
+  </footer>
+</div>
+<script src="food.js"></script>
+</body>
+</html>

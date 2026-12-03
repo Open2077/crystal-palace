@@ -1,5 +1,5 @@
 resource "crystal_palace"
-version "0.34.0"
+version "0.35.0"
 auto_start true
 
 -- The station's geometry (shared/station.lua, generated with the world build) runs on both sides: the server logs and
@@ -16,8 +16,12 @@ shared_script "shared/citycart.lua"
 shared_script "shared/opera.lua"
 server_script "shared/config.lua"
 server_script "server/main.lua"
+-- r37.3: paying for things through the server's RP framework (the Food Hall, the flights)
+server_script "server/money.lua"
 server_script "server/spawn.lua"
 server_script "server/shuttle.lua"
+-- r37.3: flights to the palace booked at Orbital Air's desk in NCX Spaceport (pay, the hand scan, the launch, seated aboard)
+server_script "server/flights.lua"
 server_script "server/hotel.lua"
 server_script "server/lifts.lua"
 server_script "server/monitor.lua"
@@ -41,6 +45,10 @@ server_script "server/music.lua"
 server_script "server/djbooth.lua"
 -- r36: the opera's seats are solid: E takes the nearest free one (the chair posture), E again stands up
 server_script "server/opera.lua"
+-- r37.3: the benches and the Food Hall's stools to sit on; the Food Hall's vendors; VANTA//OS on the desks
+server_script "server/seats.lua"
+server_script "server/food.lua"
+server_script "server/vantaos.lua"
 server_script "server/brendan_lines.lua"
 server_script "server/brendan_voice.lua"
 server_script "server/brendan.lua"
@@ -71,6 +79,9 @@ client_script "client/spawn.lua"              -- r36: the spawn menu (the server
 client_script "client/music.lua"              -- r36: the palace's music (a hidden YouTube player; the staff's panel)
 client_script "client/djbooth.lua"            -- r37: the dome's DJ booth: its three screens (NativeUI) and the visualizer
 client_script "client/opera.lua"              -- r36: the opera's seats (a card on the nearest, E sits down / stands up)
+client_script "client/seats.lua"              -- r37.3: the benches and the Food Hall's stools (a card, E sits / stands)
+client_script "client/food.lua"               -- r37.3: the Food Hall's vendors (a card at each, E: the menu)
+client_script "client/flights.lua"            -- r37.3: Orbital Air's desk at NCX (the booking menu, the launch, the arrival)
 client_script "client/airlock.lua"
 client_script "client/scanners.lua"
 -- r28b.2: the CCTV view (the dome's prompt, the scripted camera at a camera's lens, the overlay)
@@ -93,7 +104,8 @@ files { "ui/monitor.rml", "ui/zone.rml", "ui/cctv.rml", "ui/ncart.rml", "ui/ncar
 -- r34: NCART's boards and car screens as a web page, when the NativeUI documents draw nothing on a world screen
 -- r37: the DJ booth's screens likewise (web/dj_screen.html: one page, the three layouts)
 web_files { "web/brendan.html", "web/brendan.css", "web/brendan.js", "web/audio.html", "web/audio.js", "web/ncart_screen.html",
-            "web/ncart_screen.js", "web/music.html", "web/music.js", "web/dj_screen.html", "web/dj_screen.js" }
+            "web/ncart_screen.js", "web/music.html", "web/music.js", "web/dj_screen.html", "web/dj_screen.js",
+            "web/food.html", "web/food.js", "web/food.css", "web/flights.html", "web/flights.js", "web/flights.css" }
 web_ui_auto_create false
 
 -- players.animations.control: the shuttle's seats (the chair posture); players.life.falldamage: no fall damage while a
@@ -133,6 +145,9 @@ web_ui_auto_create false
 -- r36.2: world.query -- a 5 m look round the player (client/vanilla.lua: Open77.world.nearby) proves Open77's reading of the
 -- engine's parts, which the vehicle scan (vehicles.read: the base game's trains) refuses to run without, and a census of
 -- what is round the player every 30 s.
+-- r37.3: no new permission: the seats and the shuttle's held seat use players.animations.control and players.teleport;
+-- the Food Hall's and Orbital Air's menus are WebUI pages; the flights' launch uses camera.script, screen.effects, world.props
+-- (a local light) and world.effects (this game's own fire and smoke); payments are the RP framework's server exports.
 -- r37.2: rtti.native -- the base game's phone off for good (client/vanilla.lua): a client mod that brings the missions
 -- back into a session brings the phone with them; its own switch is a quest fact, set with the game's own SetFactValue
 -- (Open77.rtti.call, read back with GetFact). Nothing else is called.

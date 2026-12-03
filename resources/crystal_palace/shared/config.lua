@@ -258,6 +258,10 @@ CrystalPalace.config = {
         vip = { label = "The VIP rooms", action = "out", doorText = "VIP members only", who = "a VIP member",
                 message = "VIP members only. Back to the casino floor.",
                 permissions = { "crystal_palace.vip", "crystal_palace.staff", "crystal_palace.admin", "command.cp_go" } },
+        -- r37.3: the Sky Studio on the Sky Deck (sector STU: the DJ booth's glass studio): staff only -- anyone else who
+        -- walks in is walked back out to the deck in front of its door
+        studio = { label = "The Sky Studio", action = "out", message = "The Sky Studio is staff only.",
+                   permissions = { "crystal_palace.staff", "crystal_palace.admin", "command.cp_go" } },
     },
 
     -- r20: the Medbay (sector MB, ring L past the Food Hall) is a working one: a player who stands in it for afterMs has
@@ -386,8 +390,12 @@ CrystalPalace.config = {
         dz = 14.0,
         brightness = 1.25,                    -- the world screens' glow (1: the game's own screens)
         barsHz = 15,                          -- the visualizer's bars this many times a second
-        media = true,                         -- r37.1: the TV rooms' way first (false: world screens only)
-        world = true,                         -- r37.1: the world screens when the TV rooms' way cannot draw a screen
+        -- r37.3: the booth is the Sky Studio's now, and its three screens carry their pictures in the studio's model (the
+        -- owner: "it should be stuck frozen on the mesh frame"): nothing is drawn over them by default -- the TV rooms' way
+        -- (Open77.media) is drawn from the camera's thread and swam on the owner's screen, and a world screen draws black
+        -- on the game's 2.31 build. world = true on a server whose games are on 2.5 (live screens, anchored).
+        media = false,                        -- r37.1: the TV rooms' way first (false: not used)
+        world = false,                        -- r37.1: the world screens (false: not used)
         anchorModel = "sign.arrow.left",      -- r37.1: the server's anchor props (an 8 x 10 cm sign, hidden)
         anchorBack = 0.059,                   -- ... this far behind the picture's plane (inside the screen's back box)
         anchorDrop = 0.05,                    -- ... and this far down (the sign's middle on the picture's)
@@ -766,6 +774,122 @@ CrystalPalace.config = {
         -- name = "the club's back room" }, "0xFC85EAE29622BAC2" }.
         exclude = {},
         logEveryMs = 60000,            -- a summary line at most this often, when anything happened
+    },
+
+    -- r37.3: paying for things (server/money.lua): the Food Hall's vendors and the flights to the palace take the price from
+    -- the player's account through the server's RP framework's exports. opx_infinity: add "crystal_palace" to its
+    -- config/server.lua EXPORTS.WRITERS, or every purchase is refused (the log says so). provider = "none": all free.
+    money = {
+        provider = "opx_infinity",     -- the framework resource ("none": nothing is charged, no item is given)
+        account = "cash",              -- the account a purchase is taken from
+        get = "GetMoney",              -- get(source, account) -> amount
+        remove = "RemoveMoney",        -- remove(source, account, amount, reason) -> true | false, reason
+        add = "AddMoney",              -- add(source, account, amount, reason): a refund
+        giveItem = "AddItem",          -- giveItem(source, item, count) -> true | false, reason: the food bought
+        freeWithoutProvider = false,   -- true: while the framework is not running, serve for free (else nothing is sold)
+    },
+
+    -- r37.3: the palace's benches and the Food Hall's stools, to sit on (server/seats.lua, client/seats.lua): E at one sits
+    -- you down on the nearest free place (the posture on the floor under the seat), E again stands you up.
+    seats = {
+        enabled = true,
+        command = "cp_seats",          -- operators: /cp_seats (who sits where)
+        reach = 2.0,                   -- a place this close to the player (and reachDz up or down) is taken
+        reachDz = 1.6,
+        arrivalRadius = 1.0,           -- how close the body must come to the seat (its own collision stops it short)
+        benchProfile = "chair",        -- the bench's posture (leaning back); "seated": upright
+        stoolProfile = "barsit",       -- a stool at a counter
+        sitMs = 600000,                -- the posture's length (stood up after)
+        sitTries = 3,
+    },
+
+    -- r37.3: the Food Hall's six vendors (server/food.lua, client/food.lua, web/food.html). E at a venue's order point opens
+    -- its menu; a dish costs its price (config.money) and gives the item; staff stock them up, set prices, open and close
+    -- them. The stock and the prices are kept in the resource's store; the menus below are what each venue sells (a new
+    -- dish starts with startStock). item: the RP framework's inventory item handed over (opx_infinity's: burrito, chips,
+    -- coffee, nicola, water, kibble).
+    food = {
+        enabled = true,
+        command = "cp_food",           -- operators: /cp_food [status | open <venue> | close <venue> | stock <venue> [n]]
+        reach = 3.0,                   -- the menu opens this close to a venue's order point
+        permissions = { "crystal_palace.staff", "crystal_palace.admin", "command.cp_go" },   -- the staff side
+        startStock = 20, maxStock = 999, priceMax = 100000,
+        currency = "eddies",
+        gesture = "order",             -- the gesture a sale plays (an Open77 animation profile); nil: none
+        menus = {
+            sushi = {
+                { id = "nigiri", label = "Salmon Nigiri", desc = "Six pieces, torched salmon, yuzu glaze.", price = 45, item = "burrito" },
+                { id = "dragon", label = "Dragon Roll", desc = "Eel, avocado, tempura crunch.", price = 60, item = "burrito" },
+                { id = "tuna", label = "Spicy Tuna Roll", desc = "Bluefin, chili mayo, scallion.", price = 52, item = "burrito" },
+                { id = "miso", label = "Miso Soup", desc = "Tofu, wakame, dashi.", price = 15, item = "water" },
+                { id = "tea", label = "Green Tea", desc = "Hot sencha.", price = 10, item = "water" },
+            },
+            ramen = {
+                { id = "tonkotsu", label = "Tonkotsu Ramen", desc = "Pork bone broth, chashu, soft egg.", price = 55, item = "burrito" },
+                { id = "miso", label = "Spicy Miso Ramen", desc = "Red miso, ground pork, chili oil.", price = 55, item = "burrito" },
+                { id = "gyoza", label = "Gyoza", desc = "Six pan-fried dumplings.", price = 30, item = "chips" },
+                { id = "edamame", label = "Edamame", desc = "Sea salt.", price = 15, item = "chips" },
+                { id = "soda", label = "Nicola", desc = "Ice cold.", price = 12, item = "nicola" },
+            },
+            tacos = {
+                { id = "asada", label = "Carne Asada Tacos", desc = "Three tacos, salsa verde, lime.", price = 35, item = "burrito" },
+                { id = "pastor", label = "Al Pastor Tacos", desc = "Pork, pineapple, cilantro.", price = 35, item = "burrito" },
+                { id = "burrito", label = "Burrito", desc = "Rice, beans, chicken, pico.", price = 40, item = "burrito" },
+                { id = "nachos", label = "Nachos", desc = "Cheese, jalapenos, crema.", price = 25, item = "chips" },
+                { id = "horchata", label = "Horchata", desc = "Cinnamon rice milk.", price = 12, item = "water" },
+            },
+            steakhouse = {
+                { id = "ribeye", label = "Ribeye Steak", desc = "Dry-aged, garlic butter, fries.", price = 120, item = "burrito" },
+                { id = "filet", label = "Filet Mignon", desc = "Red wine jus, mash.", price = 150, item = "burrito" },
+                { id = "burger", label = "Palace Burger", desc = "Wagyu, cheddar, brioche.", price = 70, item = "burrito" },
+                { id = "fries", label = "Truffle Fries", desc = "Parmesan, herbs.", price = 25, item = "chips" },
+                { id = "soda", label = "Nicola", desc = "Ice cold.", price = 12, item = "nicola" },
+            },
+            noodles = {
+                { id = "padthai", label = "Pad Thai", desc = "Rice noodles, shrimp, peanuts.", price = 45, item = "burrito" },
+                { id = "lomein", label = "Lo Mein", desc = "Egg noodles, vegetables, soy.", price = 40, item = "burrito" },
+                { id = "springroll", label = "Spring Rolls", desc = "Four, sweet chili.", price = 20, item = "chips" },
+                { id = "dumplings", label = "Steamed Dumplings", desc = "Pork and chive.", price = 28, item = "chips" },
+                { id = "bubbletea", label = "Bubble Tea", desc = "Taro, tapioca pearls.", price = 15, item = "water" },
+            },
+            cafe = {
+                { id = "espresso", label = "Espresso", desc = "Double shot.", price = 12, item = "coffee" },
+                { id = "cappuccino", label = "Cappuccino", desc = "Oat or whole milk.", price = 15, item = "coffee" },
+                { id = "croissant", label = "Croissant", desc = "Butter, baked here.", price = 14, item = "chips" },
+                { id = "bagel", label = "Bagel", desc = "Cream cheese, chives.", price = 16, item = "burrito" },
+                { id = "smoothie", label = "Berry Smoothie", desc = "Strawberry, blueberry, yogurt.", price = 18, item = "water" },
+            },
+        },
+    },
+
+    -- r37.3: flights to the palace, booked at Orbital Air's desk in NCX Spaceport (server/flights.lua, client/flights.lua,
+    -- web/flights.html): E at the desk opens the booking menu; pay for a class, scan your hand, watch the launch from the
+    -- pad, and arrive seated in a shuttle cabin docked at the Sky Port -- stand up (E) and walk out through the airlock.
+    flights = {
+        enabled = true,
+        command = "cp_flights",        -- operators: /cp_flights (bookings and the last flights)
+        -- the desk: where the owner stood (2026-12-02), facing it
+        desk = { name = "Orbital Air -- flights to the Crystal Palace", x = -3564.84, y = 384.03, z = 32.87, heading = 94.4 },
+        reach = 2.6,                   -- the booking menu opens this close to the desk
+        classes = {
+            { id = "economy", label = "Economy", price = 250, perks = "A seat aboard CP-7, the next departure." },
+            { id = "business", label = "Business", price = 750, perks = "Priority boarding, a seat near the door." },
+            { id = "first", label = "First Class", price = 2000, perks = "Board first; welcomed aboard by name." },
+        },
+        scanMs = 3000,                 -- the hand scan
+        gesture = "raisehand",         -- the hand held up to the scanner (an Open77 animation profile); nil: none
+        launchMaxMs = 30000,           -- the launch's camera, then the flight up (the server boards at the latest then)
+        cooldownMs = 30000,            -- between one booked flight and the next (per player)
+        pad = { x = -3847.16, y = 383.57, z = 27.29 },   -- the launch pad the cutscene watches (NCX's ep1 pad)
+        refundOnFail = true,           -- a flight that cannot board after it was paid for is refunded
+    },
+
+    -- r37.3: VANTA//OS on the monitoring office's operator desks and the maintenance security desk (server/vantaos.lua:
+    -- the layout's vantaos stations placed through the open77_vantaos resource's exports; it must be started first)
+    vantaos = {
+        enabled = true,
+        resource = "open77_vantaos",
+        retryMs = 15000,               -- the resource not started yet: tried again this often (8 times)
     },
 
     log = {

@@ -70,6 +70,12 @@ AddEventHandler("onResourceStart", function(name)
         log("dj booth: %s: no DJ booth in this build's layout", VERSION)
         return
     end
+    if dc.enabled ~= false and dc.media == false and dc.world == false then
+        -- r37.3: the default -- the booth's screens are the Sky Studio model's own pictures, stuck to its frame
+        log("dj booth: %s: no anchors and no world screens (config.djBooth.media and .world = false): the booth's screens show "
+            .. "the pictures in the Sky Studio's model", VERSION)
+        return
+    end
     if dc.enabled == false or dc.media == false then
         log("dj booth: %s: no anchors (config.djBooth.%s = false): the games draw the screens as world screens only", VERSION,
             dc.enabled == false and "enabled" or "media")

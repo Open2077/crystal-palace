@@ -115,14 +115,15 @@ local want1 = CrystalPalace.operaNearestSeat(P[1].pos)
 H.deliver("crystal_palace:opera:sit", 1, { x = aisle.x, y = aisle.y, z = zf })
 H.run(H.now + 300)
 local p1 = plays[#plays]
-local ax = want1 and (want1.x + want1.fx * 0.15) or 0
-local ay = want1 and (want1.y + want1.fy * 0.15) or 0
-check("r36 opera: E in the aisle sits the player down in the nearest seat: the chair posture on it (0.15 m in front of its "
-    .. "front edge, on the floor, facing the way it faces), looping, their own body waiting on the row's top",
+local ax = want1 and (want1.x - want1.fx * 0.25) or 0
+local ay = want1 and (want1.y - want1.fy * 0.25) or 0
+check("r37.3 opera: E in the aisle sits the player down in the nearest seat: the chair posture on the floor under its pan "
+    .. "(0.25 m behind its front edge), facing the way it faces, looping, arrival within 1 m -- no standAt (r36 sent the "
+    .. "body to wait on the row's top, 1.15 m up: the owner saw players sit a foot or two over the chairs)",
     want1 ~= nil and p1 ~= nil and p1.id == 1 and p1.profile == "chair" and math.abs(p1.anchor.x - ax) < 1e-6 and
     math.abs(p1.anchor.y - ay) < 1e-6 and math.abs(p1.anchor.z - want1.z) < 1e-6 and math.abs(p1.yaw - want1.heading) < 1e-6
-    and p1.opts.loop == true and p1.opts.standAt and math.abs(p1.opts.standAt.z - (want1.z + 1.15)) < 1e-6,
-    { want1 and want1.label, p1 and p1.anchor })
+    and p1.opts.loop == true and p1.opts.standAt == nil and p1.opts.arrivalRadius == 1.0,
+    { want1 and want1.label, p1 and p1.anchor, p1 and p1.opts })
 local seated1 = false
 for _, m in ipairs(H.sent) do
     if m.name == "crystal_palace:seat" and m.to == 1 and m.payload.seated then seated1 = true end
@@ -130,7 +131,8 @@ end
 check("r36 opera: the game is told (third person while seated; the opera's own state), the player is told how to stand up",
     seated1 and notes[1] and notes[1][#notes[1]]:find("E to stand up") ~= nil, notes[1])
 check("r36 opera: logged -- who, which seat, where from",
-    H.find("opera: player 1 sits down in the stalls, row seat %d+ %(seat %d+ at") ~= nil, (select(2, H.find("opera: player 1"))))
+    H.find("opera: player 1 sits down in the stalls, row seat %d+ %(seat %d+, the posture on the floor under its pan at") ~= nil,
+    (select(2, H.find("opera: player 1"))))
 
 -- a second player beside: the taken seat is not theirs
 H.deliver("crystal_palace:opera:sit", 2, {})

@@ -83,7 +83,7 @@ end
 at(pts.foodHall)
 FAIL_ASKS = 1
 run(3000)
-check("r36 music client: the start line (the speakers, the DJ booth)", H.find("music: 0%.34%.0: a hidden YouTube player %(an mp3 / mp4 link: the page's own player%) plays what the server sets where the player stands; 3 speaker%(s%) in the layout %(louder near them%); the dome's DJ booth %(staff: E at the DJ's spot%); /palacemusic") ~= nil)
+check("r36 music client: the start line (the speakers, the DJ booth)", H.find("music: 0%.34%.0: a hidden YouTube player %(an mp3 / mp4 link: the page's own player%) plays what the server sets where the player stands; 3 speaker%(s%) in the layout %(louder near them%); the Sky Studio's DJ booth %(staff: E at the DJ's spot%); /palacemusic") ~= nil)
 check("r36 music client: the game asks the server for the settings", sent("crystal_palace:music?") == 1)
 check("r36.2 music client: the first ask refused (the resource still being prepared) is logged",
     H.find("music: asking the server for the palace's music failed %(try 1%): resource_preparing") ~= nil)

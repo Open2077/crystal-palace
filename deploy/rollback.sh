@@ -52,6 +52,13 @@ else
     [ -n "$r" ] || continue
     if [ ! -e "$BACKUP/resources/$r" ]; then python3 -B "$TOOLS/jsonc_load_rule.py" remove "$TARGET/server.jsonc" "$r" || fail "could not take $r out of resources.load"; fi
   done < "$BACKUP/installed.list"
+  # r37.3: and Open77's own resources the deploy listed for the palace (the CCTV's service, what VANTA//OS needs)
+  if [ -f "$BACKUP/listed.list" ]; then
+    while read -r r; do
+      [ -n "$r" ] || continue
+      python3 -B "$TOOLS/jsonc_load_rule.py" remove "$TARGET/server.jsonc" "$r" || fail "could not take $r out of resources.load"
+    done < "$BACKUP/listed.list"
+  fi
   log "server.jsonc was edited after the deploy: only the new entries were taken out"
 fi
 mkdir -p "$BACKUP/removed-$TS"

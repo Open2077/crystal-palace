@@ -1,4 +1,4 @@
--- crystal_palace client: the Head Admin Dome's DJ booth -- its three screens and the visualizer (r37; r37.1, 0.33.0:
+-- crystal_palace client: the DJ booth (r37.3: the Sky Studio's; r37: the Head Admin Dome's) -- its three screens and the visualizer (r37; r37.1, 0.33.0:
 -- client/djbooth.lua with client/music.lua and client/clock.lua). Run by run_tests.py after harness.lua and
 -- shared/station.lua. Stand-ins record Open77's local props (the world screens' panels), the world screens (their state as
 -- Open77 tells it), the NativeUI documents (their models as Open77 keeps them: an object with every top-level variable
@@ -209,7 +209,7 @@ for i, s in ipairs(DJ.screens) do
     ANCH[s.name] = { id = tostring(400 + i), x = s.x - s.fx * 0.059, y = s.y - s.fy * 0.059, z = s.z - 0.05, yaw = 0.0 }
 end
 local function wire(all, rev, extra)
-    local dj = { enabled = true, near = 32.0, far = 38.0, dz = 8.0, brightness = 1.25, barsHz = 15, media = true, world = true,
+    local dj = { enabled = true, near = 32.0, far = 38.0, dz = 8.0, brightness = 1.25, barsHz = 15, media = MODE ~= "off", world = MODE ~= "off",
                  anchors = (MODE ~= "noanchors" and not WORLD) and ANCH or nil }
     H.deliver("crystal_palace:music", nil, {
         rev = rev, all = all, floors = {}, sectors = {},
@@ -219,7 +219,7 @@ local function wire(all, rev, extra)
         fx = { floors = {}, sectors = {} },
         fxPresets = { club = { name = "Club (deep bass)", eq = { low = 6, mid = -1, high = 2 }, room = { mix = 0.1, size = 0.35, damping = 0.45 } },
                       walkway = { name = "Walkway (light echo)", eq = { low = 0, mid = 0, high = 1 }, room = { mix = 0.14, size = 0.55, damping = 0.4 } } },
-        fxSectors = { T2 = "club" }, fxDefault = "walkway", sectorNames = { T2 = "Head Admin Dome" }, dj = dj })
+        fxSectors = { STU = "club" }, fxDefault = "walkway", sectorNames = { STU = "The Sky Studio" }, dj = dj })
     run(50)
 end
 local PLAYING = { on = true, video = "dQw4w9WgXcQ", volume = 60, since = since, by = "Rhea", title = "Never Gonna Give You Up",
@@ -227,7 +227,7 @@ local PLAYING = { on = true, video = "dQw4w9WgXcQ", volume = 60, since = since, 
 
 run(4000)
 check("r37.1 dj booth: the start line -- its three screens on the truss, the ways this game has", H.find(
-    "dj booth: 0%.34%.0: 3 screens on the booth's truss at %-14997%.4 10487%.6 15451%.0; they come up within the music's settings' distance, " ..
+    "dj booth: 0%.34%.0: 3 screens on the booth's truss at %-15001%.0 10518%.0 15416%.0; they come up within the music's settings' distance, " ..
     "the TV rooms' way %(Open77%.media%) when this game and the server can, else as world screens %(media " ..
     (WORLD and "no" or "yes") .. ", world screens " .. (MODE == "noscreens" and "no" or "yes") .. ", NativeUI yes, WebUI yes%)") ~= nil)
 check("r37 dj booth: 100 m from the stage: no screens, no panels", #docs == 0 and nProps() == 0 and screenSeq == 0 and nMedia() == 0)
@@ -242,6 +242,27 @@ if MODE == "noscreens" then
         H.count("dj booth: no Open77%.media and no Open77%.screens in this game: the booth's screens stay black") == 1 and
         #notes == 1 and notes[1]:find("cannot draw the booth's screens", 1, true) and #r == 1 and r[1].verdict == "failed" and
         r[1].apis == "media no, world screens no, NativeUI yes, WebUI yes", { notes, r })
+    check("r37 dj booth: no Lua errors", (H.errors or 0) == 0, H.errors)
+    return results
+end
+
+if MODE == "off" then
+    -- r37.3: the server's default (config.djBooth.media and .world = false): the screens' pictures are the Sky Studio
+    -- model's own, so nothing is drawn over them
+    wire(PLAYING, 1)
+    ME = { x = DJ.dj.x, y = DJ.dj.y, z = DJ.dj.z }
+    run(6000)
+    check("r37.3 dj booth (the server's default: media and world off): at the stage nothing is made over the screens -- no "
+        .. "pages, no documents, no panels; said once in the log, nothing on screen, nothing reported to the server",
+        nMedia() == 0 and #docs == 0 and nProps() == 0 and screenSeq == 0 and
+        H.count("dj booth: the booth's screens: nothing drawn over them %(the server's settings: media and world off%)") == 1 and
+        #notes == 0 and #reports() == 0, { nMedia(), #docs, nProps(), #notes, #reports() })
+    ME = { x = DJ.dj.x + 120, y = DJ.dj.y, z = DJ.dj.z }
+    run(2000)
+    ME = { x = DJ.dj.x, y = DJ.dj.y, z = DJ.dj.z }
+    run(2000)
+    check("r37.3 dj booth (media and world off): back at the stage, still nothing made (and said only the once)",
+        nMedia() == 0 and #docs == 0 and nProps() == 0 and H.count("nothing drawn over them") == 1)
     check("r37 dj booth: no Lua errors", (H.errors or 0) == 0, H.errors)
     return results
 end
@@ -327,7 +348,7 @@ if not WORLD and MODE ~= "noanchors" then
     local nm = lastSent(pNow, "dj:now")
     check("r37.1 dj booth: the middle page says what plays (LIVE, the title, where it is, the place, who set it; ON REPEAT: "
         .. "a lone video)", nm and nm.badge == "LIVE" and nm.title == "Never Gonna Give You Up" and nm.dur == "3:33" and
-        nm.place:find("T2", 1, true) and nm.by == "set by Rhea" and nm.next == "ON REPEAT", nm)
+        nm.place:find("STU", 1, true) and nm.by == "set by Rhea" and nm.next == "ON REPEAT", nm)
     local t0 = H.now
     run(2000)
     local nb = 0
@@ -421,13 +442,13 @@ for _, s in ipairs(DJ.screens) do
     for _, p in pairs(props) do
         local px, py = s.x - s.fx * 0.099, s.y - s.fy * 0.099
         if p.model:find("monitor_device_c_screen_a%.mesh$") and math.abs(p.pos.x - px) < 1e-6 and math.abs(p.pos.y - py) < 1e-6 and
-           math.abs(p.pos.z - s.z) < 1e-6 and math.abs(p.yaw - (-90)) < 1e-6 and math.abs(p.scale.y - s.w / 1.396) < 1e-6 and
+           math.abs(p.pos.z - s.z) < 1e-6 and math.abs(p.yaw - math.deg(math.atan(-s.fy, -s.fx))) < 1e-6 and math.abs(p.scale.y - s.w / 1.396) < 1e-6 and
            math.abs(p.scale.z - s.h / 0.585) < 1e-6 and p.scale.x == 1.0 and p.collision == false then found = true end
     end
     if not found then okPanels, panelsWhy = false, s.name end
 end
 check("r37 dj booth: a panel in each bezel -- the game's monitor screen scaled to the picture (its width / 1.396, its height / "
-    .. "0.585), its face on the picture's middle (9.9 cm in front of its pivot), facing the floor (yaw -90), no collision",
+    .. "0.585), its face on the picture's middle (9.9 cm in front of its pivot), facing the floor (r37.3: the Sky Studio's yaw 90), no collision",
     okPanels, panelsWhy)
 check("r37 dj booth: each screen on its own panel", #attaches == 3 and attaches[1].target.localProp ~= attaches[2].target.localProp)
 check("r37 dj booth: the screens up is logged (3 screens, how far); a game without Open77.media said once",
@@ -506,7 +527,7 @@ local nm = lastMerge(dNow, "title")
 check("r37 dj booth: the middle screen says what plays where the player stands: LIVE, the title and channel, where it is in it "
     .. "of how long, the place, the volume, who set it, the palace's time", nm and nm.badge == "LIVE" and nm.live == true and
     nm.wait == false and nm.title == "Never Gonna Give You Up" and nm.artist == "Rick Astley" and nm.dur == "3:33" and
-    nm.pos:match("^1:0%d$") and nm.pct >= 28 and nm.pct <= 32 and nm.place:find("T2", 1, true) and nm.vol > 0 and
+    nm.pos:match("^1:0%d$") and nm.pct >= 28 and nm.pct <= 32 and nm.place:find("STU", 1, true) and nm.vol > 0 and
     nm.by == "set by Rhea" and nm.clock:match("^%d%d:%d%d$") and nm.next == "ON REPEAT", nm)
 local vm = lastMerge(dViz, "state")
 check("r37 dj booth: the visualizer's screen says LIVE and the song", vm and vm.state == "LIVE" and vm.live == true and
@@ -516,7 +537,7 @@ local r1 = zm and zm.rows[1]
 check("r37 dj booth: the places' screen: the whole palace (its title, who set it, its volume), the row playing where the player "
     .. "stands marked, where the player is; the places' sounds said to wait for Open77's page sound effects", r1 and
     r1.name == "The whole palace" and r1.what == "Never Gonna Give You Up  --  Rhea" and r1.vol == 60 and r1.on == true and
-    r1.mute == false and r1.here == true and r1.fx == "" and zm.here:find("^YOU ARE IN: T2") and
+    r1.mute == false and r1.here == true and r1.fx == "" and zm.here:find("^YOU ARE IN: STU") and
     zm.foot == "The places' sounds play once Open77 applies page sound effects", zm)
 check("r37 dj booth: every row has what the document binds (name, what, fx, vol, on, mute, here)", r1 and r1.name and r1.what and
     r1.fx and r1.vol and r1.on ~= nil and r1.mute ~= nil and r1.here ~= nil)

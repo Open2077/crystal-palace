@@ -47,6 +47,21 @@ TriggerEvent("onResourceStart", "crystal_palace")
 H.run(H.now + 1000)
 check("r37.1 dj booth server: nothing is made before the props layer is up (1.5 s after the start)", #made == 0 and calls == 0)
 
+if MODE == "off" then
+    -- r37.3: the shipped settings (config.djBooth.media and .world = false): no anchors, said once, the wire says so
+    H.run(H.now + 4000)
+    H.deliver("crystal_palace:music?", 1, {})
+    H.run(H.now + 100)
+    local w0 = last("crystal_palace:music", 1)
+    check("r37.3 dj booth server (the default: media and world off): no anchors made, said once -- the booth's screens are "
+        .. "the Sky Studio model's own pictures; the games are told media and world off",
+        #made == 0 and calls == 0 and H.count("dj booth: 0%.33%.0: no anchors and no world screens %(config%.djBooth%.media and "
+        .. "%.world = false%): the booth's screens show the pictures in the Sky Studio's model") == 1 and
+        w0 and w0.dj and w0.dj.media == false and w0.dj.world == false and w0.dj.anchors == nil, w0 and w0.dj)
+    check("r37.1 dj booth server: no Lua errors", (H.errors or 0) == 0, H.errors)
+    return results
+end
+
 if MODE == "noprops" then
     H.run(H.now + 2000)
     check("r37.1 dj booth server (no Open77.props): said once -- the games draw the screens as world screens only",

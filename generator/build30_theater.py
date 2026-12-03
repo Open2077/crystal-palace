@@ -500,6 +500,11 @@ def _seat_runs30(seats):
 
 
 _SEAT_H30 = 1.1
+# r37.3 (the owner: "at the opera house when users sit down they are sitting down above the chair like a foot or two in the
+# air"): a seated body sits where the seat is -- so a seat's box no longer fills it. Each run's seats: their backs (the
+# last 0.22 m of the seat, the backrest) 1.1 m up as before, their pans under the cushion only (0.40 m: the cushion's top
+# is at 0.51): no walking through a row, and nothing solid where a sitter's hips, back and thighs are
+_PAN_H30, _BACK_D30 = 0.40, 0.22
 _nsc30 = {"stalls": 0, "tiers": 0, "boxes": 0}
 for _blk, _seats, _cen in (("stalls", TG.stall_seats(), TG.RC), ("tiers", TG.tier_seats(), (0.0, 0.0))):
     for _run in _seat_runs30(_seats):
@@ -512,26 +517,28 @@ for _blk, _seats, _cen in (("stalls", TG.stall_seats(), TG.RC), ("tiers", TG.tie
         _r0, _r1 = _rs, _rs + TG.SEAT_DEPTH
         _n = max(1, int(_m30.ceil((_hi - _lo) * _r1 / 3.0 - 1e-9)))
         _z = _run[0]["z"]
+        _rb = _r1 - _BACK_D30                       # where the backrest begins
         for _k in range(_n):
             _ta, _tb = _lo + (_hi - _lo) * _k / _n, _lo + (_hi - _lo) * (_k + 1) / _n
             _tm, _hh = (_ta + _tb) / 2.0, (_tb - _ta) / 2.0
-            _chord = 2.0 * _r1 * _m30.sin(_hh) + 0.02
-            _rm = (_r0 * _m30.cos(_hh) + _r1) / 2.0
-            _dep = _r1 - _r0 * _m30.cos(_hh)
-            _cb("seats", TP(_cen[0] + _rm * _m30.cos(_tm), _cen[1] + _rm * _m30.sin(_tm), _z + _SEAT_H30 / 2.0),
-                (_chord, _dep, _SEAT_H30), yaw=_m30.degrees(_tm) + 90.0)
-            _nsc30[_blk] += 1
+            for (_ra, _rz, _h) in ((_rb, _r1, _SEAT_H30), (_r0, _rb, _PAN_H30)):      # the backs, then the pans
+                _chord = 2.0 * _rz * _m30.sin(_hh) + 0.02
+                _rm = (_ra * _m30.cos(_hh) + _rz) / 2.0
+                _dep = _rz - _ra * _m30.cos(_hh)
+                _cb("seats", TP(_cen[0] + _rm * _m30.cos(_tm), _cen[1] + _rm * _m30.sin(_tm), _z + _h / 2.0),
+                    (_chord, _dep, _h), yaw=_m30.degrees(_tm) + 90.0)
+                _nsc30[_blk] += 1
 for _run in _seat_runs30(TG.box_seats()):          # the boxes: two short straight rows each, the seats turned 65 degrees
-    # each seat from just before its front edge to its back (0.75 m behind, the way it does not face), 0.3 m either side
-    _cx30, _cy30 = [], []
+    # r37.3: each seat its own two boxes, turned with it, 0.6 m wide: its back (0.48..0.75 m behind its front edge, 1.1 m
+    # up) and its pan (0.05 m in front of its front edge to 0.48 m behind, 0.40 m up)
     for st_ in _run:
         _yw = _m30.radians(st_["yaw"])
-        _f30, _s30 = (-_m30.sin(_yw), _m30.cos(_yw)), (_m30.cos(_yw), _m30.sin(_yw))
-        for _dd, _ss in ((0.05, -0.3), (0.05, 0.3), (-0.75, -0.3), (-0.75, 0.3)):
-            _cx30.append(st_["x"] + _f30[0] * _dd + _s30[0] * _ss)
-            _cy30.append(st_["y"] + _f30[1] * _dd + _s30[1] * _ss)
-    _cbmm("seats", (min(_cx30), min(_cy30), _run[0]["z"]), (max(_cx30), max(_cy30), _run[0]["z"] + _SEAT_H30))
-    _nsc30["boxes"] += 1
+        _f30 = (-_m30.sin(_yw), _m30.cos(_yw))
+        for (_d0, _d1, _h) in ((-0.75, -0.7 + _BACK_D30, _SEAT_H30), (-0.7 + _BACK_D30, 0.05, _PAN_H30)):
+            _dm = (_d0 + _d1) / 2.0
+            _cb("seats", TP(st_["x"] + _f30[0] * _dm, st_["y"] + _f30[1] * _dm, st_["z"] + _h / 2.0), (0.6, _d1 - _d0, _h),
+                yaw=st_["yaw"])
+            _nsc30["boxes"] += 1
 _log30("r36: the seats solid: %s boxes (stalls' and tiers' runs in chords, the boxes' rows)" % _nsc30)
 
 # ---- r36 (the owner: "elevators to upper floors instead of stairs"): a lift in each tower (NCWE's common elevator in a

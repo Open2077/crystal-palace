@@ -116,8 +116,8 @@ TriggerEvent("onResourceStart", "crystal_palace")
 H.run(H.now + 10)
 check("starts and logs the layout", H.find("started 0%.26%.0: build r37") ~= nil, H.logs[1])
 -- r22: the guards and the sectors each holds (the deploy kit checks the VIP rooms' guard and that none is unset)
-check("logs its guards: the VIP rooms' guard holds the three VIP rooms, every guarded sector has settings",
-    H.find("guards: crew 1 %(eject%), dome 3 %(eject%), maintenance 1 %(eject%), residences 11 %(eject%), staff 2 %(warn%), vip 3 %(out%)$") ~= nil
+check("logs its guards: the VIP rooms' guard holds the three VIP rooms, every guarded sector has settings (r37.3: the Sky Studio's, staff only)",
+    H.find("guards: crew 1 %(eject%), dome 3 %(eject%), maintenance 1 %(eject%), residences 11 %(eject%), staff 2 %(warn%), studio 1 %(out%), vip 3 %(out%)$") ~= nil
     and H.find("NO SETTINGS") == nil, H.logs[2])
 check("server sky absent is logged once", H.count("not set by the server") == 1)
 -- r26: the airlock module loads with the rest (its own tests: airlock_server_test.lua); this stand-in server has no

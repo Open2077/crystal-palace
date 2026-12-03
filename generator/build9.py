@@ -98,13 +98,11 @@ def pool_steps(th_end, toward, r0, r1, z, depth, name):
     STEPS_LOG.append("%s at %.1f deg: %d steps of %.3f m" % (name, th_end, n - 1, rise))
 
 
-for (a0, a1, r0, r1), depth, both, nm in ((INF, 1.2, True, "infinity pool"), (MAIN, 1.4, True, "main pool"),
-                                          (LAP, 1.4, True, "lap pool")):
+# r37.3: the main pool and the jacuzzis are gone (build5.py): no steps for them
+for (a0, a1, r0, r1), depth, both, nm in ((INF, 1.2, True, "infinity pool"), (LAP, 1.4, True, "lap pool")):
     pool_steps(a0, +1, r0, r1, FU, depth, nm)
     if both:
         pool_steps(a1, -1, r0, r1, FU, depth, nm)
-for (a0, a1, r0, r1) in JACS:
-    pool_steps(a0, +1, r0, r1, FU, 0.9, "jacuzzi")
 for (a0, a1, r0, r1) in TUBS:
     pool_steps(a0, +1, r0, r1, FU, 0.9, "hot tub")
 

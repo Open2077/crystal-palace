@@ -524,7 +524,7 @@ CreateThread(function()
     end
 end)
 if type(RegisterKeyMapping) == "function" then
-    pcall(RegisterKeyMapping, "cp_music_console", "Crystal Palace: the dome's DJ booth", "E", function()
+    pcall(RegisterKeyMapping, "cp_music_console", "Crystal Palace: the Sky Studio's DJ booth", "E", function()
         if nearConsole(myPos()) and not S.panel then TriggerServerEvent("crystal_palace:music:panel", {}) end
     end)
 end
@@ -560,6 +560,6 @@ end)
 CreateThread(function()
     log("%s: a hidden YouTube player (an mp3 / mp4 link: the page's own player) plays what the server sets where the "
         .. "player stands; %d speaker(s) in the layout%s; "
-        .. "the dome's DJ booth %s; /palacemusic", VERSION, #SPK, #SPK > 0 and " (louder near them)" or "",
+        .. "the Sky Studio's DJ booth %s; /palacemusic", VERSION, #SPK, #SPK > 0 and " (louder near them)" or "",
         CONSOLE and "(staff: E at the DJ's spot)" or "not in this build (staff: /cp_music)")
 end)

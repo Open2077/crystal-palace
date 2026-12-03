@@ -51,8 +51,8 @@ end
 local S = CrystalPalace.mapClient
 
 H.run(H.now + 500)
-check("r29 map: the start line (levels, boards, NativeUI, card, key, /palacemap)", H.find(
-    "map: 0%.36%.0: 9 levels, 29 map boards; the map NativeUI; the prompt card; key E ok; /palacemap") ~= nil)
+check("r29 map: the start line (levels, boards -- r37.3: 28, the one under the Christmas tree gone -- NativeUI, card, key, /palacemap)", H.find(
+    "map: 0%.36%.0: 9 levels, 28 map boards; the map NativeUI; the prompt card; key E ok; /palacemap") ~= nil)
 check("r29 map: away from the boards no prompt", count(cards) == 0)
 
 -- 1. in front of a board in the casino ring's spoke walkway (C1, by the lifts)
@@ -129,7 +129,7 @@ H.run(H.now + 400)
 check("r29 map: /palacemap off the station: not opened (logged)", d.model.open == false and H.find("/palacemap: not on the station") ~= nil)
 H.command("cp_map", 0, {})
 H.run(H.now + 100)
-check("r29 map: /cp_map prints the state", H.find("map: closed; 9 levels, 29 boards; the prompt %-; opened 3, closed 3") ~= nil)
+check("r29 map: /cp_map prints the state", H.find("map: closed; 9 levels, 28 boards; the prompt %-; opened 3, closed 3") ~= nil)
 check("r29 map: every level's picture is in the resource's files", (function()
     for _, l in ipairs(M.levels) do
         local f = H_IO.open(RESOURCE_DIR .. "/" .. l.image, "rb")

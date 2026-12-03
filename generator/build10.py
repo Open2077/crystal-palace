@@ -167,7 +167,7 @@ for oid, o in p.added.items():
     o["Replaces"] = []
     o["Occluder"] = {"Type": "None", "AutohideScale": 255}
     WATER_DONE[o["Name"]] = WATER_DONE.get(o["Name"], 0) + 1
-assert sum(WATER_DONE.values()) >= 80, WATER_DONE
+assert sum(WATER_DONE.values()) >= 67, WATER_DONE      # r37.3: 67 (the resort's main pool and jacuzzis gone: 14 cells)
 print("build10: water patches:", WATER_DONE)
 
 # =============================================================================================== 3. furnishing

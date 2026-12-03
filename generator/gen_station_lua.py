@@ -76,7 +76,7 @@ DJ37 = R37.get("dj")
 if DJ37:
     # r37: the Head Admin Dome's DJ booth (build37_dj): its stage, the DJ's spot (the layout's audioConsole point too) and
     # the three screens' pictures (client/djbooth.lua hangs a NativeUI screen in each)
-    emit("    djBooth = {   -- r37: the dome's DJ booth: its stage, its DJ, its three screens (each picture's middle, its face's")
+    emit("    djBooth = {   -- r37.3: the Sky Studio's DJ booth (r37: the dome's): its stage, its DJ, its three screens (each picture's middle, its face's")
     emit("                  -- way, its size in metres and pixels)")
     _x, _y, _z = w(DJ37["x"], DJ37["y"], DJ37["z"])
     emit("        stage = { x = %s, y = %s, z = %s, deck = %s, w = %s, d = %s, yaw = %s }," % (
@@ -94,6 +94,66 @@ if DJ37:
             num(float(_s["w"])), num(float(_s["h"])), _s["px"][0], _s["px"][1]))
     emit("        },")
     emit("    },")
+R373 = L.get("r373") or {}
+FO373 = R373.get("food")
+if FO373:
+    # r37.3: the Food Hall's six vendors (server/food.lua, client/food.lua): each one's order point (in front of its stools,
+    # facing its counter) and its stools to sit at (server/seats.lua: the barsit posture, the floor under the stool)
+    emit("    food = {   -- r37.3: the Food Hall's vendors (world): id, name, kind, the order point and its heading; the stools")
+    emit("        venues = {")
+    for v_ in FO373["venues"]:
+        x, y, z = w(v_["x"], v_["y"], v_["z"])
+        emit('            { id = "%s", name = %s, kind = "%s", x = %s, y = %s, z = %s, heading = %s, stools = %d, tvs = %d },' % (
+            v_["id"], json.dumps(v_["name"]), v_["kind"], num(round(x, 3)), num(round(y, 3)), num(round(z, 3)),
+            num(float(v_["heading"])), v_["stools"], v_["tvs"]))
+    emit("        },")
+    emit("        stools = {   -- x, y, z (the floor under the stool), heading (the way a sitter faces), the venue")
+    for st_ in FO373["stools"]:
+        x, y, z = w(st_[0], st_[1], st_[2])
+        emit('            { %s, %s, %s, %s, "%s" },' % (num(round(x, 3)), num(round(y, 3)), num(round(z, 3)), num(float(st_[3])),
+                                                       st_[4]))
+    emit("        },")
+    emit("    },")
+BE373 = R373.get("benches")
+if BE373:
+    # r37.3: every bench of the palace's, to sit on (server/seats.lua: two places each, the seated posture, the floor
+    # under the seat; client/seats.lua: the prompt)
+    emit("    benches = {   -- r37.3: %d benches (world): x, y, z (the floor), yaw (the seat faces its local +y); places "
+         "at seats m along it, depth m in front of its middle" % len(BE373["list"]))
+    emit("        seats = { %s }, depth = %s," % (", ".join(num(float(v_)) for v_ in BE373["seats"]), num(float(BE373["depth"]))))
+    emit("        list = {")
+    row = []
+    for b_ in BE373["list"]:
+        x, y, z = w(b_[0], b_[1], b_[2])
+        row.append("{ %s, %s, %s, %s }" % (num(round(x, 3)), num(round(y, 3)), num(round(z, 3)), num(float(b_[3]))))
+        if len(row) == 4:
+            emit("            " + ", ".join(row) + ",")
+            row = []
+    if row:
+        emit("            " + ", ".join(row) + ",")
+    emit("        },")
+    emit("    },")
+VO373 = R373.get("vantaos")
+if VO373:
+    # r37.3: VANTA//OS on the operators' desks and the security desk (server/vantaos.lua places them with open77_vantaos)
+    emit("    vantaos = {   -- r37.3: the consoles (world): id, the floor under the console's middle, its yaw (its screen's "
+         "way), the desk's height, where")
+    emit("        raise = %s," % num(float(VO373["raise"])))
+    emit("        stations = {")
+    for s_ in VO373["stations"]:
+        x, y, z = w(s_["x"], s_["y"], s_["z"])
+        emit('            { id = "%s", x = %s, y = %s, z = %s, yaw = %s, desk = %s, where = %s },' % (
+            s_["id"], num(round(x, 3)), num(round(y, 3)), num(round(z, 3)), num(float(s_["yaw"])), num(float(s_["desk"])),
+            json.dumps(s_["where"])))
+    emit("        },")
+    emit("    },")
+ST373 = R373.get("studio")
+if ST373:
+    # r37.3: the Sky Studio on the Sky Deck (its sector STU and guard are in the sectors below)
+    x, y, z = w(ST373["x"], ST373["y"], ST373["floor"])
+    emit("    studio = { x = %s, y = %s, floor = %s, yaw = %s, w = %s, d = %s, sector = \"STU\" },   -- r37.3: the Sky Studio" % (
+        num(round(x, 3)), num(round(y, 3)), num(round(z, 3)), num(float(ST373["yaw"])), num(float(ST373["w"])),
+        num(float(ST373["d"]))))
 MON = (L.get("r15") or {}).get("monitoring")
 if MON:
     emit("    monitorDesks = {   -- the monitoring office's operator desks (the live staff monitor comes on at them)")

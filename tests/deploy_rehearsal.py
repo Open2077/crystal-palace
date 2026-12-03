@@ -43,7 +43,10 @@ import threading
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 FIXTURE = os.path.join(HERE, "fixtures", "deploy_r29_staging_start.log")
-OTHERS = ["xb_res_%02d" % i for i in range(1, 74)] + ["open77_remote_camera"]          # 74: 82 resources with the palace's 8
+# r37.3: with Open77's open77_interactions and open77_worldui (what the kit's VANTA//OS needs: running, sent to the games)
+OTHERS = ["xb_res_%02d" % i for i in range(1, 74)] + ["open77_remote_camera", "open77_interactions", "open77_worldui"]
+#                                                      76: 84 resources with the palace's 8
+SYS_CLIENT = ["open77_interactions", "open77_worldui"]
 # r30: the server runs r29 (NCART's and the Christmas set's packages with it); the kit adds the opera house's
 PALACE_BEFORE = ["crystal_palace_world", "crystal_palace_casino", "crystal_palace_lights", "crystal_palace_skyport",
                  "crystal_palace_ncart", "crystal_palace_xmas", "crystal_palace", "crystal_palace_games"]
@@ -58,12 +61,18 @@ def check(name, ok, detail=""):
 
 class Stub(http.server.BaseHTTPRequestHandler):
     players = 0
+    target = None
+    drop = ()
 
     def do_GET(self):
         if self.path.startswith("/query/v1/status"):
             body = {"status": "online", "numplayers": Stub.players}
         elif self.path.startswith("/resources/v1/set"):
-            body = {"resources": [{"name": n} for n in ["crystal_palace", "crystal_palace_games"] + OTHERS[:46]]}
+            # r37.3: Open77's world UI and its interactions run (client resources); the kit's VANTA//OS joins the set
+            # once it is installed
+            vos = Stub.target and os.path.isfile(os.path.join(Stub.target, "resources", "open77_vantaos", "open77.lua"))
+            names = ["crystal_palace", "crystal_palace_games"] + OTHERS[:46] + [n for n in SYS_CLIENT if n not in Stub.drop]
+            body = {"resources": [{"name": n} for n in names + (["open77_vantaos"] if vos else [])]}
         else:
             self.send_response(404)
             self.end_headers()
@@ -83,8 +92,8 @@ def started_lines(names, t="2026-11-28 18:28:33.900"):
     return "\n".join("%s +00:00 [INF] [resource:%s] started generation=1" % (t, n) for n in names)
 
 
-def r29_run():
-    return open(FIXTURE, encoding="utf-8").read().replace("@@OTHER_RESOURCES@@", started_lines(OTHERS))
+def r29_run(drop=()):
+    return open(FIXTURE, encoding="utf-8").read().replace("@@OTHER_RESOURCES@@", started_lines([n for n in OTHERS if n not in drop]))
 
 
 # r30's start lines where they differ from r29's (as the r30 server logs them in tests/run_tests.py's runs)
@@ -125,6 +134,22 @@ R36_OPERA = ("[crystal_palace] opera: 8970 seats to sit in (338 runs, 88 in the 
 R371_DJ = ("[crystal_palace] dj booth: 0.33.0: 3 of 3 anchor(s) for the screens' pages (sign.arrow.left, bucket 77, hidden in "
            "the screens' back boxes, streamed 90 m): left #401 at -14999.75 10485.05 15454.10; middle #402 at -14997.40 "
            "10485.05 15454.02; right #403 at -14995.05 10485.05 15454.10")
+# r37.3: the DJ booth's line with the shipped settings (media and world off), and the new modules' start lines, as their
+# code logs them in tests/run_tests.py's runs (VANTA//OS's consoles 3 s after the start)
+R373_DJ = ("[crystal_palace] dj booth: 0.33.0: no anchors and no world screens (config.djBooth.media and .world = false): the "
+           "booth's screens show the pictures in the Sky Studio's model")
+R373_LINES = ("[crystal_palace] money: purchases are paid from opx_infinity's cash account (started; nothing sold while it is "
+              "not running)",
+              "[crystal_palace] seats 0.35.0: 737 places to sit (343 benches, two each, the chair posture; 51 stools, the barsit "
+              "posture): E takes the nearest free one within 2.0 m, E again stands up",
+              "[crystal_palace] food 0.35.0: 6 venues, 30 dishes (a new stock: 20 of each); kept in the store; E at a venue's "
+              "order point opens its menu (within 3.0 m)",
+              "[crystal_palace] flights 0.35.0: the Orbital Air desk at -3564.8 384.0 32.9 (E within 2.6 m): Economy 250, "
+              "Business 750, First Class 2000; paid from opx_infinity's cash account (started; nothing sold while it is not "
+              "running); the hand scan 3.0 s, the launch 30 s at most")
+R373_VOS = ("[crystal_palace] vantaos 0.35.0: 5 consoles from the layout (palace_security_1, palace_monitoring_2, "
+            "palace_monitoring_3, palace_monitoring_4, palace_monitoring_5); open77_vantaos is started",
+            "[crystal_palace] vantaos: 5 of 5 consoles placed (crystal_palace started)")
 R36 = (("started 0.25.1: build r30,", "started 0.26.0: build r36,"), (", 169 sectors,", ", 182 sectors,"),
        ("lifts: 8 station lifts,", "lifts: 35 station lifts,"),
        ("lifts: 0 of 8 lifts adopted at start", "lifts: 2 of 35 lifts adopted at start"),
@@ -169,10 +194,11 @@ def kit_games_line(kit):
     raise RuntimeError("the kit's crystal_palace_games logged no start line: %s" % lines[-5:])
 
 
-def new_run(mutate=None, games_line=None):
+def new_run(mutate=None, games_line=None, vos=True, drop=()):
     """What the kit's crystal_palace logs as it starts: r29's start lines carried forward to r30 (r33: with NCART in
-    Night City's; r36: r36's, and the table games' line the kit's own code logs)."""
-    text = r29_run()
+    Night City's; r36: r36's, and the table games' line the kit's own code logs; r37.3: open77_vantaos started when the
+    kit installs it, and the palace's new modules' lines)."""
+    text = r29_run(drop)
     for a, b in (R32_TRACKS, ("0.24.0", "0.25.1"), ("build r29", "build r30"), (", 167 sectors,", ", 169 sectors,"), R30_NCART,
                  R33_CITY,
                  ("doors: 740 door(s) on the station", "doors: 730 door(s) on the station"),   # r36: NCART's entrances lifts
@@ -187,6 +213,7 @@ def new_run(mutate=None, games_line=None):
                  ("cctv view: on -- 16 camera(s), 16 with a body spot", "cctv view: on -- 19 camera(s), 19 with a body spot"),
                  ("2026-11-28 18:28:34.210 +00:00 [INF] [resource:crystal_palace_world] started generation=1",
                   "2026-11-28 18:28:34.194 +00:00 [INF] [resource:crystal_palace_theater] started generation=1\n"
+                  + ("2026-11-28 18:28:34.197 +00:00 [INF] [resource:open77_vantaos] started generation=1\n" if vos else "") +
                   "2026-11-28 18:28:34.210 +00:00 [INF] [resource:crystal_palace_world] started generation=1")):
         assert text.count(a) >= 1, a
         text = text.replace(a, b)
@@ -200,7 +227,11 @@ def new_run(mutate=None, games_line=None):
     assert n1 == 1 and n2 == 1, (n1, n2)
     text = re.sub(r"(?m)^(.*\[resource:crystal_palace\] )\[crystal_palace\] spawn menu: on -- .*$",
                   lambda m_: m_.group(0) + "\n" + m_.group(1) + R36_MUSIC + "\n" + m_.group(1) + R36_OPERA + "\n" +
-                  m_.group(1) + R371_DJ, text)
+                  m_.group(1) + R373_DJ + "".join("\n" + m_.group(1) + l_ for l_ in R373_LINES) +
+                  ("".join("\n" + m_.group(1) + l_ for l_ in R373_VOS) if vos else
+                   "\n" + m_.group(1) + "[crystal_palace] vantaos 0.35.0: 5 consoles from the layout (palace_security_1, "
+                   "palace_monitoring_2, palace_monitoring_3, palace_monitoring_4, palace_monitoring_5); open77_vantaos is "
+                   "missing"), text)
     if games_line:
         text, n3 = re.subn(r"(\[crystal_palace_games\] )crystal_palace_games [0-9.]+ \(tables .*", lambda m_: m_.group(1) + games_line,
                            text)
@@ -211,20 +242,21 @@ def new_run(mutate=None, games_line=None):
     return text
 
 
-def old_run():
+def old_run(drop=()):
     """What the earlier palace (r29) logged: the put-back's restart, and the run before the deploy."""
-    return r29_run() + "\n"
+    return r29_run(drop) + "\n"
 
 
 def sha(path):
     return hashlib.sha256(open(path, "rb").read()).hexdigest()
 
 
-def make_server(w, kit):
+def make_server(w, kit, drop=()):
     target = os.path.join(w, "opt", "open77-staging")
     res = os.path.join(target, "resources")
     os.makedirs(res)
-    for n in ["archivexl"] + OTHERS:
+    others = [n for n in OTHERS if n not in drop]
+    for n in ["archivexl"] + others:
         os.makedirs(os.path.join(res, n))
         open(os.path.join(res, n, "open77.lua"), "w").write('resource "%s"\nversion "%s"\n' % (n, "1.28.0" if n == "archivexl" else "1.0.0"))
     # the palace's earlier resources: the kit's own, their versions stepped back (what is in them does not matter here)
@@ -239,7 +271,7 @@ def make_server(w, kit):
         "identity": {"name": "Open77 Staging"},
         "network": {"port": 11840, "maximumPlayers": 1024},
         "resources": {"download": {"enabled": True, "listenUrl": "http://0.0.0.0:11841"},
-                      "load": ["archivexl"] + OTHERS + PALACE_BEFORE},
+                      "load": ["archivexl"] + others + PALACE_BEFORE},
     }
     open(os.path.join(target, "server.jsonc"), "w").write("// the stand-in server's config\n" + json.dumps(server_jsonc, indent=2) + "\n")
     open(os.path.join(target, "package-manifest.json"), "w").write('{"version": "2.50.0+op77.258"}\n')
@@ -247,7 +279,7 @@ def make_server(w, kit):
     open(srv, "w").write('#!/bin/bash\nfor a in "$@"; do [ "$a" = --check-config ] && { echo "Configuration valid (no listeners '
                          'started, no files changed). Log level: info."; exit 0; }; done\necho "stand-in: not a server"; exit 2\n')
     os.chmod(srv, 0o755)
-    open(os.path.join(target, "server.log"), "w").write(old_run())
+    open(os.path.join(target, "server.log"), "w").write(old_run(drop))
     return target
 
 
@@ -286,16 +318,17 @@ _TMPS = []      # r36: every rehearsal's stand-in server is removed at the end (
 atexit.register(lambda: [shutil.rmtree(d_, ignore_errors=True) for d_ in _TMPS])
 
 
-def rehearse(name, kit_tgz, mutate=None, players=0):
+def rehearse(name, kit_tgz, mutate=None, players=0, drop=()):
     w = tempfile.mkdtemp(prefix="cp-rehearsal-")
     _TMPS.append(w)
     kit = os.path.join(w, "kit")
     os.makedirs(kit)
     with tarfile.open(kit_tgz) as t:
         t.extractall(kit, filter="data")
-    target = make_server(w, kit)
-    open(os.path.join(w, "new_run.log"), "w").write(new_run(mutate, kit_games_line(kit)) + "\n")
-    open(os.path.join(w, "old_run.log"), "w").write(old_run())
+    target = make_server(w, kit, drop)
+    vos = os.path.isfile(os.path.join(kit, "resources", "open77_vantaos", "open77.lua")) and "open77_worldui" not in drop
+    open(os.path.join(w, "new_run.log"), "w").write(new_run(mutate, kit_games_line(kit), vos, drop) + "\n")
+    open(os.path.join(w, "old_run.log"), "w").write(old_run(drop))
     sc = os.path.join(w, "systemctl")
     open(sc, "w").write(SYSTEMCTL)
     os.chmod(sc, 0o755)
@@ -304,6 +337,7 @@ def rehearse(name, kit_tgz, mutate=None, players=0):
                                                          "resources/crystal_palace_ncart/open77.lua",
                                                          "resources/crystal_palace_xmas/open77.lua")}
     Stub.players = players
+    Stub.target, Stub.drop = target, tuple(drop)
     httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Stub)
     th = threading.Thread(target=httpd.serve_forever, daemon=True)
     th.start()
@@ -344,7 +378,7 @@ def main():
           and re.search(r"crystal_palace_theater: .*\[resource:crystal_palace_theater\] started", out),
           re.findall(r".*crystal_palace_theater.*", out)[:4])
     for want in ("doors: 730 door(s) on the station", "NCART", "players connected: 0", "check-config: exit 0 (valid)",
-                 "resources started: 83 (before: 82)", "Required mods: 7 declared",
+                 "resources started: 86 (before: 84)", "Required mods: 7 declared",
                  "city ncart: 2026-11-28 18:28:33.973 +00:00 [INF] [resource:crystal_palace] [crystal_palace] city: 0.31.0: 19 "
                  "stations, 6 lines",
                  "ncart trks: 2026-11-28 18:28:33.970 +00:00 [INF] [resource:crystal_palace] [crystal_palace] ncart: tracks: PL: "
@@ -372,13 +406,41 @@ def main():
                                    "the opera's seats (r36): 8970 seats to sit in", "the join spawn is off (r36",
                                    "in game (r36): every player who joins is offered the spawn menu")),
           re.findall(r".*(?:spawn menu|music|opera|join spawn).*", out)[:8])
-    check("...r37.1: the DJ booth's three props reported (the screens drawn the TV rooms' way), and what is new in game",
-          "the DJ booth's screens (r37.1): 0.33.0: 3 of 3 anchor(s) for the screens' pages" in out and
+    check("...r37.3: the DJ booth's screens with the shipped settings reported (nothing drawn over the Sky Studio's "
+          "pictures), and what r37.1 brought said in game",
+          "the DJ booth's screens (r37.3): 0.33.0: no anchors and no world screens" in out and
           "dj booth  : " in out and "in game (r37.1): the DJ booth's screens drawn the way the TV rooms draw" in out,
           re.findall(r".*(?:dj booth|DJ booth).*", out)[:4])
+    vk_ = re.search(r'^version "(.*)"', open(os.path.join(w, "kit", "resources", "open77_vantaos", "open77.lua")).read(), re.M).group(1)
+    check("...r37.3: VANTA//OS (open77_vantaos %s) installed and listed, its needs found running, its five consoles placed, "
+          "it is sent to players' games" % vk_,
+          os.path.isfile(os.path.join(target, "resources", "open77_vantaos", "open77.lua")) and '"open77_vantaos"' in load and
+          "VANTA//OS (r37.3): open77_interactions is running (resources.load: listed) on this server" in out and
+          "VANTA//OS (r37.3): open77_worldui is running (resources.load: listed) on this server" in out and
+          "vantaos   : 2026-11-28 18:28:34.197 +00:00 [INF] [resource:open77_vantaos] started" in out and
+          "VANTA//OS (r37.3): 5 of 5 consoles placed (crystal_palace started) -- 0.35.0: 5 consoles from the layout" in out and
+          "open77_vantaos is sent to players' games (r37.3" in out,
+          re.findall(r".*(?:VANTA|vantaos|consoles).*", out)[:8])
+    check("...r37.3: the seats, the Food Hall, Orbital Air and the purchases (opx_infinity's WRITERS said) reported; what is "
+          "new in game said",
+          all(k_ in out for k_ in ("the palace's seats (r37.3): 0.35.0: 737 places to sit",
+                                   "the Food Hall's vendors (r37.3): 0.35.0: 6 venues", "Orbital Air (r37.3): 0.35.0: the Orbital Air desk",
+                                   "the palace's purchases (r37.3): purchases are paid from opx_infinity's cash account (started;",
+                                   "EXPORTS.WRITERS", "in game (r37.3): the Sky Studio")),
+          re.findall(r".*\(r37\.3\).*", out)[:8])
     check("...r37.2: what is new in game said (mp3 and mp4 links, the base game's phone off, the staircases, walkways, monitors)",
           "in game (r37.2): the palace's music takes an mp3 or mp4 link too" in out and "the base game's phone off" in out,
           re.findall(r".*in game \(r37\.2\).*", out)[:2])
+
+    # r37.3: a server without Open77's world UI: VANTA//OS stays out (a warning), the palace goes in
+    code, out, target, before, w = rehearse("novos", kit_tgz, drop=("open77_worldui",))
+    load = open(os.path.join(target, "server.jsonc")).read()
+    check("r37.3: a server without open77_worldui: the kit deploys (exit 0, nothing put back), VANTA//OS left out with a "
+          "warning that says why",
+          code == 0 and "PUTTING IT BACK" not in out and not os.path.exists(os.path.join(target, "resources", "open77_vantaos"))
+          and '"open77_vantaos"' not in load and "WARNING: VANTA//OS (r37.3) is not installed: open77_worldui, which it needs, "
+          "is missing on this server" in out and "resources started: 84 (before: 83)" in out,
+          re.findall(r".*(?:VANTA|vantaos|PUTTING|resources started).*", out)[:6])
 
     # 2. a server whose doors differ from the kit's list: put back
     code, out, target, before, w = rehearse("doors", kit_tgz, mutate=[("doors: 730 door(s) on the station (r36)",
@@ -390,9 +452,10 @@ def main():
     after = {p: sha(os.path.join(target, p)) for p in before}
     check("...server.jsonc and the earlier crystal_palace, world, NCART and Christmas packages are back byte for byte",
           after == before, [p for p in before if before[p] != after[p]])
-    check("...the opera house's package (new in the kit) taken out again",
-          not any(os.path.exists(os.path.join(target, "resources", r)) for r in NEW_PKGS)
-          and '"crystal_palace_theater"' not in open(os.path.join(target, "server.jsonc")).read())
+    check("...the opera house's package and (r37.3) VANTA//OS (new in the kit) taken out again",
+          not any(os.path.exists(os.path.join(target, "resources", r)) for r in NEW_PKGS + ["open77_vantaos"])
+          and '"crystal_palace_theater"' not in open(os.path.join(target, "server.jsonc")).read()
+          and '"open77_vantaos"' not in open(os.path.join(target, "server.jsonc")).read())
 
     # 3. a package that does not start: put back (r30: the opera house's, new in the kit)
     code, out, target, before, w = rehearse("theater", kit_tgz, mutate=[(

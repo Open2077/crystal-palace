@@ -79,6 +79,12 @@ for r in crystal_palace_ncart crystal_palace_xmas crystal_palace_theater; do [ -
 RESOURCES=(crystal_palace_world crystal_palace_casino crystal_palace_lights crystal_palace_skyport ${EXTRA_PKGS[@]+"${EXTRA_PKGS[@]}"} crystal_palace crystal_palace_games)
 # Sent to players' games on purpose (client scripts, no dependencies). Everything else must stay server only.
 CLIENT_OK=(crystal_palace crystal_palace_games)
+# r37.3: VANTA//OS (Open2077's open77_vantaos, MIT: the kit's resources/open77_vantaos) on the palace's four operator
+# desks and the maintenance level's security desk. A client resource with a dependency: open77_worldui (Open77's own,
+# which depends on open77_interactions). It goes in only when both run on this server, or are on it to list, and never
+# beside an open77_vantaos the server has of its own (two resources of one name stop both); step 2 decides.
+VOS=open77_vantaos; VOS_DEPS=(open77_interactions open77_worldui); VOS_KIT=0; VOS_INSTALL=0; VOS_LIST=(); VOS_CLIENT_OK=""
+[ -f "$KIT/resources/$VOS/open77.lua" ] && VOS_KIT=1
 
 mkdir -p "$LOGDIR"
 LOG="$LOGDIR/deploy-$TS.log"
@@ -148,6 +154,13 @@ for r in "${CLIENT_OK[@]}"; do
   grep -Eq '^[[:space:]]*client_script' "$KIT/resources/$r/open77.lua" || fail "$r has no client_script; it would be refused as a client resource"
 done
 log "client resources in the kit: ${CLIENT_OK[*]} (no dependencies)"
+if [ "$VOS_KIT" = 1 ]; then
+  grep -Eq '^[[:space:]]*client_script' "$KIT/resources/$VOS/open77.lua" || fail "$VOS has no client_script"
+  vos_deps="$(sed -n 's/^[[:space:]]*dependency "\([a-z0-9_]*\).*$/\1/p' "$KIT/resources/$VOS/open77.lua" | tr '\n' ' ')"
+  [ "$vos_deps" = "open77_worldui " ] || fail "$VOS depends on '${vos_deps% }' (the kit expects open77_worldui alone)"
+  grep -Eq '^auto_start true$' "$KIT/resources/$VOS/open77.lua" || fail "$VOS would not start on its own (auto_start)"
+  log "kit: $VOS $(sed -n 's/^version "\(.*\)"/\1/p' "$KIT/resources/$VOS/open77.lua") (r37.3: VANTA//OS for the palace's desks; it needs open77_worldui and open77_interactions, Open77's own)"
+fi
 # r29: the station list's NCART and Christmas set draw their trains with meshes from their own world packages: a kit
 # without those packages would install a palace whose games cannot draw them -- nothing is changed
 if [ "${KIT_NCART_STATIONS:-0}" -gt 0 ] && [ ! -f "$KIT/resources/crystal_palace_ncart/open77.lua" ]; then
@@ -283,6 +296,57 @@ print("not a list" if not isinstance(load, list) else "excluded" if "!" + n in l
   fi
 fi
 
+# r37.3: a system resource the palace needs: "running (<rule>)" when it runs now (sent to players' games, or started in
+# this run's log), else its resources.load rule ("not listed", "listed", "excluded", ...), or "missing" (not on the server)
+sys_res_state() {
+  local n="$1" f rule run=no cur
+  f="$(find "$TARGET/resources" -maxdepth 3 -type f -path "*/$n/open77.lua" 2>/dev/null | head -n 1 || true)"
+  case " $CLIENT_BEFORE " in *" $n "*) run=yes ;; esac
+  if [ "$run" = no ]; then
+    cur="$(serverlog_current_run || true)"
+    if grep -a -q -E "\[resource:$n\] started" <<<"$cur"; then run=yes; fi
+  fi
+  rule="$(python3 -B -c '
+import sys
+sys.path.insert(0, sys.argv[1])
+import jsonc_load_rule as j
+load = (j.parse(open(sys.argv[2]).read()).get("resources") or {}).get("load")
+n = sys.argv[3]
+print("not a list" if not isinstance(load, list) else "excluded" if "!" + n in load else "listed" if n in load else "not listed")
+' "$KIT/tools" "$TARGET/server.jsonc" "$n" 2>/dev/null || echo unreadable)"
+  if [ "$run" = yes ]; then echo "running (resources.load: $rule)"
+  elif [ -z "$f" ]; then echo "missing"
+  else echo "$rule"; fi
+  return 0
+}
+if [ "$VOS_KIT" = 1 ]; then
+  vos_why=""
+  # an open77_vantaos of the server's own (any folder whose manifest names it; the kit's earlier copy is the kit's)
+  vos_other="$(find "$TARGET/resources" -maxdepth 4 -type f -name open77.lua -print0 2>/dev/null | xargs -0 -r grep -l -E '^resource "open77_vantaos"' 2>/dev/null | grep -v -x -F "$TARGET/resources/$VOS/open77.lua" | head -n 1 || true)"
+  if [ -n "$vos_other" ]; then
+    vos_why="the server has an open77_vantaos of its own (${vos_other#"$TARGET"/}): the kit's copy stays out (two resources of one name stop both)"
+  else
+    for d in "${VOS_DEPS[@]}"; do
+      st="$(sys_res_state "$d")"
+      case "$st" in
+        running*) log "VANTA//OS (r37.3): $d is $st on this server" ;;
+        "not listed") VOS_LIST+=("$d"); log "VANTA//OS (r37.3): $d is on this server but not loaded: step 4 lists it in resources.load (Open77's own)" ;;
+        *) vos_why="$d, which it needs, is $st on this server"; break ;;
+      esac
+    done
+  fi
+  if [ -z "$vos_why" ]; then
+    VOS_INSTALL=1
+    VOS_CLIENT_OK="$VOS${VOS_LIST[@]+ ${VOS_LIST[*]}}"
+    vos_res=()
+    for r in "${RESOURCES[@]}"; do [ "$r" = crystal_palace ] && vos_res+=("$VOS"); vos_res+=("$r"); done
+    RESOURCES=("${vos_res[@]}")
+    log "VANTA//OS (r37.3): $VOS goes in with the palace (resources/$VOS, listed in resources.load): the consoles on the operators' and the security desks"
+  else
+    log "WARNING: VANTA//OS (r37.3) is not installed: $vos_why -- the palace's desks stand without their consoles; nothing else depends on it"
+  fi
+fi
+
 # ---------------------------------------------------------------- 3. backup
 BACKUP="$TARGET/.crystal-palace-backup/$TS"
 log "step 3/6: backup to $BACKUP"
@@ -356,12 +420,18 @@ for r in "${RESOURCES[@]}"; do
 done
 if [ "$CCTV_ENABLE" = 1 ]; then
   if python3 -B "$KIT/tools/jsonc_load_rule.py" add "$TARGET/server.jsonc" "$CCTV_PROVIDER"; then
+    echo "$CCTV_PROVIDER" >> "$BACKUP/listed.list"
     log "resources.load: $CCTV_PROVIDER listed (r28b: the CCTV's service, Open77's own)"
   else
     CCTV_ENABLE=0; CLIENT_EXTRA_OK=""
     log "WARNING: could not list $CCTV_PROVIDER in resources.load (above; nothing written): the CCTV's screens stay dark"
   fi
 fi
+for d in ${VOS_LIST[@]+"${VOS_LIST[@]}"}; do
+  python3 -B "$KIT/tools/jsonc_load_rule.py" add "$TARGET/server.jsonc" "$d" || put_back "could not list $d in resources.load (VANTA//OS needs it)"
+  echo "$d" >> "$BACKUP/listed.list"
+  log "resources.load: $d listed (r37.3: VANTA//OS needs it; Open77's own)"
+done
 sha256sum "$TARGET/server.jsonc" | cut -d' ' -f1 > "$BACKUP/post-deploy-server.jsonc.sha256"
 MAINPID="$("$SYSTEMCTL" show -p MainPID --value "$UNIT" 2>/dev/null || echo 0)"
 # r28 fix: the check runs the binary the service runs, found from its process (an op77.258 server is one executable,
@@ -481,6 +551,25 @@ if [ -z "$djline" ] && [ -f "$KIT/resources/crystal_palace/server/djbooth.lua" ]
     [ -z "$djline" ] || break
   done
 fi
+# r37.3: the palace's seats (benches, the Food Hall's stools), the Food Hall's vendors, Orbital Air's desk, what pays for
+# them, and VANTA//OS (open77_vantaos's start, and the consoles crystal_palace places through it 3 s after its start,
+# or 1 s after open77_vantaos starts: up to 12 s more)
+seatsline="$(grep -a -m1 -E '\[crystal_palace\] seats [0-9.]+: [0-9]+ places to sit' <<<"$out" || true)"
+foodline="$(grep -a -m1 -E '\[crystal_palace\] food [0-9.]+: ' <<<"$out" || true)"
+flightsline="$(grep -a -m1 -E '\[crystal_palace\] flights [0-9.]+: ' <<<"$out" || true)"
+moneyline="$(grep -a -m1 -E '\[crystal_palace\] money: ' <<<"$out" || true)"
+vosline="$(grep -a -m1 -E "\[resource:$VOS\] (started|failed)" <<<"$out" || true)"
+vantaosline="$(grep -a -m1 -E '\[crystal_palace\] vantaos [0-9.]+: ' <<<"$out" || true)"
+vosplaced="$( { grep -a -E '\[crystal_palace\] vantaos: [0-9]+ of [0-9]+ consoles placed' <<<"$out" || true; } | tail -n 1)"
+if [ "$VOS_INSTALL" = 1 ] && [ -z "$vosplaced" ]; then
+  for _ in 1 2 3 4; do
+    sleep 3
+    out="$(serverlog_since_start)"
+    vosplaced="$( { grep -a -E '\[crystal_palace\] vantaos: [0-9]+ of [0-9]+ consoles placed' <<<"$out" || true; } | tail -n 1)"
+    [ -z "$vosplaced" ] || break
+  done
+  [ -n "$vosline" ] || vosline="$(grep -a -m1 -E "\[resource:$VOS\] (started|failed)" <<<"$out" || true)"
+fi
 [ -n "$cctvline" ] || cctvline="$(grep -a -m1 -E '\[crystal_palace\] cctv: (on|OFF \(config\.cctv\.enabled\)) -- [0-9]+ camera\(s\)' <<<"$out" || true)"
 [ -n "$provline" ] || provline="$(grep -a -m1 -E "\[resource:$CCTV_PROVIDER\] (started|failed)" <<<"$out" || true)"
 cctvsetup="$(grep -a -m1 -E '\[crystal_palace\] cctv: set up \(' <<<"$out" || true)"
@@ -533,6 +622,12 @@ log "spawn docks: ${spawndocksline:-<not seen>}"
 log "spawn menu: ${menuline:-<not seen>}"
 log "music     : ${musicline:-<not seen>}"
 log "opera     : ${operaline:-<not seen>}"
+[ ! -f "$KIT/resources/crystal_palace/server/seats.lua" ] || log "seats r37.3: ${seatsline:-<not seen>}"
+[ ! -f "$KIT/resources/crystal_palace/server/food.lua" ] || log "food      : ${foodline:-<not seen>}"
+[ ! -f "$KIT/resources/crystal_palace/server/flights.lua" ] || log "flights   : ${flightsline:-<not seen>}"
+[ ! -f "$KIT/resources/crystal_palace/server/money.lua" ] || log "money     : ${moneyline:-<not seen>}"
+[ "$VOS_INSTALL" = 0 ] || log "vantaos   : ${vosline:-<not seen>}"
+[ "$VOS_INSTALL" = 0 ] || log "consoles  : ${vosplaced:-${vantaosline:-<not seen>}}"
 [ ! -f "$KIT/resources/crystal_palace/server/djbooth.lua" ] || log "dj booth  : ${djline:-<not seen>}"
 log "cctv      : ${cctvline:-<not seen>}"
 [ "$CCTV_ENABLE" = 0 ] || log "cctv svc  : ${provline:-<not seen>}"
@@ -556,12 +651,17 @@ fi
 # failed to load shows its error here, not only its missing line below.
 errs="$(grep -a -E '\[resource:crystal_palace(_world|_casino|_lights|_skyport|_ncart|_xmas|_theater|_games)?\] script error|\[(ERR|FTL)\] \[resource:crystal_palace(_world|_casino|_lights|_skyport|_ncart|_xmas|_theater|_games)?\]' <<<"$out" | redact || true)"
 [ -z "$errs" ] || { printf '%s\n' "$errs" | tail -n 20 | sed 's/^/    | /'; put_back "the station's resources logged errors (lines above)"; }
+if [ "$VOS_INSTALL" = 1 ]; then
+  vos_errs="$(grep -a -E "\[resource:$VOS\] script error|\[(ERR|FTL)\] \[resource:$VOS\]" <<<"$out" | redact || true)"
+  [ -z "$vos_errs" ] || { log "WARNING: $VOS logged errors (kept: the palace does not depend on it):"; printf '%s\n' "$vos_errs" | tail -n 8 | sed 's/^/    | /'; }
+fi
 [ -n "$listening" ] || put_back "the server did not report listening within ${WAIT_SECONDS}s"
 grep -q 'started' <<<"$world" || put_back "crystal_palace_world did not start"
 grep -q 'started' <<<"$casino" || put_back "crystal_palace_casino did not start"
 grep -q 'started' <<<"$lights" || put_back "crystal_palace_lights did not start"
 grep -q 'started' <<<"$skyport" || put_back "crystal_palace_skyport did not start"
 for r in ${EXTRA_PKGS[@]+"${EXTRA_PKGS[@]}"}; do grep -q 'started' <<<"${PKG_SEEN[$r]:-}" || put_back "$r did not start"; done
+[ "$VOS_INSTALL" = 0 ] || grep -q 'started' <<<"$vosline" || put_back "$VOS did not start (VANTA//OS, r37.3)"
 grep -q 'started' <<<"$travel" || put_back "crystal_palace did not start"
 grep -q 'started' <<<"$games" || put_back "crystal_palace_games did not start"
 # the table games' start line names how many tables they run: no line = it failed to load; another count = another
@@ -752,9 +852,43 @@ fi
 if [ -f "$KIT/resources/crystal_palace/server/djbooth.lua" ]; then
   case "$djline" in
     *": 3 of 3 anchor(s) "*) log "the DJ booth's screens (r37.1): ${djline##*dj booth: }" ;;
+    *"no anchors and no world screens"*) log "the DJ booth's screens (r37.3): ${djline##*dj booth: }" ;;
     "") log "WARNING: crystal_palace's DJ booth logged no line in 9 s (server/djbooth.lua failed to load?): the games draw the booth's screens as world screens" ;;
     *) log "WARNING: the DJ booth's screens: ${djline##*dj booth: } -- the games draw a screen without its prop as a world screen" ;;
   esac
+fi
+if [ -f "$KIT/resources/crystal_palace/server/seats.lua" ]; then
+  case "$seatsline" in
+    "") log "WARNING: crystal_palace's seats did not log their start line (r37.3, server/seats.lua): nobody can sit on the benches or the Food Hall's stools" ;;
+    *) log "the palace's seats (r37.3): ${seatsline##*] seats }" ;;
+  esac
+fi
+if [ -f "$KIT/resources/crystal_palace/server/food.lua" ]; then
+  case "$foodline" in
+    "") log "WARNING: crystal_palace's Food Hall did not log its start line (r37.3, server/food.lua): its vendors sell nothing" ;;
+    *) log "the Food Hall's vendors (r37.3): ${foodline##*] food }" ;;
+  esac
+fi
+if [ -f "$KIT/resources/crystal_palace/server/flights.lua" ]; then
+  case "$flightsline" in
+    "") log "WARNING: crystal_palace's Orbital Air desk did not log its start line (r37.3, server/flights.lua): no flights to the palace" ;;
+    *) log "Orbital Air (r37.3): ${flightsline##*] flights }" ;;
+  esac
+fi
+if [ -f "$KIT/resources/crystal_palace/server/money.lua" ]; then
+  case "$moneyline" in
+    *"paid from free ("*) log "WARNING: the palace's purchases (r37.3): ${moneyline##*money: } -- food and flights cost nothing here" ;;
+    *"(started;"*) log "the palace's purchases (r37.3): ${moneyline##*money: } -- opx_infinity takes money only for the resources in its EXPORTS.WRITERS (config/server.lua): crystal_palace must be one of them, else every sale is refused (each refusal says so in this log)" ;;
+    "") log "WARNING: crystal_palace's purchases did not log their start line (r37.3, server/money.lua)" ;;
+    *) log "WARNING: the palace's purchases (r37.3): ${moneyline##*money: } -- the RP framework is not running: nothing is sold until it does" ;;
+  esac
+fi
+if [ "$VOS_INSTALL" = 1 ]; then
+  if [[ "$vosplaced" =~ vantaos:\ ([0-9]+)\ of\ ([0-9]+)\ consoles\ placed ]] && [ "${BASH_REMATCH[1]}" = "${BASH_REMATCH[2]}" ]; then
+    log "VANTA//OS (r37.3): ${vosplaced##*vantaos: } -- ${vantaosline##*] vantaos }"
+  else
+    log "WARNING: VANTA//OS's consoles (r37.3): ${vosplaced:-${vantaosline:-crystal_palace logged nothing about them}} (/cp_vantaos place tries again)"
+  fi
 fi
 if [ -f "$KIT/resources/crystal_palace/server/opera.lua" ]; then
   case "$operaline" in
@@ -846,7 +980,7 @@ if [ -n "$CLIENT_BEFORE" ] && [ -n "$CLIENT_AFTER" ]; then
   added=""; removed=""
   set -f
   for n in $CLIENT_AFTER; do
-    case " $CLIENT_BEFORE ${CLIENT_OK[*]} $CLIENT_EXTRA_OK " in *" $n "*) ;; *) added="$added $n" ;; esac
+    case " $CLIENT_BEFORE ${CLIENT_OK[*]} $CLIENT_EXTRA_OK $VOS_CLIENT_OK " in *" $n "*) ;; *) added="$added $n" ;; esac
   done
   for n in $CLIENT_BEFORE; do case " $CLIENT_AFTER " in *" $n "*) ;; *) removed="$removed $n" ;; esac; done
   set +f
@@ -856,8 +990,14 @@ else
   log "WARNING: could not read the resource set sent to players (${SET_URL}); join once to check"
 fi
 for r in "${RESOURCES[@]}"; do
-  case " ${CLIENT_OK[*]} " in *" $r "*) continue ;; esac
+  case " ${CLIENT_OK[*]} $VOS_CLIENT_OK " in *" $r "*) continue ;; esac
   case " $CLIENT_AFTER " in *" $r "*) put_back "$r is sent to players' games; it must stay server only" ;; esac
+done
+for n in $VOS_CLIENT_OK; do
+  case " $CLIENT_AFTER " in
+    *" $n "*) log "$n is sent to players' games (r37.3: VANTA//OS on the palace's desks)" ;;
+    *) [ -z "$CLIENT_AFTER" ] || log "WARNING: $n is not in the set sent to players' games: VANTA//OS's consoles do not show" ;;
+  esac
 done
 [ -z "$CLIENT_EXTRA_OK" ] || case " $CLIENT_AFTER " in
   *" $CLIENT_EXTRA_OK "*) log "$CLIENT_EXTRA_OK is sent to players' games now (r28b: listed for the CCTV; it draws only for staff in the dome)" ;;
@@ -882,7 +1022,9 @@ if [ -f "$KIT/resources/crystal_palace/server/music.lua" ]; then
   log "in game (r36.4): the base game's trains looked for only by the city's NCART rails (60 m), one look every 2.5 s (each look is the engine's whole targeting search: r36.3 made two every half second within 300 m); the Christmas glows no longer switched (each switch made a light entity again: 160 a minute on the Sky Deck); the palace's music comes back when YouTube stops (error 5 at the palace's place in a long mix: played from its start instead)"
   log "in game (r36.5): the base game's trains watched for by rays across the city's NCART rails -- the vehicle scan (the engine's whole targeting search: the stutter by the stations) only when a ray finds a vehicle there, and a check now and then (/cp_vanilla shows the watch); the palace's music silent until it plays at the palace's place (no start-then-jump), its page painted 30 times a second, a floor's change held 3 s"
   log "in game (r37): the Head Admin Dome's DJ booth -- a club stage where the audio console stood, three screens on its truss (what plays where you stand, the visualizer, the palace's places; staff: E at the DJ's spot or /cp_music; /cp_djbooth says how they are); each place's own sound (an equalizer preset per sector, floor or palace, set in the staff's panel: heard once the game's Open77 applies page sound effects); every lift landing, the Grand, North and West Lifts' portals, every sliding door and storefront framed, the lifts' shafts clad"
-  log "in game (r37.1): the DJ booth's screens drawn the way the TV rooms draw their televisions (a page on a prop the server hides in each screen; the world screens for a game that cannot): never black -- a game that cannot draw one says so on screen, and every game's screens are in this server's log ('[crystal_palace] dj booth: <player> ...'); the deck at the booth's panel: Add to queue, Skip, Back, Remove, Empty the queue (also /cp_music <place> queue <link> | skip | back), the server moving every game on to the next song together; UP NEXT on the booth's middle screen"  log "in game (r37.2): the palace's music takes an mp3 or mp4 link too (a direct https link to the file: played by every game's music page, an mp4 it cannot decode through the game's own decoder; queued, skipped and named on the DJ booth's screens like a YouTube link); the base game's phone off (its HUD row hidden, and a client mod that brings the base game's missions back told by its own switch to hand them back: no more calls or texts -- /cp_vanilla shows it); every staircase closed (no seeing through its frame), the lifts' walkways clear, the desk monitors facing their chairs, no gold rods in the Head Admin Dome, its lounge sofa out of the palm"
+  log "in game (r37.1): the DJ booth's screens drawn the way the TV rooms draw their televisions (a page on a prop the server hides in each screen; the world screens for a game that cannot): never black -- a game that cannot draw one says so on screen, and every game's screens are in this server's log ('[crystal_palace] dj booth: <player> ...'); the deck at the booth's panel: Add to queue, Skip, Back, Remove, Empty the queue (also /cp_music <place> queue <link> | skip | back), the server moving every game on to the next song together; UP NEXT on the booth's middle screen"
+  log "in game (r37.2): the palace's music takes an mp3 or mp4 link too (a direct https link to the file: played by every game's music page, an mp4 it cannot decode through the game's own decoder; queued, skipped and named on the DJ booth's screens like a YouTube link); the base game's phone off (its HUD row hidden, and a client mod that brings the base game's missions back told by its own switch to hand them back: no more calls or texts -- /cp_vanilla shows it); every staircase closed (no seeing through its frame), the lifts' walkways clear, the desk monitors facing their chairs, no gold rods in the Head Admin Dome, its lounge sofa out of the palm"
+  log "in game (r37.3): the Sky Studio -- the DJ booth moved out of the Head Admin Dome into a staff-only glass studio on the Sky Deck (its screens' pictures in its own model, fixed to the frame); the resort's pools gone but the long infinity pool; 25 infinity water falls round the Galleria Casino; the arrival docks' checkpoints framed, red scanner lines in every gate; no map board under the Christmas tree; the CCTV wall's screens show their cameras' pictures; every lift landing's doorway clear; no occluders on the walkways; the Food Hall's six vendors (E at a counter: the menu, paid in eddies; staff stock and price each dish), TVs over the booths and stools to sit on; E on a bench or a stool sits down (the opera's seats fixed: on the seat, not above it); VANTA//OS on the operators' desks and the security desk (its screen on game 2.5); Orbital Air's desk at NCX (E: a ticket to the palace, a hand scan, the launch seen from the ground, then aboard a docked shuttle, seated)"
 fi
 if [ -f "$KIT/resources/crystal_palace/server/opera.lua" ]; then
   log "in game (r36): the Holo Opera House -- E at a seat sits down (E again stands up), an aisle down the middle, a lift in each tower; NCART: a lift down to every platform; the slot machines in the Galleria Casino (four games); the Medbay's rooms and the Palace Core's engineering; /palacemap shows each level in 3D"

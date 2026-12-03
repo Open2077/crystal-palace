@@ -224,7 +224,7 @@ local function sitDown(f)
     f.sitTries = (f.sitTries or 0) + 1
     local tries = tonumber(seatCfg.sitTries) or 4
     local s = SEATS[f.seat]
-    local handle, anchorOrErr = sit(f.player, s, (flightSeconds(f.dir) + 60) * 1000)
+    local handle, anchorOrErr = sit(f.player, s, f.held and 600000 or (flightSeconds(f.dir) + 60) * 1000)
     if not handle then
         local reason = tostring(anchorOrErr)
         if SIT_AGAIN[reason:match("^[%w_]+") or ""] and f.sitTries < tries then
@@ -238,8 +238,13 @@ local function sitDown(f)
         return
     end
     f.playback = handle
-    log("shuttle #%d: player %d sits down in seat %s (chair posture at %s, facing %.0f; playback %s)", f.id, f.player,
-        s.name, fmtPos(anchorOrErr), s.yaw, handle)
+    log("shuttle #%d: player %d sits down in seat %s (chair posture at %s, facing %.0f; playback %s)%s", f.id, f.player,
+        s.name, fmtPos(anchorOrErr), s.yaw, handle, f.held and ": held until they stand up (E)" or "")
+    if f.held then
+        -- r37.3: the booked flight's arrival: E stands them up (client/seats.lua asks; server/seats.lua passes it here)
+        TriggerClientEvent("crystal_palace:seats:state", f.player, { seated = true, label = "seat " .. tostring(s.name) .. ", CP-7",
+                                                                      kind = "shuttle" })
+    end
 end
 
 local function standUp(f, why)
@@ -272,7 +277,14 @@ AddEventHandler("onPlayerAnimationChanged", function(playerId, state)
         and (f.sitTries or 0) < (tonumber(seatCfg.sitTries) or 4)
     log("shuttle #%d: player %d is no longer seated in seat %s (%s)%s", f.id, id, f.seatName or "?", reason,
         retry and ": sitting them down again" or "")
-    if retry then SetTimeout(1000, function() sitDown(f) end) end
+    if retry then SetTimeout(1000, function() sitDown(f) end) return end
+    if f.held then
+        -- r37.3: the booked flight's arrival is over once they are up
+        TriggerClientEvent("crystal_palace:seats:state", id, { seated = false, why = reason })
+        flights[id] = nil
+        standUp(f, reason)
+        record(f, "stood up (" .. reason .. ")")
+    end
 end)
 
 -- ------------------------------------------------------------------ boarding and flight
@@ -475,6 +487,72 @@ local function board(playerId)
     return true
 end
 CrystalPalace.boardShuttle = board
+
+-- ------------------------------------------------------------------ r37.3: a booked flight's arrival
+-- server/flights.lua: after the launch, the passenger is taken aboard a shuttle cabin docked at the Sky Port (the docks in
+-- turn, a free seat), sat down in their seat and left there -- the flight is over: E (client/seats.lua -> server/seats.lua
+-- -> CrystalPalace.shuttleStandUp) or walking off stands them up, and they walk out through the airlock. onDone(true, nil,
+-- { dock, seat, cabin }) once they are aboard (seated or, without seats, standing in the aisle), onDone(false, why) if not.
+local function arrive(playerId, opts, onDone)
+    playerId = tonumber(playerId)
+    if not playerId or playerId == 0 then return false, "in game only" end
+    if flights[playerId] then return false, "already aboard flight #" .. flights[playerId].id end
+    local f = { id = nextId, player = playerId, dir = "booked", started = GetGameTimer(), held = true,
+                from = type(opts) == "table" and opts.from or "a booked flight" }
+    nextId = nextId + 1
+    flights[playerId] = f
+    f.dock = pickDock("up", nil).n
+    local seatsOk, seatsWhy = seatsReady()
+    if seatsOk then
+        f.seat = takeSeat(f, f.dock)
+        if f.seat then f.dock = SEATS[f.seat].dock or f.dock end
+        f.seatName = f.seat and SEATS[f.seat].name or nil
+    elseif seatNote ~= seatsWhy then
+        seatNote = seatsWhy
+        log("shuttle: %s: the booked passenger stands in the aisle", seatsWhy)
+    end
+    local dc = dockOf(f.dock)
+    local dest = f.seat and { pos = SEATS[f.seat].aisle, bucket = cfg.bucket, label = "the shuttle cabin (seat " .. f.seatName .. ")" }
+        or { pos = dc.cabin, bucket = cfg.bucket, label = ("the shuttle cabin (dock %d)"):format(f.dock) }
+    log("shuttle #%d: player %d's booked flight (%s) arrives: dock %d's shuttle, %s", f.id, playerId, tostring(f.from), f.dock,
+        f.seat and ("seat " .. f.seatName) or "standing")
+    local started = false
+    local ok, reason = CrystalPalace.travel(playerId, dest, "shuttle #" .. f.id .. " booked arrival", function(placed, why)
+        if not started or flights[playerId] ~= f then return end
+        if not placed then
+            log("shuttle #%d: player %d's booked arrival failed: %s", f.id, playerId, tostring(why))
+            over(f, "booked arrival failed: " .. tostring(why))
+            if onDone then onDone(false, why) end
+            return
+        end
+        lastFlight[playerId] = GetGameTimer()
+        if f.seat then sitDown(f) else flights[playerId] = nil record(f, "aboard, standing") end
+        log("shuttle #%d: player %d is aboard dock %d's shuttle after %.1f s", f.id, playerId, f.dock,
+            (GetGameTimer() - f.started) / 1000)
+        if onDone then onDone(true, nil, { dock = f.dock, seat = f.seatName, cabin = dc.cabin }) end
+    end, { settleMs = 30000 })
+    started = ok == true
+    if not ok then
+        log("shuttle #%d: player %d's booked arrival refused: %s", f.id, playerId, tostring(reason))
+        over(f, "booked arrival refused: " .. tostring(reason))
+        return false, reason
+    end
+    return true
+end
+CrystalPalace.shuttleArrive = arrive
+
+--- r37.3: stand a booked passenger up (E): true if they were held in a seat.
+function CrystalPalace.shuttleStandUp(playerId, why)
+    playerId = tonumber(playerId)
+    local f = playerId and flights[playerId]
+    if not f or not f.held then return false end
+    flights[playerId] = nil
+    standUp(f, why or "E")
+    record(f, "stood up (" .. tostring(why or "E") .. ")")
+    TriggerClientEvent("crystal_palace:seats:state", playerId, { seated = false, why = why or "E" })
+    notify(playerId, "info", "Welcome to the Crystal Palace. The airlock is at the front of the cabin.", 6000)
+    return true
+end
 
 local function shuttleCommand(source, _, raw)
     local ok, reason = board(source)
