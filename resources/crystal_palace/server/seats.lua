@@ -15,11 +15,14 @@
 -- the posture ending (walking off, its time running out), or leaving the server.
 -- Logged: every sit and stand (who, which place, where, the anchor), every refusal and why; /cp_seats prints who sits
 -- where and the counts.
+-- r37.6 (0.36.0): the Sky Studio's six club chairs (the layout's studio.chairs) are places too, at the height the studio
+-- stands at now (up, or down in its pit: server/studio.lua's state) and none while it rides; whoever sits in one is stood
+-- up before it moves (CrystalPalace.seatsStudioMoves, from server/studio.lua).
 local cfg = CrystalPalace.config
 local scfg = cfg.seats or {}
 local log, notify, fmtPos = CrystalPalace.log, CrystalPalace.notify, CrystalPalace.fmtPos
 local L = CrystalPalace.layout or {}
-local VERSION = "0.35.0"
+local VERSION = "0.36.0"
 
 local enabled = scfg.enabled ~= false
 local REACH = tonumber(scfg.reach) or 2.0                -- the place's anchor this close to the player (horizontally) ...
@@ -68,6 +71,34 @@ do
         nStool = nStool + 1
     end
 end
+-- r37.6: the Sky Studio's chairs (its frame: x, y, the way a sitter faces): their places move with it
+local nStudio = 0
+local STU = type(L.studio) == "table" and L.studio or nil
+do
+    if STU and type(STU.chairs) == "table" then
+        local a0 = math.rad(tonumber(STU.yaw) or 0)
+        local c0, s0 = math.cos(a0), math.sin(a0)
+        for i, ch in ipairs(STU.chairs) do
+            local hd = ((tonumber(STU.yaw) or 0) + ch[3]) % 360.0
+            local a = math.rad(hd)
+            local x, y = STU.x + c0 * ch[1] - s0 * ch[2], STU.y + s0 * ch[1] + c0 * ch[2]
+            -- the seat 5 cm in front of the chair's middle, facing the way the chair faces
+            add({ key = ("studio:%d"):format(i), kind = "chair", x = x - math.sin(a) * 0.05, y = y + math.cos(a) * 0.05,
+                  z = STU.floor, heading = hd, label = ("a chair in the Sky Studio (%d)"):format(i), profile = BENCH_PROFILE,
+                  studio = i })
+            nStudio = nStudio + 1
+        end
+    end
+end
+--- a place's height now: the studio's chairs where the studio stands (nil while it rides: nobody sits down then)
+local function placeZ(p)
+    if not p.studio then return p.z end
+    local SS = CrystalPalace.studioServer
+    local st = SS and SS.state and SS.state() or "up"
+    if st == "up" then return p.z end
+    if st == "down" then return p.z - (tonumber(STU.drop) or 0) end
+    return nil
+end
 if #PLACES == 0 then enabled = false end
 
 local taken = {}             -- place key -> player
@@ -84,7 +115,8 @@ local function nearestFree(pos)
         for dy = -1, 1 do
             for _, i in ipairs(GRID[(gx + dx) .. ":" .. (gy + dy)] or {}) do
                 local p = PLACES[i]
-                if not taken[p.key] and math.abs((pos.z or p.z) - p.z) <= REACH_DZ then
+                local pz = placeZ(p)
+                if pz and not taken[p.key] and math.abs((pos.z or pz) - pz) <= REACH_DZ then
                     local d = math.sqrt((p.x - pos.x) ^ 2 + (p.y - pos.y) ^ 2)
                     if d <= REACH and (not bd or d < bd) then best, bd = p, d end
                 end
@@ -123,7 +155,14 @@ local function sitDown(pid)
         return
     end
     st.tries = st.tries + 1
-    local anchor = { x = p.x, y = p.y, z = p.z }
+    local pz = placeZ(p)
+    if not pz then
+        sitting[pid], taken[p.key] = nil, nil
+        log("seats: player %d cannot sit on %s: the Sky Studio is moving", pid, p.label)
+        notify(pid, "info", "The Sky Studio is moving -- sit down when it stops.", 3500)
+        return
+    end
+    local anchor = { x = p.x, y = p.y, z = pz }
     local okCall, state, err = pcall(A.playAt, pid, p.profile, anchor, p.heading, {
         loop = true, durationMs = SIT_MS, arrivalRadius = ARRIVE })
     if okCall and type(state) == "table" and state.playbackId ~= nil then
@@ -175,6 +214,19 @@ local function standUp(pid, why, ended, back)
     return true
 end
 CrystalPalace.seatsStandUp = standUp
+
+--- r37.6: the Sky Studio is about to move: everyone in one of its chairs stands up (where they sit: they ride with it, or
+--- are walked out by it). Returns how many.
+function CrystalPalace.seatsStudioMoves(state)
+    local n = 0
+    for pid, st in pairs(sitting) do
+        if st.place.studio then
+            standUp(pid, "the Sky Studio " .. (state == "rising" and "rises" or "sinks"), false, false)
+            n = n + 1
+        end
+    end
+    return n
+end
 
 local function request(pid, msg)
     if not enabled then
@@ -245,8 +297,8 @@ local function status()
         lines[#lines + 1] = ("player %d on %s since %.0f s"):format(pid, st.place.label, (GetGameTimer() - st.since) / 1000)
     end
     table.sort(lines)
-    return ("seats %s: %s; %d places (%d benches, %d stools); %d sitting%s; %d sat down, %d stood up, %d refused, %d found "
-        .. "no place"):format(VERSION, enabled and "on" or "off", #PLACES, nBench, nStool, n,
+    return ("seats %s: %s; %d places (%d benches, %d stools, %d chairs in the Sky Studio); %d sitting%s; %d sat down, %d stood "
+        .. "up, %d refused, %d found no place"):format(VERSION, enabled and "on" or "off", #PLACES, nBench, nStool, nStudio, n,
         n > 0 and (" (" .. table.concat(lines, "; ") .. ")") or "", stats.sat, stats.stood, stats.refused, stats.none)
 end
 CrystalPalace.seatsStatus = status
@@ -260,8 +312,9 @@ RegisterCommand(scfg.command or "cp_seats", function(src)
 end, true)
 
 if enabled then
-    log("seats %s: %d places to sit (%d benches, two each, the %s posture; %d stools, the %s posture): E takes the nearest "
-        .. "free one within %.1f m, E again stands up", VERSION, #PLACES, nBench, BENCH_PROFILE, nStool, STOOL_PROFILE, REACH)
+    log("seats %s: %d places to sit (%d benches, two each, the %s posture; %d stools, the %s posture; %d chairs in the Sky "
+        .. "Studio, where it stands, the %s posture): E takes the nearest free one within %.1f m, E again stands up", VERSION,
+        #PLACES, nBench, BENCH_PROFILE, nStool, STOOL_PROFILE, nStudio, BENCH_PROFILE, REACH)
 else
     log("seats %s: off (%s)", VERSION, scfg.enabled == false and "config.seats.enabled = false" or "no benches or stools in this layout")
 end

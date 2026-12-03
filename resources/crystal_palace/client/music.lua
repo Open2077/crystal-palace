@@ -54,7 +54,11 @@
 -- with the server's clock (web/music.js: a media element; a file its browser cannot decode -- an mp4's AAC -- through
 -- the game's own decoder, Open77's /op77/media routes), and everything else is as for a YouTube video: the place's
 -- volume, its sound, the queue, the song's length and end told to the server, the booth's screens (the file's name).
-local VERSION = "0.34.0"
+-- r37.6 (0.35.0): the owner (2026-12-03): "when im underneath the studio i cant use the studio menu to play music fix also
+-- make the studio its own location to play music". The DJ booth's card and its E go where the Sky Studio stands -- up, or
+-- down in its pit (none while it rides); its sector follows it (client/studio.lua), so what is set for it plays in it up
+-- or down, at full volume (its own PA stacks: the palace's speakers are not near it), and the panel opened in it is on it.
+local VERSION = "0.35.0"
 local HOLD_MS = 3000          -- r36.5: a new setting where the player stands must hold this long before the music changes
 local TICK_MS = 1000
 local CONSOLE_R = 1.8
@@ -351,7 +355,11 @@ local function tick()
     local p = myPos()
     if not p or not S.wire then return end
     local v, where, sec, fl = settingAt(p)
-    S.place = { sector = sec and sec.id or nil, floor = fl and fl.id or nil, where = where }
+    -- r37.6: the Sky Studio is its own place to play music (its sector follows it: up, or down in its pit): the panel
+    -- opened in it is on it
+    local stu = type(L.studio) == "table" and (L.studio.sector or "STU") or nil
+    S.place = { sector = sec and sec.id or nil, floor = fl and fl.id or nil, where = where,
+                studio = (sec ~= nil and stu ~= nil and sec.id == stu) or nil }
     applyFx(fxFor(sec, fl))
     local want = (v and v.on and not S.off and (v.video or v.list or v.url)) and v or nil
     if not want then
@@ -366,7 +374,7 @@ local function tick()
         return
     end
     local spk = 1.0
-    if #SPK > 0 then
+    if #SPK > 0 and not S.place.studio then          -- r37.6: in the Sky Studio its own PA stacks play it: full volume
         local d = nearestSpeaker(p)
         local full, far, floor_ = S.wire.speakerFull or 9.0, S.wire.speakerFar or 28.0, S.wire.speakerFloor or 0.35
         if not d or d >= far then spk = floor_
@@ -502,26 +510,40 @@ end
 
 -- the dome's DJ booth (r36: the audio console): E within reach of its DJ's spot
 local CONSOLE = type(L.points) == "table" and L.points.audioConsole or nil
-local promptH = nil
+local promptH, promptZ = nil, nil
+--- r37.4: the console is the Sky Studio's DJ counter; r37.6 ("when im underneath the studio i cant use the studio menu to
+--- play music fix"): where the studio stands now -- up, or down in its pit -- and none while it rides
+local function consoleZ()
+    if not CONSOLE then return nil end
+    if not CrystalPalace.studioState then return CONSOLE.z end
+    local st = CrystalPalace.studioState()
+    if st == "up" then return CONSOLE.z end
+    if st == "down" then return CONSOLE.z + ((CrystalPalace.studioOffset and CrystalPalace.studioOffset()) or 0) end
+    return nil
+end
 local function nearConsole(p)
-    -- r37.4: the console is the Sky Studio's DJ counter: only while the studio is up (down, its spot is under the deck)
-    if CrystalPalace.studioState and CrystalPalace.studioState() ~= "up" then return false end
-    return CONSOLE and p and math.abs(p.z - CONSOLE.z) < 3.0 and math.sqrt((p.x - CONSOLE.x) ^ 2 + (p.y - CONSOLE.y) ^ 2) <= CONSOLE_R
+    local z = consoleZ()
+    return z ~= nil and p ~= nil and math.abs(p.z - z) < 3.0 and math.sqrt((p.x - CONSOLE.x) ^ 2 + (p.y - CONSOLE.y) ^ 2) <= CONSOLE_R
 end
 CreateThread(function()
     if not CONSOLE then return end
     while true do
         Wait(500)
         local near = nearConsole(myPos())
+        local z = near and consoleZ() or nil
+        if promptH and (not near or z ~= promptZ) then             -- gone, or the studio moved (up / down in its pit)
+            if type(AN.remove) == "function" then pcall(AN.remove, promptH) end
+            promptH, promptZ = nil, nil
+        end
         if near and not promptH and AN and type(AN.create) == "function" then
-            local ok, h = pcall(AN.create, { render = "card", position = { x = CONSOLE.x, y = CONSOLE.y, z = CONSOLE.z + 1.1 },
+            local ok, h = pcall(AN.create, { render = "card", position = { x = CONSOLE.x, y = CONSOLE.y, z = z + 1.1 },
                 maxDistance = CONSOLE_R + 3.0, tag = "music-console",
                 presentation = { label = "DJ booth", sublabel = "Staff: what plays where, its volume and sound", key = "E",
                                  color = "#F2F6F8", accent = "#6FD6FF", background = "#0A1220F0" } })
-            if ok and h then promptH = h end
-        elseif not near and promptH then
-            if type(AN.remove) == "function" then pcall(AN.remove, promptH) end
-            promptH = nil
+            if ok and h then
+                promptH, promptZ = h, z
+                log("the DJ booth's card at %.2f (%s)", z, z == CONSOLE.z and "the studio up" or "the studio down in its pit")
+            end
         end
     end
 end)
@@ -563,5 +585,5 @@ CreateThread(function()
     log("%s: a hidden YouTube player (an mp3 / mp4 link: the page's own player) plays what the server sets where the "
         .. "player stands; %d speaker(s) in the layout%s; "
         .. "the Sky Studio's DJ booth %s; /palacemusic", VERSION, #SPK, #SPK > 0 and " (louder near them)" or "",
-        CONSOLE and "(staff: E at the DJ's spot)" or "not in this build (staff: /cp_music)")
+        CONSOLE and "(staff: E at the DJ's spot, where the studio stands)" or "not in this build (staff: /cp_music)")
 end)

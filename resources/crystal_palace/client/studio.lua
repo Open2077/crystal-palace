@@ -23,7 +23,18 @@
 -- each pane a prop (there while the studio is up or moving, or down with this player in its pit); the fence keeps this
 -- game's own body out of its glass and furniture while it is up (in and out by its doorway only); the visualizer's 40
 -- bars are props sliding up out of the ledge's slot with the music (the DJ booth's levels when it has them).
-local VERSION = "0.37.0"
+-- r37.6 (0.38.0): the owner: "give the studio proper collision", "add a proper glass door to the studio", "add some chairs
+-- for seating", "everything should still work as normal when studio is retracted". Collision is the game's own now: at
+-- rest (up; or down with this player in its pit) its glass panes are props of a game glass that Open77 makes solid (a
+-- scaled prop gets a box collider of its scaled size) -- which of the game's glass meshes is solid is tried in this game
+-- once (a thin pane of each behind the media wall, a ray across it: Open77.world.raycast) and the first that stops the
+-- ray is the one its glass is made of; solid boxes of a game model hide in its counter, PA stacks, control post, media
+-- wall and each chair's base. While it rides the glass is drawn without collision (the riders move with it). The fence
+-- (r37.5) is only the fallback where nothing solid was proven. The door: a glass leaf (its frame the package's model, its
+-- glass the game's) sliding open on its track when anyone comes within reach of the doorway, closing after them. Six club
+-- chairs ride with it (E sits down: client/seats.lua). Its sector follows it (CrystalPalace.sectorZ: in its pit while it
+-- is down), so its music, its DJ's panel and its screens work down there as up here.
+local VERSION = "0.38.0"
 local L = CrystalPalace and CrystalPalace.layout or {}
 local ST = type(L.studio) == "table" and L.studio or nil
 local PR = type(Open77) == "table" and Open77.props or nil
@@ -38,9 +49,11 @@ local SCAN_MS = 250
 local S = { state = "down", t0 = nil, dur = 0, recvMono = 0, age = 0, seq = -1, have = false, drawn = false,
             body = nil, lights = {}, clouds = {}, riders = {}, off = nil, prompt = nil, lastAsk = -10000,
             panes = {}, bars = {}, barH = {}, riding = nil, inPrompt = nil, ridersRide = false, fence = { pushes = 0 },
+            solids = {}, chairs = {}, set = nil, door = nil, glassAt = -60000,
             stats = { states = 0, made = 0, dropped = 0, moves = 0, failed = 0, rides = 0, frames = 0, slowMs = 0, asks = 0 },
             said = {} }
 CrystalPalace.sectorOff = CrystalPalace.sectorOff or {}
+CrystalPalace.sectorZ = CrystalPalace.sectorZ or {}
 
 local function log(fmt, ...)
     local ok, line = pcall(string.format, fmt, ...)
@@ -86,6 +99,20 @@ end
 
 function CrystalPalace.studioOffset() return (offset()) end
 function CrystalPalace.studioState() return S.state end
+--- r37.6: what the other scripts ask: in its pit now (it is down, this player under the deck in its footprint)
+function CrystalPalace.studioInPit(p) return S.inPit ~= nil and S.inPit(p) or false end
+
+--- r37.6: its sector follows it -- up, its own place; down, its pit (the deck over its roof is the Sky Deck's again);
+--- riding, both (CrystalPalace.sectorZ, as on the server): its music, guard and DJ's panel work down there as up here
+local function sectorFollow()
+    if not ST then return end
+    local id = ST.sector or "STU"
+    CrystalPalace.sectorOff[id] = nil
+    local lo = (tonumber(ST.pitFloor) or (ST.floor - (tonumber(ST.drop) or 0))) - 0.6
+    if S.state == "up" then CrystalPalace.sectorZ[id] = nil
+    elseif S.state == "down" then CrystalPalace.sectorZ[id] = { lo, ST.deck - 0.6 }
+    else CrystalPalace.sectorZ[id] = { lo, ST.deck + (tonumber(ST.top) or 3.95) } end
+end
 
 -- ------------------------------------------------------------------ the parts
 local function make(opts, what)
@@ -120,8 +147,10 @@ local function placeAll(off)
     for _, l in ipairs(S.lights) do move(l.id, l.def.x, l.def.y, l.def.z + off, 0.0, "a light") end
     for _, c in ipairs(S.clouds) do move(c.id, c.def.x, c.def.y, c.def.z + off, c.def.yaw or 0.0, "a cloud") end
     for id, r in pairs(S.riders) do move(id, r.x, r.y, r.z + off, r.yaw, r.what) end
-    for _, q in ipairs(S.panes) do move(q.id, q.def.x, q.def.y, q.def.z + off, q.def.yaw or 0.0, "a pane") end
+    for _, q in ipairs(S.panes) do move(q.id, q.up.x, q.up.y, q.up.z + off, q.up.yaw, "a pane") end
+    for _, q in ipairs(S.chairs) do move(q.id, q.up.x, q.up.y, q.up.z + off, q.up.yaw, "a chair") end
     for i, b in ipairs(S.bars) do move(b.id, b.x, b.y, b.z0 + off + (S.barH[i] or 0), ST.yaw, "a bar") end
+    if S.placeDoor then S.placeDoor(off) end
     S.off = off
 end
 
@@ -156,11 +185,14 @@ local function drawUp(why)
         #S.clouds, (function() local n = 0 for _ in pairs(S.riders) do n = n + 1 end return n end)(), S.state, off)
 end
 
-local panesDown, barsDown
+local panesDown, barsDown, solidsDown, chairsDown, doorDown
 local function drawDown(why)
     if not S.drawn then return end
     panesDown(why)
     barsDown(why)
+    solidsDown(why)
+    chairsDown(why)
+    doorDown(why)
     drop(S.body, "the studio")
     for _, l in ipairs(S.lights) do drop(l.id, "a light") end
     for _, c in ipairs(S.clouds) do drop(c.id, "a cloud") end
@@ -203,6 +235,7 @@ local function inPit(p)
     local lx, ly = toLocal(p.x, p.y)
     return math.abs(lx) <= (ST.w or 0) / 2 and math.abs(ly) <= (ST.d or 0) / 2 and p.z > PIT - 1.0 and p.z < ST.deck - 0.4
 end
+S.inPit = inPit
 --- inside it where it is now (z within its floor and ceiling at the offset)
 local function insideNow(p, off)
     if not p then return false end
@@ -233,23 +266,350 @@ local function teleport(x, y, z, why)
     return true
 end
 
--- the glass: the game's window glass, a pane a prop (solid where the game's glass is); there while the studio is up or
--- moving, or down with this player in its pit (never a pane left standing in the deck)
+-- ------------------------------------------------------------------ r37.6: real collision, the door, the chairs
+-- The game's glass meshes Open77 may make solid, tried in this order (Open77: a scaled prop of a mesh that has collision
+-- gets a box collider of its scaled size; a mesh without any stays walk-through): the name, the mesh, its bounds (the
+-- mesh's own box) and which of its axes is the glass's thickness. config.studio.glassMeshes replaces the list.
+local GLASS_CANDS = type(SC.glassMeshes) == "table" and SC.glassMeshes or {
+    { name = "the window glass", mesh = GLASS, mn = { -0.5, -0.5, 0.0 }, mx = { 0.5, 0.5, 1.0 }, thin = "y" },
+    { name = "the aquarium's glass",
+      mesh = "base\\environment\\decoration\\containers\\tanks\\aquarium\\aquarium_a_glass_middle_a.mesh",
+      mn = { -1.0, -0.01, 0.0 }, mx = { 0.0, 0.0, 1.0 }, thin = "y" },
+    { name = "the orbital station's glass",
+      mesh = "base\\environment\\architecture\\common\\int\\int_mlt_orbital_station_a\\glass_dst_piece_b.mesh",
+      mn = { -0.01, -1.989, 0.0 }, mx = { 0.01, 0.0, 2.782 }, thin = "x" },
+    { name = "the orbital station's breakable glass",
+      mesh = "ep1\\environment\\architecture\\common\\int\\int_mlt_orbital_station_a\\glass_dst_piece_a_dst.mesh",
+      mn = { -0.01, -1.11, 0.0 }, mx = { 0.01, 0.0, 0.736 }, thin = "x" },
+    { name = "the breakable glass of q302",
+      mesh = "ep1\\quest\\main_quests\\q302\\assets\\destruction\\q302_glass_dst.mesh",
+      mn = { -2.3, -0.048, 0.0 }, mx = { 2.3, 0.048, 1.99 }, thin = "y" },
+    { name = "the garage's breakable window",
+      mesh = "base\\environment\\architecture\\watson\\north_harbor\\meat_factory\\_destruction\\garage_glass_window\\garage_glass_window_ae_dst.mesh",
+      mn = { -0.005, -3.137, 0.0 }, mx = { 0.005, 3.018, 2.883 }, thin = "x" },
+}
+-- the solid boxes hidden in its opaque parts: a game model with collision (Open77's curated alias), scaled to each box
+local SOLID = { name = SC.solidModel or "crate.cargo", mesh = SC.solidModel or "crate.cargo",
+                mn = { -0.58, -0.73, -0.003 }, mx = { 0.58, 0.73, 1.238 }, thin = "y" }
+local LEAF = ST and ST.leaf
+local CHAIRS = ST and ST.chairs
+local SOLIDS = ST and ST.solids
+local GTEST = ST and ST.glassTest
+local G = { state = "untested", winner = nil, tried = {}, solidsOk = nil, solidsTried = false, runs = 0 }
+S.glass = G
+
+--- a mesh's box fitted to a box in the world: its bottom middle (x, y, z), its turn (yaw: the box's width along its own
+--- x), width w, thickness t, height h -- the prop's position, yaw and scale
+local function fitBox(c, x, y, z, yaw, w, t, h)
+    local ex, ey, ez = c.mx[1] - c.mn[1], c.mx[2] - c.mn[2], c.mx[3] - c.mn[3]
+    local py, sx, sy
+    if c.thin == "x" then py, sx, sy = yaw + 90.0, t / ex, w / ey else py, sx, sy = yaw, w / ex, t / ey end
+    local sz = h / ez
+    local cx, cy, cz = (c.mn[1] + c.mx[1]) / 2.0 * sx, (c.mn[2] + c.mx[2]) / 2.0 * sy, c.mn[3] * sz
+    local a = math.rad(py)
+    local ca, sa = math.cos(a), math.sin(a)
+    return { x = x - (ca * cx - sa * cy), y = y - (sa * cx + ca * cy), z = z - cz }, py % 360.0, { x = sx, y = sy, z = sz }
+end
+--- a ray across: true and the distance when it stops on something, false when it is clear, nil and why when it cannot
+local function rayHit(a, b)
+    local W = type(Open77) == "table" and Open77.world or nil
+    if type(W) ~= "table" or type(W.raycast) ~= "function" then return nil, "no Open77.world.raycast in this game" end
+    local ok, hit, why = pcall(W.raycast, a, b)
+    if not ok then return nil, tostring(hit) end
+    if type(hit) ~= "table" then return nil, tostring(why) end
+    if not hit.hit then return false end
+    return true, tonumber(hit.distance) or -1, hit.material
+end
+
+-- the glass: a pane a prop, there while the studio is up or moving, or down with this player in its pit (never a pane
+-- left standing in the deck). At rest (S.set "rest") of the solid glass when one was proven; riding (S.set "ride") or
+-- without one, drawn only (no collision: the riders move with it; the fence keeps players out where nothing is solid)
 function panesDown(why)
     if #S.panes == 0 then return end
     for _, q in ipairs(S.panes) do drop(q.id, "a pane") end
     S.panes = {}
     log("its glass dropped (%s)", tostring(why))
 end
+local function makePanes(solid, off, what)
+    local out = {}
+    local c = G.winner or GLASS_CANDS[1]
+    for i, q in ipairs(ST.panes or {}) do
+        local pos, yaw, sc = fitBox(c, q.x, q.y, q.z, q.yaw or 0.0, q.sx, q.sy, q.sz)
+        local id = make({ model = c.mesh, position = { x = pos.x, y = pos.y, z = pos.z + off }, yaw = yaw, scale = sc,
+                          collision = solid }, what .. " " .. i)
+        if id then out[#out + 1] = { id = id, up = { x = pos.x, y = pos.y, z = pos.z, yaw = yaw } } end
+    end
+    return out, c
+end
 local function panesUp(why)
     if #S.panes > 0 or not GLASS or type(ST.panes) ~= "table" then return end
+    local off, moving = offset()
+    local solid = (not moving) and S.state ~= "rising" and S.state ~= "lowering" and G.winner ~= nil
+    local c
+    S.panes, c = makePanes(solid, off, solid and "solid pane" or "pane")
+    S.set = solid and "rest" or "ride"
+    log("its glass up (%s): %d of %d panes of %s, %s", tostring(why), #S.panes, #ST.panes, c.name,
+        solid and "solid (the game's collision)" or (G.winner and "drawn only (it rides)" or
+        ("drawn only (no solid glass proven here: %s)"):format(G.state)))
+end
+--- the glass swapped between solid (at rest) and drawn only (riding): the new panes made first, the old ones dropped a
+--- moment later (never a frame without glass)
+local function panesSwap(solid, why)
+    if not GLASS or type(ST.panes) ~= "table" then return end
+    if (solid and S.set == "rest") or (not solid and S.set == "ride") or #S.panes == 0 then return end
+    local old = S.panes
     local off = offset()
-    for i, q in ipairs(ST.panes) do
-        local id = make({ model = GLASS, position = { x = q.x, y = q.y, z = q.z + off }, yaw = q.yaw or 0.0,
-                          scale = { x = q.sx, y = q.sy, z = q.sz } }, "pane " .. i)
-        if id then S.panes[#S.panes + 1] = { id = id, def = q } end
+    local c
+    S.panes, c = makePanes(solid, off, solid and "solid pane" or "pane")
+    S.set = solid and "rest" or "ride"
+    log("its glass %s (%s): %d panes of %s", solid and "solid again" or "drawn only while it rides", tostring(why), #S.panes, c.name)
+    SetTimeout(700, function() for _, q in ipairs(old) do drop(q.id, "a pane") end end)
+end
+
+-- the solid boxes hidden in its counter, PA stacks, control post, media wall, chairs' bases: at rest only
+function solidsDown(why)
+    if #S.solids == 0 then return end
+    for _, b in ipairs(S.solids) do drop(b.id, "a solid box") end
+    S.solids = {}
+    log("its solid boxes dropped (%s)", tostring(why))
+end
+local function solidsUp(why)
+    if #S.solids > 0 or type(SOLIDS) ~= "table" then return end
+    local off = offset()
+    for i, b in ipairs(SOLIDS) do
+        local x, y = frame(b.x, b.y)
+        local pos, yaw, sc = fitBox(SOLID, x, y, ST.floor + b.z, (ST.yaw or 0) + (b.yaw or 0), b.sx, b.sy, b.sz)
+        local id = make({ model = SOLID.mesh, position = { x = pos.x, y = pos.y, z = pos.z + off }, yaw = yaw, scale = sc },
+            "solid box " .. i .. " (" .. tostring(b.what) .. ")")
+        if id then S.solids[#S.solids + 1] = { id = id, def = b } end
     end
-    log("its glass up (%s): %d of %d panes, the game's window glass", tostring(why), #S.panes, #ST.panes)
+    log("its solid boxes up (%s): %d of %d (%s, hidden in its counter, PA stacks, control post, media wall and chairs), "
+        .. "%.2f m from its up place", tostring(why), #S.solids, #SOLIDS, SOLID.mesh, off)
+end
+
+-- the chairs: the game's club chair, each a prop riding with the studio (E sits: client/seats.lua)
+function chairsDown(why)
+    if #S.chairs == 0 then return end
+    for _, q in ipairs(S.chairs) do drop(q.id, "a chair") end
+    S.chairs = {}
+    log("its chairs dropped (%s)", tostring(why))
+end
+local function chairsUp(why)
+    if #S.chairs > 0 or type(CHAIRS) ~= "table" or not ST.chairMesh then return end
+    local off = offset()
+    for i, c in ipairs(CHAIRS) do
+        local x, y = frame(c[1], c[2])
+        local yaw = ((ST.yaw or 0) + c[3] + 180.0) % 360.0             -- the model faces its own -y
+        local id = make({ model = ST.chairMesh, position = { x = x, y = y, z = ST.floor + off }, yaw = yaw, collision = false },
+            "chair " .. i)
+        if id then S.chairs[#S.chairs + 1] = { id = id, up = { x = x, y = y, z = ST.floor, yaw = yaw } } end
+    end
+    log("its chairs up (%s): %d of %d", tostring(why), #S.chairs, #CHAIRS)
+end
+--- the chairs' places where the studio is now, for client/seats.lua: { x, y, z, heading } each (its floor under the seat)
+function CrystalPalace.studioChairs()
+    if type(CHAIRS) ~= "table" or not ST then return {} end
+    local off, moving = offset()
+    local out = {}
+    for i, c in ipairs(CHAIRS) do
+        local a = math.rad(c[3] + (ST.yaw or 0))
+        local x, y = frame(c[1], c[2])
+        out[i] = { x = x - math.sin(a) * 0.05, y = y + math.cos(a) * 0.05, z = ST.floor + off,
+                   heading = ((ST.yaw or 0) + c[3]) % 360.0, moving = moving or S.state == "rising" or S.state == "lowering" }
+    end
+    return out
+end
+
+-- the door: its frame (the package's model) and its glass (the game's), sliding on the track: open when anyone is within
+-- reach of the doorway and the studio is at rest, shut after them (no collision of its own: whoever is near opens it)
+local function doorPose(off, f)
+    local e = f * f * (3 - 2 * f)
+    local lx = LEAF.x - LEAF.slide * e
+    local x, y = frame(lx, LEAF.y)
+    return x, y, ST.floor + off
+end
+function doorDown(why)
+    local D = S.door
+    if not D then return end
+    drop(D.frame, "the door's frame")
+    drop(D.glass, "the door's glass")
+    S.door = nil
+    log("its door dropped (%s)", tostring(why))
+end
+local function doorUp(why)
+    if S.door or type(LEAF) ~= "table" or not LEAF.frame then return end
+    local off = offset()
+    local D = { f = 0.0, want = 0.0, opens = 0, said = nil }
+    local x, y, z = doorPose(off, 0.0)
+    D.frame = make({ model = LEAF.frame, position = { x = x, y = y, z = z }, yaw = ST.yaw, collision = false }, "the door's frame")
+    local c = G.winner or GLASS_CANDS[1]
+    D.c = c
+    local pos, yaw, sc = fitBox(c, x, y, z + LEAF.glass.z, ST.yaw, LEAF.glass.w, LEAF.glass.t, LEAF.glass.h)
+    D.gdx, D.gdy, D.gdz, D.gyaw, D.gsc = pos.x - x, pos.y - y, pos.z - z, yaw, sc
+    D.glass = make({ model = c.mesh, position = pos, yaw = yaw, scale = sc, collision = false }, "the door's glass")
+    S.door = D
+    log("its door up (%s): the frame%s, the glass of %s; it opens for anyone within %.1f m of the doorway", tostring(why),
+        D.frame and "" or " (FAILED)", c.name, LEAF.reach)
+end
+S.placeDoor = function(off)
+    local D = S.door
+    if not D then return end
+    local x, y, z = doorPose(off, D.f)
+    if D.frame then move(D.frame, x, y, z, ST.yaw, "the door's frame") end
+    if D.glass then move(D.glass, x + D.gdx, y + D.gdy, z + D.gdz, D.gyaw, "the door's glass") end
+end
+--- anyone (this player or another) within reach of the doorway where the studio is now
+local function nearDoor(off)
+    local cx, cy = frame(LEAF.x, ST.d / 2.0)
+    local z = ST.floor + off
+    local P = type(Open77) == "table" and Open77.players or nil
+    if type(P) == "table" and type(P.nearby) == "function" then
+        local ok, list = pcall(P.nearby, LEAF.reach, { origin = { x = cx, y = cy, z = z + 1.0 }, includeSelf = true, limit = 4 })
+        if ok and type(list) == "table" then
+            for _, e in ipairs(list) do
+                local p = e.position
+                if type(p) == "table" and type(p.z) == "number" and math.abs(p.z - z) < 2.2 then return true, e.name or e.playerId end
+            end
+            return false
+        end
+    end
+    local p = here()
+    if p and math.abs(p.z - z) < 2.2 and math.sqrt((p.x - cx) ^ 2 + (p.y - cy) ^ 2) <= LEAF.reach then return true, "you" end
+    return false
+end
+local function doorTick(dtMs)
+    local D = S.door
+    if not D then return false end
+    local off, moving = offset()
+    local atRest = not moving and S.state ~= "rising" and S.state ~= "lowering"
+    local near, who = false, nil
+    if atRest then near, who = nearDoor(off) end
+    local want = near and 1.0 or 0.0
+    if want ~= D.want then
+        D.want = want
+        if want > 0 then D.opens = D.opens + 1 end
+        if D.opens <= 3 or D.opens % 50 == 0 or want == 0 then
+            log("its door %s (%s)", want > 0 and "opens" or "shuts", want > 0 and ("for " .. tostring(who)) or
+                (atRest and "nobody near it" or "it rides"))
+        end
+    end
+    if D.f == D.want or not dtMs then return false end
+    local step = dtMs / math.max(100, LEAF.openMs or 600)
+    D.f = D.want > D.f and math.min(D.want, D.f + step) or math.max(D.want, D.f - step)
+    S.placeDoor(off)
+    return true
+end
+
+-- r37.6: which of the game's glass meshes is solid here: a thin pane of each (behind the media wall, out of sight), a ray
+-- across each, for up to 7 s; the first in the list that stops its ray is the studio's glass from now on
+local function glassTest()
+    if (G.state ~= "untested" and G.state ~= "queued") or type(GTEST) ~= "table" or #GTEST == 0 then
+        if G.state == "queued" then G.state = "untested" end
+        return
+    end
+    local W = type(Open77) == "table" and Open77.world or nil
+    if type(W) ~= "table" or type(W.raycast) ~= "function" then
+        G.state = "no Open77.world.raycast in this game"
+        log("its glass: %s -- nothing can be proven solid here; the fence keeps players out", G.state)
+        return
+    end
+    G.state, G.runs = "testing", G.runs + 1
+    local off = offset()
+    local tries = {}
+    for i, c in ipairs(GLASS_CANDS) do
+        local sp = GTEST[i]
+        if not sp then break end
+        local x, y = frame(sp[1], sp[2])
+        local pos, yaw, sc = fitBox(c, x, y, ST.floor + off + sp[3], (ST.yaw or 0) + 90.0, 0.12, 0.024, 1.0)
+        local id = make({ model = c.mesh, position = pos, yaw = yaw, scale = sc }, "the test pane of " .. c.name)
+        local tr = { c = c, id = id, sp = sp }
+        if not id then tr.solid, tr.why = false, "not made in this game" end
+        tries[#tries + 1] = tr
+    end
+    local t0 = nowMs()
+    while nowMs() - t0 < 7000 do
+        Wait(400)
+        if S.state ~= "up" and S.state ~= "down" then break end
+        local pending = 0
+        for _, tr in ipairs(tries) do
+            if tr.solid == nil then
+                local ax, ay = frame(tr.sp[1] - 0.3, tr.sp[2])
+                local bx, by = frame(tr.sp[1] + 0.3, tr.sp[2])
+                local z = ST.floor + off + tr.sp[3] + 0.5
+                local hit, d, mat = rayHit({ x = ax, y = ay, z = z }, { x = bx, y = by, z = z })
+                if hit and d and math.abs(d - 0.288) <= 0.12 then
+                    tr.solid, tr.d, tr.mat = true, d, mat
+                else
+                    pending = pending + 1
+                    tr.last = hit == nil and tostring(d) or (hit and ("stopped at %.2f m"):format(d or -1) or "clear")
+                end
+            end
+        end
+        if pending == 0 then break end
+    end
+    for _, tr in ipairs(tries) do if tr.id then drop(tr.id, "a test pane") end end
+    if S.state ~= "up" and S.state ~= "down" then
+        G.state = "untested"
+        log("its glass test stopped: it began to ride (it is tried again when it is at rest)")
+        return
+    end
+    G.tried, G.winner = {}, nil
+    local parts = {}
+    for _, tr in ipairs(tries) do
+        local ok = tr.solid == true
+        G.tried[#G.tried + 1] = { name = tr.c.name, solid = ok, d = tr.d }
+        parts[#parts + 1] = ("%s: %s"):format(tr.c.name, ok and ("SOLID (the ray stopped at %.2f m%s)"):format(tr.d,
+            tr.mat and (" on " .. tostring(tr.mat)) or "") or ("not solid (%s)"):format(tr.why or tr.last or "the ray went through"))
+        if ok and not G.winner then G.winner = tr.c end
+    end
+    G.state = G.winner and ("solid: " .. G.winner.name) or "none of the game's glass is solid here"
+    log("its glass tried for collision in %.1f s -- %s. %s", (nowMs() - t0) / 1000, table.concat(parts, "; "),
+        G.winner and ("Its panes are " .. G.winner.name .. " from now on: real collision.") or
+        "Its panes stay drawn only; the fence keeps players out of its glass.")
+end
+--- the solid boxes proven: a ray at each of three (the counter, the media wall, a chair's base) across its middle
+local function solidsTest()
+    if #S.solids == 0 then G.solidsTried = false return end
+    G.solidsTried = true
+    local off = offset()
+    local function across(b)
+        local a = math.rad((ST.yaw or 0) + (b.yaw or 0))
+        local ux, uy = -math.sin(a), math.cos(a)                  -- the box's own +y in the world
+        local cx, cy = frame(b.x, b.y)
+        local z = ST.floor + off + b.z + b.sz / 2.0
+        local half = b.sy / 2.0 + 0.4
+        return { x = cx - ux * half, y = cy - uy * half, z = z }, { x = cx + ux * half, y = cy + uy * half, z = z }
+    end
+    local picks = {}
+    for _, b in ipairs(SOLIDS) do
+        if b.what == "the DJ's counter" or b.what == "the media wall" or (b.what == "a chair's base" and not picks.chair) then
+            picks[#picks + 1] = b
+            if b.what == "a chair's base" then picks.chair = true end
+        end
+    end
+    local t0, results = nowMs(), {}
+    while nowMs() - t0 < 6000 do
+        Wait(400)
+        local all = true
+        for i, b in ipairs(picks) do
+            if not results[i] then
+                local a, c = across(b)
+                if b.what == "the media wall" then a, c = c, a end      -- from the room (the back glass is behind it)
+                local hit, d = rayHit(a, c)
+                if hit and d and math.abs(d - 0.4) <= 0.15 then results[i] = ("%s stopped it at %.2f m"):format(b.what, d)
+                else all = false end
+            end
+        end
+        if all then break end
+        if S.state ~= "up" and S.state ~= "down" then G.solidsTried = false return end      -- tried again at rest
+    end
+    local n, parts = 0, {}
+    for i, b in ipairs(picks) do
+        if results[i] then n = n + 1 parts[#parts + 1] = results[i] else parts[#parts + 1] = b.what .. ": the ray went through" end
+    end
+    G.solidsOk = n == #picks and n > 0
+    log("its solid boxes tried (%s): %d of %d proven -- %s%s", SOLID.mesh, n, #picks, table.concat(parts, "; "),
+        G.solidsOk and "" or " (the fence keeps players out of its furniture)")
 end
 
 -- the bars: each a prop sliding up out of the ledge's slot with the music (the DJ booth's levels when it has them)
@@ -309,11 +669,18 @@ local function classify(lx, ly)
     if ly > F.inner[2] - 0.05 and lx >= F.door[1] and lx <= F.door[2] then return "door" end
     if math.abs(lx) < F.inner[1] and ly < F.inner[2] and ly > F.back then
         for _, b in ipairs(F.boxes) do
-            if lx > b[1] and lx < b[2] and ly > b[3] and ly < b[4] then return "wall" end
+            if lx > b[1] and lx < b[2] and ly > b[3] and ly < b[4] then return "furniture" end      -- r37.6: told apart
         end
         return "in"
     end
     return "wall"
+end
+--- r37.6: the fence is the fallback only -- where the game's collision is proven here (its glass solid and up, its
+--- furniture's boxes solid and up) it lets the game do it (nothing pushed)
+local function fenceNeeded(c, crossed)
+    if (c == "wall" or crossed) then return not (G.winner and S.set == "rest" and #S.panes > 0) end
+    if c == "furniture" then return not (G.solidsOk and #S.solids > 0) end
+    return false
 end
 local function fenceTick(p)
     local Fs = S.fence
@@ -321,19 +688,20 @@ local function fenceTick(p)
     local lx, ly = toLocal(p.x, p.y)
     local c = classify(lx, ly)
     local crossed = (c == "in" and Fs.last == "out") or (c == "out" and Fs.last == "in")
-    if (c == "wall" or crossed) and Fs.good then
+    if (c == "wall" or c == "furniture" or crossed) and Fs.good and fenceNeeded(c, crossed) then
         local t = nowMs()
         if not Fs.at or t - Fs.at >= 50 then
             Fs.at = t
             Fs.pushes = Fs.pushes + 1
             if Fs.pushes <= 3 or Fs.pushes % 50 == 0 then
-                log("fence: kept out of %s (%d so far)", crossed and "crossing its glass" or "its glass or furniture", Fs.pushes)
+                log("fence: kept out of %s (%d so far; nothing solid proven there)", crossed and "crossing its glass" or
+                    (c == "furniture" and "its furniture" or "its glass"), Fs.pushes)
             end
             teleport(Fs.good.x, Fs.good.y, p.z, "the fence")
         end
         return
     end
-    if c ~= "wall" then Fs.good, Fs.last = { x = p.x, y = p.y }, c end
+    if c ~= "wall" and c ~= "furniture" then Fs.good, Fs.last = { x = p.x, y = p.y }, c end
 end
 
 -- riding (the owner: "retract under floor while dj is inside booth"): a ride that carries riders moves this game's own
@@ -398,12 +766,17 @@ RegisterNetEvent("crystal_palace:studio:state", function(msg)
     local was = S.state
     S.state, S.dur, S.t0, S.age = msg.state, tonumber(msg.dur) or 0, tonumber(msg.t0), tonumber(msg.age) or 0
     S.recvMono, S.seq, S.have = nowMs(), seq, true
-    CrystalPalace.sectorOff[ST and ST.sector or "STU"] = (S.state == "down") or nil
+    sectorFollow()
     S.ridersRide = msg.riders == true
     if S.state == "rising" or S.state == "lowering" then
         S.stats.rides = S.stats.rides + 1
         S.rideFrames, S.rideSlow, S.rideFrom, S.rideLogged = 0, 0, nowMs(), false
         if CLK then CLK.want("studio", true) end
+        -- r37.6: riding, its glass is drawn only and its solid boxes go (the riders move with it, every frame); its
+        -- door shut
+        panesSwap(false, "it rides")
+        solidsDown("it rides")
+        if S.door then S.door.want, S.door.f = 0.0, 0.0 end
         rideStart()                                   -- r37.5: standing in it, this game rides with it
     else
         if CLK then CLK.want("studio", false) end
@@ -470,6 +843,15 @@ if type(RegisterCommand) == "function" then
             #S.lights, #S.clouds, (function() local n = 0 for _ in pairs(S.riders) do n = n + 1 end return n end)(),
             S.stats.states, S.stats.rides, S.stats.frames, S.stats.slowMs, S.stats.made, S.stats.dropped, S.stats.moves,
             S.stats.failed, keyState, S.stats.asks)
+        -- r37.6: the collision, the door, the chairs
+        local tried = {}
+        for _, t in ipairs(G.tried) do tried[#tried + 1] = t.name .. (t.solid and " solid" or " not solid") end
+        log("%s: its glass %s (%d panes, %s; tried: %s); its solid boxes %d (%s); the fence pushed %d time(s); its door %s "
+            .. "(opened %d time(s)); %d chairs", VERSION, G.state, #S.panes, S.set == "rest" and "solid" or "drawn only",
+            #tried > 0 and table.concat(tried, ", ") or "nothing yet", #S.solids,
+            G.solidsOk == nil and "not proven yet" or (G.solidsOk and "proven solid" or "NOT proven: the fence covers them"),
+            S.fence.pushes, S.door and (S.door.f > 0 and ("open %.0f%%"):format(S.door.f * 100) or "shut") or "not here",
+            S.door and S.door.opens or 0, #S.chairs)
     end, false)
 end
 
@@ -484,7 +866,7 @@ CreateThread(function()
         log("%s: no Open77.props (create, setTransform) in this game: the Sky Studio is not drawn here", VERSION)
         return
     end
-    CrystalPalace.sectorOff[ST.sector or "STU"] = true                -- down until the server says otherwise
+    sectorFollow()                                                    -- down until the server says otherwise
     log("%s: the Sky Studio at %.1f %.1f (floor %.2f; %.1f x %.1f m; %.3f m down in its pit), %d lights, %d clouds; drawn "
         .. "within %.0f m (%.0f m in height); the call point at %.1f %.1f (E within %.1f m: %s)", VERSION, ST.x, ST.y, ST.floor,
         ST.w or 0, ST.d or 0, ST.drop or 0, #(ST.lights or {}), #(ST.clouds or {}), NEAR, DZ, ST.pillar.x, ST.pillar.y, CALL_R,
@@ -502,11 +884,40 @@ CreateThread(function()
             local near = d <= NEAR and math.abs(p.z - ST.deck) <= DZ
             if near and not S.drawn then drawUp(("%.0f m away"):format(d))
             elseif not near and S.drawn and (d > NEAR + 20 or math.abs(p.z - ST.deck) > DZ + 10) then drawDown(("%.0f m away"):format(d)) end
-            -- r37.5: the glass while it is up or moving, or down with this player in its pit; the bars near
+            -- r37.5: the glass while it is up or moving, or down with this player in its pit; the bars near.
+            -- r37.6: the same for its chairs, its door, its bars; at rest its glass solid (once a solid glass is proven
+            -- here: tried once, the first time it is at rest near this player) and its solid boxes up
             if S.drawn then
-                if S.state ~= "down" or inPit(p) then panesUp(S.state) else panesDown("it is down and you are not in its pit") end
-                if d <= BARS_NEAR and math.abs(p.z - ST.deck) <= 12.0 then barsUp(("%.0f m away"):format(d))
-                elseif d > BARS_NEAR + 8 or math.abs(p.z - ST.deck) > 16.0 then barsDown(("%.0f m away"):format(d)) end
+                local shown = S.state ~= "down" or inPit(p)
+                local atRest = S.state == "up" or S.state == "down"
+                if shown then
+                    panesUp(S.state)
+                    chairsUp(S.state)
+                    doorUp(S.state)
+                    if atRest then
+                        if G.state == "untested" and d <= 40.0 then
+                            G.state = "queued"
+                            CreateThread(function() glassTest() end)
+                        end
+                        if G.winner then
+                            panesSwap(true, "at rest")
+                            if S.door and S.door.c ~= G.winner then doorDown("its glass is the solid one now") doorUp(S.state) end
+                        end
+                        solidsUp(S.state)
+                        if not G.solidsTried and #S.solids > 0 and G.state ~= "testing" and G.state ~= "queued" then
+                            G.solidsTried = true
+                            CreateThread(function() solidsTest() end)
+                        end
+                    end
+                    doorTick(nil)                              -- what it wants (open or shut): it slides every frame
+                else
+                    local why = "it is down and you are not in its pit"
+                    panesDown(why) chairsDown(why) doorDown(why) solidsDown(why)
+                end
+                if shown and d <= BARS_NEAR and math.abs(p.z - ST.deck) <= 12.0 then barsUp(("%.0f m away"):format(d))
+                elseif (not shown) or d > BARS_NEAR + 8 or math.abs(p.z - ST.deck) > 16.0 then
+                    barsDown(not shown and "it is down and you are not in its pit" or ("%.0f m away"):format(d))
+                end
             end
             if atButton(p) and (not CrystalPalace.promptWins or CrystalPalace.promptWins("studio-inside", 0.1)) then
                 setInPrompt(true)
@@ -565,6 +976,15 @@ CreateThread(function()
                         danceBars(off)
                     end
                     fast = true
+                end
+                -- r37.6: the door sliding (every frame while it moves)
+                if S.door and S.door.f ~= S.door.want then
+                    local t = nowMs()
+                    doorTick(math.max(1, t - (S.doorAt or t)))
+                    S.doorAt = t
+                    fast = true
+                else
+                    S.doorAt = nil
                 end
             end
             Wait(fast and (CrystalPalace.frameMs or 0) or 100)

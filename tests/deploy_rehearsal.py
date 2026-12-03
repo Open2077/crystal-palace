@@ -153,10 +153,18 @@ R375_STUDIO = ("[crystal_palace] studio 0.37.0: the Sky Studio at -15001.0 10519
                "in its pit); down; up 9.0 s, down 9.0 s; the call point at -15005.4 10514.1 15416.0 (E within 2.2 m; staff: "
                "crystal_palace.staff, crystal_palace.admin, command.cp_go); the control post inside at -14999.0 10520.4 "
                "15416.0 (down with whoever is in it, the pit's floor 15412.06); /cp_studio [up | down | state]")
+# r37.6: the Sky Studio's start line -- its sector following it, its chairs, its door, solid (tests/run_tests.py's run)
+R376_STUDIO = ("[crystal_palace] studio 0.38.0: the Sky Studio at -15001.0 10519.4 (deck 15416.00, 12.0 x 7.6 m, 3.964 m down "
+               "in its pit); down; up 9.0 s, down 9.0 s; the call point at -15005.4 10514.1 15416.0 (E within 2.2 m; staff: "
+               "crystal_palace.staff, crystal_palace.admin, command.cp_go); the control post inside at -14999.0 10520.4 "
+               "15416.0 (down with whoever is in it, the pit's floor 15412.06); its sector STU follows it (its music, guard, "
+               "DJ's panel and screens down in its pit too); 6 chairs, a glass door, its glass and furniture solid (each game "
+               "tries it); /cp_studio [up | down | state]")
 R373_LINES = ("[crystal_palace] money: purchases are paid from opx_infinity's cash account (started; nothing sold while it is "
               "not running)",
-              "[crystal_palace] seats 0.35.0: 737 places to sit (343 benches, two each, the chair posture; 51 stools, the barsit "
-              "posture): E takes the nearest free one within 2.0 m, E again stands up",
+              "[crystal_palace] seats 0.36.0: 743 places to sit (343 benches, two each, the chair posture; 51 stools, the barsit "
+              "posture; 6 chairs in the Sky Studio, where it stands, the chair posture): E takes the nearest free one within "
+              "2.0 m, E again stands up",
               "[crystal_palace] food 0.35.0: 6 venues, 30 dishes (a new stock: 20 of each); kept in the store; E at a venue's "
               "order point opens its menu (within 3.0 m)",
               "[crystal_palace] flights 0.35.0: the Orbital Air desk at -3564.8 384.0 32.9 (E within 2.6 m): Economy 250, "
@@ -242,7 +250,7 @@ def new_run(mutate=None, games_line=None, vos=True, drop=()):
     assert n1 == 1 and n2 == 1, (n1, n2)
     text = re.sub(r"(?m)^(.*\[resource:crystal_palace\] )\[crystal_palace\] spawn menu: on -- .*$",
                   lambda m_: m_.group(0) + "\n" + m_.group(1) + R36_MUSIC + "\n" + m_.group(1) + R36_OPERA + "\n" +
-                  m_.group(1) + R375_DJ + "\n" + m_.group(1) + R375_STUDIO + "".join("\n" + m_.group(1) + l_ for l_ in R373_LINES) +
+                  m_.group(1) + R375_DJ + "\n" + m_.group(1) + R376_STUDIO + "".join("\n" + m_.group(1) + l_ for l_ in R373_LINES) +
                   ("".join("\n" + m_.group(1) + l_ for l_ in R373_VOS) if vos else
                    "\n" + m_.group(1) + "[crystal_palace] vantaos 0.35.0: 5 consoles from the layout (palace_security_1, "
                    "palace_monitoring_2, palace_monitoring_3, palace_monitoring_4, palace_monitoring_5); open77_vantaos is "
@@ -421,13 +429,16 @@ def main():
                                    "the opera's seats (r36): 8970 seats to sit in", "the join spawn is off (r36",
                                    "in game (r36): every player who joins is offered the spawn menu")),
           re.findall(r".*(?:spawn menu|music|opera|join spawn).*", out)[:8])
-    check("...r37.5: the DJ booth's screens with the shipped settings reported (live the TV rooms' way, the anchors riding the "
-          "Sky Studio), the Sky Studio's start line (the control post inside), and what r37.1, r37.4 and r37.5 brought said in game",
+    check("...r37.5, r37.6: the DJ booth's screens with the shipped settings reported (live the TV rooms' way, the anchors "
+          "riding the Sky Studio), the Sky Studio's start line (the control post inside; r37.6: its sector following it, its "
+          "chairs, its door, solid), and what r37.1, r37.4, r37.5 and r37.6 brought said in game",
           "the DJ booth's screens (r37.5): live the TV rooms' way, riding the Sky Studio (0.33.0: 3 of 3 anchor(s)" in out and
-          "the Sky Studio (r37.5): 0.37.0: the Sky Studio at -15001.0 10519.4" in out and
+          "the Sky Studio (r37.6): 0.38.0: the Sky Studio at -15001.0 10519.4" in out and
           "the control post inside at -14999.0 10520.4 15416.0" in out and
+          "its sector STU follows it (its music, guard, DJ's panel and screens down in its pit too); 6 chairs, a glass door" in out and
           "in game (r37.4): the Sky Studio rises out of the Sky Deck's floor" in out and
           "in game (r37.5): the Sky Studio -- E at the control post inside" in out and
+          "in game (r37.6): the Sky Studio -- everything works with it down in its pit as up on the deck" in out and
           "dj booth  : " in out and "in game (r37.1): the DJ booth's screens drawn the way the TV rooms draw" in out,
           re.findall(r".*(?:dj booth|DJ booth).*", out)[:4])
     vk_ = re.search(r'^version "(.*)"', open(os.path.join(w, "kit", "resources", "open77_vantaos", "open77.lua")).read(), re.M).group(1)
@@ -442,7 +453,7 @@ def main():
           re.findall(r".*(?:VANTA|vantaos|consoles).*", out)[:8])
     check("...r37.3: the seats, the Food Hall, Orbital Air and the purchases (opx_infinity's WRITERS said) reported; what is "
           "new in game said",
-          all(k_ in out for k_ in ("the palace's seats (r37.3): 0.35.0: 737 places to sit",
+          all(k_ in out for k_ in ("the palace's seats (r37.6, the Sky Studio's chairs): 0.36.0: 743 places to sit",
                                    "the Food Hall's vendors (r37.3): 0.35.0: 6 venues", "Orbital Air (r37.3): 0.35.0: the Orbital Air desk",
                                    "the palace's purchases (r37.3): purchases are paid from opx_infinity's cash account (started;",
                                    "EXPORTS.WRITERS", "in game (r37.3): the Sky Studio")),

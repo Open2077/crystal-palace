@@ -863,6 +863,7 @@ if [ -f "$KIT/resources/crystal_palace/server/djbooth.lua" ]; then
 fi
 if [ -f "$KIT/resources/crystal_palace/server/studio.lua" ]; then
   case "$studioline" in
+    *"the Sky Studio at "*"follows it"*"a glass door"*) log "the Sky Studio (r37.6): ${studioline##*] studio }" ;;
     *"the Sky Studio at "*"the control post inside"*) log "the Sky Studio (r37.5): ${studioline##*] studio }" ;;
     *"the Sky Studio at "*) log "the Sky Studio (r37.4): ${studioline##*] studio }" ;;
     "") log "WARNING: crystal_palace's Sky Studio did not log its start line (r37.4, server/studio.lua): it stays down in its pit" ;;
@@ -872,6 +873,7 @@ fi
 if [ -f "$KIT/resources/crystal_palace/server/seats.lua" ]; then
   case "$seatsline" in
     "") log "WARNING: crystal_palace's seats did not log their start line (r37.3, server/seats.lua): nobody can sit on the benches or the Food Hall's stools" ;;
+    *"chairs in the Sky Studio"*) log "the palace's seats (r37.6, the Sky Studio's chairs): ${seatsline##*] seats }" ;;
     *) log "the palace's seats (r37.3): ${seatsline##*] seats }" ;;
   esac
 fi
@@ -1039,6 +1041,7 @@ if [ -f "$KIT/resources/crystal_palace/server/music.lua" ]; then
   log "in game (r37.3): the Sky Studio -- the DJ booth moved out of the Head Admin Dome into a staff-only glass studio on the Sky Deck; the resort's pools gone but the long infinity pool; 25 infinity water falls round the Galleria Casino; the arrival docks' checkpoints framed, red scanner lines in every gate; no map board under the Christmas tree; the CCTV wall's screens show their cameras' pictures; every lift landing's doorway clear; no occluders on the walkways; the Food Hall's six vendors (E at a counter: the menu, paid in eddies; staff stock and price each dish), TVs over the booths and stools to sit on; E on a bench or a stool sits down (the opera's seats fixed: on the seat, not above it); VANTA//OS on the operators' desks and the security desk; Orbital Air's desk at NCX (E: a ticket to the palace, a hand scan, the launch seen from the ground, then aboard a docked shuttle, seated)"
   log "in game (r37.4): the Sky Studio rises out of the Sky Deck's floor (staff: E at the white call point by its door, or /cp_studio up | down) and sinks back into its pit, its roof the deck's white floor again; larger (12 x 7.6 m), Cloud Nine's clouds under its ceiling, its three screens live (world screens in their panels' own material, low resolution, moving with it -- the still pictures, now facing the room, where a game cannot draw them); every sector screen of the monitoring wall shows its sector (one low-resolution sheet); the CCTV pictures read the right way round (r37.3's were mirrored)"
   log "in game (r37.5): the Sky Studio -- E at the control post inside (by the DJ's counter; staff) takes it down WITH whoever is in it (they ride down into its pit, a room under the deck, and up again; anyone else down there: E walks them out, and nobody is left in its empty pit); solid -- its glass, counter and walls keep players out (in and out by the doorway), the game's own window glass in its frame; its screens live again the way the TV rooms draw (the server's props riding it up and down: /cp_music status); its visualizer's 40 bars dance; 44 of Cloud Nine's clouds under its ceiling with two glows"
+  log "in game (r37.6): the Sky Studio -- everything works with it down in its pit as up on the deck: its DJ booth's panel (staff: E at the DJ's spot), its own music (the panel opens on the Sky Studio: a song set there plays in it, full volume), its three screens; solid -- each game tries the game's glass for real collision and logs which (/cp_studio_client), hidden solid boxes in its counter, PA stacks, control post, media wall and chairs; a sliding glass door that opens for anyone near it; six chairs along its side walls (E sits down, stood up before it rides)"
 fi
 if [ -f "$KIT/resources/crystal_palace/server/opera.lua" ]; then
   log "in game (r36): the Holo Opera House -- E at a seat sits down (E again stands up), an aisle down the middle, a lift in each tower; NCART: a lift down to every platform; the slot machines in the Galleria Casino (four games); the Medbay's rooms and the Palace Core's engineering; /palacemap shows each level in 3D"

@@ -21,6 +21,10 @@
 -- Nobody is left under the deck: a player who is not staff, down in its pit, is walked out to the deck by E at the
 -- control post (they cannot take it up), and anyone found in its empty pit after it rose (a ride their game missed) is
 -- walked out to the deck too.
+-- r37.6 (0.38.0): "everything should still work as normal when studio is retracted": its sector (STU) follows it instead
+-- of going off -- up, its own place; down, its pit (the deck over its roof the Sky Deck's again); riding, both
+-- (CrystalPalace.sectorZ, as in every game) -- so its guard, its music place and its DJ's panel work down there as up here;
+-- whoever sits in one of its chairs (server/seats.lua) is stood up before it moves.
 -- Logged as "[crystal_palace] studio: ..." -- every call (who, from where, allowed or why not), every ride (from, to, how
 -- long, who was walked off, riders or not), every state sent, refusals; /cp_studio state says it all.
 local cfg = CrystalPalace.config
@@ -28,7 +32,7 @@ local scfg = cfg.studio or {}
 local log, notify = CrystalPalace.log, CrystalPalace.notify
 local L = CrystalPalace.layout or {}
 local ST = type(L.studio) == "table" and L.studio or nil
-local VERSION = "0.37.0"
+local VERSION = "0.38.0"
 local RISE_MS = math.max(2000, math.floor(tonumber(scfg.riseMs) or 9000))
 local LOWER_MS = math.max(2000, math.floor(tonumber(scfg.lowerMs) or 9000))
 local CLEAR_MS = math.max(0, math.floor(tonumber(scfg.clearMs) or 2500))
@@ -45,6 +49,7 @@ local BTN = ST and ST.button
 local M = {}
 CrystalPalace.studioServer = M
 CrystalPalace.sectorOff = CrystalPalace.sectorOff or {}
+CrystalPalace.sectorZ = CrystalPalace.sectorZ or {}
 
 local function nowMs() return math.floor(tonumber(GetGameTimer()) or 0) end
 local function wall()
@@ -98,8 +103,19 @@ local function onPlace(p, pad)
     return math.abs(lx) <= ST.w / 2 + pad and math.abs(ly) <= ST.d / 2 + pad and p.z >= ST.deck - 1.0 and p.z <= ST.deck + ST.top + 0.5
 end
 
+--- r37.6: its sector follows it: up, its own place; down, its pit; riding, both (the heights it covers)
+local function sectorWhere()
+    if S.state == "up" then return "at its up place" end
+    if S.state == "down" then return "in its pit" end
+    return "in its pit and its up place (it rides)"
+end
 local function setSector()
-    CrystalPalace.sectorOff[ST.sector or "STU"] = (S.state == "down") or nil
+    local id = ST.sector or "STU"
+    CrystalPalace.sectorOff[id] = nil
+    local lo = (PIT or (ST.floor - (tonumber(ST.drop) or 0))) - 0.6
+    if S.state == "up" then CrystalPalace.sectorZ[id] = nil
+    elseif S.state == "down" then CrystalPalace.sectorZ[id] = { lo, ST.deck - 0.6 }
+    else CrystalPalace.sectorZ[id] = { lo, ST.deck + (tonumber(ST.top) or 3.95) } end
 end
 
 local function message()
@@ -126,8 +142,13 @@ local function setState(state, dur, by, why, riders)
     if (state == "down" or state == "up") and CrystalPalace.djboothServer and CrystalPalace.djboothServer.studioMoved then
         pcall(CrystalPalace.djboothServer.studioMoved, state == "down" and -(tonumber(ST.drop) or 0) or 0.0)
     end
+    -- r37.6: whoever sits in one of its chairs stands up before it moves (server/seats.lua)
+    if (state == "rising" or state == "lowering") and CrystalPalace.seatsStudioMoves then
+        local okS, n = pcall(CrystalPalace.seatsStudioMoves, state)
+        if okS and (n or 0) > 0 then log("studio: %d stood up from its chairs before it %s", n, state == "rising" and "rises" or "sinks") end
+    end
     log("studio: %s -> %s%s (%s, by %s; its sector %s %s%s)", was, state, (dur and dur > 0) and (" over %.1f s"):format(dur / 1000) or "",
-        tostring(why), tostring(by or "the server"), ST.sector or "STU", S.state == "down" and "off" or "on",
+        tostring(why), tostring(by or "the server"), ST.sector or "STU", sectorWhere(),
         S.riders and "; whoever is in it rides with it" or "")
     send(-1, state)
 end
@@ -368,7 +389,7 @@ RegisterCommand(CMD, function(src, args)
     local line = ("studio %s: %s; %s%s; rides %d, calls %d (refused %d, from inside %d), walked off %d, out of its pit %d, states sent %d; "
         .. "sector %s %s"):format(
         VERSION, enabled and "on" or "off", S.state, S.dur > 0 and (" (%.1f of %.1f s)"):format((nowMs() - S.mono0) / 1000, S.dur / 1000) or "",
-        S.rides, S.calls, S.refused, S.inside, S.walked, S.leftPit, S.sent, ST and ST.sector or "-", (S.state == "down") and "off" or "on")
+        S.rides, S.calls, S.refused, S.inside, S.walked, S.leftPit, S.sent, ST and ST.sector or "-", sectorWhere())
     log("%s", line)
     if src > 0 then notify(src, "info", line, 9000) end
 end, false)
@@ -378,9 +399,11 @@ if enabled then
     setSector()
     log("studio %s: the Sky Studio at %.1f %.1f (deck %.2f, %.1f x %.1f m, %.3f m down in its pit); %s; up %.1f s, down "
         .. "%.1f s; the call point at %s (E within %.1f m; staff: %s); the control post inside at %s (down with whoever is "
-        .. "in it, the pit's floor %.2f); /%s [up | down | state]", VERSION, ST.x, ST.y, ST.deck,
-        ST.w, ST.d, ST.drop, S.state, RISE_MS / 1000, LOWER_MS / 1000, fmt(ST.pillar), CALL_R, table.concat(PERMS, ", "),
-        BTN and fmt(BTN) or "-", PIT or 0, CMD)
+        .. "in it, the pit's floor %.2f); its sector %s follows it (its music, guard, DJ's panel and screens down in its pit "
+        .. "too); %d chairs, a glass door, its glass and furniture solid (each game tries it); /%s [up | down | state]",
+        VERSION, ST.x, ST.y, ST.deck, ST.w, ST.d, ST.drop, S.state, RISE_MS / 1000, LOWER_MS / 1000, fmt(ST.pillar), CALL_R,
+        table.concat(PERMS, ", "), BTN and fmt(BTN) or "-", PIT or 0, ST.sector or "STU",
+        type(ST.chairs) == "table" and #ST.chairs or 0, CMD)
     AddEventHandler("onResourceStart", function(name)
         if name == GetCurrentResourceName() then send(-1, "the resource started") end
     end)

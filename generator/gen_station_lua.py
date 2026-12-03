@@ -210,6 +210,26 @@ if ST373:
             ms_ = sorted(set(br["mesh"]))
             emit("            meshes = { %s }," % ", ".join(json.dumps(m_) for m_ in ms_))
             emit("            mesh = { %s } }," % ", ".join(str(ms_.index(m_) + 1) for m_ in br["mesh"]))
+        if ST373.get("door_leaf"):
+            dl = ST373["door_leaf"]
+            g_ = dl["glass"]
+            emit("        leaf = { x = %s, y = %s, w = %s, h = %s, slide = %s, reach = %s, openMs = %s,   -- r37.6: the sliding glass door (its frame)" % (
+                num(float(dl["x"])), num(float(dl["y"])), num(float(dl["w"])), num(float(dl["h"])), num(float(dl["slide"])),
+                num(float(dl["reach"])), num(float(dl["openMs"]))))
+            emit("            frame = %s, glass = { w = %s, t = %s, h = %s, z = %s } }," % (
+                json.dumps(dl["frame"]), num(float(g_["w"])), num(float(g_["t"])), num(float(g_["h"])), num(float(g_["z"]))))
+            emit("        chairMesh = %s, chairHalf = { %s, %s },   -- r37.6: the club chairs (E sits down)" % (
+                json.dumps(ST373["chair_mesh"]), num(float(ST373["chair_half"][0])), num(float(ST373["chair_half"][1]))))
+            emit("        chairs = { %s },   -- r37.6: x, y, the way a sitter faces (its frame)" % ", ".join(
+                "{ %s, %s, %s }" % tuple(num(float(v_)) for v_ in c_) for c_ in ST373["chairs"]))
+            emit("        solids = {   -- r37.6: solid boxes hidden in its opaque parts (its frame: the bottom's middle, yaw, size)")
+            for b_ in ST373["solids"]:
+                emit("            { x = %s, y = %s, z = %s, yaw = %s, sx = %s, sy = %s, sz = %s, what = %s }," % (
+                    num(float(b_["x"])), num(float(b_["y"])), num(float(b_["z"])), num(float(b_["yaw"])), num(float(b_["sx"])),
+                    num(float(b_["sy"])), num(float(b_["sz"])), json.dumps(b_["what"])))
+            emit("        },")
+            emit("        glassTest = { %s },   -- r37.6: where the game's glass is tried for collision (behind the media wall)" % ", ".join(
+                "{ %s, %s, %s }" % tuple(num(float(v_)) for v_ in t_) for t_ in ST373["glass_test"]))
         if ST373.get("clouds"):
             emit("        clouds = {   -- r37.4: Cloud Nine's clouds under its ceiling, up (they move with it)")
             for c_ in ST373["clouds"]:
@@ -749,9 +769,19 @@ function CrystalPalace.sectorAt(pos)
     end
     local dx, dy = pos.x - layout.axis.x, pos.y - layout.axis.y
     local r, th = math.sqrt(dx * dx + dy * dy), angle(dy, dx)
-    local off = CrystalPalace.sectorOff     -- r37.4: a sector switched off (the Sky Studio's while it is down in its pit)
+    local off = CrystalPalace.sectorOff     -- r37.4: a sector switched off
+    -- r37.6: a sector whose height follows something that moves (the Sky Studio's: in its pit while it is down, the
+    -- pit and its up place while it rides): { z0, z1 } in place of its own -- its place across stays its own
+    local zs = CrystalPalace.sectorZ
     for _, s in ipairs(layout.sectors) do
-        if not (off and off[s.id]) and inside(s, pos.x, pos.y, pos.z, r, th) then return s, r, th end
+        if not (off and off[s.id]) then
+            local zr = zs and zs[s.id]
+            if zr then
+                if pos.z >= zr[1] and pos.z <= zr[2] and inside(s, pos.x, pos.y, (s.z0 + s.z1) / 2, r, th) then return s, r, th end
+            elseif inside(s, pos.x, pos.y, pos.z, r, th) then
+                return s, r, th
+            end
+        end
     end
     return nil, r, th
 end

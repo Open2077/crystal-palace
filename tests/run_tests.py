@@ -609,7 +609,10 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
                              ("client dj booth (r37.3: the server's settings -- media and world off: nothing drawn over the "
                               "model's pictures)", "djbooth_client_test.lua", ("client/clock.lua", "client/music.lua", "client/djbooth.lua")),
                              ("client dj booth (r37.4: the Sky Studio's screens -- world screens, the page first, none while it is down, "
-                              "each panel riding it)", "djbooth_client_test.lua", ("client/clock.lua", "client/music.lua", "client/djbooth.lua"))):
+                              "each panel riding it; r37.6: down in its pit with the player)", "djbooth_client_test.lua",
+                              ("client/clock.lua", "client/music.lua", "client/djbooth.lua")),
+                             ("client dj booth (r37.6: the TV rooms' way riding the Sky Studio -- shown down in its pit for a player "
+                              "in it)", "djbooth_client_test.lua", ("client/clock.lua", "client/music.lua", "client/djbooth.lua"))):
     if ONLY and ONLY not in title:
         continue
     lua = runtime()
@@ -693,7 +696,8 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
                    "nolive" if "never live" in title else "noscreens" if "neither Open77.media" in title else
                    "medianoprop" if "never comes in" in title else "mediaback" if "behind its panel" in title else
                    "noanchors" if "sent no anchors" in title else "world" if "without Open77.media" in title else
-                   "studio" if "the Sky Studio's screens" in title else None)
+                   "studio" if "the Sky Studio's screens" in title else
+                   "studiomedia" if "the TV rooms' way riding the Sky Studio" in title else None)
         if dj_mode:
             lua.execute("DJ_MODE = '%s'" % dj_mode)
     lua.execute("RESOURCE_DIR = %s" % json.dumps(os.path.abspath(res)))

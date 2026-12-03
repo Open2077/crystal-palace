@@ -476,6 +476,24 @@ with sync_playwright() as pw:
     check("the search narrows the list", page.locator("#list .row").count() == 1)
     # r37.1: the deck in the panel -- what plays here (its title, the playlist's track), back, skip, the queue
     page.fill("#search", "")
+    # r37.6: the Sky Studio is its own place to play music: opened in it (up, or down in its pit), the panel is on it
+    panelS = dict(panel)
+    panelS["sectors"] = panel["sectors"] + [{"id": "STU", "name": "The Sky Studio"}]
+    send("panel:open", {"panel": panelS, "place": {"sector": "STU", "floor": "skydeck", "studio": True}})
+    check("r37.6: opened in the Sky Studio, the panel is on it (its own place to play music), marked where the player is",
+          page.inner_text("#where") == "STU The Sky Studio" and
+          page.locator('#list .row.sel[data-scope="sector:STU"]').count() == 1 and
+          "you are here" in page.inner_text('#list .row[data-scope="sector:STU"]'), page.inner_text("#where"))
+    m6 = len(emits())
+    page.fill("#link", "https://youtu.be/fffffffffff")
+    page.click("#b-play")
+    page.wait_for_timeout(50)
+    a6 = [e[1] for e in emits()[m6:] if e[0] == "music:set"]
+    check("r37.6: ... Play there asks for the studio (sector:STU)",
+          a6 and a6[-1] == {"scope": "sector:STU", "action": "play", "link": "https://youtu.be/fffffffffff"}, a6)
+    send("panel:open", {"panel": panelS, "place": {"sector": "T1", "floor": "skydeck"}})
+    check("r37.6: opened elsewhere (the Sky Port, which has no setting of its own), as before: the selection is the floor's",
+          page.inner_text("#where") == "Sky Deck and Sky Port", page.inner_text("#where"))
     panel2 = dict(panel)
     panel2["floorSet"] = {"ringL": {"on": True, "list": "PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG", "index": 2, "count": 9, "volume": 60,
                                     "by": "Rhea (2)", "title": "<b>Mix</b> Night", "loop": False,

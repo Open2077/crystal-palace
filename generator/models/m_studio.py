@@ -429,9 +429,11 @@ def shell():
 
 
 def door():
+    """r37.6 (the owner: "add a proper glass door to the studio rn there isnt one"): the sliding leaf's steel frame, pull
+    bar and light line -- each game's prop, sliding on the track over the doorway (client/studio.lua); its glass is a prop
+    of the game's own glass in the frame (DOOR_LEAF), the model's own glass material drawing nothing in the game. Origin:
+    the bottom of the leaf's middle; its outside (+y) the studio's front."""
     m = Mesh("cp_studio_door")
-    t = 0.022
-    box(m, DOOR_GLASS, (0, 0, DOOR_H / 2.0), (LEAF_W - 0.08, t, DOOR_H - 0.12))
     for z0, z1 in ((0.0, 0.07), (DOOR_H - 0.05, DOOR_H)):
         cbox(m, STEEL, (0, 0, (z0 + z1) / 2.0), (LEAF_W, 0.05, z1 - z0), ch=0.006)
     for sx in (-1, 1):
@@ -501,6 +503,49 @@ def panes():
     return [{k: (round(v, 4) if isinstance(v, float) else v) for k, v in q.items()} for q in out]
 
 
+# r37.6: the sliding door: the leaf (cp_studio_door: its frame) and its glass (a prop of the game's glass), closed over the
+# opening, open DOOR_SLIDE toward -x behind the fixed glass; in the studio's frame (the leaf's bottom middle)
+DOOR_LEAF = {"x": round((DOOR_X0 + DOOR_X1) / 2.0, 4), "y": round(LEAF_Y, 4), "w": round(LEAF_W, 4), "h": DOOR_H,
+             "slide": round(DOOR_SLIDE, 4), "glass": {"w": round(LEAF_W - 0.08, 4), "t": 0.022, "h": round(DOOR_H - 0.12, 4),
+                                                     "z": 0.06}, "reach": 2.4, "openMs": 600}
+
+# r37.6 (the owner: "add some chairs for seating"): six of the game's club chairs (the casino's tub chair, its light lines
+# cyan like the studio's), three along each side glass facing the room -- each game's props, riding with the studio; E
+# sits down (server/seats.lua: the studio's height where it is). x, y in the studio's frame, the way a sitter faces
+# (heading: 0 is +y, its front; the chair's model faces its own -y)
+CHAIR_MESH = "base\\environment\\decoration\\furniture\\restaurant\\bar_lounge_chair\\bar_lounge_chair_a.mesh"
+CHAIRS = [(-5.22, -2.45, -90.0), (-5.22, -1.45, -90.0), (-5.22, -0.45, -90.0),
+          (5.22, -2.45, 90.0), (5.22, -1.45, 90.0), (5.22, -0.45, 90.0)]
+CHAIR_HALF = (0.33, 0.388)        # its half width and depth (the mesh's bounds)
+
+
+def solids():
+    """r37.6 (the owner: "give the studio proper collision"): boxes each game makes solid inside the studio's opaque parts
+    at rest -- a scaled prop of a game model with collision (Open77 gives a scaled prop a box collider of its scaled size),
+    hidden inside the counter, the PA stacks, the control post, the media wall and each chair's base: [{x, y, z, yaw, sx,
+    sy, sz, what}] in the studio's frame (the box's bottom middle; yaw against the studio's)."""
+    out = [{"x": 0.0, "y": round(BOOTH[1] - 0.47, 4), "z": 0.12, "yaw": 0.0, "sx": 3.0, "sy": 0.74, "sz": 0.84,
+            "what": "the DJ's counter"}]
+    for x, y, yw in PA:
+        out.append({"x": x, "y": y, "z": 0.05, "yaw": yw, "sx": 0.56, "sy": 0.64, "sz": 0.54, "what": "a PA stack's sub"})
+        out.append({"x": x, "y": y, "z": 1.43, "yaw": yw, "sx": 0.38, "sy": 0.36, "sz": 0.64, "what": "a PA stack's top"})
+    out.append({"x": INSIDE_BTN[0], "y": INSIDE_BTN[1], "z": 0.06, "yaw": 0.0, "sx": 0.13, "sy": 0.13, "sz": 0.89,
+                "what": "the control post"})
+    out.append({"x": 0.0, "y": round(MW_Y - MW_T / 2.0, 4), "z": round(MW_Z0 + 0.02, 4), "yaw": 0.0, "sx": round(2 * MW_X - 0.04, 4),
+                "sy": round(MW_T - 0.04, 4), "sz": round(MW_Z1 - MW_Z0 - 0.04, 4), "what": "the media wall"})
+    for x, y, hd in CHAIRS:
+        out.append({"x": x, "y": y, "z": 0.05, "yaw": hd + 180.0, "sx": 0.40, "sy": 0.45, "sz": 0.31, "what": "a chair's base"})
+    return [{k: (round(v, 4) if isinstance(v, float) else v) for k, v in q.items()} for q in out]
+
+
+def glass_test():
+    """r37.6: where each game tries the game's glass meshes for collision (a thin pane each, a ray across it): behind the
+    media wall, between it and the back glass, out of sight from inside -- [x, y, z] in the studio's frame (the pane's
+    bottom middle, its face along x: a ray along x crosses it)."""
+    y = round((MW_Y - MW_T + (-HY + POST)) / 2.0, 4)
+    return [[round(x, 3), y, 1.2] for x in (-3.2, -2.4, -1.6, -0.8, 0.0, 0.8, 1.6, 2.4)]
+
+
 def fence():
     """r37.5 (the owner: "add colliosn to the whole studio"): where nobody may stand while it is up, in its frame -- boxes
     [x0, x1, y0, y1] (a body's half width added) and the doorway, for client/studio.lua's fence (the studio's walls and
@@ -510,6 +555,8 @@ def fence():
     for x, y, _ in PA:
         boxes.append([x - 0.36 - r, x + 0.36 + r, y - 0.4 - r, y + 0.4 + r])                       # the PA stacks
     boxes.append([INSIDE_BTN[0] - 0.13 - r, INSIDE_BTN[0] + 0.13 + r, INSIDE_BTN[1] - 0.13 - r, INSIDE_BTN[1] + 0.13 + r])
+    for x, y, _ in CHAIRS:                                                                          # r37.6: the chairs
+        boxes.append([x - 0.36 - r * 0.5, x + 0.36 + r * 0.5, y - 0.33 - r * 0.5, y + 0.33 + r * 0.5])
     return {"inner": [HX - POST - r, HY - POST - r], "outer": [HX + r, HY + r], "back": round(MW_Y + r, 3),
             "door": [DOOR_X0 + 0.08, DOOR_X1 - 0.08], "boxes": [[round(v, 3) for v in b] for b in boxes]}
 
@@ -577,15 +624,15 @@ def bar_heights():
 
 
 def body():
-    """r37.4: the whole studio as one model -- the shell, the door's leaf open (slid behind the fixed glass), the DJ's
-    counter, the two PA stacks (r37.5: the control post inside, the bars' slot; the bars are props) -- so the one prop
+    """r37.4: the whole studio as one model -- the shell, the DJ's counter, the two PA stacks (r37.5: the control post
+    inside, the bars' slot; the bars are props; r37.6: the door's leaf is a prop that slides, no longer in it) -- so the one prop
     each game moves up out of the deck and down into it again carries all of it rigidly. Origin: the floor's top under
     the studio's middle."""
     import m_dj
     dj = m_dj.build_all()
     m = Mesh("cp_studio_body")
     m.merge(shell())
-    m.merge(door(), offset=((DOOR_X0 + DOOR_X1) / 2.0 - DOOR_SLIDE, LEAF_Y, 0.0))
+    # r37.6: no leaf parked behind the fixed glass any more: the door is each game's prop now, sliding on its track
     m.merge(dj["cp_dj_booth"], offset=BOOTH)
     for x, y, yw in PA:
         m.merge(dj["cp_dj_pa"], offset=(x, y, 0.0), yaw=yw)

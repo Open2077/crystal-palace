@@ -43,17 +43,22 @@ local function states(to)
     return o
 end
 local function lastState() local s = states(-1) return s[#s] end
-local function off() return CrystalPalace.sectorOff and CrystalPalace.sectorOff.STU == true end
 local function sectorHere(p) local s = CrystalPalace.sectorAt(p) return s and s.id end
 local pl = ST.pillar
 local roof = { x = ST.x + 1.0, y = ST.y, z = ST.deck + 0.05 }       -- on its roof (down) / inside it (up)
+local pitP = { x = ST.x + 1.0, y = ST.y, z = ST.pitFloor + 0.05 }   -- r37.6: in its pit (down: inside it)
+--- r37.6: down, its sector is its pit (not the deck over its roof)
+local function off() return CrystalPalace.sectorOff.STU == nil and sectorHere(roof) ~= "STU" and sectorHere(pitP) == "STU" end
 
 H.run(H.now + 500)
 check("r37.4 studio: the start line -- the studio, its ride times, the call point, the command",
-    H.find("studio 0%.37%.0: the Sky Studio at %-15001%.0 10519%.4 %(deck 15416%.00, 12%.0 x 7%.6 m, 3%.964 m down in its pit%); down; "
+    H.find("studio 0%.38%.0: the Sky Studio at %-15001%.0 10519%.4 %(deck 15416%.00, 12%.0 x 7%.6 m, 3%.964 m down in its pit%); down; "
         .. "up 9%.0 s, down 9%.0 s") ~= nil)
-check("r37.4 studio: down at the start -- its sector off: over its roof is the Sky Deck's (T1), not the studio's",
-    off() and sectorHere(roof) ~= "STU", sectorHere(roof))
+check("r37.6 studio: ... its sector following it, its chairs, its door, solid -- and the command",
+    H.find("the pit's floor 15412%.06%); its sector STU follows it %(its music, guard, DJ's panel and screens down in its pit "
+        .. "too%); 6 chairs, a glass door, its glass and furniture solid %(each game tries it%); /cp_studio %[up | down | state%]") ~= nil)
+check("r37.6 studio: down at the start -- its sector in its pit: over its roof is the Sky Deck's (T1), in its pit the "
+    .. "studio's (its music, guard and DJ's panel there)", off() and sectorHere(roof) == "T1", { sectorHere(roof), sectorHere(pitP) })
 
 -- a player who is not staff asks at the call point: refused, nothing moves
 P[2] = { x = pl.x + 0.5, y = pl.y, z = pl.z + 0.1 }
@@ -87,7 +92,8 @@ check("r37.4 studio: before it rises, the player on its roof is walked to the de
     notes[3] and notes[3][1]:find("rising here", 1, true), { moves, notes[3] })
 check("r37.4 studio: the staff member at the call point is not moved", (function()
     for _, m in ipairs(moves) do if m.id == 1 then return false end end return true end)())
-check("r37.4 studio: rising, its sector is on (its guard and its place are back)", not off() and sectorHere(roof) == "STU")
+check("r37.4 studio: rising, its sector covers its pit and its up place (its guard and its place ride with it)",
+    sectorHere(roof) == "STU" and sectorHere(pitP) == "STU")
 H.deliver("crystal_palace:studio:call", 1, { want = "up" })
 H.run(H.now + 100)
 check("r37.4 studio: called again while it rises: not now (said), no new state", #states(-1) == 1 and
@@ -108,7 +114,7 @@ s = lastState()
 check("r37.4 studio: ... then it sinks (9 s, told to every game)", s.state == "lowering" and s.dur == 9000, s)
 H.run(H.now + 9300)
 s = lastState()
-check("r37.4 studio: ... and is down: its sector off again", s.state == "down" and off(), s)
+check("r37.4 studio: ... and is down: its sector in its pit again", s.state == "down" and off(), s)
 
 -- not staff: /cp_studio up is refused; state is anyone's
 H.command("cp_studio", 2, { "up" })
@@ -118,8 +124,8 @@ check("r37.4 studio: /cp_studio up by a player who is not staff is refused", las
 H.command("cp_studio", 2, { "state" })
 H.run(H.now + 100)
 check("r37.4 studio: /cp_studio state -- its state, rides, calls, walks, sector (log and on screen)",
-    H.find("studio 0%.37%.0: on; down; rides 2, calls %d+ %(refused 2, from inside 0%), walked off 2") ~= nil and notes[2] and
-    notes[2][#notes[2]]:find("^studio 0%.37%.0: on; down"), notes[2])
+    H.find("studio 0%.38%.0: on; down; rides 2, calls %d+ %(refused 2, from inside 0%), walked off 2") ~= nil and notes[2] and
+    notes[2][#notes[2]]:find("^studio 0%.38%.0: on; down"), notes[2])
 -- r37.5: the control post inside -- down with whoever is in it, and up again; nobody walked out
 local BT = ST.button
 H.command("cp_studio", 1, { "up" })
@@ -143,7 +149,7 @@ s = lastState()
 check("r37.5 studio: staff at the control post inside -- it goes down at once WITH whoever is in it (riders), nobody "
     .. "walked out", s.state == "lowering" and s.riders == true and s.dur == 9000 and #moves == walked0, { s, #moves - walked0 })
 H.run(H.now + 9300)
-check("r37.5 studio: ... down, its sector off", lastState().state == "down" and off())
+check("r37.5 studio: ... down, its sector in its pit", lastState().state == "down" and off())
 P[1] = { x = BT.x + 0.4, y = BT.y, z = ST.pitFloor + 0.02 }                 -- the rider, down in its pit
 H.deliver("crystal_palace:studio:inside", 1, {})
 H.run(H.now + 300)

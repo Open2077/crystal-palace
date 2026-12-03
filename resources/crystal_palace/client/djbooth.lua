@@ -35,7 +35,12 @@
 -- made while the studio is down. A screen that cannot be drawn live leaves its panel off: the studio model's own still
 -- picture shows (r37.3's pictures faced the back glass; they face the room now). The TV rooms' way (Open77.media) stays
 -- off: it draws over the frame and swam.
-local VERSION = "0.37.0"
+--
+-- r37.6 (0.38.0): the owner (2026-12-03): "the tv dont work underneath either fix everything should still work as normal
+-- when studio is retracted". Down in its pit the screens show for a player down there with it: the server's anchors went
+-- down with it (server/djbooth.lua studioMoved), each world screen's panel is made at its height (panelUp), the distances
+-- count from the stage where it is. For anybody else none (the deck closes over it); none while it rides.
+local VERSION = "0.38.0"
 local L = CrystalPalace and CrystalPalace.layout or {}
 local DJ = type(L.djBooth) == "table" and L.djBooth or nil
 local PR = type(Open77) == "table" and Open77.props or nil
@@ -98,10 +103,25 @@ local function cfg(st)
              source = d.source == "ui" and "ui" or "page" }
 end
 
---- r37.4: the screens are the Sky Studio's: none while it is down in its pit (client/studio.lua); r37.5: none while it
---- moves either (the TV rooms' way is bound to the server's props, which stand at its up place)
-local function studioDown()
-    return CrystalPalace.studioState ~= nil and CrystalPalace.studioState() ~= "up"
+--- r37.4: the screens are the Sky Studio's (client/studio.lua); r37.5: none while it moves (the TV rooms' way is bound to
+--- the server's props, which go to its new place when it gets there); r37.6: down in its pit, for a player in its pit with
+--- it, as up here -- for nobody else. Returns why they are not shown to this player now, or nil.
+local function studioAway(p)
+    if CrystalPalace.studioState == nil then return nil end
+    local st = CrystalPalace.studioState()
+    if st == "up" then return nil end
+    if st == "down" then
+        if CrystalPalace.studioInPit and CrystalPalace.studioInPit(p) then return nil end
+        return "the Sky Studio is down in its pit, this player not in it"
+    end
+    return "the Sky Studio rides (" .. tostring(st) .. ")"
+end
+--- r37.6: the stage's height now: its place, or down in its pit with the studio
+local function stageZ()
+    if CrystalPalace.studioState and CrystalPalace.studioState() == "down" and CrystalPalace.studioOffset then
+        return DJ.stage.z + (tonumber(CrystalPalace.studioOffset()) or 0.0)
+    end
+    return DJ.stage.z
 end
 
 local function myPos()
@@ -805,7 +825,9 @@ local function bringUp(d, c)
             end
         end
     end
-    log("the booth's screens are up: %d screen(s), %.0f m from the stage", n, d)
+    local st = CrystalPalace.studioState and CrystalPalace.studioState() or nil
+    log("the booth's screens are up: %d screen(s), %.0f m from the stage%s", n, d,
+        st == "down" and " (the Sky Studio down in its pit, this player in it)" or "")
 end
 
 local function takeDown(why)
@@ -839,7 +861,9 @@ CreateThread(function()
         local p = myPos()
         if p then
             local d = math.sqrt((p.x - DJ.stage.x) ^ 2 + (p.y - DJ.stage.y) ^ 2)
-            local inRange = math.abs(p.z - DJ.stage.z) <= c.dz
+            local sz = stageZ()
+            local inRange = math.abs(p.z - sz) <= c.dz
+            local away = studioAway(p)
             -- r37.1: the anchors come with the music's settings: wait for them a little before choosing the world way
             local ready = c.anchors ~= nil or not c.media or not mediaApi() or (B.waitAnchorsFrom and nowMs() - B.waitAnchorsFrom > 4000)
             if c.enabled and not c.media and not c.world then
@@ -850,14 +874,14 @@ CreateThread(function()
                         .. "their pictures are the studio model's own, %.0f m from the stage", d)
                 end
                 if B.up then takeDown("media and world switched off in the settings") end
-            elseif B.up and studioDown() then
-                takeDown("the Sky Studio is not up (" .. tostring(CrystalPalace.studioState()) .. ")")
-            elseif c.enabled and not B.up and inRange and d <= c.near and not studioDown() then
+            elseif B.up and away then
+                takeDown(away)
+            elseif c.enabled and not B.up and inRange and d <= c.near and not away then
                 B.waitAnchorsFrom = B.waitAnchorsFrom or nowMs()
                 if ready then bringUp(d, c) end
             elseif B.up and (not c.enabled or not inRange or d > c.far) then
                 takeDown(not c.enabled and "switched off in the settings" or ("%.0f m from the stage, %.0f m above or below"):format(
-                    d, math.abs(p.z - DJ.stage.z)))
+                    d, math.abs(p.z - sz)))
             end
         end
         if B.up then

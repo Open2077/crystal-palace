@@ -57,8 +57,10 @@ end
 local B, F = L.benches, L.food
 local places = CrystalPalace.seatsPlaces()
 check("r37.3 seats: every bench two places and every venue's stool one (the layout's: " .. #B.list .. " benches, " .. #F.stools
-    .. " stools)", #B.list >= 300 and #F.stools == 51 and #places == 2 * #B.list + #F.stools, #places)
-check("r37.3 seats: the start line", H.find("seats 0%.35%.0: %d+ places to sit %(%d+ benches, two each, the chair posture; 51 stools, the barsit posture%)") ~= nil)
+    .. " stools; r37.6: and the Sky Studio's six chairs)", #B.list >= 300 and #F.stools == 51 and
+    #places == 2 * #B.list + #F.stools + #L.studio.chairs and #L.studio.chairs == 6, #places)
+check("r37.3 seats: the start line (r37.6: the Sky Studio's six chairs too)", H.find("seats 0%.36%.0: %d+ places to sit %(%d+ benches, two each, "
+    .. "the chair posture; 51 stools, the barsit posture; 6 chairs in the Sky Studio, where it stands, the chair posture%)") ~= nil)
 
 -- 1. a bench: the player beside it, E: the nearest place; the chair posture on the FLOOR under the seat, its way
 local b1 = B.list[1]
@@ -152,6 +154,44 @@ H.run(H.now + 200)
 check("r37.3 seats: E from a shuttle seat (a booked flight's arrival) stands them up there", #shuttleStood == 1 and shuttleStood[1][1] == 7
     and H.find("seats: player 7 stands up from their shuttle seat") ~= nil, shuttleStood)
 
+-- r37.6: the Sky Studio's chairs -- where it stands (up; down in its pit), none while it rides; stood up before it moves
+local SST = L.studio
+local studioState = "up"
+CrystalPalace.studioServer = { state = function() return studioState end }
+local chair1
+for _, q in ipairs(places) do if q.key == "studio:1" then chair1 = q end end
+P[21] = { x = chair1.x + 0.6, y = chair1.y, z = SST.floor + 0.02 }
+local nPlays = #plays
+H.deliver("crystal_palace:seats:sit", 21, {})
+H.run(H.now + 300)
+local pl = plays[#plays]
+check("r37.6 seats: in the Sky Studio (up), E by a chair sits down in it -- the chair posture on its floor under the seat, "
+    .. "facing the room", #plays == nPlays + 1 and pl.id == 21 and pl.profile == "chair" and math.abs(pl.anchor.z - SST.floor) < 1e-6 and
+    math.abs(pl.yaw - ((SST.yaw + SST.chairs[1][3]) % 360)) < 1e-6 and CrystalPalace.seatOf(21) and CrystalPalace.seatOf(21).studio == 1,
+    pl)
+local n = CrystalPalace.seatsStudioMoves("lowering")
+H.run(H.now + 200)
+check("r37.6 seats: the Sky Studio about to move -- whoever sits in its chairs stands up (where they are), logged",
+    n == 1 and CrystalPalace.seatOf(21) == nil and H.find("seats: player 21 stands up from a chair in the Sky Studio %(1%) %(the Sky Studio sinks%)") ~= nil, n)
+studioState = "lowering"
+H.run(H.now + 800)
+nPlays = #plays
+H.deliver("crystal_palace:seats:sit", 21, {})
+H.run(H.now + 300)
+check("r37.6 seats: while it rides nobody sits down in its chairs (no place found)", #plays == nPlays and CrystalPalace.seatOf(21) == nil)
+studioState = "down"
+P[21] = { x = chair1.x + 0.5, y = chair1.y, z = SST.floor - SST.drop + 0.02 }
+H.run(H.now + 800)
+H.deliver("crystal_palace:seats:sit", 21, {})
+H.run(H.now + 300)
+pl = plays[#plays]
+check("r37.6 seats: down in its pit, E by the chair sits down in it there (its floor in the pit)", #plays == nPlays + 1 and
+    pl.id == 21 and math.abs(pl.anchor.z - (SST.floor - SST.drop)) < 1e-6, pl and pl.anchor)
+H.run(H.now + 800)
+H.deliver("crystal_palace:seats:sit", 21, {})
+H.run(H.now + 300)
+CrystalPalace.studioServer = nil
+
 -- 8. dropped while seated: the place free; the status
 source = 4
 TriggerEvent("playerDropped")
@@ -160,7 +200,8 @@ check("r37.3 seats: a player who leaves frees the place", CrystalPalace.seatOf(4
 H.command("cp_seats", 0, {})
 H.run(H.now + 100)
 check("r37.3 seats: /cp_seats prints who sits where and the counts",
-    H.find("seats 0%.35%.0: on; %d+ places %(%d+ benches, 51 stools%); %d+ sitting.-; %d+ sat down, %d+ stood up, 1 refused, 1 found no place") ~= nil)
+    H.find("seats 0%.36%.0: on; %d+ places %(%d+ benches, 51 stools, 6 chairs in the Sky Studio%); %d+ sitting.-; %d+ sat down, "
+        .. "%d+ stood up, 1 refused, %d+ found no place") ~= nil)
 check("r37.3 seats: no Lua errors", (H.errors or 0) == 0, H.errors)
 return results
 end

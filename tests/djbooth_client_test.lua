@@ -15,7 +15,10 @@
 --   "nolive"      (world) nothing ever goes live: page after 6 s, then given up after 10 s -- said on screen, reported
 --   "noscreens"   neither Open77.media nor Open77.screens
 --   "studio"      r37.4's default (media off, world screens, the page first): the screens are the Sky Studio's -- none while
---                 it is down, made at its height while it rises, each panel riding it (CrystalPalace.studioRide)
+--                 it is down, made at its height while it rises, each panel riding it (CrystalPalace.studioRide); r37.6:
+--                 down in its pit with the player in it, made there at its height
+--   "studiomedia" r37.6: the TV rooms' way riding the Sky Studio: up, hidden while it rides, shown again down in its pit for
+--                 a player in it (the server moved the anchors), hidden for a player out of it
 -- The r37 / r37.1 world-screen runs ask for the NativeUI source (dj.source = "ui"), as r37.4 does not by default.
 local L = CrystalPalace.layout
 local DJ = L.djBooth
@@ -28,9 +31,10 @@ local screens, screenSeq, attaches, detaches = {}, 0, {}, {}
 local docs, pages, out, anchors, notes = {}, {}, {}, {}, {}
 local media, mediaSeq, updates = {}, 0, {}
 local RIDE, STUDIO = {}, { state = "down", off = -3.964 }
-if MODE == "studio" then
+if MODE == "studio" or MODE == "studiomedia" then
     CrystalPalace.studioState = function() return STUDIO.state end
     CrystalPalace.studioOffset = function() return STUDIO.off end
+    CrystalPalace.studioInPit = function(p) return STUDIO.inPit == true end   -- r37.6
     CrystalPalace.studioRide = function(id, up, yaw, what) RIDE[id] = { up = up, yaw = yaw, what = what } end
     CrystalPalace.studioUnride = function(id) RIDE[id] = nil end
 end
@@ -239,7 +243,7 @@ local PLAYING = { on = true, video = "dQw4w9WgXcQ", volume = 60, since = since, 
 
 run(4000)
 check("r37.1 dj booth: the start line -- its three screens on the truss, the ways this game has", H.find(
-    "dj booth: 0%.37%.0: 3 screens on the booth's truss at %-15001%.0 10519%.4 15416%.0; they come up within the music's settings' distance, " ..
+    "dj booth: 0%.38%.0: 3 screens on the booth's truss at %-15001%.0 10519%.4 15416%.0; they come up within the music's settings' distance, " ..
     "the TV rooms' way %(Open77%.media%) when this game and the server can, else as world screens %(media " ..
     (WORLD and "no" or "yes") .. ", world screens " .. (MODE == "noscreens" and "no" or "yes") .. ", NativeUI yes, WebUI yes%)") ~= nil)
 check("r37 dj booth: 100 m from the stage: no screens, no panels", #docs == 0 and nProps() == 0 and screenSeq == 0 and nMedia() == 0)
@@ -300,7 +304,93 @@ if MODE == "studio" then
     local nr = 0
     for _ in pairs(RIDE) do nr = nr + 1 end
     check("r37.4 dj booth: the studio back down in its pit -- the panels go, none rides it, said once",
-        nProps() == 0 and nr == 0 and H.count("the booth's screens are down %(the Sky Studio is not up %(down%)%)") == 1, { nProps(), nr })
+        nProps() == 0 and nr == 0 and H.count("the booth's screens are down %(the Sky Studio is down in its pit, this player not in it%)") == 1,
+        { nProps(), nr })
+    -- r37.6: "the tv dont work underneath either fix": down in its pit with the player in it, the screens as up there
+    STUDIO.inPit = true
+    ME = { x = DJ.dj.x, y = DJ.dj.y, z = DJ.dj.z - 3.964 }
+    local at0 = #attaches
+    run(1500)
+    local okD, whyD, nD = true, nil, 0
+    for id, pr in pairs(props) do
+        nD = nD + 1
+        local r = RIDE[id]
+        local s
+        for _, d in ipairs(DJ.screens) do if r and r.what == "dj screen " .. d.name then s = d end end
+        if not (r and s and math.abs(pr.pos.z - (s.z - 3.964)) < 1e-6 and math.abs(r.up.z - s.z) < 1e-6 and r.yaw == pr.yaw) then
+            okD, whyD = false, id
+        end
+    end
+    check("r37.6 dj booth (the studio down, this player in its pit): three panels made at its height down there, each riding "
+        .. "it (its up place given) -- logged", okD and nD == 3 and
+        H.count("the booth's screens are up: 3 screen%(s%), %d+ m from the stage %(the Sky Studio down in its pit, this player in it%)") == 1,
+        { whyD, nD })
+    local okA = #attaches - at0 == 3
+    for i = at0 + 1, #attaches do if not props[tostring(attaches[i].target.localProp)] then okA = false end end
+    check("r37.6 dj booth (in its pit): each world screen attached to its new panel (the same three screens, no new pages)",
+        okA and screenSeq == 3 and #djPages() == 3, { #attaches - at0, screenSeq, #djPages() })
+    -- out of its pit (walked out up the stairs to the deck): none for this player
+    STUDIO.inPit = false
+    ME = { x = DJ.dj.x, y = DJ.dj.y, z = DJ.dj.z }
+    run(1500)
+    check("r37.6 dj booth (the studio down, this player out of its pit): the panels go",
+        nProps() == 0 and H.count("the booth's screens are down %(the Sky Studio is down in its pit, this player not in it%)") == 2,
+        nProps())
+    -- in again, then it rises with the player: none while it rides, up again at its place
+    STUDIO.inPit = true
+    ME = { x = DJ.dj.x, y = DJ.dj.y, z = DJ.dj.z - 3.964 }
+    run(1500)
+    local nIn = nProps()
+    STUDIO.state, STUDIO.off, STUDIO.inPit = "rising", -2.0, false
+    run(1500)
+    local nRide = nProps()
+    STUDIO.state, STUDIO.off = "up", 0.0
+    ME = { x = DJ.dj.x, y = DJ.dj.y, z = DJ.dj.z }
+    run(1500)
+    local okU = nProps() == 3
+    for _, pr in pairs(props) do
+        local hit = false
+        for _, d in ipairs(DJ.screens) do if math.abs(pr.pos.z - d.z) < 1e-6 then hit = true end end
+        if not hit then okU = false end
+    end
+    check("r37.6 dj booth: in its pit 3 panels; while it rises none (said: it rides); up again 3 at its place",
+        nIn == 3 and nRide == 0 and okU and H.count("the booth's screens are down %(the Sky Studio rides %(rising%)%)") == 1,
+        { nIn, nRide, nProps() })
+    check("r37 dj booth: no Lua errors", (H.errors or 0) == 0 and H.find("failed %(") == nil, H.errors)
+    return results
+end
+
+if MODE == "studiomedia" then
+    -- r37.6: the TV rooms' way (r37.5's default), riding the Sky Studio: the server moves the anchors with it
+    STUDIO.state, STUDIO.off = "up", 0.0
+    wire(PLAYING, 1)
+    ME = { x = DJ.dj.x, y = DJ.dj.y, z = DJ.dj.z }
+    run(3000)
+    local function visible() local n = 0 for _, pg in ipairs(djPages()) do if pg.visible and not pg.gone then n = n + 1 end end return n end
+    check("r37.6 dj booth (the TV rooms' way, the studio up): three pages bound to the server's anchors, shown, live",
+        nMedia() == 3 and mediaSeq == 3 and visible() == 3 and H.count("screen is live") == 3, { nMedia(), visible() })
+    STUDIO.state, STUDIO.off = "lowering", -1.0
+    run(1500)
+    check("r37.6 dj booth (it sinks): the pages hidden while it rides (the bindings kept)",
+        visible() == 0 and nMedia() == 3 and H.count("the booth's screens are down %(the Sky Studio rides %(lowering%)%)") == 1,
+        { visible(), nMedia() })
+    STUDIO.state, STUDIO.off, STUDIO.inPit = "down", -3.964, true
+    ME = { x = DJ.dj.x, y = DJ.dj.y, z = DJ.dj.z - 3.964 }
+    run(1500)
+    check("r37.6 dj booth (down, this player in its pit): the same three bindings shown again down there -- no new binding "
+        .. "(the server moved their anchors with it)", visible() == 3 and nMedia() == 3 and mediaSeq == 3 and
+        H.count("the booth's screens are up: 3 screen%(s%), %d+ m from the stage %(the Sky Studio down in its pit, this player in it%)") == 1,
+        { visible(), nMedia(), mediaSeq })
+    run(2000)
+    local drawn = 0
+    for _, e in ipairs(Open77.media.list()) do if e.drawn then drawn = drawn + 1 end end
+    check("r37.6 dj booth (in its pit): drawn there", drawn == 3, drawn)
+    STUDIO.inPit = false
+    ME = { x = DJ.dj.x, y = DJ.dj.y, z = DJ.dj.z }
+    run(1500)
+    check("r37.6 dj booth (down, this player out of its pit): hidden",
+        visible() == 0 and H.count("the booth's screens are down %(the Sky Studio is down in its pit, this player not in it%)") == 1,
+        visible())
     check("r37 dj booth: no Lua errors", (H.errors or 0) == 0 and H.find("failed %(") == nil, H.errors)
     return results
 end
@@ -394,7 +484,7 @@ if not WORLD and MODE ~= "noanchors" then
     local r = reports()
     check("r37.1 dj booth: the three screens are drawn: live, logged (the anchor, how far) and reported to the server (live by "
         .. "media, with what this game has)", H.count("screen is live: drawn the TV rooms' way on anchor #40%d, %d m away") == 3 and
-        #r == 3 and r[1].verdict == "live" and r[1].path == "media" and r[1].v == "0.37.0" and
+        #r == 3 and r[1].verdict == "live" and r[1].path == "media" and r[1].v == "0.38.0" and
         r[1].apis == "media yes, world screens yes, NativeUI yes, WebUI yes", r)
     local kinds = {}
     for _, pg in ipairs(dp) do for _, m in ipairs(pg.sent) do if m.ev == "dj:kind" then kinds[#kinds + 1] = m.m.kind end end end
@@ -466,8 +556,8 @@ if not WORLD and MODE ~= "noanchors" then
     H.command("cp_djbooth", 0, {})
     run(100)
     check("r37.1 dj booth: /cp_djbooth says each screen's way and verdict -- in the log and on screen",
-        H.find("dj booth: 0%.37%.0: up; left media #401/live; middle media #402/live; right media #403/live; levels state; %d+ bar frame") ~= nil and
-        notes[#notes] and notes[#notes]:find("^DJ booth 0%.37%.0: up; left media #401/live"), notes[#notes])
+        H.find("dj booth: 0%.38%.0: up; left media #401/live; middle media #402/live; right media #403/live; levels state; %d+ bar frame") ~= nil and
+        notes[#notes] and notes[#notes]:find("^DJ booth 0%.38%.0: up; left media #401/live"), notes[#notes])
     check("r37 dj booth: no Lua errors", (H.errors or 0) == 0 and H.find("failed %(") == nil, H.errors)
     return results
 end
@@ -672,10 +762,10 @@ H.command("cp_djbooth", 0, {})
 run(100)
 check("r37 dj booth: /cp_djbooth says the state (each screen, its way, live, its panel; the levels -- back to the music's "
     .. "state 2 s after the WebUI's went; the counts) -- in the log and on screen",
-    H.find("dj booth: 0%.37%.0: up; left world ui/live, panel up; middle world ui/live, panel up; right world ui/live, panel up; levels state; %d+ bar frame") ~= nil and
-    H.count("dj booth: levels: from the music's state") == 2 and notes[#notes] and notes[#notes]:find("^DJ booth 0%.37%.0: up; left world ui/live"))
+    H.find("dj booth: 0%.38%.0: up; left world ui/live, panel up; middle world ui/live, panel up; right world ui/live, panel up; levels state; %d+ bar frame") ~= nil and
+    H.count("dj booth: levels: from the music's state") == 2 and notes[#notes] and notes[#notes]:find("^DJ booth 0%.38%.0: up; left world ui/live"))
 run(61000)
-check("r37 dj booth: a line a minute while the screens are up", H.find("dj booth: 0%.37%.0: up; .- bar frame%(s%)") ~= nil)
+check("r37 dj booth: a line a minute while the screens are up", H.find("dj booth: 0%.38%.0: up; .- bar frame%(s%)") ~= nil)
 check("r37 dj booth: no Lua errors", (H.errors or 0) == 0 and H.find("failed %(") == nil, H.errors)
 
 -- 7. the documents and what the client gives them: every variable an RML binds is in its model; every row field too

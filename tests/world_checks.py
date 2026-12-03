@@ -7579,18 +7579,23 @@ if R373:
     _pit373 = [o_ for o_ in s_added.values() if o_.get("Name") == "sky studio pit"]
     _cp373 = [o_ for o_ in s_added.values() if o_.get("Name") == "sky studio call point"]
     _cpy373 = [o_ for o_ in s_added.values() if (o_.get("Name") or "").startswith("sky studio model")]
+    _cpd376 = [o_ for o_ in s_added.values() if (o_.get("Name") or "").startswith("sky studio door model")]
     _pl373 = ST373.get("pillar") or {}
     _pt373 = (ST373.get("pit") or {}).get("top", 0.0)
     ok("r37.4: in the Sky Port's project only what does not move: its pit under the deck's floor (turned with it, %.0f), the "
-       "call point beside its door (and its collision), the model's one copy at 1 %% in the pit's floor; no static studio, no "
-       "lights of it (%s)" % (_syaw, dict(_spo373)),
+       "call point beside its door (and its collision), the model's one copy at 1 %% in the pit's floor (r37.6: and its glass "
+       "door's frame's); no static studio, no lights of it (%s)" % (_syaw, dict(_spo373)),
        len(_pit373) == 1 and _at373(_pit373[0], _sx, _sy, _pt373, _syaw) and _pit373[0]["Mesh"]["Path"] == _ms373.get("cp_studio_housing")
        and len(_cp373) == 1 and _at373(_cp373[0], _pl373.get("x", 0), _pl373.get("y", 0), _pl373.get("z", 0), _syaw)
        and _cp373[0]["Mesh"]["Path"] == _ms373.get("cp_studio_pillar") and len(_cpy373) == 1
        and _cpy373[0]["Mesh"]["Path"] == ST373.get("body") and abs(_cpy373[0]["Transform"]["Scale"]["X"] - 0.01) < 1e-9
        and design(_cpy373[0]["Transform"]["Position"])[2] < _pt373 - (ST373.get("pit") or {}).get("depth", 0)
        and set(_spo373) == {"sky studio pit", "sky studio call point", "sky studio model (in the package: each game's prop draws it)",
-                            "sky studio bar model (in the package: each game's props draw it)"}
+                            "sky studio bar model (in the package: each game's props draw it)",
+                            "sky studio door model (in the package: each game's prop draws it)"}
+       and len(_cpd376) == 1 and _cpd376[0]["Mesh"]["Path"] == _p373("cp_studio_door")
+       and abs(_cpd376[0]["Transform"]["Scale"]["X"] - 0.01) < 1e-9
+       and design(_cpd376[0]["Transform"]["Position"])[2] < _pt373 - (ST373.get("pit") or {}).get("depth", 0)
        and _spo373.get("sky studio bar model (in the package: each game's props draw it)") == 3
        and not any(e_.get("Name") == "sky studio light" for e_ in s_elements.values())
        and sum(1 for c_ in s_collisions.values() if c_.get("Name") == "sky studio call point collision") == 1, dict(_spo373))
@@ -7632,8 +7637,40 @@ if R373:
        % (ST373.get("pit_floor", 0), len(ST373.get("panes") or [])),
        len(_pf373) == 1 and len(_pw373) == 4 and _ptop373 < _deck373 - 1.0 and len(ST373.get("panes") or []) == 15
        and "window_glass_1x1x1m_a" in (ST373.get("glass") or "") and len((ST373.get("bars") or {}).get("x") or []) == 40
-       and len((ST373.get("fence") or {}).get("boxes") or []) == 4 and (ST373.get("button") or {}).get("r") == 1.6,
-       (len(_pf373), len(_pw373), _ptop373))
+       and len((ST373.get("fence") or {}).get("boxes") or []) == 10 and (ST373.get("button") or {}).get("r") == 1.6,
+       (len(_pf373), len(_pw373), _ptop373, len((ST373.get("fence") or {}).get("boxes") or [])))
+    # r37.6: proper collision (the glass tried for real collision behind its media wall, hidden solid boxes), its glass door,
+    # six chairs (the fence's boxes: its counter, PA stacks, control post and now the chairs -- 10)
+    _lf376 = ST373.get("door_leaf") or {}
+    _dr376 = ST373.get("door") or {}
+    ok("r37.6: its glass door -- a sliding leaf in its doorway (%.2f m wide, its glass %.0f mm thick, opening in %d ms for anyone "
+       "within %.1f m), its frame NCWE's import (models/ids.json: cp_studio_door)" % (_lf376.get("w", 0),
+                                                                                    (_lf376.get("glass") or {}).get("t", 0) * 1000,
+                                                                                    _lf376.get("openMs", 0), _lf376.get("reach", 0)),
+       _lf376.get("frame") == _p373("cp_studio_door") and _p373("cp_studio_door") is not None
+       and abs((_lf376.get("x", 0) - _lf376.get("w", 0) / 2.0) - _dr376.get("x0", 0)) < 0.05
+       and abs((_lf376.get("x", 0) + _lf376.get("w", 0) / 2.0) - _dr376.get("x1", 0)) < 0.05
+       and abs(_lf376.get("h", 0) - _dr376.get("h", 0)) < 1e-6 and _lf376.get("slide", 0) >= _lf376.get("w", 0) - 0.01
+       and 0 < _lf376.get("y", 0) < ST373.get("d", 0) / 2.0 and (_lf376.get("glass") or {}).get("t", 0) > 0.01
+       and _lf376.get("reach", 0) >= 1.5 and 300 <= _lf376.get("openMs", 0) <= 1500, _lf376)
+    _ch376 = ST373.get("chairs") or []
+    _chbad376 = [c_ for c_ in _ch376 if not (abs(abs(c_[0]) - 5.22) < 1e-6 and -_hy373 < c_[1] < _hy373 - 1.0
+                                            and abs(abs(c_[2]) - 90.0) < 1e-6 and (c_[0] < 0) == (c_[2] < 0))]
+    ok("r37.6: six chairs along its side walls, facing into the room (the game's bar lounge chair), each a seat",
+       len(_ch376) == 6 and not _chbad376 and "bar_lounge_chair_a.mesh" in (ST373.get("chair_mesh") or "")
+       and ST373.get("chair_half") == [0.33, 0.388], _chbad376)
+    _so376 = ST373.get("solids") or []
+    _sow376 = collections.Counter(b_.get("what") for b_ in _so376)
+    _sobad376 = [b_ for b_ in _so376 if not (abs(b_["x"]) <= _hx373 and abs(b_["y"]) <= _hy373 and b_["z"] >= 0.0
+                                            and min(b_["sx"], b_["sy"], b_["sz"]) > 0.05 and b_["z"] + b_["sz"] < ST373.get("inside", [0, 0, 4])[2])]
+    ok("r37.6: its hidden solid boxes (%d: %s), each inside its walls, under its ceiling" % (len(_so376), dict(_sow376)),
+       len(_so376) == 13 and _sow376.get("a chair's base") == 6 and _sow376.get("the DJ's counter") == 1
+       and _sow376.get("the media wall") == 1 and _sow376.get("the control post") == 1 and not _sobad376, _sobad376[:2])
+    _gt376 = ST373.get("glass_test") or []
+    _mw376 = next((b_ for b_ in _so376 if b_.get("what") == "the media wall"), {})
+    ok("r37.6: where each game tries the glass for collision (%d spots): behind its media wall, out of sight" % len(_gt376),
+       len(_gt376) == 8 and all(abs(g_[1] - (_mw376.get("y", 0) - 0.15)) < 0.01 and abs(g_[0]) < _mw376.get("sx", 0) / 2.0 - 0.3
+                                and 0.0 < g_[2] < _mw376.get("z", 0) + _mw376.get("sz", 0) for g_ in _gt376), _gt376[:2])
     # the deck over its footprint: walkable both ways (the deck's floor collision whole), nothing else standing there
     _dr373 = ST373.get("door") or {}
     _in373, _nofloor373 = [], []

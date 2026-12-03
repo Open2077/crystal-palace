@@ -12,8 +12,8 @@
 <p align="center">
   <img alt="Open77" src="https://img.shields.io/badge/Open77-2.50.0%2Bop77.223-0b1220?style=flat-square&labelColor=3ee6ff&color=0b1220">
   <img alt="Cyberpunk 2077" src="https://img.shields.io/badge/Cyberpunk%202077-2.5%20%2B%20Phantom%20Liberty-0b1220?style=flat-square&labelColor=fcee0a&color=0b1220">
-  <img alt="World" src="https://img.shields.io/badge/world-1.0.37%20%2B%20casino%201.0.7%20%2B%20lights%201.0.9%20%2B%20skyport%201.0.6%20%2B%20ncart%201.0.8%20%2B%20xmas%201.0.3%20%2B%20theater%201.0.3%20(r37.5)-0b1220?style=flat-square&labelColor=ff40be&color=0b1220">
-  <img alt="Resource" src="https://img.shields.io/badge/crystal__palace-0.37.0-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
+  <img alt="World" src="https://img.shields.io/badge/world-1.0.37%20%2B%20casino%201.0.7%20%2B%20lights%201.0.9%20%2B%20skyport%201.0.7%20%2B%20ncart%201.0.8%20%2B%20xmas%201.0.3%20%2B%20theater%201.0.3%20(r37.6)-0b1220?style=flat-square&labelColor=ff40be&color=0b1220">
+  <img alt="Resource" src="https://img.shields.io/badge/crystal__palace-0.38.0-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
   <img alt="Games" src="https://img.shields.io/badge/crystal__palace__games-1.3.0-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
   <img alt="Tests" src="https://img.shields.io/badge/tests-4000%20passing-0b1220?style=flat-square&labelColor=8affc1&color=0b1220">
 </p>
@@ -140,6 +140,17 @@ holographic screen plain (both are holograms in game).
 | <img src="docs/images/gallery/opera-lift.jpg" width="280"><br>An opera tower's lift (r37): one frame round the door, the call panel in its jamb | <img src="docs/images/gallery/ncart-hall-lift.jpg" width="280"><br>An NCART hall's platform lift (r37), framed the same way | <img src="docs/images/gallery/lift-shafts.jpg" width="280"><br>The lifts' shafts in the core (r37): plain panels where the wall module's ledges were |
 
 ## Features
+
+**The owner's r37.6 list** (r37.6, `crystal_palace` 0.38.0), from the server owner (2026-12-03):
+- **Proper collision**: the Sky Studio's glass, counter, PA stacks, control post, media wall and chairs are solid --
+  each game tries the game's own glass for real collision and uses the one that is (the r37.5 fence still holds where
+  none is), with solid boxes hidden in the rest.
+- **Everything works with it down in its pit** as up on the deck: the DJ booth's panel (E at the DJ's spot), its music,
+  its three screens, its guard.
+- **Its own place to play music**: the panel opened in it is on the Sky Studio -- a song set there plays in it, up or
+  down, at full volume.
+- **A glass door** that slides open for anyone near it, and **six chairs** along its side walls (E sits down)
+  ([how](#r376-the-sky-studio-solid-a-glass-door-chairs-and-everything-down-in-its-pit-r376)).
 
 **The owner's r37.5 list** (r37.5, `crystal_palace` 0.37.0), from the server owner (2026-12-02):
 - **Down with the DJ inside**: E at the control post inside the Sky Studio (by the DJ's counter; staff) takes it
@@ -1321,9 +1332,11 @@ Everything you are likely to change is in `resources/crystal_palace/shared/confi
 | `music.maxFileLinkLength` | 600 | r37.2: the longest link to a sound or film file taken (a file's site can give long links; a YouTube link: `music.maxLinkLength`, 300). |
 | `djBooth.media`, `djBooth.world` | `false`, `false` | r37.3: nothing drawn over the Sky Studio's screens (their pictures are its model's own, fixed to the frame); `true` on a server whose games are on 2.5 brings r37.1's pages and r37's world screens back. |
 | `djBooth.media`, `djBooth.world` | `true`, `true` | r37.5: the TV rooms' way again (live), its three props riding the Sky Studio (made in its pit while it is down, moved with it); the world screens for a game that cannot draw that way. |
+| `djBooth.media`, `djBooth.world` | `true`, `true` | r37.6: the same, and down in its pit too -- the screens shown to a player in its pit with it (the server's props went down with it; a world screen's panel is made at its height), to nobody else; none while it rides. |
 | `studio.riseMs`, `.lowerMs`, `.clearMs`, `.callRadius`, `.startUp` | 9000, 9000, 2500, 2.2 m, `false` | r37.4: the Sky Studio's rides; before it sinks from the call point, everyone inside walked out and this long; E at the call point this close; the resource starting with it up. |
 | `studio.near`, `.dz`, `.clouds`, `.barsNear`, `.permissions`, `.command` | 160 m, 60 m, `true`, 40 m, staff, `cp_studio` | r37.4: each game draws it this close (and within `dz` in height), Cloud Nine's clouds under its ceiling; r37.5: the visualizer's bars dance this close; who may call it and ride it (the call point, the control post inside, the command). |
 | `guards.studio` | out | r37.3: the Sky Studio (sector `STU`) is staff only: anyone else is walked back out to the deck in front of it. |
+| `studio.glassMeshes`, `studio.solidModel` | (the list in `client/studio.lua`), `crate.cargo` | r37.6, optional: the game's glass meshes each game tries for real collision, in order (`{ name, mesh, mn, mx, thin }`: the mesh's own box and its thin axis) -- the first solid one becomes the studio's glass; the model the hidden solid boxes are made of (a curated alias or a mesh with collision). |
 | `money.provider`, `money.account` | `opx_infinity`, `cash` | r37.3: what the Food Hall and the flights are paid with: the RP framework's exports (`GetMoney`, `RemoveMoney`, `AddMoney` for a refund, `AddItem` for the food). opx_infinity takes money only for the resources in its `EXPORTS.WRITERS` (its `config/server.lua`): add `crystal_palace` there. `none`: everything free. `money.freeWithoutProvider` (`false`): free while the framework is not running. |
 | `seats.reach`, `seats.benchProfile`, `seats.stoolProfile` | 2.0, `chair`, `barsit` | r37.3: a bench or stool this close is taken (E); the postures (on the floor under the seat). |
 | `food.menus`, `food.startStock`, `food.permissions` | six menus, 20, staff | r37.3: each venue's dishes (label, price, the item handed over), a new dish's stock, who stocks and prices. The stock and prices are kept in the resource's store. |
@@ -2347,6 +2360,48 @@ presents".
    all round, well over the baubles and the star, the lights under them, and **every package carrying its project's own
    models** (each package's archive lists the hash of every custom model its project places: a project changed and not
    exported again is caught); in NCWE Studio the clouds from the deck, the canes and presents close up.
+
+### r37.6: the Sky Studio solid, a glass door, chairs, and everything down in its pit (r37.6)
+
+From the server owner (2026-12-03): "give the studio proper collision", "also when im underneath the studio i cant use
+the studio menu to play music fix also make the studio its own location to play music and add some chairs for seating",
+"also the tv dont work underneath either fix everything should still work as normal when studio is retracted", "also
+add a proper glass door to the studio rn there isnt one". What changed (`generator/build373.py`,
+`generator/models/m_studio.py`; `crystal_palace` 0.38.0, skyport 1.0.7):
+
+1. **Proper collision** (`client/studio.lua`). Open77 gives a prop real collision when its model has some: a scaled prop
+   of a mesh with physics gets a box collider of its scaled size (a mesh without any stays walk-through). Which of the
+   game's glass meshes has physics is the game's to say, so each game asks it: near the studio at rest it puts one thin
+   test pane of each candidate behind the media wall, out of sight, and casts rays across it (`Open77.world.raycast`);
+   the first one that stops them becomes the studio's 15 panes, with collision (`/cp_studio_client` and the log say
+   which, and how long the test took). Solid boxes of a model with collision (Open77's curated `crate.cargo`, scaled)
+   are hidden in its counter, its PA stacks, its control post, its media wall and the chairs' bases, and tested the same
+   way. While it rides, the panes are drawn only and the boxes gone (a moving prop with collision would shove its
+   riders); at rest -- up, or down with someone in its pit -- they are solid. The r37.5 fence stays for any glass no mesh
+   made solid, and logs each push.
+2. **A glass door** (`cp_studio_door`: its frame, rails and pull bar; its glass the studio's glass): a leaf in the
+   doorway that slides open in 0.6 s for anyone within 2.4 m (any player: each game sees the others) and shuts when
+   nobody is near, shut while it rides. Each game draws it riding the studio. The studio's model loses the old leaf
+   that stood parked behind its fixed glass (`cp_studio_body`, imported again).
+3. **Everything down in its pit as up on the deck.** Its sector `STU` follows it -- up, its own place; down, its pit
+   (over its roof is the Sky Deck's again); while it rides, both -- on the server and in every game
+   (`CrystalPalace.sectorZ`). So down there its guard, its music and the DJ booth's panel work: the booth's card and E
+   go where the studio stands (none while it rides). **Its screens** show to a player in its pit with it -- the
+   server's props went down with it, a world screen's panel is made at its height -- and to nobody else; none while
+   it rides (`client/djbooth.lua` 0.38.0).
+4. **Its own place to play music** (`client/music.lua` 0.35.0, `web/music.js`): the panel opened in it is on the Sky
+   Studio (`sector:STU`), so a song set there plays in it -- up or down -- at full volume (its own PA stacks: the
+   palace's speakers are far from it); outside it the Sky Deck's music plays as before.
+5. **Six chairs** (the game's bar lounge chair) along its side walls, facing into the room: E sits down on the nearest
+   free one where the studio stands (`server/seats.lua` 0.36.0: 743 places to sit); nobody sits down while it rides,
+   and anyone sitting is stood up before it rides.
+
+Checked: the world checks (812: the door's frame in the package, the chairs, the hidden boxes, where the glass is tried;
+the skyport package exported again), the Lua suites' new runs (the studio's client: the glass tried and made solid,
+the boxes proven, the door opening and shutting, the chairs, drawn only while it rides; its server: its sector
+following it; the seats: the chairs' heights, stood up before a ride; the music: the booth's card and E in its pit,
+the studio's own music there at full volume, the panel; the DJ booth: its world screens and the TV rooms' way in its
+pit), the music page in Chromium (the panel opens on the Sky Studio), `uvcheck.py` and the deploy rehearsal.
 
 ### r37.5: the Sky Studio rides with its DJ, solid, real glass, live screens, dancing bars (r37.5)
 
@@ -3997,6 +4052,12 @@ crystal-palace/
 
 ## Known limits and what still needs an in-game check
 
+- **New in r37.6, to check in game.** Which of the game's glass meshes Open77 makes solid is found in each game when
+  it gets near the studio, and logged (`/cp_studio_client`): the suites test the choice against stand-ins (Open77's
+  raycast stood in by a box test over the props of a model with collision), not a game. If none is solid, the panes
+  stay drawn only and the r37.5 fence keeps players out of the glass, as before; the hidden boxes rely on Open77's
+  curated `crate.cargo` collider. The door opens for anyone near it (the studio's guard still walks anyone who is not
+  staff out).
 - **New in r37.5, to check in game.** Riding the Sky Studio (each rider's game moves its own body with the floor every
   frame, as the NCART rides do), its fence (each game keeps its own player out of its glass and furniture while it is
   up: a step through is put back, so a fast run into the glass may jitter for a frame) and its dancing bars were tested
@@ -4337,6 +4398,7 @@ crystal-palace/
 
 | Kit | World | Resource | Highlights |
 |---|---|---|---|
+| r37.6 | 1.0.37 + casino 1.0.7 + lights 1.0.9 + skyport 1.0.7 + ncart 1.0.8 + xmas 1.0.3 + theater 1.0.3 | 0.38.0 + games 1.3.0 + open77_vantaos 0.1.0 | From the server owner: **proper collision** (each game tries the game's glass for real collision and uses the one that is solid; solid boxes hidden in the Sky Studio's furniture; the fence where none is), **everything works with it down in its pit** (its sector follows it: the DJ booth's panel, its music, its screens, its guard), **its own place to play music** (the panel opens on it, full volume in it), **a glass door** that slides open for anyone near it, **six chairs** to sit on ([r37.6](#r376-the-sky-studio-solid-a-glass-door-chairs-and-everything-down-in-its-pit-r376)) |
 | r37.5 | 1.0.37 + casino 1.0.7 + lights 1.0.9 + skyport 1.0.6 + ncart 1.0.8 + xmas 1.0.3 + theater 1.0.3 | 0.37.0 + games 1.3.0 + open77_vantaos 0.1.0 | From the server owner: **down with the DJ inside** (E at the Sky Studio's control post inside takes it down with whoever is in it, into its pit -- a room under the deck -- and up again; nobody left under the deck), **solid** (each game keeps its player out of its glass and furniture: in and out by the doorway), **real glass** (the game's window glass in its frame), **its screens live again** the TV rooms' way (the server's props riding it), **the visualizer's 40 bars dance**, **44 of Cloud Nine's clouds** under its ceiling ([r37.5](#r375-the-sky-studio-rides-with-its-dj-solid-real-glass-live-screens-dancing-bars-r375)) |
 | r37.4 | 1.0.37 + casino 1.0.7 + lights 1.0.9 + skyport 1.0.5 + ncart 1.0.8 + xmas 1.0.3 + theater 1.0.3 | 0.36.0 + games 1.3.0 + open77_vantaos 0.1.0 | From the server owner: **the Sky Studio rises out of the Sky Deck's floor** (staff call it at its call point or `/cp_studio`; each game moves every part of it in the same frame on the server's clock) and sinks back into its pit; **larger** (12.0 x 7.6 m), **Cloud Nine's clouds** under its ceiling, **its three screens live** (world screens riding it, low resolution; still pictures facing the room otherwise); **every monitoring-wall screen shows its sector** (one low-resolution sheet); **the CCTV pictures no longer mirrored** ([r37.4](#r374-the-sky-studio-rises-the-monitoring-wall-shows-the-cctv-reads-right-r374)) |
 | r37.3 | 1.0.36 + casino 1.0.7 + lights 1.0.9 + skyport 1.0.4 + ncart 1.0.8 + xmas 1.0.3 + theater 1.0.3 | 0.35.0 + games 1.3.0 + open77_vantaos 0.1.0 | From the server owner's two lists: **the Sky Studio** (the DJ booth in a staff-only glass studio on the Sky Deck), the CCTV walls' pictures fixed to the wall, the resort's pools gone but the infinity pool, **25 infinity falls** round the Galleria Casino, every lift's doorway clear, no occluders in the walkways, the checkpoints framed with red scanner lines, the map board under the tree gone, **the Food Hall's vendors** (menus, payments, staff stock), TVs and stools, **seats that sit** (the opera fixed, every bench and stool), **VANTA//OS** on the desks, **Orbital Air's flights** from NCX ([how](#r373-the-sky-studio-the-casinos-falls-the-food-halls-vendors-seats-vantaos-and-orbital-air-r373)). |

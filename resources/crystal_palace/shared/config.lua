@@ -398,6 +398,8 @@ CrystalPalace.config = {
         -- The TV rooms' way (Open77.media) stays off: it is drawn over the frame from the camera's thread, and swam.
         -- r37.5 (the owner: "make the tvs play live like early"): the TV rooms' way again first -- live on the owner's
         -- games -- while the studio is up (its anchors stand at its up place; the screens come down while it moves)
+        -- r37.6 (the owner: "the tv dont work underneath either fix"): down in its pit too, for players down there with
+        -- it (the server moves the anchors with it; a world screen's panel is made at its height)
         media = true,                         -- r37.1: the TV rooms' way first (r37.5: on again)
         world = true,                         -- r37.1: the world screens (r37.4: on; the way when the TV rooms' way cannot)
         source = "page",                      -- r37.4: the world screens' source: "page" (web/dj_screen.html) or "ui" (NativeUI)
@@ -787,7 +789,13 @@ CrystalPalace.config = {
     -- anyone standing on its place is walked to the deck in front of its door; before it sinks, anyone inside is walked
     -- out and it waits clearMs. Each game draws it (one model, its lights, Cloud Nine's clouds, the DJ screens' panels) as
     -- its own props within `near` (and dz in height), every part moved together in the same frame on the server's clock.
-    -- While it is down its sector (STU) is off: its guard and its music place come back when it is up.
+    -- r37.6: its sector (STU) follows it -- up, its own place; down, its pit -- so its guard, its music (its own place to
+    -- play music, full volume in it), its DJ booth's panel (E at the DJ's spot) and its screens work down there as up
+    -- here. Proper collision: each game tries the game's glass meshes below for real collision where it stands (one
+    -- test pane each, rays across it; the first solid one becomes its glass, logged with /cp_studio_client), and hides
+    -- solid boxes in its counter, PA stacks, control post, media wall and chairs; while it rides they are drawn only. The
+    -- r37.5 fence still keeps a player out of glass no mesh made solid. Its glass door slides open for anyone near it.
+    -- Six chairs along its side walls (E sits down: server/seats.lua).
     studio = {
         enabled = true,
         permissions = { "crystal_palace.staff", "crystal_palace.admin", "command.cp_go" },
@@ -800,6 +808,9 @@ CrystalPalace.config = {
         dz = 60.0,                     -- ... and within this much in height
         clouds = true,                 -- Cloud Nine's clouds under its ceiling
         barsNear = 40.0,               -- r37.5: the visualizer's bars dance this close (across)
+        -- r37.6: optional -- glassMeshes = { { name = "...", mesh = "<.mesh>", mn = { x, y, z }, mx = { x, y, z },
+        -- thin = "x" or "y" }, ... } (the mesh's own box, its thin axis) replaces the glass meshes tried for collision, in
+        -- order; solidModel = "<a curated alias or a .mesh with collision>" is what the hidden solid boxes are made of
         command = "cp_studio",
     },
 

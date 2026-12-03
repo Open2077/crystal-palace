@@ -5,7 +5,9 @@
 -- them up again. Where another of the palace's cards is nearer (a Food Hall venue's order point, client/food.lua), that
 -- one shows and takes E instead (CrystalPalace.promptWins). Logged as "[crystal_palace] seats: ..." in the game's
 -- Open77 log: the start line, every ask and its answer, the prompt's place; /cp_seats_client prints the state.
-local VERSION = "0.35.0"
+-- r37.6 (0.36.0): the Sky Studio's six club chairs too, where the studio stands now (client/studio.lua's
+-- CrystalPalace.studioChairs: up, or down in its pit; none while it rides).
+local VERSION = "0.36.0"
 local SCAN_MS = 300
 local REACH = 1.7
 local L = CrystalPalace and CrystalPalace.layout or {}
@@ -78,7 +80,29 @@ do
         add({ key = ("stool:%d"):format(si), kind = "stool", x = st[1], y = st[2], z = st[3], label = "Sit",
               sub = names[st[5]] or "Food Hall" })
     end
+    -- r37.6: the Sky Studio's chairs (their place across is fixed; their height is the studio's now)
+    local STU = type(L.studio) == "table" and L.studio or nil
+    if STU and type(STU.chairs) == "table" then
+        local a0 = math.rad(tonumber(STU.yaw) or 0)
+        local c0, s0 = math.cos(a0), math.sin(a0)
+        for i, ch in ipairs(STU.chairs) do
+            local a = math.rad(((tonumber(STU.yaw) or 0) + ch[3]) % 360.0)
+            local x, y = STU.x + c0 * ch[1] - s0 * ch[2], STU.y + s0 * ch[1] + c0 * ch[2]
+            add({ key = ("studio:%d"):format(i), kind = "chair", x = x - math.sin(a) * 0.05, y = y + math.cos(a) * 0.05,
+                  z = STU.floor, label = "Sit", sub = "The Sky Studio", studio = i })
+        end
+    end
     S.places = #PLACES
+end
+--- r37.6: a place's height now (a studio chair's: where the studio stands; nil while it rides)
+local function placeZ(q)
+    if not q.studio then return q.z end
+    local f = CrystalPalace.studioChairs
+    local list = type(f) == "function" and f() or nil
+    local c = list and list[q.studio]
+    if not c then return q.z end
+    if c.moving then return nil end
+    return c.z
 end
 
 local function nearest(p)
@@ -87,9 +111,13 @@ local function nearest(p)
     for dx = -1, 1 do
         for dy = -1, 1 do
             for _, q in ipairs(GRID[(gx + dx) .. ":" .. (gy + dy)] or {}) do
-                if math.abs((p.z or q.z) - q.z) <= 1.6 then
+                local qz = placeZ(q)
+                if qz and math.abs((p.z or qz) - qz) <= 1.6 then
                     local d = math.sqrt((q.x - p.x) ^ 2 + (q.y - p.y) ^ 2)
-                    if d <= REACH and (not bd or d < bd) then best, bd = q, d end
+                    if d <= REACH and (not bd or d < bd) then
+                        best, bd = q, d
+                        q.zNow = qz
+                    end
                 end
             end
         end
@@ -107,13 +135,14 @@ local function setPrompt(place)
         end
         return
     end
-    if S.promptKey == place.key then return end
+    local at = ("%.1f"):format(place.zNow or place.z)              -- r37.6: a studio chair's card where it stands now
+    if S.promptKey == place.key and S.promptAt == at then return end
     if S.prompt then setPrompt(nil) end
-    local ok, h, why = pcall(AN.create, { render = "card", position = { x = place.x, y = place.y, z = place.z + 1.15 },
+    local ok, h, why = pcall(AN.create, { render = "card", position = { x = place.x, y = place.y, z = (place.zNow or place.z) + 1.15 },
         maxDistance = REACH + 3.0, tag = "palace-seat", presentation = { label = place.label, sublabel = place.sub, key = "E",
         color = "#EAF6FF", accent = "#5FD3FF", background = "#08121CF0" } })
     if ok and h then
-        S.prompt, S.promptKey = h, place.key
+        S.prompt, S.promptKey, S.promptAt = h, place.key, at
     else
         failed("the prompt", ok and why or h)
     end
@@ -168,8 +197,8 @@ CreateThread(function()
         log("%s: no benches or stools in this layout: off", VERSION)
         return
     end
-    log("%s: %d places (benches and the Food Hall's stools); the nearest within %.1f m gets a card, E sits down / stands up "
-        .. "(key %s)", VERSION, S.places, REACH, keyState)
+    log("%s: %d places (benches and the Food Hall's stools; r37.6: the Sky Studio's chairs, where it stands); the nearest "
+        .. "within %.1f m gets a card, E sits down / stands up (key %s)", VERSION, S.places, REACH, keyState)
     while true do
         Wait(SCAN_MS)
         local p = not S.seated and here() or nil

@@ -860,7 +860,9 @@
   function openPanel(m) {
     P.data = m.panel || { floors: [], sectors: [] };
     P.place = m.place || null;
-    if (P.place && P.place.sector && !(P.data.sectorSet || {})[P.place.sector] && P.place.floor) P.sel = "floor:" + P.place.floor;
+    // r37.6: the Sky Studio is its own place to play music: opened in it (its DJ booth, up or down in its pit), the panel is on it
+    if (P.place && P.place.studio && P.place.sector) P.sel = "sector:" + P.place.sector;
+    else if (P.place && P.place.sector && !(P.data.sectorSet || {})[P.place.sector] && P.place.floor) P.sel = "floor:" + P.place.floor;
     $("panel").className = "open";
     $("status").textContent = "";
     renderList();

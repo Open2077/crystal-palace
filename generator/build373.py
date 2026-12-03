@@ -243,6 +243,9 @@ for (_lx, _ly, _sx, _sy) in ((_ST.HX + 0.12, 0.0, 0.2, _ST.D + 0.44), (-_ST.HX -
 for _k, _bk in enumerate(("cp_studio_bar_c", "cp_studio_bar_m", "cp_studio_bar_v")):
     SKYPORT_P.mesh(custom29(_bk), (STU_X - 1.0 + _k, STU_Y, STU_PIT - _ST.HOUSING_DEPTH - 0.075 - 0.016), yaw=STU_YAW,
                    scale=(0.01, 0.01, 0.01), name="sky studio bar model (in the package: each game's props draw it)", folder=_fd373)
+# r37.6: the sliding door's frame (each game's prop: client/studio.lua) rides in the package the same way
+SKYPORT_P.mesh(custom29("cp_studio_door"), (STU_X + 2.0, STU_Y, STU_PIT - _ST.HOUSING_DEPTH - 0.075 - 0.016), yaw=STU_YAW,
+               scale=(0.01, 0.01, 0.01), name="sky studio door model (in the package: each game's prop draws it)", folder=_fd373)
 # the package carries the studio's model: one copy at 1 % inside the pit's floor slab (nobody sees it)
 SKYPORT_P.mesh(STU_BODY, (STU_X, STU_Y, STU_PIT - _ST.HOUSING_DEPTH - 0.075 - 0.016), yaw=STU_YAW, scale=(0.01, 0.01, 0.01),
                name="sky studio model (in the package: each game's prop draws it)", folder=_fd373)
@@ -301,6 +304,12 @@ R373_LAYOUT["studio"] = {
     # r37.4: Cloud Nine's clouds under its ceiling, up (each game's props: they rise with it)
     "clouds": [dict(c_, **dict(zip(("x", "y", "z"), [round(v_, 3) for v_ in _sw373(c_["x"], c_["y"], c_["z"])])),
                     yaw=round((STU_YAW + c_["yaw"]) % 360.0, 1)) for c_ in _ST.clouds()],
+    # r37.6: the sliding glass door (its frame's model in the package, its glass the game's), the chairs (the game's club
+    # chair; E sits down), the solid boxes hidden in its opaque parts, where each game tries the game's glass for
+    # collision -- all in the studio's frame (client/studio.lua turns them with it)
+    "door_leaf": dict(_ST.DOOR_LEAF, frame=custom29("cp_studio_door")),
+    "chairs": [[x_, y_, h_] for (x_, y_, h_) in _ST.CHAIRS], "chair_mesh": _ST.CHAIR_MESH, "chair_half": list(_ST.CHAIR_HALF),
+    "solids": _ST.solids(), "glass_test": _ST.glass_test(),
 }
 R37_LAYOUT["dj"] = {
     "x": STU_X, "y": STU_Y, "z": STU_DECK, "deck": STU_FLOOR, "yaw": STU_YAW, "studio": True,

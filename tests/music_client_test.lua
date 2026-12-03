@@ -83,7 +83,7 @@ end
 at(pts.foodHall)
 FAIL_ASKS = 1
 run(3000)
-check("r36 music client: the start line (the speakers, the DJ booth)", H.find("music: 0%.34%.0: a hidden YouTube player %(an mp3 / mp4 link: the page's own player%) plays what the server sets where the player stands; 3 speaker%(s%) in the layout %(louder near them%); the Sky Studio's DJ booth %(staff: E at the DJ's spot%); /palacemusic") ~= nil)
+check("r36 music client: the start line (the speakers, the DJ booth)", H.find("music: 0%.35%.0: a hidden YouTube player %(an mp3 / mp4 link: the page's own player%) plays what the server sets where the player stands; 3 speaker%(s%) in the layout %(louder near them%); the Sky Studio's DJ booth %(staff: E at the DJ's spot, where the studio stands%); /palacemusic") ~= nil)
 check("r36 music client: the game asks the server for the settings", sent("crystal_palace:music?") == 1)
 check("r36.2 music client: the first ask refused (the resource still being prepared) is logged",
     H.find("music: asking the server for the palace's music failed %(try 1%): resource_preparing") ~= nil)
@@ -388,6 +388,75 @@ ppf:emit("music:set", { scope = "all", action = "play", link = "https://cdn.exam
 run(50)
 check("r37.2 music client: the panel's link goes to the server whole (a file's link can be long: 700 characters at most)",
     out[#out].name == "crystal_palace:music:set" and #out[#out].payload.link == 528, #out[#out].payload.link)
+-- 12. r37.6: "when im underneath the studio i cant use the studio menu to play music fix also make the studio its own location
+-- to play music" -- the DJ booth's card and E where the studio stands (up; down in its pit; none while it rides), its sector
+-- following it (client/studio.lua sets CrystalPalace.sectorZ: stood in for here), full volume in it, the panel on it
+local SS = { state = "up", off = 0.0 }
+CrystalPalace.studioState = function() return SS.state end
+CrystalPalace.studioOffset = function() return SS.off end
+local STL = CrystalPalace.layout.studio
+local DROP = STL.drop
+local CON = pts.audioConsole
+local function cards()
+    local o = {}
+    for _, a in ipairs(anchors) do if type(a) == "table" and a.tag == "music-console" then o[#o + 1] = a end end
+    return o
+end
+local function liveCards()
+    local o = {}
+    for i, a in ipairs(anchors) do if type(a) == "table" and a.tag == "music-console" then o[#o + 1] = { i = i, a = a } end end
+    return o
+end
+local function panelAsks() return sent("crystal_palace:music:panel") end
+wire({ rev = 40, all = { on = true, video = "dQw4w9WgXcQ", volume = 40, since = since, loop = true, queue = {}, qn = 0 }, floors = {},
+       sectors = { STU = { on = true, video = "studioMix01", volume = 60, since = since + 5000, loop = true, queue = {}, qn = 0 } } })
+at(CON, -0.05)
+run(1100)
+local c0 = liveCards()
+local k0 = panelAsks()
+_G.KEYS.cp_music_console()
+run(50)
+check("r37.6 music client (the studio up): at the DJ's spot the card at its place, E asks for the panel",
+    #c0 == 1 and math.abs(c0[1].a.position.z - (CON.z + 1.1)) < 1e-6 and panelAsks() == k0 + 1, { #c0, c0[1] and c0[1].a.position.z })
+SS.state, SS.off = "lowering", -1.5
+CrystalPalace.sectorZ = { STU = { STL.floor - DROP - 0.6, STL.deck + STL.top } }
+run(1100)
+_G.KEYS.cp_music_console()
+run(50)
+local gone = anchors[c0[1].i] == false
+check("r37.6 music client (it sinks): the card goes, E asks nothing while it rides", gone and #cards() == 0 and panelAsks() == k0 + 1,
+    { gone, #cards() })
+SS.state, SS.off = "down", -DROP
+CrystalPalace.sectorZ = { STU = { STL.floor - DROP - 0.6, STL.deck - 0.6 } }
+at(CON, -DROP - 0.05)
+run(1100)
+local c1 = cards()
+_G.KEYS.cp_music_console()
+run(50)
+check("r37.6 music client (down, under the deck in its pit): the card at the DJ's spot down there, E asks for the panel -- logged",
+    #c1 == 1 and math.abs(c1[1].position.z - (CON.z - DROP + 1.1)) < 1e-6 and panelAsks() == k0 + 2 and
+    H.find("music: the DJ booth's card at %d+%.%d+ %(the studio down in its pit%)") ~= nil, { #c1, c1[1] and c1[1].position.z })
+run(4200)
+local ms = CrystalPalace.musicState()
+local pv = lastPage("music:play")
+check("r37.6 music client (in its pit): the studio's own music plays down there (its sector follows it), at full volume -- its "
+    .. "own PA stacks, not the palace's far speakers", ms.place.sector == "STU" and ms.place.studio == true and pv and
+    pv.video == "studioMix01" and pv.scope == "sector:STU" and pv.volume == math.floor(60 * ms.mine / 100 + 0.5),
+    { ms.place, pv and pv.video, pv and pv.volume, ms.mine })
+H.deliver("crystal_palace:music:panel", nil, { allowed = true, panel = { floors = { { id = "skydeck", name = "Sky Deck" } },
+                                                                    sectors = { { id = "STU", name = "The Sky Studio" } } } })
+run(100)
+local po6 = lastPage("panel:open")
+check("r37.6 music client: the panel opened down there says the player is in the Sky Studio (the page opens on it)",
+    po6 and po6.place and po6.place.sector == "STU" and po6.place.studio == true, po6 and po6.place)
+TriggerEvent("open77:pauseKey")
+run(50)
+-- up on the deck over its roof (the studio still down): no card, the deck's music again
+at(CON, 0.3)
+run(1100)
+check("r37.6 music client (down, the player up on the deck over it): no card", #cards() == 0, #cards())
+SS.state, SS.off = "up", 0.0
+CrystalPalace.sectorZ = nil
 check("r36 music client: no Lua errors", (H.errors or 0) == 0 and H.find("tick failed") == nil and H.find("failed here") == nil and
     H.find("never answered") == nil, H.find("tick failed") and H.logs[H.find("tick failed")])
 return results

@@ -77,7 +77,7 @@ if FLIGHTS_MODE == "nocamera" then
 end
 
 check("r37.3 client: the start lines (seats: the places; food: the venues; flights: the desk asked for)",
-    H.find("seats: 0%.35%.0: %d+ places %(benches and the Food Hall's stools%)") ~= nil and
+    H.find("seats: 0%.36%.0: %d+ places %(benches and the Food Hall's stools; r37%.6: the Sky Studio's chairs") ~= nil and
     H.find("food: 0%.35%.0: 6 venues") ~= nil and lastOut("crystal_palace:flights:hello") ~= nil)
 
 -- 1. a bench: its card; E asks the server
@@ -97,6 +97,40 @@ H.run(H.now + 900)
 check("r37.3 seats client: seated: the card gone; E asks to stand up", cardTagged("palace-seat") == nil and
     (function() keys.cp_sit.fn() return true end)() and (lastOut("crystal_palace:seats:sit") or {}).stand == true)
 H.deliver("crystal_palace:seats:state", nil, { seated = false, why = "E" })
+H.run(H.now + 900)
+
+-- r37.6: a chair of the Sky Studio: its card where the studio stands now (client/studio.lua says: up, down in its pit,
+-- moving); none while it rides
+local STU = L.studio
+local chairsNow = { state = "up" }
+CrystalPalace.studioChairs = function()
+    local out = {}
+    local off = chairsNow.state == "down" and -STU.drop or 0
+    for i = 1, #STU.chairs do out[i] = { z = STU.floor + off, moving = chairsNow.state == "moving" } end
+    return out
+end
+local c1 = STU.chairs[1]
+local ca, sa = math.cos(math.rad(STU.yaw)), math.sin(math.rad(STU.yaw))
+local cx, cy = STU.x + ca * c1[1] - sa * c1[2], STU.y + sa * c1[1] + ca * c1[2]
+player.x, player.y, player.z = cx + 0.4, cy, STU.floor + 0.02
+H.run(H.now + 700)
+sc = cardTagged("palace-seat")
+check("r37.6 seats client: in the Sky Studio by a chair, its card (Sit, The Sky Studio, E) at the chair, the studio up",
+    sc and sc.pres.sublabel == "The Sky Studio" and math.abs(sc.pos.z - (STU.floor + 1.15)) < 1e-6, sc and { sc.pres, sc.pos })
+chairsNow.state = "moving"
+H.run(H.now + 700)
+check("r37.6 seats client: ... while the studio rides, no card (nobody sits down)", cardTagged("palace-seat") == nil)
+chairsNow.state = "down"
+player.z = STU.floor - STU.drop + 0.02
+H.run(H.now + 700)
+sc = cardTagged("palace-seat")
+check("r37.6 seats client: ... down in its pit by the chair, its card there (the pit's floor)", sc and
+    math.abs(sc.pos.z - (STU.floor - STU.drop + 1.15)) < 1e-6, sc and sc.pos)
+keys.cp_sit.fn()
+H.run(H.now + 100)
+ask = lastOut("crystal_palace:seats:sit")
+check("r37.6 seats client: ... E asks the server to sit (that chair)", ask and ask.key == "studio:1", ask)
+CrystalPalace.studioChairs = nil
 H.run(H.now + 900)
 
 -- 2. a Food Hall venue: its order point's card wins over its stools' (nearer); E: the menu; the page; buy; staff; close
@@ -179,7 +213,7 @@ H.command("cp_food_client", nil, {})
 H.command("cp_seats_client", nil, {})
 H.run(H.now + 100)
 check("r37.3 client: /cp_flights_client, /cp_food_client, /cp_seats_client print the state",
-    H.find("flights: 0%.35%.0: desk known") ~= nil and H.find("food: 0%.35%.0: 6 venues") ~= nil and H.find("seats: 0%.35%.0: %d+ places; seated false") ~= nil)
+    H.find("flights: 0%.35%.0: desk known") ~= nil and H.find("food: 0%.35%.0: 6 venues") ~= nil and H.find("seats: 0%.36%.0: %d+ places; seated false") ~= nil)
 check("r37.3 client: no Lua errors", (H.errors or 0) == 0, H.errors)
 return results
 end
