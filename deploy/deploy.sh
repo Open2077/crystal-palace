@@ -557,6 +557,7 @@ fi
 seatsline="$(grep -a -m1 -E '\[crystal_palace\] seats [0-9.]+: [0-9]+ places to sit' <<<"$out" || true)"
 foodline="$(grep -a -m1 -E '\[crystal_palace\] food [0-9.]+: ' <<<"$out" || true)"
 flightsline="$(grep -a -m1 -E '\[crystal_palace\] flights [0-9.]+: ' <<<"$out" || true)"
+launchline="$(grep -a -m1 -E '\[crystal_palace\] flights [0-9.]+: the launch shows ' <<<"$out" || true)"   # r40: the rocket
 moneyline="$(grep -a -m1 -E '\[crystal_palace\] money: ' <<<"$out" || true)"
 # r39: the palace's payment check (whether opx_infinity lets it take payments: its EXPORTS.WRITERS)
 paycheck="$(grep -a -E '\[crystal_palace\] money: [A-Za-z0-9_]+: writes (ADMITTED|REFUSED)' <<<"$out" | tail -n 1 || true)"
@@ -889,6 +890,11 @@ if [ -f "$KIT/resources/crystal_palace/server/flights.lua" ]; then
   case "$flightsline" in
     "") log "WARNING: crystal_palace's Orbital Air desk did not log its start line (r37.3, server/flights.lua): no flights to the palace" ;;
     *) log "Orbital Air (r37.3): ${flightsline##*] flights }" ;;
+  esac
+  case "$launchline" in
+    *"Orbital Air's rocket on the mount"*) log "the launch (r40): ${launchline##*: the launch shows }" ;;
+    "") ;;
+    *) log "WARNING: the launch (r40): ${launchline##*: the launch shows } -- check config.flights.rocket" ;;
   esac
 fi
 if [ -f "$KIT/resources/crystal_palace/server/money.lua" ]; then

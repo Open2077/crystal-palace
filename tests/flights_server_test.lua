@@ -156,7 +156,7 @@ TriggerEvent("onResourceStart", "crystal_palace")
 H.run(H.now + 100)
 local D = cfg.flights.desk
 check("r37.3 flights: the start line (the desk, the classes, the money's source)",
-    H.find("flights 0%.39%.0: the Orbital Air desk at %-3564%.8 384%.0 32%.9 %(E within 2%.6 m%): Economy 250, Business 750, First Class 2000; paid from opx_infinity's accounts: Eddies %(EDDIES%) or Bank %(BANK%)") ~= nil)
+    H.find("flights 0%.40%.0: the Orbital Air desk at %-3564%.8 384%.0 32%.9 %(E within 2%.6 m%): Economy 250, Business 750, First Class 2000; paid from opx_infinity's accounts: Eddies %(EDDIES%) or Bank %(BANK%)") ~= nil)
 
 -- 1. every game asks where the desk is
 P[1] = { pos = { x = D.x + 20, y = D.y, z = D.z }, bucket = 0 }
@@ -212,7 +212,12 @@ check("r39 flights: Economy: paid (250 from EDDIES), the hand scan begins (the p
 H.run(H.now + 3100)
 local la = last("crystal_palace:flights:launch", 1)
 check("r37.3 flights: after the scan, the launch: the game is sent the pad and the time limit", la and la.pad and la.pad.x == cfg.flights.pad.x
-    and la.maxMs == 30000 and CrystalPalace.flightBooking(1).stage == "launch", la)
+    and la.maxMs == 35000 and CrystalPalace.flightBooking(1).stage == "launch", la)
+check("r40 flights: the launch carries Orbital Air's rocket (its model, appearance, place on the mount) and where it is watched from",
+    la and la.rocket and la.rocket.model == cfg.flights.rocket.model and la.rocket.appearance == "orbital_air_rocket_default" and
+    la.rocket.x == cfg.flights.rocket.x and la.rocket.z == cfg.flights.rocket.z and la.view and la.view.x == cfg.flights.launchView.x and
+    la.view.fov == 45 and H.find("flights 0%.40%.0: the launch shows Orbital Air's rocket on the mount at %-3831%.6 381%.2 41%.0, watched from %-3880%.0 110%.0 75%.0") ~= nil,
+    la and la.rocket)
 H.run(H.now + 5000)
 H.deliver("crystal_palace:flights:launched", 1, { n = la.n, why = "watched" })
 H.run(H.now + 100)
@@ -256,7 +261,7 @@ H.deliver("crystal_palace:flights:book", 2, { class = "business", pay = "BANK" }
 H.run(H.now + 3500)
 check("r39 flights: Business paid with the Bank (750 from BANK, no eddies needed)", ACC[2].BANK == 50 and ACC[2].EDDIES == 0 and
     CrystalPalace.flightBooking(2).stage == "launch" and H.find("flights #%d+: player 2 books Business %(750, paid with BANK%) at the desk") ~= nil)
-H.run(H.now + 31000)
+H.run(H.now + 36000)
 check("r37.3 flights: the game silent: the server boards at the time limit; the arrival refused: the 750 refunded, the player "
     .. "told; logged (the refund back to the Bank)", ACC[2].BANK == 800 and CrystalPalace.flightBooking(2) == nil and last("crystal_palace:flights:arrived", 2).ok == false
     and H.find("flights #%d+: player 2's launch is over %(the server's time limit%)") ~= nil and H.find("money: player 2 refunded 750 BANK") ~= nil,
@@ -283,7 +288,7 @@ check("r39 flights: a passenger who leaves mid-booking (paid) is refunded -- gon
 H.command("cp_flights", 0, {})
 H.run(H.now + 100)
 check("r37.3 flights: /cp_flights prints the bookings and the last flights",
-    H.find("flights 0%.39%.0: on; the desk at .-; %d+ menus, 5 booked, 1 arrived, %d+ refused, 1 failed, 2 refunded") ~= nil)
+    H.find("flights 0%.40%.0: on; the desk at .-; %d+ menus, 5 booked, 1 arrived, %d+ refused, 1 failed, 2 refunded") ~= nil)
 check("r37.3 flights: no Lua errors", (H.errors or 0) == 0, H.errors)
 return results
 end

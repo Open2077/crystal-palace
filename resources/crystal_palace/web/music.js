@@ -127,6 +127,14 @@
         },
         onStateChange: function (e) {
           var st = STATES[e.data] || String(e.data);
+          // r40 (the owner: "the music player is not stopping now with error saying youtube will not play that playlist"):
+          // YouTube playing with nothing set here -- a playlist moving on to its next track by itself after an error, after
+          // the stop had stopped it -- is stopped again, and said
+          if ((e.data === 1 || e.data === 3) && !M.cur && !(M.want && !M.want.url)) {
+            safe(function () { M.player.stopVideo(); });
+            log("YouTube " + st + " with nothing set here (a playlist moving on by itself after it was stopped): stopped again");
+            return;
+          }
           var w = M.cur;
           var prev = M.state;
           M.state = st;

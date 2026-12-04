@@ -10,7 +10,10 @@
 -- A game without scripted cameras skips the launch's view (the server boards them at once). Logged as
 -- "[crystal_palace] flights: ..." in the game's Open77 log: every step, every refusal, the camera's and the effects'
 -- failures; /cp_flights_client prints the state.
-local VERSION = "0.39.0"
+-- r40 (0.40.0): the launch has its rocket -- Orbital Air's own on NCX's launch mount (config.flights.rocket), a prop
+-- made here for the launch: it fires on the mount, lifts off and climbs out of sight, the camera south of the mount
+-- (config.flights.launchView) following it up; black for a moment first while it comes in.
+local VERSION = "0.40.0"
 local SCAN_MS = 300
 local REACH = 2.6
 local AN = type(Open77) == "table" and Open77.anchors or nil
@@ -183,58 +186,128 @@ end
 
 local function ease(t) return t * t * (3 - 2 * t) end
 
---- The launch: the pad, the thrust, the climb, the fade. Then the server is told.
+-- r40: the rocket. r37.3's launch had no ship in it: fire, smoke and a light climbed from an empty pad while the camera
+-- watched from behind a wall ("i dont see the rocket ship in the cutscene anim taking off it just stays frozen idle").
+-- Now Orbital Air's own rocket (Phantom Liberty's launcher, config.flights.rocket: about 176 m) stands on NCX's launch
+-- mount -- a prop made in this game for the launch only (nobody else sees it) -- fires on the mount, lifts off and
+-- climbs out of sight; the camera stands south of the mount (config.flights.launchView), the rocket between the two
+-- lattice masts, and follows it up, zooming in.
+local function props()
+    local PR = type(Open77) == "table" and Open77.props or nil
+    if type(PR) ~= "table" or type(PR.create) ~= "function" or type(PR.setTransform) ~= "function" then return nil end
+    return PR
+end
+
+local function rocketGone(why)
+    if not S.rocket then return end
+    local PR = props()
+    if PR and type(PR.remove) == "function" then pcall(PR.remove, S.rocket) end
+    S.rocket = nil
+    log("the rocket taken away (%s)", why)
+end
+
+local function rocketMake(rk)
+    local PR = props()
+    if not PR then failed("the rocket", "no Open77.props in this game") return nil end
+    if type(rk.model) ~= "string" or rk.model == "" then return nil end
+    rocketGone("a new launch")
+    local ok, id, why = pcall(PR.create, { kind = "prop", model = rk.model, appearance = rk.appearance,
+        position = { x = rk.x, y = rk.y, z = rk.z }, yaw = tonumber(rk.yaw) or 0.0, pitch = 0.0, collision = false })
+    if ok and id then
+        S.rocket = id
+        S.rockets = (S.rockets or 0) + 1
+        log("the rocket on the mount at %.1f %.1f %.1f (%s)", rk.x, rk.y, rk.z, tostring(id))
+        return id
+    end
+    failed("the rocket", ok and why or id)
+    return nil
+end
+
+local function rocketAt(rk, z)
+    local PR = props()
+    if not (PR and S.rocket) then return end
+    local ok, done, why = pcall(PR.setTransform, S.rocket, { position = { x = rk.x, y = rk.y, z = z }, yaw = tonumber(rk.yaw) or 0.0,
+                                                             pitch = 0.0 })
+    if not ok or done == false then failed("moving the rocket", ok and why or done) end
+end
+
+--- The launch: the rocket on the mount, the thrust, the lift-off, the climb, the fade. Then the server is told.
 local function runLaunch(msg)
     local pad = type(msg.pad) == "table" and msg.pad or nil
+    local rk = type(msg.rocket) == "table" and type(msg.rocket.x) == "number" and msg.rocket or nil
+    local view = type(msg.view) == "table" and type(msg.view.x) == "number" and msg.view or nil
     local n = msg.n
     S.stage, S.n = "launch", n
     S.launches = S.launches + 1
     close("the launch")
-    if not pad or not camApi() then
-        log("#%s: no launch view here (%s): straight aboard", tostring(n), pad and "no scripted cameras" or "no pad")
+    local base = rk or pad
+    if not base or not camApi() then
+        log("#%s: no launch view here (%s): straight aboard", tostring(n), base and "no scripted cameras" or "no pad")
         TriggerServerEvent("crystal_palace:flights:launched", { n = n, why = "no launch view" })
         return
     end
-    local T = 15000
-    local camAt = { x = pad.x + 120.0, y = pad.y - 95.0, z = pad.z + 9.0 }
-    local base = { x = pad.x, y = pad.y, z = pad.z + 4.0 }
-    local ok, why = camera(camAt, base, 50)
+    base = { x = base.x, y = base.y, z = base.z, yaw = rk and rk.yaw or 0.0, model = rk and rk.model or nil,
+             appearance = rk and rk.appearance or nil }
+    -- black while the rocket and the camera come in (the rocket's meshes stream in), then the picture comes up on it
+    local black = fade(2600)
+    if black then Wait(700) end
+    local rocket = rk and rocketMake(base) or nil
+    local MID = rocket and 88.0 or 4.0                  -- the camera looks at the rocket's middle (the craft's point without it)
+    local eye = view and { x = view.x, y = view.y, z = view.z } or { x = base.x + 120.0, y = base.y - 95.0, z = base.z + 9.0 }
+    local fov0 = view and tonumber(view.fov) or 50.0
+    local ok, why = camera(eye, { x = base.x, y = base.y, z = base.z + MID }, fov0)
     if not ok then
+        rocketGone("the camera failed")
         log("#%s: the launch's camera failed (%s): straight aboard", tostring(n), tostring(why))
         TriggerServerEvent("crystal_palace:flights:launched", { n = n, why = "camera: " .. tostring(why) })
         return
     end
-    log("#%s: the launch from the pad at %.1f %.1f %.1f (the camera 150 m off, %d s)", tostring(n), pad.x, pad.y, pad.z, T / 1000)
+    if black then Wait(2600) end
+    local T, IGN = rocket and 18000 or 15000, rocket and 4000 or 2500
+    local TOP = rocket and 1250.0 or 1100.0
+    log("#%s: the launch from %.1f %.1f %.1f (%s; the camera %.0f m off, %d s)", tostring(n), base.x, base.y, base.z,
+        rocket and "Orbital Air's rocket" or "no rocket here: the fire and the smoke", math.sqrt((eye.x - base.x) ^ 2 + (eye.y - base.y) ^ 2),
+        T / 1000)
     local C = camApi()
-    if type(C.shake) == "function" then pcall(C.shake, S.cam, "medium", 0.6, 3500) end
-    vfx("steam.column", { x = pad.x, y = pad.y, z = pad.z }, 14)
-    vfx("weather.dust", { x = pad.x, y = pad.y, z = pad.z + 1.0 }, 8)
-    local t0, lastFx, lastTrail, faded = nowMs(), -1000, -1000, false
+    if type(C.shake) == "function" then pcall(C.shake, S.cam, "medium", 0.6, IGN + 1500) end
+    local NOZ = rocket and 8.0 or 0.0                   -- the engines' bells: 8 m over the rocket's foot
+    vfx("steam.column", { x = base.x, y = base.y, z = base.z }, 14)
+    vfx("weather.dust", { x = base.x, y = base.y, z = base.z + 1.0 }, 8)
+    local t0, lastFx, lastTrail, lastSteam, faded = nowMs(), -1000, -1000, 0, false
     while true do
         local t = nowMs() - t0
         if t >= T then break end
-        -- the craft: thrust on the pad for 2.5 s, then climbing, faster and faster, drifting east over the sea
-        local up = t < 2500 and 0.0 or ((t - 2500) / (T - 2500))
-        local h = 4.0 + 1100.0 * (up ^ 2.3)
-        local craft = { x = pad.x + 140.0 * up * up, y = pad.y + 30.0 * up, z = pad.z + h }
+        -- on the mount for IGN (the thrust building), then climbing, faster and faster, straight up
+        local up = t < IGN and 0.0 or ((t - IGN) / (T - IGN))
+        local lift = TOP * (up ^ 2.2)
+        local foot = { x = base.x, y = base.y, z = base.z + lift }
+        if rocket then rocketAt(base, foot.z) end
+        local nozzle = { x = foot.x, y = foot.y, z = foot.z + NOZ }
         if t - lastFx >= 160 then
             lastFx = t
-            vfx(t < 2500 and "fire.large" or "fire.gas", craft, 1.2)
+            vfx(t < IGN and "fire.large" or "fire.gas", nozzle, 1.2)
         end
-        if up > 0 and t - lastTrail >= 420 then
+        if t < IGN and t - lastSteam >= 1800 then          -- the mount's clouds while the thrust builds
+            lastSteam = t
+            vfx("steam.column", { x = base.x + 18.0, y = base.y - 10.0, z = base.z }, 10)
+            vfx("steam.column", { x = base.x - 18.0, y = base.y + 12.0, z = base.z }, 10)
+        end
+        if up > 0 and t - lastTrail >= 400 then
             lastTrail = t
-            vfx("race.flare.smoke", { x = craft.x, y = craft.y, z = craft.z - 6.0 }, 7)
+            vfx("race.flare.smoke", { x = nozzle.x, y = nozzle.y, z = nozzle.z - 6.0 }, 7)
         end
-        light({ x = craft.x, y = craft.y, z = craft.z + 2.0 }, true)
-        -- the camera: low by the pad, then rising a little and zooming in as the craft climbs
-        local cz = camAt.z + 60.0 * ease(math.min(1.0, up * 1.3))
-        local fov = 50.0 - 32.0 * ease(math.min(1.0, up * 1.1))
-        camera({ x = camAt.x, y = camAt.y, z = cz }, craft, fov)
+        light({ x = nozzle.x, y = nozzle.y, z = nozzle.z - 2.0 }, true)
+        -- the camera: where it stands, rising a little; on the rocket's middle; zooming in as it climbs
+        local k = ease(math.min(1.0, up * 1.2))
+        local cz = eye.z + 30.0 * k
+        local fov = fov0 - (fov0 - 18.0) * ease(math.min(1.0, up * 1.05))
+        camera({ x = eye.x, y = eye.y, z = cz }, { x = foot.x, y = foot.y, z = foot.z + MID }, fov)
         if not faded and t >= T - 1300 then faded = fade(1600) or true end
         Wait(CrystalPalace.frameMs or 0)
     end
     light(nil, false)
     releaseCamera("the launch is over")
+    rocketGone("the launch is over")
     S.stage = "boarding"
     log("#%s: the launch over (%d effects, %d refused): the server takes over", tostring(n), S.fx, S.fxFailed)
     TriggerServerEvent("crystal_palace:flights:launched", { n = n, why = "watched" })
@@ -358,9 +431,9 @@ end
 
 if type(RegisterCommand) == "function" then
     RegisterCommand("cp_flights_client", function()
-        log("%s: desk %s; card %s; menu %s; stage %s (#%s); %d asks, %d launches, %d effects (%d refused); key %s", VERSION,
-            S.desk and "known" or "not yet", S.prompt and "shown" or "-", S.open and "open" or "closed", tostring(S.stage or "-"),
-            tostring(S.n or "-"), S.asks, S.launches, S.fx, S.fxFailed, keyState)
+        log("%s: desk %s; card %s; menu %s; stage %s (#%s); %d asks, %d launches (%d with the rocket), %d effects (%d refused); key %s",
+            VERSION, S.desk and "known" or "not yet", S.prompt and "shown" or "-", S.open and "open" or "closed",
+            tostring(S.stage or "-"), tostring(S.n or "-"), S.asks, S.launches, S.rockets or 0, S.fx, S.fxFailed, keyState)
     end, false)
 end
 

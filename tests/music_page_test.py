@@ -199,6 +199,14 @@ with sync_playwright() as pw:
     # stop
     send("music:stop", {"fadeMs": 400}, wait=700)
     check("stop fades out and stops the player", calls("stopVideo") and calls("setVolume")[-1][1] == 0)
+    # r40 (the owner: "the music player is not stopping now with error saying youtube will not play that playlist"): YouTube
+    # moving on by itself after the stop -- a playlist going to its next track after the error -- is stopped again, and said
+    s0 = len(calls("stopVideo"))
+    page.evaluate("() => { window.__yt.state = 1; window.__ytp.opts.events.onStateChange({ data: 1 }); }")
+    page.wait_for_timeout(100)
+    lg = [e[1]["text"] for e in emits() if e[0] == "music:log"]
+    check("r40: YouTube playing by itself after the stop (a playlist moving on after its error) is stopped again, and said",
+          len(calls("stopVideo")) == s0 + 1 and any("stopped again" in t for t in lg), (len(calls("stopVideo")), lg[-2:]))
     # r36.2: a player that sits unstarted is asked again to play, every 2.5 s, logged
     page.evaluate("() => { window.__yt.stuck = true; }")
     p0 = len(calls("playVideo"))

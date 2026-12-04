@@ -27,7 +27,7 @@ local cfg = CrystalPalace.config
 local fcfg = cfg.flights or {}
 local log, notify, fmtPos = CrystalPalace.log, CrystalPalace.notify, CrystalPalace.fmtPos
 local MONEY = CrystalPalace.money
-local VERSION = "0.39.0"
+local VERSION = "0.40.0"
 
 local DESK = fcfg.desk
 local enabled = fcfg.enabled ~= false and type(DESK) == "table" and type(DESK.x) == "number"
@@ -35,6 +35,13 @@ local REACH = tonumber(fcfg.reach) or 2.6
 local SCAN_MS = math.max(500, math.floor(tonumber(fcfg.scanMs) or 3000))
 local LAUNCH_MAX = math.max(5000, math.floor(tonumber(fcfg.launchMaxMs) or 30000))
 local COOLDOWN = math.max(0, math.floor(tonumber(fcfg.cooldownMs) or 30000))
+-- r40: the rocket the launch shows and where it is watched from (config.flights.rocket, .launchView), as the games get them
+local function xyz(t) return type(t) == "table" and type(t.x) == "number" and type(t.y) == "number" and type(t.z) == "number" end
+local ROCKET = (xyz(fcfg.rocket) and type(fcfg.rocket.model) == "string" and fcfg.rocket.model ~= "") and {
+    model = fcfg.rocket.model, appearance = type(fcfg.rocket.appearance) == "string" and fcfg.rocket.appearance or nil,
+    x = fcfg.rocket.x, y = fcfg.rocket.y, z = fcfg.rocket.z, yaw = tonumber(fcfg.rocket.yaw) or 0.0 } or nil
+local VIEW = xyz(fcfg.launchView) and { x = fcfg.launchView.x, y = fcfg.launchView.y, z = fcfg.launchView.z,
+    fov = math.max(10, math.min(90, tonumber(fcfg.launchView.fov) or 45)) } or nil
 local DEFAULT_PRICE = math.max(0, math.floor(tonumber(fcfg.defaultPrice) or 250))   -- r39: a class without a price
 local CLASSES = {}
 for _, c in ipairs(fcfg.classes or {}) do
@@ -167,7 +174,7 @@ local function launch(b)
     log("flights #%d: player %d's hand scanned: the launch (their game's camera on the pad, %d s at most)", b.n, b.player,
         LAUNCH_MAX / 1000)
     TriggerClientEvent("crystal_palace:flights:launch", b.player, { n = b.n, pad = fcfg.pad, class = b.class.label,
-        maxMs = LAUNCH_MAX })
+        maxMs = LAUNCH_MAX, rocket = ROCKET, view = VIEW })              -- r40: the rocket and where it is watched from
     SetTimeout(LAUNCH_MAX, function()
         if bookings[b.player] == b and b.stage == "launch" then
             b.launchedBy = "the server's time limit"
@@ -300,6 +307,8 @@ if enabled then
     for _, c in ipairs(CLASSES) do cl[#cl + 1] = ("%s %d"):format(c.label, c.price) end
     log("flights %s: the Orbital Air desk at %s (E within %.1f m): %s; paid from %s; the hand scan %.1f s, the launch %d s at most",
         VERSION, fmtPos(DESK), REACH, table.concat(cl, ", "), MONEY and MONEY.describe() or "?", SCAN_MS / 1000, LAUNCH_MAX / 1000)
+    log("flights %s: the launch shows %s%s", VERSION, ROCKET and ("Orbital Air's rocket on the mount at " .. fmtPos(ROCKET)) or
+        "no rocket (config.flights.rocket): the fire and the smoke only", VIEW and (", watched from " .. fmtPos(VIEW)) or "")
 else
     log("flights %s: off (%s)", VERSION, fcfg.enabled == false and "config.flights.enabled = false" or "no desk or classes in the config")
 end

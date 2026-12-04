@@ -926,9 +926,16 @@ CrystalPalace.config = {
         },
         scanMs = 3000,                 -- the hand scan
         gesture = "raisehand",         -- the hand held up to the scanner (an Open77 animation profile); nil: none
-        launchMaxMs = 30000,           -- the launch's camera, then the flight up (the server boards at the latest then)
+        launchMaxMs = 35000,           -- the launch's camera, then the flight up (the server boards at the latest then; r40: 35 s)
         cooldownMs = 30000,            -- between one booked flight and the next (per player)
         pad = { x = -3847.16, y = 383.57, z = 27.29 },   -- the launch pad the cutscene watches (NCX's ep1 pad)
+        -- r40: the rocket the launch shows ("i dont see the rocket ship in the cutscene anim taking off"): Orbital Air's
+        -- own (Phantom Liberty's launcher, about 176 m), on NCX's launch mount -- its three legs in the mount's hexagon --
+        -- made in the player's game for the launch only; it fires there, lifts off and climbs out of sight
+        rocket = { model = "ep1\\vehicles\\special\\orbital_air_rocket_basic_01.ent", appearance = "orbital_air_rocket_default",
+                   x = -3831.6, y = 381.2, z = 40.99, yaw = 0.0 },
+        -- r40: where the launch is watched from: south of the mount, the rocket between the two lattice masts
+        launchView = { x = -3880.0, y = 110.0, z = 75.0, fov = 45 },
         refundOnFail = true,           -- a flight that cannot board after it was paid for is refunded
     },
 
