@@ -8019,5 +8019,26 @@ if R374.get("monitor_pics"):
     _cbad374 = [o_["Name"] for o_ in _cc374
                 if o_["Mesh"]["Path"] != "ncwe\\custom\\%s\\%s.mesh" % ((_ids374.get("cp_cctv_feed_%02d" % int(o_["Name"].split()[1])),) * 2)]
     ok("the CCTV pictures are r37.4's imports (no longer mirrored: models/uvcheck.py)", len(_cc374) == 12 and not _cbad374, _cbad374[:3])
+
+# r39.1: every seat faces what it is for -- build5.py ends with r38's generator/fix_seats.py over every project it
+# writes; fix_seats.py --check over all of them finds no seat to turn (a rebuild that skipped it would)
+print("== r39.1: every seat faces what it is for (generator/fix_seats.py --check over every world project)")
+import subprocess as _sp391
+import tempfile as _tf391
+_dir391 = os.path.dirname(os.path.abspath(world_path))
+_stem391 = os.path.splitext(os.path.basename(world_path))[0]
+_proj391 = [os.path.abspath(world_path)] + [os.path.join(_dir391, "%s_%s.ncwe" % (_stem391, s_))
+                                            for s_ in ("casino", "lights", "skyport", "xmas", "ncart", "theater")]
+_proj391 = [p_ for p_ in _proj391 if os.path.exists(p_)]
+_tool391 = os.path.join(os.path.dirname(os.path.abspath(layout_path)), "..", "generator", "fix_seats.py")
+_r391 = _sp391.run([sys.executable, _tool391, os.path.join(_tf391.gettempdir(), "cp_fix_seats_check"), "--check"] + _proj391,
+                   capture_output=True, text=True)
+_last391 = [l_ for l_ in (_r391.stdout or "").splitlines() if l_.startswith("seats turned:")]
+ok("no seat to turn in the %d world projects (%s)" % (len(_proj391), _last391[-1] if _last391 else "no answer"),
+   _r391.returncode == 0 and _last391 and _last391[-1].startswith("seats turned: 0 "),
+   ((_r391.stdout or "")[-600:] + (_r391.stderr or "")[-600:]).strip())
+ok("the seat check saw the station and its casino, NCART and opera projects (where the seats are)",
+   all(os.path.join(_dir391, "%s%s.ncwe" % (_stem391, s_)) in _proj391 for s_ in ("", "_casino", "_ncart", "_theater")),
+   [os.path.basename(p_) for p_ in _proj391])
 print("world checks: %d, failed %d" % (checks, fails))
 sys.exit(1 if fails else 0)

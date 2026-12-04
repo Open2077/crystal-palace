@@ -810,3 +810,30 @@ for _xp_name, _xp_var, _xp_path in (("christmas", "XMAS_P", "_xmas_path"), ("nca
               "collisions", len(_xp.collisions), "| %.2f MiB" % (_xp.saved_bytes / 1048576.0))
 print(dict(p.count), "| added", len(p.added), "elements", len(p.elements), "collisions", len(p.collisions),
       "elevators", len(p.d["Changes"]["Elevators"]))
+
+# r39.1: every seat faces what it is for -- r38's fix_seats.py run over every project written above, so a rebuild
+# keeps the seats turned. It reads all the projects at once (a seat's table can be in another project) and writes the
+# ones it turned to a scratch folder; they replace the files saved above. Then fix_seats.py --check over them all must
+# find no seat left to turn (a second run turns nothing). The counts printed above are the build's, before the turn.
+import shutil as _fs39_shutil
+import subprocess as _fs39_sp
+import tempfile as _fs39_tempfile
+_fs39_tool = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fix_seats.py")
+_fs39_paths = [os.path.abspath(dst)] + [os.path.abspath(globals()[_v]) for _v in
+                                        ("_casino_path", "_lights_path", "_skyport_path", "_xmas_path", "_ncart_path", "_th_path")
+                                        if isinstance(globals().get(_v), str) and os.path.exists(globals()[_v])]
+_fs39_tmp = _fs39_tempfile.mkdtemp(prefix="cp_fix_seats_")
+try:
+    print("seats: fix_seats.py over %d projects" % len(_fs39_paths), flush=True)
+    if _fs39_sp.call([sys.executable, _fs39_tool, _fs39_tmp] + _fs39_paths) != 0:
+        sys.exit("build5: fix_seats.py failed -- the projects are as built, their seats NOT turned")
+    for _fs39_name in sorted(os.listdir(_fs39_tmp)):
+        _fs39_to = [q for q in _fs39_paths if os.path.basename(q) == _fs39_name]
+        if len(_fs39_to) != 1:
+            sys.exit("build5: fix_seats.py wrote %s, which is not one of the projects" % _fs39_name)
+        _fs39_shutil.move(os.path.join(_fs39_tmp, _fs39_name), _fs39_to[0])
+        print("seats: %s written with its seats turned" % _fs39_to[0], flush=True)
+    if _fs39_sp.call([sys.executable, _fs39_tool, _fs39_tmp, "--check"] + _fs39_paths) != 0:
+        sys.exit("build5: fix_seats.py --check still finds seats to turn")
+finally:
+    _fs39_shutil.rmtree(_fs39_tmp, ignore_errors=True)
