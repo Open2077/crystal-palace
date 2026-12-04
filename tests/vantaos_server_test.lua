@@ -5,7 +5,7 @@ local cfg = CrystalPalace.config
 local L = CrystalPalace.layout
 local placed = {}
 local P = {}
-local vosState = function() return (VANTAOS_MODE == "late" and H.now < 20000) and "stopped" or "started" end
+local vosState = function() return (VANTAOS_MODE == "late" and H.now < 20000) and "stopped" or "running" end   -- r39: Open77 says "running"
 
 Open77 = {
     ready = { isReady = function() return false end },
@@ -17,7 +17,7 @@ Open77 = {
     environment = { setTime = function() return nil, "environment_unavailable" end },
     exports = {
         callSync = function(res, name, def)
-            if res ~= "open77_vantaos" or vosState() ~= "started" then error("resource open77_vantaos is not started") end
+            if res ~= "open77_vantaos" or vosState() ~= "running" then error("resource open77_vantaos is not started") end
             if name ~= "place" then error("no export " .. tostring(name)) end
             if def.id == "palace_monitoring_4" and REFUSE_ONE then return nil, "bad_position" end
             placed[def.id] = def
@@ -61,7 +61,7 @@ H.command("cp_vantaos", 0, { "place" })
 H.run(H.now + 100)
 check("r37.3 vantaos: a console refused is logged with the reason; /cp_vantaos says how many stand",
     H.find("vantaos: console palace_monitoring_4 REFUSED by open77_vantaos: bad_position") ~= nil and
-    H.find("vantaos 0%.35%.0: on; open77_vantaos started; 4 of 5 consoles placed %(last: bad_position%)") ~= nil)
+    H.find("vantaos 0%.35%.0: on; open77_vantaos running; 4 of 5 consoles placed %(last: bad_position%)") ~= nil)
 check("r37.3 vantaos: no Lua errors", (H.errors or 0) == 0, H.errors)
 return results
 end

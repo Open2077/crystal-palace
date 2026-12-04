@@ -100,6 +100,37 @@ with sync_playwright() as pw:
     pg.evaluate("([e, p]) => window.__send(e, p)", ["food:menu", menu])
     pg.wait_for_timeout(100)
     check("food page: a guest's menu has no staff tab", pg.is_hidden("#staffTab") and pg.is_hidden("#staff"))
+    # r39: pay with Eddies or Bank -- the server's menu with both accounts and their balances
+    accounts = [{"id": "EDDIES", "label": "Eddies", "short": "eddies", "balance": 120},
+                {"id": "BANK", "label": "Bank", "short": "bank", "balance": 4500}]
+    menu2 = dict(menu, staff=False, accounts=accounts, pay="EDDIES", payments="admitted")
+    pg.evaluate("([e, p]) => window.__send(e, p)", ["food:menu", menu2])
+    pg.wait_for_timeout(150)
+    pt = pg.inner_text("#pay") if pg.is_visible("#pay") else ""
+    sel = pg.evaluate("() => Array.from(document.querySelectorAll('#pay .payopt.sel')).map(b => b.getAttribute('data-pay'))")
+    check("r39 food page: Pay with Eddies (120) or Bank (4,500): both shown, Eddies chosen (the server's), no plain balance line",
+          "PAY WITH" in pt.upper() and "Eddies".upper() in pt.upper() and "120" in pt and "4,500" in pt and sel == ["EDDIES"] and
+          pg.inner_text("#balance").strip() == "" and pg.is_hidden("#payNote"), (pt, sel))
+    pg.click("button[data-pay='BANK']")
+    pg.wait_for_timeout(100)
+    sel = pg.evaluate("() => Array.from(document.querySelectorAll('#pay .payopt.sel')).map(b => b.getAttribute('data-pay'))")
+    check("r39 food page: a click on Bank chooses it (and only asks nothing of the game)", sel == ["BANK"] and
+          pg.evaluate("() => document.querySelector(\"#pay [data-pay='BANK']\").getAttribute('aria-checked')") == "true", sel)
+    if shots:
+        pg.screenshot(path=os.path.join(shots, "food_pay_bank.png"))
+    pg.click("button[data-buy='gyoza']")
+    pg.wait_for_timeout(100)
+    last = pg.evaluate("() => window.__emits[window.__emits.length - 1]")
+    check("r39 food page: Buy asks the game for the dish AND the account chosen (food:buy, gyoza, BANK)",
+          last == ["food:buy", {"item": "gyoza", "pay": "BANK"}], last)
+    pg.evaluate("([e, p]) => window.__send(e, p)", ["food:menu", menu2])
+    pg.wait_for_timeout(100)
+    sel = pg.evaluate("() => Array.from(document.querySelectorAll('#pay .payopt.sel')).map(b => b.getAttribute('data-pay'))")
+    check("r39 food page: the menu again (after the sale): the player's choice kept", sel == ["BANK"], sel)
+    pg.evaluate("([e, p]) => window.__send(e, p)", ["food:menu", dict(menu2, payments="refused")])
+    pg.wait_for_timeout(100)
+    check("r39 food page: payments not switched on by the server: the menu says so",
+          pg.is_visible("#payNote") and "not switched on" in pg.inner_text("#payNote"))
     pg.keyboard.press("Escape")
     pg.wait_for_timeout(100)
     check("food page: Esc closes it and tells the game", pg.is_hidden("#menu") and
@@ -146,6 +177,25 @@ with sync_playwright() as pw:
     fp.evaluate("([e, p]) => window.__send(e, p)", ["flights:hide", {}])
     fp.wait_for_timeout(100)
     check("flights page: hidden for the launch", fp.is_hidden("#panel"))
+    # r39: pay with Eddies or Bank -- the server remembers Bank; the player picks Eddies and books Business
+    fm2 = dict(fm, accounts=[{"id": "EDDIES", "label": "Eddies", "short": "eddies", "balance": 900},
+                             {"id": "BANK", "label": "Bank", "short": "bank", "balance": 12000}], pay="BANK", payments="admitted")
+    fp.evaluate("([e, p]) => window.__send(e, p)", ["flights:menu", fm2])
+    fp.wait_for_timeout(150)
+    ft = fp.inner_text("#pay") if fp.is_visible("#pay") else ""
+    sel = fp.evaluate("() => Array.from(document.querySelectorAll('#pay .payopt.sel')).map(b => b.getAttribute('data-pay'))")
+    check("r39 flights page: Pay with Eddies (900) or Bank (12,000), Bank chosen (the server's)",
+          "900" in ft and "12,000" in ft and sel == ["BANK"] and fp.inner_text("#balance").strip() == "", (ft, sel))
+    if shots:
+        fp.screenshot(path=os.path.join(shots, "flights_pay.png"))
+    fp.click("button[data-pay='EDDIES']")
+    fp.click("button[data-book='business']")
+    fp.wait_for_timeout(100)
+    check("r39 flights page: Pay & scan hand asks for the class AND the account chosen (business, EDDIES)",
+          fp.evaluate("() => window.__emits[window.__emits.length - 1]") == ["flights:book", {"class": "business", "pay": "EDDIES"}],
+          fp.evaluate("() => window.__emits[window.__emits.length - 1]"))
+    fp.evaluate("([e, p]) => window.__send(e, p)", ["flights:hide", {}])
+    fp.wait_for_timeout(100)
     fm["wait"] = 22
     fp.evaluate("([e, p]) => window.__send(e, p)", ["flights:menu", fm])
     fp.wait_for_timeout(100)

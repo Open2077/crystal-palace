@@ -42,7 +42,7 @@ end
 local function placeAll(why)
     if not enabled then return 0 end
     local st = state()
-    if st ~= "started" and st ~= "unknown" then
+    if st ~= "running" and st ~= "started" and st ~= "unknown" then    -- r39: Open77 says "running" (FiveM "started")
         tries = tries + 1
         lastWhy = RES .. " is " .. st
         log("vantaos: %s (%s): the %d consoles wait%s", lastWhy, tostring(why), #STATIONS,

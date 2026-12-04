@@ -16,6 +16,31 @@
 
   function money(n) { return (Math.round(Number(n) || 0)).toLocaleString("en-US"); }
 
+  // r39: pay with Eddies or Bank -- the server sends the accounts with their balances and the player's last choice
+  var pay = null;
+  function accounts() { return (M && M.accounts && M.accounts.length) ? M.accounts : null; }
+  function choosePay() {
+    var a = accounts();
+    if (!a) { pay = null; return; }
+    var ok = false;
+    for (var i = 0; i < a.length; i++) if (a[i].id === pay) ok = true;
+    if (!ok) pay = M.pay || a[0].id;
+  }
+  function renderPay() {
+    var a = accounts(), box = $("pay");
+    if (!a) { box.classList.add("hidden"); return false; }
+    var html = '<span class="paylabel">Pay with</span>';
+    a.forEach(function (x) {
+      html += '<button class="payopt' + (x.id === pay ? " sel" : "") + '" data-pay="' + esc(x.id) + '" role="radio" aria-checked="' +
+        (x.id === pay ? "true" : "false") + '"><span class="pn">' + esc(x.label) + '</span><span class="pb">' +
+        (x.balance != null ? money(x.balance) : "--") + '</span></button>';
+    });
+    box.innerHTML = html;
+    box.classList.remove("hidden");
+    $("payNote").classList.toggle("hidden", M.payments !== "refused");
+    return true;
+  }
+
   function toast(ok, text) {
     var t = $("toast");
     t.textContent = text || "";
@@ -38,7 +63,9 @@
     var badge = $("openBadge");
     badge.textContent = M.open ? "OPEN" : "CLOSED";
     badge.className = "badge " + (M.open ? "open" : "closed");
-    $("balance").textContent = (M.balance != null) ? ("Balance: " + money(M.balance) + " " + (M.currency || "")) : "";
+    choosePay();
+    var shown = renderPay();
+    $("balance").textContent = (!shown && M.balance != null) ? ("Balance: " + money(M.balance) + " " + (M.currency || "")) : "";
     $("closedNote").classList.toggle("hidden", !!M.open);
     $("staffTab").classList.toggle("hidden", !M.staff);
     if (!M.staff && tab === "staff") setTab("order");
@@ -73,7 +100,8 @@
     var b = ev.target.closest ? ev.target.closest("button") : null;
     if (!b || b.disabled || !M) return;
     var a;
-    if ((a = b.getAttribute("data-buy"))) { emit("food:buy", { item: a }); b.disabled = true; return; }
+    if ((a = b.getAttribute("data-pay"))) { pay = a; renderPay(); log("pay with " + a); return; }
+    if ((a = b.getAttribute("data-buy"))) { var bm = { item: a }; if (pay) bm.pay = pay; emit("food:buy", bm); b.disabled = true; return; }
     if ((a = b.getAttribute("data-add"))) { emit("food:staff", { op: "add", item: a, n: Number(b.getAttribute("data-n")) || 1 }); return; }
     if ((a = b.getAttribute("data-set"))) { emit("food:staff", { op: "set", item: a, n: Number(($("set_" + a) || {}).value) }); return; }
     if ((a = b.getAttribute("data-price"))) { emit("food:staff", { op: "price", item: a, price: Number(($("price_" + a) || {}).value) }); return; }

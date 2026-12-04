@@ -78,7 +78,7 @@ end
 
 check("r37.3 client: the start lines (seats: the places; food: the venues; flights: the desk asked for)",
     H.find("seats: 0%.36%.0: %d+ places %(benches and the Food Hall's stools; r37%.6: the Sky Studio's chairs") ~= nil and
-    H.find("food: 0%.35%.0: 6 venues") ~= nil and lastOut("crystal_palace:flights:hello") ~= nil)
+    H.find("food: 0%.39%.0: 6 venues") ~= nil and lastOut("crystal_palace:flights:hello") ~= nil)
 
 -- 1. a bench: its card; E asks the server
 local b = L.benches.list[1]
@@ -158,6 +158,14 @@ H.run(H.now + 100)
 check("r37.3 food client: Buy and the staff's buttons only ask the server (the venue, the dish, the change)",
     (lastOut("crystal_palace:food:buy") or {}).item == "tonkotsu" and (lastOut("crystal_palace:food:buy") or {}).venue == "ramen" and
     (lastOut("crystal_palace:food:staff") or {}).op == "add" and (lastOut("crystal_palace:food:staff") or {}).n == 10)
+check("r39 food client: Buy without a choice (an old page) asks without an account (the server uses the player's last)",
+    (lastOut("crystal_palace:food:buy") or {}).pay == nil)
+H.run(H.now + 300)
+pg.handlers["food:buy"]({ item = "gyoza", pay = "BANK" })
+H.run(H.now + 100)
+check("r39 food client: Buy with Bank chosen asks the server for the dish AND the account (pay = BANK); logged",
+    (lastOut("crystal_palace:food:buy") or {}).item == "gyoza" and (lastOut("crystal_palace:food:buy") or {}).pay == "BANK" and
+    H.find("food: asks to buy gyoza at ramen, paying with BANK") ~= nil, lastOut("crystal_palace:food:buy"))
 H.deliver("crystal_palace:food:result", nil, { ok = true, text = "Tonkotsu Ramen -- enjoy!" })
 H.run(H.now + 100)
 check("r37.3 food client: the server's answer goes to the page", (lastSent(pg, "food:result") or {}).text == "Tonkotsu Ramen -- enjoy!")
@@ -181,10 +189,11 @@ H.deliver("crystal_palace:flights:menu", nil, { classes = { { id = "economy", la
 H.run(H.now + 100)
 local fp = pages["web/flights.html"]
 fp.handlers["ui:ready"]({})
-fp.handlers["flights:book"]({ class = "economy" })
+fp.handlers["flights:book"]({ class = "economy", pay = "EDDIES" })
 H.run(H.now + 100)
-check("r37.3 flights client: the booking page shown (focused), Book asks the server for the class",
-    fp.focused == true and (lastSent(fp, "flights:menu") or {}).balance == 900 and (lastOut("crystal_palace:flights:book") or {}).class == "economy")
+check("r37.3 flights client: the booking page shown (focused), Book asks the server for the class (r39: and the account)",
+    fp.focused == true and (lastSent(fp, "flights:menu") or {}).balance == 900 and (lastOut("crystal_palace:flights:book") or {}).class == "economy"
+    and (lastOut("crystal_palace:flights:book") or {}).pay == "EDDIES" and H.find("flights: books economy, paying with EDDIES") ~= nil)
 H.deliver("crystal_palace:flights:result", nil, { ok = true, stage = "scan", n = 5, ms = 3000, class = "Economy" })
 H.run(H.now + 100)
 check("r37.3 flights client: paid: the page shows the hand scan (its length, the class)", (lastSent(fp, "flights:scan") or {}).ms == 3000)
@@ -213,7 +222,7 @@ H.command("cp_food_client", nil, {})
 H.command("cp_seats_client", nil, {})
 H.run(H.now + 100)
 check("r37.3 client: /cp_flights_client, /cp_food_client, /cp_seats_client print the state",
-    H.find("flights: 0%.35%.0: desk known") ~= nil and H.find("food: 0%.35%.0: 6 venues") ~= nil and H.find("seats: 0%.36%.0: %d+ places; seated false") ~= nil)
+    H.find("flights: 0%.39%.0: desk known") ~= nil and H.find("food: 0%.39%.0: 6 venues") ~= nil and H.find("seats: 0%.36%.0: %d+ places; seated false") ~= nil)
 check("r37.3 client: no Lua errors", (H.errors or 0) == 0, H.errors)
 return results
 end

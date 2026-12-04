@@ -10,7 +10,7 @@
 -- A game without scripted cameras skips the launch's view (the server boards them at once). Logged as
 -- "[crystal_palace] flights: ..." in the game's Open77 log: every step, every refusal, the camera's and the effects'
 -- failures; /cp_flights_client prints the state.
-local VERSION = "0.35.0"
+local VERSION = "0.39.0"
 local SCAN_MS = 300
 local REACH = 2.6
 local AN = type(Open77) == "table" and Open77.anchors or nil
@@ -106,8 +106,9 @@ local function makePage()
     on("flights:hello", ready)
     on("flights:book", function(m)
         S.asks = S.asks + 1
-        log("books %s", tostring(m.class))
-        TriggerServerEvent("crystal_palace:flights:book", { class = tostring(m.class or ""):sub(1, 24) })
+        log("books %s, paying with %s", tostring(m.class), tostring(m.pay))
+        TriggerServerEvent("crystal_palace:flights:book", { class = tostring(m.class or ""):sub(1, 24),
+            pay = m.pay ~= nil and tostring(m.pay):sub(1, 16) or nil })
     end)
     on("flights:close", function() close("closed on the page") end)
     on("flights:log", function(m) log("page: %s", tostring(m.text):sub(1, 200)) end)
@@ -287,7 +288,12 @@ RegisterNetEvent("crystal_palace:flights:menu", function(menu)
     S.open = true
     send("flights:menu", menu)
     focus(true, "the booking menu")
-    log("the booking menu: %d classes, balance %s%s", #(menu.classes or {}), tostring(menu.balance),
+    local acc = {}
+    for _, a in ipairs(type(menu.accounts) == "table" and menu.accounts or {}) do
+        acc[#acc + 1] = ("%s %s"):format(tostring(a.id), tostring(a.balance))
+    end
+    log("the booking menu: %d classes, %s, paying with %s%s%s", #(menu.classes or {}), #acc > 0 and table.concat(acc, ", ")
+        or ("balance " .. tostring(menu.balance)), tostring(menu.pay), menu.payments == "refused" and " -- PAYMENTS REFUSED by the server's framework" or "",
         (tonumber(menu.wait) or 0) > 0 and (", the next shuttle in " .. tostring(menu.wait) .. " s") or "")
 end)
 

@@ -50,3 +50,13 @@ button:disabled { opacity: 0.4; cursor: default; }
 .toast.ok { color: #5BFFB0; }
 .toast.err { color: #FF8F8F; }
 .hint { color: #5F7A8F; font-size: 13px; }
+
+/* r39: pay with Eddies or Bank */
+.pay { display: flex; align-items: center; gap: 8px; }
+.pay .paylabel { font-size: 13px; letter-spacing: 2px; text-transform: uppercase; color: #8FA0B5; margin-right: 2px; }
+.pay .payopt { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 6px 14px; min-width: 104px;
+  border-radius: 10px; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.16); color: #C9D4E3; }
+.pay .payopt .pn { font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; }
+.pay .payopt .pb { font-size: 17px; font-weight: 700; }
+.pay .payopt.sel { background: rgba(127, 216, 255, 0.18); border-color: rgba(127, 216, 255, 0.85); color: #DDF4FF;
+  box-shadow: 0 0 0 1px rgba(127, 216, 255, 0.35) inset; }

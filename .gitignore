@@ -13,3 +13,5 @@ deploy/windows/servers.json
 acl.jsonc
 *.key
 *.env
+# r39: the old deploy kits kept next to the runners (built artifacts: never committed)
+deploy/windows/_old/

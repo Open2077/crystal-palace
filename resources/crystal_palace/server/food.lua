@@ -13,13 +13,19 @@
 -- prices and which venues are open are kept in the resource's store (Open77.kvp) across restarts.
 -- Logged: every menu opened, every sale (who, what, the price, the stock left), every refusal and why, every staff change
 -- (who, what); /cp_food [status | open <venue> | close <venue> | stock <venue> [n]] (operators).
+--
+-- r39 (0.39.0, 2026-12-03) -- the owner: "make sure there are options to pay in eddies or bank". The menu shows each
+-- account the player may pay from (config.money.accounts: Eddies, Bank) with its balance, and Buy pays from the one
+-- picked (remembered for the player until they leave); a refund goes back to that account. A dish without a price in
+-- the config costs config.food.defaultPrice. When the framework does not let the palace take payments yet, the menu
+-- says so (server/money.lua's payment check) instead of letting the player try.
 local cfg = CrystalPalace.config
 local fcfg = cfg.food or {}
 local log, notify, fmtPos = CrystalPalace.log, CrystalPalace.notify, CrystalPalace.fmtPos
 local L = CrystalPalace.layout or {}
 local MONEY = CrystalPalace.money
 local KVP = type(Open77) == "table" and type(Open77.kvp) == "table" and Open77.kvp or nil
-local VERSION = "0.35.0"
+local VERSION = "0.39.0"
 local STORE_KEY = "crystal_palace:food:v1"
 
 local enabled = fcfg.enabled ~= false and type(L.food) == "table" and type(L.food.venues) == "table"
@@ -27,6 +33,7 @@ local REACH = tonumber(fcfg.reach) or 3.0
 local MAX_STOCK = math.floor(tonumber(fcfg.maxStock) or 999)
 local START = math.floor(tonumber(fcfg.startStock) or 20)
 local PRICE_MAX = math.floor(tonumber(fcfg.priceMax) or 100000)
+local DEFAULT_PRICE = math.max(0, math.floor(tonumber(fcfg.defaultPrice) or 25))   -- r39: a dish without a price
 local PERMS = fcfg.permissions or { "crystal_palace.staff", "crystal_palace.admin", "command.cp_go" }
 
 local VENUES, BY_ID = {}, {}
@@ -35,7 +42,7 @@ for _, v in ipairs(enabled and L.food.venues or {}) do
     for _, d in ipairs((fcfg.menus or {})[v.id] or {}) do
         if type(d) == "table" and type(d.id) == "string" then
             menu[#menu + 1] = { id = d.id, label = tostring(d.label or d.id), desc = tostring(d.desc or ""),
-                                price = math.max(0, math.floor(tonumber(d.price) or 0)), item = d.item, kind = d.kind or "food",
+                                price = math.max(0, math.floor(tonumber(d.price) or DEFAULT_PRICE)), item = d.item, kind = d.kind or "food",
                                 stock = START }
         end
     end
@@ -48,6 +55,7 @@ if #VENUES == 0 then enabled = false end
 local stats = { opened = 0, sold = 0, refused = 0, staff = 0, revenue = 0 }
 local busy = {}              -- player -> true while a purchase is being paid
 local lastAsk = {}
+local lastPay = {}           -- r39: player -> the account they last paid from (the menu's choice, until they leave)
 
 local function dishOf(venue, id)
     for _, d in ipairs(venue.menu) do if d.id == id then return d end end
@@ -114,9 +122,14 @@ local function menuFor(pid, venue, note)
     for _, d in ipairs(venue.menu) do
         items[#items + 1] = { id = d.id, label = d.label, desc = d.desc, price = d.price, stock = d.stock, kind = d.kind }
     end
-    local bal = MONEY and MONEY.balance(pid) or nil
+    local accounts = MONEY and MONEY.balances(pid) or {}
+    local pay = MONEY and MONEY.account(lastPay[pid]) or nil
+    local bal = nil
+    for _, a in ipairs(accounts) do if a.id == pay then bal = a.balance end end
+    local payments = MONEY and MONEY.admission and MONEY.admission() or nil
     return { venue = venue.id, name = venue.name, kind = venue.kind, open = venue.open, items = items, staff = isStaff == true,
-             balance = bal, currency = fcfg.currency or "eddies", note = note, maxStock = MAX_STOCK }
+             balance = bal, accounts = accounts, pay = pay, payments = payments,
+             currency = fcfg.currency or "eddies", note = note, maxStock = MAX_STOCK }
 end
 
 local function sendMenu(pid, venue, note)
@@ -149,9 +162,11 @@ local function buy(pid, msg)
     local venue = BY_ID[tostring(msg.venue or "")]
     local d = venue and dishOf(venue, tostring(msg.item or ""))
     if not venue or not d then return end
+    local account = MONEY.account(msg.pay ~= nil and tostring(msg.pay) or lastPay[pid])
+    lastPay[pid] = account
     local function refuse(text, why)
         stats.refused = stats.refused + 1
-        log("food: player %d's %s at %s refused: %s", pid, d.label, venue.name, why or text)
+        log("food: player %d's %s at %s (%s) refused: %s", pid, d.label, venue.name, account, why or text)
         result(pid, false, text)
         sendMenu(pid, venue)
     end
@@ -163,7 +178,7 @@ local function buy(pid, msg)
     busy[pid] = true
     d.stock = d.stock - 1                                  -- held while it is paid for
     CreateThread(function()
-        local paid, why = MONEY.charge(pid, d.price, ("%s at %s"):format(d.label, venue.name))
+        local paid, why = MONEY.charge(pid, d.price, ("%s at %s"):format(d.label, venue.name), account)
         if not paid then
             d.stock = d.stock + 1
             busy[pid] = nil
@@ -172,7 +187,7 @@ local function buy(pid, msg)
         local given, gwhy = MONEY.give(pid, d.item, 1, ("%s at %s"):format(d.label, venue.name))
         if not given then
             d.stock = d.stock + 1
-            MONEY.refund(pid, d.price, ("%s at %s: the food could not be handed over"):format(d.label, venue.name))
+            MONEY.refund(pid, d.price, ("%s at %s: the food could not be handed over"):format(d.label, venue.name), account)
             busy[pid] = nil
             return refuse("No sale: the food could not be handed over (refunded).", "the item: " .. tostring(gwhy))
         end
@@ -181,7 +196,7 @@ local function buy(pid, msg)
         stats.sold = stats.sold + 1
         stats.revenue = stats.revenue + d.price
         save("a sale")
-        log("food: player %d bought %s at %s for %d (%s left)", pid, d.label, venue.name, d.price, d.stock)
+        log("food: player %d bought %s at %s for %d %s (%s left)", pid, d.label, venue.name, d.price, account, d.stock)
         result(pid, true, ("%s -- enjoy!"):format(d.label))
         sendMenu(pid, venue, ("Bought: %s"):format(d.label))
         local G = fcfg.gesture
@@ -246,7 +261,7 @@ RegisterNetEvent("crystal_palace:food:staff", guarded(staffChange))
 
 AddEventHandler("playerDropped", function()
     local pid = tonumber(source)
-    if pid then busy[pid], lastAsk[pid] = nil, nil end
+    if pid then busy[pid], lastAsk[pid], lastPay[pid] = nil, nil, nil end
 end)
 
 local function status()

@@ -558,6 +558,8 @@ seatsline="$(grep -a -m1 -E '\[crystal_palace\] seats [0-9.]+: [0-9]+ places to 
 foodline="$(grep -a -m1 -E '\[crystal_palace\] food [0-9.]+: ' <<<"$out" || true)"
 flightsline="$(grep -a -m1 -E '\[crystal_palace\] flights [0-9.]+: ' <<<"$out" || true)"
 moneyline="$(grep -a -m1 -E '\[crystal_palace\] money: ' <<<"$out" || true)"
+# r39: the palace's payment check (whether opx_infinity lets it take payments: its EXPORTS.WRITERS)
+paycheck="$(grep -a -E '\[crystal_palace\] money: [A-Za-z0-9_]+: writes (ADMITTED|REFUSED)' <<<"$out" | tail -n 1 || true)"
 # r37.4: the Sky Studio (server/studio.lua): its start line (where it stands, down at the start, the call point)
 studioline="$(grep -a -m1 -E '\[crystal_palace\] studio [0-9.]+: ' <<<"$out" || true)"
 vosline="$(grep -a -m1 -E "\[resource:$VOS\] (started|failed)" <<<"$out" || true)"
@@ -892,11 +894,16 @@ fi
 if [ -f "$KIT/resources/crystal_palace/server/money.lua" ]; then
   case "$moneyline" in
     *"paid from free ("*) log "WARNING: the palace's purchases (r37.3): ${moneyline##*money: } -- food and flights cost nothing here" ;;
-    *"(started;"*) log "the palace's purchases (r37.3): ${moneyline##*money: } -- opx_infinity takes money only for the resources in its EXPORTS.WRITERS (config/server.lua): crystal_palace must be one of them, else every sale is refused (each refusal says so in this log)" ;;
+    *"(started;"*|*"(running;"*|*"(discovered;"*|*"(starting;"*) log "the palace's purchases (r37.3): ${moneyline##*money: } -- opx_infinity takes money only for the resources in its EXPORTS.WRITERS (config/server.lua): crystal_palace must be one of them, else every sale is refused (each refusal says so in this log)" ;;
     "") log "WARNING: crystal_palace's purchases did not log their start line (r37.3, server/money.lua)" ;;
     *) log "WARNING: the palace's purchases (r37.3): ${moneyline##*money: } -- the RP framework is not running: nothing is sold until it does" ;;
   esac
 fi
+case "$paycheck" in
+  *"writes ADMITTED"*) log "the palace's payment check (r39): ${paycheck##*money: }" ;;
+  *"writes REFUSED"*) log "the palace's payment check (r39): ${paycheck##*money: } -- purchases are refused until crystal_palace is in opx_infinity's EXPORTS.WRITERS" ;;
+  *) [ ! -f "$KIT/resources/crystal_palace/server/money.lua" ] || log "the palace's payment check (r39): not logged yet (it waits for opx_infinity to run; /cp_money asks again)" ;;
+esac
 if [ "$VOS_INSTALL" = 1 ]; then
   if [[ "$vosplaced" =~ vantaos:\ ([0-9]+)\ of\ ([0-9]+)\ consoles\ placed ]] && [ "${BASH_REMATCH[1]}" = "${BASH_REMATCH[2]}" ]; then
     log "VANTA//OS (r37.3): ${vosplaced##*vantaos: } -- ${vantaosline##*] vantaos }"

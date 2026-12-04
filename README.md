@@ -882,6 +882,12 @@ walkway chamber i can only hear it when i step through airlock door to the skyde
 - For the CCTV (r28b): Open77's **remote camera service** (`open77_remote_camera`, a system resource in the server's
   `resources/system`, experimental in Open77), loaded. The deploy kit lists it in `resources.load` when the server
   has it and does not load it. Without it the dome's CCTV screens stay dark; nothing else depends on it.
+- For the Food Hall and Orbital Air to take payments (r37.3, r39): an RP framework with money exports --
+  **opx_infinity** by default (`config.money`). A player pays with **Eddies or Bank** (their choice in the menu, each
+  balance shown). opx_infinity takes money only for the resources in its `EXPORTS.WRITERS` (its `config/server.lua`,
+  empty as shipped): add `crystal_palace = true` there. At every start the palace checks it without touching anyone's
+  money and logs `money: opx_infinity: writes ADMITTED` or `writes REFUSED (export.callerDenied) -- add ...`;
+  `/cp_money` asks again. Until it is admitted every purchase is refused and nothing is taken or handed out.
 - For the deploy kit: Linux with systemd, `bash`, `python3`, `curl`, `sha256sum`, `tar`, and `sudo` for the person
   deploying.
 

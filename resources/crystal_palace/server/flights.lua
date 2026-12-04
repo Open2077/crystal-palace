@@ -18,11 +18,16 @@
 -- A flight that cannot board after it was paid for is refunded (refundOnFail). One booking at a time per player,
 -- cooldownMs between flights. Logged: every menu, booking, payment, scan, launch, arrival, refund and refusal with the
 -- booking's number; /cp_flights prints the bookings and the last flights.
+--
+-- r39 (0.39.0, 2026-12-03) -- the owner: "make sure there are options to pay in eddies or bank". The booking menu shows
+-- each account the player may pay from (config.money.accounts: Eddies, Bank) with its balance; the ticket is paid from
+-- the one picked (remembered for the player until they leave) and a refund goes back to it. A class without a price in
+-- the config costs config.flights.defaultPrice.
 local cfg = CrystalPalace.config
 local fcfg = cfg.flights or {}
 local log, notify, fmtPos = CrystalPalace.log, CrystalPalace.notify, CrystalPalace.fmtPos
 local MONEY = CrystalPalace.money
-local VERSION = "0.35.0"
+local VERSION = "0.39.0"
 
 local DESK = fcfg.desk
 local enabled = fcfg.enabled ~= false and type(DESK) == "table" and type(DESK.x) == "number"
@@ -30,10 +35,11 @@ local REACH = tonumber(fcfg.reach) or 2.6
 local SCAN_MS = math.max(500, math.floor(tonumber(fcfg.scanMs) or 3000))
 local LAUNCH_MAX = math.max(5000, math.floor(tonumber(fcfg.launchMaxMs) or 30000))
 local COOLDOWN = math.max(0, math.floor(tonumber(fcfg.cooldownMs) or 30000))
+local DEFAULT_PRICE = math.max(0, math.floor(tonumber(fcfg.defaultPrice) or 250))   -- r39: a class without a price
 local CLASSES = {}
 for _, c in ipairs(fcfg.classes or {}) do
     if type(c) == "table" and type(c.id) == "string" then
-        CLASSES[#CLASSES + 1] = { id = c.id, label = tostring(c.label or c.id), price = math.max(0, math.floor(tonumber(c.price) or 0)),
+        CLASSES[#CLASSES + 1] = { id = c.id, label = tostring(c.label or c.id), price = math.max(0, math.floor(tonumber(c.price) or DEFAULT_PRICE)),
                                   perks = tostring(c.perks or "") }
     end
 end
@@ -41,6 +47,7 @@ if #CLASSES == 0 then enabled = false end
 
 local bookings = {}          -- player -> booking { n, class, price, stage, paid, started, ... }
 local lastFlight = {}        -- player -> GetGameTimer() at their last flight's end
+local lastPay = {}           -- r39: player -> the account they last paid from (the menu's choice, until they leave)
 local finished = {}          -- the last 20 bookings
 local nextN = 1
 local stats = { menus = 0, booked = 0, arrived = 0, refused = 0, refunded = 0, failed = 0 }
@@ -82,7 +89,7 @@ local function finish(b, outcome, refund)
     lastFlight[b.player] = GetGameTimer()
     if refund and b.paid and fcfg.refundOnFail ~= false then
         CreateThread(function()
-            if MONEY.refund(b.player, b.price, ("flight #%d to the Crystal Palace: %s"):format(b.n, outcome)) then
+            if MONEY.refund(b.player, b.price, ("flight #%d to the Crystal Palace: %s"):format(b.n, outcome), b.account, b.citizen) then
                 stats.refunded = stats.refunded + 1
                 notify(b.player, "info", ("Orbital Air: your %d was refunded."):format(b.price), 5000)
             end
@@ -95,12 +102,19 @@ end
 -- ------------------------------------------------------------------ the menu
 local function menu(pid)
     stats.menus = stats.menus + 1
-    local bal = MONEY and MONEY.balance(pid) or nil
+    local accounts = MONEY and MONEY.balances(pid) or {}
+    local pay = MONEY and MONEY.account(lastPay[pid]) or nil
+    local bal, parts = nil, {}
+    for _, a in ipairs(accounts) do
+        if a.id == pay then bal = a.balance end
+        parts[#parts + 1] = ("%s %s"):format(a.id, tostring(a.balance))
+    end
     local since = lastFlight[pid] and (GetGameTimer() - lastFlight[pid]) or math.huge
     local wait = since < COOLDOWN and math.ceil((COOLDOWN - since) / 1000) or 0
-    log("flights: player %d opens the booking menu at the desk (balance %s%s)", pid, tostring(bal),
-        wait > 0 and (", the next shuttle in " .. wait .. " s") or "")
+    log("flights: player %d opens the booking menu at the desk (%s; pays with %s%s)", pid, table.concat(parts, ", "),
+        tostring(pay), wait > 0 and (", the next shuttle in " .. wait .. " s") or "")
     TriggerClientEvent("crystal_palace:flights:menu", pid, { desk = DESK.name, classes = CLASSES, balance = bal,
+        accounts = accounts, pay = pay, payments = MONEY and MONEY.admission and MONEY.admission() or nil,
         currency = (cfg.food or {}).currency or "eddies", wait = wait, booking = bookings[pid] and bookings[pid].stage or nil })
 end
 
@@ -165,9 +179,11 @@ end
 local function book(pid, msg)
     local c = classOf(tostring(msg.class or ""))
     if not c then return end
+    local account = MONEY.account(msg.pay ~= nil and tostring(msg.pay) or lastPay[pid])
+    lastPay[pid] = account
     local function refuse(text, why)
         stats.refused = stats.refused + 1
-        log("flights: player %d's %s booking refused: %s", pid, c.label, why or text)
+        log("flights: player %d's %s booking (%s) refused: %s", pid, c.label, account, why or text)
         result(pid, false, text)
     end
     if bookings[pid] then return refuse("You already have a booking in progress.", "a booking in progress") end
@@ -178,22 +194,33 @@ local function book(pid, msg)
         return refuse(("The next shuttle boards in %d s."):format(math.ceil((COOLDOWN - since) / 1000)), "cooldown")
     end
     if CrystalPalace.travelling and CrystalPalace.travelling(pid) then return refuse("You are on the move.", "travelling") end
-    local b = { n = nextN, player = pid, class = c, price = c.price, stage = "paying", started = GetGameTimer() }
+    local b = { n = nextN, player = pid, class = c, price = c.price, account = account, stage = "paying", started = GetGameTimer() }
     nextN = nextN + 1
     bookings[pid] = b
     stats.booked = stats.booked + 1
-    log("flights #%d: player %d books %s (%d) at the desk", b.n, pid, c.label, c.price)
+    log("flights #%d: player %d books %s (%d, paid with %s) at the desk", b.n, pid, c.label, c.price, account)
     CreateThread(function()
-        local paid, why = MONEY.charge(pid, c.price, ("flight #%d to the Crystal Palace (%s)"):format(b.n, c.label))
-        if bookings[pid] ~= b then return end
+        local citizen = MONEY.citizenOf and MONEY.citizenOf(pid) or nil   -- r39: so a refund reaches them even after they leave
+        local paid, why = MONEY.charge(pid, c.price, ("flight #%d to the Crystal Palace (%s)"):format(b.n, c.label), account)
+        if bookings[pid] ~= b then
+            -- r39: the booking ended (they left) while it was being paid: whatever was taken goes back
+            if paid and c.price > 0 then
+                log("flights #%d: player %d's booking ended while it was paid: refunding %d %s", b.n, pid, c.price, account)
+                if MONEY.refund(pid, c.price, ("flight #%d to the Crystal Palace: ended while paying"):format(b.n), account, citizen) then
+                    stats.refunded = stats.refunded + 1
+                end
+            end
+            return
+        end
         if not paid then
             bookings[pid] = nil
             record(b, "payment refused: " .. tostring(why))
             return refuse(("Payment declined: %s."):format(why or "the payment did not go through"), "payment: " .. tostring(why))
         end
         b.paid = true
+        b.citizen = citizen
         b.stage = "scanning"
-        log("flights #%d: player %d paid %d: the hand scan (%.1f s)", b.n, pid, c.price, SCAN_MS / 1000)
+        log("flights #%d: player %d paid %d %s: the hand scan (%.1f s)", b.n, pid, c.price, account, SCAN_MS / 1000)
         result(pid, true, nil, { stage = "scan", n = b.n, ms = SCAN_MS, class = c.label })
         local G = fcfg.gesture
         if G and type(Open77.animations) == "table" and type(Open77.animations.play) == "function" then
@@ -244,7 +271,7 @@ AddEventHandler("playerDropped", function()
     if not pid then return end
     local b = bookings[pid]
     if b then finish(b, "the player left (" .. b.stage .. ")", b.stage ~= "aboard") end
-    lastFlight[pid] = nil
+    lastFlight[pid], lastPay[pid] = nil, nil
 end)
 
 local function status()

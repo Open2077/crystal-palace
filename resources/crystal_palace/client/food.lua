@@ -7,7 +7,7 @@
 -- happened. Esc or Close closes it, and so does walking away. Where a stool's card is nearer (client/seats.lua), that one
 -- shows and takes E. Logged as "[crystal_palace] food: ..." in the game's Open77 log: the start line, every menu, every
 -- ask and every answer; /cp_food_client prints the state.
-local VERSION = "0.35.0"
+local VERSION = "0.39.0"
 local SCAN_MS = 300
 local REACH = 2.6
 local L = CrystalPalace and CrystalPalace.layout or {}
@@ -123,8 +123,9 @@ local function makePage()
     on("food:buy", function(m)
         if not S.open then return end
         S.asks = S.asks + 1
-        log("asks to buy %s at %s", tostring(m.item), tostring(S.open))
-        TriggerServerEvent("crystal_palace:food:buy", { venue = S.open, item = tostring(m.item or ""):sub(1, 40) })
+        log("asks to buy %s at %s, paying with %s", tostring(m.item), tostring(S.open), tostring(m.pay))
+        TriggerServerEvent("crystal_palace:food:buy", { venue = S.open, item = tostring(m.item or ""):sub(1, 40),
+            pay = m.pay ~= nil and tostring(m.pay):sub(1, 16) or nil })
     end)
     on("food:staff", function(m)
         if not S.open then return end
@@ -148,8 +149,14 @@ RegisterNetEvent("crystal_palace:food:menu", function(menu)
     send("food:menu", menu)
     if was ~= menu.venue then
         focus(true, "the " .. tostring(menu.name) .. " menu")
-        log("the %s menu: %d dishes, %s%s%s", tostring(menu.name), #(menu.items or {}), menu.open and "open" or "CLOSED",
-            menu.staff and ", the staff side" or "", menu.balance and (", balance " .. tostring(menu.balance)) or "")
+        local acc = {}
+        for _, a in ipairs(type(menu.accounts) == "table" and menu.accounts or {}) do
+            acc[#acc + 1] = ("%s %s"):format(tostring(a.id), tostring(a.balance))
+        end
+        log("the %s menu: %d dishes, %s%s%s, paying with %s%s", tostring(menu.name), #(menu.items or {}), menu.open and "open" or "CLOSED",
+            menu.staff and ", the staff side" or "", #acc > 0 and (", " .. table.concat(acc, ", ")) or
+            (menu.balance and (", balance " .. tostring(menu.balance)) or ""), tostring(menu.pay),
+            menu.payments == "refused" and " -- PAYMENTS REFUSED by the server's framework" or "")
     end
 end)
 

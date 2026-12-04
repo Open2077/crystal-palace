@@ -16,6 +16,31 @@
   var M = null, scanning = false, toastTimer = null, scanTimer = null;
   function money(n) { return (Math.round(Number(n) || 0)).toLocaleString("en-US"); }
 
+  // r39: pay with Eddies or Bank -- the server sends the accounts with their balances and the player's last choice
+  var pay = null;
+  function accounts() { return (M && M.accounts && M.accounts.length) ? M.accounts : null; }
+  function choosePay() {
+    var a = accounts();
+    if (!a) { pay = null; return; }
+    var ok = false;
+    for (var i = 0; i < a.length; i++) if (a[i].id === pay) ok = true;
+    if (!ok) pay = M.pay || a[0].id;
+  }
+  function renderPay() {
+    var a = accounts(), box = $("pay");
+    if (!a) { box.classList.add("hidden"); return false; }
+    var html = '<span class="paylabel">Pay with</span>';
+    a.forEach(function (x) {
+      html += '<button class="payopt' + (x.id === pay ? " sel" : "") + '" data-pay="' + esc(x.id) + '" role="radio" aria-checked="' +
+        (x.id === pay ? "true" : "false") + '"><span class="pn">' + esc(x.label) + '</span><span class="pb">' +
+        (x.balance != null ? money(x.balance) : "--") + '</span></button>';
+    });
+    box.innerHTML = html;
+    box.classList.remove("hidden");
+    $("payNote").classList.toggle("hidden", M.payments !== "refused");
+    return true;
+  }
+
   function toast(ok, text) {
     var t = $("toast");
     t.textContent = text || "";
@@ -32,7 +57,9 @@
   function render() {
     if (!M) return;
     $("panel").classList.remove("hidden");
-    $("balance").textContent = (M.balance != null) ? ("Balance: " + money(M.balance) + " " + (M.currency || "")) : "";
+    choosePay();
+    var shown = renderPay();
+    $("balance").textContent = (!shown && M.balance != null) ? ("Balance: " + money(M.balance) + " " + (M.currency || "")) : "";
     var w = Number(M.wait) || 0;
     $("wait").classList.toggle("hidden", w <= 0);
     $("wait").textContent = w > 0 ? ("The next shuttle boards in " + w + " s.") : "";
@@ -56,12 +83,14 @@
   document.addEventListener("click", function (ev) {
     var b = ev.target.closest ? ev.target.closest("button") : null;
     if (!b || b.disabled) return;
+    var p = b.getAttribute("data-pay");
+    if (p && M && !scanning) { pay = p; renderPay(); log("pay with " + p); return; }
     var a = b.getAttribute("data-book");
     if (a) {
       var bs = document.querySelectorAll("button[data-book]");
       for (var i = 0; i < bs.length; i++) bs[i].disabled = true;
       toast(true, "Processing payment...");
-      emit("flights:book", { class: a });
+      var fm = { class: a }; if (pay) fm.pay = pay; emit("flights:book", fm);
       return;
     }
     if (b.id === "close" && !scanning) { hide(); emit("flights:close", {}); }

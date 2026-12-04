@@ -817,14 +817,22 @@ CrystalPalace.config = {
     -- r37.3: paying for things (server/money.lua): the Food Hall's vendors and the flights to the palace take the price from
     -- the player's account through the server's RP framework's exports. opx_infinity: add "crystal_palace" to its
     -- config/server.lua EXPORTS.WRITERS, or every purchase is refused (the log says so). provider = "none": all free.
+    -- r39: the player picks the account in the food and flight menus (Eddies or Bank). opx_infinity answers every export
+    -- with { ok = true, value = ... } or { ok = false, error = <code> }; its money types are EDDIES and BANK; its write
+    -- exports need "crystal_palace" in its EXPORTS.WRITERS (config/server.lua) -- server/money.lua's payment check says
+    -- at start whether it is ("money: opx_infinity: writes ADMITTED" / "writes REFUSED (export.callerDenied)").
     money = {
         provider = "opx_infinity",     -- the framework resource ("none": nothing is charged, no item is given)
-        account = "cash",              -- the account a purchase is taken from
-        get = "GetMoney",              -- get(source, account) -> amount
-        remove = "RemoveMoney",        -- remove(source, account, amount, reason) -> true | false, reason
+        accounts = {                   -- what a player may pay with, in the menus' order (the first is the default)
+            { id = "EDDIES", label = "Eddies", short = "eddies" },   -- opx_infinity's cash
+            { id = "BANK", label = "Bank", short = "bank" },         -- opx_infinity's bank account
+        },
+        get = "GetMoney",              -- get(source, account) -> { ok, value = amount } (or a plain amount)
+        remove = "RemoveMoney",        -- remove(source, account, amount, reason) -> { ok, value | error }
         add = "AddMoney",              -- add(source, account, amount, reason): a refund
-        giveItem = "AddItem",          -- giveItem(source, item, count) -> true | false, reason: the food bought
+        giveItem = "AddItem",          -- giveItem(source, item, count) -> { ok, value | error }: the food bought
         freeWithoutProvider = false,   -- true: while the framework is not running, serve for free (else nothing is sold)
+        probeEveryMs = 15000,          -- the payment check at start: asked again this often until it has an answer
     },
 
     -- r37.3: the palace's benches and the Food Hall's stools, to sit on (server/seats.lua, client/seats.lua): E at one sits
@@ -852,6 +860,7 @@ CrystalPalace.config = {
         reach = 3.0,                   -- the menu opens this close to a venue's order point
         permissions = { "crystal_palace.staff", "crystal_palace.admin", "command.cp_go" },   -- the staff side
         startStock = 20, maxStock = 999, priceMax = 100000,
+        defaultPrice = 25,             -- r39: what a dish without its own price costs
         currency = "eddies",
         gesture = "order",             -- the gesture a sale plays (an Open77 animation profile); nil: none
         menus = {
@@ -909,6 +918,7 @@ CrystalPalace.config = {
         -- the desk: where the owner stood (2026-12-02), facing it
         desk = { name = "Orbital Air -- flights to the Crystal Palace", x = -3564.84, y = 384.03, z = 32.87, heading = 94.4 },
         reach = 2.6,                   -- the booking menu opens this close to the desk
+        defaultPrice = 250,            -- r39: what a class without its own price costs
         classes = {
             { id = "economy", label = "Economy", price = 250, perks = "A seat aboard CP-7, the next departure." },
             { id = "business", label = "Business", price = 750, perks = "Priority boarding, a seat near the door." },
