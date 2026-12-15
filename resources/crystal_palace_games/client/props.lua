@@ -6,6 +6,9 @@
 -- stop on the faces the server rolled) and the puck, poker's stacks, bets, pot, board and dealer button.
 -- Local props only (nobody else sees this game's props: every game draws its own from the same play), at most BUDGET
 -- of them, the table the player sits at first, then the nearest.
+-- r41 (1.4.0): the dice are drawn 2.2 times their 19 mm (a speck on the felt before) and tumble as they fly; roulette's
+-- win marker is a dolly stood on the winning chips (it was a flat puck under them); the craps puck and the dealer
+-- button read from the seats.
 local CC = CasinoClient
 local D, R = CasinoData, CasinoRules
 local M = {}
@@ -110,6 +113,20 @@ local function place(h, x, y, z, yaw)
     pcall(PR.setTransform, h.id, { position = { x = x, y = y, z = z }, yaw = yaw })
 end
 
+-- r41: a prop turned about all three axes (the dice in flight). Open77 turns a prop Qz(yaw) * Qx(pitch) * Qy(roll);
+-- a game whose Open77 refuses the tilt gets the turn about Z only, said once.
+local tiltOk = true
+local function placeTilt(h, x, y, z, yaw, pitch, roll)
+    if not tiltOk then return place(h, x, y, z, yaw) end
+    h.x, h.y, h.z, h.yaw = x, y, z, yaw
+    local ok, done, why = pcall(PR.setTransform, h.id, { position = { x = x, y = y, z = z }, yaw = yaw, pitch = pitch, roll = roll })
+    if not ok or done == false then
+        tiltOk = false
+        log("props: this game's Open77 does not tilt a prop (%s): the dice turn about their upright only", tostring(ok and why or done))
+        place(h, x, y, z, yaw)
+    end
+end
+
 local function tween(key, to, dur, hop)
     local h = have[key]
     if not h then return end
@@ -205,6 +222,24 @@ local function chips(items, def, key, amount, lx, ly, lz, extra)
     end
     return i
 end
+
+--- The height of the column chips() makes for an amount.
+local function stackHeight(amount)
+    amount = math.floor(tonumber(amount) or 0)
+    if amount <= 0 then return 0 end
+    local h, i = 0, 0
+    for _, pv in ipairs(R.chipsOf(amount)) do
+        local n = pv[2]
+        while n > 0 and i < 8 do
+            local k = math.min(5, n)
+            i = i + 1
+            h = h + k * CH
+            n = n - k
+        end
+    end
+    return h
+end
+M.stackHeight = stackHeight
 
 local function toward(ax, ay, bx, by, d)
     local dx, dy = bx - ax, by - ay
@@ -394,8 +429,22 @@ local function roulette(def, K, v, items)
         local bx, by = W.x + r * math.cos(math.rad(a)), W.y + r * math.sin(math.rad(a))
         add(items, def, "rb", "roulette_ball", bx, by, W.z + z, 0, { anim = true })
         if v.phase == "settle" and v.result ~= nil and K.cells["n" .. v.result] then
+            -- r41: the dolly on the winning number -- on the tallest straight-up stack there (the winning chips stay
+            -- for the settle), or on the felt in the cell's middle
             local c = K.cells["n" .. v.result]
-            add(items, def, "rdolly", "puck_on", c[1], c[2], K.chip_z + 0.0005, 0, { scale = 0.55 })
+            local dx, dy, dz = c[1], c[2], K.chip_z
+            local key = "n" .. v.result
+            for n, sv in ipairs(v.seats) do
+                for _, b in ipairs(sv.bets or {}) do
+                    if b.key == key then
+                        local off = K.seat_offset[n] or { 0, 0 }
+                        local top = K.chip_z + stackHeight(b.amount)
+                        if top > dz then dx, dy, dz = c[1] + off[1], c[2] + off[2], top end
+                    end
+                end
+            end
+            add(items, def, "rdolly", D.models.roulette_dolly and "roulette_dolly" or "puck_on", dx, dy, dz + 0.0004, 0,
+                (not D.models.roulette_dolly) and { scale = 0.55 } or nil)
         end
     elseif sp then
         sp.final = wheelAngle(sp, 1)
@@ -422,15 +471,23 @@ end
 
 -- craps ----------------------------------------------------------------------------------------
 local CRAPS_SIMPLE = { "pass", "odds", "dontpass", "field", "any7", "anycraps" }
+local DIE_SCALE = 2.2                  -- r41: the dice drawn at 42 mm (the model is a real 19 mm die)
+local DIE = 0.0192 * DIE_SCALE
+M.DIE_SCALE, M.DIE = DIE_SCALE, DIE
+
+--- Where a throw's two dice come to rest (the table's frame; x, y, yaw): the first anywhere in the dice's patch of
+--- felt, the second beside it (35 to 85 degrees off the throw's line, 1.3 to 2 dice away: never in it). The same
+--- for every game watching (from the throw's id).
 local function diceRest(K, id)
     local D_ = K.dice
     local function r(seed) return ((seed * 9301 + 49297) % 233280) / 233280 end
-    local x1 = D_.x0 + (D_.x1 - D_.x0) * r(id * 3 + 1)
+    local x1 = D_.x0 + math.max(0.02, (D_.x1 - D_.x0) - 0.05) * r(id * 3 + 1)
     local y1 = D_.y0 + (D_.y1 - D_.y0) * r(id * 3 + 2)
-    local x2 = math.min(D_.x1, x1 + 0.03 + 0.04 * r(id * 7))
-    local y2 = math.max(D_.y0, math.min(D_.y1, y1 + (r(id * 5) - 0.5) * 0.12 + 0.03))
-    return { x1, y1, r(id * 11) * 360 }, { x2, y2, r(id * 13) * 360 }
+    local a = ((r(id * 5) < 0.5) and -1 or 1) * math.rad(35 + 50 * r(id * 7))
+    local d = DIE * (1.3 + 0.7 * r(id * 17))
+    return { x1, y1, r(id * 11) * 360 }, { x1 + math.cos(a) * d, y1 + math.sin(a) * d, r(id * 13) * 360 }
 end
+M.diceRest = diceRest
 
 local function craps(def, K, v, items)
     local felt = K.felt
@@ -456,12 +513,12 @@ local function craps(def, K, v, items)
             end
         end
     end
-    -- the puck
+    -- the puck (r41: turned a quarter, so ON / OFF reads from the stools on the table's -x side)
     if v.point and K.puck.on[tostring(v.point)] then
         local p = K.puck.on[tostring(v.point)]
-        add(items, def, "cpuck", "puck_on", p[1], p[2], K.chip_z, 0)
+        add(items, def, "cpuck", "puck_on", p[1], p[2], K.chip_z, -90)
     else
-        add(items, def, "cpuck", "puck_off", K.puck.off[1], K.puck.off[2], K.chip_z, 0)
+        add(items, def, "cpuck", "puck_off", K.puck.off[1], K.puck.off[2], K.chip_z, -90)
     end
     -- the dice
     local d = v.dice
@@ -478,8 +535,8 @@ local function craps(def, K, v, items)
                      s1 = { K.dice.from_x, shooterY - 0.03 }, s2 = { K.dice.from_x - 0.02, shooterY + 0.04 } }
             rolls[def.id] = roll
         end
-        add(items, def, "cd1", "die_" .. d.d1, r1[1], r1[2], felt, r1[3], { anim = true })
-        add(items, def, "cd2", "die_" .. d.d2, r2[1], r2[2], felt, r2[3], { anim = true })
+        add(items, def, "cd1", "die_" .. d.d1, r1[1], r1[2], felt, r1[3], { anim = true, scale = DIE_SCALE })
+        add(items, def, "cd2", "die_" .. d.d2, r2[1], r2[2], felt, r2[3], { anim = true, scale = DIE_SCALE })
     end
 end
 
@@ -510,7 +567,7 @@ local function poker(def, K, v, items)
     end
     if v.button and K.seats[v.button] then
         local b = K.seats[v.button].button
-        add(items, def, "pbtn", "dealer_button", b[1], b[2], K.chip_z, 0)
+        add(items, def, "pbtn", "dealer_button", b[1], b[2], K.chip_z, K.seats[v.button].card_yaw or 0)   -- r41: read from its seat
     end
     for i, c in ipairs(v.board or {}) do
         local b = K.board[i]
@@ -701,8 +758,25 @@ local function animate(now)
                     local ly = s[2] + (r[2] - s[2]) * e
                     -- three bounces, each lower
                     local hop = 0.22 * math.abs(math.sin(math.pi * 3 * u)) * (1 - u) ^ 1.6
-                    local x, y, z = CC.world(def, lx, ly, felt + hop + (1 - u) * 0.05)
-                    place(h, x, y, z, (def.yaw + r[3] + (1 - e) * (900 + i * 170)) % 360)
+                    -- r41: the die tumbles about all three axes and comes down flat on the face the server rolled (the
+                    -- turns run out with the throw). Its model's pivot is its underside: the die's MIDDLE follows
+                    -- the path, so the pivot is half a die under it along the die's own up.
+                    local yaw = (def.yaw + r[3] + (1 - e) * (900 + i * 170)) % 360
+                    local pitch = ((1 - e) * (1080 + i * 230)) % 360
+                    local rollA = ((1 - e) * (720 - i * 190)) % 360
+                    local ya, pa, ra = math.rad(yaw), math.rad(pitch), math.rad(rollA)
+                    local ux = math.sin(ra) * math.cos(ya) + math.cos(ra) * math.sin(pa) * math.sin(ya)
+                    local uy = math.sin(ra) * math.sin(ya) - math.cos(ra) * math.sin(pa) * math.cos(ya)
+                    local uz = math.cos(ra) * math.cos(pa)
+                    local half = DIE / 2
+                    -- a tilted die's lowest corner is under its middle by up to 0.87 of its size: it never dips into the felt
+                    local lift = half * (1 + 0.75 * math.min(1, 3 * (1 - math.abs(uz)))) + hop + (1 - u) * 0.05
+                    local x, y, z = CC.world(def, lx, ly, felt + lift)
+                    if tiltOk then
+                        placeTilt(h, x - ux * half, y - uy * half, z - uz * half, yaw, pitch, rollA)
+                    else
+                        place(h, x, y, z - half, yaw)
+                    end
                 end
             end
             busy = true
@@ -713,7 +787,7 @@ local function animate(now)
                 local h = have[id .. "/" .. pair[1]]
                 if h then
                     local x, y, z = CC.world(def, pair[2][1], pair[2][2], K.felt)
-                    place(h, x, y, z, (def.yaw + pair[2][3]) % 360)
+                    placeTilt(h, x, y, z, (def.yaw + pair[2][3]) % 360, 0, 0)       -- flat on the felt
                 end
             end
         end

@@ -14,6 +14,10 @@
 #            cells (the layout below), craps' line and boxes, the poker seats' cards, stacks and bets, the pot.
 #   felts    the base roulette table has an empty glass board: a European layout plate (cp_roulette_layout) lies on
 #            it; the Baccarat room's tables get a punto banco felt (cp_baccarat_layout) over their blackjack print.
+#            r41: every blackjack table gets the house's own felt too (cp_blackjack_felt_a / _b), and the card felts
+#            are raised inserts over the WHOLE felt -- the game's print floats 1.6 to 2.4 cm over the felt, so cards
+#            dealt beside a bet circle hung in the air, and its seven circles never matched the four chairs. The
+#            spots below are the felts' own (models/m_layouts.py); the roulette plate sits on the measured board.
 #   showcase the cashier's counter shows every chip, card, die and puck the games use (the casino's package carries a
 #            custom model only when the project places it).
 import json as _j21
@@ -72,42 +76,33 @@ def _head_yaw(frm, to):
     return _m21.degrees(_m21.atan2(-(to[0] - frm[0]), to[1] - frm[1]))
 
 
-def _bj_kind(center_y, seats_c, bets_c, middle_c, dealer_y, insurance_c, shoe_c, felt, prt):
-    """A blackjack felt: everything given centre-relative and moved to the pivot (the dealer's straight edge)."""
-    cy = center_y
-    P_ = lambda p_: (_r3(p_[0]), _r3(p_[1] + cy))
-    seats, hands = [], []
-    for st, bt in zip(seats_c, bets_c):
-        base = _toward(bt, middle_c, 0.17)
-        hands.append({"x": P_(base)[0], "y": P_(base)[1], "yaw": _r3(_head_yaw(st, middle_c))})
-        seats.append({"x": P_(st)[0], "y": P_(st)[1]})
-    return {"center": [0.0, cy], "felt": felt, "print": prt, "card_z": _r3(prt + 0.0015), "chip_z": prt,
-            "seats": seats, "bets": [list(P_(b)) for b in bets_c], "hands": hands,
-            "insurance": [list(P_(b)) for b in insurance_c],
-            "dealer": {"x": 0.09, "y": _r3(dealer_y + cy), "step": -0.035, "yaw": 180.0},
-            "shoe": list(P_(shoe_c)), "rack": list(P_((-shoe_c[0], shoe_c[1]))),
+def _bj_kind(letter):
+    """A blackjack table's spots, pivot-relative. r41: the house's own felt (m_layouts.BLACKJACK / bj_spots): four bet
+    circles in front of the four chairs, the cards between a circle and the insurance line, everything on the felt's
+    one playing surface (INSERT_TOP)."""
+    B = _lay21.BLACKJACK[letter]
+    sp = _lay21.bj_spots(letter)
+    top = _lay21.INSERT_TOP
+    return {"center": [0.0, B["center_y"]], "felt": top, "print": top, "card_z": _r3(top + 0.001), "chip_z": top,
+            "seats": [{"x": _r3(x), "y": _r3(y)} for x, y in B["seats"]],
+            "bets": [[_r3(x), _r3(y)] for x, y in sp["bets"]],
+            "hands": [{"x": _r3(x), "y": _r3(y), "yaw": _r3(yaw)} for x, y, yaw in sp["hands"]],
+            "insurance": [[_r3(x), _r3(y)] for x, y in sp["insurance"]],
+            "dealer": {"x": B["dealer"][0], "y": B["dealer"][1], "step": -0.035, "yaw": 180.0},
+            "shoe": [B["shoe"][0], B["shoe"][1]], "rack": [-B["shoe"][0], B["shoe"][1]],
             "card_step": list(CARD_STEP), "split_step": SPLIT_STEP}
 
 
 KINDS = {}
-# dollhouse_casino_table_blackjack_01_a (2.17 x 1.93): felt 0.785, the printed pads and the insurance arcs 0.809 (rays)
-KINDS["bj_a"] = _bj_kind(0.966,
-                         seats_c=[(-1.45, -0.116), (-0.66, 1.134), (0.66, 1.134), (1.45, -0.116)],
-                         bets_c=[(-0.643, -0.023), (-0.422, 0.347), (0.414, 0.342), (0.630, -0.021)],
-                         middle_c=(0.0, -0.30), dealer_y=-0.52,
-                         insurance_c=[(-0.41, -0.30), (-0.27, 0.05), (0.27, 0.05), (0.41, -0.30)],
-                         shoe_c=(0.55, -0.80), felt=0.785, prt=0.809)
-# dollhouse_casino_table_blackjack_01_b (3.07 x 1.25): the same print heights
-KINDS["bj_b"] = _bj_kind(0.623,
-                         seats_c=[(-1.8, 0.127), (-0.8, 0.977), (0.8, 0.977), (1.8, 0.127)],
-                         bets_c=[(-1.187, -0.357), (-0.453, 0.191), (0.456, 0.191), (1.183, -0.348)],
-                         middle_c=(0.0, -0.45), dealer_y=-0.31,
-                         insurance_c=[(-0.62, -0.196), (-0.22, -0.112), (0.22, -0.112), (0.62, -0.196)],
-                         shoe_c=(0.75, -0.50), felt=0.785, prt=0.809)
+# dollhouse_casino_table_blackjack_01_a (2.17 x 1.93; its felt 0.785, its printed pads 0.809: rays) and _b (3.07 x 1.25;
+# 0.792 and 0.809), both under the house's felt since r41
+KINDS["bj_a"] = _bj_kind("a")
+KINDS["bj_b"] = _bj_kind("b")
 
-# the baccarat felt over table B: its boxes from m_layouts.BACCARAT (centre-relative), the plate's top at 0.8115
+# the baccarat felt over table B: its boxes from m_layouts.BACCARAT (centre-relative); r41: the same raised insert as
+# the blackjack felts (the playing surface at INSERT_TOP)
 _B = _lay21.BACCARAT
-_bz = 0.809 + 0.0005 + _B["thick"]
+_bz = _lay21.INSERT_TOP
 _bac_seats = KINDS["bj_b"]["seats"]
 
 
@@ -117,7 +112,7 @@ def _bac_spot(ang, rad):
 
 
 KINDS["baccarat"] = {
-    "center": [0.0, 0.623], "felt": _bz, "print": _bz, "card_z": _r3(_bz + 0.0015), "chip_z": _r3(_bz),
+    "center": [0.0, 0.623], "felt": _bz, "print": _bz, "card_z": _r3(_bz + 0.001), "chip_z": _r3(_bz),
     "seats": _bac_seats,
     "boxes": [{"player": _bac_spot(a, sum(_B["boxes"]["player"]) / 2), "banker": _bac_spot(a, sum(_B["boxes"]["banker"]) / 2),
                "tie": _bac_spot(a, sum(_B["boxes"]["tie"]) / 2),
@@ -132,8 +127,8 @@ KINDS["baccarat"] = {
 # casino_table_roulette (base): the layout plate on its glass board (1.017 up), the wheel in its bowl (0.919, the spin
 # mesh's pivot 0.93); pockets counted counter-clockwise from the wheel's -X (the plain pocket there: 0)
 _R = _lay21.ROULETTE
-ROU_PLATE = (-0.441, 0.088)            # the plate's middle, pivot-relative
-ROU_Z = 1.017 + 0.0005                 # the plate's underside
+ROU_PLATE = _R["plate"]                # the plate's middle, pivot-relative (r41: the measured board's middle)
+ROU_Z = _R["board_z"] + 0.0005         # the plate's underside
 _rz = _r3(ROU_Z + _R["thick"])
 KINDS["roulette"] = {
     "center": [-0.03, -0.136], "felt": _rz, "print": _rz, "chip_z": _rz,
@@ -194,23 +189,64 @@ def _stadium_edge(sx, sy):
     return (sx * (1 - hi), sy * (1 - hi))
 
 
+# r41: the dealer's tray stands over the felt at the notch (data/r41_felts.json: rays). The two seats beside the
+# dealer aimed their cards at the table's middle -- under the tray's corners, and seat 7's stack and seat 1's button
+# lay under the tray itself. They aim past it now, and every spot is checked: on the felt, clear of the tray.
+_TRAY = _lay21.FELTS["poker_tray"]
+POKER_AIM = {0: (-0.45, 0.0), 6: (0.45, 0.0)}
+
+
+def _poker_on_felt(x, y, margin):
+    ax = max(0.0, abs(x) - 0.76)
+    if _m21.hypot(ax, y) > 0.45 - margin:
+        return False
+    if y < _TRAY["front_y"] + margin:                       # beside or under the tray
+        t = min(1.0, max(0.0, (_TRAY["front_y"] - y) / (_TRAY["front_y"] - _TRAY["back_y"])))
+        hw = _TRAY["half_w_front"] + (_TRAY["half_w_back"] - _TRAY["half_w_front"]) * t
+        if abs(x) < hw + margin:
+            return False
+    return True
+
+
+def _poker_fit(pt, towards, margin):
+    """The spot moved towards `towards` a centimetre at a time until it lies on the felt, `margin` from its edge and
+    from the tray."""
+    x, y = pt
+    for _ in range(60):
+        if _poker_on_felt(x, y, margin):
+            return [_r3(x), _r3(y)]
+        x, y = _toward((x, y), towards, 0.01)
+    raise AssertionError(("a poker spot with no place on the felt", pt, towards))
+
+
 _ps = []
-for sx, sy in POKER_SEATS:
-    ex, ey = _stadium_edge(sx, sy)
-    L = _m21.hypot(sx, sy)
-    ix, iy = -sx / L, -sy / L                   # inwards
-    rx, ry = -iy, ix                             # to the sitter's right (facing inwards)
-    yaw = _head_yaw((sx, sy), (0.0, 0.0))
+for _pk, (sx, sy) in enumerate(POKER_SEATS):
+    tx, ty = POKER_AIM.get(_pk, (0.0, 0.0))
+    # where the seat's way to its aim meets the felt's edge
+    lo, hi = 0.0, 1.0
+    for _ in range(40):
+        t = (lo + hi) / 2.0
+        x, y = sx + (tx - sx) * t, sy + (ty - sy) * t
+        if _m21.hypot(max(0.0, abs(x) - 0.76), y) <= 0.45:
+            hi = t
+        else:
+            lo = t
+    ex, ey = sx + (tx - sx) * hi, sy + (ty - sy) * hi
+    L = _m21.hypot(tx - sx, ty - sy)
+    ix, iy = (tx - sx) / L, (ty - sy) / L        # inwards
+    rx, ry = -iy, ix                             # to the sitter's left (facing inwards): the stack's side
+    yaw = _head_yaw((sx, sy), (tx, ty))
+    bet = (ex + ix * 0.25, ey + iy * 0.25)
     _ps.append({"x": sx, "y": sy,
-                "cards": [_r3(ex + ix * 0.12 - rx * 0.03), _r3(ey + iy * 0.12 - ry * 0.03)], "card_yaw": _r3(yaw),
-                "stack": [_r3(ex + ix * 0.07 + rx * 0.13), _r3(ey + iy * 0.07 + ry * 0.13)],
-                "bet": [_r3(ex + ix * 0.25), _r3(ey + iy * 0.25)],
-                "button": [_r3(ex + ix * 0.10 - rx * 0.16), _r3(ey + iy * 0.10 - ry * 0.16)]})
+                "cards": _poker_fit((ex + ix * 0.12 - rx * 0.03, ey + iy * 0.12 - ry * 0.03), bet, 0.085), "card_yaw": _r3(yaw),
+                "stack": _poker_fit((ex + ix * 0.07 + rx * 0.13, ey + iy * 0.07 + ry * 0.13), bet, 0.045),
+                "bet": _poker_fit(bet, (0.0, 0.0), 0.045),
+                "button": _poker_fit((ex + ix * 0.10 - rx * 0.16, ey + iy * 0.10 - ry * 0.16), bet, 0.045)})
 KINDS["poker"] = {
     "center": [0.0, 0.0], "felt": 0.745, "print": 0.745, "card_z": 0.7465, "chip_z": 0.745,
     "seats": _ps, "dealer": [0.0, -1.25],
     "board": [[_r3(-0.20 + 0.10 * k), 0.0] for k in range(5)], "board_yaw": 0.0,
-    "pot": [0.0, -0.20], "deck": [0.10, -0.36],
+    "pot": [0.0, -0.20], "deck": [0.10, -0.30],          # r41: the deck in front of the tray (it was under its edge)
 }
 G21["kinds"] = KINDS
 
@@ -285,7 +321,8 @@ _log21("table games: %d tables (%d in the Galleria Casino, %d in ring L's halls)
 # ============================================================================================== 3. the felts
 LAYOUT_PATH = custom("cp_roulette_layout")["path"]
 BACCARAT_PATH = custom("cp_baccarat_layout")["path"]
-_placed = {"roulette layouts": 0, "baccarat felts": 0}
+BJ_FELT_PATH = {"bj_a": custom("cp_blackjack_felt_a")["path"], "bj_b": custom("cp_blackjack_felt_b")["path"]}   # r41
+_placed = {"roulette layouts": 0, "baccarat felts": 0, "blackjack felts": 0}
 _fC = CASINO_P.folder("CP Galleria Casino - table games (r21)", "#C9A227")
 _fM = _MAIN_P.folder("CP L2 Casino", "#D9C24A")
 for t in TABLES21:
@@ -295,11 +332,15 @@ for t in TABLES21:
         prj.mesh(LAYOUT_PATH, (x, y, t["z"] + ROU_Z), yaw=t["yaw"], name="roulette layout %s" % t["id"],
                  folder=_fC if prj is CASINO_P else _fM)
         _placed["roulette layouts"] += 1
-    elif t["game"] == "baccarat":
-        x, y = _at21(t, 0.0, 0.623)
-        CASINO_P.mesh(BACCARAT_PATH, (x, y, t["z"] + 0.809 + 0.0005), yaw=t["yaw"], name="baccarat felt %s" % t["id"],
-                      folder=_fC)
+    elif t["game"] == "baccarat":         # r41: an insert over table B's whole felt, at the table's pivot
+        CASINO_P.mesh(BACCARAT_PATH, (t["x"], t["y"], t["z"] + _lay21.insert_base("bj_b")[0]), yaw=t["yaw"],
+                      name="baccarat felt %s" % t["id"], folder=_fC)
         _placed["baccarat felts"] += 1
+    elif t["game"] == "blackjack":        # r41: the house's blackjack felt on every blackjack table
+        prj = CASINO_P if t["where"] == "galleria" else _MAIN_P
+        prj.mesh(BJ_FELT_PATH[t["mesh"]], (t["x"], t["y"], t["z"] + _lay21.insert_base(t["mesh"])[0]), yaw=t["yaw"],
+                 name="blackjack felt %s" % t["id"], folder=_fC if prj is CASINO_P else _fM)
+        _placed["blackjack felts"] += 1
 G21["felts"] = _placed
 
 # ============================================================================================== 4. the cashier's showcase
@@ -315,7 +356,7 @@ for _s in "shdc":
 MODELS21["card_back"] = custom("cp_card_back")["path"]
 for _k in range(1, 7):
     MODELS21["die_%d" % _k] = custom("cp_die_%d" % _k)["path"]
-for _k in ("roulette_ball", "dealer_button", "puck_on", "puck_off"):
+for _k in ("roulette_ball", "dealer_button", "puck_on", "puck_off", "roulette_dolly"):     # r41: the dolly
     MODELS21[_k] = custom("cp_" + _k)["path"]
 MODELS21["wheel"] = KINDS["roulette"]["wheel"]["model"]
 G21["models"] = MODELS21
@@ -349,7 +390,7 @@ for _k, _key in enumerate(_deck):                                    # the deck:
     _items.append((_key, _m0 + 0.6 * _dl + _i * 0.034 * _dl, 0.16 if _row == 0 else 0.36, 0.0003 * _i))
 for _k in range(1, 7):
     _items.append(("die_%d" % _k, _m0 + 1.7 * _dl + (_k - 1) * 0.05 * _dl, 0.30, 0.0))
-for _k, _key in enumerate(("roulette_ball", "dealer_button", "puck_on", "puck_off")):
+for _k, _key in enumerate(("roulette_ball", "dealer_button", "puck_on", "puck_off", "roulette_dolly")):
     _items.append((_key, _m0 + 2.2 * _dl + _k * 0.09 * _dl, 0.30, 0.0))
 for _key, _th, _d, _dz in _items:
     _x, _y = _counter_spot(_th, _d)
@@ -366,5 +407,5 @@ while _th < _c1 - _m21.degrees(0.9 / _rc):
     _cash.append({"x": _x, "y": _y, "z": C_F})
     _th += _m21.degrees(2.0 / _rc)
 G21["cashier"] = _cash
-_log21("felts: %d roulette layouts, %d baccarat felts; the cashier's showcase: %d pieces" % (
-    _placed["roulette layouts"], _placed["baccarat felts"], _show))
+_log21("felts: %d roulette layouts, %d baccarat felts, %d blackjack felts; the cashier's showcase: %d pieces" % (
+    _placed["roulette layouts"], _placed["baccarat felts"], _placed["blackjack felts"], _show))

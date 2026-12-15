@@ -2429,9 +2429,9 @@ for t_, kind_ in ((c_added, "mesh"), (c_elements, "element"), (c_collisions, "co
         x_, y_, z_ = design(o["Transform"]["Position"])
         th_, r_ = cth(x_, y_)
         ri_ = CRI
-        if (o.get("Name") or "").startswith(("cloud nine", "medbay ", "core ", "Palace Core ")):
+        if (o.get("Name") or "").startswith(("cloud nine", "medbay ", "core ", "Palace Core ", "Atelier Crystal ", "Maison Orbitale ")):
             continue                    # r21: Cloud Nine, built into this project, lies in ring L (its own checks); r36: the Medbay's
-            #                             rooms and the Palace Core's engineering
+            #                             rooms and the Palace Core's engineering; r41: the clothing stores (theirs below)
         if not (CA0 - 0.05 <= th_ <= CA1 + 0.05 and ri_ - 0.8 <= r_ <= CRO + 0.8 and CF - 1.1 <= z_ <= CF + CH + 1.1):
             if not (kind_ == "mesh" and (o["Name"].endswith("hall glass") or o["Name"].endswith("end wall"))):
                 _out.append((kind_, o["Name"], round(th_, 2), round(r_, 2), round(z_ - CF, 2)))
@@ -2440,7 +2440,7 @@ ok("every mesh, light and collision box of the casino inside its hall (but Cloud
 # piano, the cage, the salons' glass, the pilasters)
 _FURN_C = [c_ for c_ in c_collisions.values() if not c_["Name"].endswith(_STRUCT + (
     "outer wall collision", "hall glass collision", "end wall collision", "end wall lintel collision"))
-    and not c_["Name"].startswith(("medbay ", "core ", "Palace Core "))]   # r36: the Medbay's rooms, the Core's engineering (their own checks)
+    and not c_["Name"].startswith(("medbay ", "core ", "Palace Core ", "Atelier Crystal ", "Maison Orbitale "))]   # r36: the Medbay's rooms, the Core's engineering; r41: the clothing stores (their own checks)
 _fk = {}
 for c_ in _FURN_C:
     _fk[c_["Name"]] = _fk.get(c_["Name"], 0) + 1
@@ -2793,35 +2793,60 @@ for t_ in TB:
 ok("in the Galleria Casino every seat is its chair or stool: chairs at blackjack, baccarat and poker, stools at roulette "
    "and craps (ring L's halls: played standing)", not _nochair and all(s_["type"] == "stand" for t_ in TB if t_["where"] == "ring_l"
                                                                      for s_ in t_["seats"]), (len(_nochair), _nochair[:3]))
-_lay = [o for o in list(c_added.values()) + list(added.values()) if (o.get("Mesh") or {}).get("Path", "").endswith(
-    "cp_roulette_layout_f8abb0.mesh")]
-_bac = [o for o in c_added.values() if (o.get("Mesh") or {}).get("Path", "").endswith("cp_baccarat_layout_df5eef.mesh")]
+# r41: the felts are the generator's (models/m_layouts.py): the roulette plate on the measured board, the baccarat felt and
+# the house's blackjack felts raised inserts over the whole felt, each at its table's pivot. Their models by ids.json.
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "generator", "models"))
+import m_layouts as _ML41  # noqa: E402
+_ids41 = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "generator", "models", "ids.json")))["meshes"]
+
+
+def _felt41(key):
+    return "ncwe\\custom\\%s\\%s.mesh" % (_ids41[key], _ids41[key])
+
+
+_FELTS41 = {"roulette": "cp_roulette_layout", "baccarat": "cp_baccarat_layout", "bj_a": "cp_blackjack_felt_a", "bj_b": "cp_blackjack_felt_b"}
+_felt_objs = {}
+for o in list(c_added.values()) + list(added.values()):
+    pth_ = (o.get("Mesh") or {}).get("Path", "")
+    for k_, key_ in _FELTS41.items():
+        if pth_ == _felt41(key_):
+            _felt_objs.setdefault(k_, []).append(o)
+_lay, _bac = _felt_objs.get("roulette", []), _felt_objs.get("baccarat", [])
+_bjf = _felt_objs.get("bj_a", []) + _felt_objs.get("bj_b", [])
 _lbad = []
 for t_ in TB:
     if t_["game"] == "roulette":
-        x_, y_ = _at21(t_, -0.441, 0.088)
-        z_ = t_["z"] + 1.017 + 0.0005
-        src_ = c_added if t_["where"] == "galleria" else added
+        kind_ = "roulette"
+        x_, y_ = _at21(t_, *_ML41.ROULETTE["plate"])
+        z_ = t_["z"] + _ML41.ROULETTE["board_z"] + 0.0005
     elif t_["game"] == "baccarat":
-        x_, y_ = _at21(t_, 0.0, 0.623)
-        z_ = t_["z"] + 0.809 + 0.0005
-        src_ = c_added
+        kind_ = "baccarat"
+        x_, y_, z_ = t_["x"], t_["y"], t_["z"] + _ML41.insert_base("bj_b")[0]
+    elif t_["game"] == "blackjack":
+        kind_ = t_["mesh"]
+        x_, y_, z_ = t_["x"], t_["y"], t_["z"] + _ML41.insert_base(t_["mesh"])[0]
     else:
         continue
-    m_ = [o for o in (_lay if t_["game"] == "roulette" else _bac) if math.hypot(design(o["Transform"]["Position"])[0] - x_,
+    in_casino = {id(o) for o in c_added.values()}
+    m_ = [o for o in _felt_objs.get(kind_, []) if math.hypot(design(o["Transform"]["Position"])[0] - x_,
           design(o["Transform"]["Position"])[1] - y_) < 0.005 and abs(design(o["Transform"]["Position"])[2] - z_) < 0.002
-          and abs(((yaw_of(o) - t_["yaw"]) + 180.0) % 360.0 - 180.0) < 0.2]
+          and abs(((yaw_of(o) - t_["yaw"]) + 180.0) % 360.0 - 180.0) < 0.2
+          and ((id(o) in in_casino) == (t_["where"] == "galleria"))]
     if len(m_) != 1:
         _lbad.append((t_["id"], t_["game"], len(m_)))
-ok("a European layout on every roulette table's glass board (%d) and a punto banco felt on every baccarat table (%d), each "
-   "square to its table" % (len(_lay), len(_bac)), not _lbad and len(_lay) == 55 and len(_bac) == 24, (len(_lbad), _lbad[:3]))
+ok("a European layout on every roulette table's glass board (%d), a punto banco felt on every baccarat table (%d) and "
+   "(r41) the house's blackjack felt on every blackjack table (%d: %d of table A, %d of table B), each square to its table, "
+   "in its table's project" % (len(_lay), len(_bac), len(_bjf), len(_felt_objs.get("bj_a", [])), len(_felt_objs.get("bj_b", []))),
+   not _lbad and len(_lay) == 55 and len(_bac) == 24 and len(_bjf) == 87 and len(_felt_objs.get("bj_a", [])) == 50
+   and G21.get("felts") == {"roulette layouts": 55, "baccarat felts": 24, "blackjack felts": 87}, (len(_lbad), _lbad[:3], G21.get("felts")))
 _models = G21.get("models") or {}
 _placed = {(o.get("Mesh") or {}).get("Path") for o in c_added.values()}
 _unplaced = [k_ for k_, pth_ in _models.items() if pth_.startswith("ncwe\\custom\\") and pth_ not in _placed]
 _npool = sum(1 for k_ in _models if k_.startswith("pool_"))      # r29: the 16 balls and the cue (inside P07)
 ok("every model the games lay on the tables (%d) is placed in the casino's project, so its package carries it (the cashier's "
    "showcase; r29's pool balls and cue inside the Private Salon's table)" % len(_models),
-   len(_models) - _npool == 99 and _npool in (0, 17) and not _unplaced, (_unplaced[:5], len(_models), _npool))
+   len(_models) - _npool == 100 and _npool in (0, 17) and not _unplaced and "roulette_dolly" in _models,      # r41: the dolly
+   (_unplaced[:5], len(_models), _npool))
 _cash = G21.get("cashier") or []
 _cbad = [(round(c_["x"], 1), round(c_["y"], 1)) for c_ in _cash if not floor_c((c_["x"], c_["y"], c_["z"])) or
          blockers_c((c_["x"], c_["y"], c_["z"] + 0.5)) or blockers_c((c_["x"], c_["y"], c_["z"] + 1.4))]
@@ -8040,5 +8065,366 @@ ok("no seat to turn in the %d world projects (%s)" % (len(_proj391), _last391[-1
 ok("the seat check saw the station and its casino, NCART and opera projects (where the seats are)",
    all(os.path.join(_dir391, "%s%s.ncwe" % (_stem391, s_)) in _proj391 for s_ in ("", "_casino", "_ncart", "_theater")),
    [os.path.basename(p_) for p_ in _proj391])
+# r41: the placement sweep (the owner, 2026-12-14: "fix misplaced things stuff like propers or art in the wall where it
+# shouldnt be parts of the frame not aligning right around the palace"). generator/fix_placement.py measures everything
+# against the wall module's real sheet (its local y = 0.2: NCWE's rays land there from both sides) and --check over
+# every project finds nothing left to move; the layout carries what the sweep did.
+print("== r41: nothing stands in, hangs off or pokes through a wall (generator/fix_placement.py --check over every world project)")
+_tool41 = os.path.join(os.path.dirname(os.path.abspath(layout_path)), "..", "generator", "fix_placement.py")
+_r41 = _sp391.run([sys.executable, _tool41, os.path.join(_tf391.gettempdir(), "cp_fix_placement_check"), "--check"] + _proj391,
+                  capture_output=True, text=True)
+_out41 = [l_ for l_ in (_r41.stdout or "").splitlines() if l_.startswith("fix_placement: ")]
+ok("nothing to move in the %d world projects: no palm's crown in a wall, glass or ceiling, every painting and air "
+   "conditioner on its wall (clear of the wall modules' rim rows), no kiosk, locker or screen in a wall, no mansion's "
+   "stair through its party wall, no slab through a wall it meets edge-on (%s)" %
+   (len(_proj391), _out41[-1] if _out41 else "no answer"),
+   _r41.returncode == 0 and bool(_out41) and _out41[-1].endswith("check: nothing to move"),
+   ((_r41.stdout or "")[-700:] + (_r41.stderr or "")[-700:]).strip())
+_P41 = (L.get("r41") or {}).get("placement") or {}
+_c41 = _P41.get("counts") or {}
+ok("the sweep on record in the layout (r41.placement): %s -- palms fitted, things hung back on their wall, things pulled "
+   "out of a wall, no staircase left to move, slabs cut back; no model left to swap (a build places the mansions' stair "
+   "made again itself; the sweep run over r40's worlds swapped 35); the wall sheet at the module's y = %s" %
+   (_c41, _P41.get("sheet_y")),
+   _c41.get("models") in (0, 35) and _c41.get("palms", 0) >= 200 and _c41.get("hung", 0) >= 170 and _c41.get("sunk", 0) >= 18 and
+   _c41.get("stairs") == 0 and _c41.get("slabs", 0) >= 800 and _P41.get("sheet_y") == 0.2, _P41)
+# independent of the tool: the palms as they stand in the projects, the staircases' record
+_palm41 = []
+for p_ in _proj391:
+    for o_ in json.loads(open(p_, "rb").read().decode("utf-8-sig"))["Changes"]["Added"].values():
+        if (o_.get("Mesh") or {}).get("Path", "").endswith(("canary_palm_low.mesh", "fan_palm_low_a.mesh")):
+            _palm41.append(o_["Transform"]["Scale"])
+_small41 = [s_ for s_ in _palm41 if s_["X"] < 0.995]
+ok("%d palms in the projects, %d of them fitted to their room (scaled down, never under 0.20, evenly)" %
+   (len(_palm41), len(_small41)),
+   len(_palm41) >= 400 and len(_small41) >= 200 and all(s_["X"] >= 0.2 - 1e-6 and s_["X"] == s_["Y"] == s_["Z"] for s_ in _small41),
+   sorted(s_["X"] for s_ in _small41)[:4])
+# the mansions' stair: the model made again (its steps and soffit stop 5 mm short of the party wall's sheet); measured
+# here with the model's own points (generator/data/r41_points.json) against every party wall sheet beside it
+_pts41 = (json.load(open(os.path.join(os.path.dirname(os.path.abspath(layout_path)), "..", "generator", "data", "r41_points.json")))
+          .get("points") or {}).get("cp_stair_ph") or []
+_fr41 = [o_ for o_ in added.values() if (o_.get("Name") or "").startswith("PH") and (o_.get("Name") or "").endswith(" stair frame (r37.2)")]
+_pw41 = [o_ for o_ in added.values() if (o_.get("Name") or "").endswith(" party wall") and _is_ar_wall((o_.get("Mesh") or {}).get("Path"))]
+
+
+def _yaw41(o_):
+    r_ = o_["Transform"]["Rotation"]
+    return 2.0 * math.atan2(r_["Z"], r_["W"])
+
+
+_thru41, _n41 = [], 0
+for f_ in _fr41:
+    fp_, fy_ = f_["Transform"]["Position"], _yaw41(f_)
+    cf_, sf_ = math.cos(fy_), math.sin(fy_)
+    wp_ = [(fp_["X"] + cf_ * x_ - sf_ * y_, fp_["Y"] + sf_ * x_ + cf_ * y_, fp_["Z"] + z_) for x_, y_, z_ in _pts41]
+    worst_ = 0.0
+    for w_ in _pw41:
+        p_, s_ = w_["Transform"]["Position"], w_["Transform"]["Scale"]
+        if math.hypot(p_["X"] - fp_["X"], p_["Y"] - fp_["Y"]) > 16.0:
+            continue
+        wy_ = _yaw41(w_)
+        cw_, sw_ = math.cos(wy_), math.sin(wy_)
+        ys_ = []
+        for x_, y_, z_ in wp_:
+            dx_, dy_ = x_ - p_["X"], y_ - p_["Y"]
+            lx_, ly_, lz_ = dx_ * cw_ + dy_ * sw_, -dx_ * sw_ + dy_ * cw_, z_ - p_["Z"]
+            if -6.0 * s_["X"] <= lx_ <= 0.0 and 0.0 <= lz_ <= 4.0 * s_["Z"]:
+                ys_.append(ly_ - 0.2 * s_["Y"])
+        if ys_:
+            _n41 += 1
+            worst_ = max(worst_, min(max(max(ys_), 0.0), max(-min(ys_), 0.0)))
+    if worst_ > 0.001:
+        _thru41.append(((f_.get("Name") or "")[:4], round(worst_, 3)))
+ok("the %d mansions' staircases are the model made again (%s: %d points), none of them through a party wall's sheet (%d "
+   "sheet sections measured; the model before stood 0.18 m out of the wall in the mansion next door, its soffit 0.73 m)" %
+   (len(_fr41), _ids372.get("cp_stair_ph"), len(_pts41), _n41),
+   len(_fr41) == 35 and len(_pts41) > 300 and _n41 >= 35 * 4 and not _thru41 and _ids372.get("cp_stair_ph") != "cp_stair_ph_95c009"
+   and all((o_.get("Mesh") or {}).get("Path") == _pth372("cp_stair_ph") for o_ in _fr41), _thru41[:4])
+# r41: the table games looked over (the owner, 2026-12-14: "check over the casino games and get them looking right and
+# working right some visually look bad"). What NCWE Studio measured on the game's tables is generator/data/r41_felts.json;
+# the felts and every spot follow from it (models/m_layouts.py, build21_games.py).
+print("== r41: the table games' felts fit their tables; every card, chip and marker has its place on them")
+_F41 = _ML41.FELTS
+
+
+def _in41(poly, x, y):
+    return _ML41.inside(poly, x, y)
+
+
+def _edge_dist41(poly, x, y):
+    best = 9.0
+    for i_ in range(len(poly)):
+        (xa, ya), (xb, yb) = poly[i_], poly[(i_ + 1) % len(poly)]
+        ex_, ey_ = xb - xa, yb - ya
+        t = max(0.0, min(1.0, ((x - xa) * ex_ + (y - ya) * ey_) / max(1e-12, ex_ * ex_ + ey_ * ey_)))
+        best = min(best, math.hypot(x - xa - t * ex_, y - ya - t * ey_))
+    return best
+
+
+_fit41 = {}
+for k_ in ("bj_a", "bj_b"):
+    out_, shape_ = _ML41.felt_outline(k_), _ML41.felt_shape(k_)
+    uncovered = [p_ for p_ in out_ if not _in41(shape_, p_[0], p_[1]) and p_[1] > _F41[k_]["base_y"] + 0.001]
+    over_ = max(_edge_dist41(out_, x_, y_) for x_, y_ in shape_ if y_ > _F41[k_]["base_y"] + 0.02)
+    _fit41[k_] = (len(uncovered), round(over_ * 1000, 1), min(y_ for _x, y_ in shape_))
+    base_, top_h = _ML41.insert_base(k_)
+    _fit41[k_] += (round(base_ + top_h, 4), round(base_, 4))
+ok("the card felts cover their tables' whole felt and stop on the rail's lip: table A %s, table B %s (old felt showing, mm "
+   "onto the lip, the dealer's edge, the playing surface, the skirt's foot); the playing surface %.3f m clears the game's "
+   "printed pads (%.3f) and the skirt's foot is under the old felt (A %.3f, B %.3f)" % (
+       _fit41["bj_a"][:3], _fit41["bj_b"][:3], _ML41.INSERT_TOP, _F41["bj_b"]["pads_z"], _F41["bj_a"]["felt_z"], _F41["bj_b"]["felt_z"]),
+   all(v_[0] == 0 and 2.0 <= v_[1] <= 12.0 and v_[2] > 0.0 and v_[3] == _ML41.INSERT_TOP for v_ in _fit41.values())
+   and _ML41.INSERT_TOP >= max(_F41[k_]["pads_z"] for k_ in ("bj_a", "bj_b")) + 0.003
+   and all(_fit41[k_][4] < _F41[k_]["felt_z"] - 0.01 for k_ in _fit41), _fit41)
+_rb41 = _F41["roulette_board"]
+_rs41, _rp41 = _ML41.ROULETTE["size"], _ML41.ROULETTE["plate"]
+_rr41 = (_rp41[0] - _rs41[0] / 2, _rp41[0] + _rs41[0] / 2, _rp41[1] - _rs41[1] / 2, _rp41[1] + _rs41[1] / 2)
+_cells41 = _ML41.roulette_cells()
+ok("the roulette plate covers the table's glass board and no more than 6 mm round it (the board x %.3f..%.3f y %.3f..%.3f; "
+   "the plate %.3f..%.3f, %.3f..%.3f; r21's lay 2.7 cm off and showed a blue strip), short of the wheel's bowl (x 0.47); "
+   "every bet box is on the plate" % ((_rb41["x0"], _rb41["x1"], _rb41["y0"], _rb41["y1"]) + _rr41),
+   _rr41[0] <= _rb41["x0"] and _rr41[1] >= _rb41["x1"] and _rr41[2] <= _rb41["y0"] and _rr41[3] >= _rb41["y1"]
+   and max(_rb41["x0"] - _rr41[0], _rr41[1] - _rb41["x1"], _rb41["y0"] - _rr41[2], _rr41[3] - _rb41["y1"]) <= 0.0061
+   and _rr41[1] < 0.47 and all(abs(c_[0]) <= _rs41[0] / 2 - 0.02 and abs(c_[2]) <= _rs41[0] / 2 - 0.02
+                               and abs(c_[1]) <= _rs41[1] / 2 - 0.02 and abs(c_[3]) <= _rs41[1] / 2 - 0.02 for c_ in _cells41.values())
+   and abs(KD["roulette"]["cells"]["n17"][0] - ((_cells41["n17"][0] + _cells41["n17"][2]) / 2 + _rp41[0])) < 0.0006, _rr41)
+_CARD41 = (0.084, 0.12)
+_bjbad = []
+for letter_ in "ab":
+    k_ = "bj_" + letter_
+    kd_, B_ = KD[k_], _ML41.BLACKJACK[letter_]
+    poly_ = _ML41.felt_outline(k_)
+    if not (kd_["felt"] == kd_["print"] == kd_["chip_z"] == _ML41.INSERT_TOP and abs(kd_["card_z"] - _ML41.INSERT_TOP - 0.001) < 1e-9):
+        _bjbad.append((k_, "heights", kd_["felt"], kd_["print"], kd_["card_z"], kd_["chip_z"]))
+    for n_, (bet_, hand_, ins_, seat_) in enumerate(zip(kd_["bets"], kd_["hands"], kd_["insurance"], kd_["seats"])):
+        if not _in41(poly_, bet_[0], bet_[1]) or _edge_dist41(poly_, bet_[0], bet_[1]) < _ML41.BJ_RING + 0.02:
+            _bjbad.append((k_, n_ + 1, "bet circle at the edge", bet_))
+        near_ = min(range(len(kd_["seats"])), key=lambda i_: math.hypot(kd_["seats"][i_]["x"] - bet_[0], kd_["seats"][i_]["y"] - bet_[1]))
+        if near_ != n_ or math.hypot(seat_["x"] - bet_[0], seat_["y"] - bet_[1]) > 1.05:
+            _bjbad.append((k_, n_ + 1, "bet not in front of its chair", bet_))
+        if not _in41(poly_, ins_[0], ins_[1]):
+            _bjbad.append((k_, n_ + 1, "insurance off the felt", ins_))
+        for h_ in range(2):                      # two hands (a split) of five cards: every corner on the felt
+            ox_, oy_ = _rot21(h_ * kd_["split_step"], 0.0, hand_["yaw"])
+            for c_ in range(5):
+                dx_, dy_ = _rot21(c_ * kd_["card_step"][0], c_ * kd_["card_step"][1], hand_["yaw"])
+                for ax_, ay_ in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+                    rx_, ry_ = _rot21(ax_ * _CARD41[0] / 2, ay_ * _CARD41[1] / 2, hand_["yaw"])
+                    if not _in41(poly_, hand_["x"] + ox_ + dx_ + rx_, hand_["y"] + oy_ + dy_ + ry_):
+                        _bjbad.append((k_, n_ + 1, "a card over the edge", h_, c_))
+        if math.hypot(hand_["x"] - bet_[0], hand_["y"] - bet_[1]) < _ML41.BJ_RING + _CARD41[1] / 2 + 0.01:
+            _bjbad.append((k_, n_ + 1, "the cards on the bet circle"))
+    for c_ in range(6):                           # the dealer's row
+        for ax_ in (-1, 1):
+            for ay_ in (-1, 1):
+                if not _in41(poly_, kd_["dealer"]["x"] + kd_["dealer"]["step"] * c_ + ax_ * _CARD41[0] / 2, kd_["dealer"]["y"] + ay_ * _CARD41[1] / 2):
+                    _bjbad.append((k_, "the dealer's cards over the edge", c_))
+    for key_ in ("shoe", "rack"):
+        if not _in41(poly_, kd_[key_][0], kd_[key_][1]):
+            _bjbad.append((k_, key_ + " off the felt"))
+ok("blackjack on the house's felt: four bet circles, each in front of its own chair and whole on the felt; a split's two "
+   "hands of five cards, the insurance spots, the dealer's six cards, the shoe and the rack all on the felt; the cards clear "
+   "of the circles; everything on the one playing surface (cards a millimetre over it)", not _bjbad, _bjbad[:5])
+_kb41 = KD["baccarat"]
+_bcbad = []
+_poly_b = _ML41.felt_outline("bj_b")
+if not (_kb41["felt"] == _kb41["print"] == _kb41["chip_z"] == _ML41.INSERT_TOP and abs(_kb41["card_z"] - _ML41.INSERT_TOP - 0.001) < 1e-9):
+    _bcbad.append(("heights", _kb41["felt"], _kb41["card_z"], _kb41["chip_z"]))
+for n_, bx_ in enumerate(_kb41["boxes"]):
+    for key_, at_ in bx_.items():
+        if not _in41(_poly_b, at_[0], at_[1]) or _edge_dist41(_poly_b, at_[0], at_[1]) < 0.03:
+            _bcbad.append((n_ + 1, key_, at_))
+for side_, at_ in _kb41["cards"].items():
+    for dx_ in (-0.09 * 2 - 0.042, 0.10 + 0.06):
+        if not _in41(_poly_b, at_[0] + dx_, at_[1] - 0.06) or not _in41(_poly_b, at_[0] + dx_, at_[1] + 0.06):
+            _bcbad.append((side_, "cards over the edge", at_))
+ok("baccarat on table B's whole felt: every station's boxes and pairs and the dealer's two hands on it, on the same playing "
+   "surface as blackjack", not _bcbad, _bcbad[:5])
+_tr41 = _F41["poker_tray"]
+
+
+def _poker_ok41(x, y, margin):
+    if math.hypot(max(0.0, abs(x) - 0.76), y) > 0.45 - margin:
+        return False
+    if y < _tr41["front_y"] + margin:
+        t = min(1.0, max(0.0, (_tr41["front_y"] - y) / (_tr41["front_y"] - _tr41["back_y"])))
+        if abs(x) < _tr41["half_w_front"] + (_tr41["half_w_back"] - _tr41["half_w_front"]) * t + margin:
+            return False
+    return True
+
+
+_pkbad = []
+for n_, sp_ in enumerate(KD["poker"]["seats"]):
+    for k_ in (0, 1):                             # the two hole cards: every corner on the felt, clear of the tray
+        dx_, dy_ = _rot21((k_ - 0.5) * 0.05, 0.0, sp_["card_yaw"])
+        for ax_, ay_ in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+            rx_, ry_ = _rot21(ax_ * _CARD41[0] / 2, ay_ * _CARD41[1] / 2, sp_["card_yaw"] + (k_ - 0.5) * 8)
+            if not _poker_ok41(sp_["cards"][0] + dx_ + rx_, sp_["cards"][1] + dy_ + ry_, 0.0):
+                _pkbad.append((n_ + 1, "cards", sp_["cards"]))
+    for key_, rad_ in (("stack", 0.0215), ("bet", 0.0215), ("button", 0.0275)):
+        if not _poker_ok41(sp_[key_][0], sp_[key_][1], rad_ + 0.005):
+            _pkbad.append((n_ + 1, key_, sp_[key_]))
+    for key_ in ("stack", "bet", "button"):       # and apart from one another
+        for key2_ in ("stack", "bet", "button"):
+            if key_ < key2_ and math.hypot(sp_[key_][0] - sp_[key2_][0], sp_[key_][1] - sp_[key2_][1]) < 0.05:
+                _pkbad.append((n_ + 1, key_, key2_))
+for key_ in ("pot", "deck"):
+    if not _poker_ok41(KD["poker"][key_][0], KD["poker"][key_][1], 0.03):
+        _pkbad.append((key_, KD["poker"][key_]))
+for b_ in KD["poker"]["board"]:
+    if not _poker_ok41(b_[0], b_[1], 0.06):
+        _pkbad.append(("board", b_))
+ok("poker: every seat's cards, stack, bet and button lie on the felt, clear of the dealer's tray (it stands %.0f cm into the "
+   "felt at the notch; before, the two seats beside the dealer had their cards under its corners, a stack and a button under "
+   "it and another stack on the rail); so do the pot, the deck and the board" % ((0.45 + _tr41["front_y"]) * 100), not _pkbad,
+   list(dict.fromkeys(_pkbad))[:6])
+
+print("== r41: the clothing stores and the clothing spots")
+# the owner (2026-12-14): "also add proper clothing rooms and clothing stores in free space in palace" (build41_shops.py)
+_CL41 = (L.get("r41") or {}).get("clothing") or {}
+_IDS41 = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "generator", "models", "ids.json")))["meshes"]
+
+
+def _lib41(key):
+    cid = _IDS41.get(key, key + "_000000")
+    return "ncwe\\custom\\%s\\%s.mesh" % (cid, cid)
+
+
+_st41 = _CL41.get("stores") or []
+ok("two clothing stores in the layout: Atelier Crystal (the Galleria) and Maison Orbitale (the Grand Hotel's lobby)",
+   [s_["name"] for s_ in _st41] == ["Atelier Crystal", "Maison Orbitale"], [s_.get("name") for s_ in _st41])
+_want41 = {"pavilion": 1, "sign": 1, "plinth": 8, "mannequin": 8, "clothes rail": 4, "clothes on the rail": 36,
+           "display table": 2, "folded clothes": 22, "cash desk": 1, "fitting room": 3, "standing mirror": 2}
+_bad41 = []
+for s_ in _st41:
+    got_ = collections.Counter(o["Name"][len(s_["name"]) + 1:] for o in c_added.values() if o["Name"].startswith(s_["name"] + " "))
+    if dict(got_) != _want41:
+        _bad41.append((s_["name"], dict(got_)))
+    lamps_ = sum(1 for e in c_elements.values() if e["Name"] == s_["name"] + " lamp")
+    cols_ = sum(1 for c in c_collisions.values() if c["Name"].startswith(s_["name"] + " "))
+    if lamps_ != 6 or cols_ < 30:
+        _bad41.append((s_["name"], "lamps", lamps_, "collisions", cols_))
+    if any(o["Name"].startswith(s_["name"] + " ") for o in list(added.values()) + list(n_added.values()) + list(s_added.values())):
+        _bad41.append((s_["name"], "outside the casino's project"))
+ok("each store (in the casino's project): its pavilion and sign, 8 mannequins on plinths, 4 clothes rails with 36 garments, "
+   "2 display tables with 22 folded clothes, the cash desk, 3 fitting rooms, 2 mirrors, 6 lamps, 30+ collision boxes",
+   not _bad41 and len(_st41) == 2, _bad41[:4])
+_sov41 = []
+for s_ in _st41:
+    cs_ = [(_obb2(c_), c_["Name"]) for c_ in c_collisions.values() if c_["Name"].startswith(s_["name"] + " ")]
+    for i_ in range(len(cs_)):
+        for j_ in range(i_ + 1, len(cs_)):
+            if _overlap2(cs_[i_][0], cs_[j_][0]):
+                _sov41.append((cs_[i_][1], cs_[j_][1]))
+    kinds_ = collections.Counter(c_["Name"][len(s_["name"]) + 1:] for c_ in c_collisions.values() if c_["Name"].startswith(s_["name"] + " "))
+    want_ = {"plinth collision": 8, "clothes rail collision": 4, "display table collision": 2, "cash desk collision": 1,
+             "fitting room bench collision": 3, "fitting room wall collision": 4, "standing mirror collision": 2,
+             "back wall collision": 1, "end collision": 2, "front collision": 2, "over the door collision": 1, "roof collision": 1,
+             "floor collision": 1}
+    if s_["id"] == "atelier":
+        want_["gap to the wall collision"] = 1
+    if dict(kinds_) != want_:
+        _sov41.append((s_["name"], dict(kinds_)))
+ok("each store solid: its walls, front, roof and floor step, and every piece in it (plinths, rails, tables, the cash desk, the "
+   "fitting rooms' walls and benches, the mirrors) a box -- no two of them in each other (they only meet)", not _sov41, _sov41[:4])
+_pv41 = [o for o in c_added.values() if o["Name"].endswith(" pavilion") and o["Name"][:-9] in [s_["name"] for s_ in _st41]]
+_okp41 = len(_pv41) == 2 and all(o["Mesh"]["Path"] == _lib41("cp_boutique_shell") for o in _pv41)
+for s_ in _st41:
+    o_ = next((o for o in _pv41 if o["Name"] == s_["name"] + " pavilion"), None)
+    if o_ is None or math.dist(design(o_["Transform"]["Position"]), s_["origin"]) > 0.01 or abs(((yaw_of(o_) - s_["yaw"] + 180) % 360) - 180) > 0.05:
+        _okp41 = False
+ok("the pavilions are the library's cp_boutique_shell (models/ids.json), each where the layout says (its front's middle, its yaw)",
+   _okp41)
+_lib_used41 = {o["Mesh"]["Path"] for o in c_added.values() if o["Mesh"]["Path"].startswith("ncwe\\custom\\cp_boutique_")}
+ok("every boutique model placed is in NCWE Studio's library list (no stand-in id)",
+   _lib_used41 and all(not p_.endswith("_000000.mesh") and any(p_ == _lib41(k_) for k_ in _IDS41 if k_.startswith("cp_boutique_"))
+                       for p_ in _lib_used41), sorted(_lib_used41))
+# the free space: inside each pavilion's box nothing of any project but the store's own and the hall's floor
+_in41 = []
+for s_ in _st41:
+    ox_, oy_, oz_ = s_["origin"]
+    a_ = math.radians(s_["yaw"])
+    for nm_, tbl_ in (("main", added), ("casino", c_added), ("ncart", n_added), ("skyport", s_added), ("theater", t_added)):
+        for o in tbl_.values():
+            if o["Name"].startswith(s_["name"] + " ") or "floor" in o["Name"]:
+                continue
+            x_, y_, z_ = design(o["Transform"]["Position"])
+            dx_, dy_ = x_ - ox_, y_ - oy_
+            lx_, ly_ = dx_ * math.cos(a_) + dy_ * math.sin(a_), -dx_ * math.sin(a_) + dy_ * math.cos(a_)
+            if abs(lx_) <= s_["size"][0] / 2 + 0.2 and -0.2 <= ly_ <= s_["size"][1] + 0.2 and oz_ - 0.1 <= z_ <= oz_ + s_["size"][2]:
+                _in41.append((s_["id"], nm_, o["Name"], round(lx_, 2), round(ly_, 2)))
+ok("nothing else stands inside a store (no object of any project in its 14 x 8 x 3.6 m but the hall's floor)", not _in41, _in41[:6])
+# what had to go: the painting behind the Atelier (and its record), the TV pole behind the Maison
+_gone41 = (_CL41.get("taken_down") or [])
+_g41 = ((L.get("r16") or {}).get("decor") or {}).get("galleria") or {}
+_hung41 = _g41.get("hung") or []
+_at41 = next((s_ for s_ in _st41 if s_["id"] == "atelier"), None)
+
+
+def _behind41(x, y):
+    """Is a point on the stretch of the Galleria's outer wall behind the Atelier (its frame: within its length, 0..2 m behind)?"""
+    a_ = math.radians(_at41["yaw"])
+    dx_, dy_ = x - _at41["origin"][0], y - _at41["origin"][1]
+    lx_, ly_ = dx_ * math.cos(a_) + dy_ * math.sin(a_), -dx_ * math.sin(a_) + dy_ * math.cos(a_)
+    return abs(lx_) <= _at41["size"][0] / 2 + 0.4 and _at41["size"][1] - 0.5 <= ly_ <= _at41["size"][1] + 2.0
+
+
+_left41 = [o for o in added.values() if o["Name"].startswith("W2 Galleria painting") and _at41 and
+           _behind41(*design(o["Transform"]["Position"])[:2])]
+ok("taken down where a store's back now is: the Galleria's painting behind the Atelier with its frame (none left there; the "
+   "gallery's record agrees: %d hung, none behind the store) and the TV pole behind the Maison" % len(_hung41),
+   sorted({(g_["store"], g_["name"]) for g_ in _gone41}) == [("atelier", "W2 Galleria painting"), ("atelier", "W2 Galleria painting frame"),
+                                                           ("maison", "U6 tv pole collision"), ("maison", "U6 tv pole tv frame a"),
+                                                           ("maison", "U6 tv pole tv stand base"), ("maison", "U6 tv pole tv stand mount")]
+   and not _left41 and len(_hung41) == _g41.get("paintings") and not any(_behind41(h_[0], h_[1]) for h_ in _hung41),
+   (_gone41, [o["Name"] for o in _left41]))
+# the clothing spots: the stores' fitting rooms, the changing room, the staff lockers, a master wardrobe in every home
+_sp41 = _CL41.get("spots") or []
+_kinds41 = collections.Counter(s_["kind"] for s_ in _sp41)
+_homes41 = sorted(m_["id"] for m_ in ((L.get("penthouses") or {}).get("mansions") or [])) + sorted(
+    h_["id"] for h_ in ((L.get("r15") or {}).get("residences") or {}).get("homes") or [])
+ok("47 clothing spots: 2 stores' fitting rooms, the Resort & Spa's changing room, the staff lockers, and %d homes' master wardrobes "
+   "(every penthouse and staff residence)" % _kinds41.get("home", 0),
+   len(_sp41) == 47 and _kinds41 == {"store": 2, "changing": 1, "staff": 1, "home": 43} and len({s_["key"] for s_ in _sp41}) == 47
+   and sorted(s_["label"].split(" ")[0] for s_ in _sp41 if s_["kind"] == "home") == sorted(_homes41), dict(_kinds41))
+# each home spot stands in front of its master wardrobes, 1.2 m into the suite, clear of every piece of furniture's pivot
+_far41 = []
+for s_ in _sp41:
+    if s_["kind"] != "home":
+        continue
+    sid_ = s_["label"].split(" ")[0]
+    ws_ = [design(o["Transform"]["Position"]) for o in added.values() if o["Name"] == sid_ + " wardrobe"]
+    near_ = min((math.hypot(w_[0] - s_["x"], w_[1] - s_["y"]) for w_ in ws_), default=99.0)
+    if not (1.15 <= near_ <= 1.6) or not any(abs(w_[2] - s_["z"]) < 0.01 for w_ in ws_):
+        _far41.append((s_["key"], round(near_, 2)))
+ok("every home's spot is 1.2 m in front of its master wardrobes, on their floor", not _far41, _far41[:4])
+# r41: the side bedrooms' wardrobes stood on the master suite's side of the party wall, half inside the suite's second
+# wardrobe (0.48 m), most with their doors to the wall: now each is in its bedroom, 0.42 m off the wall, its doors to the room
+_WH41 = (0.691, 0.383)                           # the wardrobe's half footprint (rich_asian_wardrobe_01_a: 1.382 x 0.765 m)
+
+
+def _wbox41(o):
+    x_, y_, _z = design(o["Transform"]["Position"])
+    a_ = math.radians(yaw_of(o))
+    return (x_, y_, (math.cos(a_), math.sin(a_)), (-math.sin(a_), math.cos(a_)))
+
+
+def _wover41(A_, B_, tol=0.01):
+    d_ = (B_[0] - A_[0], B_[1] - A_[1])
+    for ax in (A_[2], A_[3], B_[2], B_[3]):
+        ra = _WH41[0] * abs(A_[2][0] * ax[0] + A_[2][1] * ax[1]) + _WH41[1] * abs(A_[3][0] * ax[0] + A_[3][1] * ax[1])
+        rb = _WH41[0] * abs(B_[2][0] * ax[0] + B_[2][1] * ax[1]) + _WH41[1] * abs(B_[3][0] * ax[0] + B_[3][1] * ax[1])
+        if abs(d_[0] * ax[0] + d_[1] * ax[1]) >= ra + rb - tol:
+            return False
+    return True
+
+
+_byh41 = collections.defaultdict(list)
+for o in added.values():
+    if o["Name"].endswith(" wardrobe") and o["Name"][:2] in ("PH", "SR"):
+        _byh41[o["Name"][:-9]].append(_wbox41(o))
+_in_w41 = [h_ for h_, ws_ in _byh41.items() for i_ in range(len(ws_)) for j_ in range(i_ + 1, len(ws_)) if _wover41(ws_[i_], ws_[j_])]
+ok("no wardrobe in any home stands in another (43 homes, 4 each; each bedroom's had stood half inside the suite's second one)",
+   len(_byh41) == 43 and all(len(ws_) == 4 for ws_ in _byh41.values()) and not _in_w41, sorted(set(_in_w41))[:6])
 print("world checks: %d, failed %d" % (checks, fails))
 sys.exit(1 if fails else 0)

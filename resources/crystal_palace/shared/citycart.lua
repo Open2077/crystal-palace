@@ -49,6 +49,28 @@ CC.HALF = (CC.UNIT_LEN + CC.GAP) / 2.0
 CC.LENGTH = 2 * CC.UNIT_LEN + CC.GAP
 
 --- the distance covered tau seconds into a run of d metres (speeding up at a to v, cruising, slowing at a to a stop)
+local RAMP_K = 0.25                                         -- the share of a ramp at each end over which the acceleration eases in / out
+local RAMP_A = 1.0 / (1.0 - RAMP_K)
+local function sStep(x)                                     -- S: the share of the speed x of the way through a ramp
+    if x <= 0.0 then return 0.0 elseif x >= 1.0 then return 1.0 end
+    if x < RAMP_K then return RAMP_A * x * x / (2.0 * RAMP_K) end
+    if x <= 1.0 - RAMP_K then return RAMP_A * (x - RAMP_K / 2.0) end
+    local w = 1.0 - x
+    return 1.0 - RAMP_A * w * w / (2.0 * RAMP_K)
+end
+local function sRamp(x)                                     -- the integral of S from 0 to x (1/2 at x = 1)
+    if x <= 0.0 then return 0.0 elseif x >= 1.0 then return x - 0.5 end
+    if x < RAMP_K then return RAMP_A * x * x * x / (6.0 * RAMP_K) end
+    if x <= 1.0 - RAMP_K then
+        return RAMP_A * (RAMP_K * RAMP_K / 6.0 + (x * x - RAMP_K * RAMP_K) / 2.0 - (RAMP_K / 2.0) * (x - RAMP_K))
+    end
+    local w = 1.0 - x
+    return x - 0.5 + RAMP_A * w * w * w / (6.0 * RAMP_K)
+end
+CC.sStep, CC.sRamp, CC.RAMP_K = sStep, sRamp, RAMP_K
+-- r41 ("i want the ncart train to be smoothed more"): the ramps are S-shaped (speed v * S(x), S = 6x^5 - 15x^4 + 10x^3: no
+-- acceleration and no jerk at either end) over the same seconds and the same metres as the straight ramps they replace
+-- -- the timetable is untouched; the train no longer jolts as it pulls away and as it stops (shared/ncart.lua says more)
 local function runDist(d, a, v, tau)
     if tau <= 0 then return 0.0 end
     local ta = v / a
@@ -56,15 +78,15 @@ local function runDist(d, a, v, tau)
     if 2.0 * da >= d then
         ta = math.sqrt(d / a)
         local vp = a * ta
-        if tau <= ta then return 0.5 * a * tau * tau end
+        if tau <= ta then return vp * ta * sRamp(tau / ta) end
         local u = math.min(tau - ta, ta)
-        return d / 2.0 + vp * u - 0.5 * a * u * u
+        return d / 2.0 + vp * u - vp * ta * sRamp(u / ta)
     end
     local tc = (d - 2.0 * da) / v
-    if tau <= ta then return 0.5 * a * tau * tau end
+    if tau <= ta then return v * ta * sRamp(tau / ta) end
     if tau <= ta + tc then return da + v * (tau - ta) end
     local u = math.min(tau - ta - tc, ta)
-    return da + v * tc + v * u - 0.5 * a * u * u
+    return da + v * tc + v * u - v * ta * sRamp(u / ta)
 end
 CC.runDist = runDist
 

@@ -856,7 +856,9 @@ def mansion(k, a, b):
         th_b = wall_th - side * _m.degrees((1.414 + 0.12) / r_b)
         bed(th_b, r_b, F2, yaw_local=yl, duvet_app=th["duvet"], name=sid + " bedroom bed")
         _mcount["beds"] += 1
-        thw = (v1 if side < 0 else v2) - side * _m.degrees(0.42 / 268.4)
+        # r41: in the bedroom, against its party wall with the master suite (it stood on the suite's side, half inside
+        # the suite's second wardrobe, its doors to the wall)
+        thw = (v1 if side < 0 else v2) + side * _m.degrees(0.42 / 268.4)
         put(PH_A["WARDROBE"], thw, 268.4, F2, yaw_local=90.0 if side < 0 else -90.0, name=sid + " wardrobe")
         light(th_b, r_b, F2 + 4.6, 800, 8, temp=th["temp"], name=sid + " bedroom light")
     # the door's light curtain from inside is the same pair of panels (built with the promenade)

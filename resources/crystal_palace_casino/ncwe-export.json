@@ -2,15 +2,15 @@
   "generator": "NCWE Studio",
   "project": "Crystal Palace - Galleria Casino",
   "projectId": "c2a51e0d-4b7e-4f0e-9a3c-7c1a5e8d2f60",
-  "exportedUtc": "2026-12-03T23:44:33.6225473+00:00",
-  "game": "2.5",
+  "exportedUtc": "2026-12-15T22:40:43.4134775+00:00",
+  "game": "2.51",
   "archiveXl": "1.28.0",
   "resource": "crystal_palace_casino",
-  "version": "1.0.8",
+  "version": "1.0.9",
   "requiredMod": "crystal_palace_casino-assets",
   "package": "dist/crystal-palace-casino.zip",
-  "sha256": "6bc211ddf2dff33de9780d28157659891c87db7dbb0c6987048b0632ccae179d",
-  "bytes": 3957716,
+  "sha256": "9a93abe442289cd6c447d7d51eb852ff1562179822d03d65c9221589ec9175b1",
+  "bytes": 5804710,
   "entries": [
     "archive/pc/mod/ncwe_c2a51e0d4b7e4f0e9a3c7c1a5e8d2f60.archive",
     "archive/pc/mod/ncwe_c2a51e0d4b7e4f0e9a3c7c1a5e8d2f60.archive.xl"
@@ -18,9 +18,9 @@
   "changes": {
     "Transformed": 0,
     "Deleted": 0,
-    "Added": 16842,
+    "Added": 17091,
     "Roads": 0,
-    "Elements": 781
+    "Elements": 793
   },
   "sounds": [],
   "soundEmitters": 0,

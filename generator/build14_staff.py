@@ -446,8 +446,10 @@ def residence(k, a, b):
         th_b = wall_th - side * _m14.degrees((1.414 + 0.12) / r_b)
         bed(th_b, r_b, F2, yaw_local=yl, duvet_app=th["duvet"], name=sid + " bedroom bed")
         SR_COUNT["beds"] += 1
-        thw = (v1 if side < 0 else v2) - side * _m14.degrees(0.42 / 80.4)
-        put(PH_A["WARDROBE"], thw, 80.4, F2, yaw_local=90.0 * side, name=sid + " wardrobe")
+        # r41: in the bedroom, against its party wall with the master suite (it stood on the suite's side, half inside
+        # the suite's second wardrobe, its doors to the wall)
+        thw = (v1 if side < 0 else v2) + side * _m14.degrees(0.42 / 80.4)
+        put(PH_A["WARDROBE"], thw, 80.4, F2, yaw_local=-90.0 * side, name=sid + " wardrobe")   # r41: its doors to the bedroom
         light(wall_th - side * _m14.degrees(4.5 / r_b), r_b, F2 + 4.6, 800, 8, temp=th["temp"], name=sid + " bedroom light")
     SR_LAYOUT["homes"].append({"id": sid, "a0": a, "a1": b, "theme": th["name"], "door": [round(dlo, 3), round(dhi, 3)],
                                "pool": [pa0, pa1, PR0, PR1], "stairs": {"u": [U0_ST, U1_ST], "v": [v_bot, v_top]},

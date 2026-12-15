@@ -11,6 +11,8 @@
   cp_roulette_ball      the ivory ball (19 mm).
   cp_dealer_button      the poker dealer's button (55 mm, "DEALER").
   cp_puck_on/off        the craps puck (60 mm), white ON / black OFF.
+  cp_roulette_dolly     (r41) roulette's win marker: a turned brass piece (57 mm tall, a 27 mm foot) with a ruby top;
+                        the croupier stands it on the winning number -- on the winning chips when there are some.
 
 Every model's pivot is the middle of its underside (it rests on the felt at its position).
 """
@@ -264,6 +266,43 @@ def ball():
     return "cp_roulette_ball", mesh
 
 
+def lathe_into(mesh, mat, profile, nu=32):
+    """A turned piece: `profile` is (radius, z) from the foot up; the normals follow the profile's slope."""
+    P, N_, tri = [], [], []
+    n = len(profile)
+    for j, (r, z) in enumerate(profile):
+        r0, z0 = profile[max(0, j - 1)]
+        r1, z1 = profile[min(n - 1, j + 1)]
+        dr, dz = r1 - r0, z1 - z0
+        L = math.hypot(dr, dz) or 1.0
+        nr, nz = dz / L, -dr / L                    # outwards from the axis
+        for i in range(nu + 1):
+            th = 2 * math.pi * i / nu
+            P.append((r * math.cos(th), r * math.sin(th), z))
+            N_.append((nr * math.cos(th), nr * math.sin(th), nz))
+    for j in range(n - 1):
+        for i in range(nu):
+            a = j * (nu + 1) + i
+            b = a + nu + 1
+            tri += [(a, a + 1, b), (a + 1, b + 1, b)]
+    mesh.add(mat, P, N_, tri)
+
+
+DOLLY_H = 0.0575
+
+
+def dolly():
+    """Roulette's win marker (r41), standing on its foot at z 0."""
+    mesh = Mesh("cp_roulette_dolly")
+    brass = Material("cp_roulette_dolly_brass", (0.83, 0.66, 0.26), rough=0.28, metal=0.85)
+    ruby = Material("cp_roulette_dolly_ruby", (0.72, 0.05, 0.10), rough=0.12)
+    prof = [(0.0, 0.0), (0.0135, 0.0), (0.0135, 0.0030), (0.0115, 0.0048), (0.0068, 0.0090), (0.0052, 0.0160),
+            (0.0058, 0.0225), (0.0090, 0.0285), (0.0096, 0.0320), (0.0086, 0.0352), (0.0050, 0.0390), (0.0042, 0.0425)]
+    lathe_into(mesh, brass, prof)
+    sphere_into(mesh, ruby, (0, 0, 0.0500), 0.0075, nu=24, nv=12)
+    return "cp_roulette_dolly", mesh
+
+
 def disc_png(text, fg, bg, ring, size=256, sub=None):
     S = size * 4
     img = Image.new("RGB", (S, S), bg)
@@ -313,6 +352,7 @@ def pieces():
                             (0.95, 0.95, 0.93)))
     out.append(lambda: disc("cp_puck_off", 0.030, 0.008, png(disc_png("OFF", (246, 245, 240), (16, 16, 18), (246, 245, 240))),
                             (0.06, 0.06, 0.07)))
+    out.append(dolly)
     return out
 
 

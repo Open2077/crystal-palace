@@ -34,6 +34,8 @@ def main(argv=None):
     ap.add_argument("--name", required=True)
     ap.add_argument("--id", required=True)
     ap.add_argument("--folders", action="append", default=[], help="a project (file name) whose outliner folders are kept")
+    ap.add_argument("--slim", action="store_true", help="r41: leave out what Studio fills in by itself (a mesh's empty "
+                    "NodeReference, Replaces and Materials, an element's null properties): the palace passed 64 MiB without it")
     a = ap.parse_args(argv)
     if "view only" not in a.name:
         sys.exit("the name must say 'view only' (this project has no collisions and must not be saved)")
@@ -69,6 +71,22 @@ def main(argv=None):
                 folders[fid] = f
         entries.update({i: e for i, e in kept.items() if e.get("Folder") in folders})
     merged["Outliner"] = {"Folders": folders, "Entries": entries}
+    if a.slim:
+        def _no_nulls(o):
+            if isinstance(o, dict):
+                return {k: _no_nulls(v) for k, v in o.items() if v is not None}
+            if isinstance(o, list):
+                return [_no_nulls(v) for v in o]
+            return o
+        slim = {}
+        for i, v in merged["Added"].items():
+            v = dict(v)
+            for k, empty in (("NodeReference", ""), ("Replaces", []), ("Materials", [])):
+                if v.get(k) == empty:
+                    del v[k]
+            slim[i] = v
+        merged["Added"] = slim
+        merged["Elements"] = _no_nulls(merged["Elements"])
     proj = {"SchemaVersion": 1, "Id": a.id, "Name": a.name, "ArchiveProfile": "vanilla-content-v1",
             "Sources": sources, "Changes": merged}
     s = json.dumps(proj, separators=(",", ":"))

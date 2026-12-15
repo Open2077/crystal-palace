@@ -18,7 +18,14 @@ Open77 = {
     exports = {
         callSync = function(res, name, def)
             if res ~= "open77_vantaos" or vosState() ~= "running" then error("resource open77_vantaos is not started") end
+            if name == "list" then
+                if NO_LIST then error("no export list") end
+                local out = {}
+                for id, d in pairs(placed) do out[#out + 1] = { id = id, position = d.position, yaw = d.yaw, operator = OPERATOR or 0, viewers = VIEWERS or 0 } end
+                return out
+            end
             if name ~= "place" then error("no export " .. tostring(name)) end
+            PLACE_CALLS = (PLACE_CALLS or 0) + 1
             if def.id == "palace_monitoring_4" and REFUSE_ONE then return nil, "bad_position" end
             placed[def.id] = def
             return def.id
@@ -61,7 +68,28 @@ H.command("cp_vantaos", 0, { "place" })
 H.run(H.now + 100)
 check("r37.3 vantaos: a console refused is logged with the reason; /cp_vantaos says how many stand",
     H.find("vantaos: console palace_monitoring_4 REFUSED by open77_vantaos: bad_position") ~= nil and
-    H.find("vantaos 0%.35%.0: on; open77_vantaos running; 4 of 5 consoles placed %(last: bad_position%)") ~= nil)
+    H.find("vantaos 0%.41%.0: on; open77_vantaos running; 4 of 5 consoles placed %(last: bad_position%)") ~= nil)
+-- r41: a console that stands is left alone; a missing one is put back by the look; /cp_vantaos says more
+REFUSE_ONE = nil
+placed.palace_monitoring_4 = nil                  -- the one refused does not stand
+local calls0 = PLACE_CALLS or 0
+TriggerEvent("onResourceStart", "open77_vantaos")
+H.run(H.now + 1500)
+check("r41 vantaos: asked again while four stand (open77_vantaos's list says so): only the missing one is placed, the rest left alone (logged)",
+    (PLACE_CALLS or 0) == calls0 + 1 and H.find("vantaos: 5 of 5 consoles placed %(open77_vantaos started%); 4 already stood there and were left as they are") ~= nil,
+    { PLACE_CALLS, calls0 })
+placed.palace_monitoring_2 = nil
+VIEWERS = 1
+local calls1 = PLACE_CALLS or 0
+H.run(H.now + 61000)
+check("r41 vantaos: a console gone (taken down behind the palace's back) is put back within a minute, and the look logs who is at them",
+    placed.palace_monitoring_2 ~= nil and (PLACE_CALLS or 0) == calls1 + 1 and H.find("vantaos: 1 console%(s%) gone %-%- putting them back") ~= nil and
+    H.find("vantaos: consoles: 4 of 5 standing, 0 in use, 4 player%(s%) near enough to see a screen") ~= nil, PLACE_CALLS)
+H.command("cp_vantaos", 0, {})
+H.run(H.now + 100)
+check("r41 vantaos: /cp_vantaos says the consoles' state, how often one was put back and that E at a console is the console's",
+    H.find("vantaos 0%.41%.0: on; open77_vantaos running; 5 of 5 consoles placed.*put back 1 time%(s%); at a console E is the console's") ~= nil,
+    H.logs[#H.logs])
 check("r37.3 vantaos: no Lua errors", (H.errors or 0) == 0, H.errors)
 return results
 end

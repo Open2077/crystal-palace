@@ -945,6 +945,27 @@ CrystalPalace.config = {
         enabled = true,
         resource = "open77_vantaos",
         retryMs = 15000,               -- the resource not started yet: tried again this often (8 times)
+        checkMs = 60000,                   -- r41: the consoles are counted this often; a missing one is put back
+    },
+
+    -- r41: the clothing stores (Atelier Crystal in the Galleria, Maison Orbitale in the Grand Hotel's lobby) and the
+    -- palace's clothing spots (server/clothing.lua, client/clothing.lua; the layout's clothing.spots): the stores'
+    -- fitting rooms, the Resort & Spa's changing room, the staff lockers, every penthouse's and staff residence's master
+    -- wardrobe. provider "auto": opx_infinity running -> its own fitting room at ITS spots (deploy/opx/clothing_spots.lua
+    -- lists ours for its config; /cp_clothing opx prints them); else open77_wardrobe_ui running -> a card at each spot,
+    -- E opens Open77's wardrobe; else nothing. Or set "opx", "open77" or "none".
+    clothing = {
+        enabled = true,
+        provider = "auto",
+        command = "cp_clothing",       -- operators: /cp_clothing [status | spots | opx]
+        reach = 2.5,                   -- the card shows (and the server opens) this close to a spot
+        reachDz = 2.5,
+        checkMs = 30000,               -- the provider is looked at again this often (and when either resource starts/stops)
+        opxResource = "opx_infinity",
+        wardrobeResource = "open77_wardrobe_ui",
+        openEvent = "open77:wardrobe_ui:open",   -- what opens Open77's wardrobe in a player's game (its /wardrobe sends it)
+        kinds = { store = true, changing = true, staff = true, home = true },     -- false: no card at that kind of spot
+        staffPermissions = { "crystal_palace.staff", "crystal_palace.admin", "command.cp_go" },   -- the staff lockers
     },
 
     log = {

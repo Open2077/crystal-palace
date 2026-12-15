@@ -789,6 +789,8 @@ exec(open("build37_frames.py").read())  # r37: every lift landing, doorway and s
 exec(open("build372.py").read())        # r37.2: the walkways, the staircases closed, the dome, the desk monitors turned
 exec(open("build373.py").read())        # r37.3: the Sky Studio (the DJ booth out of the dome), the casino's infinity falls
 exec(open("build374.py").read())        # r37.4: the monitoring wall: a picture on every sector screen
+exec(open("build41_shops.py").read())   # r41: two clothing stores (the Galleria, the Grand Hotel's lobby); the clothing spots
+exec(open("build41_speakers.py").read())  # r41: the speakers left inside a lift's portal (r37 framed the landings after r36 hung them)
 exec(open("build36_ncart_occl.py").read())   # r36: no occluder on any project's meshes round the NCART stations (after every build step)
 exec(open("build5_shift.py").read())
 p.save(dst)
@@ -837,3 +839,28 @@ try:
         sys.exit("build5: fix_seats.py --check still finds seats to turn")
 finally:
     _fs39_shutil.rmtree(_fs39_tmp, ignore_errors=True)
+
+# r41: nothing stands in, hangs off or pokes through a wall -- generator/fix_placement.py over every project written
+# above (after the seats: it reads the same files), so a rebuild keeps the sweep: the palms fitted under their ceilings
+# and beside their walls, the paintings and air conditioners back on their walls, the kiosks, lockers and screens out
+# of them, the mansions' stairs out of the party walls, the slabs cut back to the wall sheets. It rewrites the layout
+# next to the main project (the staircases' record, r41.placement). Then --check over them all must find nothing.
+_fp41_tool = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fix_placement.py")
+_fp41_layout = os.path.join(os.path.dirname(os.path.abspath(dst)), os.path.splitext(os.path.basename(dst))[0] + ".layout.json")
+_fp41_tmp = _fs39_tempfile.mkdtemp(prefix="cp_fix_placement_")
+try:
+    print("placement: fix_placement.py over %d projects" % len(_fs39_paths), flush=True)
+    if _fs39_sp.call([sys.executable, _fp41_tool, _fp41_tmp] + _fs39_paths + ["--layout", _fp41_layout]) != 0:
+        sys.exit("build5: fix_placement.py failed -- the projects are as built, the sweep NOT done")
+    for _fp41_name in sorted(os.listdir(_fp41_tmp)):
+        _fp41_to = [q for q in _fs39_paths if os.path.basename(q) == _fp41_name]
+        if len(_fp41_to) != 1:
+            sys.exit("build5: fix_placement.py wrote %s, which is not one of the projects" % _fp41_name)
+        _fs39_shutil.move(os.path.join(_fp41_tmp, _fp41_name), _fp41_to[0])
+        print("placement: %s written" % _fp41_to[0], flush=True)
+    if _fs39_sp.call([sys.executable, _fp41_tool, _fp41_tmp, "--check"] + _fs39_paths) != 0:
+        sys.exit("build5: fix_placement.py --check still finds things to move")
+    if _fs39_sp.call([sys.executable, _fs39_tool, _fp41_tmp, "--check"] + _fs39_paths) != 0:
+        sys.exit("build5: after the placement sweep fix_seats.py --check finds seats to turn")
+finally:
+    _fs39_shutil.rmtree(_fp41_tmp, ignore_errors=True)

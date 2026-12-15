@@ -53,6 +53,11 @@ Open77 = {
             local p = props[id]
             if not p then return false, "unknown_prop" end
             p.pos, p.yaw, p.moves = t.position, t.yaw, p.moves + 1
+            -- r41: a prop turns about all three axes (the dice): the last tilt and how often it was tilted
+            if t.pitch ~= nil or t.roll ~= nil then
+                p.pitch, p.roll = t.pitch or 0, t.roll or 0
+                if math.abs(p.pitch) > 1 or math.abs(p.roll) > 1 then p.tilts = (p.tilts or 0) + 1 end
+            end
             propLog.moved = propLog.moved + 1
             return true
         end,
@@ -180,6 +185,18 @@ for id, p in pairs(props) do
     end
 end
 check("every card and chip lies on the felt (within 1.8 m, at 0.78-0.90 m)", #bad == 0, bad)
+-- r41: the blackjack tables play on the house's own felt: every card lies ON its surface (a millimetre over it, the
+-- next card of a hand a hair higher), every chip stack stands on it -- nothing hangs over the old felt any more
+do
+    local off = {}
+    for _, p in pairs(props) do
+        local dz = p.pos.z - BJ.z
+        if p.model:find("cp_card_") and (dz < K.felt + 0.0005 or dz > K.felt + 0.004) then off[#off + 1] = ("%s z +%.4f"):format(p.model, dz) end
+        if p.model:find("cp_chip_") and (dz < K.felt - 0.0001 or dz > K.felt + 0.15) then off[#off + 1] = ("%s z +%.4f"):format(p.model, dz) end
+    end
+    check(("r41: blackjack's cards lie on the felt's playing surface (%.3f m), its chips stand on it"):format(K.felt),
+        #off == 0 and K.felt == K.print and math.abs(K.card_z - K.felt - 0.001) < 1e-6 and K.chip_z == K.felt, off)
+end
 -- cards slide in from the shoe
 local slid = 0
 for _, p in pairs(props) do if p.model:find("cp_card_") and p.moves > 3 then slid = slid + 1 end end
@@ -266,7 +283,29 @@ check(("the ball rests in the pocket of %d (%.3f m from it), turning with the wh
 check("the wheel and the ball moved every frame of the spin", wheelP.moves > 50 and ballP.moves > 50, { wheelP.moves, ballP.moves })
 server("cp_games:state", snapsByLabel["roulette settle (17)"].state)
 run(400)
-check("the settle: the dolly marks 17, losing chips are gone, winners are paid beside their bets", propCount("cp_puck_on") == 1)
+-- r41: the win marker is the dolly (its own model), stood on the winning chips: on the tallest straight-up stack on 17
+-- when the settle has one, else on the felt in 17's middle
+local settleV = snapsByLabel["roulette settle (17)"].state
+local KR = CC.kind(RO)
+local dollyP
+for _, p in pairs(props) do if p.model:find("cp_roulette_dolly") then dollyP = p end end
+local wantTop, wantX, wantY = KR.chip_z, KR.cells.n17[1], KR.cells.n17[2]
+for n, sv in ipairs(settleV.seats) do
+    for _, b in ipairs(sv.bets or {}) do
+        if b.key == "n17" then
+            local top = KR.chip_z + CC.props.stackHeight(b.amount)
+            local off = KR.seat_offset[n] or { 0, 0 }
+            if top > wantTop then wantTop, wantX, wantY = top, KR.cells.n17[1] + off[1], KR.cells.n17[2] + off[2] end
+        end
+    end
+end
+local dwx, dwy = CC.world(RO, wantX, wantY, 0)
+check("the settle: the dolly marks 17, losing chips are gone, winners are paid beside their bets",
+    propCount("cp_roulette_dolly") == 1 and propCount("cp_puck_on") == 0)
+check(("r41: the dolly stands on the winning chips (%.1f mm of chips on 17), not under them"):format((wantTop - KR.chip_z) * 1000),
+    dollyP and math.abs(dollyP.pos.x - dwx) < 0.002 and math.abs(dollyP.pos.y - dwy) < 0.002
+        and math.abs(dollyP.pos.z - (RO.z + wantTop)) < 0.001 and (dollyP.scale == nil or dollyP.scale.x == 1),
+    dollyP and { dollyP.pos.x - dwx, dollyP.pos.y - dwy, dollyP.pos.z - RO.z, wantTop })
 run(3000)
 check("after the spin the player's own view comes back", cams[cams.active].fov ~= 48)
 server("cp_games:left", { why = "left the table" })
@@ -284,7 +323,15 @@ local rollState = cr.state
 rollState.endsIn = rollState.dice.ms
 server("cp_games:state", rollState)
 run(200)
-check("the throw takes the dice shot", cams[cams.active].fov == 50)
+check("the throw takes the dice shot", cams[cams.active].fov == 46)
+-- r41: the dice shot is close enough to read a die (within 1.3 m of the dice's patch of felt)
+do
+    local KC0 = CC.kind(CR)
+    local px, py, pz = CC.world(CR, (KC0.dice.x0 + KC0.dice.x1) / 2, (KC0.dice.y0 + KC0.dice.y1) / 2, KC0.felt)
+    local c0 = cams[cams.active]
+    local far = math.sqrt((c0.pos.x - px) ^ 2 + (c0.pos.y - py) ^ 2 + (c0.pos.z - pz) ^ 2)
+    check(("r41: the dice shot is %.2f m from the dice (a 42 mm die reads)"):format(far), far < 1.3 and far > 0.7, far)
+end
 run(rollState.dice.ms)
 local dice = {}
 for _, p in pairs(props) do if p.model:find("cp_die_") then dice[#dice + 1] = p end end
@@ -293,10 +340,35 @@ local inBox = #dice == 2
 for _, p in ipairs(dice) do
     local lx = (p.pos.x - CR.x) * math.cos(math.rad(-CR.yaw)) - (p.pos.y - CR.y) * math.sin(math.rad(-CR.yaw))
     local ly = (p.pos.x - CR.x) * math.sin(math.rad(-CR.yaw)) + (p.pos.y - CR.y) * math.cos(math.rad(-CR.yaw))
-    if lx < KC.dice.x0 - 0.01 or lx > KC.dice.x1 + 0.01 or ly < KC.dice.y0 - 0.01 or ly > KC.dice.y1 + 0.01 or p.moves < 10 then inBox = false end
+    -- r41: the second die rests beside the first (up to two dice off it): the patch and that much round it
+    if lx < KC.dice.x0 - 0.09 or lx > KC.dice.x1 + 0.09 or ly < KC.dice.y0 - 0.09 or ly > KC.dice.y1 + 0.09 or p.moves < 10 then inBox = false end
     if math.abs(p.pos.z - (CR.z + KC.felt)) > 0.002 then inBox = false end
 end
 check("two dice (3 and 3) bounce down the table and rest in the landing area on the felt", inBox and propCount("cp_die_3") == 2, #dice)
+-- r41: the dice are drawn big enough to read, tumble in flight and lie flat at rest, apart from each other
+local big, tumbled, flat = #dice == 2, #dice == 2, #dice == 2
+for _, p in ipairs(dice) do
+    if not (p.scale and math.abs(p.scale.x - CC.props.DIE_SCALE) < 1e-6 and p.scale.x == p.scale.y and p.scale.y == p.scale.z) then big = false end
+    if (p.tilts or 0) < 10 then tumbled = false end
+    if math.abs(p.pitch or 99) > 0.001 or math.abs(p.roll or 99) > 0.001 then flat = false end
+end
+check(("r41: the dice are drawn %.1f times their size (%.0f mm)"):format(CC.props.DIE_SCALE, CC.props.DIE * 1000), big and CC.props.DIE > 0.035)
+check("r41: the dice tumble about all three axes in flight and lie flat at rest", tumbled and flat,
+    dice[1] and { dice[1].tilts, dice[1].pitch, dice[1].roll })
+local apart = #dice == 2 and math.sqrt((dice[1].pos.x - dice[2].pos.x) ^ 2 + (dice[1].pos.y - dice[2].pos.y) ^ 2) or 0
+check(("r41: the two dice rest %.0f mm apart (never in one another)"):format(apart * 1000), apart >= CC.props.DIE * 1.25, apart)
+do
+    local worst, out = 9, 0
+    for id = 1, 2000 do
+        local a, b = CC.props.diceRest(KC, id)
+        worst = math.min(worst, math.sqrt((a[1] - b[1]) ^ 2 + (a[2] - b[2]) ^ 2))
+        for _, d_ in ipairs({ a, b }) do
+            if d_[1] < KC.dice.x0 - 0.001 or d_[1] > KC.dice.x1 + 0.075 or d_[2] < KC.dice.y0 - 0.09 or d_[2] > KC.dice.y1 + 0.09 then out = out + 1 end
+        end
+    end
+    check(("r41: 2000 throws: the dice rest at least %.0f mm apart, all in the dice's patch of felt"):format(worst * 1000),
+        worst >= CC.props.DIE * 1.25 and out == 0, { worst, out })
+end
 server("cp_games:state", snapsByLabel["craps point 6"].state)
 run(300)
 local onT, offT = 0, 0
@@ -306,6 +378,15 @@ for _, p in pairs(props) do
     end
 end
 check("the point is 6: the craps table's puck turns ON", onT == 1 and offT == 0, { onT, offT })
+-- r41: the puck is turned a quarter: ON reads from the stools (the table's -x side)
+do
+    local puck
+    for _, p in pairs(props) do
+        if p.model:find("cp_puck_on") and math.sqrt((p.pos.x - CR.x) ^ 2 + (p.pos.y - CR.y) ^ 2) < 2.5 then puck = p end
+    end
+    local turn = puck and ((puck.yaw - CR.yaw + 90) % 360) or 99
+    check("r41: the craps puck reads from the stools' side (turned -90 on the table)", puck and (turn < 0.01 or turn > 359.99), turn)
+end
 server("cp_games:left", { why = "left the table" })
 
 -- ============================================================================================ poker

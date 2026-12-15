@@ -79,9 +79,10 @@ function M.shot(def, seat, mode)
         local wx, wy, wz = CC.world(def, K.wheel.x, K.wheel.y, K.wheel.z)
         return V(wx - dx * 0.38, wy - dy * 0.38, wz + 0.95), V(wx, wy, wz + 0.05), 48
     elseif mode == "dice" and K.dice then
+        -- r41: close enough to read the dice (they come to rest in a patch 30 x 60 cm): 1.1 m off, 46 degrees
         local lx, ly = (K.dice.x0 + K.dice.x1) / 2, (K.dice.y0 + K.dice.y1) / 2
         local px, py, pz = CC.world(def, lx, ly, K.felt)
-        return V(px - dx * 0.9, py - dy * 0.9, pz + 1.55), V(px, py, pz), 50
+        return V(px - dx * 0.62, py - dy * 0.62, pz + 0.92), V(px, py, pz), 46
     end
     -- "seat": over the shoulder, onto the near half of the felt
     local back = def.game == "poker" and 0.55 or 0.42

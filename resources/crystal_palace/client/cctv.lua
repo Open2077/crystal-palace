@@ -17,7 +17,7 @@
 -- Logged as "[crystal_palace] cctv: ..." in the game's Open77 log: the start line (the camera API, the overlay, the
 -- keys, each wall's prompt), every camera shown with what the scripted camera answered, every refusal and loss with its
 -- reason.
-local VERSION = "0.31.0"
+local VERSION = "0.41.0"
 local CAMS = (CrystalPalace.layout and CrystalPalace.layout.cctv and CrystalPalace.layout.cctv.cameras) or {}
 local SCREENS = (CrystalPalace.layout and CrystalPalace.layout.cctv and CrystalPalace.layout.cctv.screens) or {}
 local WALLS = (CrystalPalace.layout and CrystalPalace.layout.cctv and CrystalPalace.layout.cctv.walls) or {}
@@ -324,8 +324,46 @@ local function setPrompt(pr)
     end
 end
 
+-- r41: the VANTA//OS consoles stand on the desks in front of these walls (r37.3: the monitoring office's four, the
+-- maintenance security desk's one), 3.7 to 5.8 m from the walls' prompts -- inside this prompt's 6 m. Both answered E: at
+-- a console E started the CCTV view as well, and the view took the camera off the console ("vanta os isnt working on
+-- the security monitors"); so did every e typed into the console. Now the wall's prompt and its E stay away from a
+-- console: within VOS_REACH of a console's front (where its own "Use the console" prompt answers) the CCTV does not.
+local VOS = (CrystalPalace.config and CrystalPalace.config.vantaos and CrystalPalace.config.vantaos.enabled == false) and {}
+    or ((CrystalPalace.layout and CrystalPalace.layout.vantaos and CrystalPalace.layout.vantaos.stations) or {})
+local VOS_FRONT = 1.6           -- open77_vantaos's promptForward: its prompt stands this far in front of the panel
+local VOS_REACH = 2.7           -- its prompt answers within 2.6 m of that point: the CCTV keeps 2.7 m off it
+local VOS_PTS = {}
+for _, st in ipairs(VOS) do
+    if type(st.x) == "number" and type(st.y) == "number" and type(st.z) == "number" then
+        local r = math.rad(tonumber(st.yaw) or 0)
+        VOS_PTS[#VOS_PTS + 1] = { id = tostring(st.id), x = st.x - math.sin(r) * VOS_FRONT, y = st.y + math.cos(r) * VOS_FRONT, z = st.z }
+    end
+end
+local yielded = nil             -- the console the CCTV last stood back for (logged once per console)
+
+local function atConsole(p)
+    for _, c in ipairs(VOS_PTS) do
+        if math.abs((p.z or 0) - c.z) < 3.0 then
+            local dx, dy = p.x - c.x, p.y - c.y
+            if dx * dx + dy * dy <= VOS_REACH * VOS_REACH then return c end
+        end
+    end
+    return nil
+end
+CrystalPalace.cctvAtConsole = atConsole
+
 -- the nearest wall whose prompt is within reach (and the player in its sectors)
 local function nearWall(p)
+    local con = atConsole(p)
+    if con then
+        if yielded ~= con.id then
+            yielded = con.id
+            log("at the VANTA//OS console %s: the CCTV's prompt and E stand back (the console answers E here)", con.id)
+        end
+        return nil
+    end
+    yielded = nil
     local best, bestD = nil, nil
     for _, pr in ipairs(PROMPTS) do
         if math.abs((p.z or 0) - pr.z) < 3.0 then
@@ -396,6 +434,8 @@ CreateThread(function()
         where[#where + 1] = ("%s at %.1f %.1f %.1f (%d screen(s), %s)"):format(pr.wall, pr.x, pr.y, pr.z, pr.screens,
             #secs > 0 and table.concat(secs, "/") or "T2...")
     end
+    log("vantaos: %d console(s) in front of the CCTV walls; within %.1f m of a console's front the CCTV's prompt and E stand back",
+        #VOS_PTS, VOS_REACH)
     log("%s ready: %d camera(s), the prompt%s %s, scripted cameras %s, the overlay %s, keys %s", VERSION, #CAMS,
         #PROMPTS > 1 and "s" or "", #where > 0 and table.concat(where, "; ") or "nowhere (no screens)",
         camApi() and "available" or "NOT available (no Open77.camera.create)", nativeUi() and "NativeUI" or "not available",

@@ -35,7 +35,36 @@ local function atan2d(dy, dx)
 end
 NC.atan2d = atan2d
 
---- the distance covered tau seconds into a run of d metres (speeding up at a to v, cruising, slowing at a to a stop)
+--- r41 (the owner, 2026-12-14: "i want the ncart train to be smoothed more"): the speed no longer changes in straight
+--- ramps. A straight ramp switches the acceleration on and off at once -- a jolt as the train pulls away, as it reaches
+--- its speed, as it begins to brake and, the one a rider feels most, as it stops. A ramp is an S now: over its first and
+--- last quarter (RAMP_K) the acceleration eases in and out in a straight line, between them it is steady (4/3 of the
+--- old one), so the speed leaves and meets each steady stretch without a corner. The S is symmetric: a ramp covers the
+--- same metres in the same seconds as the straight one, so every run, lift and traverse takes exactly as long as
+--- before (runTime, the timetable, the rides' schedules and the server's watch are untouched); only where the car is
+--- WITHIN a ramp changes (a few metres on a full ramp).
+local RAMP_K = 0.25                                         -- the share of a ramp at each end over which the acceleration eases in / out
+local RAMP_A = 1.0 / (1.0 - RAMP_K)
+local function sStep(x)                                     -- S: the share of the speed x of the way through a ramp
+    if x <= 0.0 then return 0.0 elseif x >= 1.0 then return 1.0 end
+    if x < RAMP_K then return RAMP_A * x * x / (2.0 * RAMP_K) end
+    if x <= 1.0 - RAMP_K then return RAMP_A * (x - RAMP_K / 2.0) end
+    local w = 1.0 - x
+    return 1.0 - RAMP_A * w * w / (2.0 * RAMP_K)
+end
+local function sRamp(x)                                     -- the integral of S from 0 to x (1/2 at x = 1)
+    if x <= 0.0 then return 0.0 elseif x >= 1.0 then return x - 0.5 end
+    if x < RAMP_K then return RAMP_A * x * x * x / (6.0 * RAMP_K) end
+    if x <= 1.0 - RAMP_K then
+        return RAMP_A * (RAMP_K * RAMP_K / 6.0 + (x * x - RAMP_K * RAMP_K) / 2.0 - (RAMP_K / 2.0) * (x - RAMP_K))
+    end
+    local w = 1.0 - x
+    return x - 0.5 + RAMP_A * w * w * w / (6.0 * RAMP_K)
+end
+NC.sStep, NC.sRamp, NC.RAMP_K = sStep, sRamp, RAMP_K
+
+--- the distance covered tau seconds into a run of d metres (speeding up to v over v / a seconds, cruising, slowing to a
+--- stop over as long: r41, in S-shaped ramps)
 local function runDist(d, a, v, tau)
     if tau <= 0 then return 0.0 end
     local ta = v / a
@@ -43,15 +72,15 @@ local function runDist(d, a, v, tau)
     if 2.0 * da >= d then                                   -- too short to reach the speed: up half way, down again
         ta = math.sqrt(d / a)
         local vp = a * ta
-        if tau <= ta then return 0.5 * a * tau * tau end
+        if tau <= ta then return vp * ta * sRamp(tau / ta) end
         local u = math.min(tau - ta, ta)
-        return d / 2.0 + vp * u - 0.5 * a * u * u
+        return d / 2.0 + vp * u - vp * ta * sRamp(u / ta)
     end
     local tc = (d - 2.0 * da) / v
-    if tau <= ta then return 0.5 * a * tau * tau end
+    if tau <= ta then return v * ta * sRamp(tau / ta) end
     if tau <= ta + tc then return da + v * (tau - ta) end
     local u = math.min(tau - ta - tc, ta)
-    return da + v * tc + v * u - 0.5 * a * u * u
+    return da + v * tc + v * u - v * ta * sRamp(u / ta)
 end
 NC.runDist = runDist
 
@@ -390,26 +419,29 @@ function NC.motion(d, v0, v1, vmax, a)
     vc = math.min(vc, math.max(vmax, v0, v1))
     local d1 = math.abs(vc * vc - v0 * v0) / (2.0 * a)
     local d3 = math.abs(vc * vc - v1 * v1) / (2.0 * a)
-    if d1 + d3 > d + 1e-6 then                    -- too short to change speed fully: straight from v0 to v1
+    if d1 + d3 > d + 1e-6 then                    -- too short to change speed fully: from v0 to v1 in one ramp
         local T = (v0 + v1) > 1e-6 and 2.0 * d / (v0 + v1) or 0.0
-        local acc = T > 0 and (v1 - v0) / T or 0.0
         return { T = T, at = function(t)
             t = math.max(0.0, math.min(t, T))
-            return math.min(d, v0 * t + 0.5 * acc * t * t), v0 + acc * t
+            local x = T > 0 and t / T or 1.0
+            return math.min(d, v0 * t + (v1 - v0) * T * sRamp(x)), v0 + (v1 - v0) * sStep(x)
         end }
     end
     local t1 = math.abs(vc - v0) / a
     local t3 = math.abs(vc - v1) / a
     local t2 = vc > 1e-6 and (d - d1 - d3) / vc or 0.0
-    local s1 = vc >= v0 and a or -a
-    local s3 = v1 >= vc and a or -a
     local T = t1 + t2 + t3
+    -- r41: each change of speed an S-shaped ramp over the same seconds (the same metres: see runDist)
     return { T = T, at = function(t)
         t = math.max(0.0, math.min(t, T))
-        if t <= t1 then return v0 * t + 0.5 * s1 * t * t, v0 + s1 * t end
+        if t <= t1 then
+            local x = t1 > 0 and t / t1 or 1.0
+            return v0 * t + (vc - v0) * t1 * sRamp(x), v0 + (vc - v0) * sStep(x)
+        end
         if t <= t1 + t2 then return d1 + vc * (t - t1), vc end
         local u = t - t1 - t2
-        return math.min(d, d1 + vc * t2 + vc * u + 0.5 * s3 * u * u), vc + s3 * u
+        local x = t3 > 0 and u / t3 or 1.0
+        return math.min(d, d1 + vc * t2 + vc * u + (v1 - vc) * t3 * sRamp(x)), vc + (v1 - vc) * sStep(x)
     end }
 end
 
@@ -727,12 +759,25 @@ function NC.joinPlan(lineId, sj, j, Tr, unit)
         local g3 = { kind = "run", line = lineId, s0 = sr, s1 = s1, t0 = t, t1 = t + mf.T, motion = mf }
         return { g1, g2, g3 }, t + mf.T
     end
+    -- r41: the last samples of a run in which the car is as near its end as the straight ramps put it `sec` seconds
+    -- before it (0.5 a sec^2 metres), reckoned from the run itself: the ramps are S-shaped now and the car is over its
+    -- last metres for longer -- the windows below are the same stretch of track as they were
+    local function lastSamples(mf, sec)
+        local m = 0.5 * NC.accel * sec * sec
+        local total = (mf.at(mf.T))
+        local lo, hi = 0.0, mf.T
+        for _ = 1, 40 do
+            local mid = (lo + hi) / 2
+            if total - (mf.at(mid)) > m then lo = mid else hi = mid end
+        end
+        return math.floor((mf.T - lo) / JDT) + 1
+    end
     local best = nil
     local maxW = math.floor(NC.WAIT_MAX / JDT)
     -- express: alone to the destination's platform (its middle at the platform's), clear of train 1 until the ride is
     -- over (and the fade after it)
     local px, nx = profile(mx, NC.ARRIVE_S + 0.5)
-    local nearX = math.floor((NC.ARRIVE_S + 0.5 + 3.0) / JDT)
+    local nearX = math.floor((NC.ARRIVE_S + 0.5) / JDT) + lastSamples(mx, 3.0)
     for w = 0, maxW, 2 do
         if clearFrom(w, px, nx, NC.GAP_M, nearX, NC.GAP_END) then
             local go = T0 + w * JDT
@@ -759,8 +804,9 @@ function NC.joinPlan(lineId, sj, j, Tr, unit)
             local hi = math.min(maxW + math.floor(ln.cycle / JDT), math.floor((Td1 - NC.doorsClose - lead - T0) / JDT))
             if lo <= hi then
                 local pc, nc = profile(mf, 0.0)
+                local nearC = lastSamples(mf, 6.0)
                 for w = lo, hi, 2 do
-                    if clearFrom(w, pc, nc, NC.GAP_M, math.floor(6.0 / JDT)) then
+                    if clearFrom(w, pc, nc, NC.GAP_M, nearC) then
                         local go = T0 + w * JDT
                         local gl, Tc = legsFrom(go, sr + Dc, mf)
                         local Ta = (idx == j) and Tc or NC.nextDwellAt(lineId, 1, Td0 + 0.5, j)

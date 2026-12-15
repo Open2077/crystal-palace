@@ -14,7 +14,7 @@
 -- Logged: the trains coming into and out of view, the prompt, the list, every ride's start, measures and end.
 -- r36.5 (0.31.4): a train's props are removed only beyond DRAW_OUT (800 m), made within DRAW_R (700 m): a train running
 -- along the edge of the view no longer has its six props made and removed again and again.
-local VERSION = "0.31.4"
+local VERSION = "0.41.0"
 local DRAW_R = 700.0                   -- a train's props are made when its middle comes this close to the player (horizontally)
 local DRAW_OUT = 800.0                 -- r36.5: ... and removed only when it is this far (a train along the edge: never made
                                        -- and removed again and again -- six props of the city's NCART units each time)
@@ -551,6 +551,11 @@ local function tmReport(r, final)
             m.offN > 0 and m.offSum / m.offN or 0.0, m.over, m.lag[0], m.lag[1], m.lag[2], m.unmatched,
             r.lagL == 0 and "the same frame's" or (r.lagL == 1 and "the one before" or "two before"), m.stepMax, m.slow, m.frameMax)
     end
+    if r.paceT then
+        log("ride #%s: the ride's time %s: paced, at most %d ms off the clock, %d jump(s) to it", tostring(r.id), head,
+            math.floor((r.paceOff or 0) * 1000 + 0.5), r.paceSnaps or 0)
+        if not final then r.paceOff = 0.0 end
+    end
     if not final then r.tm = tmNew() end
 end
 
@@ -703,8 +708,39 @@ local function rideSounds(r, T)
     F.state, F.station = tr.state, tr.station
 end
 
+--- r41: the ride's time, paced (the palace's ring lines have had this since r35; the owner, 2026-12-14: "i want the ncart
+--- train to be smoothed more"). A game's frames are not all as long as each other -- 80 ms, then 300, then 80 -- and a car
+--- put where the clock says each frame steps 1 m, then 5 m, then 1 m: a stutter on top of the frame rate. The paced time
+--- moves on by the frames' smoothed length (the last ~5 frames') and is pulled toward the clock by a share of the gap --
+--- PACE_GAIN while it is small, up to PACE_GAIN_HI as it nears PACE_KNEE -- so each frame's step is about the same and a
+--- change of frame rate is caught up in a few frames, never with a jump. Beyond PACE_MAX off the clock (a long hitch: a
+--- load, the game minimised) it goes to the clock at once, counted. The car, the view, the body and the sounds take it;
+--- the trains outside keep the clock (they are far and the server's).
+local PACE_GAIN, PACE_GAIN_HI, PACE_KNEE, PACE_MAX, PACE_EMA, PACE_DT_MAX = 0.12, 0.35, 0.4, 0.8, 0.2, 0.5
+local function paceT(r, Tc)
+    local now = nowMs()
+    if not r.paceT then r.paceT, r.paceAt, r.paceSnaps, r.paceOff = Tc, now, 0, 0.0 return Tc end
+    local dt = (now - r.paceAt) / 1000.0
+    r.paceAt = now
+    if dt <= 0.0 then return r.paceT end
+    dt = math.min(dt, PACE_DT_MAX)
+    r.paceDt = r.paceDt and (r.paceDt + PACE_EMA * (dt - r.paceDt)) or dt
+    local T = r.paceT + r.paceDt
+    local gap = Tc - T
+    T = T + (PACE_GAIN + (PACE_GAIN_HI - PACE_GAIN) * math.min(1.0, math.abs(gap) / PACE_KNEE)) * gap
+    if math.abs(Tc - T) > PACE_MAX then
+        T = Tc
+        r.paceSnaps = r.paceSnaps + 1
+    end
+    if T < r.paceT then T = r.paceT end                        -- never back
+    r.paceT = T
+    local off = math.abs(Tc - T)
+    if off > r.paceOff then r.paceOff = off end
+    return T
+end
+
 local function rideFrame(r, C, TV)
-    local T = clockT()
+    local T = paceT(r, clockT())                               -- r41: the paced time
     local okP, p = pcall(CC.rideAt, r.g, r.unit, T)
     if not okP or not p then failed("reckoning the ride", p) return end
     r.pose = p

@@ -45,7 +45,13 @@ RED = Material("spiral light red", (1.0, 0.12, 0.08), rough=0.4, emissive=(1.0, 
 # the straight stairs (both kinds, from the build: build13.py's and build14_staff.py's floating stairs)
 STRAIGHT = {"treads": 24, "rise": 0.252, "run": 1.0 / 3.0, "half": 1.7, "thick": 0.206, "landing_tile": 0.103}
 # the penthouses' party wall in the stair's frame: its middle line x = X0 + SLOPE * (y - Y0), 0.15 m either side
-PH_WALL = {"x0": 2.50, "y0": 0.1267, "slope": -0.0701, "half": 0.15}
+PH_WALL = {"x0": 2.50, "y0": 0.1267, "slope": -0.0701, "half": 0.15,
+           # r41: what the wall is in the game -- two thin sheets back to back (the wall module is one sheet at its
+           # local y = 0.2: NCWE's rays land there from both sides), not a 0.3 m solid. Measured in the stair's frame
+           # in all 35 mansions: the nearer sheet at x = SHEET0 + SHEET_SLOPE * y (the other 4 mm behind it). The
+           # steps and the soffit stop CLEAR short of it; carried "into the wall's middle" they stood 0.18 m out of
+           # the wall in the mansion next door, the soffit (one straight prism) 0.73 m at the top of the flight.
+           "sheet0": 2.3542, "sheet_slope": -0.07037, "clear": 0.005}
 # the server room's stair (layout r15.server_room: the stair and the landing, the platform's radius and height)
 SPIRAL = {"a0": -56.0, "a1": 5.8891120478863925, "r0": 10.7, "r1": 13.0, "steps": 40, "rise": 0.20025,
           "landing": [5.8891120478863925, 21.11105148227873], "platform_r": 10.4, "platform_z": 8.01}
@@ -199,16 +205,18 @@ def straight(key, sides, wall=None, P=STRAIGHT):
     # the end plate at the landing's edge: under the last tread's back to the landing's tile (the 25th riser too)
     block(m, RISER, -H + 0.002, H - 0.002, Y1, Y1 + 0.02, zb(Y1), F2 - P["landing_tile"] + 0.004)
     if wall is not None:
-        # the steps carried on into the party wall: each tread's own height, from its line to the wall's middle
-        xc = lambda y: wall["x0"] + wall["slope"] * (y - wall["y0"])
+        # the steps carried on to the party wall: each tread's own height, from its line to the wall's sheet (r41: to
+        # the sheet's nearer end across the step, 5 mm short -- the wall runs 4 degrees off the flight)
+        xc = lambda y: wall["sheet0"] + wall["sheet_slope"] * y - wall["clear"]
         for s in range(1, N + 1):
             y0, y1 = (s - 1) * G - 0.005, s * G + 0.005
-            x_out = max(xc(y0), xc(y1)) + 0.02
+            x_out = min(xc(y0), xc(y1))
             top = s * R
             prism_x(m, GRAPHITE, [(y0, max(0.0, zb(y0))), (y1, max(0.0, zb(y1))), (y1, top), (y0, top)], H - 0.01, x_out)
-        # under the wall's blocks: the soffit carried to the wall too
+        # under the wall's blocks: the soffit as far as the wall comes at the top of the flight (the blocks' own
+        # undersides close the rest: they reach down to the soffit's line)
         prism_x(m, SOFFIT, [(y_zs0, 0.0), (Y1, zs(Y1)), (Y1, zb(Y1)), (y_zb0, 0.0)], H - 0.01,
-                max(xc(0.0), xc(Y1)) + 0.02)
+                min(xc(0.0), xc(Y1)))
     return m
 
 

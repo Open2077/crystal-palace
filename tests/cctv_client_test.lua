@@ -118,7 +118,7 @@ local function stand(x, y, z) me.x, me.y, me.z = x, y, z end
 
 H.run(H.now + 500)
 check("r28b.2 cctv client: the start line names the cameras, the prompt's place, the camera API, the overlay and the keys",
-    H.find("cctv: 0%.31%.0 ready: " .. #CAMS .. " camera%(s%), the prompts dome at %-15%d+%.%d %d+%.%d 154%d%d%.%d %(6 screen%(s%), "
+    H.find("cctv: 0%.41%.0 ready: " .. #CAMS .. " camera%(s%), the prompts dome at %-15%d+%.%d %d+%.%d 154%d%d%.%d %(6 screen%(s%), "
         .. "T2/T2M/T2S%); maintenance at %-150%d%d%.%d 104%d%d%.%d 149%d%d%.%d %(6 screen%(s%), MT%), scripted cameras "
         .. (NOCAM and "NOT available %(no Open77%.camera%.create%)" or "available") .. ", the overlay NativeUI, keys E ok, RIGHT ok, LEFT ok, BACKSPACE ok") ~= nil,
     H.logs[#H.logs])
@@ -132,10 +132,11 @@ H.run(H.now + 600)
 press("cp_cctv_watch")
 check("r28b.2 cctv client: away from the dome's screens: no prompt, and E asks nothing", #live("cctv-prompt") == 0 and #asks == 0)
 -- in front of the CCTV screens: the prompt (Watch the CCTV, E); E asks the server to start
-stand(sx + nx * 3.0, sy + ny * 3.0, sz - 2.135)     -- the dome's floor (r29: 25 m higher), 2.135 m under the screens
+-- (r41: 1.2 m in front of them -- 3 m in front is a VANTA//OS console's desk now, where the console answers E)
+stand(sx + nx * 1.2, sy + ny * 1.2, sz - 2.135)     -- the dome's floor (r29: 25 m higher), 2.135 m under the screens
 H.run(H.now + 600)
 local pr = live("cctv-prompt")[1]
-check("r28b.2 cctv client: 3 m in front of the CCTV screens: the prompt shows (Watch the CCTV, the E key) in front of them",
+check("r28b.2 cctv client: 1.2 m in front of the CCTV screens: the prompt shows (Watch the CCTV, the E key) in front of them",
     pr ~= nil and pr.opts.presentation.label == "Watch the CCTV" and pr.opts.presentation.key == "E" and
     math.abs(pr.opts.position.x - (sx + nx * 0.6)) < 0.01 and math.abs(pr.opts.position.z - (sz - 0.75)) < 0.01, pr and pr.opts)
 press("cp_cctv_watch")
@@ -228,7 +229,7 @@ check("r28b.2 cctv client: close: the avatar shown again, the overlay down, the 
     H.find("cctv: view closed %(they left %(key%)%): 3 camera%(s%) shown this session, 1 refused, 1 lost") ~= nil,
     (select(2, H.find("view closed"))))
 -- in front of the screens again: the prompt comes back
-stand(sx + nx * 3.0, sy + ny * 3.0, sz - 2.135)     -- the dome's floor (r29: 25 m higher), 2.135 m under the screens
+stand(sx + nx * 1.2, sy + ny * 1.2, sz - 2.135)     -- the dome's floor (r29: 25 m higher), 2.135 m under the screens
 H.run(H.now + 600)
 check("r28b.2 cctv client: back at the screens after leaving: the prompt again", #live("cctv-prompt") == 1)
 
@@ -257,6 +258,54 @@ check("r36 cctv client: off the maintenance level (4 m up): no prompt", #live("c
 stand(mx + mnx * 8.0, my + mny * 8.0, mz - 1.4)
 H.run(H.now + 600)
 check("r36 cctv client: 8 m from the maintenance wall: no prompt", #live("cctv-prompt") == 0)
+-- r41: the VANTA//OS consoles stand in front of the CCTV walls; at a console the CCTV's prompt and E stand back
+local vst = (CrystalPalace.layout.vantaos or {}).stations or {}
+check("r41 cctv client: the layout's five VANTA//OS consoles are known here (the monitoring office's four, the security desk's)",
+    #vst == 5 and type(CrystalPalace.cctvAtConsole) == "function", #vst)
+local function front(st)
+    local r = math.rad(st.yaw)
+    return st.x - math.sin(r) * 1.6, st.y + math.cos(r) * 1.6, st.z
+end
+local sec
+for _, st in ipairs(vst) do if st.id == "palace_security_1" then sec = st end end
+local fx, fy, fz = front(sec)
+local d41 = math.sqrt((fx - (mx + mnx * 0.6)) ^ 2 + (fy - (my + mny * 0.6)) ^ 2)
+check(("r41 cctv client: the security desk's console front is %.2f m from the maintenance wall's prompt: inside its 6 m, where E started the CCTV too"):format(d41),
+    d41 < 6.0 and d41 > 2.7, { fx, fy })
+stand(fx, fy, fz)
+H.run(H.now + 600)
+local b41 = countAsks("crystal_palace:cctv:ask", "start")
+press("cp_cctv_watch")
+check("r41 cctv client: at the security desk's VANTA//OS console: no CCTV prompt, and E asks the CCTV nothing (the console's own prompt answers E)",
+    #live("cctv-prompt") == 0 and countAsks("crystal_palace:cctv:ask", "start") == b41)
+stand(fx - 2.0 * mnx, fy - 2.0 * mny, fz)          -- 2 m nearer the wall: still within the console's 2.6 m
+H.run(H.now + 600)
+press("cp_cctv_watch")
+check("r41 cctv client: 2 m from the console's front towards the wall: still the console's", #live("cctv-prompt") == 0 and
+    countAsks("crystal_palace:cctv:ask", "start") == b41)
+stand(mx + mnx * 2.0, my + mny * 2.0, mz - 1.4)    -- 2 m in front of the wall: the CCTV's again
+H.run(H.now + 600)
+press("cp_cctv_watch")
+check(("r41 cctv client: 2 m in front of the maintenance wall (%.2f m from the console's front): the CCTV's prompt is back and E starts it"):format(
+    math.sqrt((mx + mnx * 2.0 - fx) ^ 2 + (my + mny * 2.0 - fy) ^ 2)),
+    #live("cctv-prompt") == 1 and countAsks("crystal_palace:cctv:ask", "start") == b41 + 1)
+H.run(H.now + 300)
+local dome41, bad41 = 0, {}
+for _, st in ipairs(vst) do
+    if st.id ~= "palace_security_1" then
+        local x, y, z = front(st)
+        stand(x, y, z)
+        H.run(H.now + 600)
+        local n0 = countAsks("crystal_palace:cctv:ask", "start")
+        press("cp_cctv_watch")
+        if #live("cctv-prompt") == 0 and countAsks("crystal_palace:cctv:ask", "start") == n0 then dome41 = dome41 + 1 else bad41[#bad41 + 1] = st.id end
+    end
+end
+check("r41 cctv client: at each of the monitoring office's four consoles (3.7 to 5.8 m from the dome wall's prompt): no CCTV prompt, E asks nothing",
+    dome41 == 4, bad41)
+stand(sx + nx * 0.8, sy + ny * 0.8, sz - 2.135)
+H.run(H.now + 600)
+check("r41 cctv client: at the dome's wall itself the CCTV's prompt still shows", #live("cctv-prompt") == 1)
 check("r28b.2 cctv client: no errors", (H.errors or 0) == 0, H.errors)
 return results
 end

@@ -570,6 +570,19 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
                               "refusal logged)", "vantaos_server_test.lua", ("shared/config.lua", "server/main.lua", "server/vantaos.lua")),
                              ("server vantaos r37.3 (open77_vantaos started late: the consoles wait, then placed)",
                               "vantaos_server_test.lua", ("shared/config.lua", "server/main.lua", "server/vantaos.lua")),
+                             ("server clothing r41 (the clothing spots with Open77's wardrobe: E at a spot opens it for that "
+                              "player -- too far, no such spot, the staff lockers, a penthouse's wardrobe, the wardrobe stopped; "
+                              "/cp_clothing)", "clothing_server_test.lua", ("shared/config.lua", "server/main.lua", "server/clothing.lua")),
+                             ("server clothing r41 (opx_infinity runs: its own fitting room at its own spots -- nothing of "
+                              "Open77's opens; /cp_clothing opx and deploy/opx/clothing_spots.lua in its SPOTS form)",
+                              "clothing_server_test.lua", ("shared/config.lua", "server/main.lua", "server/clothing.lua")),
+                             ("server clothing r41 (no wardrobe on the server: nothing opens, said)",
+                              "clothing_server_test.lua", ("shared/config.lua", "server/main.lua", "server/clothing.lua")),
+                             ("server clothing r41 (open77_wardrobe_ui started late: the change told to every game, then opened)",
+                              "clothing_server_test.lua", ("shared/config.lua", "server/main.lua", "server/clothing.lua")),
+                             ("client clothing r41 (the clothing spots' cards: none before the server's word, none with "
+                              "opx_infinity, the card and E with Open77's wardrobe, walked away, a penthouse, a nearer card wins, "
+                              "none)", "clothing_client_test.lua", ("client/seats.lua", "client/clothing.lua")),
                              ("server studio r37.4 (the Sky Studio: down at the start, its sector off; staff call it at the call "
                               "point -- refusals; walked off its place before it rises; up; sent down, walked out first, sinks; "
                               "/cp_studio)", "studio_server_test.lua", ("shared/config.lua", "server/main.lua", "server/studio.lua")),
@@ -679,6 +692,9 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
         lua.execute("FLIGHTS_MODE = 'nocamera'")
     if "vantaos r37.3" in title and "started late" in title:
         lua.execute("VANTAOS_MODE = 'late'")
+    if title.startswith("server clothing r41"):   # r41: which wardrobe the server has
+        lua.execute("CLOTHING_MODE = '%s'" % ("opx" if "opx_infinity runs" in title else "none" if "no wardrobe" in title else
+                                              "late" if "started late" in title else "open77"))
     if "spawn menu" in title and "without NativeUI" in title:     # r36
         lua.execute("SPAWN_CLIENT_MODE = 'noui'")
     if "vanilla watch" in title and "never see the trains" in title:   # r36.5
@@ -754,6 +770,9 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
         logname = "server-opera-test.log"
     if "seats r37.3" in title:                # r37.3: the benches and the stools
         logname = title.split(" ")[0] + "-seats-test.log"
+    if "clothing r41" in title:               # r41: the clothing spots
+        logname = title.split(" ")[0] + "-clothing" + ("-opx" if "opx_infinity runs" in title else "-none" if "no wardrobe" in title
+                                                       else "-late" if "started late" in title else "") + "-test.log"
     if "food r37.3" in title:                 # r37.3: the Food Hall's vendors
         logname = title.split(" ")[0] + "-food" + ("-noprovider" if "not running" in title else "") + "-test.log"
     if "flights r37.3" in title:              # r37.3: Orbital Air's flights

@@ -462,8 +462,16 @@ local reusedN = 0
 for _, l in ipairs(H.logs) do
     if l:find("ride #5%d: train %d+ of the .- comes into view .-%(a parked train's, none made%)") then reusedN = reusedN + 1 end
 end
-check("r35 ride31: the trains that come into view while riding take a parked train's props (logged) -- no new spawns in "
-    .. "the 12 s of uneven frames", reusedN >= 1 and trainMade() == made0, { reused = reusedN, made = trainMade() - made0 })
+-- r41: which trains come round during a ride moved with the S-shaped ramps (r40's run had train 2 come into view twice
+-- within 16 ms in ride #53, the second time from the parked set -- that is what counted here); the parked sets' reuse is
+-- checked at the platforms (the trains coming into view there say "a parked train's, none made"), here: no new spawns
+local parkedSeen = 0
+for _, l in ipairs(H.logs) do
+    if l:find("comes into view .-%(a parked train's, none made%)") then parkedSeen = parkedSeen + 1 end
+end
+check("r35 ride31: no new train is made in the 12 s of uneven frames (" .. reusedN .. " came into view from a parked set while "
+    .. "riding, " .. parkedSeen .. " in this run in all)", trainMade() == made0 and parkedSeen >= 1,
+    ("reused %d, made %d, parked sets reused in the run %d"):format(reusedN, trainMade() - made0, parkedSeen))
 deliver("crystal_palace:ncart:release", { id = 55, why = "arrived", place = true })
 H.run(H.now + 800)
 deliver("crystal_palace:ncart:ride", { op = "end", id = 55, why = "arrived" })

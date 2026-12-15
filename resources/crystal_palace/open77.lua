@@ -1,5 +1,5 @@
 resource "crystal_palace"
-version "0.40.0"
+version "0.41.0"
 auto_start true
 
 -- The station's geometry (shared/station.lua, generated with the world build) runs on both sides: the server logs and
@@ -51,6 +51,8 @@ server_script "server/opera.lua"
 server_script "server/seats.lua"
 server_script "server/food.lua"
 server_script "server/vantaos.lua"
+-- r41: the clothing stores and the clothing spots (Open77's wardrobe or opx_infinity's fitting room, whichever runs)
+server_script "server/clothing.lua"
 server_script "server/brendan_lines.lua"
 server_script "server/brendan_voice.lua"
 server_script "server/brendan.lua"
@@ -78,6 +80,7 @@ client_script "client/maps.lua"
 client_script "client/brendan.lua"
 client_script "client/vanilla.lua"            -- r36: the quest tracker, the radioport, the metro gates' prompts off
 client_script "client/spawn.lua"              -- r36: the spawn menu (the server offers it on every join)
+client_script "client/clothing.lua"           -- r41: a card at each clothing spot when the server has Open77's wardrobe
 client_script "client/music.lua"              -- r36: the palace's music (a hidden YouTube player; the staff's panel)
 client_script "client/studio.lua"             -- r37.4: the Sky Studio drawn here, raised and lowered on the server's clock
 client_script "client/djbooth.lua"            -- r37: the DJ booth's three screens (r37.4: world screens riding the studio)

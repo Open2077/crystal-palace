@@ -216,6 +216,55 @@ check("r33 city: the rider's car: at the start by the boarding platform, at the 
     and math.abs(pa.floorZ - (pa.z - CC.FLOOR_DROP)) < 1e-6)
 check("r33 city: seats: 28 a car, 56 a train; slot 15 is the left side's first", CC.SEATS_CAR == 28 and CC.SEATS_TRAIN == 56 and
     select(1, CC.seatSlot(15)) == -1 and select(2, CC.seatSlot(15)) == 0)
+-- r41 city: the ramps are S-shaped ("i want the ncart train to be smoothed more"): the same metres in the same seconds, no
+-- jolt at either end of a ramp
+do
+    local RD, a, v = CC.runDist, CC.accel, CC.speed
+    local function straight(d, tau)                          -- the ramps as they were (straight)
+        if tau <= 0 then return 0.0 end
+        local ta = v / a
+        local da = 0.5 * a * ta * ta
+        if 2.0 * da >= d then
+            ta = math.sqrt(d / a)
+            local vp = a * ta
+            if tau <= ta then return 0.5 * a * tau * tau end
+            local u = math.min(tau - ta, ta)
+            return d / 2.0 + vp * u - 0.5 * a * u * u
+        end
+        local tc = (d - 2.0 * da) / v
+        if tau <= ta then return 0.5 * a * tau * tau end
+        if tau <= ta + tc then return da + v * (tau - ta) end
+        local u = math.min(tau - ta - tc, ta)
+        return da + v * tc + v * u - 0.5 * a * u * u
+    end
+    local worst, back, ends, off, accS, accE, peak = 0.0, 0, 0.0, 0.0, 0.0, 0.0, 0.0
+    for _, d in ipairs({ 12.0, 60.0, 400.0, 2500.0 }) do
+        local ta = v / a
+        local T = (a * ta * ta >= d) and 2.0 * math.sqrt(d / a) or (d / v + v / a)
+        local h, prev = T / 4000.0, 0.0
+        for i = 1, 4000 do
+            local x = RD(d, a, v, i * h)
+            if x < prev - 1e-9 then back = back + 1 end
+            worst = math.max(worst, math.abs(x - straight(d, i * h)))
+            if i >= 2 and i <= 3999 then
+                local acc = (RD(d, a, v, (i + 1) * h) - 2.0 * x + RD(d, a, v, (i - 1) * h)) / (h * h)
+                peak = math.max(peak, math.abs(acc))
+            end
+            prev = x
+        end
+        ends = math.max(ends, math.abs(RD(d, a, v, T) - d), math.abs(RD(d, a, v, T + 5.0) - d))
+        off = math.max(off, math.abs(RD(d, a, v, T / 2.0) - d / 2.0))
+        accS = math.max(accS, 2.0 * RD(d, a, v, 0.1) / 0.01)                 -- the acceleration over the first 0.1 s
+        accE = math.max(accE, 2.0 * (d - RD(d, a, v, T - 0.1)) / 0.01)       -- ... and over the last
+    end
+    check(("r41 city ramps: a run still ends on its metres in its seconds (%.6f m off at most), is half way at half time (%.6f m "
+        .. "off), never goes back"):format(ends, off), ends < 1e-6 and off < 1e-6 and back == 0, { ends, off, back })
+    check(("r41 city ramps: it pulls away and stops without a jolt: the acceleration over the first and the last 0.1 s is %.3f and "
+        .. "%.3f m/s2 (a straight ramp: %.2f at once); %.2f at the most in a ramp (4/3 of it); within a ramp the car is at most "
+        .. "%.1f m from where the straight ramp put it"):format(accS, accE, a, peak, worst),
+        accS < 0.15 * a and accE < 0.15 * a and peak < 1.34 * a + 0.01 and peak > 1.2 * a and worst > 0.5 and
+        worst < 0.03 * v * v / a + 0.01, { accS, accE, peak, worst })
+end
 return results
 end
 

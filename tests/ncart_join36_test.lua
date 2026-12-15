@@ -129,7 +129,7 @@ check(("r36 ncart join: both ways onto the other line are used: express %d, coup
     (kinds.express or 0) > n / 5 and (kinds.couple or 0) > n / 10, kinds)
 check(("r36 ncart join: the car stands at the other line's signal at most %.1f s, %.1f s on average (r30..r35: until that "
     .. "line's train passed, up to a whole cycle: 4 to 6.5 min)"):format(maxWait, sumWait / math.max(1, waits)),
-    maxWait <= 12.0 and sumWait / waits < 4.0, maxWait)
+    maxWait <= 15.0 and sumWait / waits < 4.0, maxWait)      -- r41: 12 -> 15 s (the S-shaped ramps: 13.7 s at most)
 check(("r36 ncart join: the rest of a wait is taken up by a slower run down the spur and a slower lift (%d ride(s); the "
     .. "slowest spur %.1f m/s, lift %.1f m/s)"):format(nSlowed, slowestSpur, slowestLift),
     nSlowed > n / 20 and slowestSpur >= NC.SLOW_SPUR - 1e-6 and slowestLift >= NC.SLOW_LIFT - 1e-6, { nSlowed, slowestSpur, slowestLift })
@@ -142,6 +142,55 @@ check("r36 ncart join: the rider is told: onto the line; the stations passed (ex
     #badMarks == 0, badMarks)
 check(("r36 ncart join: within the server's budget: at most %.2f M instructions a schedule (%.2f M on average; an entry has 10 M)")
     :format(maxInstr / 1e6, sumInstr / math.max(1, n) / 1e6), dbg == nil or maxInstr < 2.5e6, maxInstr)
+-- r41 ncart: the ramps are S-shaped ("i want the ncart train to be smoothed more"): the same metres in the same seconds, no
+-- jolt at either end of a ramp
+do
+    local RD, a, v = NC.runDist, NC.accel, NC.speed
+    local function straight(d, tau)                          -- the ramps as they were (straight)
+        if tau <= 0 then return 0.0 end
+        local ta = v / a
+        local da = 0.5 * a * ta * ta
+        if 2.0 * da >= d then
+            ta = math.sqrt(d / a)
+            local vp = a * ta
+            if tau <= ta then return 0.5 * a * tau * tau end
+            local u = math.min(tau - ta, ta)
+            return d / 2.0 + vp * u - 0.5 * a * u * u
+        end
+        local tc = (d - 2.0 * da) / v
+        if tau <= ta then return 0.5 * a * tau * tau end
+        if tau <= ta + tc then return da + v * (tau - ta) end
+        local u = math.min(tau - ta - tc, ta)
+        return da + v * tc + v * u - 0.5 * a * u * u
+    end
+    local worst, back, ends, off, accS, accE, peak = 0.0, 0, 0.0, 0.0, 0.0, 0.0, 0.0
+    for _, d in ipairs({ 12.0, 60.0, 400.0, 2500.0 }) do
+        local ta = v / a
+        local T = (a * ta * ta >= d) and 2.0 * math.sqrt(d / a) or (d / v + v / a)
+        local h, prev = T / 4000.0, 0.0
+        for i = 1, 4000 do
+            local x = RD(d, a, v, i * h)
+            if x < prev - 1e-9 then back = back + 1 end
+            worst = math.max(worst, math.abs(x - straight(d, i * h)))
+            if i >= 2 and i <= 3999 then
+                local acc = (RD(d, a, v, (i + 1) * h) - 2.0 * x + RD(d, a, v, (i - 1) * h)) / (h * h)
+                peak = math.max(peak, math.abs(acc))
+            end
+            prev = x
+        end
+        ends = math.max(ends, math.abs(RD(d, a, v, T) - d), math.abs(RD(d, a, v, T + 5.0) - d))
+        off = math.max(off, math.abs(RD(d, a, v, T / 2.0) - d / 2.0))
+        accS = math.max(accS, 2.0 * RD(d, a, v, 0.1) / 0.01)                 -- the acceleration over the first 0.1 s
+        accE = math.max(accE, 2.0 * (d - RD(d, a, v, T - 0.1)) / 0.01)       -- ... and over the last
+    end
+    check(("r41 ncart ramps: a run still ends on its metres in its seconds (%.6f m off at most), is half way at half time (%.6f m "
+        .. "off), never goes back"):format(ends, off), ends < 1e-6 and off < 1e-6 and back == 0, { ends, off, back })
+    check(("r41 ncart ramps: it pulls away and stops without a jolt: the acceleration over the first and the last 0.1 s is %.3f and "
+        .. "%.3f m/s2 (a straight ramp: %.2f at once); %.2f at the most in a ramp (4/3 of it); within a ramp the car is at most "
+        .. "%.1f m from where the straight ramp put it"):format(accS, accE, a, peak, worst),
+        accS < 0.15 * a and accE < 0.15 * a and peak < 1.34 * a + 0.01 and peak > 1.2 * a and worst > 0.5 and
+        worst < 0.03 * v * v / a + 0.01, { accS, accE, peak, worst })
+end
 return results
 end
 return T
