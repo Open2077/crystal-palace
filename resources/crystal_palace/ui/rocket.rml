@@ -1,0 +1,50 @@
+<rml>
+<head>
+    <title>Orbital Air</title>
+    <link type="text/rcss" href="nui://open77/open77.rcss"/>
+    <style>
+        body, #root { width: 100%; height: 100%; pointer-events: none; }
+        /* the picture's veils: the clouds, the entry's glow, space (client/rocket.lua animates their opacity); the words over them */
+        #glow, #white, #black { position: absolute; left: 0dp; top: 0dp; width: 100%; height: 100%; opacity: 0; pointer-events: none; }
+        #glow { background-color: #ff7a2e; }
+        #white { background-color: #eef4fa; }
+        #black { background-color: #000000; }
+        /* the countdown's last ten seconds, large */
+        #big { position: absolute; left: 0dp; right: 0dp; top: 21%; text-align: center; font-family: "Chakra Petch"; font-size: 150dp;
+               color: #f2f6f8; }
+        /* the strip along the bottom */
+        #strip { position: absolute; left: 0dp; right: 0dp; bottom: 46dp; align-items: center; }
+        #box { width: 700dp; background-color: #07101cd9; padding: 11dp 20dp 12dp 20dp; border-top-width: 3dp; border-color: #7fd8ff; }
+        #line { flex-direction: row; align-items: center; }
+        #brand { font-family: "Chakra Petch"; font-size: 15dp; color: #f2f6f8; letter-spacing: 3dp; margin-right: 14dp; }
+        #left { font-family: "Roboto Mono"; font-size: 13dp; color: #7fd8ff; letter-spacing: 1dp; flex: 1; }
+        #right { font-family: "Roboto Mono"; font-size: 13dp; color: #c9a45c; letter-spacing: 1dp; }
+        #text { display: block; font-family: "Chakra Petch"; font-size: 24dp; color: #f2f6f8; letter-spacing: 1dp; margin-top: 4dp; }
+        #sub { display: block; font-family: "Chakra Petch"; font-size: 14dp; color: #9ac7dc; margin-top: 1dp; }
+        #bar { height: 5dp; background-color: #1b2a3d; margin-top: 9dp; }
+        #fill { height: 5dp; background-color: #7fd8ff; }
+        #keys { display: block; font-family: "Roboto Mono"; font-size: 11dp; color: #9aa6b4; letter-spacing: 2dp; margin-top: 7dp; }
+    </style>
+</head>
+<body data-model="rocket">
+<div id="root">
+    <div id="glow"></div>
+    <div id="white"></div>
+    <div id="black"></div>
+    <div id="big" data-if="big != ''">{{big}}</div>
+    <div id="strip" class="col" data-if="mode == 'ride'">
+        <div id="box" class="col">
+            <div id="line">
+                <span id="brand">ORBITAL AIR</span>
+                <span id="left">{{left}}</span>
+                <span id="right">{{right}}</span>
+            </div>
+            <span id="text">{{text}}</span>
+            <span id="sub" data-if="sub != ''">{{sub}}</span>
+            <div id="bar"><div id="fill" data-style-width="pct + '%'"></div></div>
+            <span id="keys" data-if="keys != ''">{{keys}}</span>
+        </div>
+    </div>
+</div>
+</body>
+</rml>

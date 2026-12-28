@@ -10,11 +10,12 @@
 --   1. pays it (server/money.lua: the RP framework's account; refused with the reason when it cannot),
 --   2. the hand scan: the player holds a hand up to the desk's scanner (config.flights.gesture) while the menu scans it
 --      (scanMs), IDENTITY CONFIRMED,
---   3. the launch: the player's game shows the launch from the pad (config.flights.pad) -- the camera on the pad, the
---      thrust, the craft climbing into the sky, a fade -- and says when it is over (at the latest launchMaxMs),
---   4. the arrival: the server takes them aboard a shuttle cabin docked at the Sky Port and sits them in a seat
---      (server/shuttle.lua's booked arrival) -- their game shows the ship at its dock from outside, then them in their
---      seat. E stands them up; they walk out through the cabin's airlock onto the Sky Deck.
+--   3. the flight (r42): the rocket ride itself (server/rocket.lua, client/rocket.lua) -- the player in a window seat of the
+--      rocket on NCX's mount, the countdown, the lift-off, the climb over Night City, orbit, the docking at the Sky Port; E
+--      stands them up in the docked cabin, and they walk out through its airlock onto the Sky Deck. (r37.3..r41 showed the
+--      launch from a camera by the pad: further than 250 m from the player, which Open77 refuses, so it was never seen.)
+--   4. a game that cannot fly the ride: the server takes them aboard a shuttle cabin docked at the Sky Port and sits them in
+--      a seat (server/shuttle.lua's booked arrival). E stands them up.
 -- A flight that cannot board after it was paid for is refunded (refundOnFail). One booking at a time per player,
 -- cooldownMs between flights. Logged: every menu, booking, payment, scan, launch, arrival, refund and refusal with the
 -- booking's number; /cp_flights prints the bookings and the last flights.
@@ -27,21 +28,13 @@ local cfg = CrystalPalace.config
 local fcfg = cfg.flights or {}
 local log, notify, fmtPos = CrystalPalace.log, CrystalPalace.notify, CrystalPalace.fmtPos
 local MONEY = CrystalPalace.money
-local VERSION = "0.40.0"
+local VERSION = "0.42.0"
 
 local DESK = fcfg.desk
 local enabled = fcfg.enabled ~= false and type(DESK) == "table" and type(DESK.x) == "number"
 local REACH = tonumber(fcfg.reach) or 2.6
 local SCAN_MS = math.max(500, math.floor(tonumber(fcfg.scanMs) or 3000))
-local LAUNCH_MAX = math.max(5000, math.floor(tonumber(fcfg.launchMaxMs) or 30000))
 local COOLDOWN = math.max(0, math.floor(tonumber(fcfg.cooldownMs) or 30000))
--- r40: the rocket the launch shows and where it is watched from (config.flights.rocket, .launchView), as the games get them
-local function xyz(t) return type(t) == "table" and type(t.x) == "number" and type(t.y) == "number" and type(t.z) == "number" end
-local ROCKET = (xyz(fcfg.rocket) and type(fcfg.rocket.model) == "string" and fcfg.rocket.model ~= "") and {
-    model = fcfg.rocket.model, appearance = type(fcfg.rocket.appearance) == "string" and fcfg.rocket.appearance or nil,
-    x = fcfg.rocket.x, y = fcfg.rocket.y, z = fcfg.rocket.z, yaw = tonumber(fcfg.rocket.yaw) or 0.0 } or nil
-local VIEW = xyz(fcfg.launchView) and { x = fcfg.launchView.x, y = fcfg.launchView.y, z = fcfg.launchView.z,
-    fov = math.max(10, math.min(90, tonumber(fcfg.launchView.fov) or 45)) } or nil
 local DEFAULT_PRICE = math.max(0, math.floor(tonumber(fcfg.defaultPrice) or 250))   -- r39: a class without a price
 local CLASSES = {}
 for _, c in ipairs(fcfg.classes or {}) do
@@ -126,10 +119,11 @@ local function menu(pid)
 end
 
 -- ------------------------------------------------------------------ a booking, step by step
-local function board(b)
-    if bookings[b.player] ~= b or b.stage ~= "launch" then return end
+--- the way without the ride (r37.3): straight aboard a shuttle docked at the Sky Port
+local function board(b, why)
+    if bookings[b.player] ~= b then return end
     b.stage = "boarding"
-    log("flights #%d: player %d's launch is over (%s): boarding a shuttle at the Sky Port", b.n, b.player, b.launchedBy or "?")
+    log("flights #%d: player %d boards a shuttle docked at the Sky Port (%s)", b.n, b.player, tostring(why))
     if type(CrystalPalace.shuttleArrive) ~= "function" then
         stats.failed = stats.failed + 1
         result(b.player, false, "Orbital Air: no shuttle on this server.")
@@ -149,12 +143,9 @@ local function board(b)
             stats.arrived = stats.arrived + 1
             b.stage = "aboard"
             local dock = aboard and aboard.dock or 1
-            local cabin = aboard and aboard.cabin or nil
             log("flights #%d: player %d is aboard dock %d's shuttle%s", b.n, b.player, dock,
                 aboard and aboard.seat and (", seat " .. aboard.seat) or "")
-            TriggerClientEvent("crystal_palace:flights:arrived", b.player, { n = b.n, ok = true, dock = dock, seat = aboard and aboard.seat,
-                cabin = cabin and { x = cabin.x, y = cabin.y, z = cabin.z, heading = cabin.heading } or nil,
-                axis = CrystalPalace.layout and CrystalPalace.layout.axis or nil })
+            TriggerClientEvent("crystal_palace:flights:arrived", b.player, { n = b.n, ok = true, dock = dock, seat = aboard and aboard.seat })
             notify(b.player, "success", b.class.id == "first" and "Welcome aboard, first class. You have arrived at the Crystal Palace."
                 or "You have arrived at the Crystal Palace. E to stand up; the airlock is at the front of the cabin.", 8000)
             finish(b, "arrived (dock " .. dock .. ")", false)
@@ -167,20 +158,31 @@ local function board(b)
     end
 end
 
+--- the flight: the rocket ride
 local function launch(b)
     if bookings[b.player] ~= b then return end
-    b.stage = "launch"
+    b.stage = "flying"
     b.launchAt = GetGameTimer()
-    log("flights #%d: player %d's hand scanned: the launch (their game's camera on the pad, %d s at most)", b.n, b.player,
-        LAUNCH_MAX / 1000)
-    TriggerClientEvent("crystal_palace:flights:launch", b.player, { n = b.n, pad = fcfg.pad, class = b.class.label,
-        maxMs = LAUNCH_MAX, rocket = ROCKET, view = VIEW })              -- r40: the rocket and where it is watched from
-    SetTimeout(LAUNCH_MAX, function()
-        if bookings[b.player] == b and b.stage == "launch" then
-            b.launchedBy = "the server's time limit"
-            board(b)
-        end
-    end)
+    local RR = CrystalPalace.rocketRide
+    if not (RR and RR.on("booked")) then return board(b, "the rocket ride is off") end
+    log("flights #%d: player %d's hand scanned: aboard the rocket", b.n, b.player)
+    TriggerClientEvent("crystal_palace:flights:launch", b.player, { n = b.n, class = b.class.label })
+    local ok, why = RR.fly(b.player, "up", { from = ("flight #%d, %s"):format(b.n, b.class.label),
+        onArrive = function(info)
+            if bookings[b.player] ~= b then return end
+            stats.arrived = stats.arrived + 1
+            log("flights #%d: player %d is at the Sky Port, seat %s", b.n, b.player, tostring(info and info.seat))
+            if b.class.id == "first" then notify(b.player, "success", "Orbital Air: welcome to the Crystal Palace, first class.", 6000) end
+            finish(b, "arrived (dock " .. tostring(info and info.dock or 1) .. ")", false)
+        end,
+        onFail = function(reason) board(b, "the ride is not flown here: " .. tostring(reason)) end,
+        onLost = function(reason)
+            if bookings[b.player] ~= b then return end
+            stats.failed = stats.failed + 1
+            result(b.player, false, "Orbital Air: the flight failed (" .. tostring(reason) .. ").")
+            finish(b, "the flight failed: " .. tostring(reason), true)
+        end })
+    if not ok then board(b, "the ride refused them: " .. tostring(why)) end
 end
 
 local function book(pid, msg)
@@ -263,16 +265,6 @@ RegisterNetEvent("crystal_palace:flights:book", function(msg)
     book(pid, type(msg) == "table" and msg or {})
 end)
 
-RegisterNetEvent("crystal_palace:flights:launched", function(msg)
-    local pid = tonumber(source)
-    local b = pid and bookings[pid]
-    if not b or b.stage ~= "launch" then return end
-    if type(msg) == "table" and tonumber(msg.n) and tonumber(msg.n) ~= b.n then return end
-    b.launchedBy = ("the game (%.1f s%s)"):format((GetGameTimer() - (b.launchAt or b.started)) / 1000,
-        type(msg) == "table" and msg.why and (", " .. tostring(msg.why):sub(1, 60)) or "")
-    board(b)
-end)
-
 AddEventHandler("playerDropped", function()
     local pid = tonumber(source)
     if not pid then return end
@@ -305,10 +297,9 @@ end, true)
 if enabled then
     local cl = {}
     for _, c in ipairs(CLASSES) do cl[#cl + 1] = ("%s %d"):format(c.label, c.price) end
-    log("flights %s: the Orbital Air desk at %s (E within %.1f m): %s; paid from %s; the hand scan %.1f s, the launch %d s at most",
-        VERSION, fmtPos(DESK), REACH, table.concat(cl, ", "), MONEY and MONEY.describe() or "?", SCAN_MS / 1000, LAUNCH_MAX / 1000)
-    log("flights %s: the launch shows %s%s", VERSION, ROCKET and ("Orbital Air's rocket on the mount at " .. fmtPos(ROCKET)) or
-        "no rocket (config.flights.rocket): the fire and the smoke only", VIEW and (", watched from " .. fmtPos(VIEW)) or "")
+    log("flights %s: the Orbital Air desk at %s (E within %.1f m): %s; paid from %s; the hand scan %.1f s, then %s",
+        VERSION, fmtPos(DESK), REACH, table.concat(cl, ", "), MONEY and MONEY.describe() or "?", SCAN_MS / 1000,
+        CrystalPalace.rocketRide and CrystalPalace.rocketRide.on("booked") and "the rocket ride" or "straight aboard at the Sky Port")
 else
     log("flights %s: off (%s)", VERSION, fcfg.enabled == false and "config.flights.enabled = false" or "no desk or classes in the config")
 end

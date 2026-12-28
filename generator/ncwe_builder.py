@@ -204,6 +204,12 @@ class Project:
         # compact). r20: also without the properties Studio writes at their default value (ncwe_trim level 2, -12 MiB on
         # r18: the export of the trimmed project held the same 101 files, SHA-1 for SHA-1).
         import ncwe_trim
+        # r42: a mesh is known to Studio's export by its path's hash: a path changed without it would ship the old mesh
+        memo = {}
+        for o in self.d["Changes"]["Added"].values():
+            m = o.get("Mesh") or {}
+            if m.get("Path") and m["Hash"] != (memo.get(m["Path"]) or memo.setdefault(m["Path"], fnv1a64(m["Path"]))):
+                raise SystemExit("%s: its mesh's hash is not its path's: %s" % (o.get("Name"), m["Path"]))
         self.trimmed = ncwe_trim.trim(self.d, 2)
         data = ncwe_trim.compact(self.d)
         self.saved_bytes = len(data)

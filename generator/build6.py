@@ -595,13 +595,13 @@ for i, (s0, s1, kind) in enumerate(OFFICE):
         chord_wall(P(s0 + 0.12, 432.0), P(s1 - 0.12, 432.0), FL + 1.1, [(GLASS, 2.0)], (-outw(m)[0], -outw(m)[1]),
                    name="cash cage glass", coll_top=FL + 3.2)
         box_polar(m, 432.3, FL, FL + 1.1, chord(432.2, s1 - s0) - 0.3, 0.8, "cash cage counter collision")
-        for lx in (-3.0, -1.8, -0.6, 0.6, 1.8, 3.0):
+        for lx in (-1.65, -0.45, 0.75, 1.95, 3.15, 4.35):     # r42: beside the outer wall's pilaster (-126 deg), not in it
             put(LOCKER, m, 436.55, FL, lx=lx, name="cash cage locker")
         put(CHAIR_CORPO, m, 433.4, FL, yaw_local=180.0, lx=-1.5, name="cashier chair")
         put(CHAIR_CORPO, m, 433.4, FL, yaw_local=180.0, lx=1.5, name="cashier chair")
         light(m, 432.0, FL + 3.0, 700, 6, color=GOLD, name="cash cage glow")
     else:   # staff room: lockers, a lounge, a kitchen counter, a table
-        for lx in (-3.6, -2.4, -1.2, 0.0):
+        for lx in (-4.35, -0.75):              # r42: either side of the pilaster (-124.5 deg); three of four stood in it
             put(LOCKER, m, 436.55, FL, lx=lx, name="staff locker")
         box_polar(m, 436.5, FL, FL + 1.8, 9.0, 0.5, "staff lockers collision")
         lounge(m + math.degrees(2.0 / 433.0), 433.0, FL, 90.0, "staff room lounge")

@@ -2,15 +2,15 @@
   "generator": "NCWE Studio",
   "project": "Crystal Palace - NCART",
   "projectId": "29d5b2e1-6f4c-4a9d-8e32-3a7c0d1f2b29",
-  "exportedUtc": "2026-12-15T22:41:12.3144783+00:00",
+  "exportedUtc": "2026-12-28T08:24:00.4828054+00:00",
   "game": "2.51",
   "archiveXl": "1.28.0",
   "resource": "crystal_palace_ncart",
-  "version": "1.0.10",
+  "version": "1.0.11",
   "requiredMod": "crystal_palace_ncart-assets",
   "package": "dist/crystal-palace-ncart.zip",
-  "sha256": "a3b8119dcc922a994226c97f23f27c8b1aae8bab53efd15096c765df4b41ac08",
-  "bytes": 906837,
+  "sha256": "cbb2c04f6ed0f4440a139f382493b6ab833065e9e3d469f2d0061092133ce121",
+  "bytes": 1763538,
   "entries": [
     "archive/pc/mod/ncwe_29d5b2e16f4c4a9d8e323a7c0d1f2b29.archive",
     "archive/pc/mod/ncwe_29d5b2e16f4c4a9d8e323a7c0d1f2b29.archive.xl"
@@ -18,9 +18,9 @@
   "changes": {
     "Transformed": 0,
     "Deleted": 0,
-    "Added": 15475,
+    "Added": 17667,
     "Roads": 0,
-    "Elements": 1726
+    "Elements": 1689
   },
   "sounds": [],
   "soundEmitters": 0,

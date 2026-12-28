@@ -657,7 +657,9 @@ sculpture(*P(85.3, 418.0), FU, "exotic_a", 85.3 + 90.0, "U6 Grand Hotel lobby")
 # the wheel rooms
 wall_frame(-105.0, +1, 266.0, D2_Z, "land", 2.2, "gold", "W2 Galleria")
 wall_frame(-75.0, -1, 266.0, D2_Z, "land", 2.2, "gold", "W2 Galleria")
-wall_frame(-75.0, -1, 280.0, D2_Z, "tall", 1.6, "gold", "W2 Galleria")
+# (r42: at r 285.5, on the wall beside the doorway to the casino. It hung at r 280 from before that doorway, r 274..282,
+# was there (r20): over the glass beside the door and 28 cm into the door itself)
+wall_frame(-75.0, -1, 285.5, D2_Z, "tall", 1.6, "gold", "W2 Galleria")
 sculpture(*P(-100.0, 273.0), D2_Z, "crane_b", -100.0 + 90.0, "W2 Galleria")
 sculpture(*P(-92.0, 254.3), D3_Z, "organic_a", -92.0 + 90.0, "W3 Sky Garden")
 sculpture(*P(-88.0, 254.3), D3_Z, "organic_b", -88.0 + 90.0, "W3 Sky Garden")

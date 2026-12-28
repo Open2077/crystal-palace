@@ -1,5 +1,6 @@
--- Crystal Palace (client): NCART's platforms and cars come alive (r31) -- the platform screen doors' leaves, the station
--- boards' countdown, the screens in the rider's car, the game's own NCART sounds; and the trains' doors on the server's word.
+-- Crystal Palace (client): NCART's platforms and cars come alive (r31) -- the platform screen doors' leaves, the screens in
+-- the rider's car, the game's own NCART sounds; and the trains' doors on the server's word. (The stations' departure boards
+-- are client/ncart_board.lua's since r42.)
 --
 --   * The doors (crystal_palace:ncart:doors): the server sends every change of every station's doors (its train, open /
 --     closing / closed, its time of the change, the moment the train leaves); this game asks for them all when it starts
@@ -12,11 +13,9 @@
 --     the train's doors open (NC.doorTimes: a second after it stops) and shut over LEAF_S when they start to close
 --     (doorsClose before it leaves) -- timed from the moment the server says the train leaves, on the server's clock, so
 --     every game moves them together.
---   * The boards: the station's two boards (r34: the game's own NCART timetable devices again in the world package) get a
---     panel each with this game's own page on it (Open77.screens + the NativeUI document ui/ncart_board.rml): the line, the
---     next train's countdown, its doors, the one after, the clock. The car: while riding, the car's interior's screens show
---     the next stop and the time to it (ui/ncart_car.rml). r34: each screen is watched until it draws (else the web page
---     web/ncart_screen.html instead; else the panels go and the station's own boards show -- never a black board).
+--   * The car: while riding, the car's interior's screens show the next stop and the time to it (Open77.screens + the
+--     NativeUI document ui/ncart_car.rml). r34: the screen is watched until it draws (else the web page
+--     web/ncart_screen.html instead; else the car's own screens show).
 --   * The sounds: the game's own NCART sounds -- Wwise events read from the installed game's 2.x metro files (the metro
 --     quest phases and scenes, the audio metadata; WolvenKit CLI on the owner's PC, 2026-12-01): the city trains' running
 --     sound (v_metro_default_traffic_01_start / _stop) on every train near the player, played on a small prop moving with
@@ -26,7 +25,7 @@
 --     _browse, _select_destination_and_close, _close). A wrong name is silent in the game -- the log says what was played.
 --
 -- Logged as "[crystal_palace] ncart fx: ..." in the game's Open77 log; /cp_ncart_fx prints the state.
-local VERSION = "0.31.0"
+local VERSION = "0.42.0"
 local NC = CrystalPalace and CrystalPalace.ncart
 local CLK = CrystalPalace and CrystalPalace.clock
 local CFG = (CrystalPalace and CrystalPalace.config and CrystalPalace.config.ncart) or {}
@@ -35,12 +34,9 @@ local SC = type(Open77) == "table" and Open77.screens or nil
 local SFX = type(Open77) == "table" and Open77.sfx or nil
 local VFX = type(Open77) == "table" and Open77.vfx or nil
 
-local LEAF_R, LEAF_DZ = 75.0, 8.0          -- the leaves and the boards of the nearest station this close (and up or down)
+local LEAF_R, LEAF_DZ = 75.0, 8.0          -- the leaves of the nearest station this close (and up or down)
 local LEAF_S = 1.2                         -- a leaf's slide, open or shut (s)
 local GLASS = "base\\environment\\architecture\\common\\int\\int_mlt_jp_arasaka_a\\int_mlt_jp_arasaka_a_glass_wall_a_h600_l600.mesh"
-local BOARD_SCREEN = "base\\environment\\decoration\\electronics\\devices\\monitor_device\\monitor_device_c_screen_a.mesh"
-local BOARD_W, BOARD_H = 1280, 536         -- the board's page (the panel is 1.396 x 0.585 m)
-local BOARD_R = 45.0                       -- a station's boards drawn while one of them is this close (height counts double)
 local CAR_W, CAR_H = 1280, 400
 local SND_R = 200.0                        -- a train's running sound while its middle is this close
 local EMIT_MODEL = "base\\environment\\architecture\\common\\int\\int_mlt_jp_arasaka_a\\int_mlt_jp_arasaka_a_floor_a_l600.mesh"
@@ -57,8 +53,8 @@ local EV = {                               -- the game's own NCART sounds (see t
 for k, v in pairs(type(CFG.soundEvents) == "table" and CFG.soundEvents or {}) do if type(v) == "string" then EV[k] = v end end
 
 local FX = { doors = {}, stats = { heard = 0, all = 0, late = { n = 0, sum = 0, min = math.huge, max = -math.huge },
-             off = 0, leaves = 0, leafMoves = 0, boards = 0, sounds = 0, soundFails = 0, emitters = 0, resolved = 0,
-             screens = 0 }, station = nil, leaves = {}, boardProps = {}, emit = {}, ride = nil }
+             off = 0, leaves = 0, leafMoves = 0, sounds = 0, soundFails = 0, emitters = 0, resolved = 0,
+             screens = 0 }, station = nil, leaves = {}, emit = {}, ride = nil }
 CrystalPalace.ncartFx = FX
 local soundsOn = CFG.sounds ~= false
 local screensOn = CFG.screens ~= false
@@ -194,18 +190,6 @@ local function stationNear(px, py, pz)
     return best, bd
 end
 
---- the station with a board nearest (px, py, pz), within BOARD_R (its platform's two, a penthouse hall's one)
-local function boardStationNear(px, py, pz)
-    local best, bd = nil, math.huge
-    for sid, st in pairs(NC.stations) do
-        for _, b in ipairs(st.def.boards or {}) do
-            local d = math.sqrt((px - b.x) ^ 2 + (py - b.y) ^ 2 + (2.0 * (pz - b.z)) ^ 2)
-            if d <= BOARD_R and d < bd then best, bd = sid, d end
-        end
-    end
-    return best, bd
-end
-
 -- ------------------------------------------------------------------ the leaves
 -- r35: the leaves are made once and kept: a station's leaves go in by being parked far out in space (LEAF_PARK m east of
 -- the station) and the next station takes them back -- no new entities at every station a ride passes (a hitch at a low
@@ -311,22 +295,22 @@ local function leavesStep(sid, T)
     FX.leafOpen = open
 end
 
--- ------------------------------------------------------------------ the boards and the car's screens
+-- ------------------------------------------------------------------ the car's screens
 -- r34 (the owner, 2026-12-01: "the ncart tv is now showing a black page"): a world screen shows black until its source
 -- draws into it, and black is all it shows when the game never takes the picture (Open77.screens: "a screen with no
 -- source, or whose page is hidden or still loading, shows black"; a source that draws nothing is cleared to black once).
 -- r31 put its panel up and never looked. Now every screen is watched (Open77.screens.list: its state and how many pictures
 -- went into it) from the moment it is put on a panel:
---   * live with pictures (the source draws): it stays -- "the boards' screen is live" in the log;
---   * live but no picture after SRC_WAIT_MS: the NativeUI document draws nothing here -- the same board as a web page
+--   * live with pictures (the source draws): it stays -- "the car's screen is live" in the log;
+--   * live but no picture after SRC_WAIT_MS: the NativeUI document draws nothing here -- the same as a web page
 --     (web/ncart_screen.html, WebUI) is tried instead, once;
---   * never live after LIVE_WAIT_MS (the game never took the picture: its state and detail logged): the panels go, the
---     station's own board shows (its own NCART device again, in the world package since r34) -- and this game puts up
---     no more screens until the resource restarts (the car's screens neither): never a black board.
+--   * never live after LIVE_WAIT_MS (the game never took the picture: its state and detail logged -- game build 2.51 never
+--     does): the car's own screens show, and this game puts up no more screens until the resource restarts.
+-- r42: the stations' boards are no screens any more (client/ncart_board.lua).
 local SRC_WAIT_MS = 5000       -- live, and no picture from its source this long after: the other source
 local LIVE_WAIT_MS = 15000     -- never live this long after it was put on a panel: the screens fail on this game
 local WATCH_MS = 500
-local B = { board = nil, car = nil, off = nil, okOnce = false }
+local B = { car = nil, off = nil, okOnce = false }
 FX.screens = B
 
 local function uiApi() return type(Open77) == "table" and type(Open77.ui) == "table" and type(Open77.ui.create) == "function" end
@@ -429,16 +413,13 @@ local function screenDetach(sr, target)
     if #sr.targets == 0 then sr.watchAt, sr.liveAt, sr.u0 = nil, nil, nil end
 end
 
-local boardsIn, carScreenOff
+local carScreenOff
 --- the screens fail on this game: every panel gives its own look back, no more screens until the resource restarts
 local function screensFail(sr, why)
     sr.verdict, sr.why = "failed", why
     B.off = ("%s screen: %s"):format(sr.what, why)
-    log("%s -- the screens are off on this game: the station's own boards and the car's own screens show (until the "
-        .. "resource restarts)", B.off)
-    if B.board then screenDetach(B.board) end
+    log("%s -- the screens are off on this game: the car's own screens show (until the resource restarts)", B.off)
     if B.car then screenDetach(B.car) end
-    if boardsIn then boardsIn("the screens failed") end
     if FX.ride and carScreenOff then carScreenOff(FX.ride) end
 end
 
@@ -499,16 +480,6 @@ local function screenWatch(sr)
     end
 end
 
-boardsIn = function(why)
-    for _, id in ipairs(FX.boardProps) do
-        if B.board then screenDetach(B.board, { localProp = id }) end
-        pcall(PR.remove, id)
-    end
-    if #FX.boardProps > 0 then log("the boards' panels of %s go in (%s)", tostring(FX.boardStation), why) end
-    FX.boardProps = {}
-    FX.boardStation = nil
-end
-
 local function chunksNote(target, what)
     if type(SC.chunks) ~= "function" then return end
     local ok, list, why = pcall(SC.chunks, target)
@@ -519,39 +490,6 @@ local function chunksNote(target, what)
     else
         log("%s: its mesh chunks not told yet (%s)", what, tostring(ok and why or list))
     end
-end
-
-local function boardsOut(sid)
-    if not screensOn or B.off then return end
-    if not screensApi() then once("noscreens", "no Open77.screens / NativeUI in this game: the boards stay the station's own") return end
-    if not B.board and not B.boardWhy then
-        local sr, why = makeScreen("board", "the station boards'", "ui/ncart_board.rml", BOARD_W, BOARD_H,
-            { line = "", color = "#E8B04A", clock = "", station = "", next = "--:--", now = false, state = "", closing = false,
-              away = false, after = "", pct = 0, foot = "" })
-        B.board, B.boardWhy = sr, why
-        if not sr then log("the station boards' screen could not be made: %s", tostring(why)) return end
-    end
-    if not B.board then return end
-    local st = NC.stations[sid]
-    for i, b in ipairs(st.def.boards or {}) do
-        local yaw = tonumber(b.yaw) or 0.0
-        local r = math.rad(yaw)
-        local x, y = b.x - math.cos(r) * 0.004, b.y - math.sin(r) * 0.004   -- 4 mm in front of the board's own panel
-        local ok, id, why = pcall(PR.create, { model = BOARD_SCREEN, position = { x = x, y = y, z = b.z }, yaw = yaw,
-                                               collision = false })
-        if ok and id then
-            FX.boardProps[#FX.boardProps + 1] = id
-            local okA, whyA = screenAttach(B.board, { localProp = id })
-            if not okA then log("board %d of %s: the screen would not attach: %s", i, sid, tostring(whyA)) end
-        else
-            once("boardprop", "a board's panel could not be made: %s", tostring(ok and why or id))
-        end
-    end
-    FX.boardStation = sid
-    FX.boardChunks = FX.boardProps[1] and { at = nowMs() + 3000, id = FX.boardProps[1], sid = sid } or nil
-    FX.stats.boards = FX.stats.boards + 1
-    log("%s's boards show this game's countdown: %d panel(s)%s", sid, #FX.boardProps,
-        B.board.verdict == "live" and "" or " (the screen watched until it draws)")
 end
 
 local function mmss(s)
@@ -566,42 +504,6 @@ local function clockText()
     if not t or t < 1e9 then return "" end
     local d = math.floor(t) % 86400
     return ("%02d:%02d"):format(d // 3600, (d % 3600) // 60)
-end
-
-local function boardsStep(sid, T, server)
-    if not B.board or FX.boardStation ~= sid then return end
-    screenWatch(B.board)
-    if FX.boardChunks and nowMs() >= FX.boardChunks.at then       -- r34: told once the panel had time to come in
-        chunksNote({ localProp = FX.boardChunks.id }, ("board 1 of %s"):format(FX.boardChunks.sid))
-        FX.boardChunks = nil
-    end
-    if FX.boardStation ~= sid then return end                     -- the watch took the boards in
-    local st = NC.stations[sid]
-    local ln = NC.lines[st.line]
-    local k, state, L, src = FX.doorsAt(sid, T)
-    local w, wk = NC.nextArrival(sid, T)
-    w = w or 0
-    local nextTxt, now, stTxt, closing, away
-    -- r32: which track (a double line's B -- the far track -- said on the board)
-    local function farOf(kk) return (ln and ln.double and kk and kk ~= 1) and "  ·  FAR TRACK" or "" end
-    if k and state then
-        nextTxt, now = "NOW", true
-        if state == "open" then stTxt = ("DOORS OPEN  %d s%s"):format(math.max(0, math.floor((L - NC.doorsClose) - T)), farOf(k))
-        else stTxt, closing = "DOORS CLOSING" .. farOf(k), true end
-    else
-        nextTxt, now = mmss(w), false
-        stTxt, away = (w <= 25 and "ARRIVING" or "ON ITS WAY") .. farOf(wk), w > 25
-    end
-    local dwNow = (k and NC.dwellOf(st.line, k)) or (wk and NC.dwellOf(st.line, wk)) or NC.dwell
-    local after = NC.nextArrival(sid, T + (k and ((L or T) - T) or w) + dwNow + 1.0)
-    local afterT = after and ((k and ((L or T) - T) or w) + dwNow + 1.0 + after) or nil
-    local pct = (ln and ln.headway and ln.headway > 0) and math.floor(math.max(0, math.min(1, 1 - w / ln.headway)) * 100) or 0
-    if k then pct = 100 end
-    screenSet(B.board, { line = (ln and ln.name or ""):upper(), color = ln and ln.color or "#E8B04A", clock = clockText(),
-        station = st.name, next = nextTxt, now = now, state = stTxt, closing = closing == true, away = away == true,
-        after = afterT and ("THEN  " .. mmss(afterT)) or "", pct = pct,
-        foot = ("CRYSTAL PALACE TRANSIT  ·  %s"):format(server and (src == "server" and "DOORS ON THE PALACE'S WORD"
-            or "THE PALACE'S CLOCK") or "LOCAL CLOCK") })
 end
 
 --- the car's screens while riding: the next stop and the time to it
@@ -844,7 +746,7 @@ function FX.rideEnd(r, why)
 end
 
 -- ------------------------------------------------------------------ every step near the stations (and in the ride)
-local lastBoard = 0
+local function board() return CrystalPalace.ncartBoard end                       -- r42: client/ncart_board.lua
 --- px, py, pz: the player (or the rider's car); own: the ride's own trains (their running sound is the car's own)
 function FX.step(px, py, pz, T, server, own)
     if not NC or not NC.ok or not px then return end
@@ -854,19 +756,18 @@ function FX.step(px, py, pz, T, server, own)
         if sid and PR then leavesOut(sid) end
         FX.leafOpen = nil
     end
-    local bsid = boardStationNear(px, py, pz)
-    if bsid ~= FX.boardStation then
-        if FX.boardStation then boardsIn("the player moved on") end
-        if bsid and PR then boardsOut(bsid) lastBoard = 0 end
-    end
     if sid then leavesStep(sid, T) end
-    if bsid and nowMs() - lastBoard >= 500 then lastBoard = nowMs() boardsStep(bsid, T, server) end
+    local BD = board()
+    if BD then
+        local ok, err = pcall(BD.step, px, py, pz, T, server)
+        if not ok then once("board", "the departure boards' step failed: %s", tostring(err)) end
+    end
     soundsStep(px, py, pz, T, own)
 end
 
 function FX.away(why)
     leavesIn(why, true)                                           -- r35: away from the stations: removed for good
-    boardsIn(why)
+    if board() then pcall(board().away, why) end
     for key, e in pairs(FX.emit) do emitterIn(e, why) FX.emit[key] = nil end
 end
 
@@ -880,12 +781,12 @@ end
 
 function FX.describe()
     local L = FX.stats.late
-    return ("%s: doors heard %d (snapshots %d; late by %s; %d over a second), leaves %d out (%d moves) at %s, boards at %s "
-        .. "(screens made %d; the boards' %s, the car's %s%s), sounds %d played (%d refused), emitters %d (resolved %d), %d now")
+    return ("%s: doors heard %d (snapshots %d; late by %s; %d over a second), leaves %d out (%d moves) at %s, "
+        .. "screens made %d (the car's %s%s), sounds %d played (%d refused), emitters %d (resolved %d), %d now")
         :format(VERSION,
         FX.stats.heard, FX.stats.all, L.n > 0 and ("%.3f s on average, %.3f..%.3f"):format(L.sum / L.n, L.min, L.max) or "-",
-        FX.stats.off, FX.stats.leaves, FX.stats.leafMoves, tostring(FX.leafStation), tostring(FX.boardStation),
-        FX.stats.screens, screenWord(B.board, B.boardWhy and "refused"), screenWord(B.car, B.carWhy and "refused"),
+        FX.stats.off, FX.stats.leaves, FX.stats.leafMoves, tostring(FX.leafStation),
+        FX.stats.screens, screenWord(B.car, B.carWhy and "refused"),
         B.off and ("; off: " .. B.off) or "", FX.stats.sounds, FX.stats.soundFails, FX.stats.emitters, FX.stats.resolved,
         (function() local n = 0 for _ in pairs(FX.emit) do n = n + 1 end return n end)())
 end
@@ -910,7 +811,6 @@ end)
 AddEventHandler("onResourceStop", function(name)
     if name ~= GetCurrentResourceName() then return end
     FX.away("the resource stopped")
-    if B.board and B.board.id and SC then pcall(SC.destroy, B.board.id) end
     if B.car and B.car.id and SC then pcall(SC.destroy, B.car.id) end
 end)
 

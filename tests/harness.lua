@@ -43,10 +43,22 @@ function H.run(untilMs)
             H.errors = (H.errors or 0) + 1
         elseif coroutine.status(best.co) ~= "dead" then
             H.seq = H.seq + 1
-            H.tasks[#H.tasks + 1] = { co = best.co, at = H.now + (tonumber(ms) or 0), seq = H.seq }
+            -- r42: "frame" (H.frameWaits' Wait(0)): until the game's next frame (H.frame)
+            H.tasks[#H.tasks + 1] = { co = best.co, at = ms == "frame" and math.huge or H.now + (tonumber(ms) or 0), seq = H.seq }
         end
     end
     if untilMs > H.now then H.now = untilMs end
+end
+
+-- r42: a game drawn frame by frame: after H.frameWaits() a Wait(0) waits for the next frame, as in the game, and H.frame(ms)
+-- is a frame ms long: every script waiting for it runs once, with whatever else came due in it
+function H.frameWaits()
+    function Wait(ms) if (tonumber(ms) or 0) <= 0 then return coroutine.yield("frame") end return coroutine.yield(ms) end
+end
+function H.frame(ms)
+    local t = H.now + ms
+    for _, k in ipairs(H.tasks) do if k.at == math.huge then k.at = t end end
+    H.run(t)
 end
 
 function AddEventHandler(name, fn)

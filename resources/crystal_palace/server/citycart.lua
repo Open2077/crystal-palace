@@ -15,7 +15,10 @@
 --     out --, seen, solid and free again; a change waits there for the next leg's train;
 --   * E twice in the train: skips to the leg's stop. A rider who leaves the station before the train comes, or the
 --     server, ends the journey. Every step is logged; /cp_city on the console lists the trains and the riders.
-local VERSION = "0.31.0"
+-- r42: a server that runs open77_ncart (this system as a resource of its own, further on: its smoother rides, its stations'
+-- departure boards) has its trains instead: this copy stands back while that resource runs -- no trains, no card, no rides,
+-- each game told with the clock (server/clock.lua) and at once when it starts or stops.
+local VERSION = "0.42.0"
 local cfg = CrystalPalace.config
 local ccfg = cfg.city or {}
 local log, notify, fmtPos = CrystalPalace.log, CrystalPalace.notify, CrystalPalace.fmtPos
@@ -46,6 +49,27 @@ local WAIT_MAX_S = tonumber(ccfg.waitMaxS) or 1500.0
 local noteOnce = {}
 
 local function clog(fmt, ...) log("city: " .. fmt, ...) end
+
+-- r42: open77_ncart in this copy's place
+local OTHER = "open77_ncart"
+local function otherRuns()
+    if type(GetResourceState) ~= "function" then return false end
+    local ok, st = pcall(GetResourceState, OTHER)
+    return ok and (st == "running" or st == "started" or st == "starting")
+end
+--- does this copy run the city's trains?
+function CrystalPalace.cityOn() return CC.ok == true and ccfg.enabled ~= false and not otherRuns() end
+local toldOn = nil
+local function sayOn(why)
+    local on = CrystalPalace.cityOn()
+    if on == toldOn then return end
+    toldOn = on
+    clog("%s (%s)", on and "this copy runs the city's NCART" or (otherRuns() and "open77_ncart runs the city's NCART on this server: "
+        .. "this copy stands back" or "switched off"), why)
+    TriggerClientEvent("crystal_palace:city:on", -1, { on = on })
+end
+AddEventHandler("onResourceStart", function(name) if name == OTHER then SetTimeout(500, function() sayOn(OTHER .. " starts") end) end end)
+AddEventHandler("onResourceStop", function(name) if name == OTHER then SetTimeout(500, function() sayOn(OTHER .. " stops") end) end end)
 
 local function once(key, fmt, ...)
     if noteOnce[key] then return end
@@ -325,7 +349,9 @@ local function setDown(j, g, why, after)
     local function go()
         if not Open77.players.get(j.player) then done(false) return end
         tries = tries + 1
+        local started = false                         -- (a move refused at once is told twice: here and by the answer below)
         local okT, refused = CrystalPalace.travel(j.player, dest, "city journey #" .. j.id .. " " .. why, function(placed, reason)
+            if not started then return end
             if placed then
                 clog("journey #%d: player %d set down at %s (%s)", j.id, j.player, st.name, g.to)
                 done(true)
@@ -339,6 +365,7 @@ local function setDown(j, g, why, after)
                 done(false)
             end
         end, { guard = true })
+        started = okT == true
         if not okT then
             if tries < 2 then
                 clog("journey #%d: setting player %d down at %s refused (%s): trying again in 3 s", j.id, j.player, st.name,
@@ -561,6 +588,7 @@ local function board(playerId, toText, fromText, via)
     end
     if not CC.ok then return refuse("NCART Night City is not in this build") end
     if ccfg.enabled == false then return refuse("NCART Night City is switched off on this server") end
+    if otherRuns() then return refuse("go into an NCART station and press E") end
     if not playerId or playerId == 0 then return refuse("in game only") end
     if journeys[playerId] then return refuse("already on a journey (#" .. journeys[playerId].id .. ")") end
     if CrystalPalace.ncartAway and CrystalPalace.ncartAway(playerId) then return refuse("already riding the palace's NCART") end
@@ -628,7 +656,13 @@ local function board(playerId, toText, fromText, via)
         #plan.legs > 2 and (" (%d changes)"):format(#plan.legs - 1) or "") or ("the %s"):format(CC.lines[first.line].name)
     notify(playerId, "info", w < 1.0 and ("NCART to %s: %s -- all aboard"):format(CC.stations[to].name, how) or
         ("NCART to %s: %s -- your train comes in %d s. Stay at the station."):format(CC.stations[to].name, how, math.ceil(w)), 6000)
-    CreateThread(function() run(j) end)
+    CreateThread(function()                                   -- r42: an error in it must not keep the rider in the train for good
+        local okR, err = pcall(run, j)
+        if okR or j.ended then return end
+        clog("journey #%d: ERROR in player %d's journey: %s", j.id, j.player, tostring(err))
+        if not j.inTrain then over(j, "an error here") return end
+        legEnd(j, j.legs[j.legIndex or 1], "an error here", true, function() over(j, "an error here") end)
+    end)
     return true
 end
 CrystalPalace.cityBoard = board
@@ -699,6 +733,20 @@ RegisterNetEvent("crystal_palace:city:cancel", function(msg)
     over(j, "cancelled by the player")
 end)
 
+--- r42: a question to open77_ncart (its exports): what it answers, or nil and why
+local function askOther(name, ...)
+    local args = table.pack(...)
+    local ok, a = pcall(function()
+        if type(Open77.exports) == "table" and type(Open77.exports.callSync) == "function" then
+            return Open77.exports.callSync(OTHER, name, table.unpack(args, 1, args.n))
+        end
+        local e = exports[OTHER]
+        return e[name](e, table.unpack(args, 1, args.n))
+    end)
+    if not ok then once("ask:" .. name, "%s does not answer %s: %s", OTHER, name, tostring(a)) return nil, a end
+    return a
+end
+
 RegisterCommand(ccfg.command or "citycart", function(src, args)
     local id = tonumber(src)
     if not id or id == 0 then
@@ -706,6 +754,10 @@ RegisterCommand(ccfg.command or "citycart", function(src, args)
         return
     end
     local want = table.concat(type(args) == "table" and args or {}, " ")
+    if otherRuns() then                                      -- r42: open77_ncart's stations, open77_ncart's journeys (the server gives a
+        askOther("command", id, want)                        -- command two resources have to the first by name: this one)
+        return
+    end
     if want == "" then
         local pos = Open77.players.position(id)
         local here = pos and CC.stationAt(pos.x, pos.y, pos.z)
@@ -749,7 +801,8 @@ end)
 --- r33: the server's palace ride code asks: is this player on a city journey (in a train)?
 function CrystalPalace.cityAway(playerId)
     local j = journeys[tonumber(playerId) or -1]
-    return j ~= nil and j.inTrain == true
+    if j ~= nil and j.inTrain == true then return true end
+    return otherRuns() and askOther("away", tonumber(playerId)) == true      -- r42: open77_ncart's riders
 end
 
 function CrystalPalace.cityStatus()
@@ -795,4 +848,6 @@ else
         #CC.stationOrder, #CC.order, table.concat(parts, "; "), (Open77.time and Open77.time.unix) and "the server's wall clock"
         or "os.time()", CC.SEATS_TRAIN, BODY_MODE == "client" and "the rider's game" or "this server")
     if T then clog("trains now: %s", CrystalPalace.cityStatus()) end
+    toldOn = CrystalPalace.cityOn()
+    if not toldOn then clog("%s", otherRuns() and "open77_ncart runs the city's NCART on this server: this copy stands back" or "switched off (config city.enabled)") end
 end

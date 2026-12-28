@@ -393,25 +393,29 @@ for _nm in sorted(_bills25):
         OA_BILLS25.append({"billboard": _k, "panel": _pk, "logo": _lk, "name": _nm, "x": round(_q[0], 3),
                            "y": round(_q[1], 3), "z": round(_q[2], 3), "yaw": round(_yw, 3), "scale": _s[0],
                            "logo_scale": _ls})
-# -- the cabin: the airline's sign over the cabin's screen (5.6 x 2 m, x -15001.4 facing the seats) on a dark panel,
-#    and on the south wall
-_scr25 = [k for k, o in p.added.items() if o.get("Name") == "shuttle cabin screen"]
-assert len(_scr25) == 1, len(_scr25)
-SCREEN_X25 = SX0 - (CAB[1] - 0.1)
-_cp25 = slab25((SCREEN_X25 + 0.02, SY0, SZ0 + 1.7), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0), 5.6, 2.0,
-               "shuttle cabin screen (Orbital Air panel)")
-CABIN_LOGO_S25 = 0.072            # 2.15 x 1.45 m
-_cl25 = p.mesh(OA_LOGO25, (SCREEN_X25 + 0.02 + 0.03 - OA_LOGO_DIM["y"][0] * CABIN_LOGO_S25, SY0, SZ0 + 1.7), yaw=-90.0,
-               scale=CABIN_LOGO_S25, name="shuttle cabin screen (Orbital Air)")
-p.mesh(OA_LOGO25, (SX0 + 8.5, SY0 - CAB[3] + 0.03, SZ0 + 2.0), yaw=0.0, scale=0.06, name="shuttle cabin Orbital Air sign")
+# -- the cabin (r42: one model, models/m_rocket.py -- floor, walls with their windows, bins, ceiling, the front screen --
+#    and its shades, shut: outside is the hull; the same model flies round a rider, client/rocket.lua): its origin under
+#    its middle, its nose the ship's (world -X)
+CABIN25 = (SX0 - (CAB[0] + CAB[1]) / 2.0, SY0, SZ0)
+CABIN_YAW25 = 90.0
+_cs25 = p.mesh(custom("cp_shuttle_cabin")["path"], CABIN25, yaw=CABIN_YAW25, name="shuttle cabin shell")
+_ch25 = p.mesh(custom("cp_shuttle_shades")["path"], CABIN25, yaw=CABIN_YAW25, name="shuttle cabin shades")
+# over the portal, from the airlock's passage (3 m high, the portal 2.36): a dark plate on the cabin wall's far side
+slab25((SX0 + 8.0, SY0 + 3.76, SZ0 + 2.36 + (CABIN_H - 2.36) / 2.0), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0), (0.0, 1.0, 0.0), 4.0, CABIN_H - 2.36,
+       "shuttle airlock lintel")
+# the hatch's leaf and the engines' fire are only ever each game's props: a copy of each at 1 % in dock 1's hull, so the
+# package has them
+for _i25, _key25 in enumerate(("cp_shuttle_leaf", "cp_rocket_flame")):
+    p.mesh(custom(_key25)["path"], (CABIN25[0] + 0.5 * _i25, CABIN25[1] - 5.2, CABIN25[2] + 1.0), yaw=CABIN_YAW25, scale=0.01,
+           name="rocket ride model (in the package: each game's props draw it)")
 R25_LAYOUT["orbital_air"] = {"sky_entrance": {"x": XC, "y": DY0 + 0.05, "z": SIGN_Z25, "scale": SIGN_S25,
                                               "header_top": HEADER_TOP25,
                                               "arrivals": {"signs": ARR25, "scale": ARR_S25, "beam_foot": BEAM_FOOT25}},
                              "billboards": OA_BILLS25, "billboards_total": _nb25,
                              "billboard_dims": BILL_DIM25, "panel_offset": OA_PANEL_OFF25,
-                             "cabin": {"panel": _cp25, "logo": _cl25, "scale": CABIN_LOGO_S25}}
+                             "cabin": {"shell": _cs25, "shades": _ch25, "at": CABIN25, "yaw": CABIN_YAW25}}
 _log25("Orbital Air: the signs at the Sky Port's gate (%.2f x %.2f m over it facing the deck, two %.2f x %.2f m beside the "
-       "round door facing the gangway), %d of the %d portrait billboards, the cabin's screen and wall" % (
+       "round door facing the gangway), %d of the %d portrait billboards" % (
            (OA_LOGO_DIM["x"][1] - OA_LOGO_DIM["x"][0]) * SIGN_S25, (OA_LOGO_DIM["z"][1] - OA_LOGO_DIM["z"][0]) * SIGN_S25,
            (OA_LOGO_DIM["x"][1] - OA_LOGO_DIM["x"][0]) * ARR_S25, (OA_LOGO_DIM["z"][1] - OA_LOGO_DIM["z"][0]) * ARR_S25,
            len(OA_BILLS25), _nb25))

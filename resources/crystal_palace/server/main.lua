@@ -69,6 +69,8 @@ local function ensureSky(quiet)
     return true
 end
 
+CrystalPalace.ensureSky = ensureSky                   -- r42: the rocket ride brings its riders into the palace's bucket itself
+
 -- Tell a player's game it is on/off the station (it also finds out by itself from its position).
 local function skyFor(playerId, on, why)
     local e = cfg.environment
@@ -284,11 +286,12 @@ function CrystalPalace.fallShield(playerId, on)
 end
 
 --- r31: why the palace itself has this player's body somewhere they did not walk to -- the CCTV view at a camera's
---- spot, a ride on NCART -- or nil: the guards, the hotel and the left-behind watch leave such a body alone
+--- spot, a ride on NCART, r42: a flight in the rocket -- or nil: the guards, the hotel and the left-behind watch leave such a body alone
 function CrystalPalace.bodyAway(playerId)
     if CrystalPalace.cctvAway and CrystalPalace.cctvAway(playerId) then return "watching the CCTV from a camera's spot" end
     if CrystalPalace.ncartAway and CrystalPalace.ncartAway(playerId) then return "riding NCART" end
     if CrystalPalace.cityAway and CrystalPalace.cityAway(playerId) then return "riding NCART in Night City" end   -- r33
+    if CrystalPalace.rocketAway and CrystalPalace.rocketAway(playerId) then return "flying in the rocket" end     -- r42
     return nil
 end
 

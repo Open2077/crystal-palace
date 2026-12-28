@@ -1,9 +1,8 @@
 <!DOCTYPE html>
-<!-- r34: NCART's station boards and the car's screens as a web page -- what client/ncart_fx.lua puts on a world screen when
-     the NativeUI documents (ui/ncart_board.rml, ui/ncart_car.rml) draw nothing on this game. Two layouts, one page:
-     web/ncart_screen.js shows the board on ncart:board { line, color, clock, station, next, now, state, closing, away,
-     after, pct, foot } and the car's screen on ncart:car { line, color, clock, label, next, eta, pct, route }. Its size is
-     the screen's (1280 x 536 a board, 1280 x 400 the car): the page is drawn into the game's mesh, never over the view. -->
+<!-- r34: the screens in NCART's cars as a web page -- what client/ncart_fx.lua puts on a world screen when the NativeUI
+     document (ui/ncart_car.rml) draws nothing on this game: web/ncart_screen.js shows ncart:car { line, color, clock,
+     label, next, eta, pct, route }. Its size is the screen's (1280 x 400): the page is drawn into the game's mesh, never
+     over the view. (r42: the stations' boards are things in the world, not screens: client/ncart_board.lua.) -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -23,23 +22,6 @@
   .track { margin: 15px 37px 0 37px; background: #1b2a3d; flex: none; }
   .fill { height: 100%; width: 0%; background: #e8b04a; }
   .foot { color: #66717e; letter-spacing: 2px; padding: 10px 37px 0 37px; white-space: nowrap; overflow: hidden; }
-  /* the board: 1280 x 536 (r34: the sizes of ui/ncart_board.rml at its dp, 0.496 px) */
-  #board .logo { font-size: 54px; }
-  #board .line { font-size: 44px; }
-  #board .clock { font-size: 44px; }
-  #board .station { font-size: 81px; font-weight: 600; line-height: 1.05; padding: 5px 37px 0 37px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #board .rows { display: flex; flex-direction: row; align-items: flex-end; padding: 13px 37px 0 37px; }
-  #board .nextbox { display: flex; flex-direction: column; flex: 1; }
-  #board .label { font-size: 29px; }
-  #board .next { font-size: 177px; line-height: 0.95; font-weight: 700; color: #e8b04a; }
-  #board .next.now { color: #8affc1; }
-  #board .side { display: flex; flex-direction: column; align-items: flex-end; padding-bottom: 12px; }
-  #board .state { font-size: 48px; font-weight: 600; color: #8affc1; white-space: nowrap; }
-  #board .state.closing { color: #ff8a5c; }
-  #board .state.away { color: #9aa6b4; }
-  #board .then { font-size: 36px; color: #c9a45c; margin-top: 9px; }
-  #board .track { height: 12px; }
-  #board .foot { font-size: 19px; }
   /* the car: 1280 x 400 (ui/ncart_car.rml at its dp, 0.37 px) */
   #car { justify-content: space-between; padding-bottom: 22px; }   /* the 400 px: the rows spread over it */
   #car .bar { height: 15px; }
@@ -57,18 +39,7 @@
 </style>
 </head>
 <body>
-<div id="board" class="layout on">
-  <div class="bar" data-k="color-bg"></div>
-  <div class="head"><span class="logo">NCART</span><span class="line" data-k="line"></span><span class="clock mono" data-k="clock"></span></div>
-  <div class="station" data-k="station"></div>
-  <div class="rows">
-    <div class="nextbox"><span class="label mono">NEXT TRAIN</span><span class="next" data-k="next">--:--</span></div>
-    <div class="side"><span class="state" data-k="state"></span><span class="then mono" data-k="after"></span></div>
-  </div>
-  <div class="track"><div class="fill" data-k="pct"></div></div>
-  <div class="foot mono" data-k="foot"></div>
-</div>
-<div id="car" class="layout">
+<div id="car" class="layout on">
   <div class="bar" data-k="color-bg"></div>
   <div class="head"><span class="logo">NCART</span><span class="line" data-k="line"></span><span class="clock mono" data-k="clock"></span></div>
   <div class="rows">

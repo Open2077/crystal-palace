@@ -193,7 +193,7 @@ local moves0 = #MOVES
 H.run(H.now + 40000)
 check("r31 body31: the game rides with its body: the server leaves it to the game (logged), no moves of its own",
     H.find("ride #1: player 1's game rides in the train %(view: a seat%); the body moved by its game, every frame %(watched every "
-    .. "1000 ms: 40 m from the car 3 times in a row and this server moves it%)") ~= nil and #MOVES == moves0, #MOVES - moves0)
+    .. "1000 ms: 45 m from the car 3 times in a row and this server moves it%)") ~= nil and #MOVES == moves0, #MOVES - moves0)
 -- r34: the front window: the game rides the body in the train's first car (21 m ahead of the rider's car): with its train,
 -- the watch leaves it alone
 local fromF, logF = #H.sent, #H.logs

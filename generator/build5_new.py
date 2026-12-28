@@ -295,15 +295,17 @@ for idx, (s0, s1, kind) in enumerate(ROOMS):
         radial_wall(s0, FU, SH_, -1, r1=427.0, name="staff party wall")
     light(m, 419.5, FU + SH_ - 0.5, 1400, 10, temp=4000, name="staff room light")
     if kind == "security":   # a wall of monitors on the gate wall, a long console in front, two operators
+        # r42: 3.85 m further in. The gate (the storefront r 420.5..428.5, its door r 423..426) is in this very wall: the
+        # outer four monitors hung over its glass and its door, the console stood across the way in
         for row in range(2):
-            for r_c in (418.0, 420.5, 423.0):
+            for r_c in (414.15, 416.65, 419.15):
                 put(SCREEN, s0 + 0.03, r_c, FU + 1.6 + 1.25 * row, yaw_local=-90.0, scale=(2.4 / 1.5, 1, 1.05),
                     anchor=(-0.75, 0.05, 0), name="security monitor")
-        put(CONSOLE, s0 + 0.25, 422.75, FU, yaw_local=-90.0, name="security console")
-        box_polar(s0 + 0.32, 420.5, FU, FU + 1.3, 1.1, 4.6, "security console collision")
-        for r_c in (419.5, 421.5):
+        put(CONSOLE, s0 + 0.25, 418.9, FU, yaw_local=-90.0, name="security console")
+        box_polar(s0 + 0.32, 416.65, FU, FU + 1.3, 1.1, 4.6, "security console collision")
+        for r_c in (415.65, 417.65):
             put(CHAIR_CORPO, s0 + 0.62, r_c, FU, yaw_local=90.0, name="security chair")
-        light(s0 + 0.5, 420.5, FU + 2.2, 500, 6, color=(0.3, 0.7, 1.0), name="monitor glow")
+        light(s0 + 0.5, 416.65, FU + 2.2, 500, 6, color=(0.3, 0.7, 1.0), name="monitor glow")
     elif kind == "office":
         put(DESK_C, m, 418.5, FU, yaw_local=0.0, name="office desk")          # legroom (+Y) towards the glass
         box_polar(m, 418.5, FU, FU + 0.8, 2.8, 1.6, "office desk collision")
@@ -543,9 +545,9 @@ CAB = (-36.0, -4.0, -3.6, 3.6)
 CABIN_H = 3.0
 
 
-def cab_floor(lx0, lx1, ly0, ly1, app, name):
+def cab_floor(lx0, lx1, ly0, ly1, app, name, seen=True):
     n = max(1, int(math.ceil((lx1 - lx0) / 6.0)))
-    for i in range(n):
+    for i in range(n if seen else 0):
         a, b = lx0 + (lx1 - lx0) * i / n, lx0 + (lx1 - lx0) * (i + 1) / n
         cx, cy = sh((a + b) / 2.0, (ly0 + ly1) / 2.0)
         xy_put(A["AR_FLOOR"], cx, cy, SZ0 + 0.004 * (i % 2), scale=((b - a) / 6.0 + 0.01, (ly1 - ly0) / 6.0 + 0.01, 1), app=app,
@@ -557,15 +559,25 @@ def cab_floor(lx0, lx1, ly0, ly1, app, name):
     p.box((wx, wy, SZ0 + CABIN_H + 0.5), (lx1 - lx0, ly1 - ly0, 1.0), name=name + " ceiling collision")
 
 
-cab_floor(CAB[0], CAB[1], CAB[2], CAB[3], "default", "shuttle cabin")
+def cab_wall(pa, pb, face, name):
+    """The collision of a cabin wall (what is seen is the cabin's one model: build25.py)."""
+    L_ = math.hypot(pb[0] - pa[0], pb[1] - pa[1])
+    p.box(((pa[0] + pb[0]) / 2 - face[0] * 0.15, (pa[1] + pb[1]) / 2 - face[1] * 0.15, SZ0 + CABIN_H / 2), (L_, 0.3, CABIN_H),
+          yaw=math.degrees(math.atan2(pb[1] - pa[1], pb[0] - pa[0])), name=name + " collision", preset="World Static")
+
+
+# r42 (the owner, 2026-12-28: "make the rocket ride acutual rocket ride"): the cabin that is seen is one model
+# (models/m_rocket.py: cp_shuttle_cabin and its window shades, placed by build25.py) -- the same one that flies round a
+# rider (client/rocket.lua) -- so here only its collision, its seats and its lights
+cab_floor(CAB[0], CAB[1], CAB[2], CAB[3], "default", "shuttle cabin", seen=False)
 cab_floor(-10.0, -6.0, -8.25, CAB[2], "default", "shuttle airlock")
 W2 = [(A["AR_WALL"], CABIN_H)]
 # walls (face into the cabin); the door side (local -y) leaves the airlock opening x -10..-6
-chord_wall(sh(CAB[0], CAB[3]), sh(CAB[1], CAB[3]), SZ0, W2, (0.0, 1.0), name="shuttle cabin wall")   # local +y = world south wall
-chord_wall(sh(CAB[0], CAB[2]), sh(-10.0, CAB[2]), SZ0, W2, (0.0, -1.0), name="shuttle cabin wall")  # local -y = world north wall
-chord_wall(sh(-6.0, CAB[2]), sh(CAB[1], CAB[2]), SZ0, W2, (0.0, -1.0), name="shuttle cabin wall")
-chord_wall(sh(CAB[0], CAB[2]), sh(CAB[0], CAB[3]), SZ0, W2, (-1.0, 0.0), name="shuttle cabin rear wall")   # local -x end
-chord_wall(sh(CAB[1], CAB[2]), sh(CAB[1], CAB[3]), SZ0, W2, (1.0, 0.0), name="shuttle cabin front wall")   # local +x end
+cab_wall(sh(CAB[0], CAB[3]), sh(CAB[1], CAB[3]), (0.0, 1.0), "shuttle cabin wall")   # local +y = world south wall
+cab_wall(sh(CAB[0], CAB[2]), sh(-10.0, CAB[2]), (0.0, -1.0), "shuttle cabin wall")  # local -y = world north wall
+cab_wall(sh(-6.0, CAB[2]), sh(CAB[1], CAB[2]), (0.0, -1.0), "shuttle cabin wall")
+cab_wall(sh(CAB[0], CAB[2]), sh(CAB[0], CAB[3]), (-1.0, 0.0), "shuttle cabin rear wall")   # local -x end
+cab_wall(sh(CAB[1], CAB[2]), sh(CAB[1], CAB[3]), (1.0, 0.0), "shuttle cabin front wall")   # local +x end
 chord_wall(sh(-10.0, -8.25), sh(-10.0, CAB[2]), SZ0, W2, (-1.0, 0.0), name="shuttle airlock wall")
 chord_wall(sh(-6.0, -8.25), sh(-6.0, CAB[2]), SZ0, W2, (1.0, 0.0), name="shuttle airlock wall")
 # seats: r6 -- the real space-plane passenger seats (Space Force One's cabin seat: tall reclined back, leg rest),
@@ -582,13 +594,10 @@ for row in range(11):
         # r11c: the backrest only (0.66 m deep, 0.49 m towards the tail) -- the chair posture sits in the seat
         x, y = sh(lx - 0.38, side * 2.075)
         p.box((x, y, SZ0 + 0.6), (0.66, 2.05, 1.2), yaw=SYAW, name="shuttle seats collision")
-fx, fy = sh(CAB[1] - 0.1, 0.0)
-xy_put(SCREEN, fx, fy, SZ0 + 0.7, yaw=SYAW + 90.0, scale=(5.6 / 1.5, 1, 2.0), anchor=(-0.75, 0.05, 0), name="shuttle cabin screen")
-for lx in (-33.0, -27.0, -21.0, -15.0, -8.0):
+CABIN_LIGHTS = (-33.0, -27.0, -21.0, -15.0, -8.0)          # (the same five fly with the cabin: client/rocket.lua)
+for lx in CABIN_LIGHTS:
     x, y = sh(lx, 0.0)
     p.light((x, y, SZ0 + CABIN_H - 0.4), 650, 7, temp=3200, name="shuttle cabin light")
-    xs, ys = sh(lx, 0.0)
-    strip_xy(xs, ys, SZ0, along_y=False, length=3.0, name="shuttle aisle light")
 ax, ay = sh(-8.0, -6.0)
 p.light((ax, ay, SZ0 + 2.4), 600, 6, color=CYAN, name="shuttle airlock light")
 # gangway from the Sky Deck gate to the door, with an end wall that leaves the 4 m door open

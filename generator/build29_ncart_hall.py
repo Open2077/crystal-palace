@@ -96,8 +96,14 @@ def build_hall(LN, S, E, nm):
         if abs(_adiff(_mH.degrees(_mH.atan2(y - CY, x - CX)), th_d)) > 0.15 or abs(z - z_f) > 0.5:
             continue
         r_ = _mH.hypot(x - CX, y - CY)
-        # its span: the piece ends at its pivot (chord_wall's anchor), 6.25 m long towards the glass or the outer wall
-        lo_, hi_ = (r_ - 6.26, r_) if r_ > 418.0 else (r_, r_ + 6.26)
+        # its span along the wall, from its own box (r42: it was guessed from its pivot, which end of the piece that is
+        # depends on the way it faces: at the west wing the piece beside the doorway went, and the doorway stayed walled up)
+        mn_, mx_ = ASSET_BOUNDS16[o["Mesh"]["Path"]]
+        w_, u__ = _mH.radians(obj_yaw(o)), outw(th_d)
+        ends_ = [(x - CX + _mH.cos(w_) * lx_ * obj_scale(o)[0]) * u__[0] + (y - CY + _mH.sin(w_) * lx_ * obj_scale(o)[0]) * u__[1]
+                 for lx_ in (mn_[0], mx_[0])]
+        lo_, hi_ = min(ends_), max(ends_)
+        assert 0.5 < hi_ - lo_ < 7.0 and abs(min(abs(r_ - lo_), abs(r_ - hi_))) < 0.05, ("the wing's wall piece", lo_, hi_, r_)
         if hi_ > da and lo_ < db:
             gone.append((k, lo_, hi_, r_))
     assert gone, ("ncart: the wing's end wall over the corridor not found", spec["door_wall"], th_d)

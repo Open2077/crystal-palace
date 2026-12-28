@@ -518,11 +518,9 @@ _M = _MAIN28
 for _k in _find28(_M.added, "plate T3 3", 1) + _find28(_M.added, "plate T3 T", 1):
     move_obj28(_M.added[_k], (0.0, -DU28, 0.0))
 DOCK1_NAMES28 = {
-    "added": ["NCX ship chassis", "NCX ship boosters", "NCX ship Orbital Air livery", "shuttle cabin floor",
-              "shuttle cabin ceiling", "shuttle cabin wall", "shuttle cabin front wall", "shuttle cabin rear wall",
-              "shuttle cabin screen", "shuttle seat", "shuttle aisle light", "shuttle airlock floor", "shuttle airlock ceiling",
-              "shuttle airlock wall", "shuttle cabin Orbital Air sign", "shuttle cabin screen (Orbital Air panel)",
-              "shuttle cabin screen (Orbital Air)", "gangway end wall", "gangway end lintel", "plate SH H", "plate SH S",
+    "added": ["NCX ship chassis", "NCX ship boosters", "NCX ship Orbital Air livery", "shuttle cabin shell",
+              "shuttle cabin shades", "shuttle seat", "shuttle airlock floor", "shuttle airlock ceiling",
+              "shuttle airlock wall", "shuttle airlock lintel", "gangway end wall", "gangway end lintel", "plate SH H", "plate SH S",
               "plate T3 3", "plate T3 T"],
     "elements": ["NCX ship floodlight", "NCX ship bay light", "NCX ship nav light (port)", "NCX ship nav light (starboard)",
                  "NCX ship beacon", "NCX ship top light", "shuttle cabin light", "shuttle airlock light", "shuttle reading light"],

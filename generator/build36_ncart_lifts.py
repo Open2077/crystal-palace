@@ -59,16 +59,21 @@ def ncl_yaw(face):
 
 def ncl_conflicts(prj, S, s_l, t_l, z_f, face_s):
     """What of the room stands in the shaft's footprint (its middle at (s_l, t_l), its doors along -N, or -U when face_s)
-    or in the 1.6 m before its door, over the room's floor."""
+    or in the 1.6 m before its door, over the room's floor. r42: and what cannot be moved out of the way as far as 2.8 m
+    from the door (a casino table's last chair stood 1.57 m before two doors): the lift comes up beside it instead."""
     if face_s:
         foot = nce_box_obb(S, s_l - NCL_FRONT, s_l + NCL_BACK, t_l - NCL_SIDE, t_l + NCL_SIDE)
         way = nce_box_obb(S, s_l - NCL_FRONT - 1.6, s_l - NCL_FRONT, t_l - 1.1, t_l + 1.1)
+        far = nce_box_obb(S, s_l - NCL_FRONT - 2.8, s_l - NCL_FRONT - 1.6, t_l - 1.1, t_l + 1.1)
     else:
         foot = nce_box_obb(S, s_l - NCL_SIDE, s_l + NCL_SIDE, t_l - NCL_FRONT, t_l + NCL_BACK)
         way = nce_box_obb(S, s_l - 1.1, s_l + 1.1, t_l - NCL_FRONT - 1.6, t_l - NCL_FRONT)
+        far = nce_box_obb(S, s_l - 1.1, s_l + 1.1, t_l - NCL_FRONT - 2.8, t_l - NCL_FRONT - 1.6)
     skip = ("outer wall", "ncart", "casino hall glass", "party wall", "front wall", "bridge glass roof beam")
     hits = nce_conflicts(prj, foot, z_f + 0.05, z_f + NCL_CAB_H, skip=skip)
     hits += nce_conflicts(prj, way, z_f + 0.05, z_f + 2.2, skip=skip)
+    hits += [(h_[0], h_[1], False) + tuple(h_[3:]) for h_ in nce_conflicts(prj, far, z_f + 0.05, z_f + 2.2, skip=skip)
+             if not h_[2] or "casino table" in h_[1] or "casino slot" in h_[1]]       # (a game's seats stay where they are)
     return foot, hits
 
 

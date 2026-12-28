@@ -31,9 +31,16 @@
 -- (its answer: crystal_palace:ncart:view's body = "client") and watches it: a body away from the car (watchM) watchMisses
 -- times in a row, or the game's own word (crystal_palace:ncart:body), and the server moves it again every hopMs. A ride's
 -- body is the palace's own doing: the guards, the hotel and the left-behind watch leave it alone (CrystalPalace.ncartAway).
+-- r42 (the owner, 2026-12-27: "all passener clients sitting down and standing in ncart while it is moving make sure nothing
+-- is odd or off while it is moving"): every rider in the train is seen by every game sitting in their own seat -- a framed
+-- placement of Open77 (Open77.animations.playAt with a frame: each game keeps the rider in the car as IT draws it, so the
+-- seat never trails the car) -- and one who stood up (G) standing where they stand. A pose changes only while the car
+-- stands, or while nobody rides along: a game that moves its own rider with a running train holds new bodies back, and the
+-- one who changed would be gone from its car until the next stop. An Open77 without framed placements (our pull request
+-- #245 is not in it): riders are hidden from the others for the ride, as in r30..r41 -- said once in the log.
 -- Every step of every ride is logged as "[crystal_palace] ncart: ride #n ..." with the player, the stations and the
 -- reasons; /cp_ncart prints the trains, the rides and the counts.
-local VERSION = "0.31.0"
+local VERSION = "0.42.0"
 local cfg = CrystalPalace.config
 local ncfg = cfg.ncart or {}
 local log, notify, fmtPos = CrystalPalace.log, CrystalPalace.notify, CrystalPalace.fmtPos
@@ -48,7 +55,7 @@ local seatOf = {}           -- seat index -> ride
 local nextId = 1
 local stats = { asked = 0, refused = 0, started = 0, arrived = 0, walkedOff = 0, left = 0, failed = 0, inTrain = 0,
                 inCar = 0, fellBack = 0, skipped = 0, lost = 0, hops = 0, hopFails = 0, bodyClient = 0, bodyTaken = 0,
-                bodyGiven = 0 }
+                bodyGiven = 0, seated = 0, stood = 0, posed = 0, poseFails = 0, errors = 0 }
 local RIDE_MODE = (ncfg.ride == "car") and "car" or "train"
 local HOP_MS = math.max(500, math.floor(tonumber(ncfg.hopMs) or 2000))
 local ACK_MS = math.max(1000, math.floor(tonumber(ncfg.ackMs) or 6000))
@@ -222,10 +229,12 @@ local function record(r, outcome)
 end
 
 -- ------------------------------------------------------------------ r31: a seat for each rider
--- Each car of a train has seats.perSide seats a side (shared/config.lua: 2 x 14, 28 a car, 56 a train of two). A ride in
+-- Each car of a train has its benches' seats (r42: shared/ncart.lua NC.BENCHES, seats.perBench a bench -- 4 benches a side,
+-- 24 a car, 48 a train of two; r31..r41 had 28 a car, in the door bays and in front of the cushions). A ride in
 -- the train takes one when it starts -- in the car the ride needs (a ride by the train elevator: the last car, the one that
--- leaves the line) or in the one with a seat free (the last car first) -- and a ride by the train elevator one in the last
--- car of the train it joins as well. No seat: the ride is refused ("this train is full -- wait for the next one"). The
+-- leaves the line) or, on the same line, in the first car with a seat free from the front (r42; r31..r41 from the back: a
+-- rider who stays on the line then sat next to one whose car leaves it, and one of the two had to go from the other's
+-- sight at the turnout). No seat: the ride is refused ("this train is full -- wait for the next one"). The
 -- seats go back when the ride ends, however it ends. The game sits its view in its seat (client/ncart.lua).
 local seatBook = {}                        -- "line/k" -> { [u] = { [slot] = playerId } }
 
@@ -262,7 +271,9 @@ local function seatsTaken()
     return n
 end
 
+local poseEnd                                                 -- r42: below
 local function over(r, outcome)
+    if poseEnd then poseEnd(r, outcome) end
     seatsBack(r)                                              -- r31: the rider's seats go back
     if rides[r.player] == r then rides[r.player] = nil end
     r.ended = true
@@ -313,7 +324,9 @@ local function stepOut(r, why, after)
             return
         end
         tries = tries + 1
+        local started = false                         -- r42: (a move refused at once is told twice: here and by the answer below)
         local okT, refused = CrystalPalace.travel(r.player, dest, "ncart ride #" .. r.id .. " " .. why, function(placed, reason)
+            if not started then return end
             if placed then
                 nlog("ride #%d: player %d stepped out at %s (%s) after %.1f s", r.id, r.player, st.name, r.to,
                     (GetGameTimer() - r.started) / 1000)
@@ -331,6 +344,7 @@ local function stepOut(r, why, after)
                 done(false)
             end
         end, { guard = true })                        -- r30.1: its landing watched however short the move
+        started = okT == true
         if not okT then
             if tries < 2 then
                 nlog("ride #%d: stepping out at %s refused (%s): trying again in 3 s", r.id, st.name, tostring(refused))
@@ -501,7 +515,125 @@ local function call(name, fn, ...)
     return true
 end
 
---- the body out of the other games' sight, non-solid, held still (each lever's refusal logged; the ride goes on)
+-- ------------------------------------------------------------------ r42: the riders seen by everyone
+local SCFG = type(ncfg.seats) == "table" and ncfg.seats or {}
+local SEATED = SCFG.animate ~= false                        -- riders seen in the car by the others
+local POSE = { x = tonumber(SCFG.x) or NC.SEAT_POSE and NC.SEAT_POSE.x or 1.47,
+               z = tonumber(SCFG.z) or NC.SEAT_POSE and NC.SEAT_POSE.z or 0.02,
+               yaw = tonumber(SCFG.yaw) or NC.SEAT_POSE and NC.SEAT_POSE.yaw or 90.0 }
+local WALK = type(ncfg.walk) == "table" and ncfg.walk or {}      -- G in the train (each game gets it with its ride)
+local WALK_ON = WALK.enabled ~= false
+local framesOff = nil                                       -- why this server cannot (an Open77 without framed placements)
+local STILL_LEFT_S = 2.0                                    -- a pose changes at a stop with at least this long left there
+
+--- the frame a rider is placed in: their train's car, or -- bound for another line -- their own car's
+local function frameOf(r)
+    if r.sched.key then return NC.rideName(r.sched.key) end
+    return NC.carName(NC.stations[r.from].line, r.train, r.sched.unit)
+end
+
+--- the rider's pose for the others now: in their seat, or standing where they stand
+local function poseOf(r)
+    if r.standing and r.spot then
+        return SCFG.standProfile or "wait", { x = r.spot.x, y = r.spot.y, z = POSE.z }, r.spot.yaw
+    end
+    local q = NC.seatPose(r.seat31, POSE)
+    return SCFG.profile or "chair", { x = q.x, y = q.y, z = q.z }, q.yaw
+end
+
+--- the rider put in the car for everyone. True, or false and why
+local function poseOn(r)
+    if not SEATED then return false, "config ncart.seats.animate is off" end
+    if framesOff then return false, framesOff end
+    local A = type(Open77) == "table" and Open77.animations or nil
+    if type(A) ~= "table" or type(A.playAt) ~= "function" then return false, "no Open77.animations.playAt on this server" end
+    local profile, at, yaw = poseOf(r)
+    local opts = { frame = frameOf(r) }
+    if not r.standing and type(SCFG.clip) == "string" and SCFG.clip ~= "" then opts.clip = SCFG.clip end
+    local okC, state, why = pcall(A.playAt, r.player, profile, at, yaw, opts)
+    if not okC then return false, "playAt raised " .. tostring(state) end
+    if type(state) ~= "table" or not state.playbackId then
+        if why == "invalid_options" then             -- an Open77 that predates frames names the option it does not know
+            framesOff = "this server's Open77 has no framed placements"
+            return false, framesOff
+        end
+        return false, tostring(why)
+    end
+    r.pose = { id = tostring(state.playbackId), standing = r.standing == true, x = at.x, y = at.y, yaw = yaw, frame = opts.frame }
+    return true
+end
+
+local function poseOff(r, why)
+    local q = r.pose
+    if not q then return end
+    r.pose = nil
+    local A = type(Open77) == "table" and Open77.animations or nil
+    if type(A) ~= "table" or type(A.stopAt) ~= "function" then return end
+    local okC, ok, err = pcall(A.stopAt, q.id)
+    if not okC or not ok then
+        nlog("ride #%d: player %d's place in the car not let go (%s): %s", r.id, r.player, tostring(why), tostring(okC and err or ok))
+    end
+end
+
+--- others in this rider's car or train now (their games hold new bodies back while it runs)
+local function ridersAlong(r)
+    for _, o in pairs(rides) do
+        if o ~= r and o.mode == "train" and not o.ended and not o.ending and o.sched and
+            (NC.stations[o.from].line == NC.stations[r.from].line and o.train == r.train or
+             (o.sched.key ~= nil and o.sched.key == r.sched.key)) then return true end
+    end
+    return false
+end
+
+--- a pose that is not the one shown (stood up, sat down, walked elsewhere): shown once the car stands or nobody rides along
+local function poseStep(r, T)
+    if not r.pose or not r.poseNew then return end
+    if ridersAlong(r) then
+        local p = NC.rideAt(r.sched, T)
+        if (p.speed or 0.0) > 0.01 then return end
+        if p.kind == "line" and p.state == "dwell" then
+            local tr = NC.trainAt(p.line, p.k, T)
+            if tr and tr.left < STILL_LEFT_S then return end
+        elseif p.kind == "traverse" or p.kind == "lift" then return end
+    end
+    r.poseNew = nil
+    poseOff(r, "a new pose")
+    local ok, why = poseOn(r)
+    if ok then
+        stats.posed = stats.posed + 1
+        nlog("ride #%d: player %d is seen %s in %s", r.id, r.player, r.pose.standing and
+            ("standing at %.1f %.1f, turned %.0f"):format(r.pose.x, r.pose.y, r.pose.yaw) or "in their seat", r.pose.frame)
+    else
+        stats.poseFails = stats.poseFails + 1
+        nlog("ride #%d: player %d's new pose refused (%s): hidden from the others", r.id, r.player, tostring(why))
+        call("players.setVisible", Open77.players.setVisible, r.player, false)
+        r.hidden = true
+    end
+    -- the rider's own game draws them too: it is told which pose the others see now
+    TriggerClientEvent("crystal_palace:ncart:seat", r.player, { id = r.id, ok = ok, again = true, anim = ok and r.pose.id or nil,
+        standing = ok and r.pose.standing or nil, why = not ok and tostring(why) or nil })
+end
+
+--- the cars of riders bound for other lines: until it leaves its train such a car IS a car of it -- every game that draws
+--- that train publishes the car's frame under the ride's name until then (client/ncart.lua)
+local function carsSay(to)
+    if not SEATED or framesOff then return end
+    local list = {}
+    for _, r in pairs(rides) do
+        if r.mode == "train" and r.sched and r.sched.key and not r.ended and not r.ending then
+            list[#list + 1] = { key = r.sched.key, line = NC.stations[r.from].line, k = r.train, u = r.sched.unit,
+                                till = r.sched.Tdec }
+        end
+    end
+    TriggerClientEvent("crystal_palace:ncart:cars", to or -1, { cars = list })
+end
+
+poseEnd = function(r, why)
+    if r.pose then poseOff(r, why) end
+end
+
+--- the body out of the other games' sight, non-solid, held still (each lever's refusal logged; the ride goes on). r42: seen
+--- again as soon as it is placed in the car (poseOn)
 local function holdBody(r)
     local P, notes = Open77.players, {}
     local ok, why = call("players.setVisible", P.setVisible, r.player, false)
@@ -517,10 +649,11 @@ local function holdBody(r)
 end
 
 --- r30.1: the body seen and solid again, still held where it is (first: a body let go while it is still non-solid
---- falls through the floor under it)
-local function solidBody(r)
+--- falls through the floor under it). r42: unseen: solid only -- it is shown on the platform (it may be behind the train on
+--- the track, where the outside view had it)
+local function solidBody(r, unseen)
     local P, notes = Open77.players, {}
-    if r.hidden then
+    if r.hidden and not unseen then
         local ok, why = call("players.setVisible", P.setVisible, r.player, true)
         if ok then r.hidden = false else notes[#notes + 1] = "still hidden (" .. why .. ")" end
     end
@@ -652,12 +785,37 @@ local function watchBody(r, T)
     end
 end
 
+--- r42: a ride's own thread. An error in it must not keep the rider in the train for good: it is logged, and rescue() is
+--- their way out
+local function guarded(r, what, fn, rescue)
+    CreateThread(function()
+        local ok, err = pcall(fn)
+        if ok then return end
+        stats.errors = stats.errors + 1
+        nlog("ride #%d: ERROR in player %d's %s: %s", r.id, r.player, what, tostring(err))
+        if r.ended then return end
+        ok, err = pcall(rescue)
+        if not ok then nlog("ride #%d: ERROR as player %d was let go: %s", r.id, r.player, tostring(err)) end
+    end)
+end
+--- the last way out, when the end of a ride fails itself: the body let go, and put on the platform by Open77's own move
+local function rescue(r)
+    solidBody(r)
+    unholdBody(r)
+    shieldBack(r, true)
+    local a = NC.stations[r.to].def.arrive
+    if Open77.players.get(r.player) then
+        pcall(Open77.players.teleport, r.player, { x = a.x, y = a.y, z = a.z }, { heading = a.heading, fade = true, timeoutMs = 12000 })
+    end
+    over(r, "an error here")
+end
+
 --- the end of a ride in the train: the body set down on the destination's platform (faded), seen, solid and free again,
 --- then the game's view given back (op end)
 local function trainEnd(r, outcome, place)
     if r.ending then return end
     r.ending = true
-    CreateThread(function()
+    guarded(r, "way out", function()
         -- 1. a move with the car still in flight lands first (two moves at once: the body ends where the later engine
         --    request puts it, and the move to the platform never settles)
         local t0 = GetGameTimer()
@@ -665,14 +823,20 @@ local function trainEnd(r, outcome, place)
         local waited = GetGameTimer() - t0
         -- 2. the body seen and solid again while it is still held on the floor under the track, and the game's view
         --    told to let go under a fade (its player sees black, then their own eyes on the platform)
-        local notes = solidBody(r)
+        if r.pose then
+            poseOff(r, outcome)                              -- r42: out of the seat, and unseen until it is on the platform
+            if not r.hidden then r.hidden = call("players.setVisible", Open77.players.setVisible, r.player, false) end
+        end
+        if r.sched.key then carsSay() end
+        local notes = solidBody(r, true)
         TriggerClientEvent("crystal_palace:ncart:release", r.player, { id = r.id, why = outcome, place = place and true or false })
-        nlog("ride #%d: player %d's ride in the train ends (%s): the body seen and solid again%s, the view let go; %s in %d ms",
+        nlog("ride #%d: player %d's ride in the train ends (%s): the body solid again%s, the view let go; %s in %d ms",
             r.id, r.player, outcome, #notes > 0 and (" (" .. table.concat(notes, "; ") .. ")") or "",
             place and "stepping out at " .. NC.stations[r.to].name or "let go", RELEASE_MS + math.floor(waited))
         Wait(RELEASE_MS)
         -- 3. the move to the platform (faded, its landing watched), then the body let go
         local function finish(placed)
+            for _, n in ipairs(solidBody(r)) do notes[#notes + 1] = n end          -- r42: seen again, on the platform
             local n2 = unholdBody(r)
             for _, n in ipairs(n2) do notes[#notes + 1] = n end
             nlog("ride #%d: player %d's ride in the train is over (%s): the body moved by %s; %d moves by this server (%d failed, "
@@ -689,9 +853,11 @@ local function trainEnd(r, outcome, place)
         else
             finish(nil)
         end
-    end)
+    end, function() rescue(r) end)
 end
 
+--- r42: what Open77 says of a player it will know again in a moment (their game's next word on their place)
+local SOON = { player_unavailable = true, player_not_ready = true, position_unavailable = true }
 local function trainRun(r)
     local t0 = GetGameTimer()
     while rides[r.player] == r and r.ack == nil and GetGameTimer() - t0 < ACK_MS do Wait(100) end
@@ -715,6 +881,28 @@ local function trainRun(r)
         tostring(r.ackWhy or "its view in the car"), r.body == "client" and ("its game, every frame (watched every %d ms: %.0f m "
         .. "from the car %d times in a row and this server moves it)"):format(WATCH_MS, WATCH_M, WATCH_MISSES)
         or (("this server every %d ms"):format(HOP_MS) .. (BODY_MODE == "client" and " (the game does not move it)" or "")))
+    -- r42: in their seat for everyone, now that their game has put the body on the car's floor and its view in the car
+    -- (placed first, that game would lose the seated body as it moves the rider onto the train)
+    local seated, seatWhy = poseOn(r)
+    local tSeat = GetGameTimer()
+    while not seated and SOON[seatWhy] and GetGameTimer() - tSeat < 4000 and rides[r.player] == r and not r.ending do
+        Wait(200)
+        seated, seatWhy = poseOn(r)
+    end
+    if rides[r.player] ~= r or r.ending then return end
+    if seated then
+        stats.seated = stats.seated + 1
+        local okV, whyV = call("players.setVisible", Open77.players.setVisible, r.player, true)
+        if okV then r.hidden = false else nlog("ride #%d: player %d placed in the car but still hidden (%s)", r.id, r.player, whyV) end
+        nlog("ride #%d: player %d is seen by everyone in seat %d of %s (%.2f m along, turned %.0f)", r.id, r.player,
+            r.seat31 and r.seat31.slot or 0, r.pose.frame, r.pose.y, r.pose.yaw)
+        if r.sched.key then carsSay() end
+    elseif SEATED then
+        once("unseen:" .. tostring(seatWhy), "riders are not seen by the others in the train: %s -- hidden for the ride",
+            tostring(seatWhy))
+    end
+    TriggerClientEvent("crystal_palace:ncart:seat", r.player, { id = r.id, ok = seated == true, anim = r.pose and r.pose.id or nil,
+                                                               why = not seated and tostring(seatWhy) or nil })
     local marks, nextM = r.marks, 1
     local to = NC.stations[r.to]
     notify(r.player, "info", ("NCART: doors closing. %s  (E twice: skip to %s)"):format(
@@ -744,6 +932,7 @@ local function trainRun(r)
             trainEnd(r, "arrived", true)
             return
         end
+        poseStep(r, T)
         if r.body == "client" then
             if GetGameTimer() - lastWatch >= WATCH_MS then
                 lastWatch = GetGameTimer()
@@ -768,8 +957,10 @@ function trainStart(r)
     TriggerClientEvent("crystal_palace:ncart:ride", r.player, {
         op = "start", mode = "train", id = r.id, from = r.from, to = r.to, fromName = fs.name, toName = ts.name,
         line = fs.line, toLine = ts.line, k = r.train, Tb = r.Tb, seconds = r.seconds, stops = stops, same = r.plan.same,
-        body = BODY_MODE, unit = r.sched.unit, seat = r.seat31 })
-    CreateThread(function() trainRun(r) end)
+        body = BODY_MODE, unit = r.sched.unit, seat = r.seat31, seated = (SEATED and not framesOff) or nil,
+        showSelf = SCFG.showSelf ~= false, perBench = NC.seatsOf().perBench, sync = tonumber(ncfg.viewSync) or 1,
+        walk = WALK_ON and WALK or nil })
+    guarded(r, "ride", function() trainRun(r) end, function() trainEnd(r, "an error here", true) end)
 end
 
 --- a player asks to ride from the platform they stand on to `toText`. Returns true, or false and why.
@@ -822,10 +1013,10 @@ local function board(playerId, toText, fromText, via)
     local sch, swhy = nil, nil
     local seat, seat2 = nil, nil
     if RIDE_MODE == "train" then
-        -- r31: a seat first -- the last car (the train elevator's riders: only there), then the cars ahead of it
+        -- r31: a seat first -- the train elevator's riders in the last car; r42: the line's own from the front car back
         local fl = NC.stations[from].line
-        local cars = { NC.units - 1 }
-        if plan.same then for u = NC.units - 2, 0, -1 do cars[#cars + 1] = u end end
+        local cars = {}
+        if plan.same then for u = 0, NC.units - 1 do cars[#cars + 1] = u end else cars[1] = NC.units - 1 end
         for _, u in ipairs(cars) do
             local slot = seatFree(fl, k, u)
             if slot then seat = { line = fl, k = k, u = u, slot = slot } break end
@@ -931,6 +1122,40 @@ RegisterNetEvent("crystal_palace:ncart:body", function(msg)
     end
 end)
 
+-- r42: a rider stands up in the car (G), walks and stops somewhere else, or sits down again: their pose for the others
+RegisterNetEvent("crystal_palace:ncart:stand", function(msg)
+    local id = tonumber(source)
+    local r = rideOf(id, msg, "stand")
+    if not r or not r.ack or r.ending then return end
+    local up = msg.up == true
+    if up and not WALK_ON then
+        nlog("ride #%d: player %d may not stand up (config ncart.walk.enabled = false)", r.id, id)
+        return
+    end
+    local x, y, yaw = tonumber(msg.x), tonumber(msg.y), tonumber(msg.yaw)
+    local was = r.standing == true
+    if up and x and y and yaw and x == x and y == y and yaw == yaw and math.abs(yaw) < 1e4 then
+        local cx, cy = NC.walkClamp(math.max(-3.0, math.min(3.0, x)), math.max(-11.0, math.min(11.0, y)))
+        r.spot = { x = cx, y = cy, yaw = ((yaw + 180.0) % 360.0) - 180.0 }
+    elseif up then
+        return
+    end
+    r.standing = up
+    r.poseNew = true
+    if up ~= was then
+        if up then stats.stood = stats.stood + 1 end
+        nlog("ride #%d: player %d %s (%s)", r.id, id, up and ("stands up in the car at %.1f %.1f"):format(r.spot.x, r.spot.y)
+            or "sits down again", r.pose and (ridersAlong(r) and "the others see it at the next stop" or "seen at once")
+            or "unseen by the others")
+    end
+end)
+
+-- r42: a game that has just started asks which riders' cars ride in which trains
+RegisterNetEvent("crystal_palace:ncart:cars?", function()
+    local id = tonumber(source)
+    if id then carsSay(id) end
+end)
+
 RegisterNetEvent("crystal_palace:ncart:skip", function(msg)
     local id = tonumber(source)
     local r = rideOf(id, msg, "skip")
@@ -981,6 +1206,7 @@ AddEventHandler("playerDropped", function()
         over(r, "player dropped")
     end
     if id then lastRide[id] = nil end
+    if r and r.sched and r.sched.key then carsSay() end
 end)
 
 AddEventHandler("onResourceStop", function(name)
@@ -988,6 +1214,7 @@ AddEventHandler("onResourceStop", function(name)
     for _, r in pairs(rides) do
         nlog("ride #%d: the resource stops during player %d's ride: stepping them out at %s", r.id, r.player, r.to)
         standUp(r, "the resource stopped")
+        poseEnd(r, "the resource stopped")
         if r.mode == "train" and not r.ended then
             -- r30.1: no time left to wait -- seen and solid first, then free, and moved to the destination's platform
             local notes = freeBody(r)
@@ -1097,14 +1324,17 @@ end
 function CrystalPalace.ncartStatus()
     local T, server = wallT()
     local out = { ("NCART %s on %s (T %.1f): rides asked %d, refused %d, started %d, arrived %d, walked off %d, left %d, failed %d"
-        .. "; rides %s: in the train %d, in the car %d (fell back %d), skipped %d, views lost %d, body moves %d (%d failed); "
+        .. ", errors %d; rides %s: in the train %d, in the car %d (fell back %d), skipped %d, views lost %d, body moves %d (%d failed); "
         .. "the body moved by the game in %d ride(s) (taken over %d, given back %d)")
         :format(VERSION, server and "the server's wall clock" or "os.time()", T, stats.asked, stats.refused, stats.started,
-            stats.arrived, stats.walkedOff, stats.left, stats.failed, RIDE_MODE == "train" and "in the train" or "in the car",
+            stats.arrived, stats.walkedOff, stats.left, stats.failed, stats.errors, RIDE_MODE == "train" and "in the train" or "in the car",
             stats.inTrain, stats.inCar, stats.fellBack, stats.skipped, stats.lost, stats.hops, stats.hopFails, stats.bodyClient,
             stats.bodyTaken, stats.bodyGiven),
         ("  seats: %d taken (%d a car, %d a train); doors: %d changes sent to every game (%d failed), %d snapshots asked")
-        :format(seatsTaken(), NC.seatsOf().car, NC.seatsOf().train, dstats.sent, dstats.failed, dstats.asked) }
+        :format(seatsTaken(), NC.seatsOf().car, NC.seatsOf().train, dstats.sent, dstats.failed, dstats.asked),
+        ("  riders seen by the others in the car: %s; %d placed in their seat, stood up %d time(s), %d change(s) of pose shown "
+        .. "(%d refused)"):format(not SEATED and "off (config ncart.seats.animate)" or (framesOff and ("no (" .. framesOff .. ")")
+            or "yes"), stats.seated, stats.stood, stats.posed, stats.poseFails) }
     for _, lid in ipairs(NC.order) do
         local ln = NC.lines[lid]
         local parts = {}

@@ -1,5 +1,9 @@
 -- Crystal Palace (server): the shuttle between NCX Spaceport and the Sky Port.
 --
+-- r42 (0.42.0): /shuttle flies the rocket ride (server/rocket.lua, client/rocket.lua): the player sits in the rocket and rides
+-- it, up or down, seen from inside. What follows here is the way flights went before -- the docked cabin, a seat in it, the
+-- messages -- and is kept for a game that cannot fly the ride, and for config.rocket.shuttle = false.
+--
 -- /shuttle (everyone; also /cp_shuttle) at NCX Spaceport (the terminal where the flight down lands, the gate or the
 -- pad: config.ncx): you are taken aboard shuttle CP-7 -- its cabin is
 -- docked at the Sky Port, in the station's bucket -- sat down in a seat, and fly up: countdown, liftoff, orbit,
@@ -417,16 +421,34 @@ local function fly(f)
     land()
 end
 
-local function board(playerId)
+--- old: r42 -- { dir, where, pos }: the rocket ride could not be flown by this player's game: the way flights went before
+local function board(playerId, old)
     playerId = tonumber(playerId)
     if not playerId or playerId == 0 then return false, "in game only" end
     if flights[playerId] then return false, "already aboard flight #" .. flights[playerId].id end
-    local since = lastFlight[playerId] and (GetGameTimer() - lastFlight[playerId]) or math.huge
-    if since < scfg.cooldownMs then
-        return false, ("the next shuttle leaves in %d s"):format(math.ceil((scfg.cooldownMs - since) / 1000))
+    local dir, where, pos
+    if type(old) == "table" then dir, where, pos = old.dir, old.where, old.pos
+    else
+        local RR = CrystalPalace.rocketRide
+        if RR and RR.riding(playerId) then return false, "already in the rocket" end
+        local since = lastFlight[playerId] and (GetGameTimer() - lastFlight[playerId]) or math.huge
+        if since < scfg.cooldownMs then
+            return false, ("the next shuttle leaves in %d s"):format(math.ceil((scfg.cooldownMs - since) / 1000))
+        end
+        dir, where, pos = boardingDirection(playerId)
+        if not dir then return false, where end
+        if RR and RR.on("shuttle") then
+            local ok, why = RR.fly(playerId, dir, { from = where, onEnd = function() lastFlight[playerId] = GetGameTimer() end,
+                onLost = function(reason) notify(playerId, "error", "Shuttle: you could not be set down (" .. tostring(reason) .. "). Try /" .. scfg.command .. " again.") end,
+                onFail = function(reason)
+                    if not Open77.players.get(playerId) then return end
+                    log("shuttle: player %d's flight %s goes the way it went before r42 (%s)", playerId, dir, tostring(reason))
+                    local okOld, whyOld = CrystalPalace.boardShuttleOld(playerId, { dir = dir, where = where, pos = pos })
+                    if not okOld then notify(playerId, "error", "Shuttle: " .. tostring(whyOld)) end
+                end })
+            if ok or why ~= "off" then return ok, why end
+        end
     end
-    local dir, where, pos = boardingDirection(playerId)
-    if not dir then return false, where end
     local f = { id = nextId, player = playerId, dir = dir, started = GetGameTimer(), from = where }
     nextId = nextId + 1
     flights[playerId] = f
@@ -487,6 +509,7 @@ local function board(playerId)
     return true
 end
 CrystalPalace.boardShuttle = board
+CrystalPalace.boardShuttleOld = board
 
 -- ------------------------------------------------------------------ r37.3: a booked flight's arrival
 -- server/flights.lua: after the launch, the passenger is taken aboard a shuttle cabin docked at the Sky Port (the docks in

@@ -269,7 +269,9 @@ def stand_xy(x, y, F, yaw, name="stand", umbrella=False):
     cx, cy = px + fx * 0.94, py + fy * 0.94           # the footprint's middle (local y -0.85..2.73)
     p.box((cx, cy, F + 1.6), (5.27, 3.58, 3.2), yaw=yaw, name=name + " collision")
     if umbrella:
-        p.mesh(STAND_UMBRELLA["path"], (px + fx * 0.9, py + fy * 0.9, F + 3.2), yaw=yaw - 90.0, name=name + " umbrella")
+        # (its awning is its long side, local +x: out over the counter. r42: it was turned the other way and stuck 1.6 m out
+        # of the pool deck's outer wall)
+        p.mesh(STAND_UMBRELLA["path"], (px + fx * 0.9, py + fy * 0.9, F + 3.2), yaw=yaw + 90.0, name=name + " umbrella")
     p.light((cx + fx * 1.2, cy + fy * 1.2, F + 2.7), 520, 6, temp=3600, name=name + " light")
     COUNTS["stand"] += 1
     FURN.append(("stand", name, round(px, 2), round(py, 2), round(F, 2), round(yaw, 1)))

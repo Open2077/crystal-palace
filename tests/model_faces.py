@@ -34,6 +34,7 @@ LIMITS = {   # model: (largest hole share, why it may show some)
     "cp_snow_ground_1": (0.003, "the ground's cut edges at the realm's walls"),
     "cp_snow_ground_2": (0.003, "the ground's cut edges at the realm's walls"),
     "cp_snow_ground_3": (0.003, "the ground's cut edges at the realm's walls"),
+    "cp_snow_ground_lift": (0.003, "the ground's cut edges at the realm's walls"),
     "cp_igloo": (0.002, "the bench and the shell where they meet the floor"),
     "cp_rotunda_vault": (0.003, "the vault's glass from outside (it is a ceiling)"),
 }
@@ -87,6 +88,8 @@ VIEWS = {
     "cp_snow_ground_2": ("above",), "cp_snow_ground_3": ("above",), "cp_duckboard": ("above",),
     # the snow realm's backdrop: seen from the realm (west of it, -x) only
     "cp_mountains_1": ("backdrop", 180.0), "cp_mountains_2": ("backdrop", 180.0), "cp_mountains_3": ("backdrop", 180.0),
+    # r42: the wedge a lift stands in (the shaft cut out of the ground and the mountain: _shafts)
+    "cp_snow_ground_lift": ("above",), "cp_mountains_lift": ("backdrop", 180.0),
     # the igloo: walked round and into
     "cp_igloo": ("inside", [((0.0, 0.0, 1.5), (0.0, 3.0, 1.2)), ((0.0, 0.0, 1.5), (0.0, -3.0, 1.0)),
                             ((0.0, 0.0, 1.5), (3.0, 0.0, 1.0)), ((0.0, 0.0, 1.5), (-3.0, 0.0, 1.0)),
@@ -117,6 +120,36 @@ _TH_FOYER = [((0.0, -62.0, 1.7), (0.0, -44.0, 3.0)), ((0.0, -62.0, 1.7), (40.0, 
 for _k in ("cp_th_tiers", "cp_th_hall", "cp_th_proscenium"):
     VIEWS[_k] = ("interior", _TH_HALL)
 _TH_ROOM = ("cp_th_hall", "cp_th_tiers", "cp_th_proscenium", "cp_th_curtains", "cp_th_stage", "cp_th_foyer", "cp_th_exterior")
+
+
+def _solid(name, x, y, yaw, x0, x1, y0, y1, z0, z1):
+    """a closed box, turned by yaw round (x, y): what stands there in the game and hides what is behind it"""
+    from meshkit import Material
+    m = Mesh(name)
+    mat = Material(name, (0.5, 0.5, 0.5), double=True)
+    co, si = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
+    c = [(x + px * co - py * si, y + px * si + py * co, pz) for pz in (z0, z1) for py in (y0, y1) for px in (x0, x1)]
+    for q in ((0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)):
+        a, b, d = (np.array(c[q[k]]) for k in (0, 1, 3))
+        n = np.cross(b - a, d - a)
+        m.add(mat, [c[i] for i in q], [tuple(n / np.linalg.norm(n))] * 4, [(0, 1, 2), (0, 2, 3)])
+    return m
+
+
+def _shafts(key):
+    """r42: the lift's shaft that is cut out of a model, to the middle of its walls: the walls stand in the cut's edges and
+    hide them in the game (the palace's walls round NCWE's lift) -- solid in the views."""
+    if key in ("cp_snow_ground_lift", "cp_mountains_lift"):
+        import m_snow as S
+        yaw = (S.LIFT_GROUND if key == "cp_snow_ground_lift" else S.LIFT_MOUNTAINS)[1]
+        co, si, L = math.cos(math.radians(-yaw)), math.sin(math.radians(-yaw)), S.LIFT
+        return [_solid("shaft", L["x"] * co - L["y"] * si, L["x"] * si + L["y"] * co, L["yaw"] - yaw,
+                       -L["half"], L["half"], -L["front"], L["back"], -40.0, 120.0)]
+    if key == "cp_rotunda_vault":
+        import m_rotunda as R
+        w = R.WLS
+        return [_solid("shaft", 0.0, 0.0, 0.0, w[0] - R.CX, w[1] - R.CX, w[2] - R.CY, w[3] - R.CY, -6.0, 40.0)]
+    return []
 
 
 def _th_lift_shafts():
@@ -407,6 +440,7 @@ def main():
             scene = [mods[k] for k in SCENES.get(key, ()) if k in mods and k != key]
             if key in _TH_ROOM:
                 scene.append(_th_lift_shafts())
+            scene += _shafts(key)
             share, px, by_mat = holes(m, key, a.res, a.dirs, scene)
             lim, why = LIMITS.get(key, (0.0005, ""))
             ok = wd <= wl and share <= lim

@@ -104,7 +104,8 @@ function TriggerClientEvent(name, target, payload)
     return true
 end
 
-CrystalPalace.config.ncart.seats = { perSide = 2, x = 1.25, y0 = -8.0, dy = 1.0, yaw = 70.0 }
+-- r42: the seats are the car's own benches: four a side, here two seats a bench -- 8 a side, 16 a car, 32 a train
+CrystalPalace.config.ncart.seats = { perBench = 2, animate = false }
 
 local T = {}
 function T.run()
@@ -206,10 +207,11 @@ H.deliver("crystal_palace:ncart:doors?", 1, { v = "0.29.0" })
 H.run(H.now + 100)
 check("r31 ncart doors: ...and again after 5 s", #events("crystal_palace:ncart:doorsAll", 1, from1) == 2)
 
--- 2. the seats: 2 a side here, 4 a car, 8 a train; the same line: the last car first, then the one ahead; full: refused
-local k = waitTrain("NC2", 10)
+-- 2. the seats: 8 a side here, 16 a car, 32 a train; the same line: the front car first (r42; r31..r41 the last), then the one
+-- behind it; full: refused
+local k = waitTrain("NC2", 12)
 local from2 = #H.sent
-for id = 11, 19 do
+for id = 101, 133 do
     onPlatform(id, "NC2")
     ask(id, { to = "NC5", from = "NC2" })
 end
@@ -219,40 +221,52 @@ for _, e in ipairs(events("crystal_palace:ncart:ride", nil, from2)) do
     if e.payload.op == "start" then starts[e.to] = e.payload end
 end
 local okSeats, seen = true, {}
-for id = 11, 18 do
+for id = 101, 132 do
     local m = starts[id]
     if not m or type(m.seat) ~= "table" or m.k ~= k then okSeats = false break end
     local key = m.seat.u .. "/" .. m.seat.slot
     if seen[key] then okSeats = false end
     seen[key] = true
-    local wantU = (id <= 14) and 1 or 0
+    local wantU = (id <= 116) and 0 or 1
     local side, j = NC.seatSlot(m.seat.slot)
     if m.seat.u ~= wantU or m.unit ~= wantU or m.seat.side ~= side or m.seat.j ~= j then okSeats = false end
 end
-check("r31 ncart seats: eight riders of one train get a seat each -- the last car's four first, then the car ahead's -- and "
-    .. "the game is told (its car, its seat)", okSeats, starts[11] and starts[11].seat)
-check("r31 ncart seats: the ninth is refused: the train is full, wait for the next one (and when)", starts[19] == nil and
-    lastNote(19):find("^NCART: this train is full %(8 seats%) %-%- wait for the next one %(in %d+ s%)$") ~= nil and
-    H.find("ncart: player 19: train " .. k .. " of the Palace Line is full at NC2") ~= nil, lastNote(19))
+check("r42 ncart seats: 32 riders of one train get a seat each -- the front car's 16 first, then the car behind's -- and "
+    .. "the game is told (its car, its seat)", okSeats, starts[101] and starts[101].seat)
+check("r31 ncart seats: the next is refused: the train is full, wait for the next one (and when)", starts[133] == nil and
+    lastNote(133):find("^NCART: this train is full %(32 seats%) %-%- wait for the next one %(in %d+ s%)$") ~= nil and
+    H.find("ncart: player 133: train " .. k .. " of the Palace Line is full at NC2") ~= nil, lastNote(133))
 check("r31 ncart seats: each seat logged (the car, the side, the seat, the count)", H.find(
-    "ncart: ride #%d+: player 18's seat: car 1 of train " .. k .. ", the %a+ side, seat %d of 2; 8 seat%(s%) taken in all") ~= nil)
+    "ncart: ride #%d+: player 132's seat: car 2 of train " .. k .. ", the %a+ side, seat %d of 8; 32 seat%(s%) taken in all") ~= nil)
+-- r42: where they sit: on a bench each, none in a door bay, two on one bench no nearer than half a metre
+local okB, places = true, {}
+for id = 101, 116 do
+    local q = NC.seatPose(starts[id].seat)
+    local onBench = false
+    for _, bn in ipairs(NC.BENCHES) do if q.y >= bn[1] + 0.25 and q.y <= bn[2] - 0.25 then onBench = true end end
+    if not onBench or math.abs(math.abs(q.x) - 1.47) > 1e-6 or math.abs(math.abs(q.yaw) - 90.0) > 1e-6 or (q.x > 0) ~= (q.yaw > 0) then okB = false end
+    for _, o in ipairs(places) do if (o.x > 0) == (q.x > 0) and math.abs(o.y - q.y) < 0.5 then okB = false end end
+    places[#places + 1] = q
+end
+check("r42 ncart seats: every seat on one of the car's own benches (none in a door bay), facing the aisle, half a metre or more "
+    .. "from the next", okB, places[1])
 -- the rider's car is the one the schedule runs (the front car's middle 21.2 m ahead of the last's)
-local s18 = NC.rideSchedule("NC2", "NC5", k, starts[18].Tb, starts[18].unit)
-local s11 = NC.rideSchedule("NC2", "NC5", k, starts[11].Tb, starts[11].unit)
-local pa, pb = NC.rideAt(s18, starts[18].Tb + 1), NC.rideAt(s11, starts[11].Tb + 1)
+local s18 = NC.rideSchedule("NC2", "NC5", k, starts[101].Tb, starts[101].unit)
+local s11 = NC.rideSchedule("NC2", "NC5", k, starts[132].Tb, starts[132].unit)
+local pa, pb = NC.rideAt(s18, starts[101].Tb + 1), NC.rideAt(s11, starts[101].Tb + 1)
 check("r31 ncart seats: the front car's riders ride the front car (the schedule's car: 21.2 m ahead of the last)",
     math.abs(math.sqrt((pa.x - pb.x) ^ 2 + (pa.y - pb.y) ^ 2) - NC.pitch) < 0.5, math.sqrt((pa.x - pb.x) ^ 2 + (pa.y - pb.y) ^ 2))
--- the seats come back when the rides end (four dropped, four end)
-for id = 11, 18 do for _, fn in ipairs(H.handlers["playerDropped"] or {}) do source = id fn() end end
+-- the seats come back when the rides end (dropped)
+for id = 101, 132 do for _, fn in ipairs(H.handlers["playerDropped"] or {}) do source = id fn() end end
 H.run(H.now + 500)
 local st = CrystalPalace.ncartStatus()
-check("r31 ncart seats: the rides over, every seat back (the status says 0 taken)", st[2]:find("^  seats: 0 taken %(4 a car, 8 a train%)") ~= nil, st[2])
+check("r31 ncart seats: the rides over, every seat back (the status says 0 taken)", st[2]:find("^  seats: 0 taken %(16 a car, 32 a train%)") ~= nil, st[2])
 
 -- 3. by the train elevator: only the last car (the one that leaves the line), and a seat in the train it joins
 H.run(H.now + 5000)
-k = waitTrain("NC2", 10)
+k = waitTrain("NC2", 12)
 local from3 = #H.sent
-for id = 21, 25 do
+for id = 21, 37 do
     onPlatform(id, "NC2")
     ask(id, { to = "NC15", from = "NC2" })
 end
@@ -260,18 +274,18 @@ H.run(H.now + 200)
 local st3 = {}
 for _, e in ipairs(events("crystal_palace:ncart:ride", nil, from3)) do if e.payload.op == "start" then st3[e.to] = e.payload end end
 local okE = true
-for id = 21, 24 do if not st3[id] or st3[id].seat.u ~= 1 or st3[id].unit ~= 1 then okE = false end end
-check("r31 ncart seats: by the train elevator the riders sit in the last car (four), the fifth is refused (4 seats)", okE and
-    st3[25] == nil and lastNote(25):find("^NCART: this train is full %(4 seats%)") ~= nil, lastNote(25))
+for id = 21, 36 do if not st3[id] or st3[id].seat.u ~= 1 or st3[id].unit ~= 1 then okE = false end end
+check("r31 ncart seats: by the train elevator the riders sit in the last car (16), the next is refused (16 seats)", okE and
+    st3[37] == nil and lastNote(37):find("^NCART: this train is full %(16 seats%)") ~= nil, lastNote(37))
 check("r36 ncart seats: ...each keeps its seat in its own car onto the Resort Line (the car goes on by itself: no seat taken "
     .. "in a train of that line)", H.find(
-    "ncart: ride #%d+: player 21's seat: car 2 of train " .. k .. ", the %a+ side, seat %d of 2; %d+ seat%(s%) taken in all") ~= nil
+    "ncart: ride #%d+: player 21's seat: car 2 of train " .. k .. ", the %a+ side, seat %d of 8; %d+ seat%(s%) taken in all") ~= nil
     and H.find("player 21's seat: .-and one in train") == nil)
-for id = 21, 24 do for _, fn in ipairs(H.handlers["playerDropped"] or {}) do source = id fn() end end
+for id = 21, 36 do for _, fn in ipairs(H.handlers["playerDropped"] or {}) do source = id fn() end end
 H.run(H.now + 500)
 H.command("cp_ncart", 0, {})
 H.run(H.now + 100)
-check("r31 ncart seats: /cp_ncart says the seats and the doors", H.find("  seats: 0 taken %(4 a car, 8 a train%); doors: %d+ changes "
+check("r31 ncart seats: /cp_ncart says the seats and the doors", H.find("  seats: 0 taken %(16 a car, 32 a train%); doors: %d+ changes "
     .. "sent to every game %(0 failed%), 2 snapshots asked") ~= nil)
 check("r31 ncart: no Lua errors", (H.errors or 0) == 0, H.errors)
 return results

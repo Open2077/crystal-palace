@@ -193,7 +193,7 @@ sign_polar("STAFF RESIDENCES", SL_M, SR_MO - 0.6, SR_F1 + 7.8, 2.4, app=GLOW, fa
 for u_ in (-10.0, 10.0):
     lchand(SL_M, u_, 60.0, SR_TOP, 0.75, "staff lobby", inten=2600)
     lpalm(SL_M, u_ * 1.5, 46.0, SR_F1, big=True)
-    lpalm(SL_M, u_ * 2.0, 78.5, SR_F1, big=True)
+    lpalm(SL_M, u_ * 2.0, 78.35, SR_F1, big=True)       # r42: clear of the window
 lchand(SL_M, 0.0, 66.0, SR_TOP, 0.55, "staff lobby", inten=1800)
 for u_ in (-11.0, 11.0):
     lput(A["SOFA_NK"], SL_M, u_, 70.0, SR_F1, yaw=180.0, name="staff lobby sofa")

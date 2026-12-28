@@ -159,8 +159,8 @@ end
 
 H.run(H.now + 500)
 check("r32 ncart server: the start line says each line's tracks (A the platforms', B 6 m outside or inside, one lap, B's dwell)",
-    H.find("ncart: tracks: PL: A 1756%.8 m, B 1794%.5 m %(6%.0 m outside%), a lap %d+%.%d s, B stands %d+%.%d%d s a stop; RL: A "
-        .. "2606%.2 m, B 2568%.5 m %(6%.0 m inside%), .-; RS: A .-%(6%.0 m inside%).-; PH: A .-%(6%.0 m outside%).-; a train on each "
+    H.find("ncart: tracks: PL: A 175%d%.%d m, B 179%d%.%d m %(6%.0 m outside%), a lap %d+%.%d s, B stands %d+%.%d%d s a stop; RL: A "
+        .. "260%d%.%d m, B 256%d%.%d m %(6%.0 m inside%), .-; RS: A .-%(6%.0 m inside%).-; PH: A .-%(6%.0 m outside%).-; a train on each "
         .. "track, B's half a lap after A's; to another line: the near track's %(A%) train") ~= nil)
 
 -- 1. the timetable: one train on each track, never two on one; B's lap A's; B's train stands 6 m across from A's

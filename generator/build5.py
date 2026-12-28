@@ -791,6 +791,9 @@ exec(open("build373.py").read())        # r37.3: the Sky Studio (the DJ booth ou
 exec(open("build374.py").read())        # r37.4: the monitoring wall: a picture on every sector screen
 exec(open("build41_shops.py").read())   # r41: two clothing stores (the Galleria, the Grand Hotel's lobby); the clothing spots
 exec(open("build41_speakers.py").read())  # r41: the speakers left inside a lift's portal (r37 framed the landings after r36 hung them)
+exec(open("build42_clear.py").read())   # r42: the lifts' shafts cut out of the models they pass through; what stands in a way
+exec(open("build42_rocket.py").read())  # r42: the rocket ride -- where its cabin docks, what is in it (shared/rocket.lua)
+exec(open("build42_cut_order.py").read())   # r42: the hull's cut boxes in the order that leaves the fewest vertices
 exec(open("build36_ncart_occl.py").read())   # r36: no occluder on any project's meshes round the NCART stations (after every build step)
 exec(open("build5_shift.py").read())
 p.save(dst)

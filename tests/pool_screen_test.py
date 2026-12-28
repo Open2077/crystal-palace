@@ -146,12 +146,14 @@ with sync_playwright() as pw:
     a = acts(m)
     check("r29 pool screen: a click in the kitchen puts the cue ball down (asks \"place\")", len(a) == 1 and a[0]["act"] == "place" and
           abs(a[0]["x"] + 0.95) < 0.004 and abs(a[0]["y"] - 0.06) < 0.004, a)
-    # aiming: the pointer right of the cue ball, a little above
+    # aiming: the pointer right of the cue ball, a little above (r42: the time it took is the page's: a busy machine takes longer)
     m = mark()
+    t0 = page.evaluate("() => performance.now()")
     for k in range(6):
         page.mouse.move(*to_page(0.2 + k * 0.1, 0.06 + 0.01 * k))
         page.wait_for_timeout(30)
     page.wait_for_timeout(400)
+    took = page.evaluate("() => performance.now()") - t0
     ev = emits(m)
     local_aims = [e[1] for e in ev if e[0] == "aim"]
     server_aims = [e[1] for e in ev if e[0] == "act" and e[1]["act"] == "aim"]
@@ -160,7 +162,8 @@ with sync_playwright() as pw:
     check("r29 pool screen: the pointer aims: every move tells the game (the 3D cue), with the table",
           len(local_aims) == 6 and last and abs(last["angle"] - want) < 0.01 and last["table"] == "P01", (len(local_aims), last, want))
     check("r29 pool screen: ...the server at most 4 times a second, and always the resting aim",
-          1 <= len(server_aims) <= 3 and abs(server_aims[-1]["angle"] - last["angle"]) < 1e-9, [s_["angle"] for s_ in server_aims])
+          1 <= len(server_aims) <= max(3, 1 + took / 250.0) and abs(server_aims[-1]["angle"] - last["angle"]) < 1e-9,
+          (round(took), [s_["angle"] for s_ in server_aims]))
     # power and spin
     p0 = page.evaluate("() => CPPool.P.power")
     page.keyboard.press("w")

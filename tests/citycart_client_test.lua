@@ -139,7 +139,7 @@ function TriggerServerEvent(name, payload)
     if name == "crystal_palace:clock" then
         SetTimeout(30, function()
             local unix = U0 + H.now / 1000
-            SetTimeout(30, function() for _, fn in ipairs(H.net["crystal_palace:clock"] or {}) do fn({ unix = unix, t = payload.t, n = payload.n }) end end)
+            SetTimeout(30, function() for _, fn in ipairs(H.net["crystal_palace:clock"] or {}) do fn({ unix = unix, t = payload.t, n = payload.n, city = CITY_ON }) end end)
         end)
     end
     return true
@@ -169,7 +169,7 @@ end
 
 H.run(H.now + 1500)
 check("r33 city client: started -- 6 lines, 19 stations; the trains as this game's props, the stop list on NativeUI, the card, "
-    .. "the keys (logged)", H.find("city: 0%.41%.0: 6 lines, 19 stations; trains " .. (MODE == "noprops" and "NOT shown %(no "
+    .. "the keys (logged)", H.find("city: 0%.42%.0: 6 lines, 19 stations; trains " .. (MODE == "noprops" and "NOT shown %(no "
     .. "Open77%.props%)" or "as this game's props") .. "; the list NativeUI; the prompt card; key E ok, V ok") ~= nil and
     keys.cp_city_use and keys.cp_city_use.key == "E" and keys.cp_city_view and keys.cp_city_view.key == "V")
 check("r33 city client: the server's clock asked for, answered; the trains run on it (logged)", countSent("crystal_palace:clock") >= 1
@@ -488,6 +488,24 @@ else
     deliver("crystal_palace:city:journey", { op = "end", id = 8, why = "the view was lost: camera_unavailable" })
     H.run(H.now + 300)
 end
+
+-- 5b. r42: this server runs open77_ncart too: this copy's trains, card and list go while it does
+put("C08", "b")
+H.run(H.now + 1500)
+if MODE ~= "noprops" then check("r42 city client: (before) at Arroyo: trains out, the card there", next(S.trains) ~= nil and nAnchors() == 1) end
+deliver("crystal_palace:city:on", { on = false })
+H.run(H.now + 1500)
+local nP = 0
+for _ in pairs(props) do nP = nP + 1 end
+keys.cp_city_use.fn()
+H.run(H.now + 200)
+check("r42 city client: open77_ncart runs the city's NCART: this copy's trains and card go in, E does nothing here (logged)", nP == 0 and
+    next(S.trains) == nil and nAnchors() == 0 and S.pick == nil and H.find("city: open77_ncart runs the city's NCART on this server: this copy "
+    .. "stands back") ~= nil, { props = nP, cards = nAnchors() })
+deliver("crystal_palace:city:on", { on = true })
+H.run(H.now + 1500)
+check("r42 city client: ...and back once it does not", nAnchors() == 1 and (MODE == "noprops" or next(S.trains) ~= nil) and
+    H.find("city: this copy runs the city's NCART again") ~= nil, nAnchors())
 
 -- 6. the resource stops: everything in
 put("C08", "b")

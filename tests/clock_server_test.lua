@@ -42,7 +42,7 @@ end
 local function ask(from, msg) H.deliver("crystal_palace:clock", from, msg) H.run(H.now + 10) end
 
 H.run(H.now + 1000)
-check("r29 clock server: up at start (logged)", H.find("clock: 0%.26%.0: the palace's clock answers the games %(crystal_palace:clock%)") ~= nil)
+check("r29 clock server: up at start (logged)", H.find("clock: 0%.42%.0: the palace's clock answers the games %(crystal_palace:clock%)") ~= nil)
 
 if MODE == "nounix" then
     local before = #H.sent
@@ -63,6 +63,18 @@ check("r29 clock server: a game's question is answered with the server's clock, 
     a[1] and a[1].payload)
 check("r29 clock server: the player's first question is logged with the game's version",
     H.find("clock: player 3's game %(0%.26%.0%) asked for the clock: answered 1795300%d+%.%d+") ~= nil)
+-- 1b. r42: the answer says whether the palace's own copy of the city's NCART runs (server/citycart.lua's cityOn): a game that
+-- joins a server where open77_ncart runs the city learns it here
+check("r42 clock server: no word of the city's NCART while server/citycart.lua is not there", a[1] and a[1].payload.city == nil)
+for i, on in ipairs({ true, false }) do
+    CrystalPalace.cityOn = function() return on end
+    before = #H.sent
+    ask(20 + i, { t = 1.0, n = 1, v = "0.42.0" })
+    local c = answers(20 + i, before)
+    check("r42 clock server: the answer says that the palace's own city NCART " .. (on and "runs" or "stands back (open77_ncart runs it)"),
+        #c == 1 and c[1].payload.city == on, c[1] and c[1].payload)
+end
+CrystalPalace.cityOn = nil
 -- 2. at most one answer a second per player
 before = #H.sent
 H.run(H.now + 300)

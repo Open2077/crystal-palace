@@ -40,6 +40,7 @@ Open77 = {
             function d:onModel() end
             function d:onEvent() end
             function d:scrollTo() end
+            function d:animate(sel, o) self.anims = self.anims or {} self.anims[#self.anims + 1] = { sel = sel, to = o.to.opacity, at = H.now } end
             docs[#docs + 1] = d
             return d
         end,
@@ -137,7 +138,7 @@ local function check(name, cond, detail) results[#results + 1] = { name = name, 
 local NC = CrystalPalace.ncart
 local function nowT() return U0 + H.now / 1000 - NC.EPOCH end
 local function deliver(name, msg) for _, fn in ipairs(H.net[name] or {}) do fn(msg) end end
-local function start(id, from, to, seat, unit, kWant)
+local function start(id, from, to, seat, unit, kWant, sync)
     local T0 = nowT()
     -- r32: to another line only the near track's train (A: the spur meets its track); kWant: that train
     if not kWant and NC.stations[from].line ~= NC.stations[to].line then kWant = 1 end
@@ -153,7 +154,7 @@ local function start(id, from, to, seat, unit, kWant)
     for _, m in ipairs(sch.marks) do stops[#stops + 1] = { at = m.at, text = m.text, kind = m.kind } end
     deliver("crystal_palace:ncart:ride", { op = "start", mode = "train", id = id, from = from, to = to, fromName = NC.stations[from].name,
         toName = NC.stations[to].name, line = NC.stations[from].line, toLine = NC.stations[to].line, k = k, Tb = T0,
-        seconds = sch.T1 - T0, stops = stops, same = sch.same, body = "client", unit = unit, seat = seat })
+        seconds = sch.T1 - T0, stops = stops, same = sch.same, body = "client", unit = unit, seat = seat, sync = sync })
     return sch, k
 end
 
@@ -164,19 +165,20 @@ H.run(H.now + 1500)
 
 -- 1. the same line, the body moved by this game: Table Games -> Champagne Bar, the rider in seat 2 on the left of car 2
 local tps0 = #tps
-local sch = start(51, "NC2", "NC5", { u = 1, slot = 4, side = -1, j = 1 }, 1)
+local sch = start(51, "NC2", "NC5", { u = 1, slot = 4, side = -1, j = 1 }, 1, nil, 2)      -- (viewSync 2: r31's way, the props after the body)
 H.run(H.now + 2500)
 local ack = lastSent("crystal_palace:ncart:view")
 local cam = cams[1]
 local SE = NC.seatsOf()
-local up = sch.dtrain + 0.10 - 0.01
+local up = sch.dtrain + 0.10 - 0.01                         -- (the body's feet on the track's deck, the car's floor over it)
 check("r31 ride31: the game says it moves the body (the ack: ok, a seat, body client)", ack and ack.payload.id == 51 and
     ack.payload.ok == true and ack.payload.body == "client", ack and ack.payload)
 check("r31 ride31: the body onto the car's floor before the view goes in (a move first, logged)", #tps > tps0 and cam and
     tps[tps0 + 1].at <= cam.at and H.find("ride #51: the body on the car's floor in %d+ ms") ~= nil)
-check("r31 ride31: the view attached to the body, at the rider's own seat (the left, the second: x -1.25, y -7, seated eyes, "
-    .. "turned 70 degrees to the aisle)", cam and cam.attached and math.abs(cam.off.x + SE.x) < 1e-6 and math.abs(cam.off.y - (SE.y0 + SE.dy)) < 1e-6
-    and math.abs(cam.off.z - (up + 1.15)) < 1e-6 and math.abs(cam.rot.yaw + SE.yaw) < 1e-6, cam and cam.off)
+check("r31 ride31: the view attached to the body, at the rider's own seat (the left, the second; r42: of the car's own benches; seated eyes, "
+    .. "turned to the aisle)", cam and cam.attached and math.abs(cam.off.x + SE.x) < 1e-6 and math.abs(cam.off.y - NC.seatY(1)) < 1e-6
+    and math.abs(cam.off.z - (up + 1.15)) < 1e-6 and math.abs(cam.rot.yaw + SE.yaw) < 1e-6, cam and ("x %.4f y %.4f z %.4f yaw %.3f, wanted %.4f %.4f %.4f %.3f"):format(cam.off.x, cam.off.y, cam.off.z,
+    cam.rot.yaw, -SE.x, NC.seatY(1), up + 1.15, -SE.yaw))
 check("r31 ride31: the mouse kept from turning the body", freeze[1] and freeze[1].on == true)
 -- every frame the car moves, one move of the body; none while it stands
 for _ = 1, 400 do
@@ -456,8 +458,9 @@ check("r35 ride31: frames of 80 and 300 ms by turns: the car's steps even (from 
     math.abs(sumP - sumC) < 0.05 * sumC, { n = nS, short = short, long = long, unevenP = unevenP, unevenC = unevenC, sumP = sumP, sumC = sumC })
 check("r35 ride31: ...and the car never far from where the clock says (at most " .. ("%.2f"):format(worstOff) .. " m off: the "
     .. "paced time within 0.35 s of the clock), logged", speed > 5 and worstOff < 0.35 * speed + 0.8 and H.find("ride #55: the car's steps over the "
-    .. "last %d+ s: [%d.]+ m a frame on average, [%d.]+ m from one frame's to the next %(the clock's would be [%d.]+ m apart%); the "
-    .. "paced time at most %d+ ms off the clock, 0 jump%(s%) back to it") ~= nil, { worst = worstOff, speed = speed })
+    .. "last %d+ s: [%d.]+ m a frame on average, [%d.]+ m from one frame's to the next %(the clock's would be [%d.]+ m apart%); it "
+    .. "turned at most [%d.]+ degrees a second, climbed at most [%d.]+ degrees; the paced time at most %d+ ms off the clock, 0 jump%(s%) back to it") ~= nil,
+    { worst = worstOff, speed = speed })
 local reusedN = 0
 for _, l in ipairs(H.logs) do
     if l:find("ride #5%d: train %d+ of the .- comes into view .-%(a parked train's, none made%)") then reusedN = reusedN + 1 end
@@ -478,8 +481,8 @@ deliver("crystal_palace:ncart:ride", { op = "end", id = 55, why = "arrived" })
 H.run(H.now + 500)
 check("r35 ride31: the ride's end: the whole ride's measures with the paced steps, never a jump back to the clock -- not "
     .. "even as the frames went from 16 ms to 300 ms (logged)", H.find("ride #55: the car's steps over the whole ride: [%d.]+ m a "
-    .. "frame on average, [%d.]+ m from one frame's to the next %(the clock's would be [%d.]+ m apart%); the paced time at most "
-    .. "%d+ ms off the clock, 0 jump%(s%) back to it") ~= nil)
+    .. "frame on average, [%d.]+ m from one frame's to the next %(the clock's would be [%d.]+ m apart%); it turned at most [%d.]+ degrees a second, "
+    .. "climbed at most [%d.]+ degrees; the paced time at most %d+ ms off the clock, 0 jump%(s%) back to it") ~= nil)
 check("r31 ride31: no Lua errors", (H.errors or 0) == 0, H.errors)
 return results
 end

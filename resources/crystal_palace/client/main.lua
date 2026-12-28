@@ -16,7 +16,7 @@
 -- Seated in the shuttle this game holds third person until the player stands up, and after every move across the map
 -- it logs where it stands for a few seconds (the server watches the landing and puts a body back that sank).
 local RESOURCE = GetCurrentResourceName()
-local VERSION = "0.26.0"
+local VERSION = "0.42.0"
 local layout = CrystalPalace.layout
 
 local SKY = { hour = 1, minute = 0, second = 0, preset = "24h_weather_sunny", priority = 5 }
@@ -234,6 +234,18 @@ RegisterNetEvent("crystal_palace:landing", function(msg)
     end)
 end)
 
+-- r42: the rocket ride (client/rocket.lua) says when its rider is in space or over the city: on (true: the space sky, wherever
+-- the body is -- the ship comes out of the clouds further off than the station's radius), off (false), or nil: by the body's
+-- own place again
+local forced = nil
+function CrystalPalace.skyHold(on, why)
+    if forced == on then return end
+    forced = on
+    log("sky: %s (%s)", on == nil and "by where this player stands again" or on and "held for the rocket ride" or "Night City's for the rocket ride",
+        tostring(why))
+    if on == true then take(tostring(why)) elseif on == false then give(tostring(why)) end
+end
+
 -- ------------------------------------------------------------------ position, station, sector
 local current = nil       -- current sector id or "-" (on the station, no sector) or nil (off the station)
 local onStation = false
@@ -263,14 +275,18 @@ local function tick()
     if here and not onStation then
         onStation = true
         log("station: arrived (%.1f %.1f %.1f) -- build %s", pos.x, pos.y, pos.z, layout.build)
-        take("arrived on the station")
+        if forced ~= false then take("arrived on the station") end
     elseif not here and onStation then
         onStation = false
         log("station: left (%.1f %.1f %.1f)", pos.x, pos.y, pos.z)
-        give("left the station")
+        if forced ~= true then give("left the station") end
         current = nil
     end
-    if not onStation then return end
+    if not onStation then
+        if forced == nil and hold then give("off the station") end        -- r42: the ride over away from the station
+        return
+    end
+    if forced ~= false and not hold then take("on the station") end
     local text, sector = CrystalPalace.describe(pos)
     local id = sector and sector.id or "-"
     if sector and sector.hotel and CrystalPalace.hotelRoomAt then   -- in the hotel each room counts as a place of its own

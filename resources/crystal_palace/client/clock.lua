@@ -9,7 +9,7 @@
 -- Logged as "[crystal_palace] clock: ..." in the game's Open77 log: the first answer (round trip, offset), every new
 -- best that moves the offset by more than 50 ms, questions not answered (once a minute), the wanting modules coming and
 -- going; /cp_clock prints the state.
-local VERSION = "0.26.0"
+local VERSION = "0.42.0"
 local RESYNC_MS = 300000            -- asked again this often while wanted
 local RETRY_MS = 5000               -- no answer yet: asked again this soon
 local KEEP_S = 1800                 -- an answer is the best for at most this long
@@ -61,6 +61,7 @@ RegisterNetEvent("crystal_palace:clock", function(msg)
         return
     end
     C.answered = C.answered + 1
+    if type(msg.city) == "boolean" then C.city = msg.city end       -- r42: false: open77_ncart runs the city's NCART (client/citycart.lua)
     local offset = msg.unix + rtt / 2 - now
     local b = C.best
     if b == nil or rtt <= b.rtt or now - b.at > KEEP_S then
@@ -73,6 +74,10 @@ RegisterNetEvent("crystal_palace:clock", function(msg)
             log("a better answer (round trip %.0f ms) moves the clock by %.0f ms", rtt * 1000, moved * 1000)
         end
     end
+end)
+
+RegisterNetEvent("crystal_palace:city:on", function(msg)
+    if type(msg) == "table" and type(msg.on) == "boolean" then C.city = msg.on end
 end)
 
 --- the server's wall clock (seconds) as this game reckons it, or nil before any answer

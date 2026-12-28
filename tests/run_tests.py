@@ -266,6 +266,36 @@ manifest = open(os.path.join(res, "open77.lua")).read()
 declared = set(f for f in re.findall(r'"(audio/[^"]+)"', manifest) if not f.startswith("audio/brendan/"))    # (r26c: his own folder)
 on_disk = {"audio/" + f for f in os.listdir(os.path.join(res, "audio")) if os.path.isfile(os.path.join(res, "audio", f))} \
     if os.path.isdir(os.path.join(res, "audio")) else set()
+# r42: NCART in Night City is open77_ncart, copied from its own repository with the palace's settings
+# (deploy/tools/vendor_ncart.py): the copy is the tool's, file by file, and it neither takes the palace's /ncart nor does the
+# palace's client/vanilla.lua's work a second time; the palace's own city trains stand back for it (server/citycart.lua)
+_sib = os.path.join(res, "..")
+_list = os.path.join(here, "..", "deploy", "tools", "open77_ncart.sha256")
+if os.path.isdir(os.path.join(_sib, "open77_ncart")) and os.path.isfile(_list):
+    import hashlib
+    _want = dict(reversed(l_.split("  ", 1)) for l_ in open(_list).read().splitlines())
+    _have = {}
+    for _n in ("open77_ncart", "open77_ncart_city"):
+        for _d, _, _fs in os.walk(os.path.join(_sib, _n)):
+            for _f in _fs:
+                _p = os.path.join(_d, _f)
+                _rel = os.path.relpath(_p, _sib).replace(os.sep, "/")
+                if "/data/" not in _rel:
+                    _have[_rel] = hashlib.sha256(open(_p, "rb").read()).hexdigest()
+    ok("r42: resources/open77_ncart and open77_ncart_city (%d files) are what deploy/tools/vendor_ncart.py copied" % len(_have),
+       _have == _want and len(_have) > 15, sorted(k_ for k_ in set(_have) | set(_want) if _have.get(k_) != _want.get(k_))[:5])
+    _cl = runtime()
+    load(_cl, os.path.join(_sib, "open77_ncart/shared/config.lua"), "open77_ncart/shared/config.lua")
+    _c = _cl.eval("Ncart.config")
+    _man = open(os.path.join(_sib, "open77_ncart/open77.lua")).read()
+    ok("r42: ...with the palace's settings: the command /%s, the game's own gates and trains left to the palace; no dependency, "
+       "started on its own" % _c["command"], _c["command"] == "citycart" and _c["baseGame"]["disableGates"] is False and
+       _c["baseGame"]["removeTrains"] is False and _c["enabled"] is True and _c["boards"] is True and
+       not re.search(r"(?m)^\s*dependenc", _man) and re.search(r"(?m)^auto_start true$", _man) is not None,
+       (_c["command"], _c["baseGame"]["disableGates"], _c["baseGame"]["removeTrains"]))
+    ok("r42: ...and the palace's own city trains know it by that name and hand /%s on" % _c["command"],
+       all(k_ in open(os.path.join(res, "server/citycart.lua")).read() for k_ in ('local OTHER = "open77_ncart"', "pcall(GetResourceState, OTHER)",
+                                                                                 'RegisterCommand(ccfg.command or "citycart"')))
 voices = ("zira", "david")
 clips = {}
 for kind in ("vent", "release", "seal", "pressure", "welcome", "departure"):
@@ -278,9 +308,11 @@ for kind in ("vent", "release", "seal", "pressure", "welcome", "departure"):
 # r28: and the checkpoints' scanner (config.scanners.sound), its length as the config says
 SCN = lua.eval("CrystalPalace.config.scanners")
 scan_clip = SCN["sound"]
-ok("r26: the airlock's %d clips (r28: and the checkpoints' scanner, %s) are in the resource and declared in its manifest's "
-   "files, and nothing else is" % (len(clips), scan_clip),
-   set(clips) | {scan_clip} == declared == on_disk, (sorted((set(clips) | {scan_clip}) ^ declared), sorted(declared ^ on_disk)))
+# r42: and the rocket ride's (client/rocket.lua's cues: each clip's length as the cue says)
+rocket_clips = {f_: float(l_) for f_, l_ in re.findall(r'file = "(audio/rocket_\w+\.mp3)", len = ([\d.]+)', open(os.path.join(res, "client/rocket.lua")).read())}
+ok("r26: the airlock's %d clips (r28: and the checkpoints' scanner, %s; r42: and the rocket ride's %d) are in the resource and "
+   "declared in its manifest's files, and nothing else is" % (len(clips), scan_clip, len(rocket_clips)), len(rocket_clips) == 8 and
+   set(clips) | {scan_clip} | set(rocket_clips) == declared == on_disk, (sorted((set(clips) | {scan_clip} | set(rocket_clips)) ^ declared), sorted(declared ^ on_disk)))
 if shutil.which("ffprobe"):
     _sd = float(subprocess.run([shutil.which("ffprobe"), "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0",
                                 os.path.join(res, scan_clip)], capture_output=True, text=True).stdout.strip() or 0)
@@ -288,6 +320,15 @@ if shutil.which("ffprobe"):
        abs(_sd - SCN["soundSeconds"]) < 0.1, _sd)
 probe = shutil.which("ffprobe")
 if probe:
+    _rl = {}
+    for f_, l_ in rocket_clips.items():
+        i_ = json.loads(subprocess.run([probe, "-v", "error", "-show_entries", "stream=codec_name,channels,sample_rate:format=duration", "-of", "json",
+                                        os.path.join(res, f_)], capture_output=True, text=True).stdout or "{}")
+        s_ = (i_.get("streams") or [{}])[0]
+        d_ = float(i_.get("format", {}).get("duration", 0))
+        if abs(d_ - l_) > 0.08 or s_.get("codec_name") != "mp3" or s_.get("channels") != 1 or s_.get("sample_rate") != "44100":
+            _rl[f_] = (d_, l_, s_)
+    ok("r42: the rocket's clips are mono 44.1 kHz mp3, each as long as its cue says", len(rocket_clips) == 8 and not _rl, _rl)
     bad = []
     for f, (kind, v, sec, ends) in sorted(clips.items()):
         path = os.path.join(res, f)
@@ -471,38 +512,58 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
                               "ncart_server_test.lua",
                               ("shared/config.lua", "server/main.lua", "shared/ncart.lua", "server/ncart.lua")),
                              ("client ncart (r29: the trains, the platforms' prompt, the destinations' list, the ride strip)",
-                              "ncart_client_test.lua", ("shared/ncart.lua", "client/clock.lua", "client/ncart.lua")),
+                              "ncart_client_test.lua", ("shared/ncart.lua", "client/clock.lua", "client/ncart_rig.lua", "client/ncart.lua")),
                              ("client ncart (r29: a game without props)", "ncart_client_test.lua",
-                              ("shared/ncart.lua", "client/clock.lua", "client/ncart.lua")),
+                              ("shared/ncart.lua", "client/clock.lua", "client/ncart_rig.lua", "client/ncart.lua")),
                              ("server ncart in the train (r30: the rider in the real train -- the schedule, the body moved "
                               "with the car, the train elevator's car, the change of trains, the fallback to the car, skip, a "
                               "lost view)", "ncart_train_server_test.lua",
                               ("shared/config.lua", "server/main.lua", "shared/ncart.lua", "server/ncart.lua")),
                              ("client ncart in the train (r30: the view in the car, its interior, the views, skip, the train "
                               "elevator's car, the fade at the change, a lost view)", "ncart_train_client_test.lua",
-                              ("shared/ncart.lua", "client/clock.lua", "client/ncart.lua")),
+                              ("shared/ncart.lua", "client/clock.lua", "client/ncart_rig.lua", "client/ncart.lua")),
                              ("client ncart in the train (r30: a game without scripted cameras)", "ncart_train_client_test.lua",
-                              ("shared/ncart.lua", "client/clock.lua", "client/ncart.lua")),
+                              ("shared/ncart.lua", "client/clock.lua", "client/ncart_rig.lua", "client/ncart.lua")),
                              ("server ncart body31 (r31: the body moved by the rider's game -- watched, taken over, given back; "
                               "the fall shield; riding NCART leaves the body to NCART)", "ncart_body31_server_test.lua",
                               ("shared/config.lua", "server/main.lua", "shared/ncart.lua", "server/ncart.lua")),
                              ("server ncart seats (r31: the doors on the server's word to every game, a seat for every rider, "
                               "a full train refused)", "ncart_seats_server_test.lua",
                               ("shared/config.lua", "server/main.lua", "shared/ncart.lua", "server/ncart.lua")),
+                             ("server ncart riders42 (r42: every rider seen by the others in their seat or standing, in the car as each game "
+                              "draws it; the cars bound for other lines)", "ncart42_riders_server_test.lua",
+                              ("shared/config.lua", "server/main.lua", "shared/ncart.lua", "server/ncart.lua")),
+                             ("server ncart riders42 (r42: an Open77 without framed placements: riders unseen, asked once)",
+                              "ncart42_riders_server_test.lua", ("shared/config.lua", "server/main.lua", "shared/ncart.lua", "server/ncart.lua")),
                              ("client ncart ride31 (r31: the body moved by the rider's game every frame, the view on it at the "
                               "rider's seat, the game's drawn move, refusals and the server's word, the lift table, no turning)",
-                              "ncart_ride31_client_test.lua", ("shared/config.lua", "shared/ncart.lua", "client/clock.lua", "client/ncart.lua")),
+                              "ncart_ride31_client_test.lua", ("shared/config.lua", "shared/ncart.lua", "client/clock.lua", "client/ncart_rig.lua", "client/ncart.lua")),
+                             ("client ncart r42 (whole rides as the game draws them: the view and the other riders still in the "
+                              "car in every view, standing and walking, no cut without black, the car drawn once)",
+                              "ncart42_ride_client_test.lua", ("shared/config.lua", "shared/ncart.lua", "client/clock.lua",
+                                                               "client/ncart_rig.lua", "client/ncart.lua")),
+                             ("client ncart r42 (an Open77 without framed placements)", "ncart42_ride_client_test.lua",
+                              ("shared/config.lua", "shared/ncart.lua", "client/clock.lua", "client/ncart_rig.lua", "client/ncart.lua")),
+                             ("client ncart r42 (a game that cannot draw the rider's own body)", "ncart42_ride_client_test.lua",
+                              ("shared/config.lua", "shared/ncart.lua", "client/clock.lua", "client/ncart_rig.lua", "client/ncart.lua")),
                              ("client ncart fx (r31: the doors on the server's word, the platform screen doors' leaves, the "
-                              "boards' and the car's screens, the game's own NCART sounds)", "ncart_fx_client_test.lua",
-                              ("shared/config.lua", "shared/ncart.lua", "client/clock.lua", "client/ncart.lua", "client/ncart_fx.lua")),
+                              "car's screens, the game's own NCART sounds)", "ncart_fx_client_test.lua",
+                              ("shared/config.lua", "shared/ncart.lua", "client/clock.lua", "client/ncart_rig.lua", "client/ncart.lua", "client/ncart_fx.lua")),
                              ("client ncart fx (r31: a game without world screens)", "ncart_fx_client_test.lua",
-                              ("shared/config.lua", "shared/ncart.lua", "client/clock.lua", "client/ncart.lua", "client/ncart_fx.lua")),
+                              ("shared/config.lua", "shared/ncart.lua", "client/clock.lua", "client/ncart_rig.lua", "client/ncart.lua", "client/ncart_fx.lua")),
                              ("client ncart fx (r34: a NativeUI document that draws nothing on its world screen: the web page "
                               "instead)", "ncart_fx_client_test.lua",
-                              ("shared/config.lua", "shared/ncart.lua", "client/clock.lua", "client/ncart.lua", "client/ncart_fx.lua")),
-                             ("client ncart fx (r34: world screens that never go live: the station's own boards, never black)",
+                              ("shared/config.lua", "shared/ncart.lua", "client/clock.lua", "client/ncart_rig.lua", "client/ncart.lua", "client/ncart_fx.lua")),
+                             ("client ncart fx (r34: world screens that never go live: the car's own screens)",
                               "ncart_fx_client_test.lua",
-                              ("shared/config.lua", "shared/ncart.lua", "client/clock.lua", "client/ncart.lua", "client/ncart_fx.lua")),
+                              ("shared/config.lua", "shared/ncart.lua", "client/clock.lua", "client/ncart_rig.lua", "client/ncart.lua", "client/ncart_fx.lua")),
+                             ("client ncart board (r42: the stations' departure boards read as a player reads them, against the trains on "
+                              "the server's clock)", "ncart42_board_client_test.lua",
+                              ("shared/config.lua", "shared/ncart.lua", "client/clock.lua", "client/ncart_rig.lua", "client/ncart.lua",
+                               "client/ncart_fx.lua", "client/ncart_board.lua")),
+                             ("client ncart board (r42: a game that refuses new props for a while)", "ncart42_board_client_test.lua",
+                              ("shared/config.lua", "shared/ncart.lua", "client/clock.lua", "client/ncart_rig.lua", "client/ncart.lua",
+                               "client/ncart_fx.lua", "client/ncart_board.lua")),
                              ("server ncart tracks32 (r32: two tracks a line, a train on each -- never two on one track, the "
                               "far track's train boarded and ridden on its own track, to another line from the near track's, "
                               "the doors' track)", "ncart32_server_test.lua",
@@ -510,6 +571,22 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
                              ("server ncart join36 (r36: the train elevator's car onto the other line by itself -- express or "
                               "coupled behind its train, never a long wait at the signal, no cut, clear of that train)",
                               "ncart_join36_test.lua", ("shared/config.lua", "shared/ncart.lua")),
+                             ("shared rocket (r42: the rocket's way: no jump unveiled, no jerk, the docked cabin at the dock, the mount)",
+                              "rocket42_path_test.lua", ("shared/rocket.lua",)),
+                             ("server rocket (r42: /shuttle flies the rocket ride: the body, the bucket over the jump, riders together, E, "
+                              "skipping, games that cannot, refusals, leaving)", "rocket42_server_test.lua",
+                              ("shared/config.lua", "server/main.lua", "shared/rocket.lua", "server/rocket.lua", "server/shuttle.lua", "server/seats.lua")),
+                             ("server rocket (r42: a server with framed placements)", "rocket42_server_test.lua",
+                              ("shared/config.lua", "server/main.lua", "shared/rocket.lua", "server/rocket.lua", "server/shuttle.lua", "server/seats.lua")),
+                             ("client rocket (r42: whole rocket rides as the game draws them: the eye still in the cabin, the veils, "
+                              "the shades, the views, the mouse, the docking, launches seen from the ground)", "rocket42_client_test.lua",
+                              ("shared/rocket.lua", "client/clock.lua", "client/main.lua", "client/ncart_rig.lua", "client/rocket.lua")),
+                             ("client rocket (r42: an Open77 with framed placements)", "rocket42_client_test.lua",
+                              ("shared/rocket.lua", "client/clock.lua", "client/main.lua", "client/ncart_rig.lua", "client/rocket.lua")),
+                             ("client rocket (r42: a game without scripted cameras)", "rocket42_client_test.lua",
+                              ("shared/rocket.lua", "client/clock.lua", "client/main.lua", "client/ncart_rig.lua", "client/rocket.lua")),
+                             ("client rocket (r42: a game that refuses the palace's models)", "rocket42_client_test.lua",
+                              ("shared/rocket.lua", "client/clock.lua", "client/main.lua", "client/ncart_rig.lua", "client/rocket.lua")),
                              ("client vanilla (r36: the quest tracker, the radioport, the metro gates' prompts off, the base "
                               "game's trains removed round the player; the server's config.vanilla; r36.3: only near the "
                               "city's rails, timed; r37.2: the base game's phone off, a missions mod's switch)", "vanilla_client_test.lua",
@@ -590,14 +667,12 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
                               "server's clock, every part in the same frame, riders too; the call point's card and E; far: dropped)",
                               "studio_client_test.lua", ("client/clock.lua", "client/studio.lua")),
                              ("client r37.3 (the benches' and stools' cards, the Food Hall's menus, Orbital Air's desk: the "
-                              "booking menu, the hand scan, the launch's view, the arrival's view)", "r373_client_test.lua",
+                              "booking menu, the hand scan)", "r373_client_test.lua",
                               ("client/seats.lua", "client/food.lua", "client/flights.lua")),
-                             ("client flights r37.3 (a game without scripted cameras: the launch's view skipped)",
-                              "r373_client_test.lua", ("client/seats.lua", "client/food.lua", "client/flights.lua")),
-                             ("server flights r37.3 (Orbital Air's desk: the menu, paid, the hand scan, the launch, aboard and "
-                              "seated in a docked shuttle, E stands up; refusals, the cooldown, refunds)", "flights_server_test.lua",
-                              ("shared/config.lua", "server/main.lua", "server/money.lua", "server/shuttle.lua", "server/seats.lua",
-                               "server/flights.lua")),
+                             ("server flights r37.3 (Orbital Air's desk: the menu, paid, the hand scan; r42: the rocket ride -- or, for a "
+                              "game that cannot, seated in a docked shuttle, E stands up; refusals, the cooldown, refunds)", "flights_server_test.lua",
+                              ("shared/config.lua", "server/main.lua", "server/money.lua", "shared/rocket.lua", "server/rocket.lua",
+                               "server/shuttle.lua", "server/seats.lua", "server/flights.lua")),
                              ("client music (r36: what plays where the player stands, the speakers, the page, the panel; r37.2: files)",
                               "music_client_test.lua", ("client/clock.lua", "client/music.lua")),
                              ("client dj booth (r37.1: the TV rooms' way -- three pages bound to the server's anchors, drawn, "
@@ -672,6 +747,20 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
         lua.execute("CCTV_CLIENT_MODE = 'nocamera'")
     if "ncart in the train" in title and "without scripted cameras" in title:
         lua.execute("NCART_TRAIN_MODE = 'nocamera'")
+    if "riders42" in title and "without framed placements" in title:
+        lua.execute("NCART42_SERVER_MODE = 'noframes'")
+    if title.startswith("server rocket") and "with framed placements" in title:      # r42
+        lua.execute("ROCKET42_SERVER_MODE = 'frames'")
+    if title.startswith("client rocket"):                          # r42
+        for k, v in (("with framed placements", "frames"), ("without scripted cameras", "nocamera"), ("refuses the palace's models", "noprops")):
+            if k in title:
+                lua.execute("ROCKET42_MODE = '%s'" % v)
+    if "ncart r42" in title and "without framed placements" in title:
+        lua.execute("NCART42_MODE = 'noframes'")
+    if "ncart r42" in title and "cannot draw the rider's own body" in title:
+        lua.execute("NCART42_MODE = 'noself'")
+    if "refuses new props for a while" in title:
+        lua.execute("NCART42_BOARD_MODE = 'refused'")
     if "ncart fx" in title and "without world screens" in title:
         lua.execute("NCART_FX_MODE = 'noscreens'")
     if "ncart fx" in title and "draws nothing on its world screen" in title:     # r34
@@ -688,8 +777,6 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
         lua.execute("AIRLOCK_CLIENT_MODE = 'pageaudio'")
     if "food r37.3" in title and "not running" in title:
         lua.execute("FOOD_MODE = 'noprovider'")
-    if "flights r37.3" in title and "without scripted cameras" in title:
-        lua.execute("FLIGHTS_MODE = 'nocamera'")
     if "vantaos r37.3" in title and "started late" in title:
         lua.execute("VANTAOS_MODE = 'late'")
     if title.startswith("server clothing r41"):   # r41: which wardrobe the server has
@@ -752,6 +839,9 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
         "-nounix" if "without a wall clock" in title else
         "-serveraudio" if "r26's Play3DSound" in title else "-noaudio" if "without the audio API" in title else
         "-pageaudio" if "with Web Audio on" in title and not title.startswith("client audio") else "") + "-test.log"
+    if "ncart r42" in title:                  # r42: whole rides as the game draws them
+        logname = title.split(" ")[0] + "-ncart-r42" + ("-noframes" if "without framed placements" in title else
+                                                        "-noself" if "cannot draw" in title else "") + "-test.log"
     if "tracks32" in title:                   # r32: the palace NCART's two tracks
         logname = "server-ncart-tracks32-test.log"
     if "join36" in title:                     # r36: onto the other line by itself
@@ -775,8 +865,11 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
                                                        else "-late" if "started late" in title else "") + "-test.log"
     if "food r37.3" in title:                 # r37.3: the Food Hall's vendors
         logname = title.split(" ")[0] + "-food" + ("-noprovider" if "not running" in title else "") + "-test.log"
+    if title.startswith("shared rocket") or " rocket (r42" in title:      # r42: the rocket ride
+        logname = title.split(" ")[0] + "-rocket" + ("-frames" if "with framed placements" in title else "-nocamera" if "without scripted cameras" in title
+                                                    else "-noprops" if "refuses the palace's models" in title else "") + "-test.log"
     if "flights r37.3" in title:              # r37.3: Orbital Air's flights
-        logname = title.split(" ")[0] + "-flights" + ("-nocamera" if "without scripted cameras" in title else "") + "-test.log"
+        logname = title.split(" ")[0] + "-flights-test.log"
     if title.startswith("client r37.3"):      # r37.3: the seats', food's and flights' games
         logname = "client-r373-test.log"
     if "studio r37.4" in title:               # r37.4: the Sky Studio rises

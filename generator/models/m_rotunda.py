@@ -16,6 +16,7 @@ CX, CY = -15000.0, -5000.0
 DECK = (-15012.0, -14987.0, -5009.28, -4990.0)            # x0, x1, y0, y1 (build13 DK_*)
 GLS = (-15000.01, -14992.99, -5003.51, -4997.28)           # the Grand Lift's shaft outline (build12)
 NLS = (-15007.01, -14999.99, -5002.22, -4995.99)           # the North Lift's
+WLS = (-15007.73, -15001.50, -5009.24, -5002.22)           # the West Lift's (r28c), 0.3 m walls: it stands in the vault
 Z_WALL, Z_TOP = 6.0, 13.0                                  # above the deck: the walls' top, the vault's top
 C = (-15000.0, -4999.75)                                   # a point inside both shafts: every ray from it leaves once
 
@@ -143,6 +144,10 @@ def build():
         for i in range(nu):
             i2 = (i + 1) % nu
             bar(grid[i, j], grid[i2, j], (nrm[i, j] + nrm[i2, j]) / 2, w=0.18 if j == 0 else 0.14, h=0.12)
+    # r42: the West Lift's shaft cut out of it, to the middle of its walls (its glass ran on through the cabin's way)
+    w = 0.15
+    cut = m.cut_box(0.0, 0.0, 0.0, WLS[0] + w - CX, WLS[1] - w - CX, WLS[2] + w - CY, WLS[3] - w - CY)
+    assert cut > 0, "the West Lift's shaft does not touch the vault"
     return m, angs, pts
 
 

@@ -800,7 +800,7 @@ def mansion(k, a, b):
     if pool:
         for u_ in (-6.0, -2.0, 2.0, 6.0):
             lput(A["DECK_CHAIR"], m, u_, 258.0, F1, yaw=180.0, name=sid + " pool lounger")
-        lpalm(m, -12.2, 269.0, F1, big=True)
+        lpalm(m, -12.2, 268.6, F1, big=True)      # r42: 0.4 m in: its corner stood 0.3 m into the window
     else:
         for u_ in (-6.5, 6.5):
             lput(sofa, m, u_, 263.2, F1, yaw=180.0, name=sid + " sky lounge sofa")

@@ -48,7 +48,7 @@ Open77 = {
             local pr = promiseNew()
             if opts and opts.bucket then P[id].bucket = opts.bucket end
             MOVES[#MOVES + 1] = { id = id, dest = { x = dest.x, y = dest.y, z = dest.z }, fade = not (opts and opts.fade == false),
-                                  at = H.now, solid = P[id].visible ~= false and P[id].ghost ~= true,
+                                  at = H.now, visible = P[id].visible ~= false, ghost = P[id].ghost == true,
                                   frozen = P[id].frozen == true }
             SetTimeout(settleMs, function()
                 if not P[id] then pr.err = "player_gone" pr.done = true return end
@@ -155,7 +155,7 @@ end
 
 H.run(H.now + 500)
 check("r30 ncart server: the start line says the rides are in the train", H.find(
-    "ncart: 0%.31%.0: 4 lines, 24 stations, 28 seats in the car %(sector NCR%); trains 20 m/s, 1%.2 m/s2, 20 s at a stop; rides in "
+    "ncart: 0%.42%.0: 4 lines, 24 stations, 28 seats in the car %(sector NCR%); trains 20 m/s, 1%.2 m/s2, 20 s at a stop; rides in "
     .. "the train %(the body moved by the rider's game every frame; by this server every 2000 ms if not%)") ~= nil)
 
 -- the shared schedule: the same line in one leg; another line in eleven, the car's way continuous but for the change
@@ -239,7 +239,7 @@ local pay = st[1] and st[1].payload or {}
 check("r30 ncart server: the game is told (mode train, the train, the boarding time, the stops, the real time)", #st == 1 and
     pay.op == "start" and pay.mode == "train" and type(pay.k) == "number" and type(pay.Tb) == "number" and #pay.stops == 2 and
     pay.stops[1].text == "Starlight Lounge" and pay.seconds > 60, pay)
-local mine = NC.rideSchedule(pay.from, pay.to, pay.k, pay.Tb)
+local mine = NC.rideSchedule(pay.from, pay.to, pay.k, pay.Tb, pay.unit)
 check("r30 ncart server: the game reckons the same ride from what it is told", mine and math.abs((mine.T1 - mine.Tb) - pay.seconds) < 1e-6)
 check("r30 ncart server: the body hidden, non-solid (no auto clear) and held still at once", levers(1, l0) ==
     "visible=false ghost=true frozen=true" and P[1].visible == false and LEVERS[l0 + 2].autoClear == false, levers(1, l0))
@@ -301,16 +301,19 @@ local a5 = N.stations.NC5.arrive
 check("r30 ncart server: set down on Champagne Bar's platform (faded), then seen, solid and free again", near(P[1].pos, a5, 0.01)
     and P[1].visible == true and P[1].ghost == false and P[1].frozen == false and MOVES[#MOVES].fade == true and
     H.find("ncart: ride #1: player 1 stepped out at Champagne Bar %(NC5%)") ~= nil, levers(1, l0))
--- r30.1: seen and solid again BEFORE the move to the platform, let go only after it (r30 let go first: a body still
--- non-solid fell through the floor); the game's view told to let go (under its fade) before the move
-check("r30.1 ncart server: at the end: seen and solid again while still held, then moved, then let go",
-    levers(1, l0) == "visible=false ghost=true frozen=true visible=true ghost=false frozen=false" and
-    MOVES[#MOVES].solid == true and MOVES[#MOVES].frozen == true, levers(1, l0) .. "; at the move: solid " ..
-    tostring(MOVES[#MOVES].solid) .. ", held " .. tostring(MOVES[#MOVES].frozen))
+-- r30.1: solid again BEFORE the move to the platform, let go only after it (r30 let go first: a body still non-solid fell
+-- through the floor); the game's view told to let go (under its fade) before the move. r42: seen by the others in its seat
+-- from the ride's start (this server has framed placements), unseen from the moment it leaves the seat until it stands on
+-- the platform (its body may be on the rails behind the train: the outside view)
+check("r42 ncart server: seen in the seat; at the end: unseen, solid again while still held, moved, then seen on the platform "
+    .. "and let go", levers(1, l0) == "visible=false ghost=true frozen=true visible=true visible=false ghost=false visible=true frozen=false"
+    and MOVES[#MOVES].ghost == false and MOVES[#MOVES].visible == false and MOVES[#MOVES].frozen == true, levers(1, l0)
+    .. "; at the move: non-solid " .. tostring(MOVES[#MOVES].ghost) .. ", seen " .. tostring(MOVES[#MOVES].visible) .. ", held "
+    .. tostring(MOVES[#MOVES].frozen))
 local rel = events("crystal_palace:ncart:release", 1, s0)
 check("r30.1 ncart server: the game's view told to let go before the move to the platform (logged)", #rel == 1 and
     rel[1].payload.id == pay.id and rel[1].payload.place == true and rel[1].at <= MOVES[#MOVES].at - 790 and H.find(
-    "ncart: ride #1: player 1's ride in the train ends %(arrived%): the body seen and solid again, the view let go; stepping "
+    "ncart: ride #1: player 1's ride in the train ends %(arrived%): the body solid again, the view let go; stepping "
     .. "out at Champagne Bar in %d+ ms") ~= nil, rel[1] and rel[1].at)
 check("r30.1 ncart server: the landing on the platform watched (however short the move)", H.find(
     "landing: player 1 at NCART Champagne Bar: ") ~= nil or CrystalPalace.landingOf(1) ~= nil)
@@ -334,7 +337,7 @@ check("r30 ncart server: to the Resort Line in the train (logged: the change)", 
     .. "the train elevator, then onto the Resort Line [%a ,]+, in the train: %d+%.%d s") ~= nil)
 st = events("crystal_palace:ncart:ride", 1, s0)
 pay = st[1] and st[1].payload or {}
-mine = NC.rideSchedule(pay.from, pay.to, pay.k, pay.Tb)
+mine = NC.rideSchedule(pay.from, pay.to, pay.k, pay.Tb, pay.unit)
 local texts = {}
 for _, m in ipairs(pay.stops or {}) do texts[#texts + 1] = m.text end
 local tj = table.concat(texts, " | ")
@@ -440,7 +443,7 @@ check("r30 ncart server: a rider who drops: the ride ends (logged), nothing more
 H.command("cp_ncart", 0, {})
 H.run(H.now + 100)
 check("r30 ncart server: /cp_ncart prints the rides in the train and in the car, the skips, the lost views, the moves",
-    H.find("ncart: NCART 0%.31%.0 on the server's wall clock .-; rides in the train: in the train 5, in the car 2 %(fell back 2%), "
+    H.find("ncart: NCART 0%.42%.0 on the server's wall clock .-; rides in the train: in the train 5, in the car 2 %(fell back 2%), "
         .. "skipped 1, views lost 1, body moves %d+ %(0 failed%)") ~= nil)
 check("r30 ncart server: no Lua errors", (H.errors or 0) == 0, H.errors)
 return results

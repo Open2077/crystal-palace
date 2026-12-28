@@ -292,8 +292,8 @@ def build_unit_hall(LN, S, E, nm, col):
     lput(RUG, m, -15.0, 265.6, z_f + 0.005, scale=(2.2, 2.0, 1.0), app="default", name=nm + " lounge rug")
     for du in (-2.3, 2.3):
         lput(PH_A["CHAIR"], m, -15.0 + du, 266.4, z_f, yaw=90.0 if du < 0 else -90.0, name=nm + " lounge chair")
-    lpalm(m, -17.2, 268.9, z_f, big=False)
-    ncu_planter_box(m, -17.2, 268.9, z_f, nm + " lounge planter collision")
+    lpalm(m, -17.2, 268.35, z_f, big=False)                # r42: both corner planters clear of the windows
+    ncu_planter_box(m, -17.2, 268.35, z_f, nm + " lounge planter collision")
     llight(m, -15.0, 265.5, z_f + 3.4, 900, 8, temp=3200, name=nm + " lounge light")
     # r36 (the owner: "sTATION OFFICE - DESK IS BACKWARDS - DECORATE THE STATION OFFICES"): the desk's working side (its
     # local +y, as the server room's and the maintenance office's) towards its chair, outwards -- it stood the other way
@@ -305,8 +305,8 @@ def build_unit_hall(LN, S, E, nm, col):
         lput(MONITOR, m, 15.0 + du_, 264.6, z_f + 0.81 + 0.21, yaw=(-12.0 if du_ < 0 else 12.0), name=nm + " office desk screen")
     lput(RUG, m, 15.0, 265.3, z_f + 0.004, scale=(1.9, 1.5, 1.0), app="default", name=nm + " office rug")
     lput(CHAIR_ARA, m, 15.0, 263.55, z_f, yaw=180.0, name=nm + " office visitor chair")
-    lpalm(m, 13.0, 268.8, z_f, big=False)
-    ncu_planter_box(m, 13.0, 268.8, z_f, nm + " office planter collision")
+    lpalm(m, 13.0, 268.25, z_f, big=False)
+    ncu_planter_box(m, 13.0, 268.25, z_f, nm + " office planter collision")
     llight(m, 15.0, 264.6, z_f + 1.6, 160, 2.2, temp=3000, name=nm + " office desk glow")
     put(PH_A["GLASS_CAB"], b_u - _mU.degrees(0.48 / 262.6), 262.6, z_f, yaw_local=90.0, name=nm + " office cabinet")
     put(PH_A["WARDROBE"], b_u - _mU.degrees(0.45 / 267.6), 267.6, z_f, yaw_local=90.0, name=nm + " office lockers")
@@ -323,7 +323,7 @@ def build_unit_hall(LN, S, E, nm, col):
         for v_ in (240.0, 252.0, 264.0):
             x_, y_ = P(th_, v_)
             p.light((x_ + t_[0] * sg * 0.6, y_ + t_[1] * sg * 0.6, z_f + 0.4), 500, 5.0, color=col, name=nm + " hall wall glow")
-    # on the CW party wall: a vending machine, the palace's map board; on the CCW one: the city's metro map, a timetable
+    # on the CW party wall: a vending machine, the palace's map board; on the CCW one: the city's metro map, a departure board
     ta, tb_ = tang(a_u), tang(b_u)
     look = VEND_LOOKS[(len(NC_REC) + 3) % len(VEND_LOOKS)]
     vw, vb, vf = body(look)
@@ -337,10 +337,10 @@ def build_unit_hall(LN, S, E, nm, col):
     mx_, my_ = P(b_u, 244.5)
     p._element(nm + " hall route map", {"Kind": 6, "Resource": NC_MAP, "Appearance": "default", "ResourceExtension": ".ent"},
                (mx_ - tb_[0] * 0.01, my_ - tb_[1] * 0.01, z_f + 1.35), yaw=_mU.degrees(_mU.atan2(tb_[1], tb_[0])) % 360.0)
-    tx_, ty_ = P(b_u, 248.0)
-    # r31: the hall's timetable a station board too (its body and screen; each game draws our countdown on it)
-    hall_board = nc_board_at(tx_ - tb_[0] * 0.01, ty_ - tb_[1] * 0.01, z_f + 1.9,
-                             _mU.degrees(_mU.atan2(tb_[1], tb_[0])) % 360.0, nm + " hall")
+    tx_, ty_ = P(b_u, 248.3)
+    # r31: the hall has a station board too (r42: the line's departure board; each game rolls the times)
+    hall_board = nc_board_at(LN["id"], S.name, tx_ - tb_[0] * 0.005, ty_ - tb_[1] * 0.005, z_f + NC_BOARD_Z, (-tb_[0], -tb_[1]),
+                             nm + " hall")
     # the hall's front door (build13's doorway, a real door since r17): its record, a point in front of it outside
     hdoor = [d_ for d_ in R17_LAYOUT["doors"] if d_.get("name") == sid + " entrance"]
     assert len(hdoor) == 1, ("ncart: the hall's front door", sid, len(hdoor))

@@ -1,7 +1,8 @@
--- crystal_palace server: r37.3 -- flights to the palace booked at Orbital Air's desk (server/flights.lua), the booked
--- arrival seated aboard (server/shuttle.lua), E standing up (server/seats.lua). Run by run_tests.py after harness.lua,
--- shared/station.lua and shared/config.lua, with server/main.lua, server/money.lua, server/shuttle.lua, server/seats.lua and
--- server/flights.lua. The RP framework is a stand-in (Open77.exports.call, a promise awaited); teleports settle after
+-- crystal_palace server: r37.3 -- flights to the palace booked at Orbital Air's desk (server/flights.lua); r42: flown as the
+-- rocket ride (server/rocket.lua); for a game that cannot fly it the booked arrival seated aboard a docked shuttle
+-- (server/shuttle.lua), E standing up (server/seats.lua). Run by run_tests.py after harness.lua, shared/station.lua and
+-- shared/config.lua, with server/main.lua, server/money.lua, shared/rocket.lua, server/rocket.lua, server/shuttle.lua,
+-- server/seats.lua and server/flights.lua. The RP framework is a stand-in (Open77.exports.call, a promise awaited); teleports settle after
 -- settleMs; playAt / stopAt and animations.play are recorded. r39: the stand-in answers as opx_infinity does (one table,
 -- EDDIES and BANK, export.callerDenied, a refund by citizen id once the player is gone); paying with Eddies or Bank.
 local cfg = CrystalPalace.config
@@ -95,6 +96,7 @@ local OPX = {
 }
 
 Open77 = {
+    time = { unix = function() return 1795900000 + H.now / 1000 end },
     ready = { isReady = function(id) return P[id] ~= nil end },
     players = {
         position = function(id) local p = P[id] return p and { x = p.pos.x, y = p.pos.y, z = p.pos.z, bucket = p.bucket } or nil end,
@@ -115,6 +117,8 @@ Open77 = {
         end,
         setFallDamage = function() return true end,
         fallDamage = function() return true end,
+        setVisible = function(id, v) P[id].visible = v return true end, setFrozen = function(id, v) P[id].frozen = v return true end,
+        setGhosted = function(id, v) P[id].ghost = v return true end,
     },
     animations = {
         playAt = function(id, profile, anchor, yaw, opts)
@@ -156,7 +160,7 @@ TriggerEvent("onResourceStart", "crystal_palace")
 H.run(H.now + 100)
 local D = cfg.flights.desk
 check("r37.3 flights: the start line (the desk, the classes, the money's source)",
-    H.find("flights 0%.40%.0: the Orbital Air desk at %-3564%.8 384%.0 32%.9 %(E within 2%.6 m%): Economy 250, Business 750, First Class 2000; paid from opx_infinity's accounts: Eddies %(EDDIES%) or Bank %(BANK%)") ~= nil)
+    H.find("flights 0%.42%.0: the Orbital Air desk at %-3564%.8 384%.0 32%.9 %(E within 2%.6 m%): Economy 250, Business 750, First Class 2000; paid from opx_infinity's accounts: Eddies %(EDDIES%) or Bank %(BANK%)") ~= nil)
 
 -- 1. every game asks where the desk is
 P[1] = { pos = { x = D.x + 20, y = D.y, z = D.z }, bucket = 0 }
@@ -202,7 +206,8 @@ check("r39 flights: payments not switched on (export.callerDenied): declined, no
 WRITERS.crystal_palace = true
 H.run(H.now + 300)
 
--- 4. economy: paid, the hand scan, the launch, the game says it is over, aboard, seated, held
+-- 4. economy: paid, the hand scan, the rocket: flown to the Sky Port
+local RK = CrystalPalace.rocket
 H.deliver("crystal_palace:flights:book", 1, { class = "economy", pay = "EDDIES" })
 H.run(H.now + 200)
 local sc = last("crystal_palace:flights:result", 1)
@@ -210,39 +215,25 @@ check("r39 flights: Economy: paid (250 from EDDIES), the hand scan begins (the p
     ACC[1].EDDIES == 50 and sc and sc.ok == true and sc.stage == "scan" and sc.ms == 3000 and gestures[#gestures][2] == "raisehand"
     and CrystalPalace.flightBooking(1).stage == "scanning", { ACC[1], sc })
 H.run(H.now + 3100)
-local la = last("crystal_palace:flights:launch", 1)
-check("r37.3 flights: after the scan, the launch: the game is sent the pad and the time limit", la and la.pad and la.pad.x == cfg.flights.pad.x
-    and la.maxMs == 35000 and CrystalPalace.flightBooking(1).stage == "launch", la)
-check("r40 flights: the launch carries Orbital Air's rocket (its model, appearance, place on the mount) and where it is watched from",
-    la and la.rocket and la.rocket.model == cfg.flights.rocket.model and la.rocket.appearance == "orbital_air_rocket_default" and
-    la.rocket.x == cfg.flights.rocket.x and la.rocket.z == cfg.flights.rocket.z and la.view and la.view.x == cfg.flights.launchView.x and
-    la.view.fov == 45 and H.find("flights 0%.40%.0: the launch shows Orbital Air's rocket on the mount at %-3831%.6 381%.2 41%.0, watched from %-3880%.0 110%.0 75%.0") ~= nil,
-    la and la.rocket)
-H.run(H.now + 5000)
-H.deliver("crystal_palace:flights:launched", 1, { n = la.n, why = "watched" })
-H.run(H.now + 100)
-check("r37.3 flights: the game says the launch is over: boarding a shuttle (logged)", CrystalPalace.flightBooking(1).stage == "boarding" and
-    H.find("flights #%d+: player 1's launch is over %(the game") ~= nil)
-H.run(H.now + settleMs + 2000)
-local ar = last("crystal_palace:flights:arrived", 1)
-local pl = plays[#plays]
-check("r37.3 flights: aboard: moved into the palace's bucket, into a docked shuttle's cabin, sat down in a seat (the chair "
-    .. "posture, held: 600 s), the game told where (the arrival's view), the booking over",
-    ar and ar.ok == true and type(ar.cabin) == "table" and ar.seat ~= nil and P[1].bucket == cfg.bucket and pl and pl.id == 1 and
-    pl.profile == (cfg.shuttle.seats.profile or "chair") and pl.opts.durationMs == 600000 and CrystalPalace.flightBooking(1) == nil,
-    { ar, pl and pl.opts, P[1].bucket })
-local ss = last("crystal_palace:seats:state", 1)
-check("r37.3 flights: the game knows the player is seated (E stands up): seats:state from the shuttle", ss and ss.seated == true and
-    ss.kind == "shuttle", ss)
-
--- 5. E: stands up (the posture stopped), told the way to the airlock
-H.run(H.now + 1000)
-H.deliver("crystal_palace:seats:sit", 1, { stand = true })
-H.run(H.now + 200)
-check("r37.3 flights: E stands the passenger up (the seat's posture stopped), told about the airlock",
-    stops[#stops] == tostring(pl.playback) and last("crystal_palace:seats:state", 1).seated == false and
-    (notes[1] or {})[#notes[1]] == "Welcome to the Crystal Palace. The airlock is at the front of the cabin.", notes[1])
-
+local la, ri = last("crystal_palace:flights:launch", 1), last("crystal_palace:rocket:ride", 1)
+check("r42 flights: after the scan the flight itself: the rocket ride up, the passenger aboard, the booking flying", la and la.n and ri and ri.op == "start" and ri.dir == "up" and ri.seat == "5A"
+    and CrystalPalace.flightBooking(1).stage == "flying" and P[1].visible == false and P[1].frozen == true and CrystalPalace.rocketAway(1), ri)
+H.deliver("crystal_palace:rocket:view", 1, { id = ri.id, ok = true })
+local function fly(id, r, untilT)
+    while 1795900000 + H.now / 1000 - r.T0 < untilT do
+        H.run(H.now + 200)
+        local p = RK.at(r.dir, 1795900000 + H.now / 1000 - r.T0)
+        if P[id] then P[id].pos = { x = p.x, y = p.y, z = p.z } end
+    end
+end
+fly(1, ri, RK.T1.up - 1)
+check("r42 flights: still a booking while it flies", CrystalPalace.flightBooking(1) ~= nil and P[1].bucket == cfg.bucket)
+fly(1, ri, RK.T1.up + 1)
+check("r42 flights: docked: the booking is over, the money kept, the passenger still in the rocket until they stand up (E)", CrystalPalace.flightBooking(1) == nil and ACC[1].EDDIES == 50 and CrystalPalace.rocketAway(1)
+    and H.find("flights #%d+: player 1 is at the Sky Port, seat 5A") ~= nil and H.find("flights #%d+: player 1: arrived %(dock 1%)") ~= nil)
+H.deliver("crystal_palace:rocket:stand", 1, { id = ri.id })
+H.run(H.now + settleMs + 2500)
+check("r42 flights: E: up in the docked cabin's aisle, seen and free", not CrystalPalace.rocketAway(1) and P[1].visible and not P[1].frozen and math.abs(P[1].pos.z - CrystalPalace.layout.rocket.cabin.z) < 0.1, P[1].pos)
 -- 6. the next shuttle not yet: the cooldown
 P[1].pos = { x = D.x - 0.8, y = D.y, z = D.z }
 P[1].bucket = 0
@@ -250,22 +241,46 @@ ACC[1].EDDIES = 5000
 H.run(H.now + 1000)
 H.deliver("crystal_palace:flights:book", 1, { class = "economy" })
 H.run(H.now + 200)
-check("r37.3 flights: a second booking within the cooldown is refused (the next shuttle in N s)",
+check("r37.3 flights: a second booking within the cooldown is refused (the next shuttle in N s; it counts from the docking)",
     tostring(last("crystal_palace:flights:result", 1).text):find("The next shuttle boards in", 1, true) ~= nil and ACC[1].EDDIES == 5000)
 
--- 7. a game that never says the launch is over: the server boards at the time limit; an arrival that fails: refunded
+-- 7. a game that cannot fly: aboard a docked shuttle, seated, held; E stands up. An arrival that fails: refunded
 P[2] = { pos = { x = D.x + 0.5, y = D.y + 0.5, z = D.z }, bucket = 0 }
-ACC[2] = { EDDIES = 0, BANK = 800 }
+ACC[2] = { EDDIES = 0, BANK = 1600 }
+H.deliver("crystal_palace:flights:book", 2, { class = "business", pay = "BANK" })
+H.run(H.now + 3500)
+check("r39 flights: Business paid with the Bank (750 from BANK, no eddies needed)", ACC[2].BANK == 850 and ACC[2].EDDIES == 0 and
+    CrystalPalace.flightBooking(2).stage == "flying" and H.find("flights #%d+: player 2 books Business %(750, paid with BANK%) at the desk") ~= nil)
+H.deliver("crystal_palace:rocket:view", 2, { id = last("crystal_palace:rocket:ride", 2).id, ok = false, why = "this game has no local props (Open77.props)" })
+H.run(H.now + 400)
+check("r42 flights: a game that cannot fly the ride: the passenger given back at once and boards a docked shuttle instead (logged, why)", CrystalPalace.flightBooking(2) ~= nil and
+    CrystalPalace.flightBooking(2).stage == "boarding" and P[2].visible and not P[2].frozen and H.find("flights #%d+: player 2 boards a shuttle docked at the Sky Port %(the ride is not flown here: this game has no local props") ~= nil)
+H.run(H.now + settleMs + 2000)
+local ar = last("crystal_palace:flights:arrived", 2)
+local pl = plays[#plays]
+check("r37.3 flights: aboard: moved into the palace's bucket, into a docked shuttle's cabin, sat down in a seat (the chair "
+    .. "posture, held: 600 s), the booking over",
+    ar and ar.ok == true and ar.seat ~= nil and P[2].bucket == cfg.bucket and pl and pl.id == 2 and
+    pl.profile == (cfg.shuttle.seats.profile or "chair") and pl.opts.durationMs == 600000 and CrystalPalace.flightBooking(2) == nil and ACC[2].BANK == 850,
+    { ar, pl and pl.opts, P[2].bucket })
+local ss = last("crystal_palace:seats:state", 2)
+check("r37.3 flights: the game knows the player is seated (E stands up): seats:state from the shuttle", ss and ss.seated == true and
+    ss.kind == "shuttle", ss)
+H.run(H.now + 1000)
+H.deliver("crystal_palace:seats:sit", 2, { stand = true })
+H.run(H.now + 200)
+check("r37.3 flights: E stands the passenger up (the seat's posture stopped), told about the airlock",
+    stops[#stops] == tostring(pl.playback) and last("crystal_palace:seats:state", 2).seated == false and
+    (notes[2] or {})[#notes[2]] == "Welcome to the Crystal Palace. The airlock is at the front of the cabin.", notes[2])
+H.run(H.now + 31000)
+P[2].pos, P[2].bucket = { x = D.x + 0.5, y = D.y + 0.5, z = D.z }, 0
 failArrival = true
 H.deliver("crystal_palace:flights:book", 2, { class = "business", pay = "BANK" })
 H.run(H.now + 3500)
-check("r39 flights: Business paid with the Bank (750 from BANK, no eddies needed)", ACC[2].BANK == 50 and ACC[2].EDDIES == 0 and
-    CrystalPalace.flightBooking(2).stage == "launch" and H.find("flights #%d+: player 2 books Business %(750, paid with BANK%) at the desk") ~= nil)
-H.run(H.now + 36000)
-check("r37.3 flights: the game silent: the server boards at the time limit; the arrival refused: the 750 refunded, the player "
-    .. "told; logged (the refund back to the Bank)", ACC[2].BANK == 800 and CrystalPalace.flightBooking(2) == nil and last("crystal_palace:flights:arrived", 2).ok == false
-    and H.find("flights #%d+: player 2's launch is over %(the server's time limit%)") ~= nil and H.find("money: player 2 refunded 750 BANK") ~= nil,
-    ACC[2])
+H.deliver("crystal_palace:rocket:view", 2, { id = last("crystal_palace:rocket:ride", 2).id, ok = false, why = "no" })
+H.run(H.now + 4000)
+check("r37.3 flights: ... and when that is refused too: the 750 refunded, the player told; logged (the refund back to the Bank)", ACC[2].BANK == 850 and CrystalPalace.flightBooking(2) == nil
+    and last("crystal_palace:flights:arrived", 2).ok == false and H.find("money: player 2 refunded 750 BANK") ~= nil, ACC[2])
 failArrival = false
 
 -- 8. away from the desk: refused; dropped mid-booking: refunded
@@ -285,10 +300,23 @@ check("r39 flights: a passenger who leaves mid-booking (paid) is refunded -- gon
     .. "(opx_infinity's AddMoneyOffline); logged", ACC[3].EDDIES == 1000 and
     H.find("flights #%d+: player 3: the player left %(scanning%)") ~= nil and
     H.find("money: player 3 %(gone: export%.badArgument%) refunded 250 EDDIES to their character CP3") ~= nil, ACC[3])
+-- r42: a passenger who leaves in the rocket: refunded as well
+P[4] = { pos = { x = D.x, y = D.y, z = D.z }, bucket = 0 }
+ACC[4] = { EDDIES = 3000, BANK = 0 }
+H.deliver("crystal_palace:flights:book", 4, { class = "first" })
+H.run(H.now + 3500)
+local r4 = last("crystal_palace:rocket:ride", 4)
+H.deliver("crystal_palace:rocket:view", 4, { id = r4.id, ok = true })
+fly(4, r4, 5)
+source = 4
+P[4] = nil
+TriggerEvent("playerDropped")
+H.run(H.now + 1500)
+check("r42 flights: a passenger who leaves the server in flight is refunded (by citizen id)", ACC[4].EDDIES == 3000 and H.find("flights #%d+: player 4: the player left %(flying%)") ~= nil, ACC[4])
 H.command("cp_flights", 0, {})
 H.run(H.now + 100)
 check("r37.3 flights: /cp_flights prints the bookings and the last flights",
-    H.find("flights 0%.40%.0: on; the desk at .-; %d+ menus, 5 booked, 1 arrived, %d+ refused, 1 failed, 2 refunded") ~= nil)
+    H.find("flights 0%.42%.0: on; the desk at .-; %d+ menus, 7 booked, 2 arrived, %d+ refused, 1 failed, 3 refunded") ~= nil, { select(2, H.find("flights 0%.42%.0: on; the desk")) })
 check("r37.3 flights: no Lua errors", (H.errors or 0) == 0, H.errors)
 return results
 end

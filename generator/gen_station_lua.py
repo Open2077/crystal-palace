@@ -528,6 +528,12 @@ if NC:
     tm_ = NC["timing"]
     emit("        timing = { speed = %s, accel = %s, dwell = %s, doorsClose = %s }," % (
         num(float(tm_["speed"])), num(float(tm_["accel"])), num(float(tm_["dwell"])), num(float(tm_["doors_close"]))))
+    wy_ = NC.get("way") or {}
+    if wy_:                 # r42: the way the trains run on their tracks (generator/nc_track.py): the polylines' mean over
+        # smooth metres either side, a car between two points of it bogie either way; between a loop and a spur leadIn
+        # before the turnout (a spur's path begins `lead` metres before it, on the loop)
+        emit("        way = { smooth = %s, bogie = %s, leadIn = %s }," % (num(float(wy_["smooth"])), num(float(wy_["bogie"])),
+                                                                        num(float(wy_["lead_in"]))))
     tr_ = NC["train"]
     emit("        train = { units = %d, unitLen = %s, gap = %s, front = %s, back = %s, appearance = %s, halfWidth = %s, height = %s," % (
         tr_["units"], num(float(tr_["unit_len"])), num(float(tr_["gap"])), num(float(tr_["front"])), num(float(tr_["back"])),
@@ -590,6 +596,17 @@ if NC:
         else:
             emit("            },")
     emit("        },")
+    bd_ = NC.get("board")
+    if bd_:                 # r42: a departure board's windows and strips (client/ncart_board.lua)
+        emit("        -- r42: a departure board (models/m_board.py): its strips' windows in its own frame -- u to a reader's right, z up,")
+        emit("        -- y out of the wall --, a numeral's cell, a state's, the strips' models")
+        emit("        board = { trackU = { %s }, digitU = { %s }, digitZ = %s, stateZ = %s, pitch = %s, spitch = %s, yDigit = %s, yState = %s," % (
+            ", ".join(num(float(v_)) for v_ in bd_["trackU"]), ", ".join("%s = %s" % (k_, num(float(bd_["digitU"][k_]))) for k_ in ("m", "s10", "s1")),
+            num(float(bd_["digitZ"])), num(float(bd_["stateZ"])), num(float(bd_["pitch"])), num(float(bd_["spitch"])), num(float(bd_["yDigit"])),
+            num(float(bd_["yState"]))))
+        emit("            w = %s, h = %s, face = %s," % tuple(num(float(bd_[k_])) for k_ in ("w", "h", "face")))
+        emit("            strips = { a = %s, b = %s }," % (json.dumps(bd_["strips"]["a"]), json.dumps(bd_["strips"]["b"])))
+        emit("            states = { a = %s, b = %s } }," % (json.dumps(bd_["states"]["a"]), json.dumps(bd_["states"]["b"])))
     rd_ = NC["ride"]
     emit("        ride = { %s, yaw = %s, sector = %s }," % (xyz((rd_["x"], rd_["y"], rd_["z"])), num(float(rd_["yaw"])),
                                                          json.dumps(rd_["sector"])))
@@ -616,10 +633,10 @@ if NC:
             num(float(sp_["lift_accel"])), num(float(sp_["dwell"]))))
         emit("            spurs = {")
         for lid_, s2_ in sorted(LF["spurs"].items()):
-            emit("                %s = { junction = %s, length = %s, stop = %s, walkway = %s, path = {" % (
+            emit("                %s = { junction = %s, length = %s, stop = %s, walkway = %s, lead = %s, path = {" % (
                 lid_, num(round(float(s2_["junction"]["loop_s"]), 3)), num(round(float(s2_["length"]), 3)),
-                num(round(float(s2_["stop"]), 3)), json.dumps(s2_["walkway"])))
-            pp_ = ["{ %s }" % xyz(q_, 2) for q_ in s2_["path"]]
+                num(round(float(s2_["stop"]), 3)), json.dumps(s2_["walkway"]), num(round(float(s2_.get("lead", 0.0)), 4))))
+            pp_ = ["{ %s }" % xyz(q_, 4) for q_ in s2_["path"]]
             for k_ in range(0, len(pp_), 4):
                 emit("                    %s," % ", ".join(pp_[k_:k_ + 4]))
             emit("                } },")
@@ -728,6 +745,30 @@ if CL_:
             ", ".join(num(round(z_ + sz, 3)) for z_ in l_["floors"]), ", ".join(json.dumps(n_) for n_ in l_["names"])))
         emit("          door = { x = %s, y = %s }, face = { x = %s, y = %s } }," % (
             num(round(dx_, 3)), num(round(dy_, 3)), num(float(l_["face"][0])), num(float(l_["face"][1]))))
+    emit("    },")
+RK42 = (L.get("r42") or {}).get("rocket")
+if RK42:
+    # r42: the rocket ride (build42_rocket.py): where the flying cabin docks and what is in it (shared/rocket.lua)
+    cx_, cy_, cz_ = w(*RK42["cabin"]["at"])
+    ax_, ay_, _ = w(RK42["axis"][0], RK42["axis"][1], 0.0)
+    emit("    rocket = {   -- r42: the rocket ride: dock 1's cabin (its origin on the floor under its middle, its nose's heading); docks 2 and 3")
+    emit("        -- are dock 1 turned about the axis. In the cabin's frame: x to its right, y to its nose, z up (metres)")
+    emit("        cabin = { x = %s, y = %s, z = %s, yaw = %s }, axis = { x = %s, y = %s }, docks = { %s }," % (
+        num(round(cx_, 3)), num(round(cy_, 3)), num(round(cz_, 3)), num(float(RK42["cabin"]["yaw"])), num(round(ax_, 3)), num(round(ay_, 3)),
+        ", ".join(num(float(v_)) for v_ in RK42["docks"])))
+    emit("        along = %s, below = %s,   -- the cabin is this far up the ship's axis from its foot, this far to its down side" % (
+        num(float(RK42["along"])), num(float(RK42["below"]))))
+    emit("        rows = { %s }, cols = { %s }," % (", ".join(num(float(v_)) for v_ in RK42["rows"]),
+                                                   ", ".join("%s = %s" % (k_, num(float(RK42["cols"][k_]))) for k_ in "ABCD")))
+    emit("        shadeUp = %s, portal = { %s }, leaf = { %s }, wall = %s, half = %s, top = %s," % (
+        num(float(RK42["shade_up"])), ", ".join(num(float(v_)) for v_ in RK42["portal"]), ", ".join(num(float(v_)) for v_ in RK42["leaf"]),
+        num(float(RK42["wall"])), num(float(RK42["half"])), num(float(RK42["top"]))))
+    emit("        lights = { %s }, lightZ = %s," % (", ".join(num(float(v_)) for v_ in RK42["lights"]), num(float(RK42["light_z"]))))
+    emit("        models = {")
+    for k_ in ("cabin", "shades", "leaf", "flame"):
+        emit("            %s = %s," % (k_, json.dumps(RK42["models"][k_])))
+    emit("            seat = %s," % json.dumps(RK42["seat"]))
+    emit("        },")
     emit("    },")
 CL41 = (L.get("r41") or {}).get("clothing")
 OPX41 = None

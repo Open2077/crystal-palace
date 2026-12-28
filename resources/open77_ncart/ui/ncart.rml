@@ -1,0 +1,95 @@
+<rml>
+<head>
+    <title>NCART Night City</title>
+    <link type="text/rcss" href="nui://open77/open77.rcss"/>
+    <style>
+        body, #root { width: 100%; height: 100%; pointer-events: none; }
+        /* 1.1.7: NCART's yellow with black edges, the README's banner at the top (ui/banner.png:
+           tools/render_menu_banner.py) */
+        /* the stop list (mode "pick"): every station, the ride's time, the changes */
+        #pick { position: absolute; right: 64dp; top: 9%; width: 470dp; pointer-events: auto; background-color: #f6e71b;
+                decorator: linear-gradient(180deg, #f8eb36 0%, #f6e71b 40%, #e3cf0d 100%);
+                border-width: 3dp; border-color: #05070b; }
+        #banner { display: block; width: 470dp; height: 150dp; }
+        #accent { display: block; height: 5dp; background-color: #29e3ec; border-top-width: 2dp; border-bottom-width: 2dp;
+                  border-color: #05070b; }
+        #pickbody { display: block; padding: 10dp 16dp 12dp 16dp; }
+        #here { display: block; font-family: "Chakra Petch"; font-weight: bold; font-size: 22dp; color: #05070b;
+                letter-spacing: 1dp; }
+        #doors { display: block; font-family: "Roboto Mono"; font-size: 12dp; color: #2b2906; letter-spacing: 1dp;
+                 margin-top: 2dp; }
+        #list { margin-top: 10dp; max-height: 380dp; overflow-y: auto; border-top-width: 2dp; border-color: #05070b; }
+        .group { display: block; font-family: "Roboto Mono"; font-weight: bold; font-size: 11dp; color: #05070b;
+                 letter-spacing: 3dp; margin: 9dp 0dp 3dp 0dp; }
+        .row { flex-direction: row; align-items: center; padding: 5dp 8dp; border-bottom-width: 1dp;
+               border-color: #05070b40; }
+        .row:hover { background-color: #05070b1c; }
+        .row.sel { background-color: #05070b; border-left-width: 4dp; border-left-color: #29e3ec; }
+        .row.sel .name, .row.sel .eta { color: #f6e71b; }
+        .row.sel .via { color: #c9c26a; }
+        .chip { width: 10dp; height: 22dp; margin-right: 10dp; border-width: 1dp; border-color: #05070b; }
+        .name { font-family: "Chakra Petch"; font-weight: bold; font-size: 17dp; color: #05070b; flex: 1; }
+        .eta { font-family: "Roboto Mono"; font-weight: bold; font-size: 12dp; color: #05070b; letter-spacing: 1dp; }
+        .via { font-family: "Roboto Mono"; font-size: 10dp; color: #3d3b10; margin-left: 8dp; }
+        #keys { display: block; font-family: "Roboto Mono"; font-weight: bold; font-size: 11dp; color: #05070b;
+                letter-spacing: 2dp; margin-top: 10dp; padding-top: 7dp; border-top-width: 2dp; border-color: #05070b; }
+        /* the ride (mode "ride"): a strip at the top of the screen, the line's colour along its top edge */
+        #ride { position: absolute; left: 0dp; right: 0dp; top: 34dp; align-items: center; }
+        #ridebox { width: 640dp; background-color: #f6e71bf0;
+                   decorator: linear-gradient(180deg, #f8eb36f0 0%, #e8d40ff0 100%);
+                   padding: 9dp 18dp 11dp 18dp; border-width: 3dp; border-color: #05070b; border-top-width: 5dp; }
+        #rideline { flex-direction: row; align-items: center; }
+        #ridelogo { font-family: "Chakra Petch"; font-weight: bold; font-size: 18dp; color: #05070b; letter-spacing: 3dp;
+                    margin-right: 12dp; }
+        #ridewhat { font-family: "Roboto Mono"; font-weight: bold; font-size: 12dp; color: #2b2906; letter-spacing: 2dp; flex: 1; }
+        #rideeta { font-family: "Roboto Mono"; font-weight: bold; font-size: 13dp; color: #05070b; letter-spacing: 1dp; }
+        #route { display: block; font-family: "Chakra Petch"; font-weight: bold; font-size: 22dp; color: #05070b; margin-top: 3dp; }
+        #now { display: block; font-family: "Chakra Petch"; font-weight: bold; font-size: 15dp; color: #0b5a2c; margin-top: 2dp; }
+        #bar { height: 8dp; background-color: #05070b; margin-top: 8dp; border-width: 1dp; border-color: #05070b; }
+        #fill { height: 6dp; background-color: #29e3ec; }
+        #ridekeys { display: block; font-family: "Roboto Mono"; font-weight: bold; font-size: 11dp; color: #2b2906;
+                    letter-spacing: 2dp; margin-top: 6dp; }
+        /* 1.1.2: NCART's own fade (a black veil) where Open77's screen transitions are not available */
+        #veil { position: absolute; left: 0dp; top: 0dp; width: 100%; height: 100%; background-color: #000000; opacity: 0;
+                pointer-events: none; }
+    </style>
+</head>
+<body data-model="city">
+<div id="root">
+    <div id="pick" class="col" data-if="mode == 'pick'">
+        <img id="banner" src="/ui/banner.png"/>
+        <div id="accent" data-style-background-color="color"></div>
+        <div id="pickbody" class="col">
+            <span id="here">{{here}}</span>
+            <span id="doors">{{calling}}</span>
+            <div id="list" class="col">
+                <div data-for="row, i : rows" class="col">
+                    <span class="group" data-if="row.group != ''">{{row.group}}</span>
+                    <div class="row" data-class-sel="i == sel" data-event-click="pick(i)">
+                        <div class="chip" data-style-background-color="row.color"></div>
+                        <span class="name">{{row.name}}</span>
+                        <span class="eta">{{row.eta}}</span>
+                        <span class="via" data-if="row.via != ''">{{row.via}}</span>
+                    </div>
+                </div>
+            </div>
+            <span id="keys">UP / DOWN  choose     ENTER  ride     ESC  close</span>
+        </div>
+    </div>
+    <div id="ride" class="col" data-if="mode == 'ride'">
+        <div id="ridebox" class="col" data-style-border-top-color="color">
+            <div id="rideline">
+                <span id="ridelogo">NCART</span>
+                <span id="ridewhat">{{what}}</span>
+                <span id="rideeta">{{eta}}</span>
+            </div>
+            <span id="route">{{route}}</span>
+            <span id="now">{{now}}</span>
+            <div id="bar"><div id="fill" data-style-width="pct + '%'" data-style-background-color="color"></div></div>
+            <span id="ridekeys" data-if="keys != ''">{{keys}}</span>
+        </div>
+    </div>
+    <div id="veil"></div>
+</div>
+</body>
+</rml>

@@ -48,6 +48,7 @@ Open77 = {
             function d:onModel(name, fn) self.onModels[name] = fn end
             function d:onEvent() end
             function d:scrollTo() end
+            function d:animate(sel, o) self.anims = self.anims or {} self.anims[#self.anims + 1] = { sel = sel, to = o.to.opacity, at = H.now } end
             docs[#docs + 1] = d
             return d
         end,
@@ -112,16 +113,23 @@ local function nowT() return U0 + H.now / 1000 - NC.EPOCH end
 H.run(H.now + 1000)
 if MODE == "noprops" then
     check("r29 ncart client (no props): the start line says the trains are not shown", H.find(
-        "ncart: 0%.31%.0: 4 lines, 24 stations; trains NOT shown %(no Open77%.props%); the list NativeUI; the prompt card; key E ok") ~= nil)
+        "ncart: 0%.42%.0: 4 lines, 24 stations; trains NOT shown %(no Open77%.props%); the riders unseen by each other %(this Open77 "
+        .. "has no frames%); the list NativeUI; the prompt card; key E ok, V ok, G ok") ~= nil)
 else
     check("r29 ncart client: the start line (lines, stations, props, NativeUI, card, key)", H.find(
-        "ncart: 0%.31%.0: 4 lines, 24 stations; trains as this game's props; the list NativeUI; the prompt card; key E ok") ~= nil)
+        "ncart: 0%.42%.0: 4 lines, 24 stations; trains as this game's props; the riders unseen by each other %(this Open77 has no "
+        .. "frames%); the list NativeUI; the prompt card; key E ok, V ok, G ok") ~= nil)
 end
 check("r29 ncart client: far from the stations nothing is made and the clock is not asked", count(props) == 0 and count(cards) == 0
     and asks("crystal_palace:clock") == 0)
 
--- 1. onto Table Games' platform (NC2)
+-- 1. onto Table Games' platform (NC2). r42: with no train standing on the far track (its prompt says so: "Far track  -  ")
 local b = N.stations.NC2.board
+for _ = 1, 600 do
+    local w, k = NC.nextArrival("NC2", nowT())
+    if k == 1 and (w or 0) > 5 and not NC.dwellingAt("NC2", nowT()) then break end
+    H.run(H.now + 500)
+end
 player.x, player.y, player.z = b.x, b.y, b.z
 H.run(H.now + 1500)
 check("r29 ncart client: near a station the clock is asked and the trains come out on it (logged)",
@@ -149,7 +157,7 @@ end
 -- 2. a train comes in and stands: the prompt says E; its units stand round the platform's middle
 for _ = 1, 600 do
     local k, left, doors = NC.dwellingAt("NC2", nowT())
-    if k and doors and left - NC.doorsClose > 8 then break end
+    if k == 1 and doors and left - NC.doorsClose > 8 then break end           -- (the near track's)
     H.run(H.now + 500)
 end
 H.run(H.now + 600)

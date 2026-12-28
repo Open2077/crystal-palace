@@ -208,9 +208,9 @@ TriggerEvent("onResourceStart", "crystal_palace")
 H.run(H.now + 1000)
 check("r33 city server: started -- 19 stations, 6 lines (each named, its kind, length, stops, period), the trains on the "
     .. "server's wall clock, 56 seats a train, the body moved by the rider's game (logged)",
-    H.find("city: 0%.31%.0: 19 stations, 6 lines: CL City Loop %(loop, [%d%.]+ km, 11 stops, every 930 s%); WL Watson Line "
+    H.find("city: 0%.42%.0: 19 stations, 6 lines: CL City Loop %(loop, [%d%.]+ km, 11 stops, every 930 s%); WL Watson Line "
         .. "%(shuttle") ~= nil and H.find("the trains on the server's wall clock; seats 56 a train; the body moved by the rider's game") ~= nil
-    and H.find("city: trains now: city NCART 0%.31%.0: 6 lines %(CL [at][to]") ~= nil)
+    and H.find("city: trains now: city NCART 0%.42%.0: 6 lines %(CL [at][to]") ~= nil)
 
 -- 1. refusals
 P[1] = { bucket = 0, visible = true, fall = true, pos = { x = 0.0, y = 0.0, z = 300.0 } }
@@ -494,9 +494,42 @@ check("r33 city server: /citycart <station>: a journey from where you are", last
 H.command("cp_city", 0, {})
 H.run(H.now + 100)
 check("r33 city server: /cp_city on the console: every line's train, the counts, the journeys now and the last ones",
-    H.find("city: city NCART 0%.31%.0: 6 lines %(CL [at][to]") ~= nil and H.find("  journey #%d+: player 9, Downtown North %-> "
+    H.find("city: city NCART 0%.42%.0: 6 lines %(CL [at][to]") ~= nil and H.find("  journey #%d+: player 9, Downtown North %-> "
         .. "Arasaka Waterfront, leg 1/1 %(the Watson Line from Downtown North to Arasaka Waterfront%), waiting") ~= nil and
     H.find("  done #%d+: player 156, C07 %-> C01, player dropped") ~= nil)
+
+-- 5b. r42: this server runs open77_ncart too (the same system as a resource of its own): this copy stands back
+do
+    local state, asked = "running", {}
+    local was = GetResourceState
+    GetResourceState = function(name) if name == "open77_ncart" then return state end return "missing" end
+    Open77.exports = { callSync = function(res, name, id, text) asked[#asked + 1] = res .. ":" .. name .. (text and (" " .. id .. " " .. text) or "")
+        return id == 77 end }
+    check("r42 city server: before that, this copy runs the city's trains", CrystalPalace.cityOn ~= nil and P[9] ~= nil and CrystalPalace.cityAway(9) == false)
+    TriggerEvent("onResourceStart", "open77_ncart")
+    H.run(H.now + 700)
+    local e = lastEvent("crystal_palace:city:on", -1)
+    check("r42 city server: open77_ncart starts: this copy stands back, every game told (logged)", CrystalPalace.cityOn() == false and e and
+        e.payload.on == false and H.find("city: open77_ncart runs the city's NCART on this server: this copy stands back %(open77_ncart starts%)") ~= nil,
+        e and e.payload)
+    at(11, "C07")
+    H.deliver("crystal_palace:city:board", 11, { from = "C07", to = "C01" })
+    H.run(H.now + 100)
+    check("r42 city server: ...a journey asked of this copy: refused, the player told what to do", lastNote(11) == "NCART: go into an NCART station and press E",
+        lastNote(11))
+    check("r42 city server: ...open77_ncart's riders are away for the palace's guards (its export asked)", CrystalPalace.cityAway(77) == true and
+        CrystalPalace.cityAway(12) == false and asked[1] == "open77_ncart:away", asked[1])
+    H.command("citycart", 11, { "arasaka", "waterfront" })
+    H.run(H.now + 100)
+    check("r42 city server: ...and /citycart handed on to it", asked[#asked] == "open77_ncart:command 11 arasaka waterfront", asked[#asked])
+    state = "stopped"
+    TriggerEvent("onResourceStop", "open77_ncart")
+    H.run(H.now + 700)
+    e = lastEvent("crystal_palace:city:on", -1)
+    check("r42 city server: open77_ncart stops: this copy runs the city's trains again (told, logged)", CrystalPalace.cityOn() == true and e and
+        e.payload.on == true and H.find("city: this copy runs the city's NCART %(open77_ncart stops%)") ~= nil)
+    GetResourceState, Open77.exports = was, nil
+end
 
 -- 6. the resource stops during a ride: the body seen, solid and free, at the leg's stop
 for _ = 1, 4000 do

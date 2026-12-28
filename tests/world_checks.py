@@ -4093,20 +4093,44 @@ for o in added.values():
 ok("every third billboard of each walkway, bridge and ring in turn (none twice)",
    all(_per25.get(k_, 0) == v_ // 3 + (1 if v_ % 3 == 2 else 0) for k_, v_ in _groups25.items()) and
    len(set(b_["billboard"] for b_ in _bills25)) == len(_bills25), {k_: (v_, _per25.get(k_, 0)) for k_, v_ in _groups25.items()})
-_cscr25 = [o for o in added.values() if o["Name"] == "shuttle cabin screen"]
-_cpan25 = [o for o in added.values() if o["Name"] == "shuttle cabin screen (Orbital Air panel)"]
-_clog25 = [o for o in added.values() if o["Name"] == "shuttle cabin screen (Orbital Air)"]
-_cok25 = len(_cscr25) == len(_cpan25) == len(_clog25) == 1
-if _cok25:
-    _cs25, _cl25 = _cscr25[0]["Transform"]["Position"], _clog25[0]["Transform"]["Position"]
-    # the screen (5.6 x 2 m, its pivot at its south-bottom corner, facing east): the sign over its middle, 5 cm in front
-    _cok25 = abs(_cl25["Y"] - (_cs25["Y"] + 2.8)) < 0.01 and abs(_cl25["Z"] - (_cs25["Z"] + 1.0)) < 0.01 and \
-        0.03 < _cl25["X"] - _cs25["X"] < 0.15 and abs(yaw_of(_clog25[0]) + 90.0) < 0.01 and \
-        _clog25[0]["Transform"]["Scale"]["X"] * (_OAL25["z"][1] - _OAL25["z"][0]) < 2.0 and \
-        abs(_cpan25[0]["Transform"]["Scale"]["X"] * 6.0 - 5.6) < 0.01 and abs(_cpan25[0]["Transform"]["Scale"]["Z"] * 4.0 - 2.0) < 0.01
-ok("the cabin: the airline's sign over its screen (on a dark panel the screen's size), its sign on the cabin's wall",
-   _cok25 and len([o for o in added.values() if o["Name"] == "shuttle cabin Orbital Air sign"]) == 1,
-   (len(_cscr25), len(_cpan25), len(_clog25)))
+# r42: the three docked ships' cabins are the rocket ride's own cabin (models/m_rocket.py: windows with their shades shut,
+# ribs, lights, the airline's sign and screen in one model -- the same one that flies): dock 1's in the palace's project,
+# docks 2 and 3's in the Sky Port's, each dock 1's turned about the station's axis (shared/rocket.lua reckons with that)
+_RK42 = (L.get("r42") or {}).get("rocket") or {}
+_cab42, _seats42, _old42 = [], [], []
+for i_, turn_ in enumerate(_RK42.get("docks") or []):
+    t_ = s_added if i_ else added
+    sfx_ = " (dock %d)" % (i_ + 1) if i_ else ""
+    ca_, sa_ = math.cos(math.radians(turn_)), math.sin(math.radians(turn_))
+
+    def _turned42(x_, y_):
+        return CX + (x_ - CX) * ca_ - (y_ - CY) * sa_, CY + (x_ - CX) * sa_ + (y_ - CY) * ca_
+    at_ = _RK42["cabin"]["at"]
+    want_ = _turned42(at_[0], at_[1]) + (at_[2],)
+    yaw_ = (_RK42["cabin"]["yaw"] + turn_) % 360.0
+    for part_, key_ in (("shell", "cabin"), ("shades", "shades")):
+        o_ = [q_ for q_ in t_.values() if q_["Name"] == "shuttle cabin " + part_ + sfx_]
+        if len(o_) != 1 or o_[0]["Mesh"]["Path"] != _RK42["models"][key_] or \
+                math.dist(design(o_[0]["Transform"]["Position"]), want_) > 0.002 or \
+                abs((yaw_of(o_[0]) - yaw_ + 180.0) % 360.0 - 180.0) > 0.01:
+            _cab42.append((i_ + 1, part_, len(o_), [round(v_, 3) for v_ in design(o_[0]["Transform"]["Position"])] if o_ else None, want_))
+    if len([q_ for q_ in t_.values() if q_["Name"] == "shuttle airlock lintel" + sfx_]) != 1:
+        _cab42.append((i_ + 1, "no lintel over the airlock"))
+    # its seats: the ride's rows and columns (x to the nose's right, y to the nose)
+    got_ = sorted(tuple(round(v_, 2) for v_ in design(q_["Transform"]["Position"])[:2]) for q_ in t_.values()
+                  if q_["Name"] == "shuttle seat" + sfx_)
+    fwd_ = (-math.sin(math.radians(yaw_)), math.cos(math.radians(yaw_)))
+    rgt_ = (fwd_[1], -fwd_[0])
+    exp_ = sorted((round(want_[0] + rgt_[0] * x_ + fwd_[0] * y_, 2), round(want_[1] + rgt_[1] * x_ + fwd_[1] * y_, 2))
+                  for y_ in _RK42["rows"] for x_ in _RK42["cols"].values())
+    if len(got_) != 44 or any(math.dist(g_, e_) > 0.03 for g_, e_ in zip(got_, exp_)):
+        _seats42.append((i_ + 1, len(got_), got_[:2], exp_[:2]))
+    _old42 += [q_["Name"] for q_ in t_.values() if q_["Name"].startswith("shuttle cabin ")
+               and not q_["Name"].startswith(("shuttle cabin shell", "shuttle cabin shades"))]
+ok("r42: the three docked ships' cabins are the ride's own (one shell and its shut shades each, where shared/rocket.lua "
+   "docks), a lintel over each airlock, none of the old bare walls, screen and signs", len(_RK42.get("docks") or []) == 3
+   and not _cab42 and not _old42, (_cab42[:2], sorted(set(_old42))[:4]))
+ok("...44 seats in each, in the ride's rows and columns", len(_RK42.get("docks") or []) == 3 and not _seats42, _seats42[:2])
 _dig25 = [o["Name"] for o in added.values() if "\\advertising\\digital\\billboards\\digital_billboard_" in o["Mesh"]["Path"]]
 ok("no digital billboard anywhere (their screens wear the game's placeholder until its ad system dresses them)",
    not _dig25, _dig25[:3])
@@ -5512,8 +5536,9 @@ _fl_bot = {}
 for lid_, sp_ in _sp.items():
     _fb = [box_parts(c_) for c_ in collisions.values() if c_["Name"] == sp_["walkway"] + " floor collision"]
     _fl_bot[lid_] = min(b_[2] - b_[5] for b_ in _fb) if _fb else None
-ok("each spur's top right under its walkway's floor at its landing (0.04..0.2 m under the floor's collision)",
-   all(_fl_bot[l_] is not None and 0.04 <= _fl_bot[l_] - (_land[l_] + 5.0) <= 0.2 for l_ in _sp),
+ok("each spur's top right under its walkway's floor at its landing (0.04..0.3 m under the floor's collision; r42: the "
+   "landings 0.2 m lower, so the cars' roofs keep clear of the tubes' ceilings where the climb begins and ends)",
+   all(_fl_bot[l_] is not None and 0.04 <= _fl_bot[l_] - (_land[l_] + 5.0) <= 0.3 for l_ in _sp),
    {l_: (_land.get(l_), _fl_bot.get(l_)) for l_ in _sp})
 _st_th = {}
 for s_ in NCS_:
@@ -5557,12 +5582,13 @@ ok("nothing of the palace in any spur's tube (every 2 m, 9 points across it)", n
 ok("the spurs climb at most 10 %% (%.2f %%)" % (_grade * 100.0), _grade <= 0.1 + 0.002)
 _bad_u = []
 for lid_, sp_ in _sp.items():
-    for x_, y_, z_ in sp_["path"]:
-        if y_ > CY - 200.0 and (abs(x_ - NLF["bay"]["x_spur"]) > 0.01 or z_ + 5.0 > _fl_bot[lid_] - 0.04):
+    for x_, y_, z_ in sp_["path"][sp_.get("lead_n", 0):]:        # (r42: the path begins with a lead on the loop)
+        if y_ > CY - 176.0 and (abs(x_ - NLF["bay"]["x_spur"]) > 0.01 or z_ + 5.0 > _fl_bot[lid_] - 0.04):
             _bad_u.append((lid_, x_, y_, z_))
     if sp_["path"][-1][:2] != [NLF["bay"]["x_spur"], NLF["bay"]["y1"]]:
         _bad_u.append((lid_, "ends at", sp_["path"][-1]))
-ok("inside r 200 every spur runs on the walkways' axis under its walkway's floor, to its bay's end by the shaft", not _bad_u,
+ok("inside r 176 (r42: the Penthouse Line's wider turn) every spur runs on the walkways' axis under its walkway's floor, to "
+   "its bay's end by the shaft", not _bad_u,
    _bad_u[:3])
 SHF = NLF.get("shaft") or {}
 def _xy_extent(c_):
@@ -5611,14 +5637,14 @@ ok("the link train: one unit; the lift's speeds set", (NLF.get("train") or {}).g
 CLR31 = NLF.get("clear") or {}
 if CLR31:
     print("== r31: the station's hull cut out of the train elevator's way")
-    _nb31 = sum(len(v_) for v_ in (CLR31.get("chords") or {}).values()) + len(CLR31.get("bays") or []) + 1
+    _nb31 = sum(len(v_) for v_ in (CLR31.get("chords") or {}).values()) + len(CLR31.get("bays") or []) + 1 + len(CLR31.get("loops") or [])
     ok("%d cut boxes on the hull for it (%s), the last of the hull's %d" % (
         CLR31.get("cuts", 0), ", ".join("%s %d" % (k_, len(v_)) for k_, v_ in sorted((CLR31.get("chords") or {}).items())),
         len(BOXES)), CLR31.get("cuts") == _nb31 and len(BOXES) == CLR31.get("cuts_before", 0) + _nb31
        and sorted(CLR31.get("chords") or {}) == ["PH", "PL", "RL", "RS"], (CLR31.get("cuts"), _nb31, len(BOXES)))
     _miss31 = {}
     for lid_, sp_ in sorted(_sp.items()):
-        P_ = sp_["path"]
+        P_ = sp_["path"][sp_.get("lead_n", 0):]
         for i in range(len(P_) - 1):
             a_, b_ = P_[i], P_[i + 1]
             dx_, dy_, dz_ = b_[0] - a_[0], b_[1] - a_[1], b_[2] - a_[2]
@@ -5661,10 +5687,12 @@ if CLR31:
         z_ += 1.0
     ok("the shaft inside the hull's cut from its pit to its head (every metre up, 9 points across)", not _smiss31,
        _smiss31[:3])
+    # (r42: the tubes are built round what the cars sweep, wider where the track turns: [place, left, right] every piece)
+    _wd31 = {k_: max([2.0 * CLR31["half_width"]] + [t_[1] + t_[2] for t_ in v_.get("tube") or []]) for k_, v_ in _sp.items()}
     _wide31 = [(k_, b_["chords"], b_["size"]) for k_, v_ in (CLR31.get("chords") or {}).items() for b_ in v_
-               if b_["size"][1] > 2.0 * CLR31["half_width"] + 1.21 or b_["size"][2] > CLR31["z"][1] - CLR31["z"][0] + 0.81]
+               if b_["size"][1] > _wd31[k_] + 1.21 or b_["size"][2] > CLR31["z"][1] - CLR31["z"][0] + 0.81]
     ok("no spur box wider than the tube's inside by more than 1.2 m, or taller by more than 0.8 m (the turns' boxes)",
-       not _wide31, _wide31[:3])
+       not _wide31, (_wide31[:3], _wd31))
 # r31: the platforms -- the platform screen doors along every edge, the stairs' turned last flight, the boards; the NCART
 # project without occluders; the bays without fixed track (build31_ncart_psd.py, build29_ncart_entr.py, build29_ncart_lift.py)
 print("== r31: NCART's platforms: the platform screen doors, the stairs' turn, the boards; no occluders; the bays' track")
@@ -5694,7 +5722,15 @@ _ts_by = {}
 for c in n_collisions.values():
     if c["Name"].endswith(" stair step collision"):
         _ts_by.setdefault(c["Name"].split(" stair step collision")[0].replace(" turn", ""), []).append(c)
-_els_tt = [e_ for e_ in n_elements.values() if "ncart_timetable" in json.dumps(e_.get("Properties") or {})]
+_els_tt = [e_ for t_ in (n_elements, elements, s_elements) for e_ in t_.values()
+           if "ncart_timetable" in json.dumps(e_.get("Properties") or {})]
+sys.path[:0] = [os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "generator"),
+                os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "generator", "models")]
+try:
+    import m_board as _MB42       # noqa: E402  (r42: the stations' boards)
+except ImportError as e_:
+    _MB42 = None
+    print("  (generator/models/m_board.py not loaded: %s)" % e_)
 _mesh_by = {}
 for o_ in n_added.values():
     _mesh_by.setdefault(o_.get("Name") or "", []).append(o_)
@@ -5747,15 +5783,41 @@ for s_ in NCS_:
         kp_ = (s_.get("entrance") or {}).get("keep")
         if tv_ < _PSD_T + 0.6 or (kp_ and kp_[0] - 1.0 < sv_ < kp_[1] + 1.0):
             _bad_pts.append((s_["id"], what_, round(sv_, 2), round(tv_, 2), kp_))
-    # the boards: two (three at a penthouse hall), as recorded -- r34: the game's own NCART timetable device at each (its own
-    # countdown under the panel each game puts over it); r31's plain body and screen ("off": black) gone
+    # the boards: two (three at a penthouse hall), as recorded -- r42: a board of the line's own at each (models/m_board.py:
+    # each game rolls its numerals behind its windows), YOU ARE HERE on this very stop, nothing in front of it
     brd_ = s_.get("boards") or []
     _nb_ = 3 if E31_kind(s_) == "unit" else 2                     # a penthouse hall's board too
-    _dev_ = [e_ for e_ in _els_tt if any(math.dist(design(e_["Transform"]["Position"])[:2], b_[:2]) < 0.01 and
-                                         abs(design(e_["Transform"]["Position"])[2] - b_[2]) < 0.01 for b_ in brd_)]
-    _plain_ = _mesh_by.get(nm_ + " timetable", []) + _mesh_by.get(nm_ + " timetable screen", [])
-    if len(brd_) != _nb_ or len(_dev_) != _nb_ or _plain_:
-        _bad_brd.append((s_["id"], len(brd_), len(_dev_), len(_plain_)))
+    _bp_ = _mesh_by.get(nm_ + " departure board", []) + _mesh_by.get(nm_ + " hall departure board", [])
+    _bh_ = _mesh_by.get(nm_ + " departure board here", []) + _mesh_by.get(nm_ + " hall departure board here", [])
+    if not (len(brd_) == len(_bp_) == len(_bh_) == _nb_):
+        _bad_brd.append((s_["id"], "boards", len(brd_), len(_bp_), len(_bh_)))
+    for b_ in brd_:
+        _m_ = [o_ for o_ in _bp_ if math.dist(design(o_["Transform"]["Position"]), b_[:3]) < 0.01 and
+               abs((yaw_of(o_) - b_[3] + 180.0) % 360.0 - 180.0) < 0.01 and "\\cp_board_%s_" % s_["line"].lower() in o_["Mesh"]["Path"]]
+        if len(_m_) != 1:
+            _bad_brd.append((s_["id"], "no board of its line at", b_))
+        fx_, fy_ = -math.sin(math.radians(b_[3])), math.cos(math.radians(b_[3]))
+        if _MB42 is not None:
+            stops_ = [v_.lower() for v_ in _MB42.LINES[s_["line"].lower()][2]]
+            u_ = _MB42.stop_u(stops_.index(s_["name"].lower()), len(stops_)) if s_["name"].lower() in stops_ else 1e9
+            w_ = (b_[0] - fy_ * u_ + fx_ * _MB42.FACE, b_[1] + fx_ * u_ + fy_ * _MB42.FACE, b_[2] + _MB42.STOP_Z)
+            if not any(math.dist(design(o_["Transform"]["Position"]), w_) < 0.01 for o_ in _bh_):
+                _bad_brd.append((s_["id"], "YOU ARE HERE not on its own stop", b_))
+        for u_ in (-1.3, 0.0, 1.3):
+            for f_ in (0.3, 0.7, 1.4):                        # (a party wall's other side: its box 0.25 m into this room)
+                for z_ in (-0.7, 0.2, 0.9):
+                    pt_ = (b_[0] - fy_ * u_ + fx_ * f_, b_[1] + fx_ * u_ + fy_ * f_, b_[2] + z_)
+                    for c_ in hits(pt_) + hits_c(pt_) + hits_n(pt_, lambda n_: True):
+                        _bad_brd.append((s_["id"], "in front of it", c_["Name"] if isinstance(c_, dict) else str(c_)))
+        for t_ in (added, n_added, s_added):
+            for o_ in t_.values():
+                q_ = o_["Transform"]["Position"]
+                if abs(q_["X"] - SX - b_[0]) > 2.0 or abs(q_["Y"] - SY - b_[1]) > 2.0 or abs(q_["Z"] - SZ - b_[2]) > 1.1 \
+                        or "departure board" in o_["Name"]:
+                    continue
+                dx_, dy_ = q_["X"] - SX - b_[0], q_["Y"] - SY - b_[1]
+                if 0.12 < dx_ * fx_ + dy_ * fy_ < 1.2 and abs(-dx_ * fy_ + dy_ * fx_) < 1.4:
+                    _bad_brd.append((s_["id"], "a piece in front of it", o_["Name"]))
     # the ring lines' stairs: their last flight turned along the platform; no step comes down at the track (r36: lifts
     # now -- their turnstiles on the way to the lift: on the platform's side of the screen)
     E_ = s_.get("entrance") or {}
@@ -5814,11 +5876,21 @@ ok("its doorways where a standing train's four passenger doors are (two a car: %
    ", ".join("%.2f" % v_ for v_ in _want_off), not _bad_door, _bad_door[:3])
 ok("every boarding and arrival point on the platform's side of the screen and clear of the stairs' turned flight",
    not _bad_pts, _bad_pts[:3])
-ok("the boards: two a station (three at the penthouse halls' five), the game's NCART timetable device where the layout says "
-   "(r34: each game draws its countdown over it, or the device's own shows -- never a black board)",
-   not _bad_brd, _bad_brd[:3])
-ok("r34: one NcartTimetable device a board (53), none elsewhere", len(_els_tt) == sum(len(s_.get("boards") or []) for s_ in NCS_)
-   == 53, len(_els_tt))
+ok("r42: the boards: two a station (three at the penthouse halls' five: 53), each its line's own board where the layout says "
+   "(the numerals' props go by it), YOU ARE HERE on the station's own stop, nothing in front of any", not _bad_brd
+   and sum(len(s_.get("boards") or []) for s_ in NCS_) == 53, _bad_brd[:3])
+_brd42 = NC29.get("board") or {}
+_num42 = sorted(o_["Mesh"]["Path"] for o_ in n_added.values() if o_["Name"].startswith("departure board numerals"))
+ok("r42: none of the game's NcartTimetable devices left (they count on a clock of their own); the four strips of numerals in "
+   "the package once each, for the props", not _els_tt and _num42 == sorted(
+       list((_brd42.get("strips") or {}).values()) + list((_brd42.get("states") or {}).values())) and len(_num42) == 4,
+   (len(_els_tt), _num42))
+if _MB42 is not None:
+    ok("r42: the layout's board is the model's (its windows, cells and strips: what client/ncart_board.lua rolls by)",
+       _brd42.get("trackU") == list(_MB42.TRACK_U) and _brd42.get("digitU") == dict(_MB42.DIGIT_U)
+       and (_brd42.get("digitZ"), _brd42.get("stateZ"), _brd42.get("pitch"), _brd42.get("spitch"), _brd42.get("yDigit"),
+            _brd42.get("yState"), _brd42.get("face")) == (_MB42.DIGIT_Z, _MB42.STATE_Z, _MB42.PITCH, _MB42.SPITCH, _MB42.Y_DIGIT,
+                                                          _MB42.Y_STATE, _MB42.FACE), _brd42)
 ok("the ring lines' entrances (11 radial, 2 halls): r36 lifts, their passages from the platform's back wall (r31's turned "
    "stairs gone)", not _bad_turn and not _bad_stepT and
    sum(1 for s_ in NCS_ if (s_.get("entrance") or {}).get("kind") in ("radial", "hall") and (s_.get("entrance") or {}).get("lift")) == 13,
@@ -6256,6 +6328,8 @@ if NF30:
     _rfb30 = _wk.boxes_of(_rf30, (SX, SY, SZ))
     _rix30 = _wk.BoxIndex(_rfb30, 2.0)
 
+    import nc_track as NCT42       # noqa: E402  (r42: the way the cars run: generator/nc_track.py)
+
     def _rf_top(x_, y_, z_):
         """the ride floor's top at (x, y) is z (within 3 cm)"""
         return (any(b_.contains((x_, y_, z_ - 0.03)) for b_ in _rix30.at(x_, y_))
@@ -6276,16 +6350,12 @@ if NF30:
        not _lbad30, _lbad30[:3])
     _sbad30 = []
     for lid_, sp_ in sorted((NLF.get("spurs") or {}).items()):
-        P_ = sp_["path"]
-        for a_, b_ in zip(P_, P_[1:]):
-            if math.hypot(b_[0] - a_[0], b_[1] - a_[1]) < 0.05:
-                continue
-            for f_ in (0.01, 0.5, 0.99):
-                q_ = [a_[k_] + (b_[k_] - a_[k_]) * f_ for k_ in range(3)]
-                if not _rf_top(*q_):
-                    _sbad30.append((lid_, [round(v_, 2) for v_ in q_]))
-    ok("under every piece of the four spurs: the floor follows the deck as it climbs (pitched with it, r30c)", not _sbad30,
-       _sbad30[:3])
+        # r42: where the car's middle runs (generator/nc_track.py), every metre from the turnout to the bay's stop
+        for q_ in NCT42.Track(sp_["path"], False, u0=-sp_["lead"]).car([0.5 * k_ for k_ in range(int(sp_["stop"] * 2))])[0]:
+            if not _rf_top(*(float(v_) for v_ in q_)):
+                _sbad30.append((lid_, [round(float(v_), 2) for v_ in q_]))
+    ok("under every metre of the four spurs: the floor follows the car's middle as it climbs (pitched with it, r30c; r42: along "
+       "the way the cars run)", not _sbad30, (len(_sbad30), _sbad30[:3]))
     _bbad30 = []
     for lid_, zl_ in sorted((NLF.get("landings") or {}).items()):
         for dx_ in (-1.0, 0.0, 1.0):
@@ -6424,27 +6494,32 @@ if NCL and all("vertsB" in l_ for l_ in NCL):
     # NCART's own) where a car goes -- every 2 m, 3 across (the car's sides and middle) x 3 up (0.4, 2.5, 4.4 m over the deck)
     if TH30:
         _way32 = {}
-        for l_ in NCL:
-            for tk_, V_ in (("A", l_["verts"]), ("B", l_["vertsB"])):
-                dk_ = l_["z"]["deck"]
-                for i_ in range(len(V_)):
-                    a_, b_ = V_[i_], V_[(i_ + 1) % len(V_)]
-                    dx_, dy_ = b_[0] - a_[0], b_[1] - a_[1]
-                    Lh_ = math.hypot(dx_, dy_)
-                    if Lh_ < 1e-6:
-                        continue
-                    nx_, ny_ = -dy_ / Lh_, dx_ / Lh_
-                    n_ = max(1, int(Lh_ / 2.0))
-                    for k_ in range(n_ + 1):
-                        f_ = k_ / n_
-                        x_, y_ = a_[0] + dx_ * f_, a_[1] + dy_ * f_
-                        for t_ in (-2.4, 0.0, 2.4):
-                            for h_ in (0.4, 2.5, 4.4):
-                                for b2_ in _at30((x_ + nx_ * t_, y_ + ny_ * t_, dk_ + h_)):
-                                    _way32.setdefault("%s %s" % (l_["id"], tk_), []).append(
-                                        (b2_.name, round(x_, 1), round(y_, 1), t_, h_))
-        ok("the trains' way on both tracks of every loop clear of everything solid (every 2 m, the car's sides and middle, 0.4, "
-           "2.5 and 4.4 m over the deck; every project)", not _way32, {k_: (len(v_), v_[0]) for k_, v_ in sorted(_way32.items())})
+        _ways42 = [("%s %s" % (l_["id"], tk_), NCT42.Track(V_, True), 0.0, None, l_["z"]["deck"])
+                   for l_ in NCL for tk_, V_ in (("A", l_["verts"]), ("B", l_["vertsB"]))]
+        # r42: and up every spur, from the turnout to the bay
+        _ways42 += [(lid_ + " spur", NCT42.Track(sp_["path"], False, u0=-sp_["lead"]), -12.0, sp_["stop"], None)
+                    for lid_, sp_ in sorted(_sp.items())]
+        _nc42 = 0
+        for nm_, T_, u0_, u1_, dk_ in _ways42:
+            u1_ = T_.L if u1_ is None else u1_
+            us_ = [u0_ + 2.0 * k_ for k_ in range(int((u1_ - u0_) / 2.0) + 1)]
+            mid_, fwd_, lft_, up_ = T_.car(us_)
+            for i_ in range(len(us_)):
+                _nc42 += 1
+                for y_ in (-10.3, -7.0, -3.5, 0.0, 3.5, 7.0, 10.3):
+                    # (its own section, over the deck: 1.70 m either side under its floor, 2.58 at its sills, 2.51 up to the
+                    # roof's edge, 1.42 on the roof; its nose narrower)
+                    for h_, w_ in ((0.4, 1.68), (0.9, 2.55), (2.5, 2.5), (3.8, 2.5), (4.3, 1.4)):
+                        for t_ in ((-w_, 0.0, w_) if abs(y_) < 10.0 else (-min(w_, 2.0), 0.0, min(w_, 2.0))):
+                            q_ = [float(mid_[i_][k_] + fwd_[i_][k_] * y_ + lft_[i_][k_] * t_ + up_[i_][k_] * h_) for k_ in range(3)]
+                            if dk_ is not None:
+                                q_[2] = dk_ + h_
+                            for b2_ in _at30(q_):
+                                if not b2_.name.endswith(" edge collision"):     # (the platform's own waist rail, behind the screen)
+                                    _way32.setdefault(nm_, []).append((b2_.name, round(us_[i_], 1), y_, t_, h_))
+        ok("the cars' way on both tracks of every loop and up every spur clear of everything solid (r42: %d cars, one every 2 m "
+           "along the way they run, 105 points round each; every project)" % _nc42, not _way32,
+           {k_: (len(v_), v_[0]) for k_, v_ in sorted(_way32.items())})
 
 # ------------------------------------------------------------------------------------------------ r35
 # The owner (2026-12-01): "add the cloud nine roof clouds to the skydeck glass dome roof at the top in the circle" -- Cloud
@@ -6521,7 +6596,7 @@ def _fnv35(s_):
     return h_
 
 
-_pk35 = []
+_pk35, _hs42 = [], {}
 _root35 = os.path.join(os.path.dirname(os.path.abspath(world_path)), "..", "resources")
 for _res, _tabs in (("crystal_palace_world", (added,)), ("crystal_palace_casino", (c_added,)), ("crystal_palace_skyport", (s_added,)),
                     ("crystal_palace_xmas", (_xa29,) if _xd29 is not None else ()), ("crystal_palace_ncart", (n_added,)),
@@ -6541,6 +6616,12 @@ for _res, _tabs in (("crystal_palace_world", (added,)), ("crystal_palace_casino"
     _cus = sorted({o["Mesh"]["Path"] for t_ in _tabs for o in t_.values() if o.get("Mesh", {}).get("Path", "").startswith("ncwe\\custom\\")})
     _miss = [_mkey29(c_) for c_ in _cus if _arc.find(struct.pack("<Q", _fnv35(c_))) < 0]
     _pk35.append((_res, _man.get("version"), len(_cus), _miss))
+_hb42 = []
+for _t42 in (added, c_added, s_added, n_added, _xa29 if _xd29 is not None else {}, thd["Changes"]["Added"] if thd else {},
+             ld["Changes"]["Added"] if ld else {}):
+    _hb42 += [(o_["Name"], o_["Mesh"]["Path"]) for o_ in _t42.values() if o_.get("Mesh", {}).get("Path")
+              and o_["Mesh"].get("Hash") != _hs42.setdefault(o_["Mesh"]["Path"], _fnv35(o_["Mesh"]["Path"]))]
+ok("r42: every piece's mesh by the hash of its own path, in every project (Studio's export goes by the hash)", not _hb42, _hb42[:3])
 ok("every package carries its project's own models: %s" % ", ".join("%s %s (%d)" % (r_, v_, n_) for r_, v_, n_, _ in _pk35),
    len(_pk35) >= 6 and not any(m_ for _, _, _, m_ in _pk35), [(r_, m_[:4]) for r_, _, _, m_ in _pk35 if m_])
 

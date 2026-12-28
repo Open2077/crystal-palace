@@ -16,9 +16,16 @@
 -- on each: train 1 on A, train 2 on B, half a cycle apart. B's train stands across from A's at every station (the far
 -- track; boarded with E as every train is) and stands a little longer or shorter so that its cycle is A's: the trains
 -- keep their places on the clock. Only A meets the train elevator's spur: a ride to another line boards train 1.
+-- r42 (the owner, 2026-12-27: "fix polish ncart ride smoothness fully end to end"): the way a train runs is not its track's
+-- polyline any more but that line's mean over NC.SMOOTH metres either side (a curve without corners, from one place on it
+-- to the next the heading turns evenly), a car stands with its middle between two points of it NC.BOGIE ahead and behind,
+-- turned -- and on a climb pitched -- along them. The train elevator's spur is one way with the last 30 m of the loop
+-- before its turnout: the rider's car leaves its train on a stretch where both are the same line, and comes back onto a
+-- loop the same way: no blend, no step. The world's tunnels are built round these ways (generator/nc_track.py: the same
+-- arithmetic). NC.carAt, NC.unitAt, NC.spurPoint, NC.rideAt.
 -- Pure Lua: no native is called here. Both sides load it after shared/station.lua.
 CrystalPalace = CrystalPalace or {}
-local NC = { VERSION = "0.31.0", EPOCH = 1790000000, ok = false, lines = {}, stations = {}, order = {} }
+local NC = { VERSION = "0.42.0", EPOCH = 1790000000, ok = false, lines = {}, stations = {}, order = {} }
 CrystalPalace.ncart = NC
 local LY = CrystalPalace.layout and CrystalPalace.layout.ncart
 NC.layout = LY
@@ -93,15 +100,98 @@ local function runTime(d, a, v)
 end
 NC.runTime = runTime
 
+-- ------------------------------------------------------------------ r42: the way
+local WAY = (LY and LY.way) or {}
+NC.SMOOTH = tonumber(WAY.smooth) or 7.5       -- a way: its polyline's mean over this far either side (m) ...
+NC.BOGIE = tonumber(WAY.bogie) or 6.5         -- ... a car: between two points of it this far ahead of and behind its middle
+NC.LEAD_IN = tonumber(WAY.leadIn) or 16.0     -- a car changes between a loop and a spur this far before the turnout
+
+--- a way: a polyline ({ {x, y[, z]}, ... }; closed: round again to its first point), with its metres to each point (level
+--- ones: x, y) and its integral to each point; its places count from u0 (an open one's first point)
+local function newWay(P, closed, u0)
+    local n = #P
+    local m = closed and n or n - 1
+    local cum, X, Y, Z = { 0.0 }, { 0.0 }, { 0.0 }, { 0.0 }
+    for i = 1, m do
+        local a, b = P[i], P[(i % n) + 1]
+        local l = math.sqrt((b[1] - a[1]) ^ 2 + (b[2] - a[2]) ^ 2)
+        cum[i + 1] = cum[i] + l
+        X[i + 1] = X[i] + (a[1] + b[1]) * 0.5 * l
+        Y[i + 1] = Y[i] + (a[2] + b[2]) * 0.5 * l
+        Z[i + 1] = Z[i] + ((a[3] or 0.0) + (b[3] or 0.0)) * 0.5 * l
+    end
+    return { P = P, n = n, m = m, closed = closed == true, u0 = u0 or 0.0, cum = cum, X = X, Y = Y, Z = Z, L = cum[m + 1] }
+end
+NC.newWay = newWay
+
+-- the segment of a way holding place v (0..L) and how far along it (0..1)
+local function segOf(w, v)
+    local cum = w.cum
+    local lo, hi = 1, w.m
+    while lo < hi do
+        local mid = math.floor((lo + hi + 1) / 2)
+        if cum[mid] <= v then lo = mid else hi = mid - 1 end
+    end
+    local l = cum[lo + 1] - cum[lo]
+    return lo, l, l > 0 and (v - cum[lo]) / l or 0.0
+end
+
+-- the integral of a way's polyline from its first point to place v (0..L)
+local function integral(w, v)
+    local i, l, t = segOf(w, v)
+    local a, b = w.P[i], w.P[(i % w.n) + 1]
+    local h = t * t * 0.5
+    local az, bz = a[3] or 0.0, b[3] or 0.0
+    return w.X[i] + (a[1] * t + (b[1] - a[1]) * h) * l, w.Y[i] + (a[2] * t + (b[2] - a[2]) * h) * l,
+        w.Z[i] + (az * t + (bz - az) * h) * l
+end
+
+-- the polyline itself at place v (0..L)
+local function rawAt(w, v)
+    local i, _, t = segOf(w, v)
+    local a, b = w.P[i], w.P[(i % w.n) + 1]
+    local az, bz = a[3] or 0.0, b[3] or 0.0
+    return a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, az + (bz - az) * t
+end
+
+--- the way at place u: the polyline's mean over u - NC.SMOOTH .. u + NC.SMOOTH (near an open one's ends over what there is,
+--- the same either side): x, y, z
+local function wayAt(w, u)
+    local v, r = u - w.u0, NC.SMOOTH
+    if w.closed then
+        local a, b = v - r, v + r
+        local na, nb = math.floor(a / w.L), math.floor(b / w.L)
+        local ax, ay, az = integral(w, a - na * w.L)
+        local bx, by, bz = integral(w, b - nb * w.L)
+        local n, m = nb - na, w.m + 1
+        return (bx - ax + n * w.X[m]) / (2.0 * r), (by - ay + n * w.Y[m]) / (2.0 * r), (bz - az + n * w.Z[m]) / (2.0 * r)
+    end
+    v = math.max(0.0, math.min(v, w.L))
+    r = math.min(r, v, w.L - v)
+    if r < 1e-6 then return rawAt(w, v) end
+    local ax, ay, az = integral(w, v - r)
+    local bx, by, bz = integral(w, v + r)
+    return (bx - ax) / (2.0 * r), (by - ay) / (2.0 * r), (bz - az) / (2.0 * r)
+end
+NC.wayAt = wayAt
+
+--- a car with its middle at place u of a way: its middle on the track (x, y, z), the way its nose points (degrees, atan2 of
+--- +x) and its pitch (degrees, nose up)
+local function carAt(w, u)
+    local ax, ay, az = wayAt(w, u - NC.BOGIE)
+    local bx, by, bz = wayAt(w, u + NC.BOGIE)
+    local dx, dy, dz = bx - ax, by - ay, bz - az
+    local l = math.sqrt(dx * dx + dy * dy)
+    if l < 1e-6 then dx, dy, l = 1.0, 0.0, 1.0 end
+    return (ax + bx) * 0.5, (ay + by) * 0.5, (az + bz) * 0.5, atan2d(dy, dx), (dz ~= 0.0) and atan2d(dz, l) or 0.0
+end
+NC.carAt = carAt
+
 --- a track: its polyline (cum: metres to each vertex, L round), its stops (s along it, in the line's order), one train's
 --- timeline round it (dwell at stop 1, run to 2, dwell at 2, ... run back to 1) with `dwell` seconds at each stop
 local function buildTrack(id, V, stopsS, dwell)
-    local cum = { 0.0 }
-    for i = 1, #V do
-        local a, b = V[i], V[(i % #V) + 1]
-        cum[i + 1] = cum[i] + math.sqrt((b[1] - a[1]) ^ 2 + (b[2] - a[2]) ^ 2)
-    end
-    local tk = { id = id, verts = V, cum = cum, L = cum[#V + 1], stops = {}, dwell = dwell }
+    local way = newWay(V, true, 0.0)                         -- r42: the way its trains run
+    local tk = { id = id, verts = V, way = way, cum = way.cum, L = way.L, stops = {}, dwell = dwell }
     for i, q in ipairs(stopsS) do tk.stops[i] = { id = q.id, s = q.s, name = q.name, index = i } end
     local t, events = 0.0, {}
     for i, stp in ipairs(tk.stops) do
@@ -181,21 +271,14 @@ function NC.trackName(lineId, k)
     return (trackOf(ln, k)).id
 end
 
---- the point s metres along a line's loop (r32: train k's track, A without k): x, y, the heading of the way the trains
---- run (degrees, atan2 of +x)
+--- the point s metres along a line's loop (r32: train k's track, A without k) on the way its trains run (r42): x, y, the
+--- heading of the way there (degrees, atan2 of +x: the mean's own tangent, the chord across what it is the mean of)
 function NC.pointAt(lineId, s, k)
-    local ln = trackOf(NC.lines[lineId], k)
-    s = s % ln.L
-    local V, cum = ln.verts, ln.cum
-    local lo, hi = 1, #V
-    while lo < hi do                                         -- the chord holding s (binary search on cum)
-        local mid = math.floor((lo + hi + 1) / 2)
-        if cum[mid] <= s then lo = mid else hi = mid - 1 end
-    end
-    local a, b = V[lo], V[(lo % #V) + 1]
-    local seg = cum[lo + 1] - cum[lo]
-    local f = seg > 0 and (s - cum[lo]) / seg or 0
-    return a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f, atan2d(b[2] - a[2], b[1] - a[1])
+    local w = trackOf(NC.lines[lineId], k).way
+    local x, y = wayAt(w, s)
+    local ax, ay = rawAt(w, (s - NC.SMOOTH) % w.L)
+    local bx, by = rawAt(w, (s + NC.SMOOTH) % w.L)
+    return x, y, atan2d(by - ay, bx - ax)
 end
 
 --- train k (1..trains) of a line at T: { s, state = "dwell"|"run", stop (the stop it stands at or runs to),
@@ -329,7 +412,7 @@ end
 -- to the bay, the traverser takes it into the lift (r31: no turntable -- a 20.7 m car turning in the 8 m wide shaft
 -- swept through its walls; it rides up or down facing the way it came and runs BACKWARDS down the other spur), the other spur takes
 -- it down to the signal by the other line's turnout -- r36: and on by itself: it backs past the turnout onto that
--- line's loop (the spur meets it facing the way the trains come from), changes ends and runs express to the
+-- line's loop (the spur meets it facing the way the trains come from), the driver changes ends and it runs express to the
 -- destination's platform, or behind that line's train to couple on as its third car where it stands at a station
 -- (NC.joinPlan: whichever arrives first, clear of that train all the way; r30..r35 waited at the signal for that train
 -- to pass, up to a whole cycle of the line, and cut into its last car under a fade). Both sides reckon every moment of
@@ -347,16 +430,15 @@ NC.ARRIVE_S = 2.0                  -- a ride ends this long after its train stan
 --- unit u (0 leads) of a train whose middle is s along its line: the unit's middle x, y and heading (atan2 of the way
 --- the trains run), and its props' pivot x, y and yaw (the model's nose along its local +y)
 function NC.unitAt(lineId, s, u, k)
-    local sm = s + ((NC.units - 1) / 2.0 - u) * NC.pitch
-    local ax, ay = NC.pointAt(lineId, sm - 6.5, k)
-    local bx, by = NC.pointAt(lineId, sm + 6.5, k)
-    local dx, dy = bx - ax, by - ay
-    local l = math.sqrt(dx * dx + dy * dy)
-    if l < 1e-6 then dx, dy, l = 1, 0, 1 end
-    dx, dy = dx / l, dy / l
-    local mx, my = (ax + bx) / 2, (ay + by) / 2
-    local hdg = atan2d(dy, dx)
-    return mx, my, hdg, mx + dx * NC.pivotOff, my + dy * NC.pivotOff, (hdg - 90.0) % 360
+    local mx, my, _, hdg = carAt(trackOf(NC.lines[lineId], k).way, s + ((NC.units - 1) / 2.0 - u) * NC.pitch)
+    local h = math.rad(hdg)
+    return mx, my, hdg, mx + math.cos(h) * NC.pivotOff, my + math.sin(h) * NC.pivotOff, (hdg - 90.0) % 360
+end
+
+--- r42: the place along its line of the train's own way that lies m metres behind the end of its last car (or of the car
+--- of unit u): where a view outside, behind the train, stands
+function NC.behindTrain(s, m, u)
+    return s + ((NC.units - 1) / 2.0 - (u or (NC.units - 1))) * NC.pitch - (tonumber(TRL.unitLen) or 20.747) / 2.0 - m
 end
 
 local function tauOf(line, k, T)
@@ -411,12 +493,13 @@ function NC.nextDwellAt(lineId, k, T0, j)
     return T0 + w
 end
 
---- a run of d metres from speed v0 to speed v1 (speeding up or slowing at a, at most vmax): { T = seconds,
+--- a run of d metres from speed v0 to speed v1 (speeding up or slowing at a, at most vmax -- r42: entered faster than
+--- that it slows to vmax first; it used to keep that speed, through the turnout's curves too): { T = seconds,
 --- at = function(t) -> metres run, speed }
 function NC.motion(d, v0, v1, vmax, a)
     v0, v1 = math.max(0.0, v0 or 0.0), math.max(0.0, v1 or 0.0)
     local vc = math.sqrt(math.max(0.0, (2.0 * a * d + v0 * v0 + v1 * v1) / 2.0))
-    vc = math.min(vc, math.max(vmax, v0, v1))
+    vc = math.min(vc, math.max(vmax, v1))
     local d1 = math.abs(vc * vc - v0 * v0) / (2.0 * a)
     local d3 = math.abs(vc * vc - v1 * v1) / (2.0 * a)
     if d1 + d3 > d + 1e-6 then                    -- too short to change speed fully: from v0 to v1 in one ramp
@@ -445,50 +528,43 @@ function NC.motion(d, v0, v1, vmax, a)
     end }
 end
 
--- a spur's path with its horizontal distances: { pts, cum, L }
+-- r42: a spur as one way: the last `lead` metres of the loop before its turnout (places < 0) and the spur (0 .. L, up to
+-- the bay's far end), rounded and pitched like every other: { def, way, L }
 local spurCache = {}
 local function spurOf(lineId)
     if spurCache[lineId] then return spurCache[lineId] end
     local sp = NC.lift and NC.lift.spurs and NC.lift.spurs[lineId]
     if type(sp) ~= "table" or type(sp.path) ~= "table" or #sp.path < 2 then return nil end
-    local cum = { 0.0 }
-    for i = 2, #sp.path do
-        local a, b = sp.path[i - 1], sp.path[i]
-        cum[i] = cum[i - 1] + math.sqrt((b.x - a.x) ^ 2 + (b.y - a.y) ^ 2)
-    end
-    local out = { def = sp, pts = sp.path, cum = cum, L = cum[#cum] }
+    local P = {}
+    for i, q in ipairs(sp.path) do P[i] = { q.x, q.y, q.z } end
+    local lead = tonumber(sp.lead) or 0.0
+    local w = newWay(P, false, -lead)
+    local out = { def = sp, way = w, L = w.L - lead, lead = lead }
     spurCache[lineId] = out
     return out
 end
 
-local function spurXYZ(sp, d)
-    local P, cum = sp.pts, sp.cum
-    d = math.max(0.0, math.min(d, sp.L))
-    local lo, hi = 1, #P - 1
-    while lo < hi do
-        local mid = math.floor((lo + hi + 1) / 2)
-        if cum[mid] <= d then lo = mid else hi = mid - 1 end
-    end
-    local a, b = P[lo], P[lo + 1]
-    local seg = cum[lo + 1] - cum[lo]
-    local f = seg > 0 and (d - cum[lo]) / seg or 0
-    return a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f, a.z + (b.z - a.z) * f
-end
-
--- r34: the car's heading on a spur -- the chord between two points SPUR_HEAD m either side of it (as a car's bogies), not
--- the polyline's segment: the segments' turns (5.8 deg every 4 m on the turnouts' curves) turned the car, and the rider's
--- view on its body, in steps (the owner, 2026-12-01: "when riding in cart it still is shaking around ... on low fps")
-local SPUR_HEAD = 3.0
-local SPUR_BLEND = 6.0          -- ... and up the spur from the turnout, the line's heading turns into the spur's over 6 m
-NC.SPUR_HEAD, NC.SPUR_BLEND = SPUR_HEAD, SPUR_BLEND
-
---- the point d metres up a line's spur (from its turnout): x, y, z (the deck), the heading up the spur
+--- a car with its middle d metres up a line's spur (from its turnout; before it, d < 0: still on the loop): its middle on
+--- the track x, y, z, the heading up the spur, its pitch (the nose up the climb)
 function NC.spurPoint(lineId, d)
     local sp = spurOf(lineId)
-    d = math.max(0.0, math.min(d, sp.L))
-    local x, y, z = spurXYZ(sp, d)
-    local ax, ay = spurXYZ(sp, d - SPUR_HEAD)
-    local bx, by = spurXYZ(sp, d + SPUR_HEAD)
+    if d >= -NC.LEAD_IN - 1e-6 then return carAt(sp.way, d) end
+    local ln = NC.lines[lineId]
+    local x, y, _, h = carAt(trackOf(ln, 1).way, sp.def.junction + d)
+    return x, y, ln.deck, h, 0.0
+end
+
+--- r42: a point of a spur's way itself (a view behind the car): x, y, z, and the heading up it -- further back than its
+--- lead: on the loop
+function NC.spurWay(lineId, d)
+    local sp = spurOf(lineId)
+    if d < -sp.lead + NC.SMOOTH then
+        local x, y, h = NC.pointAt(lineId, sp.def.junction + d, 1)
+        return x, y, NC.lines[lineId].deck, h
+    end
+    local x, y, z = wayAt(sp.way, d)
+    local ax, ay = wayAt(sp.way, d - 1.0)
+    local bx, by = wayAt(sp.way, d + 1.0)
     return x, y, z, atan2d(by - ay, bx - ax)
 end
 
@@ -547,22 +623,41 @@ function NC.rideSchedule(fromId, toId, k, Tb, unit)
     local dwell = tonumber(sp.dwell) or 4.0
     local zA, zB = tonumber(L.landings[la.id]), tonumber(L.landings[lb.id])
     local bay = L.bay
-    -- 1. this line's train until its last car is at the turnout
+    -- 1. this line's train until its last car is near the turnout. r42: the car is let go there while its train runs on,
+    --    just so early that slowing evenly it has the spur's speed at the turnout (r30..r41 let it go at the turnout itself:
+    --    it took the spur's bends at up to 18 m/s). It leaves the loop LEAD_IN before the turnout, where loop and spur are
+    --    the same line for the whole car: it goes from the one to the other without a step
     local sTr = NC.trainAt(la.id, k, Tb).s
-    local D = (sa.def.junction - (sTr - rearBack())) % la.L
+    local D = (sa.def.junction - NC.LEAD_IN - (sTr - rearBack())) % la.L
     if D < 1.0 then D = D + la.L end
-    local Tdec = NC.timeAfter(la.id, k, Tb, D)
+    local function slipAt(m)                                -- let go m metres before that place: when, how fast
+        local Tm = NC.timeAfter(la.id, k, Tb, D - m)
+        return Tm, Tm and NC.trainAt(la.id, k, Tm).speed or 0.0
+    end
+    local function slipFor(v) return math.max(0.0, (v * v - vS * vS) / (2.0 * aS)) end      -- the metres it needs from there
+    local slip = 0.0
+    local Tdec, v0 = slipAt(0.0)
     if not Tdec then return nil, "the timetable has no way to the turnout" end
+    if slipFor(v0) > 0.5 then
+        local lo, hi = 0.0, math.min(D, slipFor(NC.speed) + 1.0)
+        for _ = 1, 40 do
+            local mid = (lo + hi) / 2
+            local _, v = slipAt(mid)
+            if mid < slipFor(v) then lo = mid else hi = mid end
+        end
+        slip = hi
+        Tdec = slipAt(slip)
+    end
     local vdec = NC.trainAt(la.id, k, Tdec).speed or 0.0
     legs[#legs + 1] = { kind = "line", line = la.id, k = k, t0 = Tb, t1 = Tdec }
     for _, st in ipairs(stopsBetween(la, k, Tb, Tdec, fromId)) do mark(st.at, "stop", st.name) end
     -- 2. up the spur to the bay
     local stopA = tonumber(sa.def.stop) or (sa.L - 14.0)
-    local m1 = NC.motion(stopA, vdec, 0.0, vS, aS)
+    local m1 = NC.motion(slip + NC.LEAD_IN + stopA, vdec, 0.0, vS, aS)
     local t = Tdec
-    -- r34: the car's heading on the line at the turnout (the spur's heading turns from it over its first SPUR_BLEND m)
-    local _, _, h0 = NC.unitAt(la.id, NC.trainAt(la.id, k, Tdec).s, u, k)
-    legs[#legs + 1] = { kind = "spur", line = la.id, t0 = t, t1 = t + m1.T, motion = m1, d0 = 0.0, dir = 1, h0 = h0 }
+    legs[#legs + 1] = { kind = "spur", line = la.id, t0 = t, t1 = t + m1.T, motion = m1, d0 = -NC.LEAD_IN - slip, dir = 1 }
+    sch.Tdec, sch.slip = Tdec, slip                         -- r42: from here on the rider's car runs by itself
+    sch.key = ("%s-%s-%d"):format(la.id, toId, math.floor(Tdec * 10.0 + 0.5))      -- riders of one key ride in one car
     mark(t, "spur", ("Under the %s"):format(sa.def.walkway or "walkway"))
     t = t + m1.T
     -- 3. the bay, the traverser, the lift, the traverser, the other bay (r31: the car keeps facing up the spur it came up:
@@ -637,18 +732,15 @@ end
 -- ------------------------------------------------------------------ r36: the link car on the other line by itself
 -- Every place on a line's track A as a car's middle s: the chord between two points 6.5 m either side (its bogies)
 local function carOnLoop(lineId, s)
-    local ax, ay = NC.pointAt(lineId, s - 6.5, 1)
-    local bx, by = NC.pointAt(lineId, s + 6.5, 1)
-    local dx, dy = bx - ax, by - ay
-    local l = math.sqrt(dx * dx + dy * dy)
-    if l < 1e-6 then dx, dy, l = 1, 0, 1 end
-    return (ax + bx) / 2, (ay + by) / 2, atan2d(dy / l, dx / l)
+    local x, y, _, h = carAt(trackOf(NC.lines[lineId], 1).way, s)
+    return x, y, h
 end
 NC.carOnLoop = carOnLoop
 
-NC.REV = 16.0          -- the car backs this far past the turnout onto the loop (its nose clear of the spur), then
-NC.TURN_S = 3.0        -- ... stands this long (the driver changes ends) and runs on nose first
+NC.REV = NC.LEAD_IN    -- the car backs this far past the turnout onto the loop (its nose clear of the spur), then
+NC.TURN_S = 5.0        -- ... stands this long (the driver changes ends; r42: 5 s, 3 before) and runs on nose first
 NC.REV_V = 6.0         -- backing down the spur and onto the loop at most this fast (m/s)
+NC.RUN_V = 16.0        -- r42: ... and alone along the loop at most this fast (through the stations it passes; 20 before)
 NC.GAP_M = 14.0        -- the car keeps at least this far from that line's train (its ends) while it runs alone
 NC.GAP_END = 6.0       -- ... and this far as it stands at the platform at the end (the ride over, the screen black)
 NC.SIGNAL_S = 2.0      -- at least this long at the signal before it goes
@@ -693,11 +785,11 @@ function NC.joinPlan(lineId, sj, j, Tr, unit)
     local sr = sj - NC.REV
     local aS = tonumber((NC.lift and NC.lift.speed or {}).accel) or 1.0
     local mb = NC.motion(NC.HOLD + NC.REV, 0.0, 0.0, NC.REV_V, aS)
-    local _, _, h0 = carOnLoop(lineId, sj)
     local HL, hl = NC.units * NC.pitch / 2.0, NC.pitch / 2.0
     local Dx = (sDest - sr) % L
     if Dx < 1.0 then Dx = Dx + L end
-    local mx = NC.motion(Dx, 0.0, 0.0, NC.speed, NC.accel)
+    local vRun = math.min(NC.speed, NC.RUN_V)
+    local mx = NC.motion(Dx, 0.0, 0.0, vRun, NC.accel)
     local T0 = Tr + NC.SIGNAL_S
     -- train 1's middle s every JDT s from T0 over the horizon
     local horizon = NC.WAIT_MAX + ln.cycle + mb.T + NC.TURN_S + mx.T + NC.ARRIVE_S + 30.0
@@ -752,7 +844,7 @@ function NC.joinPlan(lineId, sj, j, Tr, unit)
     end
     local function legsFrom(go, s1, mf)
         local t = go
-        local g1 = { kind = "back", line = lineId, t0 = t, t1 = t + mb.T, motion = mb, d0 = NC.HOLD, sj = sj, h0 = h0 }
+        local g1 = { kind = "back", line = lineId, t0 = t, t1 = t + mb.T, motion = mb, d0 = NC.HOLD, sj = sj }
         t = t + mb.T
         local g2 = { kind = "turn", line = lineId, s = sr, t0 = t, t1 = t + NC.TURN_S }
         t = t + NC.TURN_S
@@ -798,7 +890,7 @@ function NC.joinPlan(lineId, sj, j, Tr, unit)
         local ds = (tk.stops[idx].s - sr) % L
         if ds <= Dx + 1e-6 and ds > coupleOff + 1.0 then
             local Dc = ds - coupleOff
-            local mf = NC.motion(Dc, 0.0, 0.0, NC.speed, NC.accel)
+            local mf = NC.motion(Dc, 0.0, 0.0, vRun, NC.accel)
             local lead = mb.T + NC.TURN_S + mf.T                   -- leaving the signal to standing coupled
             local lo = math.max(0, math.ceil((Td0 + 1.0 - lead - T0) / JDT))
             local hi = math.min(maxW + math.floor(ln.cycle / JDT), math.floor((Td1 - NC.doorsClose - lead - T0) / JDT))
@@ -851,98 +943,168 @@ function NC.joinPlan(lineId, sj, j, Tr, unit)
     return best
 end
 
---- where the rider's car is at wall time T: { x, y, z (the car's pivot: its deck + dtrain), hdg (the way its nose
---- points, atan2 degrees), leg (index), kind, link (true in the train elevator's car), line, k, floorZ (the deck under
---- it), back (r31: the car runs -- or, standing, will run -- tail first: after the train elevator, down the other spur) }
+--- where the rider's car is at wall time T: { x, y, z (the car's middle at its props' pivot height: dtrain over the deck),
+--- hdg (the way its nose points, atan2 degrees), pitch (r42: its nose up, degrees: on the spurs' climbs), deckX, deckY,
+--- deckZ (r42: its middle on the track, or on the lift's deck), leg (index), kind, link (true: the rider's car alone, not
+--- in a train), line, k, floorZ (the world's floor under it), back (r31: the car runs -- or, standing, will run -- tail
+--- first: after the train elevator, down the other spur), at (r42: its place on its way: metres along the line's loop, or
+--- up the spur when spur is true) }
 function NC.rideAt(sch, T)
     local legs = sch.legs
     local i = 1
     while i < #legs and T >= legs[i].t1 do i = i + 1 end
     local g = legs[i]
     local dt = sch.dtrain or 0.58
+    local p = { leg = i, kind = g.kind, line = g.line, link = true, speed = 0.0 }
+    local function put(x, y, z, hdg, pitch)              -- the car on its track at x, y, z: its pivot dt over it
+        local a, h = math.rad(pitch), math.rad(hdg)
+        p.deckX, p.deckY, p.deckZ, p.hdg, p.pitch = x, y, z, hdg, pitch
+        p.x, p.y, p.z = x - math.sin(a) * math.cos(h) * dt, y - math.sin(a) * math.sin(h) * dt, z + math.cos(a) * dt
+    end
     if g.kind == "line" then
         local tr = NC.trainAt(g.line, g.k, math.max(g.t0, math.min(T, g.t1)))
         -- r31: the rider's car; r36: coupled on behind a train as its third car (g.u: unit NC.units, drawn by the rider's
         -- game only: link)
-        local mx, my, hdg = NC.unitAt(g.line, tr.s, g.u or sch.unit or (NC.units - 1), g.k)
+        local u = g.u or sch.unit or (NC.units - 1)
         local ln = NC.lines[g.line]
-        return { x = mx, y = my, z = ln.z, hdg = hdg, leg = i, kind = "line", link = g.link == true, line = g.line, k = g.k,
-                 floorZ = ln.deck, speed = tr.speed, state = tr.state, station = tr.station, coupled = g.coupled == true }
-    elseif g.kind == "back" or g.kind == "turn" or g.kind == "run" then
-        -- r36: the link car on the other line by itself: backing down the spur and onto the loop, changing ends, running
-        local ln = NC.lines[g.line]
-        local sCar, v, dSpur
-        if g.kind == "turn" then sCar, v = g.s, 0.0
-        else
-            local run, sp = g.motion.at(math.max(0.0, T - g.t0))
-            v = sp
-            if g.kind == "back" then
-                if run < g.d0 then dSpur = g.d0 - run else sCar = g.sj - (run - g.d0) end
-            else
-                sCar = g.s0 + run
-            end
-        end
-        if dSpur then
-            local x, y, z, h = NC.spurPoint(g.line, dSpur)
-            local hdg = h
-            if g.h0 and dSpur < SPUR_BLEND then             -- the spur's heading turns into the line's at the turnout
-                local f = math.max(0.0, dSpur / SPUR_BLEND)
-                f = f * f * (3.0 - 2.0 * f)
-                hdg = g.h0 + ((((h - g.h0) + 180.0) % 360.0) - 180.0) * f
-            end
-            return { x = x, y = y, z = z + dt, hdg = ((hdg + 180.0) % 360.0) - 180.0, leg = i, kind = g.kind, link = true,
-                     line = g.line, floorZ = z, speed = v, back = true }
-        end
-        local mx, my, hdg = carOnLoop(g.line, sCar)
-        return { x = mx, y = my, z = ln.z, hdg = hdg, leg = i, kind = g.kind, link = true, line = g.line, floorZ = ln.deck,
-                 speed = v, back = g.kind == "back", s = sCar % ln.L }
-    elseif g.kind == "spur" or g.kind == "hold" then
+        p.at = tr.s + ((NC.units - 1) / 2.0 - u) * NC.pitch
+        local x, y, _, hdg = carAt(trackOf(ln, g.k).way, p.at)
+        put(x, y, ln.deck, hdg, 0.0)
+        p.link, p.k, p.unit, p.floorZ = g.link == true, g.k, u, ln.deck
+        p.speed, p.state, p.station, p.coupled = tr.speed, tr.state, tr.station, g.coupled == true
+        return p
+    elseif g.kind == "spur" or g.kind == "hold" or g.kind == "back" then
+        -- the rider's car alone on a spur (r42: from and to LEAD_IN before its turnout: on the loop there); r31: it faces up
+        -- the spur both ways (no turntable)
         local d, v = g.d or g.d0, 0.0
-        if g.kind == "spur" then
+        if g.kind ~= "hold" then
             local run, sp = g.motion.at(math.max(0.0, T - g.t0))
-            d = g.d0 + g.dir * run
+            d = (g.kind == "back" or g.dir < 0) and (g.d0 - run) or (g.d0 + run)
             v = sp
         end
-        local x, y, z, h = NC.spurPoint(g.line, d)
-        local hdg = h                                       -- r31: the car faces up the spur both ways (no turntable)
-        if g.h0 and d < SPUR_BLEND then                     -- r34: off the line's heading, not a turn at the turnout
-            local f = math.max(0.0, d / SPUR_BLEND)
-            f = f * f * (3.0 - 2.0 * f)
-            hdg = g.h0 + ((((h - g.h0) + 180.0) % 360.0) - 180.0) * f
+        local x, y, z, hdg, pitch = NC.spurPoint(g.line, d)
+        put(x, y, z, hdg, pitch)
+        p.at, p.spur, p.floorZ, p.speed = d, true, z, v
+        p.back = g.kind ~= "spur" or g.dir < 0
+        return p
+    elseif g.kind == "turn" or g.kind == "run" then
+        -- r36: ... and on the other line's loop: the driver changing ends, then running on
+        local ln = NC.lines[g.line]
+        p.at = g.s
+        if g.kind == "run" then
+            local run, sp = g.motion.at(math.max(0.0, T - g.t0))
+            p.at, p.speed = g.s0 + run, sp
         end
-        return { x = x, y = y, z = z + dt, hdg = ((hdg + 180.0) % 360.0) - 180.0, leg = i, kind = g.kind, link = true,
-                 line = g.line, floorZ = z, speed = v, back = g.kind == "hold" or (g.dir or 1) < 0 }
+        local x, y, hdg = carOnLoop(g.line, p.at)
+        put(x, y, ln.deck, hdg, 0.0)
+        p.floorZ, p.s = ln.deck, p.at % ln.L
+        return p
     elseif g.kind == "bay" then
-        return { x = g.x, y = NC.lift.bay.y, z = g.z + dt, hdg = g.hdg, leg = i, kind = "bay", link = true, floorZ = g.z,
-                 speed = 0.0, back = g.back == true }
+        put(g.x, NC.lift.bay.y, g.z, g.hdg, 0.0)
+        p.floorZ, p.back = g.z, g.back == true
+        return p
     elseif g.kind == "traverse" then
         local d = math.abs(g.xb - g.xa)
         local f = d > 0 and runDist(d, g.a or 1.0, g.v or 2.0, math.max(0.0, T - g.t0)) / d or 1.0
-        return { x = g.xa + (g.xb - g.xa) * math.min(1.0, f), y = NC.lift.bay.y, z = g.z + dt, hdg = g.hdg, leg = i,
-                 kind = "traverse", link = true, floorZ = g.z, speed = 0.0, back = g.back == true }
-    else                                                    -- the lift: up or down (r31: not turning -- see the legs)
-        local f = g.dz > 0 and runDist(g.dz, g.a, g.v, math.max(0.0, T - g.t0)) / g.dz or 1.0
-        f = math.max(0.0, math.min(1.0, f))
-        local z = g.za + (g.zb - g.za) * f
-        return { x = g.x, y = NC.lift.bay.y, z = z + dt, hdg = 90.0, leg = i, kind = "lift", link = true,
-                 floorZ = (f < 0.5) and g.za or g.zb, speed = 0.0, liftF = f }
-    end
+        put(g.xa + (g.xb - g.xa) * math.min(1.0, f), NC.lift.bay.y, g.z, g.hdg, 0.0)
+        p.floorZ, p.back = g.z, g.back == true
+        return p
+    end                                                     -- the lift: up or down (r31: not turning -- see the legs)
+    local f = g.dz > 0 and runDist(g.dz, g.a, g.v, math.max(0.0, T - g.t0)) / g.dz or 1.0
+    f = math.max(0.0, math.min(1.0, f))
+    put(g.x, NC.lift.bay.y, g.za + (g.zb - g.za) * f, 90.0, 0.0)
+    p.floorZ, p.liftF = (f < 0.5) and g.za or g.zb, f
+    return p
 end
 
---- r31: a car's seats (shared/config.lua ncart.seats): per side, the first seat's place along the car (y0, from its
---- middle, m; dy between them) and how far out from the aisle (x); a train's seats in all
-function NC.seatsOf()
+--- r42: the car's own benches (as open77_ncart 1.1.4 has them; r31..r41 put 14 a side a metre apart, 1.25 m from the
+--- aisle's middle: in the door bays and in front of the cushions). The game's NCART interior (ue_metro_train_01.ent) has four
+--- benches a side between its three door bays, their cushions 1.38..1.98 m from the aisle's middle and 0.46 m over the
+--- floor; the game's own metro ride seats V and its passengers with their root on the floor 1.44..1.54 m from the
+--- aisle's middle, turned to it. The benches along the car in its frame (y to its nose, from its middle), both sides:
+NC.BENCHES = { { -8.62, -6.14 }, { -4.22, -1.50 }, { 0.42, 3.14 }, { 5.06, 7.60 } }
+NC.CAR_FLOOR = 0.10                                         -- the car's floor over its props' pivot
+local seatInfo, seatOrder = nil, nil
+--- a car's seats: perBench (the server's config ncart.seats, 2..4; a game gets it with each ride: perBench), perSide, car,
+--- train (their numbers); x, yaw: a seated rider's eyes from the aisle's middle (over their hips), their turn to the aisle
+function NC.seatsOf(perBench)
+    if seatInfo and (perBench == nil or perBench == seatInfo.perBench) then return seatInfo end
     local c = (CrystalPalace.config and CrystalPalace.config.ncart and CrystalPalace.config.ncart.seats) or {}
-    local per = math.max(1, math.floor(tonumber(c.perSide) or 14))
-    return { perSide = per, car = 2 * per, train = 2 * per * NC.units, x = tonumber(c.x) or 1.25,
-             y0 = tonumber(c.y0) or -8.0, dy = tonumber(c.dy) or 1.0, yaw = tonumber(c.yaw) or 70.0 }
+    local per = math.floor(tonumber(perBench) or tonumber(c.perBench) or 3)
+    if per < 2 or per > 4 then per = 3 end
+    local side = #NC.BENCHES * per
+    seatInfo = { perBench = per, perSide = side, car = 2 * side, train = 2 * side * NC.units, x = 1.52, yaw = 70.0 }
+    -- the order a car's seats are given: each bench's middle seat first, the middle benches first, the two sides in turn,
+    -- then the seats beside them -- riders spread through the car as people do, not packed at its back
+    seatOrder = {}
+    local ks = {}
+    for k = 0, per - 1 do ks[#ks + 1] = k end
+    table.sort(ks, function(p, q)
+        local dp, dq = math.abs(p - (per - 1) / 2), math.abs(q - (per - 1) / 2)
+        if dp ~= dq then return dp < dq end
+        return p < q
+    end)
+    for _, k in ipairs(ks) do
+        for _, bi in ipairs({ 2, 3, 1, 4 }) do
+            for _, sd in ipairs({ 1, -1 }) do seatOrder[#seatOrder + 1] = { sd, (bi - 1) * per + k } end
+        end
+    end
+    return seatInfo
 end
 
---- r31: slot 1..2*perSide of a car -> side (+1 the right, -1 the left, facing the nose) and j (0 at y0)
+--- r31: slot 1..seatsOf().car of a car -> side (+1 the right, -1 the left, facing the nose) and j (0.. from the car's back)
 function NC.seatSlot(slot)
-    local per = NC.seatsOf().perSide
-    slot = math.floor(tonumber(slot) or 1)
-    return (slot <= per) and 1 or -1, (slot - 1) % per
+    NC.seatsOf()
+    local o = seatOrder[math.max(1, math.min(#seatOrder, math.floor(tonumber(slot) or 1)))]
+    return o[1], o[2]
+end
+
+--- r42: seat j of a side (0.. from the car's back): its place along the car, evenly along its bench
+function NC.seatY(j)
+    local SE = NC.seatsOf()
+    j = math.max(0, math.min(SE.perSide - 1, math.floor(tonumber(j) or 0)))
+    local bn = NC.BENCHES[math.floor(j / SE.perBench) + 1]
+    return bn[1] + (bn[2] - bn[1]) * ((j % SE.perBench) + 0.5) / SE.perBench
+end
+
+--- r42: where a rider who has stood up may walk, in the car's frame (x to its right, y to its nose): the floor of the same
+--- interior with what stands on it 0.25..1.8 m up, less a body's 0.3 m -- the aisle the length of the car, and the three
+--- door bays to the doors
+NC.WALK = { aisle = { x = 0.9, y0 = -8.51, y1 = 7.41 }, bayX = 1.7, bays = { { -5.80, -4.52 }, { -1.16, 0.12 }, { 3.48, 4.76 } } }
+--- the nearest point a walking rider may stand on: x, y, and whether it was moved there
+function NC.walkClamp(x, y)
+    local best, bx, by = math.huge, x, y
+    local function try(x0, x1, y0, y1)
+        local cx, cy = math.max(x0, math.min(x1, x)), math.max(y0, math.min(y1, y))
+        local d = (cx - x) ^ 2 + (cy - y) ^ 2
+        if d < best then best, bx, by = d, cx, cy end
+    end
+    local A = NC.WALK.aisle
+    try(-A.x, A.x, A.y0, A.y1)
+    for _, q in ipairs(NC.WALK.bays) do try(-NC.WALK.bayX, NC.WALK.bayX, q[1], q[2]) end
+    return bx, by, best > 1e-10
+end
+
+--- r42: the riders seen in the car by everyone (Open77's framed placements: Open77.frames in the games, playAt with a frame
+--- on the server). Each game publishes a frame a car, from the same numbers in the same moment as it puts the car's props:
+--- the floor under the car's middle, turned and pitched with it (x to its right, y to its nose, z up). A rider who stays
+--- on the line rides in their train's car's frame; one bound for another line in a frame of their own car's (sch.key) --
+--- the car of their train until it leaves it, then the car alone.
+function NC.carName(lineId, k, u) return ("car:%s%d:%d"):format(lineId, k, u) end
+function NC.rideName(key) return "ride:" .. tostring(key) end
+--- the frame of a car at pose p (NC.rideAt's, or { x, y, z, hdg, pitch } at its props' pivot height)
+function NC.carFrame(p)
+    local a, h = math.rad(p.pitch or 0.0), math.rad(p.hdg)
+    local f = NC.CAR_FLOOR
+    return { x = p.x - math.sin(a) * math.cos(h) * f, y = p.y - math.sin(a) * math.sin(h) * f, z = p.z + math.cos(a) * f,
+             yaw = (p.hdg - 90.0) % 360, pitch = p.pitch or 0.0 }
+end
+--- a seat's pose in its car's frame (seat: { side, j }; pose: { x, z, yaw }, config.ncart.seats): { x, y, z, yaw }
+NC.SEAT_POSE = { x = 1.47, z = 0.02, yaw = 90.0 }
+function NC.seatPose(seat, pose)
+    pose = pose or NC.SEAT_POSE
+    local side = ((seat and seat.side) or 1) >= 0 and 1 or -1
+    return { x = side * pose.x, y = NC.seatY((seat and seat.j) or 0), z = pose.z, yaw = side * pose.yaw }
 end
 
 --- r31: the doors of the train standing at a station, from the moment it leaves (L): when they start to open (a second

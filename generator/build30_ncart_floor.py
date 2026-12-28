@@ -47,7 +47,12 @@ for LN in NC_LINES_BUILT:
             NCF[key] += 1
     NCF["lines"][LN["id"]] = {"loop": NCF["loop"] - n0, "loopB": NCF["loopB"] - n0B}
 for lid, sp in sorted(NCL_REC["spurs"].items()):
-    P_ = sp["path"]
+    # r42: under the way the car's middle runs (nc_track: the track rounded where it turns and where the climb begins and
+    # ends, and the car's middle between its two bogies: up to 0.14 m off the rails in height there -- the ride's floorZ,
+    # shared/ncart.lua NC.carAt), from the turnout to the bay's end, every 4 m
+    _T30 = NCT.Track(sp["path"], False, u0=-sp["lead"])
+    _n30 = int(_mNF.ceil(sp["length"] / 4.0))
+    P_ = [tuple(float(v_) for v_ in q_) for q_ in _T30.car([sp["length"] * k_ / _n30 for k_ in range(_n30 + 1)])[0]]
     n0 = NCF["spur"]
     for i in range(len(P_) - 1):
         (ax, ay, az), (bx, by, bz) = P_[i], P_[i + 1]

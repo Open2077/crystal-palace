@@ -5,7 +5,7 @@
   "cp_snowman_b": "cp_snowman_b_3d1283",
   "cp_igloo": "cp_igloo_c7ea4c",
   "cp_pine": "cp_pine_8a2a3b",
-  "cp_rotunda_vault": "cp_rotunda_vault_6559bd",
+  "cp_rotunda_vault": "cp_rotunda_vault_84f9eb",
   "cp_snow_ground_1": "cp_snow_ground_1_f8acbc",
   "cp_snow_ground_2": "cp_snow_ground_2_fe6d25",
   "cp_snow_ground_3": "cp_snow_ground_3_e6d99e",
@@ -309,7 +309,22 @@
   "cp_boutique_cabin": "cp_boutique_cabin_c1fc05",
   "cp_boutique_mirror": "cp_boutique_mirror_6d398d",
   "cp_boutique_sign_atelier": "cp_boutique_sign_atelier_7f4887",
-  "cp_boutique_sign_maison": "cp_boutique_sign_maison_1cbaab"
+  "cp_boutique_sign_maison": "cp_boutique_sign_maison_1cbaab",
+  "cp_board_pl": "cp_board_pl_f8571e",
+  "cp_board_rl": "cp_board_rl_1cdc9c",
+  "cp_board_rs": "cp_board_rs_563f4e",
+  "cp_board_ph": "cp_board_ph_55f4a3",
+  "cp_board_strip_a": "cp_board_strip_a_3a2253",
+  "cp_board_strip_b": "cp_board_strip_b_f430de",
+  "cp_board_state_a": "cp_board_state_a_b010b9",
+  "cp_board_state_b": "cp_board_state_b_3e896f",
+  "cp_mountains_lift": "cp_mountains_lift_379164",
+  "cp_snow_ground_lift": "cp_snow_ground_lift_7f09d3",
+  "cp_rocket_flame": "cp_rocket_flame_d5762d",
+  "cp_shuttle_leaf": "cp_shuttle_leaf_9c9e72",
+  "cp_shuttle_shades": "cp_shuttle_shades_c188be",
+  "cp_shuttle_cabin": "cp_shuttle_cabin_ea19e9",
+  "cp_board_here": "cp_board_here_04a2e5"
  },
  "effects": {
   "cp_snowfall": "cp_snowfall_39d982",
@@ -323,6 +338,14 @@
   "cp_sauna_stove": {
    "sauna_glow": {
     "emissive_ev": 6
+   }
+  },
+  "cp_rocket_flame": {
+   "flame_core": {
+    "emissive_ev": 9
+   },
+   "flame_fire": {
+    "emissive_ev": 8
    }
   }
  }

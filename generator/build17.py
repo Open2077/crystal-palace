@@ -290,9 +290,17 @@ def place_door17(d):
 # sector exists (the doors' sectors either side) -- and after build18's D701..D705, so no door's id changes
 DEFER17 = ("galleria end wall", "club end wall")       # r21: the club's (Cloud Nine) is placed by build21_clouds: D708
 DEFERRED17 = [d for d in _merged if d["name"] in DEFER17]
+# r42: the hotel wings' glass doors turned round, their panels' 0.45 m of depth on the lobby's side. On the corridor's
+# side the panels and the surround stood in the doors of rooms 1 and 2, which open right behind the wing's wall
+TURN17 = ("hotel east wing door", "hotel west wing door")
+_turned17 = 0
 for d in _merged:
+    if d["name"] in TURN17:
+        d["face"] = (-d["face"][0], -d["face"][1])
+        _turned17 += 1
     if d["name"] not in DEFER17:
         place_door17(d)
+assert _turned17 == len(TURN17), ("the wings' doors", _turned17)
 
 # the Penthouses' and the Staff Residences' light curtains: a door hangs in those doorways now
 _curt = [k for k, o in p.added.items() if (o.get("Name") or "") in ("penthouse door curtain", "staff residence door curtain")]

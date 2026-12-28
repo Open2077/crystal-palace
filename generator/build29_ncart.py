@@ -26,6 +26,7 @@
 import math as _mN
 
 import math as _mN
+import nc_track as NCT              # r42: the smoothed track, the cars' reach (one arithmetic with shared/ncart.lua)
 
 # ---- the lines: each a closed loop round the palace's axis in a void under a floor (surveyed with rays in NCWE
 # Studio, 2026-11-27: under the Galleria Casino 4094..4116 at r 280; under ring L the hull's bottom 4025.57 flat from r
@@ -82,9 +83,10 @@ def line_z(deck):
     return z
 
 
-NC_EDGE_MAX = 15.0                        # the polyline's chords between stations
-NC_ST_LEN = 90.0                          # a station's straight chord (15 m troughs x 6)
-NC_BOX = 36.0                             # the station's box: +/- 36 m along its chord from the middle
+NC_BOX = NCT.BOX                          # the station's box: +/- 36 m along its chord from the middle
+NC_ST_LEN = 2.0 * NC_BOX                  # a station's straight chord, mouth to mouth (r42: the straight goes on 4 m beyond
+                                          # each mouth, then the loop's easement: nc_track.py; r29..r41: a 90 m chord, then a
+                                          # corner of 7 to 12 degrees)
 NC_PLAT_HALF = 30.0                       # the platform: +/- 30 m
 NC_PLAT_T0 = 2.45                         # across: its edge 2.45 m in from the track's centre (the trains'
                                           # sides overhang it a little above the floor, as at a real platform)
@@ -92,10 +94,12 @@ NC_BACK_T = 8.5                           # the back wall's face
 NC_OUT_T = -3.6                           # the wall behind the track
 NC_LOBBY = (-6.0, 0.0, 8.7, 12.5)         # the lift lobby behind the back wall: s0, s1, t0, t1 (one 6 m wall bay)
 NC_RIDE_TH, NC_RIDE_R = 135.0, 267.5      # the hidden car: inside the Palace Line's loop, between Cashier and Champagne Bar
-NC_MOUTH_UP = 1.0                         # the tunnel mouths stand this much over the kit's foot (rays 2026-11-27: the
-                                          # arch's crown 6.91 m over its foot, 5.77 at 2.7 m out): a train clears it by
-                                          # 0.35 m over its fins and 0.1 m at its shoulders
-NC_STUB = 9.0                             # the tunnel beyond each mouth (the station's chord runs straight to +/-45 m)
+NC_MOUTH_UP = 1.4                         # the tunnel mouths stand this much over the kit's foot (r42, from the piece's own
+                                          # triangles: 6 m wide 2.6 to 5.4 m over its foot, 5.68 m wide at 5.6 -- where the
+                                          # trains' shoulders pass now, 4.97 m wide and swung out 0.2 m by the curve behind
+                                          # the mouth: 0.1 m clear; r29..r41: 1.0, and the shoulders 0.2..0.4 m in the arch)
+NC_TUN_IN = 3.2                           # r42: the loops' tunnels' walls, their faces this far from the track's middle (the
+                                          # cars reach 2.99 at most, by the stations; r29..r41: 3.0)
 NC_DOORWAY = (-5.4, -3.6)                 # the doorway in the back wall to the lobby (the door piece's opening, rays)
 NC_LOBBY_POINT = (-4.5, 9.2)              # in the lobby, in front of the turnstiles: E there takes the lift up, and
                                           # the lift down sets you there (facing the platform)
@@ -118,7 +122,6 @@ CAR_PARTS = ["base\\open_world\\metro\\ue_metro\\entities\\meshes\\metro_train_%
 NC_DOOR = B + "decoration\\doors\\unique\\space_shuttle_single_sliding_door\\space_shuttle_single_sliding_door_a.mesh"
 NC_SIGN = B + "decoration\\advertising\\signage\\public_transport_signage\\public_transport_signage_b_ncart.mesh"
 NC_LINES = "base\\prefabs\\environment\\decoration\\unique\\metro\\metro_ncart_lines_device_long.mesh"
-NC_TIMETABLE = "base\\gameplay\\devices\\traffic\\ncart_timetables\\ncart_timetable_1.ent"
 NC_MAP = "base\\open_world\\metro\\ue_metro\\entities\\ue_station_metro_map.ent"
 NC_GATE = "base\\open_world\\metro\\ue_metro\\entities\\ue_metro_security_gate.ent"
 NC_BENCH = B + "decoration\\furniture\\outdoor\\outdoor_bench\\outdoor_bench_a.mesh"     # its seat faces local +y
@@ -281,26 +284,11 @@ def line_loop_b(V, tB):
 
 
 def line_loop(spec):
-    """The line's loop: a closed polyline on its radius -- each station a 90 m chord, the arcs between them chords of
-    at most NC_EDGE_MAX -- counter-clockwise (the trains' way)."""
-    R = spec["r"]
-    half = _mN.degrees(_mN.asin(NC_ST_LEN / 2.0 / R))           # a station chord's half-angle
+    """The line's loop (nc_track.loop, r42): a closed polyline on its radius -- each station a 72 m straight, an easement
+    of 32 m at each end of it, the arcs between in chords of at most 15 m -- counter-clockwise (the trains' way)."""
     st = sorted(spec["stations"], key=lambda s_: s_[2])
-    verts, edge = [], {}
-    for i, (sid, snm, sth) in enumerate(st):
-        nx = st[(i + 1) % len(st)][2] + (360.0 if i == len(st) - 1 else 0.0)
-        edge[sid] = len(verts)
-        verts.append(P(sth - half, R))
-        a0, a1 = sth + half, nx - half                       # the arc to the next station's chord
-        assert a1 - a0 > 6.0, ("stations too close", spec["id"], sid)     # r29b: 20 -> 6 (the hotel wings' stations)
-        n = int(_mN.ceil(_mN.radians(a1 - a0) * R / NC_EDGE_MAX))
-        for k in range(n):
-            verts.append(P(a0 + (a1 - a0) * k / n, R))
-    ln = [0.0]
-    for i in range(len(verts)):
-        a, b = verts[i], verts[(i + 1) % len(verts)]
-        ln.append(ln[-1] + _mN.hypot(b[0] - a[0], b[1] - a[1]))
-    return verts, edge, ln
+    verts, edge, ln = NCT.loop(spec["r"], [s_[2] for s_ in st], CX, CY)
+    return verts, {s_[0]: edge[i] for i, s_ in enumerate(st)}, ln
 
 
 exec(open("build29_ncart_entr.py").read())
@@ -417,8 +405,8 @@ for _spec in NC_LINE_SPECS:
         for a_, b_, c_, d_ in _minus((-NC_BOX, NC_BOX, NC_OUT_T - NC_B_OFF, NC_OUT_T + 12.6), _wl):
             S.lid(a_, b_, c_, d_, Z["ceil"] + 0.35, nm + " ceiling lid")
         # the ends (faced inwards): the tunnel's mouth over the track (raised NC_MOUTH_UP: the cars clear its arch), plain
-        # beside it over the end walkway, a strip over the arch, a filler to the track wall; beyond each, 9 m of tunnel
-        # (the chord runs straight to +/-45 m) so the trains come out of the dark
+        # beside it over the end walkway, a strip over the arch, a filler to the track wall; beyond each the line's tunnel
+        # (r42: it begins at the mouth, built round the cars' way -- below)
         for s_e, psi_e in ((-NC_BOX, -90), (NC_BOX, 90)):
             s0e = s_e - (0.2 if s_e > 0 else 0.0)
             for t_m in (-3.0, -3.0 - NC_B_OFF):        # r32: A's mouth and B's beside it
@@ -430,16 +418,6 @@ for _spec in NC_LINE_SPECS:
                   Z["trough"] - 1.6 + NC_MOUTH_UP + 8.0, scale=(1.1 + NC_B_OFF / 6.0, 1.0, 0.25), name=nm + " end wall")
             S.put(MK % "wall_l600_h800_a", KIT["wall_l600_h800_a"], psi_e, s0e, NC_OUT_T - NC_B_OFF, Z["trough"] - 1.6,
                   scale=(0.1, 1.0, 1.03 + NC_MOUTH_UP / 7.8), name=nm + " end wall")
-            s0t = s_e if s_e > 0 else s_e - NC_STUB
-            _sz = (NC_MOUTH_UP + 7.35) / 7.8                          # up to the tunnel's roof
-            S.put(MK % "wall_l600_h800_a", KIT["wall_l600_h800_a"], 0, s0t, -3.2 - NC_B_OFF, Z["trough"] - 1.6,
-                  scale=(NC_STUB / 6.0, 1.0, _sz), name=nm + " tunnel wall")
-            S.put(MK % "wall_l600_h800_a", KIT["wall_l600_h800_a"], 180, s0t, 3.0, Z["trough"] - 1.6, scale=(NC_STUB / 6.0, 1.0, _sz),
-                  name=nm + " tunnel wall")
-            for t_r in (-3.0, -3.0 - NC_B_OFF):
-                S.put(MK % "ceiling_l600_b", KIT["ceiling_l600_b"], 0, s0t, t_r, Z["tun_roof"], scale=(NC_STUB / 6.0, 1.0, 1.0),
-                      name=nm + " tunnel roof")
-            S.lid(s0t, s0t + NC_STUB, -3.2 - NC_B_OFF, 3.2, Z["tun_roof"] + 0.35, nm + " tunnel lid")
         # r29b: the entrance -- the staircase to the booth upstairs, its real door (build29_ncart_entr.py); EXIT over its way
         ENT = build_entrance(LN, S, E)
         p.folder("CP NCART %s %s %s (r29)" % (LN["name"], _sid, _snm), LN["color"])
@@ -494,10 +472,10 @@ for _spec in NC_LINE_SPECS:
         for s_g in (-15.0, 15.0):
             plate_text(_snm.upper(), *S.xy(s_g, NC_OUT_T - NC_B_OFF + 0.25), Z["train_top"] + 0.6, heading_of(S.N), scale=0.9,
                        app=GLOW, name=nm + " name sign")
-        _boards = []                         # r31: the timetables' bodies and screens (each game draws our countdown on them)
+        _boards = []                         # r42: the line's departure boards (each game rolls the times: client/ncart_board.lua)
         for s_t0 in NC_TIMETABLES:
-            s_t = _free(s_t0, 1.1, _occ)
-            _boards.append(nc_board(S, s_t, Z["plat"], nm))
+            s_t = _free(s_t0, NC_BOARD_W + 0.1, _occ)
+            _boards.append(nc_board(LN, S, _snm, s_t, Z["plat"], nm))
         _psd = psd_build(LN, S, Z["plat"], nm)       # r31: the platform screen doors along the edge
         if ENT.get("board"):                         # r31: a penthouse hall's board (up in the hall)
             _boards.append(ENT["board"])
@@ -529,7 +507,7 @@ for _spec in NC_LINE_SPECS:
         if _lin is not None and _g1 - _g0 > 0.05:
             S.box(_g0, _g1, NC_BACK_T, NC_BACK_T + 0.3, Z["plat"] + _lin, Z["plat"] + 5.8, nm + " back wall collision")
         for s_e in (-NC_BOX - 0.3, NC_BOX):
-            S.box(s_e, s_e + 0.3, NC_PLAT_T0 - 0.2, NC_BACK_T, Z["plat"], Z["plat"] + 5.8, nm + " end collision")
+            S.box(s_e, s_e + 0.3, NC_PLAT_T0 + 0.2, NC_BACK_T, Z["plat"], Z["plat"] + 5.8, nm + " end collision")   # (r42: clear of the cars)
         for a_, b_, c_, d_ in _minus((-NC_BOX, NC_BOX, NC_OUT_T - NC_B_OFF, NC_BACK_T + 0.3), _wl):    # (open over a well)
             S.box(a_, b_, c_, d_, Z["ceil"], Z["ceil"] + 0.4, nm + " ceiling collision")
         # the record: where a train stops (its middle at the platform's middle), the boarding strip and where riders step
@@ -562,40 +540,40 @@ for _spec in NC_LINE_SPECS:
 
 
     # ---- the tunnels: between the stations the line runs in a tunnel of its own -- the kit's walls (faced in), a slatted
-    # roof and a dark lid over it, chord by chord (each piece 0.15 m longer at both ends: no slits at the bends) -- with
-    # dim blue lamps every third chord. From a platform you look into a dark tunnel; nothing of the line shows anywhere else.
+    # roof and a dark lid over it, chord by chord (each piece 0.15 m longer at both ends: no slits at the bends; r42: none
+    # at a station's mouth, where the tunnel begins) -- with dim blue lamps every 40 m or so. From a platform you look into
+    # a dark tunnel; nothing of the line shows anywhere else. r42: the walls' faces NC_TUN_IN from the track.
     p.folder("CP NCART %s tunnels (r29)" % LN["name"], LN["color"])
     _stch = set(LN["st_edge"].values())
-    _tun, _ll = 0, 0
+    _tun, _ll, _since = 0, 0, 1e9
     _szT = (Z["tun_roof"] + 0.3 - (Z["trough"] - 1.6)) / 7.8
     # r32: one tunnel round both tracks -- each track's own wall on its far side (A's and B's chords: B's are offset, a
     # little longer or shorter), each its own roof and lid, the lamps on the walls
     _inB = LN["tB"] > 0                       # B inside the loop (the Ring and Resort Lines)
-    for _i in range(len(LN["verts"])):
+    _nV = len(LN["verts"])
+    LN["walls"] = {"A": {}, "B": {}}          # each chord's wall piece (r42: the spurs open their way through them by it)
+    for _i in range(_nV):
         if _i in _stch:
             continue
-        C = _FrN(LN["verts"][_i], LN["verts"][(_i + 1) % len(LN["verts"])])
-        CB = _FrN(LN["vertsB"][_i], LN["vertsB"][(_i + 1) % len(LN["vertsB"])])
-        _sx, _sxB = (C.L + 0.3) / 6.0, (CB.L + 0.3) / 6.0
-        if _inB:                              # A's outer wall, B's inner wall
-            C.put(MK % "wall_l600_h800_a", KIT["wall_l600_h800_a"], 0, -0.15, -3.2, Z["trough"] - 1.6, scale=(_sx, 1.0, _szT),
-                  name="ncart tunnel wall")
-            CB.put(MK % "wall_l600_h800_a", KIT["wall_l600_h800_a"], 180, -0.15, 3.0, Z["trough"] - 1.6,
-                   scale=(_sxB, 1.0, _szT), name="ncart tunnel wall")
-        else:                                 # A's inner wall, B's outer wall
-            C.put(MK % "wall_l600_h800_a", KIT["wall_l600_h800_a"], 180, -0.15, 3.0, Z["trough"] - 1.6, scale=(_sx, 1.0, _szT),
-                  name="ncart tunnel wall")
-            CB.put(MK % "wall_l600_h800_a", KIT["wall_l600_h800_a"], 0, -0.15, -3.2, Z["trough"] - 1.6,
-                   scale=(_sxB, 1.0, _szT), name="ncart tunnel wall")
-        C.put(MK % "ceiling_l600_b", KIT["ceiling_l600_b"], 0, -0.15, -3.0, Z["tun_roof"], scale=(_sx, 1.0, 1.0), name="ncart tunnel roof")
-        CB.put(MK % "ceiling_l600_b", KIT["ceiling_l600_b"], 0, -0.15, -3.0, Z["tun_roof"], scale=(_sxB, 1.0, 1.0),
-               name="ncart tunnel roof")
-        C.lid(-0.15, C.L + 0.15, -3.2, 3.2, Z["tun_roof"] + 0.35, "ncart tunnel lid")
-        CB.lid(-0.15, CB.L + 0.15, -3.2, 3.2, Z["tun_roof"] + 0.35, "ncart tunnel lid")
+        C = _FrN(LN["verts"][_i], LN["verts"][(_i + 1) % _nV])
+        CB = _FrN(LN["vertsB"][_i], LN["vertsB"][(_i + 1) % _nV])
+        _e0 = 0.0 if (_i - 1) % _nV in _stch else 0.15
+        _e1 = 0.0 if (_i + 1) % _nV in _stch else 0.15
+        for _tk, _C, _side in (("A", C, -1 if _inB else 1), ("B", CB, 1 if _inB else -1)):    # each with its wall's side
+            _sx = (_C.L + _e0 + _e1) / 6.0
+            LN["walls"][_tk][_i] = _C.put(MK % "wall_l600_h800_a", KIT["wall_l600_h800_a"], 180 if _side > 0 else 0, -_e0,
+                                          NC_TUN_IN if _side > 0 else -NC_TUN_IN - 0.2, Z["trough"] - 1.6, scale=(_sx, 1.0, _szT),
+                                          name="ncart tunnel wall")
+            _C.put(MK % "ceiling_l600_b", KIT["ceiling_l600_b"], 0, -_e0, -3.0 if _side > 0 else -NC_TUN_IN, Z["tun_roof"],
+                   scale=(_sx, (3.0 + NC_TUN_IN) / 6.0, 1.0), name="ncart tunnel roof")
+            _C.lid(-_e0, _C.L + _e1, -3.2 if _side > 0 else -NC_TUN_IN - 0.2, 3.2 if _side < 0 else NC_TUN_IN + 0.2,
+                   Z["tun_roof"] + 0.35, "ncart tunnel lid")
         _tun += 1
-        if _tun % 3 == 1:
-            C.light(C.L / 2.0, -2.7 if _inB else 2.7, Z["deck"] + 3.6, 260, 9, color=(0.35, 0.55, 1.0), name="ncart tunnel lamp")
-            CB.light(CB.L / 2.0, 2.7 if _inB else -2.7, Z["deck"] + 3.6, 260, 9, color=(0.35, 0.55, 1.0),
+        _since += C.L
+        if _since >= 40.0:
+            _since = 0.0
+            C.light(C.L / 2.0, -2.9 if _inB else 2.9, Z["deck"] + 3.6, 260, 9, color=(0.35, 0.55, 1.0), name="ncart tunnel lamp")
+            CB.light(CB.L / 2.0, 2.9 if _inB else -2.9, Z["deck"] + 3.6, 260, 9, color=(0.35, 0.55, 1.0),
                      name="ncart tunnel lamp")
             _ll += 2
     _logN("%s: tunnels: %d chords between the stations, %d lamps" % (LN["name"], _tun, _ll))
@@ -691,6 +669,12 @@ SECTORS.insert([s_["id"] for s_ in SECTORS].index("LX"), {
 _logN("r31: platform screen doors at %d stations (%d doorways, %d glass runs, r34: %d transoms, the glass %.2f m high to the "
       "ceiling); the occluders go after the map boards (build5.py)" % (NC31_PSD["stations"], NC31_PSD["doorways"],
                                                                         NC31_PSD["glass"], NC31_PSD.get("transoms", 0), PSD_H))
+# r42: the boards' strips are each game's props: one copy of each at 1 % in the first board's housing, so the package has them
+_b0 = NC_REC[0]["boards"][0]
+for _k, _key in enumerate(("cp_board_strip_a", "cp_board_strip_b", "cp_board_state_a", "cp_board_state_b")):
+    _h0 = _mN.radians(_b0[3])
+    p.mesh(custom29(_key), (_b0[0] + 0.1 * _k * _mN.cos(_h0) - 0.008 * _mN.sin(_h0), _b0[1] + 0.1 * _k * _mN.sin(_h0) + 0.008 * _mN.cos(_h0), _b0[2]),
+           yaw=_b0[3], scale=0.01, name="departure board numerals (in the package: each game's props roll them)")
 p = _MAINN
 R29_LAYOUT["ncart"] = {
     "file": os.path.basename(_ncart_path),
@@ -703,10 +687,11 @@ R29_LAYOUT["ncart"] = {
                "z": {k_: round(v_, 3) for k_, v_ in l_["z"].items()},
                "troughs": l_["troughs"], "tunnel_chords": l_["tunnel_chords"], "tunnel_lamps": l_["tunnel_lamps"]}
               for l_ in NC_LINES_BUILT],
-    "stations": NC_REC, "entrances": {k_: {kk_: vv_ for kk_, vv_ in v_.items() if kk_ not in ("removed", "floor_cut")}
+    "stations": NC_REC, "board": nc_board_layout(), "entrances": {k_: {kk_: vv_ for kk_, vv_ in v_.items() if kk_ not in ("removed", "floor_cut")}
                                        for k_, v_ in NCE["stations"].items()},
     "seats": NC_SEATS, "casino": NC_CASINO,
     "ride": {"x": round(_rx, 3), "y": round(_ry, 3), "z": _RZ, "yaw": round(_ryaw, 2), "sector": "NCR"},
+    "way": {"smooth": NCT.W, "bogie": NCT.BOGIE, "lead": NCT.LEAD, "lead_in": NCT.RAMP_IN},      # r42: nc_track.py
     "train": NC_TRAIN, "timing": {"speed": 20.0, "accel": 1.2, "dwell": 20.0, "doors_close": 4.0},
     "lift": NCL_REC,
     "lifts": NCL_LIFTS,             # r36: every station's entrance lift (build36_ncart_lifts.py; server/lifts.lua runs them)

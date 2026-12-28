@@ -7,7 +7,7 @@
 -- Logged as "[crystal_palace] clock: ..." -- the first question of each player, a summary every SUMMARY_MS when anything
 -- was asked.
 local log = CrystalPalace.log
-local VERSION = "0.26.0"
+local VERSION = "0.42.0"
 local SUMMARY_MS = 600000
 
 local lastAsk, seen = {}, {}
@@ -41,7 +41,8 @@ RegisterNetEvent("crystal_palace:clock", function(msg)
         if stats.failed == 1 then log("clock: this server has no Open77.time.unix: the games run the trains on their own clocks") end
         return
     end
-    local ok, sent, reason = pcall(TriggerClientEvent, "crystal_palace:clock", id, { unix = unix, t = msg.t, n = msg.n })
+    local ok, sent, reason = pcall(TriggerClientEvent, "crystal_palace:clock", id, { unix = unix, t = msg.t, n = msg.n,
+        city = CrystalPalace.cityOn and CrystalPalace.cityOn() })              -- r42: does the palace's own city NCART run?
     if not ok or sent == false then
         stats.failed = stats.failed + 1
         log("clock: the answer to player %d failed: %s", id, tostring(ok and reason or sent))

@@ -35,6 +35,9 @@
         #bar { height: 6dp; background-color: #1b2a3d; margin-top: 8dp; }
         #fill { height: 6dp; background-color: #e8b04a; }
         #ridekeys { display: block; font-family: "Roboto Mono"; font-size: 11dp; color: #9aa6b4; letter-spacing: 2dp; margin-top: 6dp; }
+        /* r42: NCART's own fade (a black veil) where Open77's screen transitions are not available */
+        #veil { position: absolute; left: 0dp; top: 0dp; width: 100%; height: 100%; background-color: #000000; opacity: 0;
+                pointer-events: none; }
     </style>
 </head>
 <body data-model="ncart">
@@ -72,6 +75,7 @@
             <span id="ridekeys" data-if="keys != ''">{{keys}}</span>
         </div>
     </div>
+    <div id="veil"></div>
 </div>
 </body>
 </rml>

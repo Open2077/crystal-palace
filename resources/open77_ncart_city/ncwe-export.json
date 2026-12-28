@@ -1,0 +1,28 @@
+{
+  "generator": "NCWE Studio",
+  "project": "NCART city",
+  "projectId": "a72c8a0b-99d9-64f0-a277-895d6110f42d",
+  "exportedUtc": "2026-12-28T08:27:25.4943976+00:00",
+  "game": "2.51",
+  "archiveXl": "1.28.0",
+  "resource": "open77_ncart_city",
+  "version": "1.0.1",
+  "requiredMod": "open77_ncart_city-assets",
+  "package": "dist/open77-ncart-city.zip",
+  "sha256": "987aa55eeb43317a10e8b0101e638c826e7ac5e78c471cc9a595f8374cbade7b",
+  "bytes": 4363058,
+  "entries": [
+    "archive/pc/mod/ncwe_a72c8a0b99d964f0a277895d6110f42d.archive",
+    "archive/pc/mod/ncwe_a72c8a0b99d964f0a277895d6110f42d.archive.xl"
+  ],
+  "changes": {
+    "Transformed": 0,
+    "Deleted": 67,
+    "Added": 57,
+    "Roads": 0,
+    "Elements": 0
+  },
+  "sounds": [],
+  "soundEmitters": 0,
+  "syncedSounds": 0
+}

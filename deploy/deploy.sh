@@ -56,6 +56,10 @@
 #      r30: crystal_palace_theater (the Holo Opera House, the North Lift's new first stop) -- an NCWE world package
 #      of its own, installed and started like NCART's when the kit has it (required when the kit's station list has the
 #      opera's sector)
+#      r42: open77_ncart (NCART in Night City, Open2077's: a client resource) and open77_ncart_city (its stations' departure
+#      boards, an NCWE world package) go in together, unless this server has an open77_ncart of its own in another folder:
+#      both must start, with as many stations as the palace's own city data; crystal_palace's own city trains stand back
+#      while it runs. crystal_palace's rocket line (the flight between NCX and the Sky Port) is reported
 #   6. anything off -> puts the backup back and restarts (rollback.sh), exit 1
 set -Eeuo pipefail
 
@@ -85,6 +89,12 @@ CLIENT_OK=(crystal_palace crystal_palace_games)
 # beside an open77_vantaos the server has of its own (two resources of one name stop both); step 2 decides.
 VOS=open77_vantaos; VOS_DEPS=(open77_interactions open77_worldui); VOS_KIT=0; VOS_INSTALL=0; VOS_LIST=(); VOS_CLIENT_OK=""
 [ -f "$KIT/resources/$VOS/open77.lua" ] && VOS_KIT=1
+# r42: NCART in Night City as a resource of its own (Open2077's open77_ncart: the kit's resources/open77_ncart with the
+# palace's settings, deploy/tools/vendor_ncart.py) with its stations' departure boards (open77_ncart_city, a world package).
+# The palace's own copy of the city's trains stands back while it runs. Both go in, or neither: never beside an open77_ncart
+# this server has in another folder (two resources of one name stop both); step 2 decides.
+NCC=open77_ncart; NCC_PKG=open77_ncart_city; NCC_KIT=0; NCC_INSTALL=0; NCC_CLIENT_OK=""
+[ -f "$KIT/resources/$NCC/open77.lua" ] && [ -f "$KIT/resources/$NCC_PKG/open77.lua" ] && NCC_KIT=1
 
 mkdir -p "$LOGDIR"
 LOG="$LOGDIR/deploy-$TS.log"
@@ -160,6 +170,14 @@ if [ "$VOS_KIT" = 1 ]; then
   [ "$vos_deps" = "open77_worldui " ] || fail "$VOS depends on '${vos_deps% }' (the kit expects open77_worldui alone)"
   grep -Eq '^auto_start true$' "$KIT/resources/$VOS/open77.lua" || fail "$VOS would not start on its own (auto_start)"
   log "kit: $VOS $(sed -n 's/^version "\(.*\)"/\1/p' "$KIT/resources/$VOS/open77.lua") (r37.3: VANTA//OS for the palace's desks; it needs open77_worldui and open77_interactions, Open77's own)"
+fi
+if [ "$NCC_KIT" = 1 ]; then
+  grep -Eq '^[[:space:]]*client_script' "$KIT/resources/$NCC/open77.lua" || fail "$NCC has no client_script"
+  if grep -Eq '^[[:space:]]*dependenc' "$KIT/resources/$NCC/open77.lua"; then fail "$NCC declares a dependency; players' games would refuse it"; fi
+  grep -Eq '^auto_start true$' "$KIT/resources/$NCC/open77.lua" || fail "$NCC would not start on its own (auto_start)"
+  grep -q '^    command = "citycart",' "$KIT/resources/$NCC/shared/config.lua" ||
+    fail "the kit's $NCC has not the palace's settings (its command would take the palace's /ncart) -- nothing changed"
+  log "kit: $NCC $(sed -n 's/^version "\(.*\)"/\1/p' "$KIT/resources/$NCC/open77.lua") and $NCC_PKG $(sed -n 's/^version "\(.*\)"/\1/p' "$KIT/resources/$NCC_PKG/open77.lua") (r42: NCART in Night City and its stations' departure boards)"
 fi
 # r29: the station list's NCART and Christmas set draw their trains with meshes from their own world packages: a kit
 # without those packages would install a palace whose games cannot draw them -- nothing is changed
@@ -347,6 +365,24 @@ if [ "$VOS_KIT" = 1 ]; then
   fi
 fi
 
+# r42: NCART in Night City (above)
+if [ "$NCC_KIT" = 1 ]; then
+  ncc_other="$(find "$TARGET/resources" -maxdepth 4 -type f -name open77.lua -print0 2>/dev/null | xargs -0 -r grep -l -E '^resource "open77_ncart(_city)?"' 2>/dev/null | grep -v -x -F -e "$TARGET/resources/$NCC/open77.lua" -e "$TARGET/resources/$NCC_PKG/open77.lua" | head -n 1 || true)"
+  if [ -n "$ncc_other" ]; then
+    log "WARNING: NCART in Night City (r42) is not installed: the server has one of its own (${ncc_other#"$TARGET"/}) and the kit's copy stays out (two resources of one name stop both) -- update that one yourself; the palace's own city trains stand back while it runs"
+  else
+    NCC_INSTALL=1; NCC_CLIENT_OK="$NCC"
+    EXTRA_PKGS+=("$NCC_PKG")
+    ncc_res=()
+    for r in "${RESOURCES[@]}"; do [ "$r" = crystal_palace ] && ncc_res+=("$NCC_PKG" "$NCC"); ncc_res+=("$r"); done
+    RESOURCES=("${ncc_res[@]}")
+    ncc_have=""
+    [ ! -f "$TARGET/resources/$NCC/open77.lua" ] || ncc_have="$(sed -n 's/^version "\(.*\)"/\1/p' "$TARGET/resources/$NCC/open77.lua" | head -n 1 || true)"
+    log "NCART in Night City (r42): $NCC goes in with the palace (resources/$NCC and resources/$NCC_PKG, listed in resources.load)"
+    [ -z "$ncc_have" ] || log "NCART in Night City (r42): the $NCC $ncc_have on this server goes to the backup (its own settings with it: resources/$NCC/shared/config.lua)"
+  fi
+fi
+
 # ---------------------------------------------------------------- 3. backup
 BACKUP="$TARGET/.crystal-palace-backup/$TS"
 log "step 3/6: backup to $BACKUP"
@@ -462,6 +498,14 @@ NEED_NCART=0; [ -f "$KIT/resources/crystal_palace/server/ncart.lua" ] && NEED_NC
 # r33: NCART in Night City -- the kit's own station count (shared/citycart_data.lua: one "Cnn = { name" a station)
 NEED_CITY=0; [ -f "$KIT/resources/crystal_palace/server/citycart.lua" ] && NEED_CITY=1; cityline=""
 KIT_CITY_STATIONS="$( { grep -o 'C[0-9][0-9] = { name' "$KIT/resources/crystal_palace/shared/citycart_data.lua" 2>/dev/null || true; } | wc -l | tr -d ' ')"
+# r42: open77_ncart's own start and its line (NCART <version>: <n> stations, <n> lines)
+nccline=""; nccown=""
+ncc_look() {
+  [ "$NCC_INSTALL" = 1 ] || return 0
+  [ -n "$nccline" ] || nccline="$(grep -a -m1 -E "\[resource:$NCC\] (started|failed)" <<<"$1" || true)"
+  [ -n "$nccown" ] || nccown="$(grep -a -m1 -E "\[$NCC\] NCART [0-9.]+: [0-9]+ stations, [0-9]+ lines" <<<"$1" || true)"
+}
+ncc_seen() { [ "$NCC_INSTALL" = 0 ] || { [ -n "$nccline" ] && [ -n "$nccown" ]; }; }
 declare -A PKG_SEEN=()
 pkgs_seen() { local r; for r in ${EXTRA_PKGS[@]+"${EXTRA_PKGS[@]}"}; do [ -n "${PKG_SEEN[$r]:-}" ] || return 1; done; return 0; }
 pkgs_look() { local r; for r in ${EXTRA_PKGS[@]+"${EXTRA_PKGS[@]}"}; do [ -n "${PKG_SEEN[$r]:-}" ] || PKG_SEEN[$r]="$(grep -a -m1 -E "\[resource:$r\] (started|failed)" <<<"$1" || true)"; done; }
@@ -493,13 +537,13 @@ while [ "$(date +%s)" -lt "$deadline" ]; do
   [ -n "$viewline" ] || viewline="$(grep -a -m1 -E '\[crystal_palace\] cctv view: (on|OFF \(config\.cctv\.view\.enabled\)) -- [0-9]+ camera\(s\)' <<<"$out" || true)"
   [ -n "$ncartline" ] || ncartline="$(grep -a -m1 -E '\[crystal_palace\] ncart: [0-9.]+: [0-9]+ lines, [0-9]+ stations' <<<"$out" || true)"
   [ -n "$cityline" ] || cityline="$(grep -a -m1 -E '\[crystal_palace\] city: [0-9.]+: [0-9]+ stations, [0-9]+ lines' <<<"$out" || true)"
-  pkgs_look "$out"
+  pkgs_look "$out"; ncc_look "$out"
   if [ -n "$listening" ] && [ -n "$world" ] && [ -n "$casino" ] && [ -n "$lights" ] && [ -n "$skyport" ] && [ -n "$travel" ] && [ -n "$station" ] && [ -n "$sky" ] && [ -n "$hotel" ] \
      && [ -n "$lifts" ] && [ -n "$doors" ] && [ -n "$games" ] && [ -n "$gamesline" ] \
      && { [ "$NEED_BRENDAN" = 0 ] || [ -n "$brendanline" ]; } && { [ "$NEED_AIRLOCK" = 0 ] || [ -n "$airlockline" ]; } \
      && { [ "$NEED_CCTV" = 0 ] || [ -n "$cctvline" ]; } && { [ "$CCTV_ENABLE" = 0 ] || [ -n "$provline" ]; } \
      && { [ "$NEED_VIEW" = 0 ] || [ -n "$viewline" ]; } && { [ "$NEED_NCART" = 0 ] || [ -n "$ncartline" ]; } \
-     && { [ "$NEED_CITY" = 0 ] || [ -n "$cityline" ]; } && pkgs_seen; then break; fi
+     && { [ "$NEED_CITY" = 0 ] || [ -n "$cityline" ]; } && pkgs_seen && ncc_seen; then break; fi
   # the server starts resources in resources.load order and STOPS at the first one that fails: no point waiting
   if grep -a -q -E '\[(ERR|FTL)\] Automatic resource start failed' <<<"$out"; then
     log "the server reported a resource that failed to start -- not waiting any longer"; break
@@ -558,6 +602,7 @@ seatsline="$(grep -a -m1 -E '\[crystal_palace\] seats [0-9.]+: [0-9]+ places to 
 foodline="$(grep -a -m1 -E '\[crystal_palace\] food [0-9.]+: ' <<<"$out" || true)"
 flightsline="$(grep -a -m1 -E '\[crystal_palace\] flights [0-9.]+: ' <<<"$out" || true)"
 launchline="$(grep -a -m1 -E '\[crystal_palace\] flights [0-9.]+: the launch shows ' <<<"$out" || true)"   # r40: the rocket
+rocketline="$(grep -a -m1 -E '\[crystal_palace\] rocket: [0-9.]+: ' <<<"$out" || true)"                        # r42: the rocket ride
 moneyline="$(grep -a -m1 -E '\[crystal_palace\] money: ' <<<"$out" || true)"
 # r39: the palace's payment check (whether opx_infinity lets it take payments: its EXPORTS.WRITERS)
 paycheck="$(grep -a -E '\[crystal_palace\] money: [A-Za-z0-9_]+: writes (ADMITTED|REFUSED)' <<<"$out" | tail -n 1 || true)"
@@ -594,7 +639,7 @@ esac
 # r32: each palace line's two tracks (A, B), one train on each (logged right after NCART's start line)
 trackline="$(grep -a -m1 -E '\[crystal_palace\] ncart: tracks: ' <<<"$out" || true)"
 [ -n "$cityline" ] || cityline="$(grep -a -m1 -E '\[crystal_palace\] city: [0-9.]+: [0-9]+ stations, [0-9]+ lines' <<<"$out" || true)"
-pkgs_look "$out"
+pkgs_look "$out"; ncc_look "$out"
 AFTER_STARTED="$(started_count <<<"$out")"
 log "listening : ${listening:-<not seen>}"
 log "world     : ${world:-<not seen>}"
@@ -641,6 +686,8 @@ log "cctv set up: ${cctvsetup:-<not seen>}"
 [ "$NEED_NCART" = 0 ] || log "ncart     : ${ncartline:-<not seen>}"
 [ "$NEED_NCART" = 0 ] || log "ncart trks: ${trackline:-<not seen>}"
 [ "$NEED_CITY" = 0 ] || log "city ncart: ${cityline:-<not seen>}"
+[ "$NCC_INSTALL" = 0 ] || log "$NCC: ${nccline:-<not seen>}"
+[ "$NCC_INSTALL" = 0 ] || log "city lines: ${nccown:-<not seen>}"
 log "games     : ${games:-<not seen>}"
 log "tables    : ${gamesline:-<not seen>}"
 log "resources started: $AFTER_STARTED (before: $BEFORE_STARTED)"
@@ -656,6 +703,10 @@ fi
 # failed to load shows its error here, not only its missing line below.
 errs="$(grep -a -E '\[resource:crystal_palace(_world|_casino|_lights|_skyport|_ncart|_xmas|_theater|_games)?\] script error|\[(ERR|FTL)\] \[resource:crystal_palace(_world|_casino|_lights|_skyport|_ncart|_xmas|_theater|_games)?\]' <<<"$out" | redact || true)"
 [ -z "$errs" ] || { printf '%s\n' "$errs" | tail -n 20 | sed 's/^/    | /'; put_back "the station's resources logged errors (lines above)"; }
+if [ "$NCC_INSTALL" = 1 ]; then
+  ncc_errs="$(grep -a -E "\[resource:$NCC(_city)?\] script error|\[(ERR|FTL)\] \[resource:$NCC(_city)?\]" <<<"$out" | redact || true)"
+  [ -z "$ncc_errs" ] || { printf '%s\n' "$ncc_errs" | tail -n 20 | sed 's/^/    | /'; put_back "NCART in Night City ($NCC) logged errors (lines above)"; }
+fi
 if [ "$VOS_INSTALL" = 1 ]; then
   vos_errs="$(grep -a -E "\[resource:$VOS\] script error|\[(ERR|FTL)\] \[resource:$VOS\]" <<<"$out" | redact || true)"
   [ -z "$vos_errs" ] || { log "WARNING: $VOS logged errors (kept: the palace does not depend on it):"; printf '%s\n' "$vos_errs" | tail -n 8 | sed 's/^/    | /'; }
@@ -667,6 +718,7 @@ grep -q 'started' <<<"$lights" || put_back "crystal_palace_lights did not start"
 grep -q 'started' <<<"$skyport" || put_back "crystal_palace_skyport did not start"
 for r in ${EXTRA_PKGS[@]+"${EXTRA_PKGS[@]}"}; do grep -q 'started' <<<"${PKG_SEEN[$r]:-}" || put_back "$r did not start"; done
 [ "$VOS_INSTALL" = 0 ] || grep -q 'started' <<<"$vosline" || put_back "$VOS did not start (VANTA//OS, r37.3)"
+[ "$NCC_INSTALL" = 0 ] || grep -q 'started' <<<"$nccline" || put_back "$NCC did not start (NCART in Night City, r42)"
 grep -q 'started' <<<"$travel" || put_back "crystal_palace did not start"
 grep -q 'started' <<<"$games" || put_back "crystal_palace_games did not start"
 # the table games' start line names how many tables they run: no line = it failed to load; another count = another
@@ -695,6 +747,16 @@ if [ "$NEED_CITY" = 1 ]; then
   [ -n "$cityline" ] || put_back "crystal_palace's NCART in Night City did not log its start line (server/citycart.lua failed to load?)"
   RUN_CITY_STATIONS="$(sed -n 's/.* city: [0-9.]*: \([0-9][0-9]*\) stations, .*/\1/p' <<<"$cityline" | head -n 1)"
   [ "${RUN_CITY_STATIONS:-x}" = "$KIT_CITY_STATIONS" ] || put_back "NCART in Night City runs ${RUN_CITY_STATIONS:-?} stations, the kit's data has $KIT_CITY_STATIONS"
+fi
+# r42: ...and so does open77_ncart, which runs the city's trains now: the same stations as the palace's own data (the spawn
+# menu's places, /citycart); the palace's copy stands back for it (it says so as open77_ncart starts)
+if [ "$NCC_INSTALL" = 1 ]; then
+  [ -n "$nccown" ] || put_back "$NCC did not log its stations and lines (its server scripts failed to load?)"
+  RUN_NCC_STATIONS="$(sed -n 's/.* NCART [0-9.]*: \([0-9][0-9]*\) stations, .*/\1/p' <<<"$nccown" | head -n 1)"
+  [ "${RUN_NCC_STATIONS:-x}" = "$KIT_CITY_STATIONS" ] || put_back "$NCC runs ${RUN_NCC_STATIONS:-?} stations, the kit's data has $KIT_CITY_STATIONS"
+  nccback="$(grep -a -m1 -E '\[crystal_palace\] city: .*stands? back' <<<"$out" || true)"
+  if [ -n "$nccback" ]; then log "NCART in Night City (r42): ${nccown##*] NCART } -- ${nccback##*] city: }"
+  else log "WARNING: NCART in Night City (r42) runs, but crystal_palace did not say that its own city trains stand back: two sets of trains may be drawn (/cp_city says who runs)"; fi
 fi
 # crystal_palace's own start line comes from its onResourceStart handler: no line = the handler failed.
 [ -n "$station" ] || put_back "crystal_palace did not log its own start line (its start handler failed?)"
@@ -897,6 +959,13 @@ if [ -f "$KIT/resources/crystal_palace/server/flights.lua" ]; then
     *) log "WARNING: the launch (r40): ${launchline##*: the launch shows } -- check config.flights.rocket" ;;
   esac
 fi
+if [ -f "$KIT/resources/crystal_palace/server/rocket.lua" ]; then
+  case "$rocketline" in
+    *": the ship's way "*) log "the rocket ride (r42): ${rocketline##*] rocket: }" ;;
+    "") log "WARNING: crystal_palace's rocket ride did not log its start line (r42, server/rocket.lua): flights go the old way" ;;
+    *) log "WARNING: the rocket ride (r42): ${rocketline##*] rocket: }" ;;
+  esac
+fi
 if [ -f "$KIT/resources/crystal_palace/server/money.lua" ]; then
   case "$moneyline" in
     *"paid from free ("*) log "WARNING: the palace's purchases (r37.3): ${moneyline##*money: } -- food and flights cost nothing here" ;;
@@ -987,7 +1056,7 @@ for r in "${RESOURCES[@]}"; do
 done
 reqline="$(grep -a -E 'Required mods: [0-9]+ declared' <<<"$out" | tail -n 1 || true)"
 log "required  : ${reqline:-<not seen>}"
-warns="$(grep -a -E '\[WRN\] \[resource:crystal_palace(_world|_casino|_lights|_skyport|_ncart|_xmas|_theater|_games)?\]' <<<"$out" | redact || true)"
+warns="$(grep -a -E '\[WRN\] \[resource:(crystal_palace(_world|_casino|_lights|_skyport|_ncart|_xmas|_theater|_games)?|open77_ncart(_city)?)\]' <<<"$out" | redact || true)"
 [ -z "$warns" ] || { log "warnings from the station's resources (kept, worth a look):"; printf '%s\n' "$warns" | tail -n 10 | sed 's/^/    | /'; }
 # The players' games hold the space sky themselves (crystal_palace's client script). A server-side sky for the
 # station's bucket is a bonus on servers with a weather API; without it nothing else changes.
@@ -1007,7 +1076,7 @@ if [ -n "$CLIENT_BEFORE" ] && [ -n "$CLIENT_AFTER" ]; then
   added=""; removed=""
   set -f
   for n in $CLIENT_AFTER; do
-    case " $CLIENT_BEFORE ${CLIENT_OK[*]} $CLIENT_EXTRA_OK $VOS_CLIENT_OK " in *" $n "*) ;; *) added="$added $n" ;; esac
+    case " $CLIENT_BEFORE ${CLIENT_OK[*]} $CLIENT_EXTRA_OK $VOS_CLIENT_OK $NCC_CLIENT_OK " in *" $n "*) ;; *) added="$added $n" ;; esac
   done
   for n in $CLIENT_BEFORE; do case " $CLIENT_AFTER " in *" $n "*) ;; *) removed="$removed $n" ;; esac; done
   set +f
@@ -1017,7 +1086,7 @@ else
   log "WARNING: could not read the resource set sent to players (${SET_URL}); join once to check"
 fi
 for r in "${RESOURCES[@]}"; do
-  case " ${CLIENT_OK[*]} $VOS_CLIENT_OK " in *" $r "*) continue ;; esac
+  case " ${CLIENT_OK[*]} $VOS_CLIENT_OK $NCC_CLIENT_OK " in *" $r "*) continue ;; esac
   case " $CLIENT_AFTER " in *" $r "*) put_back "$r is sent to players' games; it must stay server only" ;; esac
 done
 for n in $VOS_CLIENT_OK; do
@@ -1026,6 +1095,10 @@ for n in $VOS_CLIENT_OK; do
     *) [ -z "$CLIENT_AFTER" ] || log "WARNING: $n is not in the set sent to players' games: VANTA//OS's consoles do not show" ;;
   esac
 done
+[ -z "$NCC_CLIENT_OK" ] || case " $CLIENT_AFTER " in
+  *" $NCC_CLIENT_OK "*) log "$NCC_CLIENT_OK is sent to players' games (r42: NCART in Night City)" ;;
+  *) [ -z "$CLIENT_AFTER" ] || log "WARNING: $NCC_CLIENT_OK is not in the set sent to players' games: Night City's trains do not show" ;;
+esac
 [ -z "$CLIENT_EXTRA_OK" ] || case " $CLIENT_AFTER " in
   *" $CLIENT_EXTRA_OK "*) log "$CLIENT_EXTRA_OK is sent to players' games now (r28b: listed for the CCTV; it draws only for staff in the dome)" ;;
   *) [ -z "$CLIENT_AFTER" ] || log "WARNING: $CLIENT_EXTRA_OK is not in the set sent to players' games: the CCTV's screens stay dark" ;;
@@ -1037,7 +1110,7 @@ done
 
 # ---------------------------------------------------------------- 6. report
 log "step 6/6: done"
-grep -a -E 'crystal_palace|preloads .*crystal|listening on UDP|ERR\]|FTL\]' <<<"$out" | redact | tail -n 20 | sed 's/^/    | /' || true
+grep -a -E 'crystal_palace|open77_ncart|preloads .*crystal|listening on UDP|ERR\]|FTL\]' <<<"$out" | redact | tail -n 20 | sed 's/^/    | /' || true
 case "$spawnline" in
   *"join spawn: off"*) log "in game (r36): every player who joins is offered the spawn menu (the palace's Sky Port, NCX Spaceport, the NCART stations -- or staying where they are); /shuttle (or /cp_shuttle) anywhere on the station flies down to NCX Spaceport's terminal, seated, and at NCX (the terminal, the gate or the pad) flies back up; /cp_where names your sector" ;;
   *) log "in game: every player who joins starts on the Sky Deck (\"Here\"); /shuttle (or /cp_shuttle) anywhere on the station flies down to NCX Spaceport's terminal, seated, and at NCX (the terminal, the gate or the pad) flies back up; /cp_where names your sector" ;;
@@ -1055,6 +1128,13 @@ if [ -f "$KIT/resources/crystal_palace/server/music.lua" ]; then
   log "in game (r37.4): the Sky Studio rises out of the Sky Deck's floor (staff: E at the white call point by its door, or /cp_studio up | down) and sinks back into its pit, its roof the deck's white floor again; larger (12 x 7.6 m), Cloud Nine's clouds under its ceiling, its three screens live (world screens in their panels' own material, low resolution, moving with it -- the still pictures, now facing the room, where a game cannot draw them); every sector screen of the monitoring wall shows its sector (one low-resolution sheet); the CCTV pictures read the right way round (r37.3's were mirrored)"
   log "in game (r37.5): the Sky Studio -- E at the control post inside (by the DJ's counter; staff) takes it down WITH whoever is in it (they ride down into its pit, a room under the deck, and up again; anyone else down there: E walks them out, and nobody is left in its empty pit); solid -- its glass, counter and walls keep players out (in and out by the doorway), the game's own window glass in its frame; its screens live again the way the TV rooms draw (the server's props riding it up and down: /cp_music status); its visualizer's 40 bars dance; 44 of Cloud Nine's clouds under its ceiling with two glows"
   log "in game (r37.6): the Sky Studio -- everything works with it down in its pit as up on the deck: its DJ booth's panel (staff: E at the DJ's spot), its own music (the panel opens on the Sky Studio: a song set there plays in it, full volume), its three screens; solid -- each game tries the game's glass for real collision and logs which (/cp_studio_client), hidden solid boxes in its counter, PA stacks, control post, media wall and chairs; a sliding glass door that opens for anyone near it; six chairs along its side walls (E sits down, stood up before it rides)"
+fi
+if [ -f "$KIT/resources/crystal_palace/server/rocket.lua" ]; then
+  log "in game (r42): the rocket ride -- /shuttle, or a seat booked at NCX's Orbital Air desk, flies in the rocket itself: a window seat in its cabin, the countdown on the launch mount, lift-off over Night City, orbit round the palace, the docking at the Sky Port (83 s; 70 s down again to the mount at NCX). Whoever boards up to 8 s before the lift-off flies along; the mouse looks round, V changes the view, E stands up at the end; from the ground everybody sees the launch and the landing"
+  log "in game (r42): the palace's NCART -- the cars run on a smoothed way (no jerk in the bends, at a slope's foot or at a stop), the view keeps its place in the seat, in the aisle and at the front window, G walks through the car, the mouse looks round; the stations' boards show the trains' real times (rolling numerals, both tracks); nothing stands in the tracks' way"
+fi
+if [ "$NCC_INSTALL" = 1 ]; then
+  log "in game (r42): Night City's NCART -- its trains, rides and stations are open77_ncart's now (/citycart as before, or E in a station): the same smooth ride, slower through sharp bends, the stations' own timetables show the trains' real times; ducts, a scaffold and a handrail out of the trains' way (open77_ncart_city: players get it with the launcher)"
 fi
 if [ -f "$KIT/resources/crystal_palace/server/opera.lua" ]; then
   log "in game (r36): the Holo Opera House -- E at a seat sits down (E again stands up), an aisle down the middle, a lift in each tower; NCART: a lift down to every platform; the slot machines in the Galleria Casino (four games); the Medbay's rooms and the Palace Core's engineering; /palacemap shows each level in 3D"

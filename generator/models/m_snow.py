@@ -426,8 +426,40 @@ def ice_crystals(seed=1):
     return m
 
 
+# ------------------------------------------------------------------------- the wedge the NCART Snow Realm lift stands in
+# r42: the lift came up (r36) through the snow drift and the mountain at the outer wall: both ran on inside its shaft, the
+# snow knee deep in the cabin and the mountain's face across the middle of it at the Snow Realm's stop. The two pieces of
+# that wedge are models of their own now, the shaft cut out of them (to the middle of its walls; to its face at the door).
+# build42_clear.py puts them there and checks the lift still stands here.
+LIFT = {"x": 429.6534, "y": 64.8437, "yaw": -80.0,          # the lift's middle off the station axis, its yaw (its door: -Y)
+        "front": 2.24, "back": 2.27, "half": 2.27, "wall": 0.30}
+LIFT_GROUND, LIFT_MOUNTAINS = (1, 7.5), (3, 6.0)              # the wedge's variant and its yaw
+
+
+def lift_cut(m, wedge_yaw):
+    c, s = math.cos(math.radians(-wedge_yaw)), math.sin(math.radians(-wedge_yaw))
+    x, y = LIFT["x"] * c - LIFT["y"] * s, LIFT["x"] * s + LIFT["y"] * c
+    w = LIFT["wall"] / 2.0
+    n = m.cut_box(x, y, LIFT["yaw"] - wedge_yaw, -LIFT["half"] + w, LIFT["half"] - w, -LIFT["front"], LIFT["back"] - w)
+    assert n > 0, (m.name, "the lift's shaft does not touch it")
+    return m
+
+
+def ground_lift():
+    m = ground(LIFT_GROUND[0])
+    m.name = "cp_snow_ground_lift"
+    return lift_cut(m, LIFT_GROUND[1])
+
+
+def mountains_lift():
+    m = mountains(LIFT_MOUNTAINS[0])
+    m.name = "cp_mountains_lift"
+    return lift_cut(m, LIFT_MOUNTAINS[1])
+
+
 MODELS = {
     "cp_igloo": igloo,
+    "cp_snow_ground_lift": ground_lift, "cp_mountains_lift": mountains_lift,
     "cp_pine": pine,
     "cp_snow_ground_1": lambda: ground(1), "cp_snow_ground_2": lambda: ground(2), "cp_snow_ground_3": lambda: ground(3),
     "cp_mountains_1": lambda: mountains(1), "cp_mountains_2": lambda: mountains(2), "cp_mountains_3": lambda: mountains(3),

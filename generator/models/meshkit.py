@@ -88,6 +88,69 @@ class Mesh:
                 nn = (n_ / sc) @ R.T
                 self.add(mat, pp, nn, t_ - base, u_)
 
+    def cut_box(self, cx, cy, yaw, x0, x1, y0, y1, z0=-1e9, z1=1e9):
+        """Everything inside a box taken out (r42: a lift's shaft through a model): its middle's place (cx, cy), turned by
+        yaw (deg), its sides x0..x1, y0..y1 from there in its own frame, z0..z1 up. Triangles across its faces are cut on
+        them, their normals and texture places kept along the cut. Returns how many triangles it touched."""
+        c, s = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
+        ax, ay = np.array([c, s, 0.0]), np.array([-s, c, 0.0])
+        o = np.array([cx, cy, 0.0])
+        # inside = every plane's value >= 0
+        planes = [(ax, x0 + ax @ o, 1.0), (ax, x1 + ax @ o, -1.0), (ay, y0 + ay @ o, 1.0), (ay, y1 + ay @ o, -1.0),
+                  (np.array([0, 0, 1.0]), z0, 1.0), (np.array([0, 0, 1.0]), z1, -1.0)]
+
+        def val(p, pl):
+            return pl[2] * (p[..., :3] @ pl[0] - pl[1])
+
+        def clip(poly, pl, keep):                  # the side of a plane of a convex polygon (n, 8); keep +1 inside, -1 outside
+            d = keep * val(poly, pl)
+            out = []
+            for k in range(len(poly)):
+                a_, b_, da, db = poly[k - 1], poly[k], d[k - 1], d[k]
+                if (da >= 0) != (db >= 0):
+                    out.append(a_ + (b_ - a_) * (da / (da - db)))
+                if db >= 0:
+                    out.append(b_)
+            return np.array(out)
+
+        touched = 0
+        for mname, part in list(self.parts.items()):
+            P_, N_, U_, T_ = (np.concatenate(x) for x in part[:4])
+            V = np.concatenate([P_, N_, U_], axis=1)
+            Q = V[T_]                                                        # (m, 3, 8)
+            d = np.stack([val(Q, pl) for pl in planes], axis=0)              # (6, m, 3)
+            clear = np.any(np.all(d <= 1e-9, axis=2), axis=0)                # wholly outside one plane
+            if clear.all():
+                continue
+            touched += int((~clear).sum())
+            new = []
+            for q in Q[~clear]:
+                rest = q
+                for pl in planes:
+                    out = clip(rest, pl, -1.0)
+                    if len(out) >= 3:
+                        new += [(out[0], out[k], out[k + 1]) for k in range(1, len(out) - 1)]
+                    rest = clip(rest, pl, 1.0)
+                    if len(rest) < 3:
+                        break
+            keep = T_[clear]
+            used, inv = np.unique(keep.reshape(-1), return_inverse=True)
+            pos, nrm, uv, tri = P_[used], N_[used], U_[used], inv.reshape(-1, 3)
+            if new:
+                W = np.array(new).reshape(-1, 8)
+                e = np.cross(W[1::3, :3] - W[0::3, :3], W[2::3, :3] - W[0::3, :3])
+                ok = np.repeat(np.linalg.norm(e, axis=1) > 1e-10, 3)          # no slivers without an area
+                W = W[ok]
+                tri = np.concatenate([tri, len(pos) + np.arange(len(W)).reshape(-1, 3)])
+                pos, nrm, uv = (np.concatenate([a_, W[:, i:j]]) for a_, i, j in ((pos, 0, 3), (nrm, 3, 6), (uv, 6, 8)))
+            if len(tri):
+                n_ = np.linalg.norm(nrm, axis=1, keepdims=True)
+                n_[n_ < 1e-12] = 1.0
+                self.parts[mname] = [[pos], [nrm / n_], [uv], [tri], len(pos)]
+            else:
+                del self.parts[mname]
+        return touched
+
     def counts(self):
         v = sum(p[4] for p in self.parts.values())
         t = sum(sum(len(x) for x in p[3]) for p in self.parts.values())

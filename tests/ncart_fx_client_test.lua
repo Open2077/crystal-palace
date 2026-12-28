@@ -1,11 +1,11 @@
 -- crystal_palace client: NCART's platforms and cars come alive (r31: client/ncart_fx.lua with client/ncart.lua, shared/ncart.lua,
 -- client/clock.lua). Run by run_tests.py after harness.lua and shared/station.lua. Stand-ins record Open77's local props (the
--- trains, the leaves, the boards' panels, the car's interior), projected props (the trains' sound emitters), the world screens
--- and their NativeUI pages, the sounds (Open77.sfx) and what the game sends the server; a "server" in the test sends every
+-- trains, the leaves, the car's interior), projected props (the trains' sound emitters), the car's world screen and its
+-- NativeUI page, the sounds (Open77.sfx) and what the game sends the server; a "server" in the test sends every
 -- station's door changes from the timetable on its own clock (as server/ncart.lua does), and the snapshot when asked.
--- NCART_FX_MODE: nil, or "noscreens" (a game without Open77.screens: the boards stay off, the rest works); r34: "uiblack"
--- (the world screens go live but a NativeUI document draws nothing on them: the web page takes over), "nolive" (the
--- world screens never go live: the panels go, the station's own boards show, no more screens -- never a black board).
+-- NCART_FX_MODE: nil, or "noscreens" (a game without Open77.screens: the rest works); r34: "uiblack" (the world screens go
+-- live but a NativeUI document draws nothing on them: the web page takes over), "nolive" (the world screens never go live:
+-- the car's own screens show, no more screens). r42: the stations' boards are client/ncart_board.lua's (ncart42_board).
 local L = CrystalPalace.layout
 local N = L.ncart
 local MODE = NCART_FX_MODE
@@ -34,6 +34,7 @@ local function newDoc(o)
     function d:onModel(name, fn) self.onModels[name] = fn end
     function d:onEvent() end
     function d:scrollTo() end
+            function d:animate(sel, o) self.anims = self.anims or {} self.anims[#self.anims + 1] = { sel = sel, to = o.to.opacity, at = H.now } end
     docs[#docs + 1] = d
     return d
 end
@@ -248,7 +249,7 @@ end
 
 H.run(H.now + 3000)
 check("r31 ncart fx: the start: the server asked for every station's doors (logged: screens, sounds, the emitters)",
-    lastSent("crystal_palace:ncart:doors?") ~= nil and H.find(("ncart fx: 0%%.31%%.0: asked the server for every station's doors %%(sent%%); "
+    lastSent("crystal_palace:ncart:doors?") ~= nil and H.find(("ncart fx: 0%%.42%%.0: asked the server for every station's doors %%(sent%%); "
     .. "screens %s, sounds on, the emitters on"):format(MODE == "noscreens" and "not in this game" or "on")) ~= nil)
 check("r31 ncart fx: the snapshot of every station's doors taken (logged)", H.find("doors: every station's doors from the server %(24%)") ~= nil)
 
@@ -271,96 +272,13 @@ end
 check("r31 ncart fx: at the station the platform doors' leaves come out shut: two in each of its four doorways, in the screen's "
     .. "line (logged)", okL and H.find("the platform doors' leaves of NC8 %(Arrivals Hall%)") == nil and
     H.find("the platform doors' leaves of Arrivals Hall %(NC8%) are out: 8 made, 0 kept from before %(0 failed%); 4 doorways") ~= nil, #leaves)
-if MODE == "noscreens" then
-    check("r31 ncart fx (no screens): the boards stay off, said once; no panels", #byModel("monitor_device_c_screen_a") == 0 and
-        H.find("no Open77.screens / NativeUI in this game: the boards stay the station's own") ~= nil)
-else
-    local panels = byModel("monitor_device_c_screen_a")
-    local okB = #panels == 2
-    for i, pnl in ipairs(panels) do
-        local bd = nil
-        for _, bb in ipairs(N.stations[SID].boards) do
-            if math.abs(pnl.pos.x - bb.x) < 0.01 and math.abs(pnl.pos.y - bb.y) < 0.01 then bd = bb end
-        end
-        if not bd or math.abs(pnl.yaw - bd.yaw) > 1e-6 or not screens[1] or not screens[1].attached[pnl.id] then okB = false end
-    end
-    check("r31 ncart fx: the boards: one screen (1280 x 536, a NativeUI page) on a panel over each of the station's two boards "
-        .. "(logged)", okB and screens[1].opts.width == 1280 and screens[1].opts.height == 536 and screens[1].opts.ui ~= nil and
-        H.find("NC8's boards show this game's countdown: 2 panel%(s%)") ~= nil, { panels = #panels, screens = screenSeq })
-    H.run(H.now + 2600)
-    check("r34 ncart fx: the board's panel's mesh chunks told once it had time to come in (logged)",
-        H.find("board 1 of NC8: 1 mesh chunk%(s%), 1 with a screen material") ~= nil)
-    if MODE == "nolive" then
-        -- away from the station and back: the time on a panel adds up (a train ride passes the stations: never 15 s at one)
-        player.x, player.y, player.z = -1400, 120, 20
-        H.run(H.now + 3000)
-        local goneAway = #byModel("monitor_device_c_screen_a") == 0
-        player.x, player.y, player.z = b.x, b.y, b.z
-        local backAt = H.now
-        H.run(H.now + 16000)
-        local failAt = nil
-        for _, l in ipairs(H.logs) do
-            if l:find("never live in 15 s", 1, true) then failAt = tonumber(l:match("^%[%s*([%d.]+)%]")) break end
-        end
-        check("r34 ncart fx (never live): 15 s on the panels in all (from station to station) and the boards' panels go, the screens "
-            .. "are off on this game (logged: the state), the station's own boards show", goneAway and failAt and
-            failAt * 1000 - backAt < 13000 and #byModel("monitor_device_c_screen_a") == 0 and next(screens[1].attached) == nil
-            and H.find("the station boards' screen: never live in 15 s %(state waiting_texture, on 2 panel part%(s%) of 2, 0 picture%(s%) in, source ui%) "
-            .. "%-%- the screens are off on this game") ~= nil and FX.screens.off ~= nil, { off = FX.screens.off, failAt = failAt, backAt = backAt })
-        H.run(H.now + 1000)
-        check("r34 ncart fx (never live): no panels come back while the player stays at the station",
-            #byModel("monitor_device_c_screen_a") == 0)
-    elseif MODE == "uiblack" then
-        H.run(H.now + 6000)
-        local pg = pages[1]
-        check("r34 ncart fx (the NativeUI document draws nothing): 5 s after the screen went live with no picture, the web page "
-            .. "(web/ncart_screen.html, 1280 x 536, a world screen) is its source instead (logged)", pg and pg.opts.entry ==
-            "web/ncart_screen.html" and pg.opts.width == 1280 and pg.opts.height == 536 and pg.opts.worldScreen == true and
-            screens[1].src == "page" and H.find("the station boards' NativeUI document draws nothing on its screen in 5 s") ~= nil,
-            pg and pg.opts)
-        H.run(H.now + 1500)
-        local lastB = nil
-        for _, m in ipairs(pg and pg.sent or {}) do if m.ev == "ncart:board" then lastB = m.m end end
-        check("r34 ncart fx (the NativeUI document draws nothing): the web page draws (live, logged) and the board's countdown goes "
-            .. "to it", H.find("the station boards' screen is live: the web page draws on it") ~= nil and lastB and
-            lastB.station == "Arrivals Hall" and FX.screens.board.src == "page", lastB)
-    else
-        check("r34 ncart fx: the boards' screen watched: live, its NativeUI document drawing (logged)",
-            H.find("the station boards' screen is live: the NativeUI document draws on it") ~= nil and
-            FX.screens.board.verdict == "live" and #pages == 0)
-    end
-end
--- r34: the board's model as the game last gave it: the NativeUI document's, or the web page's (uiblack)
-local function boardModel(bd)
-    if MODE == "uiblack" and pages[1] then
-        local last = nil
-        for _, m in ipairs(pages[1].sent) do if m.ev == "ncart:board" then last = m.m end end
-        return last or {}
-    end
-    return bd and bd.model or {}
-end
+-- r42: this file puts nothing on the boards (its world screens were the old boards')
+check("r42 ncart fx: no panel and no screen for the stations' boards", #byModel("monitor_device_c_screen_a") == 0 and screenSeq == 0)
 
--- wait for a train to come in: the server's word opens the doors, the leaves slide open, the board says so
+-- wait for a train to come in: the server's word opens the doors, the leaves slide open
 local k0 = NC.dwellingAt(SID, nowT())
 if k0 then H.run(H.now + 26000) end
 local w = NC.nextArrival(SID, nowT(), 1)       -- r32: the near track's train (A): the platform doors open for it
-local bd = nil
-for _, d in ipairs(docs) do if d.opts.models and d.opts.models.board then bd = d end end
-local boards = bd and MODE ~= "noscreens" and MODE ~= "nolive"      -- r34: never live: no board of this game's
-if boards then
-    H.run(H.now + 600)
-    local w2 = NC.nextArrival(SID, nowT())
-    local mm = ("%d:%02d"):format(math.floor(math.floor(w2 + 0.5) / 60), math.floor(w2 + 0.5) % 60)
-    local bm = boardModel(bd)
-    local utc = math.floor(U0 + H.now / 1000) % 86400
-    local want = { ("%02d:%02d"):format(utc // 3600, (utc % 3600) // 60), ("%02d:%02d"):format(((utc - 60) % 86400) // 3600, ((utc - 60) % 3600) // 60) }
-    check("r35 ncart fx: the board's clock: the station's time (UTC) from the palace's clock", bm.clock == want[1] or bm.clock == want[2],
-        { clock = bm.clock, want = want[1] })
-    check("r31 ncart fx: the board counts down to the next train on the server's clock (its line, its station)",
-        bm.station == "Arrivals Hall" and bm.line == NC.lines[NC.stations[SID].line].name:upper() and
-        (bm.next == mm or math.abs(((tonumber(tostring(bm.next):match("^(%d+):")) or 0) * 60 + (tonumber(tostring(bm.next):match(":(%d+)$")) or 0)) - w2) <= 1.5),
-        { next = bm.next, want = mm, state = bm.state })
-end
 local soundsBefore = #sounds
 local arriveAt = H.now + math.floor(w * 1000)
 H.run(arriveAt + 100)
@@ -399,12 +317,6 @@ check("r31 ncart fx: the leaves start to slide open when the server's train's do
     { startOpen = startOpen, opensAt = opensAt, open = leafOpenness() })
 check("r31 ncart fx: ...logged (the platform doors open, train, on the server's word)", H.find(
     "NC8: the platform doors open %(train " .. tostring(kA) .. ", on the server's word") ~= nil)
-if boards then
-    H.run(H.now + 600)
-    local bm = boardModel(bd)
-    check("r31 ncart fx: the board: NOW, DOORS OPEN and the seconds left", bm.next == "NOW" and tostring(bm.state):find("^DOORS OPEN  %d+ s$") ~= nil,
-        { next = bm.next, state = bm.state })
-end
 -- the sounds: the train's running sound stopped as it came in, the doors' open sound on it
 local doorOpen = soundsOf("dev_elevator_01_doors_open", t0 - 5000)
 local runs = soundsOf("v_metro_default_traffic_01_start")
@@ -426,7 +338,6 @@ end
 check("r31 ncart fx: doorsClose before it leaves the leaves slide shut (shut 1.2 s later), the doors' close sound",
     startClose and math.abs(startClose - closesAt) < 0.12 and leafOpenness() < 0.01 and #soundsOf("dev_elevator_01_doors_close", t1 - 500) >= 1,
     { startClose = startClose, closesAt = closesAt })
-if boards then check("r31 ncart fx: the board: DOORS CLOSING", boardModel(bd).state == "DOORS CLOSING", boardModel(bd).state) end
 H.run(H.now + 6000)
 check("r31 ncart fx: the doors heard on time: how late each came is summed (the clock off by less than a second, none logged)",
     FX.stats.heard > 0 and FX.stats.off == 0 and FX.stats.late.n > 0 and FX.stats.late.max < 0.2 and FX.stats.late.min > -0.01,
@@ -446,8 +357,8 @@ check("r31 ncart fx: ...and when it says they open, they open (on the server's w
 H.run(H.now + 30000)
 
 -- r32: the far track's train (B) at the station: it stands on track B, 6 m across from the platform's track; the platform
--- doors stay shut for it (logged), the board and the prompt say FAR TRACK, the list says another line's stops are the near
--- track's train's, its doors' sound plays on it
+-- doors stay shut for it (logged), the prompt says far track, the list says another line's stops are the near track's
+-- train's, its doors' sound plays on it
 local function distTo(V, x, y)
     local best = math.huge
     for i = 1, #V do
@@ -463,13 +374,6 @@ end
 local lnB = NC.lines[NC.stations[SID].line]
 do
     if NC.dwellingAt(SID, nowT()) then H.run(H.now + 30000) end
-    local wB = NC.nextArrival(SID, nowT(), 2)
-    if boards and wB > 3 then
-        H.run(H.now + math.floor((wB - 2.5) * 1000))
-        H.run(H.now + 600)
-        check("r32 ncart fx: the board says the next train comes in on the far track", tostring(boardModel(bd).state):find("FAR TRACK$") ~= nil,
-            boardModel(bd).state)
-    end
     local sB0 = #sounds
     H.run(H.now + math.floor((NC.nextArrival(SID, nowT(), 2) + NC.DOOR_DELAY + 2.0) * 1000))
     local kB, leftB = NC.dwellingAt(SID, nowT())
@@ -503,12 +407,6 @@ do
     for i = sB0 + 1, #sounds do if sounds[i].ev == "dev_elevator_01_doors_open" then opB[#opB + 1] = sounds[i] end end
     check("r32 ncart fx: its sound emitter rides on track B; the doors' open sound played on it", emB and #opB >= 1 and
         opB[1].entity ~= nil, { emitter = emB, opened = #opB })
-    if boards then
-        H.run(H.now + 600)
-        local bm = boardModel(bd)
-        check("r32 ncart fx: the board: NOW, DOORS OPEN and the seconds left -- FAR TRACK", bm.next == "NOW" and
-            tostring(bm.state):find("^DOORS OPEN  %d+ s  ·  FAR TRACK$") ~= nil, bm.state)
-    end
     check("r32 ncart fx: the prompt: far track, the doors' seconds, E for this line's stops", CARD and CARD.key == "E" and
         tostring(CARD.sublabel):find("^Far track  %-  Doors open %d+ s  %-  E: this line's stops$") ~= nil,
         CARD and CARD.sublabel)
@@ -566,10 +464,14 @@ local int = byModel("ue_metro_train_01.ent")
 check("r31 ncart fx: the ride starts: the metro's own inside sound on the rider (logged); the seat said", #enter == 1 and
     enter[1].entity == nil and H.find("ride #31: inside the car: v_metro_ue_int_enter") ~= nil and
     H.find("ride #31: seat 6 on the left side of car 2") ~= nil, #enter)
-if MODE == "nolive" then
-    local carScreen = nil
-    for id, sc in pairs(screens) do if sc.opts.height == 400 then carScreen = sc end end
-    check("r34 ncart fx (never live): the car's own screens stay -- no screen of this game's on the interior", carScreen == nil)
+if MODE == "nolive" then                        -- r42: the car's is the first screen now: watched, never live, given up once
+    H.run(H.now + 16500)
+    local on = 0
+    for _, sc in pairs(screens) do for _ in pairs(sc.attached) do on = on + 1 end end
+    check("r34 ncart fx (never live): 15 s on the car's interior and no picture ever taken: the car's own screens show again, no more "
+        .. "screens on this game (logged: the state)", on == 0 and FX.screens.off ~= nil and
+        H.find("the car's screen: never live in 15 s %(state waiting_texture, on 1 panel part%(s%) of 1, 0 picture%(s%) in, source ui%) "
+        .. "%-%- the screens are off on this game") ~= nil, { on = on, off = FX.screens.off })
 elseif MODE ~= "noscreens" then
     local carScreen = nil
     for id, sc in pairs(screens) do if sc.opts.height == 400 then carScreen = sc end end
@@ -629,14 +531,14 @@ check("r31 ncart fx: the end: the exit sound, the car's screens given back (logg
 -- 5. away from the stations: the leaves, the panels and the emitters go
 player.x, player.y, player.z = -1400, 120, 20
 H.run(H.now + 3000)
-check("r31 ncart fx: away from the stations: the leaves, the boards' panels and the sound emitters go (logged)",
-    #byModel("int_mlt_jp_arasaka_a_glass_wall_a_h600_l600") == 0 and #byModel("monitor_device_c_screen_a") == 0 and
+check("r31 ncart fx: away from the stations: the leaves and the sound emitters go (logged)",
+    #byModel("int_mlt_jp_arasaka_a_glass_wall_a_h600_l600") == 0 and
     count(projected) == 0 and H.find("the platform doors' leaves of NC8 go in %(the player moved on%): 8") ~= nil and
     H.find("away from the stations: the trains go in") ~= nil, count(projected))
 H.commands.cp_ncart_fx.fn(0, {})
-check("r31 ncart fx: /cp_ncart_fx prints the state (r34: the screens' verdicts)", H.find("ncart fx: 0%.31%.0: doors heard %d+ %(snapshots 1") ~= nil
-    and H.find(MODE == "noscreens" and "the boards' not made, the car's not made" or (MODE == "nolive" and "the boards' failed, the car's not made; off: the station boards' screen: never live in 15 s"
-        or (MODE == "uiblack" and "the boards' live %(web page%), the car's live %(web page%)" or "the boards' live %(NativeUI%), the car's live %(NativeUI%)")), 1, true) ~= nil)
+check("r31 ncart fx: /cp_ncart_fx prints the state (r34: the car's screen's verdict)", H.find("ncart fx: 0%.42%.0: doors heard %d+ %(snapshots 1") ~= nil
+    and H.find(MODE == "noscreens" and "the car's not made" or (MODE == "nolive" and "the car's failed; off: the car's screen: never live in 15 s"
+        or (MODE == "uiblack" and "the car's live %(web page%)" or "the car's live %(NativeUI%)")), 1, true) ~= nil)
 check("r31 ncart fx: no Lua errors", (H.errors or 0) == 0, H.errors)
 return results
 end

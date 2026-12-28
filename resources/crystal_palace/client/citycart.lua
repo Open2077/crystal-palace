@@ -14,7 +14,7 @@
 -- Logged: the trains coming into and out of view, the prompt, the list, every ride's start, measures and end.
 -- r36.5 (0.31.4): a train's props are removed only beyond DRAW_OUT (800 m), made within DRAW_R (700 m): a train running
 -- along the edge of the view no longer has its six props made and removed again and again.
-local VERSION = "0.41.0"
+local VERSION = "0.42.0"
 local DRAW_R = 700.0                   -- a train's props are made when its middle comes this close to the player (horizontally)
 local DRAW_OUT = 800.0                 -- r36.5: ... and removed only when it is this far (a train along the edge: never made
                                        -- and removed again and again -- six props of the city's NCART units each time)
@@ -1123,7 +1123,18 @@ else
             local rr = S.ride
             if rr and rr.g and not rr.off then
                 Wait(100)                                    -- the ride's own loop moves the trains, every frame
+            elseif CLK and CLK.city == false then            -- r42: open77_ncart runs the city's NCART on this server
+                if not S.standBack then
+                    S.standBack = true
+                    allIn("open77_ncart runs them on this server")
+                    setPrompt(nil, 0)
+                    closePick("open77_ncart runs the city's NCART")
+                    S.here = nil
+                    log("open77_ncart runs the city's NCART on this server: this copy stands back")
+                end
+                Wait(500)
             else
+                if S.standBack then S.standBack = nil log("this copy runs the city's NCART again") end
                 local px, py, pz = here()
                 local T, server = clockT()
                 if not announced then

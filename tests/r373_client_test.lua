@@ -2,7 +2,7 @@
 -- and Orbital Air's desk, its booking menu, the launch and the arrival (client/flights.lua). Run by run_tests.py after
 -- harness.lua and shared/station.lua, with the three scripts in the manifest's order. Stand-ins record the cards (anchors),
 -- the WebUI pages (what they are sent, their focus; their buttons fired through the page's handlers), the scripted camera,
--- the effects, the local light, the fade and what is asked of the server. FLIGHTS_MODE "nocamera": no Open77.camera.
+-- the effects, the local light, the fade and what is asked of the server. 
 local L = CrystalPalace.layout
 local player = { x = 0, y = 0, z = 0 }
 local cards, nextCard = {}, 0
@@ -77,16 +77,6 @@ function T.run()
 local results = {}
 local function check(name, cond, detail) results[#results + 1] = { name = name, ok = cond and true or false, detail = detail } end
 H.run(H.now + 500)
-
-if FLIGHTS_MODE == "nocamera" then
-    H.deliver("crystal_palace:flights:launch", nil, { n = 9, pad = { x = -3847.16, y = 383.57, z = 27.29 }, maxMs = 30000 })
-    H.run(H.now + 500)
-    local la = lastOut("crystal_palace:flights:launched")
-    check("r37.3 flights client: a game without scripted cameras skips the launch's view: the server told at once",
-        la and la.n == 9 and la.why == "no launch view" and H.find("flights: #9: no launch view here %(no scripted cameras%)") ~= nil, la)
-    check("r37.3 flights client: no Lua errors", (H.errors or 0) == 0, H.errors)
-    return results
-end
 
 check("r37.3 client: the start lines (seats: the places; food: the venues; flights: the desk asked for)",
     H.find("seats: 0%.36%.0: %d+ places %(benches and the Food Hall's stools; r37%.6: the Sky Studio's chairs") ~= nil and
@@ -209,59 +199,23 @@ check("r37.3 flights client: the booking page shown (focused), Book asks the ser
 H.deliver("crystal_palace:flights:result", nil, { ok = true, stage = "scan", n = 5, ms = 3000, class = "Economy" })
 H.run(H.now + 100)
 check("r37.3 flights client: paid: the page shows the hand scan (its length, the class)", (lastSent(fp, "flights:scan") or {}).ms == 3000)
-local pad = { x = -3847.16, y = 383.57, z = 27.29 }
--- r40: what the server sends from config.flights (the server's test checks it is config's)
-local RK = { model = "ep1\\vehicles\\special\\orbital_air_rocket_basic_01.ent", appearance = "orbital_air_rocket_default",
-             x = -3831.6, y = 381.2, z = 40.99, yaw = 0.0 }
-local VW = { x = -3880.0, y = 110.0, z = 75.0, fov = 45 }
-H.deliver("crystal_palace:flights:launch", nil, { n = 5, pad = pad, maxMs = 35000, rocket = RK, view = VW })
-H.run(H.now + 3500)
-local r1 = rockets[1]
-check("r40 flights client: the launch: black a moment (a fade), Orbital Air's rocket made on the mount (this game's prop, its "
-    .. "appearance, no collision), the camera south of it on the rocket's middle", fades == 1 and r1 ~= nil and
-    r1.opts.model == "ep1\\vehicles\\special\\orbital_air_rocket_basic_01.ent" and r1.opts.appearance == "orbital_air_rocket_default"
-    and r1.opts.collision == false and r1.opts.position.x == RK.x and r1.opts.position.z == RK.z and cam.created == 1 and
-    cam.last.position.x == VW.x and cam.last.position.y == VW.y and math.abs(cam.last.lookAt.z - (RK.z + 88)) < 1e-6 and
-    cam.last.fov == VW.fov and H.find("flights: the rocket on the mount at %-3831%.6 381%.2 41%.0") ~= nil, r1 and r1.opts)
-H.run(H.now + 3000)
-check("r40 flights client: on the mount while the thrust builds (fire under it, the mount's clouds, a light, the camera shaking): "
-    .. "not lifted yet", fp.focused == false and cam.active == true and cam.shakes == 1 and #fx > 15 and #lights == 1 and
-    #r1.zs > 50 and r1.zs[#r1.zs] == RK.z and H.find("flights: #5: the launch from %-3831%.6 381%.2 41%.0 %(Orbital Air's rocket") ~= nil,
-    { #fx, #r1.zs, r1.zs[#r1.zs] })
-H.run(H.now + 9000)
-local z9 = r1.zs[#r1.zs]
-check("r40 flights client: lift-off: the rocket climbs, faster and faster, the camera following it up (on its middle, zooming in)",
-    z9 > RK.z + 150 and z9 > r1.zs[#r1.zs - 30] and cam.aim and math.abs(cam.aim.z - (z9 + 88)) < 1e-6 and cam.moves > 300,
-    { z9, cam.aim })
-H.run(H.now + 7000)
-local la = lastOut("crystal_palace:flights:launched")
-check("r40 flights client: the launch over (18 s, a fade at its end): the rocket out of sight (over 1 km up) and taken away, the "
-    .. "camera given back, the server told", la and la.n == 5 and la.why == "watched" and cam.active == false and cam.destroyed == 1 and
-    fades >= 2 and r1.zs[#r1.zs] > RK.z + 1000 and r1.removed == true and #rockets == 1 and
-    H.find("flights: #5: the launch over %(%d+ effects, 0 refused%)") ~= nil and H.find("flights: the rocket taken away %(the launch is over%)") ~= nil,
-    { la, r1.zs[#r1.zs], r1.removed })
-local fx0 = #fx
-H.deliver("crystal_palace:flights:arrived", nil, { n = 5, ok = true, dock = 1, seat = "4B",
-    cabin = { x = -14986.1, y = 10439.7, z = 15416.0, heading = 90 }, axis = L.axis })
-H.run(H.now + 3000)
-check("r37.3 flights client: aboard: the shuttle at its dock from outside (the camera out from the palace, looking at the cabin)",
-    cam.active == true and cam.created == 2 and cam.aim and math.abs(cam.aim.x - (-14986.1)) < 1e-6, cam.aim)
-H.run(H.now + 6000)
-check("r37.3 flights client: then the view given back (the player in their seat)", cam.active == false and cam.destroyed == 2 and
-    H.find("flights: the camera given back %(the arrival shown%)") ~= nil)
--- r40: an older server's launch (the pad only): the fire and the smoke, no rocket
-H.deliver("crystal_palace:flights:launch", nil, { n = 6, pad = pad, maxMs = 30000 })
-H.run(H.now + 19500)
-local la6 = lastOut("crystal_palace:flights:launched")
-check("r40 flights client: a launch without a rocket (an older server): the fire and the smoke from the pad, no prop made",
-    la6 and la6.n == 6 and la6.why == "watched" and #rockets == 1 and cam.destroyed == 3 and
-    H.find("flights: #6: the launch from %-3847%.2 383%.6 27%.3 %(no rocket here") ~= nil, la6)
+-- r42: the hand scanned: the menu goes and the rocket ride takes over (client/rocket.lua, tested on its own)
+H.deliver("crystal_palace:flights:launch", nil, { n = 5, class = "Economy" })
+H.run(H.now + 500)
+check("r42 flights client: then the flight: the menu closed, the mouse given back; nothing made here", fp.focused == false and H.find("flights: #5: Economy: to the rocket") ~= nil and #rockets == 0
+    and #lights == 0 and cam.created == 0 and #fx == 0)
+H.deliver("crystal_palace:flights:arrived", nil, { n = 5, ok = true, dock = 1, seat = "4B" })
+H.run(H.now + 300)
+check("r42 flights client: a flight that went without the ride: aboard the docked shuttle (logged)", H.find("flights: #5: aboard the shuttle at dock 1, seat 4B") ~= nil and cam.created == 0)
+keys.cp_flights.fn()
+H.run(H.now + 100)
+check("r42 flights client: the desk's E works again after a flight", (function() local n = 0 for _, o in ipairs(out) do if o.name == "crystal_palace:flights:open" then n = n + 1 end end return n end)() == 2)
 H.command("cp_flights_client", nil, {})
 H.command("cp_food_client", nil, {})
 H.command("cp_seats_client", nil, {})
 H.run(H.now + 100)
 check("r37.3 client: /cp_flights_client, /cp_food_client, /cp_seats_client print the state",
-    H.find("flights: 0%.40%.0: desk known") ~= nil and H.find("food: 0%.39%.0: 6 venues") ~= nil and H.find("seats: 0%.36%.0: %d+ places; seated false") ~= nil)
+    H.find("flights: 0%.42%.0: desk known; .- 1 flight%(s%) begun") ~= nil and H.find("food: 0%.39%.0: 6 venues") ~= nil and H.find("seats: 0%.36%.0: %d+ places; seated false") ~= nil)
 check("r37.3 client: no Lua errors", (H.errors or 0) == 0, H.errors)
 return results
 end

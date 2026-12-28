@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Headless players for the rides' end-to-end run (../README.md): Open77's own bot client (a real protocol client over GNS),
+       its body and its network events moved by a driver on stdin/stdout. Built from an Open77 checkout, which it does not
+       change:  dotnet build RideBots.csproj -c Release -p:Open77Src=/path/to/open77 -o <out> -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>Open77.Bots</AssemblyName>
+    <RootNamespace>Open77.Bots</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <NuGetAudit>false</NuGetAudit>
+    <Open77Tools>$(Open77Src)/server/tools</Open77Tools>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="$(Open77Src)/client/src/api/generated/ClothingCatalog.inl" LogicalName="Wardrobe.Catalog" />
+    <EmbeddedResource Include="$(Open77Src)/client/src/game/generated/EmptyClothing.inl" LogicalName="Wardrobe.Nonvisual" />
+    <ProjectReference Include="$(Open77Src)/server/src/Open77.Server.Transport.Gns/Open77.Server.Transport.Gns.csproj" />
+    <Compile Include="$(Open77Tools)/Open77.Bots/*.cs" Exclude="$(Open77Tools)/Open77.Bots/Program.cs" />
+    <Compile Include="$(Open77Tools)/Open77.Replication.LoadTest/NativePeer.cs" />
+    <Compile Include="$(Open77Tools)/Open77.Replication.LoadTest/StageTimer.cs" />
+    <Compile Include="Ride.cs" />
+  </ItemGroup>
+</Project>

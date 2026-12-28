@@ -1,4 +1,4 @@
-# Crystal Palace sector map (r37.6)
+# Crystal Palace sector map (r42)
 
 Every area of the palace has a short sector id. The id shows up in three places:
 
@@ -22,8 +22,8 @@ x +0 y +15500 z +11000. The game and the logs use world coordinates; the build s
 | NCE19 | NCART Grand Hotel West hall's lift | 3 x 11 m box round (-15392.0, -5168.7) turned 113 deg, z 4179..4183 |  |
 | NCE19 | NCART Grand Hotel West hall's lift (2) | 5 x 5 m box round (-15399.2, -5171.8) turned 113 deg, z 4179..4191 |  |
 | NCE19 | NCART Grand Hotel West hall | angle -159..-154 deg, r 410..438, z 4191..4196 |  |
-| NCE18 | NCART Grand Hotel Lobby entrance | 3 x 11 m box round (-15010.5, -4573.3) turned 0 deg, z 4179..4183 |  |
-| NCE18 | NCART Grand Hotel Lobby entrance (2) | 5 x 5 m box round (-15010.5, -4565.6) turned 0 deg, z 4179..4196 |  |
+| NCE18 | NCART Grand Hotel Lobby entrance | 3 x 11 m box round (-15010.8, -4573.3) turned 0 deg, z 4179..4183 |  |
+| NCE18 | NCART Grand Hotel Lobby entrance (2) | 5 x 5 m box round (-15010.8, -4565.6) turned 0 deg, z 4179..4196 |  |
 | NCE17 | NCART Grand Hotel East hall's lift | 3 x 11 m box round (-14581.4, -5083.3) turned -101 deg, z 4179..4183 |  |
 | NCE17 | NCART Grand Hotel East hall's lift (2) | 5 x 5 m box round (-14573.8, -5084.8) turned -101 deg, z 4179..4191 |  |
 | NCE17 | NCART Grand Hotel East hall | angle -12..-11 deg, r 410..438, z 4191..4196 |  |
@@ -43,15 +43,15 @@ x +0 y +15500 z +11000. The game and the logs use world coordinates; the build s
 | NCE10 | NCART Snow Realm entrance (2) | 5 x 5 m box round (-14570.3, -4935.2) turned -80 deg, z 4031..4046 |  |
 | NCE9 | NCART Sky Lounge entrance | 3 x 10 m box round (-14658.9, -5256.9) turned -130 deg, z 4031..4035 |  |
 | NCE9 | NCART Sky Lounge entrance (2) | 5 x 5 m box round (-14653.2, -5261.7) turned -130 deg, z 4031..4046 |  |
-| NCE8 | NCART Arrivals Hall entrance | 3 x 11 m box round (-15000.0, -5426.8) turned 180 deg, z 4031..4035 |  |
-| NCE8 | NCART Arrivals Hall entrance (2) | 5 x 5 m box round (-15000.0, -5434.6) turned 180 deg, z 4031..4046 |  |
+| NCE8 | NCART Arrivals Hall entrance | 3 x 11 m box round (-15000.0, -5426.8) turned -180 deg, z 4031..4035 |  |
+| NCE8 | NCART Arrivals Hall entrance (2) | 5 x 5 m box round (-15000.0, -5434.6) turned -180 deg, z 4031..4046 |  |
 | NCE7 | NCART Nightclub entrance | 3 x 11 m box round (-15335.8, -5263.5) turned 130 deg, z 4031..4035 |  |
 | NCE7 | NCART Nightclub entrance (2) | 5 x 5 m box round (-15341.7, -5268.4) turned 130 deg, z 4031..4046 |  |
-| NCE6 | NCART Casino West entrance | 5 x 5 m box round (-15131.2, -5232.4) turned -30 deg, z 4098..4120 |  |
+| NCE6 | NCART Casino West entrance | 5 x 5 m box round (-15131.0, -5232.5) turned -30 deg, z 4098..4120 |  |
 | NCE5 | NCART Champagne Bar entrance | 5 x 5 m box round (-15265.2, -4969.9) turned -98 deg, z 4098..4120 |  |
 | NCE4 | NCART Cashier entrance | 5 x 5 m box round (-15032.2, -4735.0) turned -174 deg, z 4098..4120 |  |
 | NCE3 | NCART Starlight Lounge entrance | 5 x 5 m box round (-14804.9, -4817.8) turned 132 deg, z 4098..4120 |  |
-| NCE2 | NCART Table Games entrance | 5 x 5 m box round (-14738.2, -5052.0) turned 78 deg, z 4098..4120 |  |
+| NCE2 | NCART Table Games entrance | 5 x 5 m box round (-14738.0, -5051.3) turned 78 deg, z 4098..4120 |  |
 | NCE1 | NCART Casino East entrance | 5 x 5 m box round (-14898.1, -5246.8) turned 24 deg, z 4098..4120 |  |
 | LB | Casino back office | angle -129..-124 deg, r 429..438, z 4040..4047 | staff only: a warning, logged |
 | T2S | Server Room | r < 11 around (-15000.0, -5000.0), z 4458..4466 | the server room over the dome's lifts (staff only, like the dome) |
@@ -125,7 +125,7 @@ x +0 y +15500 z +11000. The game and the logs use world coordinates; the build s
 | NCS5 | NCART Champagne Bar station | 73 x 23 m box round (-15272.5, -4964.1) turned -98 deg, z 4095..4105 |  |
 | NCS6 | NCART Casino West station | 73 x 23 m box round (-15137.4, -5238.0) turned -30 deg, z 4095..4105 |  |
 | NCS7 | NCART Nightclub station | 73 x 23 m box round (-15317.2, -5266.1) turned 130 deg, z 4027..4037 |  |
-| NCS8 | NCART Arrivals Hall station | 73 x 23 m box round (-15000.0, -5414.1) turned 180 deg, z 4027..4037 |  |
+| NCS8 | NCART Arrivals Hall station | 73 x 23 m box round (-15000.0, -5414.1) turned -180 deg, z 4027..4037 |  |
 | NCS9 | NCART Sky Lounge station | 73 x 23 m box round (-14682.8, -5266.1) turned -130 deg, z 4027..4037 |  |
 | NCS10 | NCART Snow Realm station | 73 x 23 m box round (-14592.2, -4928.1) turned -80 deg, z 4027..4037 |  |
 | NCS11 | NCART Arms Market station | 73 x 23 m box round (-14838.2, -4618.9) turned -23 deg, z 4027..4037 |  |

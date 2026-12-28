@@ -128,7 +128,8 @@ CrystalPalace.config = {
         -- r31: who moves the rider's body in the train: "client" (the rider's own game, every frame, its view riding on
         -- the body -- smooth) or "server" (this server every hopMs, as r30.1; a game that cannot move its body gets this)
         body = "client",
-        watchM = 40.0,                 -- r31: the game moves the body: one found further than this from the car ...
+        watchM = 45.0,                 -- r31: the game moves the body: one found further than this from the car (r42: the
+                                       -- outside view stands 23 m behind it) ...
         watchMisses = 3,               -- ... this many seconds in a row, and the server moves it from then on
         hopMs = 2000,                  -- r30: in the train, the body is moved along with the car this often (by the server) ...
         leadS = 1.0,                   -- ... to where the car will be this many seconds later
@@ -148,10 +149,33 @@ CrystalPalace.config = {
         standMs = 1200,                -- between standing up and stepping out
         fx = false,                    -- r30.1: off (riders saw it as the view bobbing); true: a little sway at departure and
                                        -- in the train elevator in the hidden car (Open77.effects.screen); never in the train
-        -- r31: a seat for every rider: each car has perSide seats a side (2 x 14 = 28 a car, 56 a train of two), the first
-        -- y0 m from the car's middle (towards its tail), dy apart, x m out from the aisle; the rider's view sits there,
-        -- turned yaw degrees towards the aisle. A train with no seat free (in the car the ride needs) refuses the ride.
-        seats = { perSide = 14, x = 1.25, y0 = -8.0, dy = 1.0, yaw = 70.0 },
+        -- r31: a seat for every rider; a train with no seat free (in the car the ride needs) refuses the ride. r42: the
+        -- car's own benches (shared/ncart.lua NC.BENCHES: four a side), perBench riders on each: 24 a car, 48 a train
+        seats = {
+            perBench = 3,              -- 2..4
+            animate = true,            -- r42: every rider seen by the others, sitting in their seat, standing where they stand
+                                       -- (an Open77 with framed placements -- Open77.frames -- on the server and in the games;
+                                       -- without: riders are hidden from the others for the ride); false: always hidden
+            profile = "chair",         -- the pose a rider sits in (the game's own metro ride seats V in it) ...
+            clip = "",                 -- ... another clip of it ("": the pose's own)
+            standProfile = "wait",     -- the pose of one who stood up (G)
+            x = 1.47, z = 0.02, yaw = 90.0,   -- a seated rider: this far from the aisle's middle and over the floor (m), turned
+                                       -- this far to the aisle (degrees)
+            showSelf = true,           -- a seated rider sees their own body from the views off their seat (V)
+        },
+        -- r42: G in the train stands the rider up: W A S D walks the car (SHIFT faster), the mouse looks round, G sits down
+        -- again in their own seat
+        walk = {
+            enabled = true,
+            speed = 1.4, runSpeed = 2.6,   -- m/s
+            mouse = 5.0,               -- the mouse's turn, as the game's own sensitivity (5: its default)
+            pad = 18.0,                -- a gamepad's right stick's, likewise (18: its default)
+            invertY = false,
+        },
+        -- r42: the view against the car as the game draws it. The car's props show a frame after they are placed, the
+        -- body (and the view on it) in the frame it is moved: 1 = the body put where the car was placed the frame before (the
+        -- two in step), 2 = the car put where the game drew the body (r31..r41), 3 = the car a frame behind the body
+        viewSync = 1,
         doorsMs = 200,                 -- r31: the server reads every station's doors this often and sends each change
         sounds = true,                 -- r31: the game's own NCART sounds (each game: client/ncart_fx.lua)
         screens = true,                -- r31: the station boards' and the car's screens drawn by each game (Open77.screens)
@@ -160,6 +184,9 @@ CrystalPalace.config = {
     -- r33: NCART in Night City (server/citycart.lua, client/citycart.lua): the game's own NCART network, one system every
     -- player shares -- six lines on the city's rails, one train each, on the server's clock. In a station's hall (or on
     -- its platform) E opens the stop list; the server plans the journey (changes included) and keeps a seat in each train.
+    -- r42: open77_ncart (a resource of its own, which the deploy kit brings, its settings in its own shared/config.lua) runs
+    -- them now: while it runs on the server, this copy stands back -- no trains, no list -- and only hands /citycart on to it.
+    -- These settings are for a server without it.
     city = {
         enabled = true,                -- false: no trains, no prompt, no rides (the game's own NCART is left alone either way)
         command = "citycart",          -- /citycart <station>: ride from the station you are at (everyone)
@@ -175,6 +202,27 @@ CrystalPalace.config = {
         waitMaxS = 1500.0,             -- no journey whose first train is further off than this
         cooldownMs = 4000,             -- per player, between the end of a journey and the next
         sounds = true,                 -- the game's own NCART sounds in the car and the stop list
+    },
+
+    -- r42: the rocket ride (server/rocket.lua, client/rocket.lua, shared/rocket.lua: its way): /shuttle and the flights booked at
+    -- Orbital Air's desk are flown -- the player sits by a window of the rocket and rides it from NCX's launch mount to the Sky
+    -- Port, or down again. A game that cannot (no scripted camera or props, the palace's world package missing) flies the way
+    -- it was before: `shuttle` below.
+    rocket = {
+        enabled = true,
+        shuttle = true,                -- /shuttle flies it
+        booked = true,                 -- ... and so do the booked flights
+        seen = true,                   -- everyone near NCX's pad sees the ship lift off and come down
+        command = "cp_rocket",         -- operators: /cp_rocket (the flights, the riders, the counts)
+        countdownS = 20.0,             -- from boarding to the lift-off (a rider's game needs a few seconds to be ready)
+        undockS = 16.0,                -- from boarding to the undocking on the way down
+        joinS = 8.0,                   -- who boards the same way until this long before it leaves flies along (44 seats)
+        ackMs = 15000,                 -- a game that has not said it flies by then: the old way
+        standS = 90.0,                 -- docked: E stands the rider up; without E, after this long
+        stepOutS = 30.0,               -- down on the mount: E steps out into the terminal; without E, after this long
+        animate = true,                -- riders seen by each other in their seats (an Open77 with framed placements); else unseen
+        watchM = 450.0, watchMisses = 5,   -- a body this far from the ship this many seconds in a row: the ride ends
+        releaseMs = 700,               -- at the end the rider's view is let go this long before the body is set down
     },
 
     shuttle = {
@@ -926,16 +974,8 @@ CrystalPalace.config = {
         },
         scanMs = 3000,                 -- the hand scan
         gesture = "raisehand",         -- the hand held up to the scanner (an Open77 animation profile); nil: none
-        launchMaxMs = 35000,           -- the launch's camera, then the flight up (the server boards at the latest then; r40: 35 s)
         cooldownMs = 30000,            -- between one booked flight and the next (per player)
-        pad = { x = -3847.16, y = 383.57, z = 27.29 },   -- the launch pad the cutscene watches (NCX's ep1 pad)
-        -- r40: the rocket the launch shows ("i dont see the rocket ship in the cutscene anim taking off"): Orbital Air's
-        -- own (Phantom Liberty's launcher, about 176 m), on NCX's launch mount -- its three legs in the mount's hexagon --
-        -- made in the player's game for the launch only; it fires there, lifts off and climbs out of sight
-        rocket = { model = "ep1\\vehicles\\special\\orbital_air_rocket_basic_01.ent", appearance = "orbital_air_rocket_default",
-                   x = -3831.6, y = 381.2, z = 40.99, yaw = 0.0 },
-        -- r40: where the launch is watched from: south of the mount, the rocket between the two lattice masts
-        launchView = { x = -3880.0, y = 110.0, z = 75.0, fov = 45 },
+        -- (r42: the flight itself is the rocket ride: config rocket above)
         refundOnFail = true,           -- a flight that cannot board after it was paid for is refunded
     },
 

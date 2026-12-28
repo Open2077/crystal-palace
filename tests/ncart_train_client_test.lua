@@ -42,6 +42,7 @@ Open77 = {
             function d:onModel(name, fn) self.onModels[name] = fn end
             function d:onEvent() end
             function d:scrollTo() end
+            function d:animate(sel, o) self.anims = self.anims or {} self.anims[#self.anims + 1] = { sel = sel, to = o.to.opacity, at = H.now } end
             docs[#docs + 1] = d
             return d
         end,
@@ -170,6 +171,12 @@ local function startFor(id, from, to)
         T0 = nowT()
         k = NC.dwellingAt(from, T0)
     end
+    for _ = 1, 4000 do                           -- to another line the near track's train (1), as the server would have it
+        if k == 1 or (k and NC.stations[from].line == NC.stations[to].line) then break end
+        H.run(H.now + 500)
+        T0 = nowT()
+        k = NC.dwellingAt(from, T0)
+    end
     local sch = NC.rideSchedule(from, to, k, T0)
     local stops = {}
     for _, m in ipairs(sch.marks) do stops[#stops + 1] = { at = m.at, text = m.text, kind = m.kind } end
@@ -178,20 +185,19 @@ local function startFor(id, from, to)
             seconds = sch.T1 - T0, stops = stops, same = sch.same })
     return sch
 end
-local function seatEye(p)
+-- r42: the car's own benches: the first seat on the right side; the aisle's view at the car's back (both level here: no climb)
+local function carEye(p, x, y, z)
     local h = math.rad(p.hdg)
     local fx, fy, rx, ry = math.cos(h), math.sin(h), math.sin(h), -math.cos(h)
-    return { x = p.x - fx * 3.0 + rx * 1.25, y = p.y - fy * 3.0 + ry * 1.25, z = p.z + 0.10 + 1.15 }
+    return { x = p.deckX + fx * y + rx * x, y = p.deckY + fy * y + ry * x, z = p.deckZ + 0.58 + 0.10 + z }
 end
-local function aisleEye(p)
-    local h = math.rad(p.hdg)
-    return { x = p.x - math.cos(h) * 7.5, y = p.y - math.sin(h) * 7.5, z = p.z + 0.10 + 1.62 }
-end
+local function seatEye(p) return carEye(p, NC.seatsOf().x, NC.seatY(4), 1.15) end
+local function aisleEye(p) return carEye(p, 0.0, -7.5, 1.62) end
 local function d3(a, b) return math.sqrt((a.x - b.x) ^ 2 + (a.y - b.y) ^ 2 + (a.z - b.z) ^ 2) end
 
 H.run(H.now + 1000)
 check("r30 ncart client: the start line (the V key too)", H.find(
-    "ncart: 0%.31%.0: 4 lines, 24 stations; trains as this game's props; the list NativeUI; the prompt card; key E ok, V ok") ~= nil)
+    "ncart: 0%.42%.0: 4 lines, 24 stations; trains as this game's props; .-key E ok, V ok, G ok") ~= nil)
 -- onto Table Games' platform: the clock is asked, the trains come out
 local b = N.stations.NC2.board
 player.x, player.y, player.z = b.x, b.y, b.z
@@ -225,11 +231,11 @@ check("r30 ncart client: the car's interior (the city's metro car) out as a prop
     math.abs(int[1].pos.z - (p.z + 0.48)) < 1e-6, int[1] and int[1].pos)
 local d = docs[1]
 check("r30 ncart client: the strip says the keys (V: the view, E twice: skip)", d.model.mode == "ride" and
-    d.model.keys == "V  VIEW (A SEAT)     E E  SKIP TO CHAMPAGNE BAR", d.model.keys)
+    d.model.keys == "V  VIEW (A SEAT)     MOUSE  LOOK     E E  SKIP TO CHAMPAGNE BAR", d.model.keys)
 H.run(H.now + 30000)
 local cam = cams[1]
 p = NC.rideAt(sch, nowT())
-check("r30 ncart client: the view rides with the car (a seat: 3 m back, 1.25 m right, seated eyes)", d3(cam.pos, seatEye(p)) < 0.8
+check("r30 ncart client: the view rides with the car (a seat of its own benches, seated eyes)", d3(cam.pos, seatEye(p)) < 0.8
     and cam.moves > 1000, { d = d3(cam.pos, seatEye(p)), moves = cam.moves })
 int = byModel("ue_metro_train_01.ent")
 check("r30 ncart client: ...and so does the car's interior", #int == 1 and math.abs(int[1].pos.x - (p.x + math.cos(math.rad(p.hdg)) * 0.92)) < 0.8)
@@ -250,7 +256,7 @@ keys.cp_ncart_view.fn()
 H.run(H.now + 500)
 p = NC.rideAt(sch, nowT())
 check("r30 ncart client: V: the aisle (logged, the strip says so)", d3(cams[1].pos, aisleEye(p)) < 0.8 and
-    d.model.keys == "V  VIEW (THE AISLE)     E E  SKIP TO CHAMPAGNE BAR" and H.find("ride #11: the view: the aisle") ~= nil)
+    d.model.keys == "V  VIEW (THE AISLE)     MOUSE  LOOK     E E  SKIP TO CHAMPAGNE BAR" and H.find("ride #11: the view: the aisle") ~= nil)
 check("r30 ncart client: the strip: calling at the stops on the way", d.model.now:find("Calling at Starlight Lounge") ~= nil or
     d.model.now:find("Next: Starlight Lounge") ~= nil, d.model.now)
 keys.cp_ncart_use.fn()
@@ -297,10 +303,19 @@ local spurLeg = sch.legs[2]
 H.run(H.now + math.floor((spurLeg.t0 - nowT()) * 1000) + 3000)
 local shell = byModel("public_train_a")
 local pp = NC.rideAt(sch, nowT())
-local alone = 0
-for _, pr in ipairs(shell) do if math.sqrt((pr.pos.x - pp.x) ^ 2 + (pr.pos.y - pp.y) ^ 2) < 12 then alone = alone + 1 end end
-check("r30 ncart client: up the spur the car runs alone (one unit's three parts at it, logged)", pp.kind == "spur" and alone == 3
-    and H.find("ride #12: the car runs alone now %(spur%): 3 props") ~= nil, { kind = pp.kind, alone = alone })
+-- r42: seen from inside, the car is its interior: its own outside (three parts) waits 300 m under it, none of it at the car
+local function shellAt(q)
+    local at, under = 0, 0
+    for _, pr in ipairs(byModel("public_train_a")) do
+        if math.sqrt((pr.pos.x - q.x) ^ 2 + (pr.pos.y - q.y) ^ 2) < 14 then
+            if math.abs(pr.pos.z - q.z) < 8 then at = at + 1 elseif math.abs(pr.pos.z - q.z + 300) < 8 then under = under + 1 end
+        end
+    end
+    return at, under
+end
+local alone, under = shellAt(pp)
+check("r30 ncart client: up the spur the car runs alone (r42: its interior round the rider, its outside put away under it; logged)", pp.kind == "spur" and alone == 0 and under >= 3
+    and H.find("ride #12: the car runs alone now %(spur, .-%): 3 props") ~= nil, { kind = pp.kind, alone = alone, under = under })
 local liftL = sch.legs[5]
 H.run(H.now + math.floor(((liftL.t0 + liftL.t1) / 2 - nowT()) * 1000))
 local deck = byModel("int_mlt_jp_arasaka_a_floor_a_l600")
@@ -318,15 +333,13 @@ for i, g in ipairs(sch.legs) do if g.kind == "back" then iBack = i end end
 local runL = sch.legs[iBack + 2]
 H.run(H.now + math.floor(((runL.t0 + runL.t1) / 2 - nowT()) * 1000))
 pp = NC.rideAt(sch, nowT())
-shell = byModel("public_train_a")
-alone = 0
-for _, pr in ipairs(shell) do if math.sqrt((pr.pos.x - pp.x) ^ 2 + (pr.pos.y - pp.y) ^ 2) < 12 then alone = alone + 1 end end
+alone, under = shellAt(pp)
 local tk = byModel("railtrack_a_trough_single")
-check("r36 ncart client: on the Resort Line the car runs on by itself (its own unit at it), no fade on the way (no change of "
-    .. "trains); the lift table left in the Resort Line's bay (logged)", pp.kind == "run" and pp.link == true and alone == 3 and
+check("r36 ncart client: on the Resort Line the car runs on by itself (its interior, no outside at it), no fade on the way (no change of "
+    .. "trains); the lift table left in the Resort Line's bay (logged)", pp.kind == "run" and pp.link == true and alone == 0 and under >= 3 and
     #fades == fadesBefore and H.find("changing into train") == nil and #tk == 1 and
     math.abs(tk[1].pos.z - (NC.lift.landings.RS - 0.305)) < 0.5 and H.find("ride #12: the lift table left in the bay") ~= nil,
-    { kind = pp.kind, alone = alone, fades = #fades - fadesBefore, join = sch.join })
+    { kind = pp.kind, alone = alone, under = under, fades = #fades - fadesBefore, join = sch.join })
 H.run(H.now + math.floor((runL.t1 - nowT()) * 1000) + 500)
 check("r36 ncart client: ...to the end of its run (" .. tostring(sch.join) .. "): still no fade, the car where the schedule says",
     #fades == fadesBefore and (sch.join == "express" and NC.rideAt(sch, nowT()).kind == "run" or NC.rideAt(sch, nowT()).kind == "line"),
