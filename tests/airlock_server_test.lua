@@ -5,7 +5,7 @@
 -- the asks, the door reports and the games' timings arrive as network events; the sounds -- r26b: the cues to the games
 -- (crystal_palace:airlock:cue), r26: the server's Play3DSound -- the steam (Open77.effects.create), the messages to the
 -- games and the notices are recorded with the simulated clock, so the cycle's timing is checked to the millisecond.
--- AIRLOCK_MODE: nil (the cues, the woman's voice), "david" (the other voice), "serveraudio" (config airlock.audio =
+-- AIRLOCK_MODE: nil (the cues, the woman's voice), "michael" (the other voice), "serveraudio" (config airlock.audio =
 -- "server": r26's Play3DSound), "noapi" (a server without Play3DSound and Open77.effects, config asking for the
 -- server's sounds: the cues instead).
 local L = CrystalPalace.layout
@@ -17,7 +17,7 @@ local allowedPerms = {}
 local sounds, destroyed, jets = {}, {}, {}
 local nextHandle, nextFx = 100, 5000
 
-if MODE == "david" then cfg.airlock.voice = "david" end
+if MODE == "michael" then cfg.airlock.voice = "michael" end
 if MODE == "serveraudio" or MODE == "noapi" then cfg.airlock.audio = "server" end
 local CUES = MODE ~= "serveraudio"
 
@@ -99,7 +99,7 @@ local function check(name, cond, detail)
     results[#results + 1] = { name = name, ok = cond and true or false, detail = detail }
 end
 local acfg = cfg.airlock
-local VOICE = MODE == "david" and "david" or "zira"
+local VOICE = MODE == "michael" and "michael" or "heart"
 local OPEN_MS = math.floor(acfg.sounds.pressure.speechEnds[VOICE] * 1000 + acfg.openBeatMs + 0.5)
 local HOLD_MS = acfg.holdOpenMs
 local D = nil
@@ -324,7 +324,7 @@ if MODE == "noapi" then
     check("r26 (no API): ...and opens for everyone at its end", says(1, s1, "D028", true) and says(2, s1, "D028", true))
     local v = soundsSince(0)
     check("r26b (no API): the games still play the vent and the pressure line (cues to players 1, 2 and 3)",
-        #v >= 2 and v[1].asset == "audio/airlock_vent.mp3" and v[2].asset == "audio/airlock_pressure_zira.mp3" and toExactly(v[1], { 1, 2, 3 }), #v)
+        #v >= 2 and v[1].asset == "audio/airlock_vent.mp3" and v[2].asset == "audio/airlock_pressure_heart.mp3" and toExactly(v[1], { 1, 2, 3 }), #v)
     check("r26 (no API): the missing steam is logged once, no sound failed",
         H.count("airlock: steam failed: this server has no Open77%.effects") == 1 and H.count("airlock: sound .- failed") == 0)
     H.run(H.now + 20000)

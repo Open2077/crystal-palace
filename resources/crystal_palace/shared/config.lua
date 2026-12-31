@@ -704,7 +704,7 @@ CrystalPalace.config = {
         -- D712 = { arrive = "back" } (arrivals come out of the ship on its back) -- arrivals then cycle twice.
         -- r28: each dock's gate on the round Sky Deck is an airlock: D028 (dock 1), D713 (dock 2), D715 (dock 3)
         doors = { D028 = { arrive = "front" }, D713 = { arrive = "front" }, D715 = { arrive = "front" } },
-        voice = "zira",                -- the announcer: "zira" (a woman's voice) or "david" (both ship)
+        voice = "heart",               -- (r43) the announcer: "heart" (a woman's voice) or "michael" (a man's); both ship
         audio = "client",              -- (r26b) "client": each game within hearRadius plays the sounds on the server's cue
                                        -- (client/airlock.lua, logged in the game); "server": r26's Play3DSound (one
                                        -- timeline on the server; a server without it falls back to the cues)
@@ -734,12 +734,12 @@ CrystalPalace.config = {
             vent      = { file = "audio/airlock_vent.mp3", seconds = 6.87, volume = 0.75 },
             release   = { file = "audio/airlock_release.mp3", seconds = 3.47, volume = 0.9 },
             seal      = { file = "audio/airlock_seal.mp3", seconds = 2.93, volume = 0.85, clunkAt = 0.84 },
-            pressure  = { file = "audio/airlock_pressure_%s.mp3", seconds = { zira = 6.56, david = 6.43 },
-                          speechEnds = { zira = 5.43, david = 5.28 }, volume = 1.0 },
-            welcome   = { file = "audio/airlock_welcome_%s.mp3", seconds = { zira = 7.08, david = 7.24 },
-                          speechEnds = { zira = 6.05, david = 6.2 }, volume = 1.0 },
-            departure = { file = "audio/airlock_departure_%s.mp3", seconds = { zira = 6.61, david = 6.61 },
-                          speechEnds = { zira = 5.5, david = 5.49 }, volume = 1.0 },
+            pressure  = { file = "audio/airlock_pressure_%s.mp3", seconds = { heart = 6.50, michael = 6.50 },
+                          speechEnds = { heart = 5.43, michael = 5.43 }, volume = 1.0 },
+            welcome   = { file = "audio/airlock_welcome_%s.mp3", seconds = { heart = 6.82, michael = 7.16 },
+                          speechEnds = { heart = 5.76, michael = 6.09 }, volume = 1.0 },
+            departure = { file = "audio/airlock_departure_%s.mp3", seconds = { heart = 6.16, michael = 6.43 },
+                          speechEnds = { heart = 5.09, michael = 5.35 }, volume = 1.0 },
         },
         -- r27: the steam comes out of the door's own crevices. Cynosure's airlock door (q305_airlock_doors), measured with
         -- rays in NCWE Studio (world/crystal_palace.layout.json r27.airlock.door): a 6 cm groove up each side of its

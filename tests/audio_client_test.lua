@@ -124,16 +124,16 @@ if MODE == "ownpage" then
     check("r26d audio (own page): the start line names it",
         H.find(lit(START .. "on its own audio page (web/audio.html: Web Audio, where the game's sound plays), Open77's package "
             .. "audio as the fallback")) ~= nil)
-    local A = H.audioPage(pg, { len = { ["audio/airlock_pressure_zira.mp3"] = 6.56 } })
+    local A = H.audioPage(pg, { len = { ["audio/airlock_pressure_heart.mp3"] = 6.50 } })
     H.run(H.now + 600)
     A.hello()
     check("r26d audio (own page): ready", H.find(lit("audio: the palace's page (web/audio.html) is ready in ") .. "%d+"
         .. lit(" ms: Web Audio running at 48000 Hz -- the palace's sounds play on it, where the game's sound plays")) ~= nil)
-    local h = S.play2D("audio/airlock_pressure_zira.mp3", { volume = 1.0 })
+    local h = S.play2D("audio/airlock_pressure_heart.mp3", { volume = 1.0 })
     H.run(H.now + 400)
     local st = S.state(h)
     check("r26d audio (own page): a 2D sound plays on it (the page's answer: playing, its length)", type(h) == "string"
-        and #A.plays == 1 and st.status == "playing" and st.duration == 6.56 and st.output == "page" and #natives == 0, st)
+        and #A.plays == 1 and st.status == "playing" and st.duration == 6.50 and st.output == "page" and #natives == 0, st)
     H.run(H.now + 7000)
     check("r26d audio (own page): ...and ends", S.state(h).status == "ended")
     check("r26d audio (own page): no task errors", (H.errors or 0) == 0, H.errors)
@@ -168,7 +168,7 @@ if MODE == "neverready" then
     check("r26d audio (never ready): after 20 s the log says the page has not said it is ready -- once",
         H.count(lit("audio: the palace's page (web/brendan.html) has not said it is ready after 20 s: Open77's package audio "
             .. "until it does")) == 1)
-    local h = S.play2D("audio/airlock_pressure_zira.mp3", { volume = 0.9 })
+    local h = S.play2D("audio/airlock_pressure_heart.mp3", { volume = 0.9 })
     check("r26d audio (never ready): sounds keep playing with the package audio", type(h) == "number"
         and natives[#natives].kind == "2D" and natives[#natives].opts.volume == 0.9 and nSent() == 0)
     check("r26d audio (never ready): no task errors", (H.errors or 0) == 0, H.errors)
@@ -265,11 +265,11 @@ walk(AT.x - 2.0)
 cam.fwd = { x = 0.0, y = 1.0, z = 0.0 }
 
 -- 2. a 2D sound: no distance or direction; stopped while playing
-local h2 = S.play2D("audio/airlock_pressure_zira.mp3", { volume = 0.8 })
+local h2 = S.play2D("audio/airlock_pressure_heart.mp3", { volume = 0.8 })
 local p2 = sent("audio:play", nE)[1]
 check("r26d audio: a 2D sound goes to the page at its volume, in the middle", h2 == "w2" and p2.gain == 0.8 and p2.pan == 0
-    and p2.url == "open77://crystal_palace/audio/airlock_pressure_zira.mp3", p2)
-pg.handlers["audio:state"]({ id = "w2", status = "playing", duration = 6.56, cached = true, ms = 2 })
+    and p2.url == "open77://crystal_palace/audio/airlock_pressure_heart.mp3", p2)
+pg.handlers["audio:state"]({ id = "w2", status = "playing", duration = 6.50, cached = true, ms = 2 })
 local nW2 = nSent()
 walk(AT.x - 12)
 H.run(H.now + 300)

@@ -296,7 +296,7 @@ if os.path.isdir(os.path.join(_sib, "open77_ncart")) and os.path.isfile(_list):
     ok("r42: ...and the palace's own city trains know it by that name and hand /%s on" % _c["command"],
        all(k_ in open(os.path.join(res, "server/citycart.lua")).read() for k_ in ('local OTHER = "open77_ncart"', "pcall(GetResourceState, OTHER)",
                                                                                  'RegisterCommand(ccfg.command or "citycart"')))
-voices = ("zira", "david")
+voices = ("heart", "michael")
 clips = {}
 for kind in ("vent", "release", "seal", "pressure", "welcome", "departure"):
     c = AC["sounds"][kind]
@@ -357,7 +357,7 @@ _d712 = next(d for d in L["r17"]["doors"] if d["id"] == "D712")
 _fw28 = (-math.sin(math.radians(_d28["yaw"])), math.cos(math.radians(_d28["yaw"])))
 ok("r27: the airlock door is D028 (the Sky Deck's gate), arrivals from its front -- Cynosure's airlock door turned to the "
    "gangway, its chamber face towards the hatch (D712)",
-   AC["doors"]["D028"] is not None and AC["doors"]["D028"]["arrive"] == "front" and AC["voice"] == "zira" and
+   AC["doors"]["D028"] is not None and AC["doors"]["D028"]["arrive"] == "front" and AC["voice"] == "heart" and
    _d28.get("fitting") == "airlock" and
    _fw28[0] * (_d712["x"] - _d28["x"]) + _fw28[1] * (_d712["y"] - _d28["y"]) > 0, (_d28.get("yaw"), _d28.get("fitting")))
 report("airlock sounds (r26)", {i + 1: r for i, r in enumerate(results)})
@@ -365,7 +365,7 @@ report("airlock sounds (r26)", {i + 1: r for i, r in enumerate(results)})
 # ---------------------------------------------------------------------------------------------- Brendan's voice (r26c)
 # every line in server/brendan_lines.lua has its clip in server/brendan_voice.lua (generated with the clips): the clip
 # is there, declared by the manifest (audio/brendan/*.mp3), a mono 24 kHz mp3 as long as the table says, spoken from
-# the very text of its line (the hash), no clip left over; the voice is the owner's recording, not the provisional one
+# the very text of its line (the hash), no clip left over; r43: the voice is one whose licence allows it
 import hashlib
 results = []
 lua = runtime()
@@ -408,28 +408,18 @@ if probe:
     ok("r26c: every clip a mono 24 kHz mp3 of 0.6..12 s, as long as the table says (within 50 ms)", not bad, bad[:4])
     ok("r26c: all of them %.1f min, %.2f MB (the table says %.1f min, %.2f MB)" % (total / 60, nbytes / 1e6, BV["seconds"] / 60, BV["bytes"] / 1e6),
        abs(total - BV["seconds"]) < 2 and nbytes == BV["bytes"] and nbytes < 12e6, (total, nbytes))
-ok("r26c: the voice is the owner's recording (%s), not the provisional one" % BV["voice"], "provisional" not in str(BV["voice"]))
-# the recording page (generator/brendan_voice.py page): every line in it by id, as the text-to-speech is given it (the
-# line with the spellings it says better), and the .bat that opens it in Edge (CRLF)
-import tempfile
-with tempfile.TemporaryDirectory() as tmp:
-    gen = subprocess.run([sys.executable, os.path.join(here, "..", "generator", "brendan_voice.py"), "page", tmp],
-                         capture_output=True, text=True)
-    page = open(os.path.join(tmp, "Brendan-Voice-Edge.html"), encoding="utf-8").read() if gen.returncode == 0 else ""
-    bat = open(os.path.join(tmp, "Record-Brendan-Voice-in-Edge.bat"), "rb").read() if gen.returncode == 0 else b""
-m = re.search(r"const LINES = (\[.*?\]\]);", page)
-plines = json.loads(m.group(1)) if m else []
-spelled = {"NCX": "N C X", "Broseph": "Bro-seph"}
-def said(text):
-    for a, b in spelled.items():
-        text = re.sub(r"\b%s\b" % a, b, text)
-    return text
-pbad = [(k, t) for k, t in plines if k not in want or t != said(want[k][2])]
-ok("r26c: the recording page (generator/brendan_voice.py page) holds every one of his %d lines by id, as the "
-   "text-to-speech is given it, and its .bat opens it in Edge" % len(want),
-   gen.returncode == 0 and sorted(k for k, _ in plines) == sorted(want) and not pbad and "__LINES__" not in page
-   and b'start "" msedge "%~dp0Brendan-Voice-Edge.html"\r\n' in bat,
-   (gen.returncode, gen.stderr[-200:], len(plines), pbad[:3]))
+ok("r43: the voice is an open model's, free to use (%s), and nothing of the old ones is left" % BV["voice"], "Kokoro" in str(BV["voice"]) and
+   not [f_ for f_ in os.listdir(os.path.join(res, "audio")) if "zira" in f_ or "david" in f_] and
+   not re.search(r"(?i)zira|david\\b|andrew multilingual", "".join(open(os.path.join(res, p_), encoding="utf-8").read() for p_ in (
+       "open77.lua", "shared/config.lua", "server/airlock.lua", "server/brendan_voice.lua"))))
+# the voices' maker (generator/voice_pack.py): every line in it by id, as the model is given it (the line, some words of it in the model's own
+# notation)
+gen = subprocess.run([sys.executable, os.path.join(here, "..", "generator", "voice_pack.py"), "--list"], capture_output=True, text=True)
+plines = json.loads(gen.stdout) if gen.returncode == 0 else []
+plain = lambda t_: re.sub(r"\[([^\]]+)\]\(/[^/]*/\)", r"\1", t_).replace("N C X", "NCX")
+pbad = [(k, t) for k, t in plines if k not in want or plain(t) != want[k][2]]
+ok("r43: the voices' maker (generator/voice_pack.py) has every one of his %d lines by id, word for word" % len(want),
+   gen.returncode == 0 and sorted(k for k, _ in plines) == sorted(want) and not pbad, (gen.returncode, gen.stderr[-200:], len(plines), pbad[:3]))
 report("Brendan's voice (r26c)", {i + 1: r for i, r in enumerate(results)})
 
 # ---------------------------------------------------------------------------------------------- server, client
@@ -724,7 +714,7 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
     if "without the audio API, Brendan" in title:
         lua.execute("BRENDAN_MODE = 'noaudio'")
     if "the other voice" in title:
-        lua.execute("AIRLOCK_MODE = 'david'")
+        lua.execute("AIRLOCK_MODE = 'michael'")
     if "without the sound and effects" in title:
         lua.execute("AIRLOCK_MODE = 'noapi'")
     if "r26's Play3DSound" in title:
@@ -831,7 +821,7 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
         "-noanswer" if "does not answer" in title else "-noprops" if "without props" in title else "-nopage" if "without WebUI" in title else
         "-novoice" if "brendan.voice = false" in title else "-noclips" if "without his voice file" in title else
         "-noaudio" if "without the audio API, Brendan" in title else
-        "-david" if "the other voice" in title else "-noapi" if "without the sound and effects" in title else
+        "-michael" if "the other voice" in title else "-noapi" if "without the sound and effects" in title else
         "-noeffects" if "without the effects API" in title else "-missing" if "not on the server at first" in title else
         "-nocamera" if "without scripted cameras" in title else "-refused" if "refuses the clip" in title else
         "-noscreens" if "without world screens" in title else
@@ -1089,6 +1079,12 @@ r = subprocess.run([sys.executable, os.path.join(here, "xmas_models_test.py")], 
 sys.stdout.write(r.stdout)
 if r.returncode != 0:
     failures += max(1, sum(1 for line in r.stdout.splitlines() if line.startswith("  FAIL")))
+    sys.stdout.write(r.stderr[-3000:])
+# r43: the Sky Port's moss (tests/moss_test.py)
+r = subprocess.run([sys.executable, os.path.join(here, "moss_test.py")], capture_output=True, text=True)
+sys.stdout.write("".join("  " + line + "\n" for line in r.stdout.splitlines() if not line.startswith("[crystal_palace]")))
+if r.returncode != 0:
+    failures += 1
     sys.stdout.write(r.stderr[-3000:])
 # ---------------------------------------------------------------------------------------------- r36: the 3D map
 # the pictures (generator/gen_maps.py, drawn as generator/mapview.py says) and the game's marker agree (tests/maps3d_test.py)

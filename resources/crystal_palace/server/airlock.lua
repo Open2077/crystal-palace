@@ -43,10 +43,10 @@ local log, notify, fmtPos = CrystalPalace.log, CrystalPalace.notify, CrystalPala
 local enabled = acfg.enabled ~= false
 local SOUNDS = acfg.sounds or {}
 local STEAM = acfg.steam or {}
-local VOICE = tostring(acfg.voice or "zira")
+local VOICE = tostring(acfg.voice or "heart")
 if not (type(SOUNDS.pressure) == "table" and type(SOUNDS.pressure.seconds) == "table" and SOUNDS.pressure.seconds[VOICE]) then
-    log("airlock: WARNING: no announcer '%s' (config.airlock.voice) -- zira instead", VOICE)
-    VOICE = "zira"
+    log("airlock: WARNING: no announcer '%s' (config.airlock.voice) -- heart instead", VOICE)
+    VOICE = "heart"
 end
 local REACH = tonumber(acfg.reach) or 4.0
 local ASKS_PER_SECOND = tonumber(acfg.asksPerSecond) or 3

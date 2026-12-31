@@ -56,9 +56,9 @@ cfg = open(os.path.join(RES, "shared", "config.lua")).read()
 AIR = {}
 for f, s in re.findall(r'file = "(audio/airlock_\w+\.mp3)", seconds = ([\d.]+)', cfg):
     AIR[f] = float(s)
-for f, z, d in re.findall(r'file = "(audio/airlock_\w+_%s\.mp3)", seconds = \{ zira = ([\d.]+), david = ([\d.]+) \}', cfg):
-    AIR[f.replace("%s", "zira")] = float(z)
-    AIR[f.replace("%s", "david")] = float(d)
+for f, z, d in re.findall(r'file = "(audio/airlock_\w+_%s\.mp3)", seconds = \{ heart = ([\d.]+), michael = ([\d.]+) \}', cfg):
+    AIR[f.replace("%s", "heart")] = float(z)
+    AIR[f.replace("%s", "michael")] = float(d)
 
 # ------------------------------------------------------------------ the pages' server
 seen = []
@@ -354,7 +354,7 @@ with sync_playwright() as pw:
     w.E.face(0.0, 1.0)
 
     # 2D, stopped while it plays
-    h2 = w.S.play2D("audio/airlock_pressure_zira.mp3", w.lua.table_from({"volume": 0.8}))
+    h2 = w.S.play2D("audio/airlock_pressure_heart.mp3", w.lua.table_from({"volume": 0.8}))
     w.pump(4000, until=lambda: (w.state(h2) or {}).get("status") == "playing")
     node = lk.page.evaluate("(id) => window.__node(id)", h2)
     report("a 2D clip (the PA's pressure line) plays at its volume, in the middle", node and abs(node["gain"] - 0.8) < 0.01
@@ -448,7 +448,7 @@ with sync_playwright() as pw:
            and w.find(r"audio: \d+\.\d+\.\d+: the palace's sounds \(Brendan, the airlock\) play on its own audio page \(web/audio\.html") is not None,
            [lk_.entry for lk_ in w.links])
     report("on its own page audio.js says ui:ready itself (data-ready)", w.links and w.links[0].page.evaluate("() => window.__readyCalls") == 1)
-    h = w.S.play2D("audio/airlock_welcome_zira.mp3", w.lua.table_from({"volume": 1.0}))
+    h = w.S.play2D("audio/airlock_welcome_heart.mp3", w.lua.table_from({"volume": 1.0}))
     w.pump(4000, until=lambda: (w.state(h) or {}).get("status") == "playing")
     lv = w.links[0].page.evaluate("(ms) => window.__levels(ms)", 600)
     report("the PA's welcome plays on it, heard on both sides alike", (w.state(h) or {}).get("status") == "playing"

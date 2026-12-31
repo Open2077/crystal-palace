@@ -1,5 +1,5 @@
 resource "crystal_palace"
-version "0.42.1"
+version "0.43.0"
 auto_start true
 
 -- The station's geometry (shared/station.lua, generated with the world build) runs on both sides: the server logs and
@@ -10,6 +10,8 @@ shared_script "shared/station.lua"
 shared_script "shared/ncart.lua"
 -- r42: the rocket between NCX Spaceport and the Sky Port: its way (where it is at every moment), for both sides alike
 shared_script "shared/rocket.lua"
+-- r43: the sphagnum moss in the Sky Port: its beds along the windows, piece by piece
+shared_script "shared/moss.lua"
 -- r33: NCART in Night City -- the game's own network (its rails, stations and halls, read from the game) and its timetable:
 -- six lines, one train each, on the same clock
 shared_script "shared/citycart_data.lua"
@@ -72,6 +74,8 @@ client_script "client/terrarium.lua"
 -- r29: the server's clock in the game, then the Sky Deck's Christmas tree alive (its train, strands and glows)
 client_script "client/clock.lua"
 client_script "client/xmas.lua"
+-- r43: the Sky Port's moss (shared/moss.lua) in each game, near its player only
+client_script "client/moss.lua"
 -- r42: the rider's rig (where a rider's view stands in a car that turns and climbs, walking in it, the ride's paced time)
 client_script "client/ncart_rig.lua"
 -- r29: NCART in the game: the trains, the platforms' prompt, the destinations' list, the ride strip
@@ -102,16 +106,17 @@ client_script "client/scanners.lua"
 client_script "client/cctv.lua"
 
 -- the live staff monitor's panel (client/monitor.lua) and the area-name banner (client/zones.lua), drawn with NativeUI;
--- r26: the airlock's sounds (the announcer, Windows' text-to-speech made a PA; the vent, the release and the seal,
+-- r26: the airlock's sounds (the announcer; the vent, the release and the seal,
 -- synthesized); r26b: each game plays them on the server's cue (client/airlock.lua); r26c: Brendan's voice -- every line he
 -- says has its clip (server/brendan_voice.lua), played at the machine by each game near (client/brendan.lua)
+-- r43: both voices made with an open voice model whose licence allows it (generator/voice_pack.py)
 -- r42: ui/rocket.rml the rocket ride's strip and veils; audio/rocket_*: its sounds, synthesized
 -- (generator/sounds/make_rocket_sounds.py)
 files { "ui/monitor.rml", "ui/zone.rml", "ui/cctv.rml", "ui/ncart.rml", "ui/ncart_car.rml", "ui/rocket.rml", "ui/citycart.rml", "ui/map.rml", "ui/spawn.rml", "ui/maps/*.png",
         "ui/dj_now.rml", "ui/dj_viz.rml", "ui/dj_zones.rml", "audio/brendan/*.mp3",
         "audio/airlock_vent.mp3", "audio/airlock_release.mp3", "audio/airlock_seal.mp3",
-        "audio/airlock_pressure_zira.mp3", "audio/airlock_welcome_zira.mp3", "audio/airlock_departure_zira.mp3",
-        "audio/airlock_pressure_david.mp3", "audio/airlock_welcome_david.mp3", "audio/airlock_departure_david.mp3",
+        "audio/airlock_pressure_heart.mp3", "audio/airlock_welcome_heart.mp3", "audio/airlock_departure_heart.mp3",
+        "audio/airlock_pressure_michael.mp3", "audio/airlock_welcome_michael.mp3", "audio/airlock_departure_michael.mp3",
         "audio/checkpoint_scan.mp3",
         "audio/rocket_count.mp3", "audio/rocket_launch.mp3", "audio/rocket_burn.mp3", "audio/rocket_landing.mp3",
         "audio/rocket_cabin.mp3", "audio/rocket_thrusters.mp3", "audio/rocket_shades.mp3", "audio/rocket_dock.mp3" }

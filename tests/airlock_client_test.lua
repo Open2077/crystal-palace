@@ -9,8 +9,8 @@ local L = CrystalPalace.layout
 local MODE = AIRLOCK_CLIENT_MODE
 local player = { x = -2380.0, y = 365.0, z = 31.3 }
 local DUR = { ["audio/airlock_vent.mp3"] = 6.87, ["audio/airlock_release.mp3"] = 3.47, ["audio/airlock_seal.mp3"] = 2.93,
-              ["audio/airlock_pressure_zira.mp3"] = 6.56, ["audio/airlock_welcome_zira.mp3"] = 7.08,
-              ["audio/airlock_departure_zira.mp3"] = 6.61, ["audio/airlock_broken.mp3"] = 1.0 }
+              ["audio/airlock_pressure_heart.mp3"] = 6.50, ["audio/airlock_welcome_heart.mp3"] = 6.82,
+              ["audio/airlock_departure_heart.mp3"] = 6.16, ["audio/airlock_broken.mp3"] = 1.0 }
 local BROKEN = "audio/airlock_broken.mp3"
 local handles, nextH, live, maxLive = {}, 0, 0, 0
 local decodedPcm = {}       -- file -> true once decoded (the game's cache)
@@ -108,10 +108,10 @@ check("r26b client: the start line says the sounds play in this game on the serv
             or "Open77's package audio") .. "; its clips are decoded ahead within 60 m of an airlock") ~= nil)
 CrystalPalace.airlockAudio = { mode = "client", hear = 40.0, full = 4.0, paRadius = 12.0, doors = { D028 = { x = BORE.x, y = BORE.y, z = BORE.z } },
     files = { { kind = "vent", file = "audio/airlock_vent.mp3", seconds = 6.87, pa = false },
-              { kind = "pressure", file = "audio/airlock_pressure_zira.mp3", seconds = 6.56, pa = true },
+              { kind = "pressure", file = "audio/airlock_pressure_heart.mp3", seconds = 6.50, pa = true },
               { kind = "release", file = "audio/airlock_release.mp3", seconds = 3.47, pa = false },
-              { kind = "welcome", file = "audio/airlock_welcome_zira.mp3", seconds = 7.08, pa = true },
-              { kind = "departure", file = "audio/airlock_departure_zira.mp3", seconds = 6.61, pa = true },
+              { kind = "welcome", file = "audio/airlock_welcome_heart.mp3", seconds = 6.82, pa = true },
+              { kind = "departure", file = "audio/airlock_departure_heart.mp3", seconds = 6.16, pa = true },
               { kind = "seal", file = "audio/airlock_seal.mp3", seconds = 2.93, pa = false } } }
 H.run(H.now + 5000)
 check("r26b client: far from the airlock (NCX): nothing decoded", #allocs == 0)
@@ -131,24 +131,24 @@ if MODE == "pageaudio" then
         .. "stopped", pre == 6 and #A.plays == 6 and #allocs == 0 and #A.stops == 0, { plays = #A.plays, allocs = #allocs })
     check("r26d client: ...logged as decoded by the palace's page, each clip's length",
         H.find(lit("airlock: 6 clip(s) decoded ahead in ") .. "%d+" .. lit(" ms (D028 is 50 m away) by the palace's page "
-            .. "(web/audio.html: Web Audio, where the game's sound plays): vent 6.87 s; pressure 6.56 s; release 3.47 s; welcome "
-            .. "7.08 s; departure 6.61 s; seal 2.93 s -- all ready"), l2) ~= nil, (select(2, H.find("decoded ahead", l2))))
+            .. "(web/audio.html: Web Audio, where the game's sound plays): vent 6.87 s; pressure 6.50 s; release 3.47 s; welcome "
+            .. "6.82 s; departure 6.16 s; seal 2.93 s -- all ready"), l2) ~= nil, (select(2, H.find("decoded ahead", l2))))
     player.x, player.y, player.z = D.cx + 0.3, D.cy - 2.0, D.z + 0.05
     local l3 = #H.logs
     local c1 = cue("vent", "audio/airlock_vent.mp3", 6.87, 0.75, false)
-    local c2 = cue("pressure", "audio/airlock_pressure_zira.mp3", 6.56, 1.0, true)
+    local c2 = cue("pressure", "audio/airlock_pressure_heart.mp3", 6.50, 1.0, true)
     H.run(H.now + 10)
     local v, pa = A.plays[7], A.plays[8]
     check("r26d client: the vent goes to the page at its volume (within 4 m of the door), the announcer as the PA at full volume",
         v and v.url == "open77://crystal_palace/audio/airlock_vent.mp3" and v.gain == 0.75 and v.preload == false
-        and pa and pa.url == "open77://crystal_palace/audio/airlock_pressure_zira.mp3" and pa.gain == 1.0 and pa.pan == 0
+        and pa and pa.url == "open77://crystal_palace/audio/airlock_pressure_heart.mp3" and pa.gain == 1.0 and pa.pan == 0
         and #allocs == 0, { v, pa })
     check("r26d client: ...logged with the page's handle",
-        H.find(lit(("airlock: cue #%d: D028 pressure (audio/airlock_pressure_zira.mp3, 6.56 s) as the PA (2D) at volume 1.00, "):format(c2))
+        H.find(lit(("airlock: cue #%d: D028 pressure (audio/airlock_pressure_heart.mp3, 6.50 s) as the PA (2D) at volume 1.00, "):format(c2))
             .. "%d%.%d m from the door on its front %-%- handle w8, the palace's page", l3) ~= nil)
     H.run(H.now + 450)
     check("r26d client: 0.4 s in: playing on the page, from the clips decoded ahead (cached)",
-        H.find(("airlock: cue #%d: D028 pressure 0%%.4 s in: playing, cached=true, duration=6%%.56, error=, output=page"):format(c2), l3) ~= nil
+        H.find(("airlock: cue #%d: D028 pressure 0%%.4 s in: playing, cached=true, duration=6%%.50, error=, output=page"):format(c2), l3) ~= nil
         and H.find(("airlock: cue #%d: D028 vent 0%%.4 s in: playing, cached=true"):format(c1), l3) ~= nil)
     H.run(H.now + 8000)
     check("r26d client: ...released once they have played, nothing stopped, nothing late", #A.stops == 0 and H.count("should have ended") == 0)
@@ -165,7 +165,7 @@ end
 if MODE == "noapi" then
     player.x, player.y, player.z = D.cx, D.cy - 2.0, D.z + 0.05
     H.run(H.now + 3000)
-    cue("pressure", "audio/airlock_pressure_zira.mp3", 6.56, 1.0, true)
+    cue("pressure", "audio/airlock_pressure_heart.mp3", 6.50, 1.0, true)
     cue("vent", "audio/airlock_vent.mp3", 6.87, 0.75, false)
     H.run(H.now + 8000)
     check("r26b client (no audio API): the game says it cannot play them or decode them ahead -- once each",
@@ -189,7 +189,7 @@ check("r26b client: 50 m from the airlock: its six clips decoded ahead, each all
     okPre and maxLive == 1 and live == 0, { n = #a2, maxLive = maxLive, live = live })
 check("r26b client: ...logged with how long it took and each clip's length",
     H.find(lit("airlock: 6 clip(s) decoded ahead in ") .. "%d+" .. lit(" ms (D028 is 50 m away) by Open77's package audio: vent 6.87 s; "
-        .. "pressure 6.56 s; release 3.47 s; welcome 7.08 s; departure 6.61 s; seal 2.93 s -- all ready"), l2) ~= nil,
+        .. "pressure 6.50 s; release 3.47 s; welcome 6.82 s; departure 6.16 s; seal 2.93 s -- all ready"), l2) ~= nil,
     (select(2, H.find("decoded ahead", l2))))
 H.run(H.now + 6000)
 check("r26b client: ...once (not again while the player stays near)", #allocs == 6)
@@ -198,19 +198,19 @@ check("r26b client: ...once (not again while the player stays near)", #allocs ==
 player.x, player.y, player.z = D.cx + 0.3, D.cy - 2.0, D.z + 0.05
 local n3, l3 = #allocs, #H.logs
 local c1 = cue("vent", "audio/airlock_vent.mp3", 6.87, 0.75, false)
-local c2 = cue("pressure", "audio/airlock_pressure_zira.mp3", 6.56, 1.0, true)
+local c2 = cue("pressure", "audio/airlock_pressure_heart.mp3", 6.50, 1.0, true)
 H.run(H.now + 10)
 local a3 = allocsSince(n3)
 check("r26b client: the vent plays at the doorway's middle (3D: full within 4 m, silent at 40 m) at its volume",
     a3[1] and a3[1].kind == "3D" and a3[1].file == "audio/airlock_vent.mp3" and a3[1].pos.x == BORE.x and a3[1].pos.y == BORE.y and
     a3[1].pos.z == BORE.z and a3[1].opts.minDistance == 4.0 and a3[1].opts.maxDistance == 40.0 and a3[1].opts.volume == 0.75)
 check("r26b client: the announcer plays as the PA (2D) at full volume 2 m from the door, on the gangway side",
-    a3[2] and a3[2].kind == "2D" and a3[2].file == "audio/airlock_pressure_zira.mp3" and a3[2].opts.volume == 1.0 and
-    H.find(lit(("airlock: cue #%d: D028 pressure (audio/airlock_pressure_zira.mp3, 6.56 s) as the PA (2D) at volume 1.00, "):format(c2))
+    a3[2] and a3[2].kind == "2D" and a3[2].file == "audio/airlock_pressure_heart.mp3" and a3[2].opts.volume == 1.0 and
+    H.find(lit(("airlock: cue #%d: D028 pressure (audio/airlock_pressure_heart.mp3, 6.50 s) as the PA (2D) at volume 1.00, "):format(c2))
         .. "%d%.%d m from the door on its front %-%- handle %d+", l3) ~= nil)
 H.run(H.now + 450)
 check("r26b client: 0.4 s in, each clip's state is logged: playing, from the decoded cache",
-    H.find(("airlock: cue #%d: D028 pressure 0%%.4 s in: playing, cached=true, duration=6%%.56, position=0%%.%%d+"):format(c2), l3) ~= nil and
+    H.find(("airlock: cue #%d: D028 pressure 0%%.4 s in: playing, cached=true, duration=6%%.50, position=0%%.%%d+"):format(c2), l3) ~= nil and
     H.find(("airlock: cue #%d: D028 vent 0%%.4 s in: playing, cached=true"):format(c1), l3) ~= nil)
 H.run(H.now + 8000)
 check("r26b client: ...and released once they have played (no handle left), nothing said about them ending late",
@@ -219,7 +219,7 @@ check("r26b client: ...and released once they have played (no handle left), noth
 -- 4. on the deck, 30 m off: the PA quieter; 45 m off: neither the PA nor the machine
 player.x, player.y, player.z = D.cx, D.cy + 30.0, D.z + 0.05
 local n4, l4 = #allocs, #H.logs
-local c4 = cue("welcome", "audio/airlock_welcome_zira.mp3", 7.08, 1.0, true)
+local c4 = cue("welcome", "audio/airlock_welcome_heart.mp3", 6.82, 1.0, true)
 H.run(H.now + 10)
 local a4 = allocsSince(n4)
 local d4 = math.sqrt((player.x - BORE.x) ^ 2 + (player.y - BORE.y) ^ 2 + (player.z - BORE.z) ^ 2)
@@ -230,7 +230,7 @@ check("r26b client: 30 m off on the deck the PA fades (full within 12 m, silent 
     a4[1] and a4[1].opts.volume)
 player.y = D.cy + 45.0
 local n4b = #allocs
-cue("departure", "audio/airlock_departure_zira.mp3", 6.61, 1.0, true)
+cue("departure", "audio/airlock_departure_heart.mp3", 6.16, 1.0, true)
 cue("seal", "audio/airlock_seal.mp3", 2.93, 0.85, false)
 H.run(H.now + 10)
 check("r26b client: 45 m off: neither played, each logged", #allocs == n4b and
