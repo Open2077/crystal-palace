@@ -7,7 +7,7 @@
 -- Logged as "[crystal_palace] clock: ..." -- the first question of each player, a summary every SUMMARY_MS when anything
 -- was asked.
 local log = CrystalPalace.log
-local VERSION = "0.42.0"
+local VERSION = "0.42.1"
 local SUMMARY_MS = 600000
 
 local lastAsk, seen = {}, {}

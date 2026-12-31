@@ -9,7 +9,7 @@
 -- Logged as "[crystal_palace] clock: ..." in the game's Open77 log: the first answer (round trip, offset), every new
 -- best that moves the offset by more than 50 ms, questions not answered (once a minute), the wanting modules coming and
 -- going; /cp_clock prints the state.
-local VERSION = "0.42.0"
+local VERSION = "0.42.1"
 local RESYNC_MS = 300000            -- asked again this often while wanted
 local RETRY_MS = 5000               -- no answer yet: asked again this soon
 local KEEP_S = 1800                 -- an answer is the best for at most this long

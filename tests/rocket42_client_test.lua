@@ -1,8 +1,9 @@
 -- crystal_palace client: whole rocket rides as the game draws them (r42: client/rocket.lua with client/ncart_rig.lua,
 -- client/clock.lua, client/main.lua and shared/rocket.lua). Run by run_tests.py after harness.lua and shared/station.lua. The
--- stand-in draws a frame as the owner's game (Cyberpunk 2.51) does: the body where this game's teleport put it in the same
--- frame, the props where they were put the frame BEFORE, a camera on the body turned by its quaternion; new props are drawn only
--- after a while and never while the body is moved every frame; an activate is refused while a change of perspective is under way.
+-- stand-in draws a frame in the order Open77 and the game do (r42.1): Open77's tick takes the view's turn on the body as set until
+-- the frame before, then the scripts run, then the picture: the body and the props where the scripts have just put them. New props
+-- are drawn only after a while and never while the body is moved every frame; an activate is refused while a change of perspective
+-- is under way.
 -- What is measured is what a player sees: the eye and the look in the cabin as drawn, what the windows show, the veils.
 -- ROCKET42_MODE: nil, "nocamera" (a game without scripted cameras), "noprops" (its props refused: no world package),
 -- "refused" (the game stops moving the body in flight) or "frames" (an Open77 with framed placements).
@@ -96,7 +97,7 @@ if MODE ~= "nocamera" then Open77.camera = {
     deactivate = function() view.held, view.active = false, nil return true end,
     destroy = function(id) cams[id] = nil if view.active == id then view.held, view.active = false, nil end return true end,
     cameras = function() return { held = view.held, activeCamera = view.active } end,
-    view = function() return view.eye and { position = copy(view.eye), forward = { x = 0, y = 1, z = 0 } } or nil end,
+    view = function() return view.eye and { position = copy(view.eye), forward = { x = view.R[1][2], y = view.R[2][2], z = view.R[3][2] } } or nil end,
 } end
 CrystalPalace.frameMs = 0
 H.frameWaits()
@@ -133,16 +134,18 @@ local function applyT(R, v) return { R[1][1] * v[1] + R[2][1] * v[2] + R[3][1] *
 local function len(v) return sqrt(v[1] ^ 2 + v[2] ^ 2 + v[3] ^ 2) end
 
 local moved = 0
---- one frame of the game, ms long: the scripts, then the draw
+--- one frame of the game, ms long: Open77's tick (the views as set until now), the scripts, the picture
 local function frame(ms)
     local before = #tps
+    for _, c in pairs(cams) do c.shown = { off = c.off, rot = c.rot } end
     H.frame(ms)
     moved = #tps > before and moved + 1 or 0
     for _, p in pairs(props) do
         if moved < 3 then p.stood = p.stood + ms end                 -- (a body moved every frame holds new props back)
-        p.drawn, p.prev = p.stood >= drawAfter and p.prev or nil, copy(p.set)
+        p.drawn = p.stood >= drawAfter and copy(p.set) or nil
     end
     local c = view.active and cams[view.active]
+    c = c and (c.shown or c)
     if not c then view.eye, view.R = nil, nil return end
     view.eye = { x = body.x + c.off.x, y = body.y + c.off.y, z = body.z + c.off.z }
     view.R = quat(c.rot)
@@ -244,7 +247,7 @@ local function through(T0, t1, seatName, each)
 end
 
 pass(600)
-check("r42 rocket: the start line", H.find("rocket: 0%.42%.0: the ship's way 1%.0%.0: 83 s up, 70 s down; " .. (MODE == "frames" and "riders see each other" or "riders unseen by each other")) ~= nil)
+check("r42 rocket: the start line", H.find("rocket: 0%.42%.1: the ship's way 1%.0%.1: 83 s up, 70 s down; " .. (MODE == "frames" and "riders see each other" or "riders unseen by each other")) ~= nil)
 
 if MODE == "nocamera" or MODE == "noprops" then
     start("up", "5A")
@@ -464,6 +467,67 @@ pass(500)
 pass(13000)
 check("r42 rocket: an end that never comes: the picture back by itself", veilNow() == 0 and S.ride == nil and count(props) == 0)
 
+-- 4b. r42.1 (the owner, 2026-12-30: "im falling down to other seats when i take off in rocket make sure it anchors me to seat",
+-- "also make sure the rocket ride is smooth all through"): their own flights' frames -- 40 to 50 a second at the launch, 20 by the
+-- palace, a second's hitch over the city and 10 a second after it. The eye stays in its seat whatever the frames do, and the ship
+-- comes back to the clock without a surge: no frame's way longer than the ship's speed there asks for
+for _, q in ipairs({ { "up", "5A", { 20, 25, 22, 28, 20, 34, 21, 52, 23, 26 } }, { "down", "4D", { 40, 55, 48, 100, 45, 62, 90, 50, 110, 70 } } }) do
+    local dir, seat, dts = q[1], q[2], q[3]
+    local T4 = start(dir, seat)
+    pass(3400)
+    local _, _, sx, sy = RK.seat(seat)
+    local want = { sx + RK.EYE.x, sy + RK.EYE.y, RK.EYE.z }
+    local worst, worstAt, turn, n, surge, surgeAt, i, u0, hitched, way = 0, 0, 0, 0, 0, 0, 0, nil, false, {}
+    while unix() - T4 < RK.T1[dir] + 1 do
+        i = i + 1
+        local t = unix() - T4
+        local ms = dts[i % 10 + 1]
+        if dir == "down" and t > 52 and not hitched then hitched, ms = true, 1254 end          -- (the owner's: alt-tab, the picture made anew)
+        frame(ms)
+        local b, w = veilNow()
+        local e, f, u, c = inCabin()
+        if e and b < 0.98 and w < 0.98 and S.ride and S.ride.view == 1 then
+            n = n + 1
+            local d = len({ e[1] - want[1], e[2] - want[2], e[3] - want[3] })
+            if d > worst then worst, worstAt = d, t end
+            u0 = u0 or u
+            turn = math.max(turn, math.deg(math.acos(math.max(-1, math.min(1, u[1] * u0[1] + u[2] * u0[2] + u[3] * u0[3])))))
+            -- the cabin's speed as drawn, over half a second, against the fastest its way has been in the last seconds
+            way[#way + 1] = { x = c.x, y = c.y, z = c.z, at = H.now }
+            while way[1] and H.now - way[1].at > 500 do table.remove(way, 1) end
+            local a = way[1]
+            if H.now - a.at > 350 and #way > 4 then
+                local v, vm = len({ c.x - a.x, c.y - a.y, c.z - a.z }) / ((H.now - a.at) / 1000), 0
+                for k = 0, 40 do
+                    local g, z = RK.at(dir, t - k * 0.125), RK.at(dir, t - k * 0.125 + 0.05)
+                    local vv = len({ g.x - z.x, g.y - z.y, g.z - z.z }) / 0.05
+                    if vv < 2000 then vm = math.max(vm, vv) end
+                end
+                if v / (vm + 4.0) > surge then surge, surgeAt = v / (vm + 4.0), t end
+            end
+        else way = {} end
+    end
+    check(("r42.1 rocket %s at the owner's own frame rates%s: the eye in its seat in the cabin as drawn, all the way (%d frames: at most %.4f m, the "
+        .. "look %.2f degrees)"):format(dir, dir == "down" and " (10 to 25 a second, a hitch of 1.25 s over the city)" or " (20 to 50 a second)", n, worst, turn),
+        n > (dir == "up" and 2000 or 600) and worst < 0.014 and turn < 0.5, { at = worstAt })
+    check(("r42.1 rocket %s: ...no surge as it catches the clock up: the ship as drawn at most %.2f times as fast as its way is (at %.0f s)")
+        :format(dir, surge, surgeAt), surge < 1.2, { surge = surge, at = surgeAt })
+    deliver("crystal_palace:rocket:release", { id = rideN, why = dir == "up" and "stood up" or "stepped out" })
+    pass(400)
+    deliver("crystal_palace:rocket:ride", { op = "end", id = rideN, why = "over" })
+    body.x, body.y, body.z = -3576.3, 383.35, 32.1
+    pass(1600)
+end
+do
+    -- what the flights say of themselves in the game's log
+    local worst, k = 0, 0
+    for _, l in ipairs(H.logs) do
+        local v = l:match("the drawn eye at most ([%d%.]+) m off its place in the cabin")
+        if v then k, worst = k + 1, math.max(worst, tonumber(v)) end
+    end
+    check(("r42.1 rocket: the flights' own measure in the log (%d lines): the drawn eye at most %.3f m off its place in the cabin"):format(k, worst), k > 20 and worst < 0.02, { k, worst })
+end
+
 -- 5. the view taken by something else: taken back
 T0 = start("up", "3A")
 pass(4000)
@@ -475,7 +539,7 @@ pass(200)
 check("r42 rocket: the resource stopping gives everything back", count(props) == 0 and view.active == nil and puppet.visible)
 H.command("cp_rocket_client", nil, {})
 pass(50)
-check("r42 rocket: /cp_rocket_client prints the state", H.find("rocket: 0%.42%.0: .-flight%(s%) flown here, 2 ship%(s%) seen from the ground") ~= nil)
+check("r42 rocket: /cp_rocket_client prints the state", H.find("rocket: 0%.42%.1: .-flight%(s%) flown here, 2 ship%(s%) seen from the ground") ~= nil)
 check("r42 rocket: the flights' lines in the log (every 10 s and as a whole)", H.count("flight #1: the last %d+ s") >= 6 and H.count("flight #1: the whole flight") == 1)
 check("r42 rocket: no Lua errors, nothing refused", (H.errors or 0) == 0 and H.find("a frame of the flight failed") == nil and H.find("moving the ship failed") == nil, { H.errors, H.find("failed") and select(2, H.find("failed")) })
 return results

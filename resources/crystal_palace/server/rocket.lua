@@ -19,7 +19,7 @@
 -- without, a rider is unseen for the ride. Everyone near the pad sees the ship lift off and come down (crystal_palace:rocket:flights).
 -- A rider's body is the palace's own doing: the guards, the hotel and the left-behind watch leave it alone (CrystalPalace.rocketAway).
 -- Every step is logged as "[crystal_palace] rocket: ..." with the flight's and the rider's numbers; /cp_rocket prints the state.
-local VERSION = "0.42.0"
+local VERSION = "0.42.1"
 local cfg = CrystalPalace.config
 local rcfg = type(cfg.rocket) == "table" and cfg.rocket or {}
 local log, notify, fmtPos = CrystalPalace.log, CrystalPalace.notify, CrystalPalace.fmtPos
@@ -360,12 +360,19 @@ local function fallBack(r, why)
 end
 
 -- ------------------------------------------------------------------ the ride, watched over
+-- r42.1: after a hitch a game's flight is a few seconds behind this clock and catches up without a surge (client/rocket.lua, PACE:
+-- at most 4 s): the body counts as with the ship when it is near any of the ship's places of the last LATE_S seconds
+local LATE_S = 6.0
 local function watch(r, t)
     local pos = Open77.players.position(r.player)
     if not pos then return end
     local p = RK.at(r.dir, t)
-    local d = math.sqrt((pos.x - p.x) ^ 2 + (pos.y - p.y) ^ 2 + (pos.z - p.z) ^ 2)
-    if math.abs(t - RK.JUMP[r.dir]) < 4.0 then return end      -- (its place comes to this server a moment late: over the jump either side counts)
+    local d = math.huge
+    for k = 0, 26 do
+        local q = RK.at(r.dir, t + 0.5 - k * 0.25)
+        d = math.min(d, math.sqrt((pos.x - q.x) ^ 2 + (pos.y - q.y) ^ 2 + (pos.z - q.z) ^ 2))
+    end
+    if math.abs(t - RK.JUMP[r.dir]) < LATE_S then return end   -- (its place comes to this server a moment late: over the jump either side counts)
     if d > (r.watchMax or 0) then r.watchMax = d end
     if d <= WATCH_M then r.watchMiss = 0 return end
     r.watchMiss = (r.watchMiss or 0) + 1

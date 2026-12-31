@@ -9,7 +9,7 @@
 -- Logged as "[open77_ncart] clock: ..." in the game's Open77 log: the first answer (round trip, offset), every new best
 -- that moves the offset by more than 50 ms, questions not answered (once a minute), the wanting modules coming and
 -- going; /ncart_clock prints the state.
-local VERSION = "1.2.0"
+local VERSION = "1.2.1"
 local RESYNC_MS = 300000            -- asked again this often while wanted
 local RETRY_MS = 5000               -- no answer yet: asked again this soon
 local KEEP_S = 1800                 -- an answer is the best for at most this long

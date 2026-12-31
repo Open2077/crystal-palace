@@ -307,7 +307,7 @@ def main():
           re.findall(r".*crystal_palace_theater.*", out)[:4])
     for want in ("doors: 730 door(s) on the station", "NCART", "players connected: 0", "check-config: exit 0 (valid)",
                  "resources started: 88 (before: 84)", "Required mods: 8 declared", "[crystal_palace] started 0.26.0: build r42,",
-                 "[crystal_palace] city: 0.42.0: 19 stations, 6 lines", "[crystal_palace] ncart: 0.42.0: 4 lines, 24 stations",
+                 "[crystal_palace] city: 0.42.1: 19 stations, 6 lines", "[crystal_palace] ncart: 0.42.1: 4 lines, 24 stations",
                  "[crystal_palace] ncart: tracks: PL: A 1757.0 m, B 1794.7 m (6.0 m outside)"):
         check("...the deploy log has '%s'" % want, want in out)
     check("...every world package served is the kit's (no warning about a package)",
@@ -357,7 +357,7 @@ def main():
     check("...r37.3: the seats, the Food Hall, Orbital Air and the purchases (opx_infinity's WRITERS said) reported; what is "
           "new in game said",
           all(k_ in out for k_ in ("the palace's seats (r37.6, the Sky Studio's chairs): 0.36.0: 743 places to sit",
-                                   "the Food Hall's vendors (r37.3): 0.39.0: 6 venues", "Orbital Air (r37.3): 0.42.0: the Orbital Air desk",
+                                   "the Food Hall's vendors (r37.3): 0.39.0: 6 venues", "Orbital Air (r37.3): 0.42.1: the Orbital Air desk",
                                    "the palace's purchases (r37.3): purchases are paid from opx_infinity's accounts: Eddies (EDDIES) or Bank (BANK) (started;",
                                    "EXPORTS.WRITERS", "in game (r37.3): the Sky Studio")),
           re.findall(r".*\(r37\.3\).*", out)[:8])
@@ -378,7 +378,7 @@ def main():
           re.search(r"open77_ncart_city: .*\[resource:open77_ncart_city\] started", out) is not None,
           re.findall(r".*(?:NCART in Night City|open77_ncart).*", out)[:8])
     check("...r42: the rocket ride reported (the ship's way, who flies it), and what r42 brought said in game",
-          "the rocket ride (r42): 0.42.0: the ship's way 1.0.0: up 83 s, down 70 s" in out and "in game (r42): the rocket ride" in out and
+          "the rocket ride (r42): 0.42.1: the ship's way 1.0.1: up 83 s, down 70 s" in out and "in game (r42): the rocket ride" in out and
           "in game (r42): the palace's NCART" in out and "in game (r42): Night City's NCART" in out, re.findall(r".*(?:rocket|r42).*", out)[:6])
 
     # r42: a server with an open77_ncart of its own in another folder: that one stays, the kit's copy stays out, all else goes in
@@ -430,13 +430,13 @@ def main():
           [p for p in before if before[p] != after[p]])
 
     # r33: NCART in Night City not starting (its start line missing): put back
-    code, out, target, before, w = rehearse("city", kit_tgz, mutate=[("[crystal_palace] city: 0.42.0: 19 stations",
-                                                                       "[crystal_palace] citx: 0.42.0: 19 stations")])
+    code, out, target, before, w = rehearse("city", kit_tgz, mutate=[("[crystal_palace] city: 0.42.1: 19 stations",
+                                                                       "[crystal_palace] citx: 0.42.1: 19 stations")])
     check("r33: NCART in Night City not logging its start: deploy.sh fails and puts the server back",
           code != 0 and "PUTTING IT BACK: crystal_palace's NCART in Night City did not log its start line" in out and
           "[rollback] done:" in out, re.findall(r"PUTTING IT BACK: .*", out))
-    code, out, target, before, w = rehearse("city19", kit_tgz, mutate=[("[crystal_palace] city: 0.42.0: 19 stations",
-                                                                         "[crystal_palace] city: 0.42.0: 18 stations")])
+    code, out, target, before, w = rehearse("city19", kit_tgz, mutate=[("[crystal_palace] city: 0.42.1: 19 stations",
+                                                                         "[crystal_palace] city: 0.42.1: 18 stations")])
     check("r33: ...or with another station count than the kit's data: put back",
           code != 0 and "PUTTING IT BACK: NCART in Night City runs 18 stations, the kit's data has 19" in out,
           re.findall(r"PUTTING IT BACK: .*", out))
@@ -449,8 +449,8 @@ def main():
           code != 0 and "PUTTING IT BACK: open77_ncart did not start" in out and "[rollback] done:" in out and after == before and
           not any(os.path.exists(os.path.join(target, "resources", r)) for r in ("open77_ncart", "open77_ncart_city")),
           re.findall(r"PUTTING IT BACK: .*", out))
-    code, out, target, before, w = rehearse("ncc18", kit_tgz, mutate=[("[open77_ncart] NCART 1.2.0: 19 stations",
-                                                                        "[open77_ncart] NCART 1.2.0: 18 stations")])
+    code, out, target, before, w = rehearse("ncc18", kit_tgz, mutate=[("[open77_ncart] NCART 1.2.1: 19 stations",
+                                                                        "[open77_ncart] NCART 1.2.1: 18 stations")])
     check("r42: ...or with another station count than the palace's own data: put back",
           code != 0 and "PUTTING IT BACK: open77_ncart runs 18 stations, the kit's data has 19" in out,
           re.findall(r"PUTTING IT BACK: .*", out))

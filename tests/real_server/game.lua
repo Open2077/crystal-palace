@@ -1,6 +1,6 @@
--- One player's game for the end-to-end rides on the real server: harness.lua's scheduler and an engine that draws a frame as
--- the owner's game (Cyberpunk 2.51) does -- the body where this game's teleport put it in the same frame, the props where they
--- were put the frame BEFORE, a camera on the body turned by its quaternion or its angles; new props drawn after a while, never
+-- One player's game for the end-to-end rides on the real server: harness.lua's scheduler and an engine that draws a frame in the
+-- order Open77 and the game do (r42.1): Open77's tick takes the view's place and turn as set until the frame before, the scripts
+-- run, then the picture -- the body and the props where the scripts have just put them; new props drawn after a while, never
 -- while the body is moved every frame. What the scripts send goes to E.out (the driver takes it to the server); what the server
 -- sends comes in through E.net. Everything is recorded; nothing here answers for the server.
 E = { out = {}, keys = {}, docs = {}, cards = {}, notes = {}, tps = 0, sounds = {}, errors = 0 }
@@ -114,7 +114,7 @@ Open77 = {
         deactivate = function() view.held, view.active = false, nil return true end,
         destroy = function(id) cams[id] = nil if view.active == id then view.held, view.active = false, nil end return true end,
         cameras = function() return { held = view.held, holder = view.held and GetCurrentResourceName() or nil, activeCamera = view.active } end,
-        view = function() return view.eye and { position = copy(view.eye), forward = { x = 0, y = 1, z = 0 } }
+        view = function() return view.eye and { position = copy(view.eye), forward = { x = view.R[1][2], y = view.R[2][2], z = view.R[3][2] } }
             or { position = { x = body.x, y = body.y, z = body.z + 1.7 }, forward = { x = 0, y = 1, z = 0 } } end,
     },
 }
@@ -174,17 +174,19 @@ local function applyT(R, v) return { R[1][1] * v[1] + R[2][1] * v[2] + R[3][1] *
 local function apply(R, v) return { R[1][1] * v[1] + R[1][2] * v[2] + R[1][3] * v[3], R[2][1] * v[1] + R[2][2] * v[2] + R[2][3] * v[3],
                                     R[3][1] * v[1] + R[3][2] * v[2] + R[3][3] * v[3] } end
 
---- one frame of the game, ms long: the scripts, then the draw
+--- one frame of the game, ms long: Open77's tick (the views as set until now), the scripts, the picture
 function E.frame(ms)
     frameNo = frameNo + 1
     local before = E.tps
+    for _, c in pairs(cams) do c.shown = { off = c.off, rot = c.rot, pos = c.pos, attached = c.attached } end
     H.frame(ms)
     moved = E.tps > before and moved + 1 or 0
     for _, p in pairs(props) do
         if moved < 3 then p.stood = p.stood + ms end
-        p.drawn, p.prev = p.stood >= drawAfter and p.prev or nil, copy(p.set)
+        p.drawn = p.stood >= drawAfter and copy(p.set) or nil
     end
     local c = view.active and cams[view.active]
+    c = c and (c.shown or c)
     if not c then view.eye, view.R = nil, nil return end
     if c.attached then
         if c.rot.w then

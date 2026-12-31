@@ -172,9 +172,9 @@ CrystalPalace.config = {
             pad = 18.0,                -- a gamepad's right stick's, likewise (18: its default)
             invertY = false,
         },
-        -- r42: the view against the car as the game draws it. The car's props show a frame after they are placed, the
-        -- body (and the view on it) in the frame it is moved: 1 = the body put where the car was placed the frame before (the
-        -- two in step), 2 = the car put where the game drew the body (r31..r41), 3 = the car a frame behind the body
+        -- r42.1: the view against the car as the game draws it: 1 = the car's props and the body (with the view on it) drawn in
+        -- the frame they are put: both at one place, the rider still in the seat at any speed; 2 = a game that draws the car's
+        -- props a frame later (r42 took every game for one)
         viewSync = 1,
         doorsMs = 200,                 -- r31: the server reads every station's doors this often and sends each change
         sounds = true,                 -- r31: the game's own NCART sounds (each game: client/ncart_fx.lua)

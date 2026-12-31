@@ -215,7 +215,7 @@ H.command("cp_food_client", nil, {})
 H.command("cp_seats_client", nil, {})
 H.run(H.now + 100)
 check("r37.3 client: /cp_flights_client, /cp_food_client, /cp_seats_client print the state",
-    H.find("flights: 0%.42%.0: desk known; .- 1 flight%(s%) begun") ~= nil and H.find("food: 0%.39%.0: 6 venues") ~= nil and H.find("seats: 0%.36%.0: %d+ places; seated false") ~= nil)
+    H.find("flights: 0%.42%.1: desk known; .- 1 flight%(s%) begun") ~= nil and H.find("food: 0%.39%.0: 6 venues") ~= nil and H.find("seats: 0%.36%.0: %d+ places; seated false") ~= nil)
 check("r37.3 client: no Lua errors", (H.errors or 0) == 0, H.errors)
 return results
 end

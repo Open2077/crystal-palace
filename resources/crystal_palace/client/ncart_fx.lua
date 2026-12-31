@@ -25,7 +25,7 @@
 --     _browse, _select_destination_and_close, _close). A wrong name is silent in the game -- the log says what was played.
 --
 -- Logged as "[crystal_palace] ncart fx: ..." in the game's Open77 log; /cp_ncart_fx prints the state.
-local VERSION = "0.42.0"
+local VERSION = "0.42.1"
 local NC = CrystalPalace and CrystalPalace.ncart
 local CLK = CrystalPalace and CrystalPalace.clock
 local CFG = (CrystalPalace and CrystalPalace.config and CrystalPalace.config.ncart) or {}

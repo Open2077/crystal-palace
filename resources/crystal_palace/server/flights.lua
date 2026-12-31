@@ -28,7 +28,7 @@ local cfg = CrystalPalace.config
 local fcfg = cfg.flights or {}
 local log, notify, fmtPos = CrystalPalace.log, CrystalPalace.notify, CrystalPalace.fmtPos
 local MONEY = CrystalPalace.money
-local VERSION = "0.42.0"
+local VERSION = "0.42.1"
 
 local DESK = fcfg.desk
 local enabled = fcfg.enabled ~= false and type(DESK) == "table" and type(DESK.x) == "number"

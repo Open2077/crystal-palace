@@ -16,7 +16,7 @@
 -- Pure geometry but for the walking rider's input (Open77.input). Angles in degrees; a car's pose: { x, y, z (its middle at
 -- its props' pivot height), hdg (its nose, atan2 of +x), pitch (nose up), deckX, deckY, deckZ (its middle on the track) }.
 local HOST = CrystalPalace or Ncart
-local RIG = { VERSION = "1.1.0", HOP_UP = 0.01, EYE = 1.62, PITCH_MAX = 80.0 }
+local RIG = { VERSION = "1.2.0", HOP_UP = 0.01, EYE = 1.62, PITCH_MAX = 80.0 }
 HOST.rig = RIG
 
 local rad, deg, sin, cos, sqrt, abs, max, min = math.rad, math.deg, math.sin, math.cos, math.sqrt, math.abs, math.max, math.min
@@ -98,9 +98,10 @@ end
 -- long hitch: a load, the game minimised) it goes to the clock at once, counted.
 RIG.PACE = { GAIN = 0.12, GAIN_HI = 0.35, KNEE = 0.4, MAX = 0.8, EMA = 0.2, DT_MAX = 0.5 }
 function RIG.paceNew() return { T = nil, at = nil, dt = nil, snaps = 0, off = 0.0 } end
---- st: paceNew()'s; Tc: the clock's time (s); now: the game's timer (ms). The paced time, never back
-function RIG.pace(st, Tc, now)
-    local P = RIG.PACE
+--- st: paceNew()'s; Tc: the clock's time (s); now: the game's timer (ms); P: another PACE (RATE: the pull at most this share of
+--- a frame, so a gap after a hitch is caught up without a surge). The paced time, never back
+function RIG.pace(st, Tc, now, P)
+    P = P or RIG.PACE
     if not st.T then st.T, st.at = Tc, now return Tc end
     local dt = (now - st.at) / 1000.0
     st.at = now
@@ -109,7 +110,9 @@ function RIG.pace(st, Tc, now)
     st.dt = st.dt and (st.dt + P.EMA * (dt - st.dt)) or dt
     local T = st.T + st.dt
     local gap = Tc - T
-    T = T + (P.GAIN + (P.GAIN_HI - P.GAIN) * min(1.0, abs(gap) / P.KNEE)) * gap
+    local pull = (P.GAIN + (P.GAIN_HI - P.GAIN) * min(1.0, abs(gap) / P.KNEE)) * gap
+    if P.RATE then pull = max(-P.RATE * st.dt, min(P.RATE * st.dt, pull)) end
+    T = T + pull
     if abs(Tc - T) > P.MAX then
         T = Tc
         st.snaps = st.snaps + 1
@@ -118,6 +121,75 @@ function RIG.pace(st, Tc, now)
     st.T = T
     if abs(Tc - T) > st.off then st.off = abs(Tc - T) end
     return T
+end
+
+--- how much of a shaking a game's frame rate carries (0..1): all from 50 frames a second, none under 24, where it is a jitter.
+--- c: the last one (nil: the first); dt: the frames' smoothed length (s)
+function RIG.calm(c, dt)
+    local k = dt and dt > 0.0 and max(0.0, min(1.0, (1.0 / dt - 24.0) / 26.0)) or 1.0
+    return c and c + 0.08 * (k - c) or k
+end
+
+-- ------------------------------------------------------------------ what a game draws when (r42.1)
+-- A ride gives a game three things a frame: its props' places, the body's place, the view's place and turn on the body.
+-- Open77 (its own measurements: docs/research/webui-media-and-audio.md, Props::FollowLead) draws a prop and the body where
+-- they are put, in the same frame; the view on the body is Open77's own to set, at the start of the next frame: a frame later.
+-- So a ride shows in each frame the place it reckoned in the one before -- the car and the body together, the view's turn
+-- given with the reckoning -- and nothing moves against anything at any speed. (r42 took the props for a frame late: the
+-- rider was a frame's way behind the seat, 4 m in the rocket.) The body's and the view's side is measured on every ride, from
+-- the camera the game drew the last frame with (Open77.camera.view), and followed if a game does it otherwise.
+local LAG_N, LAG_SHARE, LAG_KEEP = 20, 0.75, 4
+function RIG.drawnNew()
+    local function one(use) return { use = use, n = 0, [0] = 0, [1] = 0, [2] = 0, all = { [0] = 0, [1] = 0, [2] = 0 } } end
+    return { frames = {}, eye = one(0), fwd = one(1) }
+end
+--- what was given in this frame: eye (the view's place in the world as given), fwd (the way it looks as given); nil: not told
+function RIG.drawnAdd(d, eye, fwd)
+    local fr = d.frames
+    fr[#fr + 1] = { eye = eye, fwd = fwd }
+    if #fr > LAG_KEEP then table.remove(fr, 1) end
+end
+--- the camera of the last frame (vp: its place, vf: the way it looked) against what was given in the last frames: the frame's own
+--- (0), the one before (1), two before (2). say(what, lag, votes, of): told when the lag in use changes ("body", "view")
+function RIG.drawnLook(d, vp, vf, say)
+    local fr = d.frames
+    local function vote(c, key, v, near, far, what)
+        if not v then return end
+        local best, bestL, second = math.huge, nil, math.huge
+        for l = 0, 2 do
+            local f = fr[#fr - l]
+            local g = f and f[key]
+            local x = g and RIG.d3(v, g) or nil
+            if x then if x < best then second, best, bestL = best, x, l elseif x < second then second = x end end
+        end
+        if not bestL or best > near or second - best < far or second == math.huge then return end
+        c.n, c[bestL], c.all[bestL] = c.n + 1, c[bestL] + 1, c.all[bestL] + 1
+        if c.n < LAG_N then return end
+        local top = c[1] > c[0] and 1 or 0
+        if c[2] > c[top] then top = 2 end
+        if c[top] >= LAG_SHARE * c.n and top ~= c.use then
+            c.use = top
+            if say then say(what, top, c[top], c.n) end
+        end
+        c.n, c[0], c[1], c[2] = 0, 0, 0, 0
+    end
+    vote(d.eye, "eye", vp, 0.12, 0.10, "body")
+    vote(d.fwd, "fwd", vf, 0.0016, 0.0012, "view")
+end
+--- ... in words, for the log
+function RIG.drawnReport(d)
+    local e, f = d.eye.all, d.fwd.all
+    return ("drawn in the frame given / 1 / 2 later: the body's moves %d / %d / %d (in use %d), the view's turns %d / %d / %d (in use %d)"):format(
+        e[0], e[1], e[2], d.eye.use, f[0], f[1], f[2], d.fwd.use)
+end
+--- the way a view looks that is turned by yaw, pitch (degrees) or by a quaternion { x, y, z, w }
+function RIG.forward(yaw, pitch)
+    if type(yaw) == "table" then
+        local x, y, z, w = yaw[1], yaw[2], yaw[3], yaw[4]
+        return { x = 2.0 * (x * y - z * w), y = 1.0 - 2.0 * (x * x + z * z), z = 2.0 * (y * z + x * w) }
+    end
+    local a, b = rad(yaw), rad(pitch or 0.0)
+    return { x = -sin(a) * cos(b), y = cos(a) * cos(b), z = sin(b) }
 end
 
 -- ------------------------------------------------------------------ standing up and walking in the car

@@ -40,7 +40,7 @@
 -- #245 is not in it): riders are hidden from the others for the ride, as in r30..r41 -- said once in the log.
 -- Every step of every ride is logged as "[crystal_palace] ncart: ride #n ..." with the player, the stations and the
 -- reasons; /cp_ncart prints the trains, the rides and the counts.
-local VERSION = "0.42.0"
+local VERSION = "0.42.1"
 local cfg = CrystalPalace.config
 local ncfg = cfg.ncart or {}
 local log, notify, fmtPos = CrystalPalace.log, CrystalPalace.notify, CrystalPalace.fmtPos

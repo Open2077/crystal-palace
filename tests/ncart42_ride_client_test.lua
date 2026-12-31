@@ -1,8 +1,8 @@
 -- crystal_palace client: whole NCART rides as the game draws them (r42: client/ncart.lua with client/ncart_rig.lua and
 -- shared/ncart.lua). Run by run_tests.py after harness.lua and shared/station.lua. The stand-in is a small engine that draws
--- a frame as the owner's game (Cyberpunk 2.51) does: the body where this game's teleport put it in the same frame, the props
--- and the riders' frames where they were put the frame BEFORE, a camera on the body from the body's own pose, its place and
--- its turn on it. What is measured is what a player sees: the view's eye and its axes in the frame of the car as drawn. In a
+-- a frame in the order Open77 and the game do (r42.1): Open77's tick takes the view's place and turn on the body, and the riders'
+-- frames, as set until the frame before, then the scripts run, then the picture: the body and the props where the scripts have just
+-- put them. What is measured is what a player sees: the view's eye and its axes in the frame of the car as drawn. In a
 -- car that runs, turns and climbs they must not move at all -- in the seat, in the aisle, at the front window and standing --
 -- and the other riders' frames must sit in the car as drawn; the view behind the train must move evenly.
 -- NCART42_MODE: nil (Open77 with framed placements), "noframes" (the owner's Open77 of December: none) or "noself" (a game
@@ -100,7 +100,9 @@ Open77 = {
         deactivate = function() view.held, view.active = false, nil view.deactivations = view.deactivations + 1 return true end,
         destroy = function(id) cams[id] = nil if view.active == id then view.held, view.active = false, nil end return true end,
         cameras = function() return { held = view.held, holder = view.held and "crystal_palace" or nil, activeCamera = view.active } end,
-        view = function() return view.eye and { position = copy(view.eye) } or nil end,
+        view = function()
+            return view.eye and { position = copy(view.eye), forward = { x = view.R[1][2], y = view.R[2][2], z = view.R[3][2] } } or nil
+        end,
     },
 }
 if MODE ~= "noframes" then
@@ -153,14 +155,13 @@ local function angle(a, b) return math.deg(math.acos(math.max(-1, math.min(1, a[
 
 --- one frame of the game, ms long: the scripts, then the draw
 local function frame(ms)
-    H.frame(ms)
-    for _, p in pairs(props) do p.drawn, p.prev = p.prev, copy(p.set) end
     for k in pairs(framesDrawn) do if not frames[k] then framesDrawn[k] = nil end end
-    for k, f in pairs(frames) do
-        local d = framesDrawn[k] or {}
-        framesDrawn[k] = { drawn = d.prev, prev = copy(f) }
-    end
+    for k, f in pairs(frames) do framesDrawn[k] = { drawn = copy(f) } end
+    for _, c in pairs(cams) do c.shown = { off = c.off, rot = c.rot, pos = c.pos, attached = c.attached } end
+    H.frame(ms)
+    for _, p in pairs(props) do p.drawn = copy(p.set) end
     local c = view.active and cams[view.active]
+    c = c and c.shown
     if not c then view.eye, view.R = nil, nil return end
     if c.attached then
         local B = rot(body.yaw)
@@ -168,7 +169,7 @@ local function frame(ms)
         view.eye = { x = body.x + o[1], y = body.y + o[2], z = body.z + o[3] }
         view.R = mul(B, rot(c.rot.yaw, c.rot.pitch, c.rot.roll))
     else
-        view.eye, view.R = copy(c.pos), rot(c.rot.yaw, c.rot.pitch, c.rot.roll)
+        if c.pos then view.eye, view.R = copy(c.pos), rot(c.rot.yaw, c.rot.pitch, c.rot.roll) end      -- (just let go of the body: as it stood)
     end
 end
 --- ms of the game at a low frame rate, nobody measuring
@@ -305,7 +306,7 @@ end
 
 pass(1000)
 check("r42 ride: the start line: the riders " .. (MODE == "noframes" and "unseen by each other (an Open77 without frames)" or "seen in the cars"),
-    H.find("ncart: 0%.42%.0: 4 lines, 24 stations; trains as this game's props; the riders " .. (MODE == "noframes"
+    H.find("ncart: 0%.42%.1: 4 lines, 24 stations; trains as this game's props; the riders " .. (MODE == "noframes"
     and "unseen by each other %(this Open77 has no frames%)" or "seen in the cars %(Open77%.frames%)")) ~= nil)
 
 if MODE == nil then
@@ -346,6 +347,7 @@ for _ = 1, 40 do frame(16) end
 seatOk(true)
 for _ = 1, 40 do frame(16) end
 toView(2)
+frame(16) frame(16)
 check("r42 ride: the rider's own body seen from the aisle, sitting in its seat (not in the seat's own view, whose eyes it has)",
     puppet.visible == true and cams[view.active].body == true)
 local m = rideThrough(sch, 2)
@@ -453,6 +455,7 @@ sch = start("NC5", "NC15", 5)
 for _ = 1, 40 do frame(16) end
 seatOk(true)
 toView(4)
+frame(16) frame(16)
 local minD, maxD, offLook, onRail = math.huge, 0, 0, 0
 m = rideThrough(sch, 4, { dt = 33, each = function(i)
     local r = S.ride
@@ -521,7 +524,7 @@ check("r42 ride: ...V keeps the view while up (said in the log)", S.ride.view ==
 local seenY, seenX, outAt = { math.huge, -math.huge }, 0, 0
 local keysAt = { "W", "D", "S", "A" }
 m = rideThrough(sch, 1, { at = function()
-    local w = S.ride.walkPrev or S.ride.walk
+    local w = S.ride.walkShown or S.ride.walkPrev or S.ride.walk        -- (the walker's place told a frame ago: what the view shows now)
     return { w.x, w.y, 1.62 + 0.10 }
 end, each = function(i)
     local r = S.ride
@@ -536,14 +539,14 @@ end, each = function(i)
     seenX = math.max(seenX, math.abs(r.walk.x))
     local cx, cy = NC.walkClamp(r.walk.x, r.walk.y)
     if math.abs(cx - r.walk.x) + math.abs(cy - r.walk.y) > 1e-6 then outAt = outAt + 1 end
-    r.walkPrev = { x = r.walk.x, y = r.walk.y }
+    r.walkShown, r.walkPrev = r.walkPrev, { x = r.walk.x, y = r.walk.y }
 end })
 input.down = {}
 local toldSpots = 0
 for _, e in ipairs(sent) do if e.name == "crystal_palace:ncart:stand" and e.payload.id == rideN then toldSpots = toldSpots + 1 end end
-check(("r42 ride: walking about the running car the whole way: the eye at the walker's own place in the car as drawn (at most %.3f m: a "
-    .. "frame's step), on its floor, never off it (%.1f m of its length walked)"):format(m.eyeMax, seenY[2] - seenY[1]), not m.lost and m.jumps == 0
-    and m.eyeMax < 0.14 and outAt == 0 and seenY[2] - seenY[1] > 6.0, { eye = m.eyeMax, out = outAt, x = seenX, y0 = seenY[1], y1 = seenY[2], jumps = m.jumpAt })
+check(("r42 ride: walking about the running car the whole way: the eye at the walker's own place in the car as drawn (at most %.3f m), "
+    .. "on its floor, never off it (%.1f m of its length walked)"):format(m.eyeMax, seenY[2] - seenY[1]), not m.lost and m.jumps == 0
+    and m.eyeMax < 0.003 and outAt == 0 and seenY[2] - seenY[1] > 6.0, { eye = m.eyeMax, out = outAt, x = seenX, y0 = seenY[1], y1 = seenY[2], jumps = m.jumpAt })
 check("r42 ride: ...the server told each time they stop somewhere else (not every step)", toldSpots > 3 and toldSpots < 120, toldSpots)
 press("cp_ncart_stand")
 frame(16) frame(16) frame(16)
@@ -622,11 +625,11 @@ rideThrough(sch, 1, { dt = 50, each = function(i)
     if r.pose.link then
         nLeft = nLeft + 1
         local q = frames["car:PL1:1"]
-        if q == nil or q.z < NC.lines.PL.z - 250 then gone = gone + 1 end
+        if q == nil or q.z < NC.lines.PL.z - 250 then gone = gone + 1 end        -- (told: drawn a frame later)
     end
 end })
 check("r42 ride: by the train elevator: the riders of the same car stay in it all the way; those of the train it left are out of sight",
-    okOwn and nLeft > 500 and gone == nLeft, { own = okOwn, left = nLeft, gone = gone })
+    okOwn and nLeft > 500 and gone >= nLeft - 1, { own = okOwn, left = nLeft, gone = gone })
 finish()
 
 -- 8. black over the start and the end (this Open77 has no screen transitions)

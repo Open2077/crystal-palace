@@ -160,7 +160,7 @@ TriggerEvent("onResourceStart", "crystal_palace")
 H.run(H.now + 100)
 local D = cfg.flights.desk
 check("r37.3 flights: the start line (the desk, the classes, the money's source)",
-    H.find("flights 0%.42%.0: the Orbital Air desk at %-3564%.8 384%.0 32%.9 %(E within 2%.6 m%): Economy 250, Business 750, First Class 2000; paid from opx_infinity's accounts: Eddies %(EDDIES%) or Bank %(BANK%)") ~= nil)
+    H.find("flights 0%.42%.1: the Orbital Air desk at %-3564%.8 384%.0 32%.9 %(E within 2%.6 m%): Economy 250, Business 750, First Class 2000; paid from opx_infinity's accounts: Eddies %(EDDIES%) or Bank %(BANK%)") ~= nil)
 
 -- 1. every game asks where the desk is
 P[1] = { pos = { x = D.x + 20, y = D.y, z = D.z }, bucket = 0 }
@@ -316,7 +316,7 @@ check("r42 flights: a passenger who leaves the server in flight is refunded (by 
 H.command("cp_flights", 0, {})
 H.run(H.now + 100)
 check("r37.3 flights: /cp_flights prints the bookings and the last flights",
-    H.find("flights 0%.42%.0: on; the desk at .-; %d+ menus, 7 booked, 2 arrived, %d+ refused, 1 failed, 3 refunded") ~= nil, { select(2, H.find("flights 0%.42%.0: on; the desk")) })
+    H.find("flights 0%.42%.1: on; the desk at .-; %d+ menus, 7 booked, 2 arrived, %d+ refused, 1 failed, 3 refunded") ~= nil, { select(2, H.find("flights 0%.42%.1: on; the desk")) })
 check("r37.3 flights: no Lua errors", (H.errors or 0) == 0, H.errors)
 return results
 end

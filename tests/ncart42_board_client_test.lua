@@ -139,7 +139,7 @@ local function truth(sid, k, t)
     return w <= 25 and 2 or 1, w
 end
 
-check("r42 board: the start line (the boards show the trains' times)", H.find("ncart board: 0%.42%.0: the stations' boards show the trains' times") ~= nil)
+check("r42 board: the start line (the boards show the trains' times)", H.find("ncart board: 0%.42%.1: the stations' boards show the trains' times") ~= nil)
 check("r42 board: every station has its boards in the world: two on its platform, a third in a penthouse hall", (function()
     local n2, n3 = 0, 0
     for sid, st in pairs(N.stations) do
@@ -311,7 +311,7 @@ local made, live = BD.made, 0
 for _, p in pairs(props) do if KIND[p.model] then live = live + 1 end end
 check("r42 board: the strips are few and go along from station to station (no more than 40 made for every board of the palace)", made <= 40 and live == made, { made = made, live = live })
 H.commands.cp_ncart_board.fn(0, {})
-check("r42 board: /cp_ncart_board says what the boards show", H.find("ncart board: 0%.42%.0: live at NC%d+ %(board 1: A [A-Z ]+ %d+:%d%d, B [A-Z ]+ %d+:%d%d") ~= nil)
+check("r42 board: /cp_ncart_board says what the boards show", H.find("ncart board: 0%.42%.1: live at NC%d+ %(board 1: A [A-Z ]+ %d+:%d%d, B [A-Z ]+ %d+:%d%d") ~= nil)
 player.x, player.y, player.z = -1400, 120, 20
 H.run(H.now + 3000)
 live = 0

@@ -47,12 +47,10 @@ Ncart.config = {
         outsideM = 60.0,           -- a train this close is heard outside (and until 20 m further) ...
         doorsM = 25.0,             -- ... its doors this close
     },
-    viewSync = 1,                  -- 1.1.2: the view in the car against the car as this game draws it. The car's props
-                                   -- show a frame after they are placed, the body's move (and the view on it) in the frame
-                                   -- it is made: 1 = the body put where the car was placed the frame before (the car as
-                                   -- drawn: in step), 2 = both on the same frame's pose (1.1.0 and 1.1.1: the car shook
-                                   -- round the rider while the city slid by smoothly), 3 = the car put where the body was
-                                   -- the frame before. /ncart_sync 1..3 changes it on one game, to try on a PC
+    viewSync = 1,                  -- 1.2.1: the view in the car against the car as the game draws it: 1 = the car's props and
+                                   -- the body (with the view on it) are drawn in the frame they are put: both at one place,
+                                   -- the rider still in the seat at any speed and frame rate; 2 = the car's props taken for a
+                                   -- frame late (1.1.2 to 1.2.0). /ncart_sync 1 | 2 changes it on one game, to try on a PC
 
     -- the riders seen in their seats by everyone (an Open77 with framed placements -- Open77.frames -- on the server and
     -- in the games; on an older one riders are hidden from the others for the ride, as in 1.0)

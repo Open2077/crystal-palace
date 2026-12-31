@@ -22,7 +22,7 @@
 -- Logged as "[crystal_palace] ncart board: ..." in the game's Open77 log: the start line, a station's boards coming alive
 -- (what they show, on which clock, how many strips), going in, a strip refused (once a minute), a summary every 10 minutes;
 -- /cp_ncart_board prints what each board shows now.
-local VERSION = "0.42.0"
+local VERSION = "0.42.1"
 local NC = CrystalPalace and CrystalPalace.ncart
 local PR = type(Open77) == "table" and Open77.props or nil
 local BL = NC and NC.layout and NC.layout.board                -- the windows (layout.ncart.board)

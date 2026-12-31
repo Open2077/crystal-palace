@@ -16,7 +16,7 @@
 Ncart = Ncart or {}
 local cfg = Ncart.config or {}
 local lcfg = cfg.landing or {}
-local VERSION = "1.2.0"
+local VERSION = "1.2.1"
 
 local function log(fmt, ...)
     local ok, line = pcall(string.format, fmt, ...)

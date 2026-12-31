@@ -6,7 +6,7 @@
 -- No game mod of its own: the trains and the car's interior are the game's own models. The departure boards in the stations'
 -- halls are the world package open77_ncart_city's (optional: without it on the server everything else works as it is).
 resource "open77_ncart"
-version "1.2.0"
+version "1.2.1"
 auto_start true
 
 -- the settings, the network and its timetable: both sides

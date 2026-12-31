@@ -18,7 +18,7 @@
 -- r42: a server that runs open77_ncart (this system as a resource of its own, further on: its smoother rides, its stations'
 -- departure boards) has its trains instead: this copy stands back while that resource runs -- no trains, no card, no rides,
 -- each game told with the clock (server/clock.lua) and at once when it starts or stops.
-local VERSION = "0.42.0"
+local VERSION = "0.42.1"
 local cfg = CrystalPalace.config
 local ccfg = cfg.city or {}
 local log, notify, fmtPos = CrystalPalace.log, CrystalPalace.notify, CrystalPalace.fmtPos

@@ -25,7 +25,7 @@
 -- with config boards = false.
 -- Logged as "[open77_ncart] boards: ...": the start line, a station's boards coming alive (what they show, on which clock,
 -- how many strips), going in, a strip refused (once a minute); /ncart_boards prints what each board shows now.
-local VERSION = "1.2.0"
+local VERSION = "1.2.1"
 local CC = Ncart and Ncart.city
 local BL = Ncart and Ncart.boardData
 local CLK = Ncart and Ncart.clock

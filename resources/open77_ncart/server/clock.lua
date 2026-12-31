@@ -7,7 +7,7 @@
 -- every SUMMARY_MS when anything was asked. 1.2.0: the answer also says whether the stations' boards are in the world (the
 -- package open77_ncart_city runs on this server): only then do the games show the times on them (client/boards.lua).
 local log = Ncart.log
-local VERSION = "1.2.0"
+local VERSION = "1.2.1"
 local SUMMARY_MS = 600000
 
 local lastAsk, seen = {}, {}

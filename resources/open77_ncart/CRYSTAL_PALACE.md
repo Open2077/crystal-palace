@@ -1,6 +1,6 @@
 # open77_ncart in the Crystal Palace
 
-This is open77_ncart 1.2.0, copied from its own repository (open77-ncart, commit 48c7658) by `deploy/tools/vendor_ncart.py`:
+This is open77_ncart 1.2.1, copied from its own repository (open77-ncart, commit f4fe733) by `deploy/tools/vendor_ncart.py`:
 NCART in Night City as a resource of its own, with its stations' departure boards beside it (`open77_ncart_city`, an NCWE
 world package). Three of its settings (`shared/config.lua`) differ here, where the palace runs too:
 

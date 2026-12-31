@@ -6,7 +6,7 @@
 -- up); then the flight itself: the rocket ride, seen from inside (r42: client/rocket.lua, which the server starts). A game that
 -- cannot fly it is taken aboard a shuttle docked at the palace straight away and sat down there (E stands up). Logged as
 -- "[crystal_palace] flights: ..." in the game's Open77 log: every step, every refusal; /cp_flights_client prints the state.
-local VERSION = "0.42.0"
+local VERSION = "0.42.1"
 local SCAN_MS = 300
 local REACH = 2.6
 local AN = type(Open77) == "table" and Open77.anchors or nil

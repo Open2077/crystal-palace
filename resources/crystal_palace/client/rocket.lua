@@ -14,11 +14,18 @@
 --   * at the dock the cabin that flew coincides with the one that is docked: the hatch opens, E stands the rider up in the
 --     aisle of the docked cabin; down on the mount E steps out into the terminal. E twice in the flight skips to its end.
 -- Other games near the pad see the launches and the landings (crystal_palace:rocket:flights): the ship, its fire, its smoke.
--- As in client/ncart.lua: the props show a frame after they are placed, so the body goes where the cabin was put the frame
--- before (the view sits still in the cabin as drawn); the ride's time is paced (client/ncart_rig.lua).
+-- r42.1 (the owner, 2026-12-30: "im falling down to other seats when i take off in rocket make sure it anchors me to seat",
+-- "also make sure the rocket ride is smooth all through"). What this game draws when (Open77's own measurements,
+-- docs/research/webui-media-and-audio.md and Props::FollowLead, and this ride's log): a prop where it was put, in the same
+-- frame; a body moved by travel.teleport too; the turn of a view on a body a frame later. r42 took the props for a frame late
+-- and put the rider where the cabin had been the frame before: a frame's flight behind their seat, 4 m at full thrust. Now
+-- each frame shows the place reckoned in the frame before -- the cabin, the ship and the rider together, the view's turn
+-- given a frame ahead -- so the seat holds at any speed and any frame rate. The view's side of it is measured as the ship
+-- flies and followed if a game draws it otherwise. The time is paced (client/ncart_rig.lua), after a hitch it catches up
+-- gently, and the shaking is a slow rumble that fades out at a low frame rate.
 -- Logged as "[crystal_palace] rocket: ..." in the game's Open77 log: every step, every refusal, what the ride looked like
 -- (every 10 s and as a whole); /cp_rocket_client prints the state.
-local VERSION = "0.42.0"
+local VERSION = "0.42.1"
 local DOC = "ui/rocket.rml"
 local VIEWS = { "THE WINDOW", "THE AISLE", "OUTSIDE" }
 local EYE_UP = 1.62                    -- the body's feet this far under the view
@@ -30,6 +37,7 @@ local DRAW_WAIT_MS = 5000              -- ... and is waited for this long
 local REVEAL_MAX = 6.0                 -- over the jump the picture stays veiled up to this much longer while the cabin is not drawn
 local HOLD_FROM, HOLD_TO = 0.05, 1.9   -- after the jump the body stands still this long (s): the game brings the place in
 local HOLD_MS = 200                    -- ... put back on its place this often
+local PACE = { GAIN = 0.05, GAIN_HI = 0.05, KNEE = 1.0, MAX = 4.0, EMA = 0.15, DT_MAX = 0.25, RATE = 0.15 }     -- (RIG.pace: at most 15 % faster or slower)
 local TM_EVERY_MS = 10000
 local SEE_R = 2600.0                   -- others see a launch or a landing this close to the pad
 local SMOKE_MS = 350
@@ -350,7 +358,7 @@ end
 --- where the view stands with the ship at pose p (world), and how it is turned (a quaternion): t is the flight's time (the shaking's)
 local function standAt(r, p, t)
     local lk = r.look or { yaw = 0.0, up = 0.0 }
-    local k = p.shake or 0.0
+    local k = (p.shake or 0.0) * (r.calm or 1.0)
     local v = r.view
     if v == 3 and r.outOk then
         local x, y, z, yaw, up = RK.chase(p)
@@ -427,24 +435,30 @@ end
 
 -- ------------------------------------------------------------------ what a flight looked like (the log)
 local function tmNew()
-    return { n = 0, frameMax = 0, slow = 0, offMax = 0.0, offN = 0, stepMax = 0.0, turnMax = 0.0, since = nowMs(), paceOff = 0.0 }
+    return { n = 0, frameMax = 0, slow = 0, offMax = 0.0, offSum = 0.0, offN = 0, stepMax = 0.0, turnMax = 0.0, since = nowMs(), paceOff = 0.0 }
 end
 local function tmReport(r, final)
     local m = final and r.tmAll or r.tm
     if m.n == 0 then return end
-    log("flight #%s: %s: %d frame(s), the longest %d ms, %d over 100 ms; the view at most %.2f m from where it was put (%d looked at), "
-        .. "its largest step %.1f m a frame; the ship turned at most %.1f degrees a second; the paced time at most %.0f ms off the "
-        .. "clock; view %s, looked round %.0f degrees", tostring(r.id), final and "the whole flight" or ("the last %.0f s"):format((nowMs() - m.since) / 1000),
-        m.n, m.frameMax, m.slow, m.offMax, m.offN, m.stepMax, m.turnMax, m.paceOff * 1000, VIEWS[r.view], r.look and r.look.turned or 0.0)
+    log("flight #%s: %s: %d frame(s), the longest %d ms, %d over 100 ms; the drawn eye at most %.3f m off its place in the cabin (%.3f m on average, "
+        .. "%d looked at), the ship's largest step %.1f m a frame; it turned at most %.1f degrees a second; the paced time at most %.0f ms off the "
+        .. "clock; view %s, looked round %.0f degrees; %s; props %s", tostring(r.id), final and "the whole flight" or ("the last %.0f s"):format((nowMs() - m.since) / 1000),
+        m.n, m.frameMax, m.slow, m.offMax, m.offN > 0 and m.offSum / m.offN or 0.0, m.offN, m.stepMax, m.turnMax, m.paceOff * 1000, VIEWS[r.view],
+        r.look and r.look.turned or 0.0, RIG.drawnReport(r.drawn),
+        S.propsLate and "taken for a frame late (/cp_rocket_sync 2)" or "in their own frame")
     if not final then r.tm = tmNew() end
 end
+--- which of the last frames' moves and turns the game drew (Open77.camera.view: the camera of the frame before this one), and
+--- how far the drawn eye was off its seat in the cabin as put there
 local function measure(r, C, p, t, fms, gap)
-    local vp = nil
+    local vp, vf = nil, nil
     if type(C.view) == "function" then
         local ok, v = pcall(C.view)
         vp = ok and type(v) == "table" and type(v.position) == "table" and type(v.position.x) == "number" and v.position or nil
+        vf = vp and type(v.forward) == "table" and type(v.forward.x) == "number" and v.forward or nil
     end
-    local e = r.eyeWas
+    local telling = vp and r.seatAt and (r.quiet or 0) <= 0
+    local off = telling and RIG.d3(vp, r.seatAt) or nil
     for _, m in ipairs({ r.tm, r.tmAll }) do
         m.n = m.n + 1
         m.frameMax = math.max(m.frameMax, fms)
@@ -456,13 +470,18 @@ local function measure(r, C, p, t, fms, gap)
             m.turnMax = math.max(m.turnMax, (math.abs(RK.wrap180(p.pitch - q.pitch)) + math.abs(RK.wrap180(p.yaw - q.yaw)) * math.cos(math.rad(p.pitch))) / dt)
             m.stepMax = math.max(m.stepMax, math.sqrt((p.x - q.x) ^ 2 + (p.y - q.y) ^ 2 + (p.z - q.z) ^ 2))
         end
-        if vp and e and (r.quiet or 0) <= 0 then
-            m.offN = m.offN + 1
-            m.offMax = math.max(m.offMax, math.sqrt((vp.x - e.x) ^ 2 + (vp.y - e.y) ^ 2 + (vp.z - e.z) ^ 2))
+        if off then
+            m.offN, m.offSum = m.offN + 1, m.offSum + off
+            m.offMax = math.max(m.offMax, off)
         end
     end
+    if telling then
+        RIG.drawnLook(r.drawn, vp, vf, function(what, lag, votes, of)
+            log("flight #%s: this game draws the %s %s (%d of %d frames that tell): followed", tostring(r.id), what == "body" and "body's move" or "view's turn",
+                lag == 0 and "in the frame it is given" or ("%d frame(s) later"):format(lag), votes, of)
+        end)
+    end
     r.quiet = math.max(0, (r.quiet or 0) - 1)
-    r.eyeWas = r.eye
 end
 
 -- ------------------------------------------------------------------ the strip's words
@@ -522,8 +541,9 @@ end
 
 local function frame(r, C, TV)
     local Tc = clockT(r)
-    local t = RIG.pace(r.pace, Tc, nowMs())
+    local t = RIG.pace(r.pace, Tc, nowMs(), PACE)
     local p = RK.at(r.dir, t)
+    r.calm = RIG.calm(r.calm, r.pace.dt)                       -- (the shaking: none at a low frame rate, where it is a jitter)
     local fms = nowMs() - (r.frameAt or nowMs())
     r.frameAt = nowMs()
     -- outside only where the ship is alone (at the dock another lies in its place)
@@ -551,9 +571,10 @@ local function frame(r, C, TV)
             ("put at %.0f %.0f %.0f"):format(p.x, p.y, p.z))
     end
     measure(r, C, p, t, fms, Tc - t)
-    -- the props where the ship is now; the body and the view where the props were put the frame before (drawn now)
-    local q = r.lastP or p
-    local ex, ey, ez, turn
+    -- this frame shows q, the place reckoned in the frame before: the cabin, the ship and the rider there, the view turned for
+    -- it already; the turn given now is p's, drawn with it in the next frame
+    local q, qt = r.lastP or p, r.lastP and r.t or t
+    local ex, ey, ez, turn, _
     if t >= J + HOLD_FROM and t < J + HOLD_TO then            -- behind the veil: standing still where the ship comes out of it
         if not r.heldAt then r.heldP = RK.at(r.dir, J + HOLD_TO + 0.1) end
         ex, ey, ez, turn = standAt(r, r.heldP, t)
@@ -561,18 +582,28 @@ local function frame(r, C, TV)
             r.heldAt = nowMs()
             bodyPut(r, TV, ex, ey, ez)
         end
-        p = r.heldP
+        p, q = r.heldP, r.heldP
         if r.quiet < 3 then r.quiet = 3 end
     else
         r.heldAt = nil
-        ex, ey, ez, turn = standAt(r, q, t)
+        -- (a game that draws a body's move a frame later gets it a frame earlier; one that draws the turn at once gets q's)
+        local late = r.drawn.eye.use >= 1
+        ex, ey, ez = standAt(r, late and p or q, late and t or qt)
         if not r.stopBody then bodyPut(r, TV, ex, ey, ez) end
+        local soon = r.drawn.fwd.use == 0
+        _, _, _, turn = standAt(r, soon and q or p, soon and qt or t)
     end
     camTurn(r, C, turn)
-    cabinPut(r.cabin, p)
+    local props = S.propsLate and p or q                      -- (/cp_rocket_sync 2: a game that draws props a frame late)
+    cabinPut(r.cabin, props)
     local outside = r.view == 3 and r.outOk
-    shipPut(r.out, p, not outside)
-    if outside then smoke(r.out, p) end
+    shipPut(r.out, props, not outside)
+    if outside then smoke(r.out, q) end
+    -- what was given in this frame, for the next one's look at what was drawn; seatAt: the eye's place in the cabin shown now (q's:
+    -- a game that draws props a frame late shows what it was given in the frame before, that is q again)
+    local sx, sy, sz = standAt(r, q, qt)
+    r.seatAt = { x = sx, y = sy, z = sz }
+    RIG.drawnAdd(r.drawn, not r.stopBody and { x = ex, y = ey, z = ez } or nil, RIG.forward(turn))
     if FR then
         local ok, done, why = pcall(FR.set, RK.frameName(r.key), { x = p.x, y = p.y, z = p.z, yaw = p.yaw, pitch = p.pitch, roll = p.roll })
         if not ok or done == false then failed("the cabin's frame for its riders", ok and why or done) end
@@ -683,14 +714,14 @@ local function flightOn(r)
         d == nil and "this game cannot say whether they are drawn" or d and "all drawn" or "NOT all drawn", nowMs() - t0)
     if S.ride ~= r then return false, "ended before it began" end
     r.byClock = CLK ~= nil and type(CLK.synced) == "function" and CLK.synced() == true
-    r.pace, r.tm, r.tmAll, r.look = RIG.paceNew(), tmNew(), tmNew(), RIG.lookNew(nowMs())
+    r.pace, r.tm, r.tmAll, r.look, r.drawn = RIG.paceNew(), tmNew(), tmNew(), RIG.lookNew(nowMs()), RIG.drawnNew()
     r.view, r.outOk, r.quiet = S.view, true, 6
     local t = clockT(r)
     local p = RK.at(r.dir, t)
     r.outOk = not RK.nearDock(p)
     cabinPut(r.cabin, p)
     shipPut(r.out, p, true)
-    r.lastP = p
+    r.lastP, r.t = p, t
     if r.dir == "down" then sky(true, "the flight begins at the palace") end
     local x, y, z, q = standAt(r, p, t)
     if not bodyPut(r, TV, x, y, z) then return false, "this game's move of the body refused: " .. tostring(r.tpWhy) end
@@ -905,6 +936,12 @@ if type(RegisterCommand) == "function" then
             .. "refused); screen %s; keys E %s, V %s", VERSION, r and ("flight #%s %s, %.1f s, view %s, %s"):format(tostring(r.id), r.dir, r.t or 0.0, VIEWS[r.view],
             r.arrived and "arrived" or (r.cam and "flying" or "boarding")) or "no flight", S.stats.rides, S.stats.seen, (function() local n = 0 for _ in pairs(S.seen) do n = n + 1 end return n end)(),
             S.stats.props, S.stats.propFails, S.stats.smoke, S.stats.smokeFails, S.stats.sounds, S.stats.soundFails, ui and "made" or tostring(uiWhy or "not needed yet"), keyE, keyV)
+    end, false)
+    -- /cp_rocket_sync 1 | 2: the cabin's props taken for drawn in the frame they are put (1), or a frame later (2, as r42 did)
+    RegisterCommand("cp_rocket_sync", function(_, args)
+        local n = tonumber(type(args) == "table" and args[1] or nil)
+        if n == 1 or n == 2 then S.propsLate = n == 2 end
+        log("the cabin's props are taken for drawn %s (/cp_rocket_sync 1 | 2)", S.propsLate and "a frame after they are put (2)" or "in the frame they are put (1)")
     end, false)
 end
 

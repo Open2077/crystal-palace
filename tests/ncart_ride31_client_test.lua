@@ -207,10 +207,10 @@ local still0 = #tps
 H.run(H.now + 3000)
 check("r31 ride31: while the train stands at a stop the body is left still (no moves: the game brings new entities in)",
     s1 ~= nil and #tps == still0, { stop = s1, moves = #tps - still0 })
-check("r31 ride31: the measures every 10 s: the body moved with the car, the drawn view on it (0.00 m off), the game's move of "
-    .. "the same frame", H.find("ride #51: the body over the last 1%d s: %d+ frame%(s%), moved with the car in %d+, standing in %d+, 0 "
-    .. "move%(s%) refused; the drawn view against the car: at most 0%.00 m off %(on average 0%.00 m, 0 frame%(s%) over 0%.25 m%); the "
-    .. "move the game drew: the same frame's %d+") ~= nil)
+check("r31 ride31: the measures every 10 s: the body moved with the car, the drawn eye in its place in it (0.00 m off), the body's moves "
+    .. "drawn in their own frame", H.find("ride #51: the body over the last 1%d s: %d+ frame%(s%), moved with the car in %d+, standing in %d+, 0 "
+    .. "move%(s%) refused; the drawn eye against its place in the car: at most 0%.00%d m off %(on average 0%.00%d m, 0 frame%(s%) over 0%.25 m%); "
+    .. "drawn in the frame given / 1 / 2 later: the body's moves [1-9]%d* / 0 / 0 %(in use 0%)") ~= nil)
 -- r34: a frame the game drew a metre and a half off the car: told (what the ride was doing then)
 for _ = 1, 400 do
     if NC.trainAt(sch.legs[1].line, sch.legs[1].k, nowT()).state ~= "dwell" then break end
@@ -222,14 +222,14 @@ H.run(H.now + 600)
 check("r34 ride31: a frame drawn a metre or more off the car is told (the leg, the view, the frame's time)",
     H.find("ride #51: a frame 1%.50 m off the car %(1 of at most 6 said%): [%d.]+ s into the ride, leg 1 %(line%), view a seat, this "
     .. "frame %d+ ms") ~= nil)
--- the game draws the body's move a frame later: the car's props follow that move
+-- the game draws the body's move a frame later: it is given its move a frame earlier (r42.1)
 ENG.delay = 1
 for _ = 1, 200 do
-    if H.find("ride #51: the game draws the body's move of the frame before") then break end
+    if H.find("ride #51: this game draws the body's move 1 frame%(s%) later") then break end
     H.run(H.now + 250)
 end
-check("r31 ride31: a game that draws the move a frame later: found (logged), the car's props put by that move",
-    H.find("ride #51: the game draws the body's move of the frame before %(%d+ of %d+ frames%): the car's props follow that move now") ~= nil)
+check("r31 ride31: a game that draws the move a frame later: found and followed (logged)",
+    H.find("ride #51: this game draws the body's move 1 frame%(s%) later %(%d+ of %d+ frames that tell%): followed") ~= nil)
 -- the game refuses the moves: three in a row, the server moves the body from then on (told), the view into the world
 ENG.refuse = true
 H.run(H.now + 3000)
@@ -378,7 +378,7 @@ check("r34 ride31: ...the view's place on the body never moves while the train r
 H.run(H.now + 8000)
 check("r34 ride31: ...and the drawn view stays on the car though the game takes the view's moves a frame late (the measures: "
     .. "0.00 m off)", H.find("ride #54: the body over the last 1%d s: %d+ frame%(s%), moved with the car in %d+, standing in %d+, 0 "
-    .. "move%(s%) refused; the drawn view against the car: at most 0%.0%d m off") ~= nil)
+    .. "move%(s%) refused; the drawn eye against its place in the car: at most 0%.0%d%d m off") ~= nil)
 deliver("crystal_palace:ncart:release", { id = 54, why = "arrived", place = true })
 H.run(H.now + 800)
 deliver("crystal_palace:ncart:ride", { op = "end", id = 54, why = "arrived" })

@@ -39,8 +39,8 @@
 --     available (2.51).
 -- Logged as "[crystal_palace] ncart: ..." in the game's Open77 log: the start line, the trains coming out and going in,
 -- the prompt, the list, every ride, every failure (at most once a minute each); /cp_ncart_client prints the state,
--- /cp_ncart_sync 1..3 changes how the view keeps step with the car (config ncart.viewSync).
-local VERSION = "0.42.0"
+-- /cp_ncart_sync 1 | 2 changes how the view keeps step with the car (config ncart.viewSync).
+local VERSION = "0.42.1"
 local NEAR_M = 170.0              -- the trains come out this close to a station's boarding point ...
 local FAR_M = 200.0               -- ... and go in beyond this
 local TRAIN_R = 260.0             -- a train's props exist while its middle is this close to the player
@@ -156,16 +156,23 @@ local function carsAway(T)
     end
 end
 
---- a train's props at its units' places -- a unit's put away (t.away) PARK_DOWN under it -- and its cars' frames
+--- a train's props at its units' places -- a unit's put away (t.away) PARK_DOWN under it -- and its cars' frames. Tn: the time
+--- the next frame will show (r42.1: Open77 puts the riders where their car's frame was given, a frame later than the car's props)
 local moveTrain
-moveTrain = function(key, lineId, s, T)
+moveTrain = function(key, lineId, s, T, Tn)
     local t = S.trains[key]
     local z = NC.lines[lineId].z
     local at = {}
+    if FR and not Tn and T then                               -- (seen from the ground: this frame's length again)
+        Tn = T + math.max(0.0, math.min(0.1, T - (t.T or T)))
+        t.T = T
+    end
+    local sn = FR and Tn and Tn ~= T and NC.trainAt(lineId, t.k, Tn).s or s
     for u = 0, NC.units - 1 do
         local mx, my, hdg, px, py, yaw = NC.unitAt(lineId, s, u, t.k)
         at[u] = { x = px, y = py, yaw = yaw }
         if FR then
+            if sn ~= s then mx, my, hdg = NC.unitAt(lineId, sn, u, t.k) end
             local p = { x = mx, y = my, z = z, hdg = hdg, pitch = 0.0 }
             framePut(NC.carName(lineId, t.k, u), p, t.gone and t.gone[u])        -- (gone: this game's rider left with the car)
             for _, c in ipairs(S.cars) do
@@ -542,16 +549,15 @@ end
 -- view placed in the world and the props put a frame behind it (as the game shows them).
 -- r42: where the body and the view on it stand is client/ncart_rig.lua's (a "stand"): in the car, on the rails at the front
 -- window, or on the rails behind the train; the views follow the car's pitch; none of them changes ends when the car runs
--- backwards (the seat and the aisle turned round with it: a jump of up to 19 m at the train elevator). On this game (2.51)
--- the car's props are drawn a frame after they are put, the body in the same frame: the body goes where the car was put the
--- frame before (config ncart.viewSync = 1: open77_ncart 1.1.2's finding), so the car stands still round the rider.
-local REQ_KEEP, FRAMES_KEEP = 24, 10   -- the body's moves and the frames remembered
+-- backwards (the seat and the aisle turned round with it: a jump of up to 19 m at the train elevator).
+-- r42.1: what is drawn when is client/ncart_rig.lua's too (RIG.drawnNew): the car's props and the body in the frame they are
+-- put, the view's own turn a frame later. So each frame shows the pose reckoned in the frame before: the car, its train and
+-- the body put there together, the view's place and turn on the body given with the reckoning. (r42 took the car for a frame
+-- late and put the body a frame's way behind it: up to 1 m behind the seat at 20 frames a second.)
 local NEAR_TRAIN_M = 450.0             -- a train this close to the car moves every frame, a farther one every ...
 local FAR_TRAIN_FRAMES = 10            -- ... this many frames
 local START_WAIT_MS = 1500             -- the start: the body on the car's floor (this long at most) before the view goes in
 local PROPS_WAIT_MS = 1500             -- ... and the car's interior drawn (this long at most) before the body moves
-local LAG_SAMPLES = 24                 -- the drawn move: decided again every this many measured frames ...
-local LAG_SHARE = 0.75                 -- ... by the share of them that agree
 local TM_EVERY_MS = 10000              -- the ride's measures said every 10 s
 local GLITCH_M, GLITCH_MAX = 1.0, 6    -- r34: a frame whose view is this far off the car is told (this many a ride)
 local FX_EVERY_MS = 100                -- the platforms the car passes: their doors and boards this often
@@ -564,8 +570,7 @@ local GLIDE = { away = 9.0, back = 7.0, turn = 0.45 }          -- the front wind
 local DIP_MS = 260                                             -- a cut of the front window's view: black this long before it
 local SELF_WAIT_MS = 600               -- the rider's own body is shown this long after the server seated it
 S.sync = 1                             -- the server's setting comes with the ride (config ncart.viewSync); /cp_ncart_sync
-local SYNC_NAMES = { "the body where the car was put the frame before (in step with the car as drawn)",
-                     "the car where the game draws the body", "the car a frame behind the body" }
+local SYNC_NAMES = { "the car and the body at one place in each frame", "the car's props taken for a frame late (r42)" }
 
 local function camApi()
     local C = type(Open77) == "table" and Open77.camera or nil
@@ -931,7 +936,7 @@ end
 --- r31: the trains while riding: every train of a line near the car's level within TRAIN_R of it (the ride's own two
 --- always: the boarded one and the one coupled on behind), moved to the time Tr of the car's props -- every frame within
 --- NEAR_TRAIN_M, every FAR_TRAIN_FRAMES frames beyond
-local function rideTrains(r, Tr, p)
+local function rideTrains(r, Tr, p, cur)
     if not propsOk then return end
     r.trainFrame = (r.trainFrame or 0) + 1
     local want = {}
@@ -947,7 +952,7 @@ local function rideTrains(r, Tr, p)
                     want[key] = true
                     if S.trains[key] then
                         if r.own[key] or d2 <= NEAR_TRAIN_M * NEAR_TRAIN_M or r.trainFrame % FAR_TRAIN_FRAMES == 0 then
-                            moveTrain(key, lid, tr.s, Tr)
+                            moveTrain(key, lid, tr.s, Tr, cur and cur.T or Tr)
                         end
                     else
                         local n, reused = trainOut(key, lid, tr.s, k, Tr)
@@ -962,7 +967,8 @@ local function rideTrains(r, Tr, p)
         if not want[key] then trainIn(key) end
     end
     if r.trainFrame % FAR_TRAIN_FRAMES == 0 then poolPark(p.x, p.y, p.z, true) end
-    if r.sch.key then framePut(NC.rideName(r.sch.key), p) end       -- r42: the riders of this car, on this game
+    -- r42: the riders of this car, on this game (Open77 puts them where their frame was given, a frame later: the reckoning)
+    if r.sch.key then framePut(NC.rideName(r.sch.key), cur and cur.p or p) end
     carsAway(Tr)
 end
 
@@ -1047,7 +1053,7 @@ end
 
 -- ---- r31: the ride's measures (the game's log every 10 s and over the whole ride)
 local function tmNew()
-    return { n = 0, moves = 0, stills = 0, refused = 0, lag = { [0] = 0, [1] = 0, [2] = 0 }, unmatched = 0, offMax = 0.0,
+    return { n = 0, moves = 0, stills = 0, refused = 0, offMax = 0.0,
              offSum = 0.0, offN = 0, over = 0, stepMax = 0.0, slow = 0, frameMax = 0, since = nowMs(),
              paceOff = 0.0, unevenP = 0.0, unevenR = 0.0, uN = 0, stepSum = 0.0, stepN = 0, turnMax = 0.0, pitchMax = 0.0 }
 end
@@ -1062,12 +1068,10 @@ local function tmReport(r, final)
     if not m or m.n == 0 then return end
     local head = final and "over the whole ride" or ("over the last %.0f s"):format((nowMs() - m.since) / 1000)
     if r.body == "client" or m.moves > 0 then
-        log("ride #%s: the body %s: %d frame(s), moved with the car in %d, standing in %d, %d move(s) refused; the drawn view "
-            .. "against the car: at most %.2f m off (on average %.2f m, %d frame(s) over 0.25 m); the move the game drew: the same "
-            .. "frame's %d, the one before %d, two before %d, not told %d (sync %d, in use: %s); the largest frame step of the view "
-            .. "%.2f m; frames over 100 ms: %d (the longest %d ms)", tostring(r.id), head, m.n, m.moves, m.stills, m.refused, m.offMax,
-            m.offN > 0 and m.offSum / m.offN or 0.0, m.over, m.lag[0], m.lag[1], m.lag[2], m.unmatched, S.sync,
-            r.lagL == 0 and "the same frame's" or (r.lagL == 1 and "the one before" or "two before"), m.stepMax, m.slow, m.frameMax)
+        log("ride #%s: the body %s: %d frame(s), moved with the car in %d, standing in %d, %d move(s) refused; the drawn eye "
+            .. "against its place in the car: at most %.3f m off (on average %.3f m, %d frame(s) over 0.25 m); %s; sync %d; the largest "
+            .. "frame step of the view %.2f m; frames over 100 ms: %d (the longest %d ms)", tostring(r.id), head, m.n, m.moves, m.stills,
+            m.refused, m.offMax, m.offN > 0 and m.offSum / m.offN or 0.0, m.over, RIG.drawnReport(r.drawn), S.sync, m.stepMax, m.slow, m.frameMax)
     end
     if m.stepN > 0 then                                        -- r35: the paced time's effect
         log("ride #%s: the car's steps %s: %.2f m a frame on average, %.2f m from one frame's to the next (the clock's would "
@@ -1079,16 +1083,14 @@ local function tmReport(r, final)
     if not final then r.tm = tmNew() end
 end
 
---- r31: which move did the game draw last frame? The view it drew (Open77.camera.view) against where each recent move put
---- the body (and the eye on it): the same frame's (L 0), the one before (1), two before (2). Also how far the drawn view was
---- from where this game had it stand (a shake).
+--- r31, r42.1: the camera the game drew the last frame with (Open77.camera.view) against what this game gave it: how far the eye
+--- was off its place in the car as put there (a shake), and which frames' moves and turns were drawn (RIG.drawnLook, followed)
 local function measureClient(r, C, fms)
-    local fr = r.frames
-    if #fr < 4 or type(C.view) ~= "function" then return end
+    if type(C.view) ~= "function" then return end
     local okV, v = pcall(C.view)
     local vp = okV and type(v) == "table" and type(v.position) == "table" and v.position or nil
     if not vp or type(vp.x) ~= "number" then return end
-    local last = fr[#fr]
+    local vf = type(v.forward) == "table" and type(v.forward.x) == "number" and v.forward or nil
     local step = r.lastVp and RIG.d3(vp, r.lastVp) or 0.0
     if r.lastVp and (r.viewSkip or 0) == 0 then tmAdd(r, function(m) if step > m.stepMax then m.stepMax = step end end) end
     r.lastVp = { x = vp.x, y = vp.y, z = vp.z }
@@ -1096,10 +1098,9 @@ local function measureClient(r, C, fms)
         r.viewSkip = r.viewSkip - 1
         return
     end
-    -- the shake: the drawn view against the eye on the move the game draws now
-    local qd = r.reqOf[last.drawn]
-    if qd and last.off then
-        local off = RIG.d3(vp, RIG.onBody(qd.x, qd.y, qd.z, qd.yaw, last.off))
+    local e = r.eyeAt
+    if e then
+        local off = RIG.d3(vp, e)
         tmAdd(r, function(m)
             m.offN, m.offSum = m.offN + 1, m.offSum + off
             if off > m.offMax then m.offMax = off end
@@ -1108,42 +1109,18 @@ local function measureClient(r, C, fms)
         -- r34: a frame whose view was a metre or more off: what the ride was doing then (6 a ride at most)
         if off >= GLITCH_M and (r.glitches or 0) < GLITCH_MAX then
             r.glitches = (r.glitches or 0) + 1
-            local p = qd.p or {}
+            local p, q = e.p or {}, r.req[#r.req] or {}
             log("ride #%s: a frame %.2f m off the car (%d of at most %d said): %.1f s into the ride, leg %s (%s), view %s, "
-                .. "this frame %d ms, the view's step %.2f m; the view at %.2f %.2f %.2f, the body asked at %.2f %.2f %.2f "
-                .. "turned %.1f", tostring(r.id), off, r.glitches, GLITCH_MAX, (qd.T or 0) - (r.sch.Tb or 0), tostring(p.leg),
-                tostring(p.kind), r.standing and "standing" or VIEWS[r.view or 1], fms or -1, step, vp.x, vp.y, vp.z, qd.x, qd.y,
-                qd.z, qd.yaw)
+                .. "this frame %d ms, the view's step %.2f m; the view at %.2f %.2f %.2f, its place at %.2f %.2f %.2f, the body asked at "
+                .. "%.2f %.2f %.2f turned %.1f", tostring(r.id), off, r.glitches, GLITCH_MAX, (e.T or 0) - (r.sch.Tb or 0), tostring(p.leg),
+                tostring(p.kind), r.standing and "standing" or VIEWS[r.view or 1], fms or -1, step, vp.x, vp.y, vp.z, e.x, e.y, e.z,
+                q.x or 0, q.y or 0, q.z or 0, q.yaw or 0)
         end
     end
-    -- the drawn move
-    local best, bestL, second = math.huge, nil, math.huge
-    for L = 0, 2 do
-        local f = fr[#fr - L]
-        local q = f and r.reqOf[f.n]
-        if q and f.off then
-            local d = RIG.d3(vp, RIG.onBody(q.x, q.y, q.z, q.yaw, f.off))
-            if d < best then second, best, bestL = best, d, L elseif d < second then second = d end
-        end
-    end
-    if bestL and best < 0.3 and second - best > 0.25 then
-        tmAdd(r, function(m) m.lag[bestL] = m.lag[bestL] + 1 end)
-        r.lagCount[bestL] = (r.lagCount[bestL] or 0) + 1
-        r.lagN = r.lagN + 1
-        if r.lagN >= LAG_SAMPLES then
-            local top, topN = nil, 0
-            for L = 0, 2 do if (r.lagCount[L] or 0) > topN then top, topN = L, r.lagCount[L] end end
-            if top and topN >= LAG_SHARE * r.lagN and top ~= r.lagL then
-                log("ride #%s: the game draws the body's move %s (%d of %d frames)%s", tostring(r.id),
-                    top == 0 and "of the same frame" or (top == 1 and "of the frame before" or "of two frames before"),
-                    topN, r.lagN, S.sync == 2 and ": the car's props follow that move now" or "")
-                r.lagL = top
-            end
-            r.lagCount, r.lagN = {}, 0
-        end
-    else
-        tmAdd(r, function(m) m.unmatched = m.unmatched + 1 end)
-    end
+    RIG.drawnLook(r.drawn, vp, vf, function(what, lag, votes, of)
+        log("ride #%s: this game draws the %s %s (%d of %d frames that tell): followed", tostring(r.id), what == "body" and "body's move" or "view's turn",
+            lag == 0 and "in the frame it is given" or ("%d frame(s) later"):format(lag), votes, of)
+    end)
 end
 
 --- r31: the body to its stand st this frame (when it moves: a standing car's body stays put, so the game can bring new
@@ -1165,14 +1142,7 @@ local function bodyStep(r, TV, st, p, T, force)
         return false
     end
     r.tpFails = 0
-    r.reqN = r.reqN + 1
-    local e = { n = r.reqN, T = T, p = p, x = st.x, y = st.y, z = st.z, yaw = st.yaw }
-    r.req[#r.req + 1] = e
-    r.reqOf[e.n] = e
-    if #r.req > REQ_KEEP then
-        r.reqOf[r.req[1].n] = nil
-        table.remove(r.req, 1)
-    end
+    r.req = { { T = T, p = p, x = st.x, y = st.y, z = st.z, yaw = st.yaw } }
     tmAdd(r, function(m) m.moves = m.moves + 1 end)
     return true
 end
@@ -1312,34 +1282,39 @@ local function rideFrame(r, C, TV)
     end
     if r.body == "client" then
         measureClient(r, C, fms)
-        -- r42: the body (and the view on it) against the car (S.sync, see SYNC_NAMES)
-        local pb, Tb = p, T
-        if S.sync == 1 and r.carPrev then pb, Tb = r.carPrev.p, r.carPrev.T end
-        local st = standAt(r, pb, Tb)
-        camStep(r, C, st)
-        if not r.stopBody and not bodyStep(r, TV, st, pb, Tb, false) and (r.tpFails or 0) >= 3 then
+        -- r42.1: this frame shows the pose reckoned in the frame before (now): the car, its train and the body put there, the view
+        -- placed and turned for it already; the view's place and turn given now are this reckoning's (cur), drawn with it in the
+        -- next frame. A game that draws the body's move a frame later (measured) gets it a frame earlier, one that draws the
+        -- view's turn at once gets now's
+        local cur = { p = p, T = T }
+        local now, d = r.carPrev or cur, r.drawn
+        local B, V = d.eye.use >= 1 and cur or now, d.fwd.use == 0 and now or cur
+        local st = standAt(r, B.p, B.T)
+        local sv = V == B and st or standAt(r, V.p, V.T)
+        local offNow = r.camOff or sv.off                       -- (the view's place on the body in this frame: given a frame ago)
+        camStep(r, C, sv)
+        if d.fwd.use == 0 then offNow = sv.off end
+        if not r.stopBody and not bodyStep(r, TV, st, B.p, B.T, false) and (r.tpFails or 0) >= 3 then
             bodyToServer(r, C, "this game's moves of the body refused: " .. tostring(r.tpWhy))
         end
-        local q = r.req[#r.req]
-        r.frames[#r.frames + 1] = { n = q and q.n, off = r.camOff }
-        if #r.frames > FRAMES_KEEP then table.remove(r.frames, 1) end
-        local f = r.frames[#r.frames - (r.lagL or 0)] or r.frames[1]
-        local drawn = f and r.reqOf[f.n] or q
-        r.frames[#r.frames].drawn = drawn and drawn.n
-        local cp, cT = p, T
-        if S.sync == 2 and drawn then cp, cT = drawn.p, drawn.T
-        elseif S.sync == 3 and r.bodyPrev then cp, cT = r.bodyPrev.p, r.bodyPrev.T end
-        showCar(r, cp)
-        carsAt(r, cp)
-        rideTrains(r, cT, cp)
-        r.carPrev, r.bodyPrev = { p = cp, T = cT }, { p = pb, T = Tb }
+        local car = S.sync == 2 and cur or now                   -- (sync 2: a game that draws the car's props a frame late)
+        showCar(r, car.p)
+        carsAt(r, car.p)
+        rideTrains(r, car.T, car.p, cur)
+        r.carPrev = cur
+        -- for the next frame's look at what was drawn: the eye's place in the car as drawn now, and what was given
+        local e = RIG.onBody(st.x, st.y, st.z, st.yaw, offNow)
+        RIG.drawnAdd(d, not r.stopBody and e or nil, RIG.forward(sv.yaw + sv.rot.yaw, sv.rot.pitch))
+        local sc = now == B and st or standAt(r, now.p, now.T)
+        r.eyeAt = RIG.onBody(sc.x, sc.y, sc.z, sc.yaw, offNow)
+        r.eyeAt.p, r.eyeAt.T = now.p, now.T
     else
         -- the server moves the body, the view is set in the world: it shows a frame late, so do the props (the frame
         -- before's pose)
         local prev = r.prevPose or { p = p, T = T }
         showCar(r, prev.p)
         carsAt(r, prev.p)
-        rideTrains(r, prev.T, prev.p)
+        rideTrains(r, prev.T, prev.p, { p = p, T = T })
         local prevEye = r.eye
         camStep(r, C, standAt(r, p, T))
         viewMeasure(r, C, r.eye, prevEye)
@@ -1440,11 +1415,11 @@ local function trainOn(r, msg)
         log("ride #%s: this game reckons %.1f s, the server %.1f s", tostring(r.id), sch.T1 - sch.Tb, tonumber(msg.seconds) or -1)
     end
     r.sch, r.view = sch, S.lastView or 1
-    r.req, r.reqOf, r.frames, r.reqN, r.lagL, r.lagCount, r.lagN = {}, {}, {}, 0, 0, {}, 0
+    r.req, r.drawn = {}, RIG.drawnNew()
     r.tm, r.tmAll, r.pace, r.look = tmNew(), tmNew(), RIG.paceNew(), RIG.lookNew(nowMs())
     -- the server's settings (config ncart: this game does not have the file): seats a bench, the view's sync, walking
     NC.seatsOf(tonumber(msg.perBench))
-    if tonumber(msg.sync) and not S.syncSet then S.sync = math.max(1, math.min(3, math.floor(tonumber(msg.sync)))) end
+    if tonumber(msg.sync) and not S.syncSet then S.sync = math.floor(tonumber(msg.sync)) == 2 and 2 or 1 end
     r.walkOk = type(msg.walk) == "table"
     RIG.walkConfig(msg.walk)
     -- seated for everyone by the server (a framed placement in the car's frame this game publishes): this game seats its own
@@ -1928,9 +1903,9 @@ end)
 
 RegisterCommand("cp_ncart_sync", function(_, args)
     local n = tonumber(type(args) == "table" and args[1] or nil)
-    if n and n >= 1 and n <= 3 then
+    if n and n >= 1 and n <= 2 then
         S.sync, S.syncSet = math.floor(n), true
-        if S.ride then S.ride.carPrev, S.ride.bodyPrev, S.ride.viewSkip = nil, nil, 3 end
+        if S.ride then S.ride.viewSkip = 3 end
     end
     log("the view's sync with the car: %d (%s)", S.sync, SYNC_NAMES[S.sync])
 end, false)

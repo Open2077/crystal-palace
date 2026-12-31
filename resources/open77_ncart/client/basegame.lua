@@ -43,7 +43,7 @@
 -- begins) and 40 ms on the next ride, the first on Vista del Rey's platform 95 ms -- each a frozen frame. No looks in the
 -- train at all now; on a platform the first look once the player has stood there SETTLE_MS, at the pace trainScanMs; and
 -- the first look over OFF_MS ends them for this game's session (said once; /ncart_basegame on looks again).
-local VERSION = "1.2.0"
+local VERSION = "1.2.1"
 local BG = (Ncart and Ncart.config and Ncart.config.baseGame) or {}
 local GATES_OFF = BG.disableGates ~= false
 local TRAINS_OFF = BG.removeTrains ~= false

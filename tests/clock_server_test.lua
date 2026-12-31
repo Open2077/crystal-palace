@@ -42,7 +42,7 @@ end
 local function ask(from, msg) H.deliver("crystal_palace:clock", from, msg) H.run(H.now + 10) end
 
 H.run(H.now + 1000)
-check("r29 clock server: up at start (logged)", H.find("clock: 0%.42%.0: the palace's clock answers the games %(crystal_palace:clock%)") ~= nil)
+check("r29 clock server: up at start (logged)", H.find("clock: 0%.42%.1: the palace's clock answers the games %(crystal_palace:clock%)") ~= nil)
 
 if MODE == "nounix" then
     local before = #H.sent
@@ -69,7 +69,7 @@ check("r42 clock server: no word of the city's NCART while server/citycart.lua i
 for i, on in ipairs({ true, false }) do
     CrystalPalace.cityOn = function() return on end
     before = #H.sent
-    ask(20 + i, { t = 1.0, n = 1, v = "0.42.0" })
+    ask(20 + i, { t = 1.0, n = 1, v = "0.42.1" })
     local c = answers(20 + i, before)
     check("r42 clock server: the answer says that the palace's own city NCART " .. (on and "runs" or "stands back (open77_ncart runs it)"),
         #c == 1 and c[1].payload.city == on, c[1] and c[1].payload)

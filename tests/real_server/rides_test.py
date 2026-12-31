@@ -43,10 +43,14 @@ def until(cond, s):
 class Eye:
     """The eye in the car (the cabin) as drawn, frame by frame, while the picture is not veiled: how far it strays."""
     def __init__(self, vm, model):
-        self.vm, self.model, self.n, self.off, self.first, self.none = vm, model, 0, 0.0, None, 0
+        self.vm, self.model, self.n, self.off, self.first, self.none, self.skip = vm, model, 0, 0.0, None, 0, 0
 
     def look(self):
         E = self.vm.E
+        if self.skip > 0:                                 # (r42.1: a view changed by a key shows two frames after it)
+            self.skip -= 1
+            self.first = None
+            return
         if not E.view.eye or max(E.veil("#black"), E.veil("#white"), E.veil("#veil")) > .9:
             self.first = None
             return
@@ -117,7 +121,7 @@ def cart(g, vm, where, command, at, to, exit_, views=False):
         eye.look()
         while keys and time.time() - began > keys[0][0]:
             vm.E.press(keys.pop(0)[1])
-            eye.first = None
+            eye.first, eye.skip = None, 4
         if not vm.E.view.held and time.time() - began > 5 and len(g.travels) > tr and math.dist(g.body[:3], exit_) < 30:
             break
         yield

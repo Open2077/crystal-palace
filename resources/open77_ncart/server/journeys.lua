@@ -14,7 +14,7 @@
 --     leg's train;
 --   * E twice in the train: skips to the leg's stop. A rider who leaves the station before the train comes, or the
 --     server, ends the journey. Every step is logged; ncart_status on the console lists the trains and the riders.
-local VERSION = "1.2.0"
+local VERSION = "1.2.1"
 local ccfg = Ncart.config or {}
 local log, notify, fmtPos = Ncart.log, Ncart.notify, Ncart.fmtPos
 local CC = Ncart.city

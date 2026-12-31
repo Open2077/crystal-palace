@@ -208,9 +208,9 @@ TriggerEvent("onResourceStart", "crystal_palace")
 H.run(H.now + 1000)
 check("r33 city server: started -- 19 stations, 6 lines (each named, its kind, length, stops, period), the trains on the "
     .. "server's wall clock, 56 seats a train, the body moved by the rider's game (logged)",
-    H.find("city: 0%.42%.0: 19 stations, 6 lines: CL City Loop %(loop, [%d%.]+ km, 11 stops, every 930 s%); WL Watson Line "
+    H.find("city: 0%.42%.1: 19 stations, 6 lines: CL City Loop %(loop, [%d%.]+ km, 11 stops, every 930 s%); WL Watson Line "
         .. "%(shuttle") ~= nil and H.find("the trains on the server's wall clock; seats 56 a train; the body moved by the rider's game") ~= nil
-    and H.find("city: trains now: city NCART 0%.42%.0: 6 lines %(CL [at][to]") ~= nil)
+    and H.find("city: trains now: city NCART 0%.42%.1: 6 lines %(CL [at][to]") ~= nil)
 
 -- 1. refusals
 P[1] = { bucket = 0, visible = true, fall = true, pos = { x = 0.0, y = 0.0, z = 300.0 } }
@@ -494,7 +494,7 @@ check("r33 city server: /citycart <station>: a journey from where you are", last
 H.command("cp_city", 0, {})
 H.run(H.now + 100)
 check("r33 city server: /cp_city on the console: every line's train, the counts, the journeys now and the last ones",
-    H.find("city: city NCART 0%.42%.0: 6 lines %(CL [at][to]") ~= nil and H.find("  journey #%d+: player 9, Downtown North %-> "
+    H.find("city: city NCART 0%.42%.1: 6 lines %(CL [at][to]") ~= nil and H.find("  journey #%d+: player 9, Downtown North %-> "
         .. "Arasaka Waterfront, leg 1/1 %(the Watson Line from Downtown North to Arasaka Waterfront%), waiting") ~= nil and
     H.find("  done #%d+: player 156, C07 %-> C01, player dropped") ~= nil)
 

@@ -17,7 +17,7 @@
 --   up:    0 lift-off .. 32 s into the clouds (JUMP: from over the city to orbit) .. 83 s docked
 --   down:  0 undocked .. 39 s the entry (JUMP: from orbit to over the city) .. 70 s down on the mount
 local L = CrystalPalace.layout and CrystalPalace.layout.rocket
-local RK = { VERSION = "1.0.0", ok = type(L) == "table" and type(L.cabin) == "table" }
+local RK = { VERSION = "1.0.1", ok = type(L) == "table" and type(L.cabin) == "table" }
 CrystalPalace.rocket = RK
 
 local rad, deg, sin, cos, sqrt, abs, max, min, floor = math.rad, math.deg, math.sin, math.cos, math.sqrt, math.abs, math.max, math.min, math.floor
@@ -297,12 +297,13 @@ end
 RK.CLEAR_M = 200.0
 function RK.nearDock(p) return p.place == "space" and (p.togo or 0.0) < RK.CLEAR_M + 60.0 end
 
---- the shaking as a small turn of the view (yaw, pitch, roll in degrees) and a move (x, z in metres), k of it (0..1)
+--- the shaking as a small turn of the view (yaw, pitch, roll in degrees) and a move (x, z in metres), k of it (0..1). r42.1: a slow
+--- rumble (1.7 to 3.7 a second; r42's 5 to 13 were a jitter at 40 frames a second and less), under a tenth of a degree
 function RK.shaking(t, k)
     if k <= 0.001 then return 0.0, 0.0, 0.0, 0.0, 0.0 end
     local a = t * 6.2831853
-    return k * (0.10 * sin(a * 7.3) + 0.07 * sin(a * 11.9 + 1.3)), k * (0.15 * sin(a * 8.7 + 0.7) + 0.10 * sin(a * 13.1 + 2.1)),
-           k * (0.20 * sin(a * 5.1 + 2.9) + 0.08 * sin(a * 9.7)), k * 0.004 * sin(a * 6.7 + 0.4), k * 0.006 * sin(a * 9.1 + 1.9)
+    return k * (0.045 * sin(a * 2.3) + 0.025 * sin(a * 3.7 + 1.3)), k * (0.060 * sin(a * 2.7 + 0.7) + 0.030 * sin(a * 3.5 + 2.1)),
+           k * (0.090 * sin(a * 1.7 + 2.9) + 0.030 * sin(a * 3.1)), k * 0.0020 * sin(a * 2.1 + 0.4), k * 0.0025 * sin(a * 2.9 + 1.9)
 end
 
 --- the picture's veils: { at (t), layer ("white" clouds, "black" space, "glow" the entry's fire), to (opacity), ms }: whole over

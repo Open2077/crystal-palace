@@ -14,7 +14,7 @@
 -- Logged: the trains coming into and out of view, the prompt, the list, every ride's start, measures and end.
 -- r36.5 (0.31.4): a train's props are removed only beyond DRAW_OUT (800 m), made within DRAW_R (700 m): a train running
 -- along the edge of the view no longer has its six props made and removed again and again.
-local VERSION = "0.42.0"
+local VERSION = "0.42.1"
 local DRAW_R = 700.0                   -- a train's props are made when its middle comes this close to the player (horizontally)
 local DRAW_OUT = 800.0                 -- r36.5: ... and removed only when it is this far (a train along the edge: never made
                                        -- and removed again and again -- six props of the city's NCART units each time)

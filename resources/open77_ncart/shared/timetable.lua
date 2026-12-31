@@ -21,7 +21,7 @@
 -- legs of a ride, changes included), CC.rideAt(leg, unit, T) (the rider's car).
 -- Pure Lua: no native is called here. Both sides load it after shared/network.lua.
 Ncart = Ncart or {}
-local CC = { VERSION = "1.2.0", ok = false, lines = {}, order = {}, stations = {}, stationOrder = {} }
+local CC = { VERSION = "1.2.1", ok = false, lines = {}, order = {}, stations = {}, stationOrder = {} }
 Ncart.city = CC
 local D = Ncart.data
 CC.EPOCH = (D and D.epoch) or 1790000000
