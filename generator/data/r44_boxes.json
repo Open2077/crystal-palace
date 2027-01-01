@@ -1,0 +1,8520 @@
+{
+"_note": "written by build44_station.py: the boxes the station's parts leave clear (NCWE cuts in the old hull's frame: world -15000, 10500, 14000)",
+"sha1": "c712eadb6e020a4d33ddeb9663148762f7043bb6",
+"boxes": [
+{
+"name": "ring L -148.5",
+"op": "cut",
+"Center": {
+"X": -361.9457,
+"Y": 1053.01,
+"Z": 221.8006
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.2714,
+"Z": 0.0,
+"W": 0.9625
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L -145.5",
+"op": "cut",
+"Center": {
+"X": -349.8416,
+"Y": 1053.01,
+"Z": 240.4394
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.2965,
+"Z": 0.0,
+"W": 0.955
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L -142.5",
+"op": "cut",
+"Center": {
+"X": -336.7785,
+"Y": 1053.01,
+"Z": 258.4192
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.3214,
+"Z": 0.0,
+"W": 0.9469
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L -139.5",
+"op": "cut",
+"Center": {
+"X": -322.7923,
+"Y": 1053.01,
+"Z": 275.6907
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.3461,
+"Z": 0.0,
+"W": 0.9382
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L -136.5",
+"op": "cut",
+"Center": {
+"X": -307.9214,
+"Y": 1053.01,
+"Z": 292.2065
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.3706,
+"Z": 0.0,
+"W": 0.9288
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L -133.5",
+"op": "cut",
+"Center": {
+"X": -292.2065,
+"Y": 1053.01,
+"Z": 307.9214
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.3947,
+"Z": 0.0,
+"W": 0.9188
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L -130.5",
+"op": "cut",
+"Center": {
+"X": -275.6907,
+"Y": 1053.01,
+"Z": 322.7923
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.4187,
+"Z": 0.0,
+"W": 0.9081
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L -127.5",
+"op": "cut",
+"Center": {
+"X": -258.4192,
+"Y": 1053.01,
+"Z": 336.7785
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.4423,
+"Z": 0.0,
+"W": 0.8969
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L -124.5",
+"op": "cut",
+"Center": {
+"X": -240.4394,
+"Y": 1053.01,
+"Z": 349.8416
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.4656,
+"Z": 0.0,
+"W": 0.885
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L -121.5",
+"op": "cut",
+"Center": {
+"X": -221.8006,
+"Y": 1053.01,
+"Z": 361.9457
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.4886,
+"Z": 0.0,
+"W": 0.8725
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L -118.5",
+"op": "cut",
+"Center": {
+"X": -202.5539,
+"Y": 1053.01,
+"Z": 373.0579
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.5113,
+"Z": 0.0,
+"W": 0.8594
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L -115.5",
+"op": "cut",
+"Center": {
+"X": -182.752,
+"Y": 1053.01,
+"Z": 383.1475
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.5336,
+"Z": 0.0,
+"W": 0.8457
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L -112.5",
+"op": "cut",
+"Center": {
+"X": -162.4491,
+"Y": 1053.01,
+"Z": 392.1869
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.5556,
+"Z": 0.0,
+"W": 0.8315
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L -109.5",
+"op": "cut",
+"Center": {
+"X": -141.701,
+"Y": 1053.01,
+"Z": 400.1513
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.5771,
+"Z": 0.0,
+"W": 0.8166
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L -106.5",
+"op": "cut",
+"Center": {
+"X": -120.5645,
+"Y": 1053.01,
+"Z": 407.019
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.5983,
+"Z": 0.0,
+"W": 0.8013
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L -103.5",
+"op": "cut",
+"Center": {
+"X": -99.0976,
+"Y": 1053.01,
+"Z": 412.771
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.6191,
+"Z": 0.0,
+"W": 0.7853
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L -100.5",
+"op": "cut",
+"Center": {
+"X": -77.359,
+"Y": 1053.01,
+"Z": 417.3917
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.6394,
+"Z": 0.0,
+"W": 0.7688
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L -97.5",
+"op": "cut",
+"Center": {
+"X": -55.4084,
+"Y": 1053.01,
+"Z": 420.8683
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.6593,
+"Z": 0.0,
+"W": 0.7518
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L -94.5",
+"op": "cut",
+"Center": {
+"X": -33.3059,
+"Y": 1053.01,
+"Z": 423.1914
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.6788,
+"Z": 0.0,
+"W": 0.7343
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L -91.5",
+"op": "cut",
+"Center": {
+"X": -11.1121,
+"Y": 1053.01,
+"Z": 424.3545
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.6978,
+"Z": 0.0,
+"W": 0.7163
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L -88.5",
+"op": "cut",
+"Center": {
+"X": 11.1121,
+"Y": 1053.01,
+"Z": 424.3545
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.7163,
+"Z": 0.0,
+"W": 0.6978
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L -85.5",
+"op": "cut",
+"Center": {
+"X": 33.3059,
+"Y": 1053.01,
+"Z": 423.1914
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.7343,
+"Z": 0.0,
+"W": 0.6788
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L -82.5",
+"op": "cut",
+"Center": {
+"X": 55.4084,
+"Y": 1053.01,
+"Z": 420.8683
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.7518,
+"Z": 0.0,
+"W": 0.6593
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L -79.5",
+"op": "cut",
+"Center": {
+"X": 77.359,
+"Y": 1053.01,
+"Z": 417.3917
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.7688,
+"Z": 0.0,
+"W": 0.6394
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L -76.5",
+"op": "cut",
+"Center": {
+"X": 99.0976,
+"Y": 1053.01,
+"Z": 412.771
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.7853,
+"Z": 0.0,
+"W": 0.6191
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L -73.5",
+"op": "cut",
+"Center": {
+"X": 120.5645,
+"Y": 1053.01,
+"Z": 407.019
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.8013,
+"Z": 0.0,
+"W": 0.5983
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L -70.5",
+"op": "cut",
+"Center": {
+"X": 141.701,
+"Y": 1053.01,
+"Z": 400.1513
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.8166,
+"Z": 0.0,
+"W": 0.5771
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L -67.5",
+"op": "cut",
+"Center": {
+"X": 162.4491,
+"Y": 1053.01,
+"Z": 392.1869
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.8315,
+"Z": 0.0,
+"W": 0.5556
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L -64.5",
+"op": "cut",
+"Center": {
+"X": 182.752,
+"Y": 1053.01,
+"Z": 383.1475
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.8457,
+"Z": 0.0,
+"W": 0.5336
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L -61.5",
+"op": "cut",
+"Center": {
+"X": 202.5539,
+"Y": 1053.01,
+"Z": 373.0579
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.8594,
+"Z": 0.0,
+"W": 0.5113
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L -58.5",
+"op": "cut",
+"Center": {
+"X": 221.8006,
+"Y": 1053.01,
+"Z": 361.9457
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.8725,
+"Z": 0.0,
+"W": 0.4886
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L -55.5",
+"op": "cut",
+"Center": {
+"X": 240.4394,
+"Y": 1053.01,
+"Z": 349.8416
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.885,
+"Z": 0.0,
+"W": 0.4656
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L -52.5",
+"op": "cut",
+"Center": {
+"X": 258.4192,
+"Y": 1053.01,
+"Z": 336.7785
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.8969,
+"Z": 0.0,
+"W": 0.4423
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L -49.5",
+"op": "cut",
+"Center": {
+"X": 275.6907,
+"Y": 1053.01,
+"Z": 322.7923
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9081,
+"Z": 0.0,
+"W": 0.4187
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L -46.5",
+"op": "cut",
+"Center": {
+"X": 292.2065,
+"Y": 1053.01,
+"Z": 307.9214
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9188,
+"Z": 0.0,
+"W": 0.3947
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L -43.5",
+"op": "cut",
+"Center": {
+"X": 307.9214,
+"Y": 1053.01,
+"Z": 292.2065
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9288,
+"Z": 0.0,
+"W": 0.3706
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L -40.5",
+"op": "cut",
+"Center": {
+"X": 322.7923,
+"Y": 1053.01,
+"Z": 275.6907
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9382,
+"Z": 0.0,
+"W": 0.3461
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L -37.5",
+"op": "cut",
+"Center": {
+"X": 336.7785,
+"Y": 1053.01,
+"Z": 258.4192
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9469,
+"Z": 0.0,
+"W": 0.3214
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L -34.5",
+"op": "cut",
+"Center": {
+"X": 349.8416,
+"Y": 1053.01,
+"Z": 240.4394
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.955,
+"Z": 0.0,
+"W": 0.2965
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L -31.5",
+"op": "cut",
+"Center": {
+"X": 361.9457,
+"Y": 1053.01,
+"Z": 221.8006
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9625,
+"Z": 0.0,
+"W": 0.2714
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L -28.5",
+"op": "cut",
+"Center": {
+"X": 373.0579,
+"Y": 1053.01,
+"Z": 202.5539
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9692,
+"Z": 0.0,
+"W": 0.2462
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L -25.5",
+"op": "cut",
+"Center": {
+"X": 383.1475,
+"Y": 1053.01,
+"Z": 182.752
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9753,
+"Z": 0.0,
+"W": 0.2207
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L -22.5",
+"op": "cut",
+"Center": {
+"X": 392.1869,
+"Y": 1053.01,
+"Z": 162.4491
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9808,
+"Z": 0.0,
+"W": 0.1951
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L -19.5",
+"op": "cut",
+"Center": {
+"X": 400.1513,
+"Y": 1053.01,
+"Z": 141.701
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9856,
+"Z": 0.0,
+"W": 0.1693
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L -16.5",
+"op": "cut",
+"Center": {
+"X": 407.019,
+"Y": 1053.01,
+"Z": 120.5645
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9897,
+"Z": 0.0,
+"W": 0.1435
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L -13.5",
+"op": "cut",
+"Center": {
+"X": 412.771,
+"Y": 1053.01,
+"Z": 99.0976
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9931,
+"Z": 0.0,
+"W": 0.1175
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L -10.5",
+"op": "cut",
+"Center": {
+"X": 417.3917,
+"Y": 1053.01,
+"Z": 77.359
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9958,
+"Z": 0.0,
+"W": 0.0915
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L -7.5",
+"op": "cut",
+"Center": {
+"X": 420.8683,
+"Y": 1053.01,
+"Z": 55.4084
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9979,
+"Z": 0.0,
+"W": 0.0654
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L -4.5",
+"op": "cut",
+"Center": {
+"X": 423.1914,
+"Y": 1053.01,
+"Z": 33.3059
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9992,
+"Z": 0.0,
+"W": 0.0393
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L 52.5",
+"op": "cut",
+"Center": {
+"X": 258.4192,
+"Y": 1053.01,
+"Z": -336.7785
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.8969,
+"Z": 0.0,
+"W": -0.4423
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L 55.5",
+"op": "cut",
+"Center": {
+"X": 240.4394,
+"Y": 1053.01,
+"Z": -349.8416
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.885,
+"Z": 0.0,
+"W": -0.4656
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L 58.5",
+"op": "cut",
+"Center": {
+"X": 221.8006,
+"Y": 1053.01,
+"Z": -361.9457
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.8725,
+"Z": 0.0,
+"W": -0.4886
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L 61.5",
+"op": "cut",
+"Center": {
+"X": 202.5539,
+"Y": 1053.01,
+"Z": -373.0579
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.8594,
+"Z": 0.0,
+"W": 0.5113
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L 64.5",
+"op": "cut",
+"Center": {
+"X": 182.752,
+"Y": 1053.01,
+"Z": -383.1475
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.8457,
+"Z": 0.0,
+"W": 0.5336
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L 67.5",
+"op": "cut",
+"Center": {
+"X": 162.4491,
+"Y": 1053.01,
+"Z": -392.1869
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.8315,
+"Z": 0.0,
+"W": 0.5556
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L 70.5",
+"op": "cut",
+"Center": {
+"X": 141.701,
+"Y": 1053.01,
+"Z": -400.1513
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.8166,
+"Z": 0.0,
+"W": 0.5771
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L 73.5",
+"op": "cut",
+"Center": {
+"X": 120.5645,
+"Y": 1053.01,
+"Z": -407.019
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.8013,
+"Z": 0.0,
+"W": 0.5983
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L 76.5",
+"op": "cut",
+"Center": {
+"X": 99.0976,
+"Y": 1053.01,
+"Z": -412.771
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.7853,
+"Z": 0.0,
+"W": 0.6191
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L 79.5",
+"op": "cut",
+"Center": {
+"X": 77.359,
+"Y": 1053.01,
+"Z": -417.3917
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.7688,
+"Z": 0.0,
+"W": 0.6394
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L 82.5",
+"op": "cut",
+"Center": {
+"X": 55.4084,
+"Y": 1053.01,
+"Z": -420.8683
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.7518,
+"Z": 0.0,
+"W": 0.6593
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L 85.5",
+"op": "cut",
+"Center": {
+"X": 33.3059,
+"Y": 1053.01,
+"Z": -423.1914
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.7343,
+"Z": 0.0,
+"W": 0.6788
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L 88.5",
+"op": "cut",
+"Center": {
+"X": 11.1121,
+"Y": 1053.01,
+"Z": -424.3545
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.7163,
+"Z": 0.0,
+"W": 0.6978
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L 91.5",
+"op": "cut",
+"Center": {
+"X": -11.1121,
+"Y": 1053.01,
+"Z": -424.3545
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.6978,
+"Z": 0.0,
+"W": 0.7163
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L 94.5",
+"op": "cut",
+"Center": {
+"X": -33.3059,
+"Y": 1053.01,
+"Z": -423.1914
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.6788,
+"Z": 0.0,
+"W": 0.7343
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L 97.5",
+"op": "cut",
+"Center": {
+"X": -55.4084,
+"Y": 1053.01,
+"Z": -420.8683
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.6593,
+"Z": 0.0,
+"W": 0.7518
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L 100.5",
+"op": "cut",
+"Center": {
+"X": -77.359,
+"Y": 1053.01,
+"Z": -417.3917
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.6394,
+"Z": 0.0,
+"W": 0.7688
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L 103.5",
+"op": "cut",
+"Center": {
+"X": -99.0976,
+"Y": 1053.01,
+"Z": -412.771
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.6191,
+"Z": 0.0,
+"W": 0.7853
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L 106.5",
+"op": "cut",
+"Center": {
+"X": -120.5645,
+"Y": 1053.01,
+"Z": -407.019
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.5983,
+"Z": 0.0,
+"W": 0.8013
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L 109.5",
+"op": "cut",
+"Center": {
+"X": -141.701,
+"Y": 1053.01,
+"Z": -400.1513
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.5771,
+"Z": 0.0,
+"W": 0.8166
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L 112.5",
+"op": "cut",
+"Center": {
+"X": -162.4491,
+"Y": 1053.01,
+"Z": -392.1869
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.5556,
+"Z": 0.0,
+"W": 0.8315
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L 115.5",
+"op": "cut",
+"Center": {
+"X": -182.752,
+"Y": 1053.01,
+"Z": -383.1475
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.5336,
+"Z": 0.0,
+"W": 0.8457
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L 118.5",
+"op": "cut",
+"Center": {
+"X": -202.5539,
+"Y": 1053.01,
+"Z": -373.0579
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.5113,
+"Z": 0.0,
+"W": 0.8594
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L 121.5",
+"op": "cut",
+"Center": {
+"X": -221.8006,
+"Y": 1053.01,
+"Z": -361.9457
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.4886,
+"Z": 0.0,
+"W": 0.8725
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L 124.5",
+"op": "cut",
+"Center": {
+"X": -240.4394,
+"Y": 1053.01,
+"Z": -349.8416
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.4656,
+"Z": 0.0,
+"W": 0.885
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring L 127.5",
+"op": "cut",
+"Center": {
+"X": -258.4192,
+"Y": 1053.01,
+"Z": -336.7785
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.4423,
+"Z": 0.0,
+"W": 0.8969
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring U -148.5",
+"op": "cut",
+"Center": {
+"X": -361.9457,
+"Y": 1202.24,
+"Z": 221.8006
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.2714,
+"Z": 0.0,
+"W": 0.9625
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring U -145.5",
+"op": "cut",
+"Center": {
+"X": -349.8416,
+"Y": 1202.24,
+"Z": 240.4394
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.2965,
+"Z": 0.0,
+"W": 0.955
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring U -142.5",
+"op": "cut",
+"Center": {
+"X": -336.7785,
+"Y": 1202.24,
+"Z": 258.4192
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.3214,
+"Z": 0.0,
+"W": 0.9469
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring U -139.5",
+"op": "cut",
+"Center": {
+"X": -322.7923,
+"Y": 1202.24,
+"Z": 275.6907
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.3461,
+"Z": 0.0,
+"W": 0.9382
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring U -136.5",
+"op": "cut",
+"Center": {
+"X": -307.9214,
+"Y": 1202.24,
+"Z": 292.2065
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.3706,
+"Z": 0.0,
+"W": 0.9288
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring U -133.5",
+"op": "cut",
+"Center": {
+"X": -292.2065,
+"Y": 1202.24,
+"Z": 307.9214
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.3947,
+"Z": 0.0,
+"W": 0.9188
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring U -130.5",
+"op": "cut",
+"Center": {
+"X": -275.6907,
+"Y": 1202.24,
+"Z": 322.7923
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.4187,
+"Z": 0.0,
+"W": 0.9081
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring U -127.5",
+"op": "cut",
+"Center": {
+"X": -258.4192,
+"Y": 1202.24,
+"Z": 336.7785
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.4423,
+"Z": 0.0,
+"W": 0.8969
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring U -124.5",
+"op": "cut",
+"Center": {
+"X": -240.4394,
+"Y": 1202.24,
+"Z": 349.8416
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.4656,
+"Z": 0.0,
+"W": 0.885
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring U -121.5",
+"op": "cut",
+"Center": {
+"X": -221.8006,
+"Y": 1202.24,
+"Z": 361.9457
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.4886,
+"Z": 0.0,
+"W": 0.8725
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring U -118.5",
+"op": "cut",
+"Center": {
+"X": -202.5539,
+"Y": 1202.24,
+"Z": 373.0579
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.5113,
+"Z": 0.0,
+"W": 0.8594
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring U -115.5",
+"op": "cut",
+"Center": {
+"X": -182.752,
+"Y": 1202.24,
+"Z": 383.1475
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.5336,
+"Z": 0.0,
+"W": 0.8457
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring U -112.5",
+"op": "cut",
+"Center": {
+"X": -162.4491,
+"Y": 1202.24,
+"Z": 392.1869
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.5556,
+"Z": 0.0,
+"W": 0.8315
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring U -109.5",
+"op": "cut",
+"Center": {
+"X": -141.701,
+"Y": 1202.24,
+"Z": 400.1513
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.5771,
+"Z": 0.0,
+"W": 0.8166
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring U -106.5",
+"op": "cut",
+"Center": {
+"X": -120.5645,
+"Y": 1202.24,
+"Z": 407.019
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.5983,
+"Z": 0.0,
+"W": 0.8013
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring U -103.5",
+"op": "cut",
+"Center": {
+"X": -99.0976,
+"Y": 1202.24,
+"Z": 412.771
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.6191,
+"Z": 0.0,
+"W": 0.7853
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring U -100.5",
+"op": "cut",
+"Center": {
+"X": -77.359,
+"Y": 1202.24,
+"Z": 417.3917
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.6394,
+"Z": 0.0,
+"W": 0.7688
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring U -97.5",
+"op": "cut",
+"Center": {
+"X": -55.4084,
+"Y": 1202.24,
+"Z": 420.8683
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.6593,
+"Z": 0.0,
+"W": 0.7518
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring U -94.5",
+"op": "cut",
+"Center": {
+"X": -33.3059,
+"Y": 1202.24,
+"Z": 423.1914
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.6788,
+"Z": 0.0,
+"W": 0.7343
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring U -91.5",
+"op": "cut",
+"Center": {
+"X": -11.1121,
+"Y": 1202.24,
+"Z": 424.3545
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.6978,
+"Z": 0.0,
+"W": 0.7163
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring U -88.5",
+"op": "cut",
+"Center": {
+"X": 11.1121,
+"Y": 1202.24,
+"Z": 424.3545
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.7163,
+"Z": 0.0,
+"W": 0.6978
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring U -85.5",
+"op": "cut",
+"Center": {
+"X": 33.3059,
+"Y": 1202.24,
+"Z": 423.1914
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.7343,
+"Z": 0.0,
+"W": 0.6788
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring U -82.5",
+"op": "cut",
+"Center": {
+"X": 55.4084,
+"Y": 1202.24,
+"Z": 420.8683
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.7518,
+"Z": 0.0,
+"W": 0.6593
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring U -79.5",
+"op": "cut",
+"Center": {
+"X": 77.359,
+"Y": 1202.24,
+"Z": 417.3917
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.7688,
+"Z": 0.0,
+"W": 0.6394
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring U -76.5",
+"op": "cut",
+"Center": {
+"X": 99.0976,
+"Y": 1202.24,
+"Z": 412.771
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.7853,
+"Z": 0.0,
+"W": 0.6191
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring U -73.5",
+"op": "cut",
+"Center": {
+"X": 120.5645,
+"Y": 1202.24,
+"Z": 407.019
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.8013,
+"Z": 0.0,
+"W": 0.5983
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring U -70.5",
+"op": "cut",
+"Center": {
+"X": 141.701,
+"Y": 1202.24,
+"Z": 400.1513
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.8166,
+"Z": 0.0,
+"W": 0.5771
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring U -67.5",
+"op": "cut",
+"Center": {
+"X": 162.4491,
+"Y": 1202.24,
+"Z": 392.1869
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.8315,
+"Z": 0.0,
+"W": 0.5556
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring U -64.5",
+"op": "cut",
+"Center": {
+"X": 182.752,
+"Y": 1202.24,
+"Z": 383.1475
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.8457,
+"Z": 0.0,
+"W": 0.5336
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring U -61.5",
+"op": "cut",
+"Center": {
+"X": 202.5539,
+"Y": 1202.24,
+"Z": 373.0579
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.8594,
+"Z": 0.0,
+"W": 0.5113
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring U -58.5",
+"op": "cut",
+"Center": {
+"X": 221.8006,
+"Y": 1202.24,
+"Z": 361.9457
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.8725,
+"Z": 0.0,
+"W": 0.4886
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring U -55.5",
+"op": "cut",
+"Center": {
+"X": 240.4394,
+"Y": 1202.24,
+"Z": 349.8416
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.885,
+"Z": 0.0,
+"W": 0.4656
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring U -52.5",
+"op": "cut",
+"Center": {
+"X": 258.4192,
+"Y": 1202.24,
+"Z": 336.7785
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.8969,
+"Z": 0.0,
+"W": 0.4423
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring U -49.5",
+"op": "cut",
+"Center": {
+"X": 275.6907,
+"Y": 1202.24,
+"Z": 322.7923
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9081,
+"Z": 0.0,
+"W": 0.4187
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring U -46.5",
+"op": "cut",
+"Center": {
+"X": 292.2065,
+"Y": 1202.24,
+"Z": 307.9214
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9188,
+"Z": 0.0,
+"W": 0.3947
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring U -43.5",
+"op": "cut",
+"Center": {
+"X": 307.9214,
+"Y": 1202.24,
+"Z": 292.2065
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9288,
+"Z": 0.0,
+"W": 0.3706
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring U -40.5",
+"op": "cut",
+"Center": {
+"X": 322.7923,
+"Y": 1202.24,
+"Z": 275.6907
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9382,
+"Z": 0.0,
+"W": 0.3461
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring U -37.5",
+"op": "cut",
+"Center": {
+"X": 336.7785,
+"Y": 1202.24,
+"Z": 258.4192
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9469,
+"Z": 0.0,
+"W": 0.3214
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring U -34.5",
+"op": "cut",
+"Center": {
+"X": 349.8416,
+"Y": 1202.24,
+"Z": 240.4394
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.955,
+"Z": 0.0,
+"W": 0.2965
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring U -31.5",
+"op": "cut",
+"Center": {
+"X": 361.9457,
+"Y": 1202.24,
+"Z": 221.8006
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9625,
+"Z": 0.0,
+"W": 0.2714
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring U -28.5",
+"op": "cut",
+"Center": {
+"X": 373.0579,
+"Y": 1202.24,
+"Z": 202.5539
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9692,
+"Z": 0.0,
+"W": 0.2462
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring U -25.5",
+"op": "cut",
+"Center": {
+"X": 383.1475,
+"Y": 1202.24,
+"Z": 182.752
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9753,
+"Z": 0.0,
+"W": 0.2207
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring U -22.5",
+"op": "cut",
+"Center": {
+"X": 392.1869,
+"Y": 1202.24,
+"Z": 162.4491
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9808,
+"Z": 0.0,
+"W": 0.1951
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring U -19.5",
+"op": "cut",
+"Center": {
+"X": 400.1513,
+"Y": 1202.24,
+"Z": 141.701
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9856,
+"Z": 0.0,
+"W": 0.1693
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring U -16.5",
+"op": "cut",
+"Center": {
+"X": 407.019,
+"Y": 1202.24,
+"Z": 120.5645
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9897,
+"Z": 0.0,
+"W": 0.1435
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring U -13.5",
+"op": "cut",
+"Center": {
+"X": 412.771,
+"Y": 1202.24,
+"Z": 99.0976
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9931,
+"Z": 0.0,
+"W": 0.1175
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "ring U -9.0",
+"op": "cut",
+"Center": {
+"X": 419.2615,
+"Y": 1202.24,
+"Z": 66.4837
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9969,
+"Z": 0.0,
+"W": 0.0786
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.383
+},
+"Jambs": false
+},
+{
+"name": "ring U -6.0",
+"op": "cut",
+"Center": {
+"X": 422.1499,
+"Y": 1202.24,
+"Z": 44.6058
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9986,
+"Z": 0.0,
+"W": 0.0526
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.383
+},
+"Jambs": false
+},
+{
+"name": "ring U -3.1",
+"op": "cut",
+"Center": {
+"X": 423.8976,
+"Y": 1202.24,
+"Z": 22.6074
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9996,
+"Z": 0.0,
+"W": 0.0266
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.383
+},
+"Jambs": false
+},
+{
+"name": "ring U -0.1",
+"op": "cut",
+"Center": {
+"X": 424.4996,
+"Y": 1202.24,
+"Z": 0.5478
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 1.0,
+"Z": 0.0,
+"W": 0.0006
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.383
+},
+"Jambs": false
+},
+{
+"name": "ring U 2.9",
+"op": "cut",
+"Center": {
+"X": 423.9545,
+"Y": 1202.24,
+"Z": -21.5132
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9997,
+"Z": 0.0,
+"W": -0.0253
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.383
+},
+"Jambs": false
+},
+{
+"name": "ring U 5.9",
+"op": "cut",
+"Center": {
+"X": 422.2637,
+"Y": 1202.24,
+"Z": -43.5161
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9987,
+"Z": 0.0,
+"W": -0.0513
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.383
+},
+"Jambs": false
+},
+{
+"name": "ring U 8.9",
+"op": "cut",
+"Center": {
+"X": 419.4317,
+"Y": 1202.24,
+"Z": -65.4013
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.997,
+"Z": 0.0,
+"W": -0.0773
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.383
+},
+"Jambs": false
+},
+{
+"name": "ring U 11.8",
+"op": "cut",
+"Center": {
+"X": 415.4661,
+"Y": 1202.24,
+"Z": -87.1099
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9947,
+"Z": 0.0,
+"W": -0.1032
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.383
+},
+"Jambs": false
+},
+{
+"name": "ring U 14.8",
+"op": "cut",
+"Center": {
+"X": 410.3779,
+"Y": 1202.24,
+"Z": -108.583
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9916,
+"Z": 0.0,
+"W": -0.129
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.383
+},
+"Jambs": false
+},
+{
+"name": "ring U 17.8",
+"op": "cut",
+"Center": {
+"X": 404.1805,
+"Y": 1202.24,
+"Z": -129.7627
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.988,
+"Z": 0.0,
+"W": -0.1547
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.383
+},
+"Jambs": false
+},
+{
+"name": "ring U 20.8",
+"op": "cut",
+"Center": {
+"X": 396.8909,
+"Y": 1202.24,
+"Z": -150.5917
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9836,
+"Z": 0.0,
+"W": -0.1803
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.383
+},
+"Jambs": false
+},
+{
+"name": "ring U 23.8",
+"op": "cut",
+"Center": {
+"X": 388.5287,
+"Y": 1202.24,
+"Z": -171.0137
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9786,
+"Z": 0.0,
+"W": -0.2058
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.383
+},
+"Jambs": false
+},
+{
+"name": "ring U 26.7",
+"op": "cut",
+"Center": {
+"X": 379.1165,
+"Y": 1202.24,
+"Z": -190.9736
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9729,
+"Z": 0.0,
+"W": -0.2312
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.383
+},
+"Jambs": false
+},
+{
+"name": "ring U 29.7",
+"op": "cut",
+"Center": {
+"X": 368.6798,
+"Y": 1202.24,
+"Z": -210.4174
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9666,
+"Z": 0.0,
+"W": -0.2564
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.383
+},
+"Jambs": false
+},
+{
+"name": "ring U 32.7",
+"op": "cut",
+"Center": {
+"X": 357.2467,
+"Y": 1202.24,
+"Z": -229.2925
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9596,
+"Z": 0.0,
+"W": -0.2815
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.383
+},
+"Jambs": false
+},
+{
+"name": "ring U 35.7",
+"op": "cut",
+"Center": {
+"X": 344.8482,
+"Y": 1202.24,
+"Z": -247.548
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9519,
+"Z": 0.0,
+"W": -0.3063
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.383
+},
+"Jambs": false
+},
+{
+"name": "ring U 38.7",
+"op": "cut",
+"Center": {
+"X": 331.5177,
+"Y": 1202.24,
+"Z": -265.1344
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9437,
+"Z": 0.0,
+"W": -0.3309
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.383
+},
+"Jambs": false
+},
+{
+"name": "ring U 41.6",
+"op": "cut",
+"Center": {
+"X": 317.2913,
+"Y": 1202.24,
+"Z": -282.0044
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9347,
+"Z": 0.0,
+"W": -0.3554
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.383
+},
+"Jambs": false
+},
+{
+"name": "ring U 44.6",
+"op": "cut",
+"Center": {
+"X": 302.2074,
+"Y": 1202.24,
+"Z": -298.1123
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9252,
+"Z": 0.0,
+"W": -0.3795
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.383
+},
+"Jambs": false
+},
+{
+"name": "ring U 47.6",
+"op": "cut",
+"Center": {
+"X": 286.3069,
+"Y": 1202.24,
+"Z": -313.4145
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.915,
+"Z": 0.0,
+"W": -0.4034
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.383
+},
+"Jambs": false
+},
+{
+"name": "ring U 50.6",
+"op": "cut",
+"Center": {
+"X": 269.6326,
+"Y": 1202.24,
+"Z": -327.8697
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9042,
+"Z": 0.0,
+"W": -0.4271
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.383
+},
+"Jambs": false
+},
+{
+"name": "ring U 53.5",
+"op": "cut",
+"Center": {
+"X": 252.2296,
+"Y": 1202.24,
+"Z": -341.4389
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.8928,
+"Z": 0.0,
+"W": -0.4505
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.383
+},
+"Jambs": false
+},
+{
+"name": "ring U 56.5",
+"op": "cut",
+"Center": {
+"X": 234.1449,
+"Y": 1202.24,
+"Z": -354.0853
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.8808,
+"Z": 0.0,
+"W": -0.4735
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.383
+},
+"Jambs": false
+},
+{
+"name": "ring U 59.5",
+"op": "cut",
+"Center": {
+"X": 215.4276,
+"Y": 1202.24,
+"Z": -365.7748
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.8682,
+"Z": 0.0,
+"W": -0.4962
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.383
+},
+"Jambs": false
+},
+{
+"name": "ring U 62.5",
+"op": "cut",
+"Center": {
+"X": 196.128,
+"Y": 1202.24,
+"Z": -376.4759
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.855,
+"Z": 0.0,
+"W": 0.5186
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.383
+},
+"Jambs": false
+},
+{
+"name": "ring U 65.5",
+"op": "cut",
+"Center": {
+"X": 176.2984,
+"Y": 1202.24,
+"Z": -386.1595
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.8412,
+"Z": 0.0,
+"W": 0.5407
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.383
+},
+"Jambs": false
+},
+{
+"name": "ring U 68.4",
+"op": "cut",
+"Center": {
+"X": 155.9923,
+"Y": 1202.24,
+"Z": -394.7995
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.8269,
+"Z": 0.0,
+"W": 0.5624
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.383
+},
+"Jambs": false
+},
+{
+"name": "ring U 71.4",
+"op": "cut",
+"Center": {
+"X": 135.2647,
+"Y": 1202.24,
+"Z": -402.3726
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.812,
+"Z": 0.0,
+"W": 0.5837
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.383
+},
+"Jambs": false
+},
+{
+"name": "ring U 74.4",
+"op": "cut",
+"Center": {
+"X": 114.1715,
+"Y": 1202.24,
+"Z": -408.8583
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.7965,
+"Z": 0.0,
+"W": 0.6046
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.383
+},
+"Jambs": false
+},
+{
+"name": "ring U 77.4",
+"op": "cut",
+"Center": {
+"X": 92.7698,
+"Y": 1202.24,
+"Z": -414.2391
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.7806,
+"Z": 0.0,
+"W": 0.6251
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.383
+},
+"Jambs": false
+},
+{
+"name": "ring U 80.4",
+"op": "cut",
+"Center": {
+"X": 71.1174,
+"Y": 1202.24,
+"Z": -418.5004
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.764,
+"Z": 0.0,
+"W": 0.6452
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.383
+},
+"Jambs": false
+},
+{
+"name": "ring U 83.3",
+"op": "cut",
+"Center": {
+"X": 49.2728,
+"Y": 1202.24,
+"Z": -421.6307
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.747,
+"Z": 0.0,
+"W": 0.6648
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.383
+},
+"Jambs": false
+},
+{
+"name": "ring U 86.3",
+"op": "cut",
+"Center": {
+"X": 27.295,
+"Y": 1202.24,
+"Z": -423.6216
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.7295,
+"Z": 0.0,
+"W": 0.684
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.383
+},
+"Jambs": false
+},
+{
+"name": "ring U 89.3",
+"op": "cut",
+"Center": {
+"X": 5.2435,
+"Y": 1202.24,
+"Z": -424.4676
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.7115,
+"Z": 0.0,
+"W": 0.7027
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.383
+},
+"Jambs": false
+},
+{
+"name": "ring U 92.3",
+"op": "cut",
+"Center": {
+"X": -16.8222,
+"Y": 1202.24,
+"Z": -424.1666
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.693,
+"Z": 0.0,
+"W": 0.721
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.383
+},
+"Jambs": false
+},
+{
+"name": "ring U 95.2",
+"op": "cut",
+"Center": {
+"X": -38.8424,
+"Y": 1202.24,
+"Z": -422.7192
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.674,
+"Z": 0.0,
+"W": 0.7387
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.383
+},
+"Jambs": false
+},
+{
+"name": "ring U 98.2",
+"op": "cut",
+"Center": {
+"X": -60.7577,
+"Y": 1202.24,
+"Z": -420.1294
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.6546,
+"Z": 0.0,
+"W": 0.756
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.383
+},
+"Jambs": false
+},
+{
+"name": "ring U 101.2",
+"op": "cut",
+"Center": {
+"X": -82.5088,
+"Y": 1202.24,
+"Z": -416.4043
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.6347,
+"Z": 0.0,
+"W": 0.7728
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.383
+},
+"Jambs": false
+},
+{
+"name": "ring U 104.2",
+"op": "cut",
+"Center": {
+"X": -104.0369,
+"Y": 1202.24,
+"Z": -411.5539
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.6144,
+"Z": 0.0,
+"W": 0.789
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.383
+},
+"Jambs": false
+},
+{
+"name": "ring U 107.2",
+"op": "cut",
+"Center": {
+"X": -125.2838,
+"Y": 1202.24,
+"Z": -405.5912
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.5937,
+"Z": 0.0,
+"W": 0.8047
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.383
+},
+"Jambs": false
+},
+{
+"name": "ring U 110.1",
+"op": "cut",
+"Center": {
+"X": -146.1922,
+"Y": 1202.24,
+"Z": -398.5324
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.5725,
+"Z": 0.0,
+"W": 0.8199
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.383
+},
+"Jambs": false
+},
+{
+"name": "ring U 113.1",
+"op": "cut",
+"Center": {
+"X": -166.7055,
+"Y": 1202.24,
+"Z": -390.3966
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.551,
+"Z": 0.0,
+"W": 0.8345
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.383
+},
+"Jambs": false
+},
+{
+"name": "ring U 116.1",
+"op": "cut",
+"Center": {
+"X": -186.7682,
+"Y": 1202.24,
+"Z": -381.2058
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.5292,
+"Z": 0.0,
+"W": 0.8485
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.383
+},
+"Jambs": false
+},
+{
+"name": "ring U 119.1",
+"op": "cut",
+"Center": {
+"X": -206.3263,
+"Y": 1202.24,
+"Z": -370.9848
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.5069,
+"Z": 0.0,
+"W": 0.862
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.383
+},
+"Jambs": false
+},
+{
+"name": "ring U 122.1",
+"op": "cut",
+"Center": {
+"X": -225.3267,
+"Y": 1202.24,
+"Z": -359.7612
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.4844,
+"Z": 0.0,
+"W": 0.8749
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.383
+},
+"Jambs": false
+},
+{
+"name": "ring U 125.0",
+"op": "cut",
+"Center": {
+"X": -243.7182,
+"Y": 1202.24,
+"Z": -347.5654
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.4614,
+"Z": 0.0,
+"W": 0.8872
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.383
+},
+"Jambs": false
+},
+{
+"name": "ring U 128.0",
+"op": "cut",
+"Center": {
+"X": -261.4511,
+"Y": 1202.24,
+"Z": -334.4302
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.4382,
+"Z": 0.0,
+"W": 0.8989
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.383
+},
+"Jambs": false
+},
+{
+"name": "ring U 131.0",
+"op": "cut",
+"Center": {
+"X": -278.4774,
+"Y": 1202.24,
+"Z": -320.3913
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.4147,
+"Z": 0.0,
+"W": 0.9099
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.383
+},
+"Jambs": false
+},
+{
+"name": "ring U 134.0",
+"op": "cut",
+"Center": {
+"X": -294.7511,
+"Y": 1202.24,
+"Z": -305.4866
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.3909,
+"Z": 0.0,
+"W": 0.9204
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.383
+},
+"Jambs": false
+},
+{
+"name": "ring U 137.0",
+"op": "cut",
+"Center": {
+"X": -310.2283,
+"Y": 1202.24,
+"Z": -289.7562
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.3669,
+"Z": 0.0,
+"W": 0.9303
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.383
+},
+"Jambs": false
+},
+{
+"name": "ring U 139.9",
+"op": "cut",
+"Center": {
+"X": -324.867,
+"Y": 1202.24,
+"Z": -273.2429
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.3426,
+"Z": 0.0,
+"W": 0.9395
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.383
+},
+"Jambs": false
+},
+{
+"name": "ring U 142.9",
+"op": "cut",
+"Center": {
+"X": -338.6279,
+"Y": 1202.24,
+"Z": -255.991
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.318,
+"Z": 0.0,
+"W": 0.9481
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.383
+},
+"Jambs": false
+},
+{
+"name": "ring U 145.9",
+"op": "cut",
+"Center": {
+"X": -351.4736,
+"Y": 1202.24,
+"Z": -238.0474
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.2933,
+"Z": 0.0,
+"W": 0.956
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.383
+},
+"Jambs": false
+},
+{
+"name": "ring U 148.9",
+"op": "cut",
+"Center": {
+"X": -363.3694,
+"Y": 1202.24,
+"Z": -219.4605
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.2683,
+"Z": 0.0,
+"W": 0.9633
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.383
+},
+"Jambs": false
+},
+{
+"name": "ring U 151.8",
+"op": "cut",
+"Center": {
+"X": -374.2833,
+"Y": 1202.24,
+"Z": -200.2804
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.2432,
+"Z": 0.0,
+"W": 0.97
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.383
+},
+"Jambs": false
+},
+{
+"name": "ring U 154.8",
+"op": "cut",
+"Center": {
+"X": -384.1857,
+"Y": 1202.24,
+"Z": -180.5592
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.2179,
+"Z": 0.0,
+"W": 0.976
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.383
+},
+"Jambs": false
+},
+{
+"name": "ring U 157.8",
+"op": "cut",
+"Center": {
+"X": -393.0498,
+"Y": 1202.24,
+"Z": -160.3499
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.1925,
+"Z": 0.0,
+"W": 0.9813
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.383
+},
+"Jambs": false
+},
+{
+"name": "ring U 160.8",
+"op": "cut",
+"Center": {
+"X": -400.8517,
+"Y": 1202.24,
+"Z": -139.7074
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.1669,
+"Z": 0.0,
+"W": 0.986
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.383
+},
+"Jambs": false
+},
+{
+"name": "ring U 163.8",
+"op": "cut",
+"Center": {
+"X": -407.5704,
+"Y": 1202.24,
+"Z": -118.6872
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.1412,
+"Z": 0.0,
+"W": 0.99
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.383
+},
+"Jambs": false
+},
+{
+"name": "ring U 166.7",
+"op": "cut",
+"Center": {
+"X": -413.1875,
+"Y": 1202.24,
+"Z": -97.3464
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.1154,
+"Z": 0.0,
+"W": 0.9933
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.383
+},
+"Jambs": false
+},
+{
+"name": "ring U 169.7",
+"op": "cut",
+"Center": {
+"X": -417.6881,
+"Y": 1202.24,
+"Z": -75.7424
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.0896,
+"Z": 0.0,
+"W": 0.996
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.383
+},
+"Jambs": false
+},
+{
+"name": "ring U 172.7",
+"op": "cut",
+"Center": {
+"X": -421.0599,
+"Y": 1202.24,
+"Z": -53.9338
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.0637,
+"Z": 0.0,
+"W": 0.998
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.383
+},
+"Jambs": false
+},
+{
+"name": "ring U 175.7",
+"op": "cut",
+"Center": {
+"X": -423.2937,
+"Y": 1202.24,
+"Z": -31.9794
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.0377,
+"Z": 0.0,
+"W": 0.9993
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.383
+},
+"Jambs": false
+},
+{
+"name": "ring U 178.7",
+"op": "cut",
+"Center": {
+"X": -424.3836,
+"Y": 1202.24,
+"Z": -9.9385
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.0117,
+"Z": 0.0,
+"W": 0.9999
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.383
+},
+"Jambs": false
+},
+{
+"name": "ring U 181.6",
+"op": "cut",
+"Center": {
+"X": -424.3267,
+"Y": 1202.24,
+"Z": 12.1292
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.0143,
+"Z": 0.0,
+"W": 0.9999
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.383
+},
+"Jambs": false
+},
+{
+"name": "ring U 184.6",
+"op": "cut",
+"Center": {
+"X": -423.123,
+"Y": 1202.24,
+"Z": 34.1641
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.0403,
+"Z": 0.0,
+"W": 0.9992
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.383
+},
+"Jambs": false
+},
+{
+"name": "ring U 187.6",
+"op": "cut",
+"Center": {
+"X": -420.7758,
+"Y": 1202.24,
+"Z": 56.1066
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.0662,
+"Z": 0.0,
+"W": 0.9978
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.383
+},
+"Jambs": false
+},
+{
+"name": "ring U 190.6",
+"op": "cut",
+"Center": {
+"X": -417.2915,
+"Y": 1202.24,
+"Z": 77.8976
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.0921,
+"Z": 0.0,
+"W": 0.9957
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.383
+},
+"Jambs": false
+},
+{
+"name": "ring U 193.6",
+"op": "cut",
+"Center": {
+"X": -412.6795,
+"Y": 1202.24,
+"Z": 99.478
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.118,
+"Z": 0.0,
+"W": 0.993
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.383
+},
+"Jambs": false
+},
+{
+"name": "ring U 196.5",
+"op": "cut",
+"Center": {
+"X": -406.9522,
+"Y": 1202.24,
+"Z": 120.7896
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.1438,
+"Z": 0.0,
+"W": 0.9896
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.383
+},
+"Jambs": false
+},
+{
+"name": "ring U 199.5",
+"op": "cut",
+"Center": {
+"X": -400.1252,
+"Y": 1202.24,
+"Z": 141.7748
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.1694,
+"Z": 0.0,
+"W": 0.9855
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.21,
+"Z": 11.383
+},
+"Jambs": false
+},
+{
+"name": "C1 spoke walkway L",
+"op": "cut",
+"Center": {
+"X": 2.5,
+"Y": 1059.465,
+"Z": 207.275
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 1.0,
+"Z": 0.0,
+"W": 0.0
+},
+"HalfSize": {
+"X": 4.1,
+"Y": 4.435,
+"Z": 204.825
+},
+"Jambs": false
+},
+{
+"name": "C2 spoke walkway U",
+"op": "cut",
+"Center": {
+"X": 2.5,
+"Y": 1196.365,
+"Z": 207.225
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 1.0,
+"Z": 0.0,
+"W": 0.0
+},
+"HalfSize": {
+"X": 4.1,
+"Y": 4.335,
+"Z": 204.775
+},
+"Jambs": false
+},
+{
+"name": "C3 cinema bridge",
+"op": "cut",
+"Center": {
+"X": 2.5,
+"Y": 920.315,
+"Z": 113.025
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 1.0,
+"Z": 0.0,
+"W": 0.0
+},
+"HalfSize": {
+"X": 4.1,
+"Y": 2.285,
+"Z": 110.575
+},
+"Jambs": false
+},
+{
+"name": "C4 galleria bridge",
+"op": "cut",
+"Center": {
+"X": 2.5,
+"Y": 1118.315,
+"Z": 129.275
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 1.0,
+"Z": 0.0,
+"W": 0.0
+},
+"HalfSize": {
+"X": 4.1,
+"Y": 2.285,
+"Z": 126.825
+},
+"Jambs": false
+},
+{
+"name": "C5 sky garden bridge",
+"op": "cut",
+"Center": {
+"X": 2.5,
+"Y": 1252.315,
+"Z": 116.275
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 1.0,
+"Z": 0.0,
+"W": 0.0
+},
+"HalfSize": {
+"X": 4.1,
+"Y": 2.285,
+"Z": 113.825
+},
+"Jambs": false
+},
+{
+"name": "C7 north walkway L",
+"op": "cut",
+"Center": {
+"X": -2.5,
+"Y": 1059.465,
+"Z": -207.525
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 1.0,
+"Z": 0.0,
+"W": 0.0
+},
+"HalfSize": {
+"X": 4.1,
+"Y": 4.435,
+"Z": 204.575
+},
+"Jambs": false
+},
+{
+"name": "C8 north walkway U",
+"op": "cut",
+"Center": {
+"X": 4.5,
+"Y": 1196.365,
+"Z": -211.025
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 1.0,
+"Z": 0.0,
+"W": 0.0
+},
+"HalfSize": {
+"X": 4.1,
+"Y": 4.335,
+"Z": 201.075
+},
+"Jambs": false
+},
+{
+"name": "C8 north walkway U landing",
+"op": "cut",
+"Center": {
+"X": 1.0,
+"Y": 1196.365,
+"Z": -6.475
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 1.0,
+"Z": 0.0,
+"W": 0.0
+},
+"HalfSize": {
+"X": 7.6,
+"Y": 4.335,
+"Z": 3.525
+},
+"Jambs": false
+},
+{
+"name": "W1 Palace Cinema -103.5",
+"op": "cut",
+"Center": {
+"X": -57.7194,
+"Y": 930.225,
+"Z": 240.4185
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.6191,
+"Z": 0.0,
+"W": 0.7853
+},
+"HalfSize": {
+"X": 23.65,
+"Y": 21.675,
+"Z": 7.1163
+},
+"Jambs": false
+},
+{
+"name": "W1 Palace Cinema -100.5",
+"op": "cut",
+"Center": {
+"X": -45.0577,
+"Y": 930.225,
+"Z": 243.1098
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.6394,
+"Z": 0.0,
+"W": 0.7688
+},
+"HalfSize": {
+"X": 23.65,
+"Y": 21.675,
+"Z": 7.1163
+},
+"Jambs": false
+},
+{
+"name": "W1 Palace Cinema -97.5",
+"op": "cut",
+"Center": {
+"X": -32.2726,
+"Y": 930.225,
+"Z": 245.1347
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.6593,
+"Z": 0.0,
+"W": 0.7518
+},
+"HalfSize": {
+"X": 23.65,
+"Y": 21.675,
+"Z": 7.1163
+},
+"Jambs": false
+},
+{
+"name": "W1 Palace Cinema -94.5",
+"op": "cut",
+"Center": {
+"X": -19.399,
+"Y": 930.225,
+"Z": 246.4878
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.6788,
+"Z": 0.0,
+"W": 0.7343
+},
+"HalfSize": {
+"X": 23.65,
+"Y": 21.675,
+"Z": 7.1163
+},
+"Jambs": false
+},
+{
+"name": "W1 Palace Cinema -91.5",
+"op": "cut",
+"Center": {
+"X": -6.4723,
+"Y": 930.225,
+"Z": 247.1653
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.6978,
+"Z": 0.0,
+"W": 0.7163
+},
+"HalfSize": {
+"X": 23.65,
+"Y": 21.675,
+"Z": 7.1163
+},
+"Jambs": false
+},
+{
+"name": "W1 Palace Cinema -88.5",
+"op": "cut",
+"Center": {
+"X": 6.4723,
+"Y": 930.225,
+"Z": 247.1653
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.7163,
+"Z": 0.0,
+"W": 0.6978
+},
+"HalfSize": {
+"X": 23.65,
+"Y": 21.675,
+"Z": 7.1163
+},
+"Jambs": false
+},
+{
+"name": "W1 Palace Cinema -85.5",
+"op": "cut",
+"Center": {
+"X": 19.399,
+"Y": 930.225,
+"Z": 246.4878
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.7343,
+"Z": 0.0,
+"W": 0.6788
+},
+"HalfSize": {
+"X": 23.65,
+"Y": 21.675,
+"Z": 7.1163
+},
+"Jambs": false
+},
+{
+"name": "W1 Palace Cinema -82.5",
+"op": "cut",
+"Center": {
+"X": 32.2726,
+"Y": 930.225,
+"Z": 245.1347
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.7518,
+"Z": 0.0,
+"W": 0.6593
+},
+"HalfSize": {
+"X": 23.65,
+"Y": 21.675,
+"Z": 7.1163
+},
+"Jambs": false
+},
+{
+"name": "W1 Palace Cinema -79.5",
+"op": "cut",
+"Center": {
+"X": 45.0577,
+"Y": 930.225,
+"Z": 243.1098
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.7688,
+"Z": 0.0,
+"W": 0.6394
+},
+"HalfSize": {
+"X": 23.65,
+"Y": 21.675,
+"Z": 7.1163
+},
+"Jambs": false
+},
+{
+"name": "W1 Palace Cinema -76.5",
+"op": "cut",
+"Center": {
+"X": 57.7194,
+"Y": 930.225,
+"Z": 240.4185
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.7853,
+"Z": 0.0,
+"W": 0.6191
+},
+"HalfSize": {
+"X": 23.65,
+"Y": 21.675,
+"Z": 7.1163
+},
+"Jambs": false
+},
+{
+"name": "W2 Galleria -103.5",
+"op": "cut",
+"Center": {
+"X": -63.7306,
+"Y": 1126.465,
+"Z": 265.457
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.6191,
+"Z": 0.0,
+"W": 0.7853
+},
+"HalfSize": {
+"X": 16.9,
+"Y": 10.435,
+"Z": 7.6137
+},
+"Jambs": false
+},
+{
+"name": "W2 Galleria -100.5",
+"op": "cut",
+"Center": {
+"X": -49.7503,
+"Y": 1126.465,
+"Z": 268.4286
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.6394,
+"Z": 0.0,
+"W": 0.7688
+},
+"HalfSize": {
+"X": 16.9,
+"Y": 10.435,
+"Z": 7.6137
+},
+"Jambs": false
+},
+{
+"name": "W2 Galleria -97.5",
+"op": "cut",
+"Center": {
+"X": -35.6337,
+"Y": 1126.465,
+"Z": 270.6644
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.6593,
+"Z": 0.0,
+"W": 0.7518
+},
+"HalfSize": {
+"X": 16.9,
+"Y": 10.435,
+"Z": 7.6137
+},
+"Jambs": false
+},
+{
+"name": "W2 Galleria -94.5",
+"op": "cut",
+"Center": {
+"X": -21.4193,
+"Y": 1126.465,
+"Z": 272.1584
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.6788,
+"Z": 0.0,
+"W": 0.7343
+},
+"HalfSize": {
+"X": 16.9,
+"Y": 10.435,
+"Z": 7.6137
+},
+"Jambs": false
+},
+{
+"name": "W2 Galleria -91.5",
+"op": "cut",
+"Center": {
+"X": -7.1463,
+"Y": 1126.465,
+"Z": 272.9064
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.6978,
+"Z": 0.0,
+"W": 0.7163
+},
+"HalfSize": {
+"X": 16.9,
+"Y": 10.435,
+"Z": 7.6137
+},
+"Jambs": false
+},
+{
+"name": "W2 Galleria -88.5",
+"op": "cut",
+"Center": {
+"X": 7.1463,
+"Y": 1126.465,
+"Z": 272.9064
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.7163,
+"Z": 0.0,
+"W": 0.6978
+},
+"HalfSize": {
+"X": 16.9,
+"Y": 10.435,
+"Z": 7.6137
+},
+"Jambs": false
+},
+{
+"name": "W2 Galleria -85.5",
+"op": "cut",
+"Center": {
+"X": 21.4193,
+"Y": 1126.465,
+"Z": 272.1584
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.7343,
+"Z": 0.0,
+"W": 0.6788
+},
+"HalfSize": {
+"X": 16.9,
+"Y": 10.435,
+"Z": 7.6137
+},
+"Jambs": false
+},
+{
+"name": "W2 Galleria -82.5",
+"op": "cut",
+"Center": {
+"X": 35.6337,
+"Y": 1126.465,
+"Z": 270.6644
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.7518,
+"Z": 0.0,
+"W": 0.6593
+},
+"HalfSize": {
+"X": 16.9,
+"Y": 10.435,
+"Z": 7.6137
+},
+"Jambs": false
+},
+{
+"name": "W2 Galleria -79.5",
+"op": "cut",
+"Center": {
+"X": 49.7503,
+"Y": 1126.465,
+"Z": 268.4286
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.7688,
+"Z": 0.0,
+"W": 0.6394
+},
+"HalfSize": {
+"X": 16.9,
+"Y": 10.435,
+"Z": 7.6137
+},
+"Jambs": false
+},
+{
+"name": "W2 Galleria -76.5",
+"op": "cut",
+"Center": {
+"X": 63.7306,
+"Y": 1126.465,
+"Z": 265.457
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.7853,
+"Z": 0.0,
+"W": 0.6191
+},
+"HalfSize": {
+"X": 16.9,
+"Y": 10.435,
+"Z": 7.6137
+},
+"Jambs": false
+},
+{
+"name": "W3 Sky Garden -103.5",
+"op": "cut",
+"Center": {
+"X": -57.5443,
+"Y": 1263.965,
+"Z": 239.6892
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.6191,
+"Z": 0.0,
+"W": 0.7853
+},
+"HalfSize": {
+"X": 16.4,
+"Y": 13.935,
+"Z": 6.9069
+},
+"Jambs": false
+},
+{
+"name": "W3 Sky Garden -100.5",
+"op": "cut",
+"Center": {
+"X": -44.9211,
+"Y": 1263.965,
+"Z": 242.3723
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.6394,
+"Z": 0.0,
+"W": 0.7688
+},
+"HalfSize": {
+"X": 16.4,
+"Y": 13.935,
+"Z": 6.9069
+},
+"Jambs": false
+},
+{
+"name": "W3 Sky Garden -97.5",
+"op": "cut",
+"Center": {
+"X": -32.1747,
+"Y": 1263.965,
+"Z": 244.3912
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.6593,
+"Z": 0.0,
+"W": 0.7518
+},
+"HalfSize": {
+"X": 16.4,
+"Y": 13.935,
+"Z": 6.9069
+},
+"Jambs": false
+},
+{
+"name": "W3 Sky Garden -94.5",
+"op": "cut",
+"Center": {
+"X": -19.3402,
+"Y": 1263.965,
+"Z": 245.7401
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.6788,
+"Z": 0.0,
+"W": 0.7343
+},
+"HalfSize": {
+"X": 16.4,
+"Y": 13.935,
+"Z": 6.9069
+},
+"Jambs": false
+},
+{
+"name": "W3 Sky Garden -91.5",
+"op": "cut",
+"Center": {
+"X": -6.4526,
+"Y": 1263.965,
+"Z": 246.4155
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.6978,
+"Z": 0.0,
+"W": 0.7163
+},
+"HalfSize": {
+"X": 16.4,
+"Y": 13.935,
+"Z": 6.9069
+},
+"Jambs": false
+},
+{
+"name": "W3 Sky Garden -88.5",
+"op": "cut",
+"Center": {
+"X": 6.4526,
+"Y": 1263.965,
+"Z": 246.4155
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.7163,
+"Z": 0.0,
+"W": 0.6978
+},
+"HalfSize": {
+"X": 16.4,
+"Y": 13.935,
+"Z": 6.9069
+},
+"Jambs": false
+},
+{
+"name": "W3 Sky Garden -85.5",
+"op": "cut",
+"Center": {
+"X": 19.3402,
+"Y": 1263.965,
+"Z": 245.7401
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.7343,
+"Z": 0.0,
+"W": 0.6788
+},
+"HalfSize": {
+"X": 16.4,
+"Y": 13.935,
+"Z": 6.9069
+},
+"Jambs": false
+},
+{
+"name": "W3 Sky Garden -82.5",
+"op": "cut",
+"Center": {
+"X": 32.1747,
+"Y": 1263.965,
+"Z": 244.3912
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.7518,
+"Z": 0.0,
+"W": 0.6593
+},
+"HalfSize": {
+"X": 16.4,
+"Y": 13.935,
+"Z": 6.9069
+},
+"Jambs": false
+},
+{
+"name": "W3 Sky Garden -79.5",
+"op": "cut",
+"Center": {
+"X": 44.9211,
+"Y": 1263.965,
+"Z": 242.3723
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.7688,
+"Z": 0.0,
+"W": 0.6394
+},
+"HalfSize": {
+"X": 16.4,
+"Y": 13.935,
+"Z": 6.9069
+},
+"Jambs": false
+},
+{
+"name": "W3 Sky Garden -76.5",
+"op": "cut",
+"Center": {
+"X": 57.5443,
+"Y": 1263.965,
+"Z": 239.6892
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.7853,
+"Z": 0.0,
+"W": 0.6191
+},
+"HalfSize": {
+"X": 16.4,
+"Y": 13.935,
+"Z": 6.9069
+},
+"Jambs": false
+},
+{
+"name": "C0 Grand Lift shaft",
+"op": "cut",
+"Center": {
+"X": 3.82,
+"Y": 1172.25,
+"Z": 0.0
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 1.0,
+"Z": 0.0,
+"W": 0.0
+},
+"HalfSize": {
+"X": 2.2,
+"Y": 259.75,
+"Z": 2.2
+},
+"Jambs": false
+},
+{
+"name": "C6 North Lift shaft",
+"op": "cut",
+"Center": {
+"X": -3.82,
+"Y": 1240.5,
+"Z": -0.5
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 1.0,
+"Z": 0.0,
+"W": 0.0
+},
+"HalfSize": {
+"X": 2.2,
+"Y": 191.5,
+"Z": 2.2
+},
+"Jambs": false
+},
+{
+"name": "T3 gangway",
+"op": "cut",
+"Center": {
+"X": 2.5,
+"Y": 1417.865,
+"Z": 37.0
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 1.0,
+"Z": 0.0,
+"W": 0.0
+},
+"HalfSize": {
+"X": 4.1,
+"Y": 1.835,
+"Z": 15.1
+},
+"Jambs": false
+},
+{
+"name": "SH shuttle cabin",
+"op": "cut",
+"Center": {
+"X": 14.5,
+"Y": 1417.715,
+"Z": 57.95
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 1.0,
+"Z": 0.0,
+"W": 0.0
+},
+"HalfSize": {
+"X": 15.9,
+"Y": 1.685,
+"Z": 5.85
+},
+"Jambs": false
+},
+{
+"name": "L0 lift column",
+"op": "cut",
+"Center": {
+"X": 16.5,
+"Y": 1189.625,
+"Z": 0.0
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.7071,
+"Z": 0.0,
+"W": 0.7071
+},
+"HalfSize": {
+"X": 6.6141,
+"Y": 276.825,
+"Z": 16.525
+},
+"Jambs": false
+},
+{
+"name": "L0 lift column",
+"op": "cut",
+"Center": {
+"X": 15.244,
+"Y": 1189.625,
+"Z": -6.3143
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.8315,
+"Z": 0.0,
+"W": 0.5556
+},
+"HalfSize": {
+"X": 6.6141,
+"Y": 276.825,
+"Z": 16.525
+},
+"Jambs": false
+},
+{
+"name": "L0 lift column",
+"op": "cut",
+"Center": {
+"X": 11.6673,
+"Y": 1189.625,
+"Z": -11.6673
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9239,
+"Z": 0.0,
+"W": 0.3827
+},
+"HalfSize": {
+"X": 6.6141,
+"Y": 276.825,
+"Z": 16.525
+},
+"Jambs": false
+},
+{
+"name": "L0 lift column",
+"op": "cut",
+"Center": {
+"X": 6.3143,
+"Y": 1189.625,
+"Z": -15.244
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9808,
+"Z": 0.0,
+"W": 0.1951
+},
+"HalfSize": {
+"X": 6.6141,
+"Y": 276.825,
+"Z": 16.525
+},
+"Jambs": false
+},
+{
+"name": "L0 lift column",
+"op": "cut",
+"Center": {
+"X": 0.0,
+"Y": 1189.625,
+"Z": -16.5
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 1.0,
+"Z": 0.0,
+"W": 0.0
+},
+"HalfSize": {
+"X": 6.6141,
+"Y": 276.825,
+"Z": 16.525
+},
+"Jambs": false
+},
+{
+"name": "L0 lift column",
+"op": "cut",
+"Center": {
+"X": -6.3143,
+"Y": 1189.625,
+"Z": -15.244
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9808,
+"Z": 0.0,
+"W": -0.1951
+},
+"HalfSize": {
+"X": 6.6141,
+"Y": 276.825,
+"Z": 16.525
+},
+"Jambs": false
+},
+{
+"name": "L0 lift column",
+"op": "cut",
+"Center": {
+"X": -11.6673,
+"Y": 1189.625,
+"Z": -11.6673
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9239,
+"Z": 0.0,
+"W": -0.3827
+},
+"HalfSize": {
+"X": 6.6141,
+"Y": 276.825,
+"Z": 16.525
+},
+"Jambs": false
+},
+{
+"name": "L0 lift column",
+"op": "cut",
+"Center": {
+"X": -15.244,
+"Y": 1189.625,
+"Z": -6.3143
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.8315,
+"Z": 0.0,
+"W": 0.5556
+},
+"HalfSize": {
+"X": 6.6141,
+"Y": 276.825,
+"Z": 16.525
+},
+"Jambs": false
+},
+{
+"name": "L0 lift column",
+"op": "cut",
+"Center": {
+"X": -16.5,
+"Y": 1189.625,
+"Z": 0.0
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.7071,
+"Z": 0.0,
+"W": 0.7071
+},
+"HalfSize": {
+"X": 6.6141,
+"Y": 276.825,
+"Z": 16.525
+},
+"Jambs": false
+},
+{
+"name": "L0 lift column",
+"op": "cut",
+"Center": {
+"X": -15.244,
+"Y": 1189.625,
+"Z": 6.3143
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.5556,
+"Z": 0.0,
+"W": 0.8315
+},
+"HalfSize": {
+"X": 6.6141,
+"Y": 276.825,
+"Z": 16.525
+},
+"Jambs": false
+},
+{
+"name": "L0 lift column",
+"op": "cut",
+"Center": {
+"X": -11.6673,
+"Y": 1189.625,
+"Z": 11.6673
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.3827,
+"Z": 0.0,
+"W": 0.9239
+},
+"HalfSize": {
+"X": 6.6141,
+"Y": 276.825,
+"Z": 16.525
+},
+"Jambs": false
+},
+{
+"name": "L0 lift column",
+"op": "cut",
+"Center": {
+"X": -6.3143,
+"Y": 1189.625,
+"Z": 15.244
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.1951,
+"Z": 0.0,
+"W": 0.9808
+},
+"HalfSize": {
+"X": 6.6141,
+"Y": 276.825,
+"Z": 16.525
+},
+"Jambs": false
+},
+{
+"name": "L0 lift column",
+"op": "cut",
+"Center": {
+"X": 0.0,
+"Y": 1189.625,
+"Z": 16.5
+},
+"Rotation": {
+"IsIdentity": true,
+"X": 0.0,
+"Y": -0.0,
+"Z": 0.0,
+"W": 1.0
+},
+"HalfSize": {
+"X": 6.6141,
+"Y": 276.825,
+"Z": 16.525
+},
+"Jambs": false
+},
+{
+"name": "L0 lift column",
+"op": "cut",
+"Center": {
+"X": 6.3143,
+"Y": 1189.625,
+"Z": 15.244
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.1951,
+"Z": 0.0,
+"W": 0.9808
+},
+"HalfSize": {
+"X": 6.6141,
+"Y": 276.825,
+"Z": 16.525
+},
+"Jambs": false
+},
+{
+"name": "L0 lift column",
+"op": "cut",
+"Center": {
+"X": 11.6673,
+"Y": 1189.625,
+"Z": 11.6673
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.3827,
+"Z": 0.0,
+"W": 0.9239
+},
+"HalfSize": {
+"X": 6.6141,
+"Y": 276.825,
+"Z": 16.525
+},
+"Jambs": false
+},
+{
+"name": "L0 lift column",
+"op": "cut",
+"Center": {
+"X": 15.244,
+"Y": 1189.625,
+"Z": 6.3143
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.5556,
+"Z": 0.0,
+"W": 0.8315
+},
+"HalfSize": {
+"X": 6.6141,
+"Y": 276.825,
+"Z": 16.525
+},
+"Jambs": false
+},
+{
+"name": "C9 penthouse bridge",
+"op": "cut",
+"Center": {
+"X": 2.5,
+"Y": 920.315,
+"Z": -117.068
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 1.0,
+"Z": 0.0,
+"W": 0.0
+},
+"HalfSize": {
+"X": 4.1,
+"Y": 2.285,
+"Z": 107.168
+},
+"Jambs": false
+},
+{
+"name": "CE east bridge",
+"op": "cut",
+"Center": {
+"X": 118.5571,
+"Y": 920.315,
+"Z": 0.0
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.7071,
+"Z": 0.0,
+"W": 0.7071
+},
+"HalfSize": {
+"X": 4.1,
+"Y": 2.285,
+"Z": 105.6571
+},
+"Jambs": false
+},
+{
+"name": "CW west bridge",
+"op": "cut",
+"Center": {
+"X": -118.0571,
+"Y": 920.315,
+"Z": 0.0
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.7071,
+"Z": 0.0,
+"W": 0.7071
+},
+"HalfSize": {
+"X": 4.1,
+"Y": 2.285,
+"Z": 106.1571
+},
+"Jambs": false
+},
+{
+"name": "Penthouse level -74.2",
+"op": "cut",
+"Center": {
+"X": 67.1137,
+"Y": 924.515,
+"Z": 237.9671
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.7973,
+"Z": 0.0,
+"W": 0.6036
+},
+"HalfSize": {
+"X": 23.65,
+"Y": 6.485,
+"Z": 3.571
+},
+"Jambs": false
+},
+{
+"name": "Penthouse level -68.5",
+"op": "cut",
+"Center": {
+"X": 90.4349,
+"Y": 924.515,
+"Z": 230.1176
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.8264,
+"Z": 0.0,
+"W": 0.5631
+},
+"HalfSize": {
+"X": 23.65,
+"Y": 6.485,
+"Z": 23.4214
+},
+"Jambs": false
+},
+{
+"name": "Penthouse level -58.6",
+"op": "cut",
+"Center": {
+"X": 128.6857,
+"Y": 924.515,
+"Z": 211.1221
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.8719,
+"Z": 0.0,
+"W": 0.4897
+},
+"HalfSize": {
+"X": 23.65,
+"Y": 6.485,
+"Z": 23.4214
+},
+"Jambs": false
+},
+{
+"name": "Penthouse level -48.7",
+"op": "cut",
+"Center": {
+"X": 163.097,
+"Y": 924.515,
+"Z": 185.8277
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9109,
+"Z": 0.0,
+"W": 0.4125
+},
+"HalfSize": {
+"X": 23.65,
+"Y": 6.485,
+"Z": 23.4214
+},
+"Jambs": false
+},
+{
+"name": "Penthouse level -38.8",
+"op": "cut",
+"Center": {
+"X": 192.6421,
+"Y": 924.515,
+"Z": 154.9889
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9432,
+"Z": 0.0,
+"W": 0.3323
+},
+"HalfSize": {
+"X": 23.65,
+"Y": 6.485,
+"Z": 23.4214
+},
+"Jambs": false
+},
+{
+"name": "Penthouse level -28.9",
+"op": "cut",
+"Center": {
+"X": 216.4396,
+"Y": 924.515,
+"Z": 119.5259
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9683,
+"Z": 0.0,
+"W": 0.2496
+},
+"HalfSize": {
+"X": 23.65,
+"Y": 6.485,
+"Z": 23.4214
+},
+"Jambs": false
+},
+{
+"name": "Penthouse level -19.0",
+"op": "cut",
+"Center": {
+"X": 233.7795,
+"Y": 924.515,
+"Z": 80.4967
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9863,
+"Z": 0.0,
+"W": 0.165
+},
+"HalfSize": {
+"X": 23.65,
+"Y": 6.485,
+"Z": 23.4214
+},
+"Jambs": false
+},
+{
+"name": "Penthouse level -9.1",
+"op": "cut",
+"Center": {
+"X": 244.1443,
+"Y": 924.515,
+"Z": 39.0658
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9969,
+"Z": 0.0,
+"W": 0.0792
+},
+"HalfSize": {
+"X": 23.65,
+"Y": 6.485,
+"Z": 23.4214
+},
+"Jambs": false
+},
+{
+"name": "Penthouse level 0.8",
+"op": "cut",
+"Center": {
+"X": 247.2248,
+"Y": 924.515,
+"Z": -3.5306
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 1.0,
+"Z": 0.0,
+"W": -0.0071
+},
+"HalfSize": {
+"X": 23.65,
+"Y": 6.485,
+"Z": 23.4214
+},
+"Jambs": false
+},
+{
+"name": "Penthouse level 10.7",
+"op": "cut",
+"Center": {
+"X": 242.9291,
+"Y": 924.515,
+"Z": -46.0217
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9956,
+"Z": 0.0,
+"W": -0.0935
+},
+"HalfSize": {
+"X": 23.65,
+"Y": 6.485,
+"Z": 23.4214
+},
+"Jambs": false
+},
+{
+"name": "Penthouse level 20.6",
+"op": "cut",
+"Center": {
+"X": 231.3855,
+"Y": 924.515,
+"Z": -87.1397
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9838,
+"Z": 0.0,
+"W": -0.1791
+},
+"HalfSize": {
+"X": 23.65,
+"Y": 6.485,
+"Z": 23.4214
+},
+"Jambs": false
+},
+{
+"name": "Penthouse level 30.5",
+"op": "cut",
+"Center": {
+"X": 212.9382,
+"Y": 924.515,
+"Z": -125.6578
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9647,
+"Z": 0.0,
+"W": -0.2634
+},
+"HalfSize": {
+"X": 23.65,
+"Y": 6.485,
+"Z": 23.4214
+},
+"Jambs": false
+},
+{
+"name": "Penthouse level 40.5",
+"op": "cut",
+"Center": {
+"X": 188.1377,
+"Y": 924.515,
+"Z": -160.4268
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9383,
+"Z": 0.0,
+"W": -0.3457
+},
+"HalfSize": {
+"X": 23.65,
+"Y": 6.485,
+"Z": 23.4214
+},
+"Jambs": false
+},
+{
+"name": "Penthouse level 50.4",
+"op": "cut",
+"Center": {
+"X": 157.724,
+"Y": 924.515,
+"Z": -190.4093
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.905,
+"Z": 0.0,
+"W": -0.4255
+},
+"HalfSize": {
+"X": 23.65,
+"Y": 6.485,
+"Z": 23.4214
+},
+"Jambs": false
+},
+{
+"name": "Penthouse level 60.3",
+"op": "cut",
+"Center": {
+"X": 122.6044,
+"Y": 924.515,
+"Z": -214.7108
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.8648,
+"Z": 0.0,
+"W": 0.5021
+},
+"HalfSize": {
+"X": 23.65,
+"Y": 6.485,
+"Z": 23.4214
+},
+"Jambs": false
+},
+{
+"name": "Penthouse level 70.2",
+"op": "cut",
+"Center": {
+"X": 83.8268,
+"Y": 924.515,
+"Z": -232.6062
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.8182,
+"Z": 0.0,
+"W": 0.5749
+},
+"HalfSize": {
+"X": 23.65,
+"Y": 6.485,
+"Z": 23.4214
+},
+"Jambs": false
+},
+{
+"name": "Penthouse level 80.1",
+"op": "cut",
+"Center": {
+"X": 42.5481,
+"Y": 924.515,
+"Z": -243.5615
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.7655,
+"Z": 0.0,
+"W": 0.6434
+},
+"HalfSize": {
+"X": 23.65,
+"Y": 6.485,
+"Z": 23.4214
+},
+"Jambs": false
+},
+{
+"name": "Penthouse level 90.0",
+"op": "cut",
+"Center": {
+"X": 0.0,
+"Y": 924.515,
+"Z": -247.25
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.7071,
+"Z": 0.0,
+"W": 0.7071
+},
+"HalfSize": {
+"X": 23.65,
+"Y": 6.485,
+"Z": 23.4214
+},
+"Jambs": false
+},
+{
+"name": "Penthouse level 99.9",
+"op": "cut",
+"Center": {
+"X": -42.5481,
+"Y": 924.515,
+"Z": -243.5615
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.6434,
+"Z": 0.0,
+"W": 0.7655
+},
+"HalfSize": {
+"X": 23.65,
+"Y": 6.485,
+"Z": 23.4214
+},
+"Jambs": false
+},
+{
+"name": "Penthouse level 109.8",
+"op": "cut",
+"Center": {
+"X": -83.8268,
+"Y": 924.515,
+"Z": -232.6062
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.5749,
+"Z": 0.0,
+"W": 0.8182
+},
+"HalfSize": {
+"X": 23.65,
+"Y": 6.485,
+"Z": 23.4214
+},
+"Jambs": false
+},
+{
+"name": "Penthouse level 119.7",
+"op": "cut",
+"Center": {
+"X": -122.6044,
+"Y": 924.515,
+"Z": -214.7108
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.5021,
+"Z": 0.0,
+"W": 0.8648
+},
+"HalfSize": {
+"X": 23.65,
+"Y": 6.485,
+"Z": 23.4214
+},
+"Jambs": false
+},
+{
+"name": "Penthouse level 129.6",
+"op": "cut",
+"Center": {
+"X": -157.724,
+"Y": 924.515,
+"Z": -190.4093
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.4255,
+"Z": 0.0,
+"W": 0.905
+},
+"HalfSize": {
+"X": 23.65,
+"Y": 6.485,
+"Z": 23.4214
+},
+"Jambs": false
+},
+{
+"name": "Penthouse level 139.5",
+"op": "cut",
+"Center": {
+"X": -188.1377,
+"Y": 924.515,
+"Z": -160.4268
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.3457,
+"Z": 0.0,
+"W": 0.9383
+},
+"HalfSize": {
+"X": 23.65,
+"Y": 6.485,
+"Z": 23.4214
+},
+"Jambs": false
+},
+{
+"name": "Penthouse level 149.5",
+"op": "cut",
+"Center": {
+"X": -212.9382,
+"Y": 924.515,
+"Z": -125.6578
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.2634,
+"Z": 0.0,
+"W": 0.9647
+},
+"HalfSize": {
+"X": 23.65,
+"Y": 6.485,
+"Z": 23.4214
+},
+"Jambs": false
+},
+{
+"name": "Penthouse level 159.4",
+"op": "cut",
+"Center": {
+"X": -231.3855,
+"Y": 924.515,
+"Z": -87.1397
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.1791,
+"Z": 0.0,
+"W": 0.9838
+},
+"HalfSize": {
+"X": 23.65,
+"Y": 6.485,
+"Z": 23.4214
+},
+"Jambs": false
+},
+{
+"name": "Penthouse level 169.3",
+"op": "cut",
+"Center": {
+"X": -242.9291,
+"Y": 924.515,
+"Z": -46.0217
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.0935,
+"Z": 0.0,
+"W": 0.9956
+},
+"HalfSize": {
+"X": 23.65,
+"Y": 6.485,
+"Z": 23.4214
+},
+"Jambs": false
+},
+{
+"name": "Penthouse level 179.2",
+"op": "cut",
+"Center": {
+"X": -247.2248,
+"Y": 924.515,
+"Z": -3.5306
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.0071,
+"Z": 0.0,
+"W": 1.0
+},
+"HalfSize": {
+"X": 23.65,
+"Y": 6.485,
+"Z": 23.4214
+},
+"Jambs": false
+},
+{
+"name": "Penthouse level 189.1",
+"op": "cut",
+"Center": {
+"X": -244.1443,
+"Y": 924.515,
+"Z": 39.0658
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.0792,
+"Z": 0.0,
+"W": 0.9969
+},
+"HalfSize": {
+"X": 23.65,
+"Y": 6.485,
+"Z": 23.4214
+},
+"Jambs": false
+},
+{
+"name": "Penthouse level 199.0",
+"op": "cut",
+"Center": {
+"X": -233.7795,
+"Y": 924.515,
+"Z": 80.4967
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.165,
+"Z": 0.0,
+"W": 0.9863
+},
+"HalfSize": {
+"X": 23.65,
+"Y": 6.485,
+"Z": 23.4214
+},
+"Jambs": false
+},
+{
+"name": "Penthouse level 208.9",
+"op": "cut",
+"Center": {
+"X": -216.4396,
+"Y": 924.515,
+"Z": 119.5259
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.2496,
+"Z": 0.0,
+"W": 0.9683
+},
+"HalfSize": {
+"X": 23.65,
+"Y": 6.485,
+"Z": 23.4214
+},
+"Jambs": false
+},
+{
+"name": "Penthouse level 218.8",
+"op": "cut",
+"Center": {
+"X": -192.6421,
+"Y": 924.515,
+"Z": 154.9889
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.3323,
+"Z": 0.0,
+"W": 0.9432
+},
+"HalfSize": {
+"X": 23.65,
+"Y": 6.485,
+"Z": 23.4214
+},
+"Jambs": false
+},
+{
+"name": "Penthouse level 228.7",
+"op": "cut",
+"Center": {
+"X": -163.097,
+"Y": 924.515,
+"Z": 185.8277
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.4125,
+"Z": 0.0,
+"W": 0.9109
+},
+"HalfSize": {
+"X": 23.65,
+"Y": 6.485,
+"Z": 23.4214
+},
+"Jambs": false
+},
+{
+"name": "Penthouse level 238.6",
+"op": "cut",
+"Center": {
+"X": -128.6857,
+"Y": 924.515,
+"Z": 211.1221
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.4897,
+"Z": 0.0,
+"W": 0.8719
+},
+"HalfSize": {
+"X": 23.65,
+"Y": 6.485,
+"Z": 23.4214
+},
+"Jambs": false
+},
+{
+"name": "Penthouse level 248.5",
+"op": "cut",
+"Center": {
+"X": -90.4349,
+"Y": 924.515,
+"Z": 230.1176
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.5631,
+"Z": 0.0,
+"W": 0.8264
+},
+"HalfSize": {
+"X": 23.65,
+"Y": 6.485,
+"Z": 23.4214
+},
+"Jambs": false
+},
+{
+"name": "Penthouse level 254.2",
+"op": "cut",
+"Center": {
+"X": -67.1137,
+"Y": 924.515,
+"Z": 237.9671
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.6036,
+"Z": 0.0,
+"W": 0.7973
+},
+"HalfSize": {
+"X": 23.65,
+"Y": 6.485,
+"Z": 3.571
+},
+"Jambs": false
+},
+{
+"name": "Penthouse promenade view -74.2",
+"op": "cut",
+"Center": {
+"X": 56.541,
+"Y": 921.0,
+"Z": 200.4794
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.7973,
+"Z": 0.0,
+"W": 0.6036
+},
+"HalfSize": {
+"X": 15.3,
+"Y": 2.97,
+"Z": 2.9518
+},
+"Jambs": false
+},
+{
+"name": "Penthouse promenade view -68.5",
+"op": "cut",
+"Center": {
+"X": 76.1884,
+"Y": 921.0,
+"Z": 193.8665
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.8264,
+"Z": 0.0,
+"W": 0.5631
+},
+"HalfSize": {
+"X": 15.3,
+"Y": 2.97,
+"Z": 19.3363
+},
+"Jambs": false
+},
+{
+"name": "Penthouse promenade view -58.6",
+"op": "cut",
+"Center": {
+"X": 108.4134,
+"Y": 921.0,
+"Z": 177.8635
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.8719,
+"Z": 0.0,
+"W": 0.4897
+},
+"HalfSize": {
+"X": 15.3,
+"Y": 2.97,
+"Z": 19.3363
+},
+"Jambs": false
+},
+{
+"name": "Penthouse promenade view -48.7",
+"op": "cut",
+"Center": {
+"X": 137.4038,
+"Y": 921.0,
+"Z": 156.5537
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9109,
+"Z": 0.0,
+"W": 0.4125
+},
+"HalfSize": {
+"X": 15.3,
+"Y": 2.97,
+"Z": 19.3363
+},
+"Jambs": false
+},
+{
+"name": "Penthouse promenade view -38.8",
+"op": "cut",
+"Center": {
+"X": 162.2947,
+"Y": 921.0,
+"Z": 130.5731
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9432,
+"Z": 0.0,
+"W": 0.3323
+},
+"HalfSize": {
+"X": 15.3,
+"Y": 2.97,
+"Z": 19.3363
+},
+"Jambs": false
+},
+{
+"name": "Penthouse promenade view -28.9",
+"op": "cut",
+"Center": {
+"X": 182.3433,
+"Y": 921.0,
+"Z": 100.6967
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9683,
+"Z": 0.0,
+"W": 0.2496
+},
+"HalfSize": {
+"X": 15.3,
+"Y": 2.97,
+"Z": 19.3363
+},
+"Jambs": false
+},
+{
+"name": "Penthouse promenade view -19.0",
+"op": "cut",
+"Center": {
+"X": 196.9515,
+"Y": 921.0,
+"Z": 67.8158
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9863,
+"Z": 0.0,
+"W": 0.165
+},
+"HalfSize": {
+"X": 15.3,
+"Y": 2.97,
+"Z": 19.3363
+},
+"Jambs": false
+},
+{
+"name": "Penthouse promenade view -9.1",
+"op": "cut",
+"Center": {
+"X": 205.6835,
+"Y": 921.0,
+"Z": 32.9117
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9969,
+"Z": 0.0,
+"W": 0.0792
+},
+"HalfSize": {
+"X": 15.3,
+"Y": 2.97,
+"Z": 19.3363
+},
+"Jambs": false
+},
+{
+"name": "Penthouse promenade view 0.8",
+"op": "cut",
+"Center": {
+"X": 208.2788,
+"Y": 921.0,
+"Z": -2.9744
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 1.0,
+"Z": 0.0,
+"W": -0.0071
+},
+"HalfSize": {
+"X": 15.3,
+"Y": 2.97,
+"Z": 19.3363
+},
+"Jambs": false
+},
+{
+"name": "Penthouse promenade view 10.7",
+"op": "cut",
+"Center": {
+"X": 204.6598,
+"Y": 921.0,
+"Z": -38.7718
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9956,
+"Z": 0.0,
+"W": -0.0935
+},
+"HalfSize": {
+"X": 15.3,
+"Y": 2.97,
+"Z": 19.3363
+},
+"Jambs": false
+},
+{
+"name": "Penthouse promenade view 20.6",
+"op": "cut",
+"Center": {
+"X": 194.9346,
+"Y": 921.0,
+"Z": -73.4123
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9838,
+"Z": 0.0,
+"W": -0.1791
+},
+"HalfSize": {
+"X": 15.3,
+"Y": 2.97,
+"Z": 19.3363
+},
+"Jambs": false
+},
+{
+"name": "Penthouse promenade view 30.5",
+"op": "cut",
+"Center": {
+"X": 179.3934,
+"Y": 921.0,
+"Z": -105.8626
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9647,
+"Z": 0.0,
+"W": -0.2634
+},
+"HalfSize": {
+"X": 15.3,
+"Y": 2.97,
+"Z": 19.3363
+},
+"Jambs": false
+},
+{
+"name": "Penthouse promenade view 40.5",
+"op": "cut",
+"Center": {
+"X": 158.4998,
+"Y": 921.0,
+"Z": -135.1543
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9383,
+"Z": 0.0,
+"W": -0.3457
+},
+"HalfSize": {
+"X": 15.3,
+"Y": 2.97,
+"Z": 19.3363
+},
+"Jambs": false
+},
+{
+"name": "Penthouse promenade view 50.4",
+"op": "cut",
+"Center": {
+"X": 132.8773,
+"Y": 921.0,
+"Z": -160.4136
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.905,
+"Z": 0.0,
+"W": -0.4255
+},
+"HalfSize": {
+"X": 15.3,
+"Y": 2.97,
+"Z": 19.3363
+},
+"Jambs": false
+},
+{
+"name": "Penthouse promenade view 60.3",
+"op": "cut",
+"Center": {
+"X": 103.2902,
+"Y": 921.0,
+"Z": -180.8868
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.8648,
+"Z": 0.0,
+"W": 0.5021
+},
+"HalfSize": {
+"X": 15.3,
+"Y": 2.97,
+"Z": 19.3363
+},
+"Jambs": false
+},
+{
+"name": "Penthouse promenade view 70.2",
+"op": "cut",
+"Center": {
+"X": 70.6213,
+"Y": 921.0,
+"Z": -195.9631
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.8182,
+"Z": 0.0,
+"W": 0.5749
+},
+"HalfSize": {
+"X": 15.3,
+"Y": 2.97,
+"Z": 19.3363
+},
+"Jambs": false
+},
+{
+"name": "Penthouse promenade view 80.1",
+"op": "cut",
+"Center": {
+"X": 35.8454,
+"Y": 921.0,
+"Z": -205.1926
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.7655,
+"Z": 0.0,
+"W": 0.6434
+},
+"HalfSize": {
+"X": 15.3,
+"Y": 2.97,
+"Z": 19.3363
+},
+"Jambs": false
+},
+{
+"name": "Penthouse promenade view 90.0",
+"op": "cut",
+"Center": {
+"X": 0.0,
+"Y": 921.0,
+"Z": -208.3
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.7071,
+"Z": 0.0,
+"W": 0.7071
+},
+"HalfSize": {
+"X": 15.3,
+"Y": 2.97,
+"Z": 19.3363
+},
+"Jambs": false
+},
+{
+"name": "Penthouse promenade view 99.9",
+"op": "cut",
+"Center": {
+"X": -35.8454,
+"Y": 921.0,
+"Z": -205.1926
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.6434,
+"Z": 0.0,
+"W": 0.7655
+},
+"HalfSize": {
+"X": 15.3,
+"Y": 2.97,
+"Z": 19.3363
+},
+"Jambs": false
+},
+{
+"name": "Penthouse promenade view 109.8",
+"op": "cut",
+"Center": {
+"X": -70.6213,
+"Y": 921.0,
+"Z": -195.9631
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.5749,
+"Z": 0.0,
+"W": 0.8182
+},
+"HalfSize": {
+"X": 15.3,
+"Y": 2.97,
+"Z": 19.3363
+},
+"Jambs": false
+},
+{
+"name": "Penthouse promenade view 119.7",
+"op": "cut",
+"Center": {
+"X": -103.2902,
+"Y": 921.0,
+"Z": -180.8868
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.5021,
+"Z": 0.0,
+"W": 0.8648
+},
+"HalfSize": {
+"X": 15.3,
+"Y": 2.97,
+"Z": 19.3363
+},
+"Jambs": false
+},
+{
+"name": "Penthouse promenade view 129.6",
+"op": "cut",
+"Center": {
+"X": -132.8773,
+"Y": 921.0,
+"Z": -160.4136
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.4255,
+"Z": 0.0,
+"W": 0.905
+},
+"HalfSize": {
+"X": 15.3,
+"Y": 2.97,
+"Z": 19.3363
+},
+"Jambs": false
+},
+{
+"name": "Penthouse promenade view 139.5",
+"op": "cut",
+"Center": {
+"X": -158.4998,
+"Y": 921.0,
+"Z": -135.1543
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.3457,
+"Z": 0.0,
+"W": 0.9383
+},
+"HalfSize": {
+"X": 15.3,
+"Y": 2.97,
+"Z": 19.3363
+},
+"Jambs": false
+},
+{
+"name": "Penthouse promenade view 149.5",
+"op": "cut",
+"Center": {
+"X": -179.3934,
+"Y": 921.0,
+"Z": -105.8626
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.2634,
+"Z": 0.0,
+"W": 0.9647
+},
+"HalfSize": {
+"X": 15.3,
+"Y": 2.97,
+"Z": 19.3363
+},
+"Jambs": false
+},
+{
+"name": "Penthouse promenade view 159.4",
+"op": "cut",
+"Center": {
+"X": -194.9346,
+"Y": 921.0,
+"Z": -73.4123
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.1791,
+"Z": 0.0,
+"W": 0.9838
+},
+"HalfSize": {
+"X": 15.3,
+"Y": 2.97,
+"Z": 19.3363
+},
+"Jambs": false
+},
+{
+"name": "Penthouse promenade view 169.3",
+"op": "cut",
+"Center": {
+"X": -204.6598,
+"Y": 921.0,
+"Z": -38.7718
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.0935,
+"Z": 0.0,
+"W": 0.9956
+},
+"HalfSize": {
+"X": 15.3,
+"Y": 2.97,
+"Z": 19.3363
+},
+"Jambs": false
+},
+{
+"name": "Penthouse promenade view 179.2",
+"op": "cut",
+"Center": {
+"X": -208.2788,
+"Y": 921.0,
+"Z": -2.9744
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": -0.0071,
+"Z": 0.0,
+"W": 1.0
+},
+"HalfSize": {
+"X": 15.3,
+"Y": 2.97,
+"Z": 19.3363
+},
+"Jambs": false
+},
+{
+"name": "Penthouse promenade view 189.1",
+"op": "cut",
+"Center": {
+"X": -205.6835,
+"Y": 921.0,
+"Z": 32.9117
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.0792,
+"Z": 0.0,
+"W": 0.9969
+},
+"HalfSize": {
+"X": 15.3,
+"Y": 2.97,
+"Z": 19.3363
+},
+"Jambs": false
+},
+{
+"name": "Penthouse promenade view 199.0",
+"op": "cut",
+"Center": {
+"X": -196.9515,
+"Y": 921.0,
+"Z": 67.8158
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.165,
+"Z": 0.0,
+"W": 0.9863
+},
+"HalfSize": {
+"X": 15.3,
+"Y": 2.97,
+"Z": 19.3363
+},
+"Jambs": false
+},
+{
+"name": "Penthouse promenade view 208.9",
+"op": "cut",
+"Center": {
+"X": -182.3433,
+"Y": 921.0,
+"Z": 100.6967
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.2496,
+"Z": 0.0,
+"W": 0.9683
+},
+"HalfSize": {
+"X": 15.3,
+"Y": 2.97,
+"Z": 19.3363
+},
+"Jambs": false
+},
+{
+"name": "Penthouse promenade view 218.8",
+"op": "cut",
+"Center": {
+"X": -162.2947,
+"Y": 921.0,
+"Z": 130.5731
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.3323,
+"Z": 0.0,
+"W": 0.9432
+},
+"HalfSize": {
+"X": 15.3,
+"Y": 2.97,
+"Z": 19.3363
+},
+"Jambs": false
+},
+{
+"name": "Penthouse promenade view 228.7",
+"op": "cut",
+"Center": {
+"X": -137.4038,
+"Y": 921.0,
+"Z": 156.5537
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.4125,
+"Z": 0.0,
+"W": 0.9109
+},
+"HalfSize": {
+"X": 15.3,
+"Y": 2.97,
+"Z": 19.3363
+},
+"Jambs": false
+},
+{
+"name": "Penthouse promenade view 238.6",
+"op": "cut",
+"Center": {
+"X": -108.4134,
+"Y": 921.0,
+"Z": 177.8635
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.4897,
+"Z": 0.0,
+"W": 0.8719
+},
+"HalfSize": {
+"X": 15.3,
+"Y": 2.97,
+"Z": 19.3363
+},
+"Jambs": false
+},
+{
+"name": "Penthouse promenade view 248.5",
+"op": "cut",
+"Center": {
+"X": -76.1884,
+"Y": 921.0,
+"Z": 193.8665
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.5631,
+"Z": 0.0,
+"W": 0.8264
+},
+"HalfSize": {
+"X": 15.3,
+"Y": 2.97,
+"Z": 19.3363
+},
+"Jambs": false
+},
+{
+"name": "Penthouse promenade view 254.2",
+"op": "cut",
+"Center": {
+"X": -56.541,
+"Y": 921.0,
+"Z": 200.4794
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.6036,
+"Z": 0.0,
+"W": 0.7973
+},
+"HalfSize": {
+"X": 15.3,
+"Y": 2.97,
+"Z": 2.9518
+},
+"Jambs": false
+},
+{
+"name": "L10 Snow Realm -1.5",
+"op": "cut",
+"Center": {
+"X": 424.3545,
+"Y": 1053.01,
+"Z": 11.1121
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9999,
+"Z": 0.0,
+"W": 0.0131
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "L10 Snow Realm 1.5",
+"op": "cut",
+"Center": {
+"X": 424.3545,
+"Y": 1053.01,
+"Z": -11.1121
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9999,
+"Z": 0.0,
+"W": -0.0131
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "L10 Snow Realm 4.5",
+"op": "cut",
+"Center": {
+"X": 423.1914,
+"Y": 1053.01,
+"Z": -33.3059
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9992,
+"Z": 0.0,
+"W": -0.0393
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "L10 Snow Realm 7.5",
+"op": "cut",
+"Center": {
+"X": 420.8683,
+"Y": 1053.01,
+"Z": -55.4084
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9979,
+"Z": 0.0,
+"W": -0.0654
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "L10 Snow Realm 10.5",
+"op": "cut",
+"Center": {
+"X": 417.3917,
+"Y": 1053.01,
+"Z": -77.359
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9958,
+"Z": 0.0,
+"W": -0.0915
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "L10 Snow Realm 13.5",
+"op": "cut",
+"Center": {
+"X": 412.771,
+"Y": 1053.01,
+"Z": -99.0976
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9931,
+"Z": 0.0,
+"W": -0.1175
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "L10 Snow Realm 16.5",
+"op": "cut",
+"Center": {
+"X": 407.019,
+"Y": 1053.01,
+"Z": -120.5645
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9897,
+"Z": 0.0,
+"W": -0.1435
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "L10 Snow Realm 19.5",
+"op": "cut",
+"Center": {
+"X": 400.1513,
+"Y": 1053.01,
+"Z": -141.701
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9856,
+"Z": 0.0,
+"W": -0.1693
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "L10 Snow Realm 22.5",
+"op": "cut",
+"Center": {
+"X": 392.1869,
+"Y": 1053.01,
+"Z": -162.4491
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9808,
+"Z": 0.0,
+"W": -0.1951
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "L10 Snow Realm 25.5",
+"op": "cut",
+"Center": {
+"X": 383.1475,
+"Y": 1053.01,
+"Z": -182.752
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9753,
+"Z": 0.0,
+"W": -0.2207
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "L10 Snow Realm 28.5",
+"op": "cut",
+"Center": {
+"X": 373.0579,
+"Y": 1053.01,
+"Z": -202.5539
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9692,
+"Z": 0.0,
+"W": -0.2462
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "L10 Snow Realm 31.5",
+"op": "cut",
+"Center": {
+"X": 361.9457,
+"Y": 1053.01,
+"Z": -221.8006
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9625,
+"Z": 0.0,
+"W": -0.2714
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "L10 Snow Realm 34.5",
+"op": "cut",
+"Center": {
+"X": 349.8416,
+"Y": 1053.01,
+"Z": -240.4394
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.955,
+"Z": 0.0,
+"W": -0.2965
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "L10 Snow Realm 37.5",
+"op": "cut",
+"Center": {
+"X": 336.7785,
+"Y": 1053.01,
+"Z": -258.4192
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9469,
+"Z": 0.0,
+"W": -0.3214
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "L10 Snow Realm 40.5",
+"op": "cut",
+"Center": {
+"X": 322.7923,
+"Y": 1053.01,
+"Z": -275.6907
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9382,
+"Z": 0.0,
+"W": -0.3461
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "L10 Snow Realm 43.5",
+"op": "cut",
+"Center": {
+"X": 307.9214,
+"Y": 1053.01,
+"Z": -292.2065
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9288,
+"Z": 0.0,
+"W": -0.3706
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "L10 Snow Realm 46.5",
+"op": "cut",
+"Center": {
+"X": 292.2065,
+"Y": 1053.01,
+"Z": -307.9214
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9188,
+"Z": 0.0,
+"W": -0.3947
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "L10 Snow Realm 49.5",
+"op": "cut",
+"Center": {
+"X": 275.6907,
+"Y": 1053.01,
+"Z": -322.7923
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9081,
+"Z": 0.0,
+"W": -0.4187
+},
+"HalfSize": {
+"X": 12.47,
+"Y": 10.96,
+"Z": 11.4635
+},
+"Jambs": false
+},
+{
+"name": "maintenance lobby",
+"op": "cut",
+"Center": {
+"X": 2.2,
+"Y": 910.39,
+"Z": 9.225
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 1.0,
+"Z": 0.0,
+"W": 0.0
+},
+"HalfSize": {
+"X": 7.4,
+"Y": 2.42,
+"Z": 5.775
+},
+"Jambs": false
+},
+{
+"name": "NCART PH spur chords 0-3",
+"op": "cut",
+"Center": {
+"X": -66.7386,
+"Y": 900.44,
+"Z": 234.3279
+},
+"Rotation": {
+"IsIdentity": false,
+"X": -0.0,
+"Y": 0.6516,
+"Z": 0.0,
+"W": 0.7586
+},
+"HalfSize": {
+"X": 3.6755,
+"Y": 2.74,
+"Z": 10.4748
+},
+"Jambs": false
+},
+{
+"name": "NCART PH spur chords 4-9",
+"op": "cut",
+"Center": {
+"X": -47.4625,
+"Y": 900.5159,
+"Z": 234.1656
+},
+"Rotation": {
+"IsIdentity": false,
+"X": -0.0055,
+"Y": 0.7646,
+"Z": 0.0065,
+"W": 0.6445
+},
+"HalfSize": {
+"X": 3.7088,
+"Y": 2.8369,
+"Z": 10.6596
+},
+"Jambs": false
+},
+{
+"name": "NCART PH spur chords 10-12",
+"op": "cut",
+"Center": {
+"X": -31.3341,
+"Y": 901.4343,
+"Z": 229.1215
+},
+"Rotation": {
+"IsIdentity": false,
+"X": -0.025,
+"Y": 0.8481,
+"Z": 0.0401,
+"W": 0.5277
+},
+"HalfSize": {
+"X": 3.5453,
+"Y": 2.7925,
+"Z": 8.1267
+},
+"Jambs": false
+},
+{
+"name": "NCART PH spur chords 13-15",
+"op": "cut",
+"Center": {
+"X": -19.075,
+"Y": 902.8928,
+"Z": 221.149
+},
+"Rotation": {
+"IsIdentity": false,
+"X": -0.021,
+"Y": 0.9063,
+"Z": 0.0454,
+"W": 0.4197
+},
+"HalfSize": {
+"X": 3.5485,
+"Y": 2.7684,
+"Z": 8.0784
+},
+"Jambs": false
+},
+{
+"name": "NCART PH spur chords 16-18",
+"op": "cut",
+"Center": {
+"X": -9.1415,
+"Y": 904.3628,
+"Z": 210.4643
+},
+"Rotation": {
+"IsIdentity": false,
+"X": -0.0153,
+"Y": 0.9508,
+"Z": 0.0477,
+"W": 0.3058
+},
+"HalfSize": {
+"X": 3.5487,
+"Y": 2.7684,
+"Z": 8.0784
+},
+"Jambs": false
+},
+{
+"name": "NCART PH spur chords 19-21",
+"op": "cut",
+"Center": {
+"X": -2.0968,
+"Y": 905.8328,
+"Z": 197.6891
+},
+"Rotation": {
+"IsIdentity": false,
+"X": -0.0094,
+"Y": 0.981,
+"Z": 0.0492,
+"W": 0.1874
+},
+"HalfSize": {
+"X": 3.5492,
+"Y": 2.7684,
+"Z": 8.0784
+},
+"Jambs": false
+},
+{
+"name": "NCART PH spur chords 22-25",
+"op": "cut",
+"Center": {
+"X": 1.8372,
+"Y": 907.5462,
+"Z": 181.1788
+},
+"Rotation": {
+"IsIdentity": false,
+"X": -0.0027,
+"Y": 0.9973,
+"Z": 0.05,
+"W": 0.0535
+},
+"HalfSize": {
+"X": 3.6675,
+"Y": 2.7762,
+"Z": 10.582
+},
+"Jambs": false
+},
+{
+"name": "NCART PH spur chords 26-36",
+"op": "cut",
+"Center": {
+"X": 2.6216,
+"Y": 911.2271,
+"Z": 144.3696
+},
+"Rotation": {
+"IsIdentity": false,
+"X": -0.0,
+"Y": 0.9988,
+"Z": 0.0491,
+"W": 0.0001
+},
+"HalfSize": {
+"X": 3.1932,
+"Y": 2.7778,
+"Z": 27.6254
+},
+"Jambs": false
+},
+{
+"name": "NCART PH spur chords 37-42",
+"op": "cut",
+"Center": {
+"X": 2.5,
+"Y": 914.1567,
+"Z": 91.6923
+},
+"Rotation": {
+"IsIdentity": false,
+"X": -0.0,
+"Y": 1.0,
+"Z": 0.0033,
+"W": 0.0
+},
+"HalfSize": {
+"X": 2.93,
+"Y": 2.874,
+"Z": 26.1598
+},
+"Jambs": false
+},
+{
+"name": "NCART PL spur chords 0-3",
+"op": "cut",
+"Center": {
+"X": -61.6122,
+"Y": 1100.69,
+"Z": 271.9517
+},
+"Rotation": {
+"IsIdentity": false,
+"X": -0.0,
+"Y": 0.6839,
+"Z": 0.0,
+"W": 0.7296
+},
+"HalfSize": {
+"X": 3.603,
+"Y": 2.74,
+"Z": 9.5338
+},
+"Jambs": false
+},
+{
+"name": "NCART PL spur chords 4-9",
+"op": "cut",
+"Center": {
+"X": -43.7387,
+"Y": 1100.7688,
+"Z": 270.418
+},
+"Rotation": {
+"IsIdentity": false,
+"X": -0.0055,
+"Y": 0.7847,
+"Z": 0.007,
+"W": 0.6198
+},
+"HalfSize": {
+"X": 3.667,
+"Y": 2.8339,
+"Z": 10.1899
+},
+"Jambs": false
+},
+{
+"name": "NCART PL spur chords 10-12",
+"op": "cut",
+"Center": {
+"X": -28.2774,
+"Y": 1101.694,
+"Z": 264.4941
+},
+"Rotation": {
+"IsIdentity": false,
+"X": -0.0238,
+"Y": 0.863,
+"Z": 0.0409,
+"W": 0.503
+},
+"HalfSize": {
+"X": 3.5534,
+"Y": 2.7932,
+"Z": 8.2305
+},
+"Jambs": false
+},
+{
+"name": "NCART PL spur chords 13-15",
+"op": "cut",
+"Center": {
+"X": -16.321,
+"Y": 1103.1778,
+"Z": 255.653
+},
+"Rotation": {
+"IsIdentity": false,
+"X": -0.0196,
+"Y": 0.9189,
+"Z": 0.0461,
+"W": 0.3914
+},
+"HalfSize": {
+"X": 3.5569,
+"Y": 2.769,
+"Z": 8.2335
+},
+"Jambs": false
+},
+{
+"name": "NCART PL spur chords 16-18",
+"op": "cut",
+"Center": {
+"X": -6.9115,
+"Y": 1104.6778,
+"Z": 244.1218
+},
+"Rotation": {
+"IsIdentity": false,
+"X": -0.0137,
+"Y": 0.9605,
+"Z": 0.0482,
+"W": 0.2738
+},
+"HalfSize": {
+"X": 3.5569,
+"Y": 2.769,
+"Z": 8.2335
+},
+"Jambs": false
+},
+{
+"name": "NCART PL spur chords 19-21",
+"op": "cut",
+"Center": {
+"X": -0.6473,
+"Y": 1106.1778,
+"Z": 230.6211
+},
+"Rotation": {
+"IsIdentity": false,
+"X": -0.0076,
+"Y": 0.9871,
+"Z": 0.0495,
+"W": 0.1519
+},
+"HalfSize": {
+"X": 3.5569,
+"Y": 2.769,
+"Z": 8.2335
+},
+"Jambs": false
+},
+{
+"name": "NCART PL spur chords 22-26",
+"op": "cut",
+"Center": {
+"X": 2.2881,
+"Y": 1108.1709,
+"Z": 211.0729
+},
+"Rotation": {
+"IsIdentity": false,
+"X": -0.0011,
+"Y": 0.9985,
+"Z": 0.0499,
+"W": 0.0226
+},
+"HalfSize": {
+"X": 3.6124,
+"Y": 2.772,
+"Z": 13.2107
+},
+"Jambs": false
+},
+{
+"name": "NCART PL spur chords 27-32",
+"op": "cut",
+"Center": {
+"X": 2.559,
+"Y": 1110.8803,
+"Z": 183.4215
+},
+"Rotation": {
+"IsIdentity": false,
+"X": -0.0,
+"Y": 0.999,
+"Z": 0.0443,
+"W": 0.0
+},
+"HalfSize": {
+"X": 2.989,
+"Y": 2.8506,
+"Z": 15.6379
+},
+"Jambs": false
+},
+{
+"name": "NCART PL spur chords 33-42",
+"op": "cut",
+"Center": {
+"X": 2.5,
+"Y": 1112.1879,
+"Z": 117.1745
+},
+"Rotation": {
+"IsIdentity": false,
+"X": -0.0,
+"Y": 1.0,
+"Z": 0.0004,
+"W": 0.0
+},
+"HalfSize": {
+"X": 2.93,
+"Y": 2.7796,
+"Z": 51.6267
+},
+"Jambs": false
+},
+{
+"name": "NCART RL spur chords 0-3",
+"op": "cut",
+"Center": {
+"X": -114.6052,
+"Y": 1032.94,
+"Z": 397.5127
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.6549,
+"Z": 0.0,
+"W": 0.7557
+},
+"HalfSize": {
+"X": 3.5884,
+"Y": 2.74,
+"Z": 10.6055
+},
+"Jambs": false
+},
+{
+"name": "NCART RL spur chords 4-13",
+"op": "cut",
+"Center": {
+"X": -77.9086,
+"Y": 1032.9703,
+"Z": 398.5849
+},
+"Rotation": {
+"IsIdentity": false,
+"X": -0.0022,
+"Y": 0.7068,
+"Z": 0.0022,
+"W": 0.7074
+},
+"HalfSize": {
+"X": 3.2358,
+"Y": 2.8763,
+"Z": 27.4056
+},
+"Jambs": false
+},
+{
+"name": "NCART RL spur chords 14-17",
+"op": "cut",
+"Center": {
+"X": -41.2731,
+"Y": 1034.1911,
+"Z": 398.1518
+},
+"Rotation": {
+"IsIdentity": false,
+"X": -0.0325,
+"Y": 0.7348,
+"Z": 0.0353,
+"W": 0.6766
+},
+"HalfSize": {
+"X": 3.7647,
+"Y": 2.8015,
+"Z": 10.6712
+},
+"Jambs": false
+},
+{
+"name": "NCART RL spur chords 18-20",
+"op": "cut",
+"Center": {
+"X": -24.7097,
+"Y": 1035.8947,
+"Z": 394.3829
+},
+"Rotation": {
+"IsIdentity": false,
+"X": -0.0274,
+"Y": 0.8368,
+"Z": 0.0421,
+"W": 0.5452
+},
+"HalfSize": {
+"X": 3.767,
+"Y": 2.7802,
+"Z": 8.203
+},
+"Jambs": false
+},
+{
+"name": "NCART RL spur chords 21-23",
+"op": "cut",
+"Center": {
+"X": -12.4745,
+"Y": 1037.3726,
+"Z": 386.4577
+},
+"Rotation": {
+"IsIdentity": false,
+"X": -0.0202,
+"Y": 0.9147,
+"Z": 0.046,
+"W": 0.4011
+},
+"HalfSize": {
+"X": 3.7686,
+"Y": 2.7802,
+"Z": 8.203
+},
+"Jambs": false
+},
+{
+"name": "NCART RL spur chords 24-26",
+"op": "cut",
+"Center": {
+"X": -3.4454,
+"Y": 1038.8506,
+"Z": 375.0125
+},
+"Rotation": {
+"IsIdentity": false,
+"X": -0.0124,
+"Y": 0.9679,
+"Z": 0.0487,
+"W": 0.2461
+},
+"HalfSize": {
+"X": 3.7654,
+"Y": 2.7802,
+"Z": 8.203
+},
+"Jambs": false
+},
+{
+"name": "NCART RL spur chords 27-29",
+"op": "cut",
+"Center": {
+"X": 1.4152,
+"Y": 1040.329,
+"Z": 361.2713
+},
+"Rotation": {
+"IsIdentity": false,
+"X": -0.0044,
+"Y": 0.9949,
+"Z": 0.05,
+"W": 0.0878
+},
+"HalfSize": {
+"X": 3.7375,
+"Y": 2.7766,
+"Z": 8.1778
+},
+"Jambs": false
+},
+{
+"name": "NCART RL spur chords 30-49",
+"op": "cut",
+"Center": {
+"X": 2.5887,
+"Y": 1045.9925,
+"Z": 304.68
+},
+"Rotation": {
+"IsIdentity": false,
+"X": -0.0,
+"Y": 0.9988,
+"Z": 0.0494,
+"W": 0.0006
+},
+"HalfSize": {
+"X": 3.4063,
+"Y": 2.7829,
+"Z": 50.0727
+},
+"Jambs": false
+},
+{
+"name": "NCART RL spur chords 50-55",
+"op": "cut",
+"Center": {
+"X": 2.5,
+"Y": 1051.1605,
+"Z": 226.3684
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 1.0,
+"Z": 0.0029,
+"W": 0.0
+},
+"HalfSize": {
+"X": 2.93,
+"Y": 2.8778,
+"Z": 29.4651
+},
+"Jambs": false
+},
+{
+"name": "NCART RL spur chords 56-66",
+"op": "cut",
+"Center": {
+"X": 2.5,
+"Y": 1051.19,
+"Z": 131.6844
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 1.0,
+"Z": 0.0,
+"W": 0.0
+},
+"HalfSize": {
+"X": 2.93,
+"Y": 2.74,
+"Z": 66.1344
+},
+"Jambs": false
+},
+{
+"name": "NCART RS spur chords 0-3",
+"op": "cut",
+"Center": {
+"X": -114.6278,
+"Y": 1181.44,
+"Z": 397.5092
+},
+"Rotation": {
+"IsIdentity": false,
+"X": -0.0,
+"Y": 0.6549,
+"Z": 0.0,
+"W": 0.7558
+},
+"HalfSize": {
+"X": 3.5922,
+"Y": 2.74,
+"Z": 10.6044
+},
+"Jambs": false
+},
+{
+"name": "NCART RS spur chords 4-13",
+"op": "cut",
+"Center": {
+"X": -77.8817,
+"Y": 1181.4703,
+"Z": 398.5855
+},
+"Rotation": {
+"IsIdentity": false,
+"X": -0.0022,
+"Y": 0.7068,
+"Z": 0.0022,
+"W": 0.7074
+},
+"HalfSize": {
+"X": 3.2361,
+"Y": 2.8763,
+"Z": 27.4573
+},
+"Jambs": false
+},
+{
+"name": "NCART RS spur chords 14-17",
+"op": "cut",
+"Center": {
+"X": -41.4231,
+"Y": 1182.668,
+"Z": 398.1766
+},
+"Rotation": {
+"IsIdentity": false,
+"X": -0.0325,
+"Y": 0.7338,
+"Z": 0.0352,
+"W": 0.6776
+},
+"HalfSize": {
+"X": 3.7452,
+"Y": 2.8001,
+"Z": 10.4309
+},
+"Jambs": false
+},
+{
+"name": "NCART RS spur chords 18-20",
+"op": "cut",
+"Center": {
+"X": -25.2615,
+"Y": 1184.3255,
+"Z": 394.6382
+},
+"Rotation": {
+"IsIdentity": false,
+"X": -0.0277,
+"Y": 0.8331,
+"Z": 0.0419,
+"W": 0.5509
+},
+"HalfSize": {
+"X": 3.7485,
+"Y": 2.7789,
+"Z": 7.9625
+},
+"Jambs": false
+},
+{
+"name": "NCART RS spur chords 21-23",
+"op": "cut",
+"Center": {
+"X": -13.2587,
+"Y": 1185.7573,
+"Z": 387.1781
+},
+"Rotation": {
+"IsIdentity": false,
+"X": -0.0207,
+"Y": 0.9098,
+"Z": 0.0458,
+"W": 0.412
+},
+"HalfSize": {
+"X": 3.7514,
+"Y": 2.7789,
+"Z": 7.9625
+},
+"Jambs": false
+},
+{
+"name": "NCART RS spur chords 24-26",
+"op": "cut",
+"Center": {
+"X": -4.1268,
+"Y": 1187.1865,
+"Z": 376.2196
+},
+"Rotation": {
+"IsIdentity": false,
+"X": -0.0124,
+"Y": 0.9641,
+"Z": 0.0457,
+"W": 0.2614
+},
+"HalfSize": {
+"X": 3.7605,
+"Y": 2.8013,
+"Z": 8.1159
+},
+"Jambs": false
+},
+{
+"name": "NCART RS spur chords 27-29",
+"op": "cut",
+"Center": {
+"X": 1.1704,
+"Y": 1188.0909,
+"Z": 362.4954
+},
+"Rotation": {
+"IsIdentity": false,
+"X": -0.0011,
+"Y": 0.9947,
+"Z": 0.0112,
+"W": 0.1023
+},
+"HalfSize": {
+"X": 3.7388,
+"Y": 2.8169,
+"Z": 8.3887
+},
+"Jambs": false
+},
+{
+"name": "NCART RS spur chords 30-73",
+"op": "cut",
+"Center": {
+"X": 2.5883,
+"Y": 1188.19,
+"Z": 245.4799
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 1.0,
+"Z": -0.0,
+"W": 0.0004
+},
+"HalfSize": {
+"X": 3.465,
+"Y": 2.74,
+"Z": 110.1551
+},
+"Jambs": false
+},
+{
+"name": "NCART RS spur chords 74-87",
+"op": "cut",
+"Center": {
+"X": 2.5,
+"Y": 1188.19,
+"Z": 100.8886
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 1.0,
+"Z": 0.0,
+"W": 0.0
+},
+"HalfSize": {
+"X": 2.93,
+"Y": 2.74,
+"Z": 35.3386
+},
+"Jambs": false
+},
+{
+"name": "NCART PH bay",
+"op": "cut",
+"Center": {
+"X": 3.585,
+"Y": 914.19,
+"Z": 52.0
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 1.0,
+"Z": 0.0,
+"W": 0.0
+},
+"HalfSize": {
+"X": 4.015,
+"Y": 2.74,
+"Z": 13.95
+},
+"Jambs": false
+},
+{
+"name": "NCART RL bay",
+"op": "cut",
+"Center": {
+"X": 3.585,
+"Y": 1051.19,
+"Z": 52.0
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 1.0,
+"Z": 0.0,
+"W": 0.0
+},
+"HalfSize": {
+"X": 4.015,
+"Y": 2.74,
+"Z": 13.95
+},
+"Jambs": false
+},
+{
+"name": "NCART PL bay",
+"op": "cut",
+"Center": {
+"X": 3.585,
+"Y": 1112.19,
+"Z": 52.0
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 1.0,
+"Z": 0.0,
+"W": 0.0
+},
+"HalfSize": {
+"X": 4.015,
+"Y": 2.74,
+"Z": 13.95
+},
+"Jambs": false
+},
+{
+"name": "NCART RS bay",
+"op": "cut",
+"Center": {
+"X": 3.585,
+"Y": 1188.19,
+"Z": 52.0
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 1.0,
+"Z": 0.0,
+"W": 0.0
+},
+"HalfSize": {
+"X": 4.015,
+"Y": 2.74,
+"Z": 13.95
+},
+"Jambs": false
+},
+{
+"name": "NCART train elevator shaft",
+"op": "cut",
+"Center": {
+"X": 11.3,
+"Y": 1050.425,
+"Z": 52.0
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 1.0,
+"Z": 0.0,
+"W": 0.0
+},
+"HalfSize": {
+"X": 3.95,
+"Y": 141.375,
+"Z": 13.95
+},
+"Jambs": false
+},
+{
+"name": "NCART PL track B 88-118",
+"op": "cut",
+"Center": {
+"X": 175.373,
+"Y": 1098.85,
+"Z": 228.8711
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.8993,
+"Z": 0.0,
+"W": 0.4374
+},
+"HalfSize": {
+"X": 1.4286,
+"Y": 0.9,
+"Z": 14.9669
+},
+"Jambs": false
+},
+{
+"name": "NCART PL track B 232-258",
+"op": "cut",
+"Center": {
+"X": 263.2895,
+"Y": 1098.85,
+"Z": 117.714
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.9792,
+"Z": 0.0,
+"W": 0.2028
+},
+"HalfSize": {
+"X": 1.4152,
+"Y": 0.9,
+"Z": 12.962
+},
+"Jambs": false
+},
+{
+"name": "NCART PL track B 1752-1779",
+"op": "cut",
+"Center": {
+"X": 54.5804,
+"Y": 1098.85,
+"Z": 283.2007
+},
+"Rotation": {
+"IsIdentity": false,
+"X": 0.0,
+"Y": 0.7684,
+"Z": 0.0,
+"W": 0.6399
+},
+"HalfSize": {
+"X": 1.3876,
+"Y": 0.9,
+"Z": 13.4698
+},
+"Jambs": false
+}
+]
+}

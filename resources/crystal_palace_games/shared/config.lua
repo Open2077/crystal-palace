@@ -19,8 +19,10 @@ CasinoConfig = {
     -- how a player sits at a seat of each type: the animation profile and where its anchor goes from the seat's spot
     -- (forward: towards the table; up: above the floor). Staff can tune these live: /cp_tables pose <type> <fwd> <up>
     poses = {
-        chair = { profile = "chair", forward = 0.0, up = 0.0 },
-        stool = { profile = "barsit", forward = 0.0, up = 0.0 },
+        -- r44: the seat's front edge, from the model's middle (where the game anchors its own sitters: generator/data/
+        -- r44_seats.json in the palace's repository); 0.0 before: people sat in the chairs' backs
+        chair = { profile = "chair", forward = 0.317, up = 0.0 },
+        stool = { profile = "barsit", forward = 0.174, up = 0.0 },
         stand = { profile = "idle", forward = 0.10, up = 0.0 },     -- ring L: at the table's edge, clear of its collision
     },
 

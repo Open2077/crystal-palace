@@ -596,7 +596,8 @@ def wall_posters(th_w, side, r, F, area, scale=1.6):
     yaw = _m.degrees(_m.atan2(-n[0], n[1]))              # local +Y (a poster's face) along n
     for k, path in enumerate(POSTERS):
         x0, y0 = P(th_w, r + (k - 1) * 1.15 * scale / 1.6 * 1.0)
-        p.mesh(path, (x0 + n[0] * 0.012, y0 + n[1] * 0.012, F + 2.1), yaw=yaw, scale=scale, name=area + " poster")
+        # (r44: 3 cm off the wall: build44_walls.py panels it, 22 mm thick)
+        p.mesh(path, (x0 + n[0] * 0.03, y0 + n[1] * 0.03, F + 2.1), yaw=yaw, scale=scale, name=area + " poster")
         ART.append({"kind": "poster", "area": area, "asset": path.split("\\")[-1], "x": round(x0, 3), "y": round(y0, 3),
                     "z": F + 2.1, "n": [round(n[0], 4), round(n[1], 4)], "w": round(0.566 * scale, 3), "h": round(0.849 * scale, 3)})
     x0, y0 = P(th_w, r)

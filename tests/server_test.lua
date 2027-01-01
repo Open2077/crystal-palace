@@ -114,7 +114,7 @@ end
 -- boot
 TriggerEvent("onResourceStart", "crystal_palace")
 H.run(H.now + 10)
-check("starts and logs the layout", H.find("started 0%.26%.0: build r42") ~= nil, H.logs[1])
+check("starts and logs the layout", H.find("started 0%.26%.0: build r44") ~= nil, H.logs[1])
 -- r22: the guards and the sectors each holds (the deploy kit checks the VIP rooms' guard and that none is unset)
 check("logs its guards: the VIP rooms' guard holds the three VIP rooms, every guarded sector has settings (r37.3: the Sky Studio's, staff only)",
     H.find("guards: crew 1 %(eject%), dome 3 %(eject%), maintenance 1 %(eject%), residences 11 %(eject%), staff 2 %(warn%), studio 1 %(out%), vip 3 %(out%)$") ~= nil

@@ -770,6 +770,45 @@ if RK42:
     emit("            seat = %s," % json.dumps(RK42["seat"]))
     emit("        },")
     emit("    },")
+R44 = L.get("r44") or {}
+SO44 = R44.get("sofas")
+if SO44:
+    # r44: every sofa and armchair, to sit on (build44_seats.py; server/seats.lua, client/seats.lua)
+    emit("    sofas = {   -- r44: %d sofas and armchairs (world): x, y, z (the floor), yaw, kind; a kind's places in its own frame (the" % len(SO44["list"]))
+    emit("        -- seat's front edge, where a sitter's posture is anchored) and the way they face")
+    emit("        kinds = {")
+    for k_ in SO44["kinds"]:
+        emit("            { name = %s, face = { %s, %s }, at = { %s } }," % (json.dumps(k_["name"]), num(k_["face"][0]), num(k_["face"][1]),
+                                                                            ", ".join("{ %s, %s }" % (num(float(a_[0])), num(float(a_[1]))) for a_ in k_["at"])))
+    emit("        },")
+    emit("        list = {")
+    row = []
+    for b_ in SO44["list"]:
+        x, y, z = w(b_[0], b_[1], b_[2])
+        row.append("{%s,%s,%s,%s,%d}" % (num(round(x, 2)), num(round(y, 2)), num(round(z, 2)), num(float(b_[3])), b_[4]))
+        if len(row) == 6:
+            emit("            " + ",".join(row) + ",")
+            row = []
+    if row:
+        emit("            " + ",".join(row) + ",")
+    emit("        },")
+    emit("    },")
+WA44 = R44.get("walkways")
+if WA44:
+    # r44: the moving walkways (build44_walkways.py; client/walkways.lua): a = the foot at the core's end, d = the way it runs; the
+    # belt at the right hand of d goes that way, the one at its left comes back
+    emit("    walkways = {   -- r44: %d moving walkways (world): id, a (x, y, the floor), d, length" % len(WA44["list"]))
+    emit("        comb = %s, inner = %s, outer = %s, slow = %s, mid = %s, fast = %s, slowTo = %s, midTo = %s," % (
+        num(WA44["list"][0]["comb"]), num(WA44["list"][0]["in"]), num(WA44["list"][0]["out"]), num(WA44["speeds"]["belt_slow"]), num(WA44["speeds"]["belt_mid"]),
+        num(WA44["speeds"]["belt_fast"]), num(WA44["end"]), num(WA44["end"] + WA44["ramp"])))
+    emit("        list = {")
+    for v_ in WA44["list"]:
+        x, y, z = w(*v_["a"])
+        emit('            { id = "%s", name = %s, x = %s, y = %s, z = %s, dx = %s, dy = %s, length = %s, far = %s, near = %s },' % (
+            v_["id"], json.dumps(v_["what"]), num(round(x, 3)), num(round(y, 3)), num(round(z, 3)), num(v_["d"][0]), num(v_["d"][1]), num(float(v_["length"])),
+            json.dumps(v_["far"]), json.dumps(v_["near"])))
+    emit("        },")
+    emit("    },")
 CL41 = (L.get("r41") or {}).get("clothing")
 OPX41 = None
 if CL41:

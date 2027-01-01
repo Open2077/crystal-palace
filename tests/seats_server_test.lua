@@ -56,11 +56,17 @@ local function last(name, to)
 end
 local B, F = L.benches, L.food
 local places = CrystalPalace.seatsPlaces()
+local SO = L.sofas
+local nSofaPlaces = 0
+for _, v in ipairs(SO.list) do nSofaPlaces = nSofaPlaces + #SO.kinds[v[5]].at end
 check("r37.3 seats: every bench two places and every venue's stool one (the layout's: " .. #B.list .. " benches, " .. #F.stools
-    .. " stools; r37.6: and the Sky Studio's six chairs)", #B.list >= 300 and #F.stools == 51 and
-    #places == 2 * #B.list + #F.stools + #L.studio.chairs and #L.studio.chairs == 6, #places)
-check("r37.3 seats: the start line (r37.6: the Sky Studio's six chairs too)", H.find("seats 0%.36%.0: %d+ places to sit %(%d+ benches, two each, "
-    .. "the chair posture; 51 stools, the barsit posture; 6 chairs in the Sky Studio, where it stands, the chair posture%)") ~= nil)
+    .. " stools; r37.6: and the Sky Studio's six chairs; r44: " .. #SO.list .. " sofas and armchairs with " .. nSofaPlaces .. " places)",
+    #B.list >= 300 and #F.stools == 51 and #SO.list >= 1900 and nSofaPlaces > #SO.list and
+    #places == 2 * #B.list + #F.stools + nSofaPlaces + #L.studio.chairs and #L.studio.chairs == 6, #places)
+check("r37.3 seats: the start line (r37.6: the Sky Studio's six chairs, r44: the sofas and armchairs too)",
+    H.find("seats 0%.44%.0: %d+ places to sit %(%d+ sofas and armchairs with %d+, %d+ benches, two each, "
+    .. "the chair posture; 51 stools, the barsit posture; 6 chairs in the Sky Studio, where it stands, the chair posture%), each at its "
+    .. "seat's front edge") ~= nil)
 
 -- 1. a bench: the player beside it, E: the nearest place; the chair posture on the FLOOR under the seat, its way
 local b1 = B.list[1]
@@ -71,9 +77,10 @@ P[1] = { x = b1[1] + fx * 1.1 + ex * 0.45, y = b1[2] + fy * 1.1 + ey * 0.45, z =
 H.deliver("crystal_palace:seats:sit", 1, {})
 H.run(H.now + 200)
 local p1 = plays[#plays]
-local wantX, wantY = b1[1] + ex * 0.5 - fx * -0.05, b1[2] + ey * 0.5 - fy * -0.05
-check("r37.3 seats: E by a bench sits the player down on its nearer place: the chair posture with its anchor on the FLOOR under "
-    .. "the seat (the bench's floor, 0.5 m from its middle, 5 cm forward), facing the bench's way, looping, arrival within 1 m, "
+local OFF, FRONT = B.seats[2], B.depth                         -- r44: +-0.55 m along it, at the seat's front edge
+local wantX, wantY = b1[1] + ex * OFF + fx * FRONT, b1[2] + ey * OFF + fy * FRONT
+check("r37.3 seats: E by a bench sits the player down on its nearer place: the chair posture with its anchor on the FLOOR at the "
+    .. "seat's front edge (r44: the bench's floor, 0.55 m from its middle, 0.3 m forward), facing the bench's way, looping, arrival within 1 m, "
     .. "no standAt (the opera's float: never again)",
     p1 and p1.id == 1 and p1.profile == "chair" and math.abs(p1.anchor.x - wantX) < 1e-6 and math.abs(p1.anchor.y - wantY) < 1e-6
     and math.abs(p1.anchor.z - b1[3]) < 1e-9 and math.abs(p1.yaw - (b1[4] % 360)) < 1e-6 and p1.opts.loop == true
@@ -91,7 +98,7 @@ H.deliver("crystal_palace:seats:sit", 2, {})
 H.run(H.now + 200)
 local p2 = plays[#plays]
 check("r37.3 seats: a place taken is nobody else's: the second player gets the bench's other place",
-    p2 and p2.id == 2 and math.abs(p2.anchor.x - (b1[1] - ex * 0.5 + fx * 0.05)) < 1e-6 and math.abs(p2.anchor.y - (b1[2] - ey * 0.5 + fy * 0.05)) < 1e-6,
+    p2 and p2.id == 2 and math.abs(p2.anchor.x - (b1[1] - ex * OFF + fx * FRONT)) < 1e-6 and math.abs(p2.anchor.y - (b1[2] - ey * OFF + fy * FRONT)) < 1e-6,
     p2 and p2.anchor)
 -- a third: no free place within reach
 P[3] = { x = P[1].x, y = P[1].y, z = P[1].z }
@@ -99,7 +106,7 @@ local np = #plays
 H.deliver("crystal_palace:seats:sit", 3, {})
 H.run(H.now + 200)
 check("r37.3 seats: both places taken -- the third player told, nothing played; logged", #plays == np and
-    (notes[3] or {})[1] == "No free seat right here -- step up to a bench or a stool." and
+    (notes[3] or {})[1] == "No free seat right here -- step up to a sofa, a bench or a stool." and
     H.find("seats: player 3 at .- asked to sit: no free place within 2%.0 m") ~= nil, notes[3])
 
 -- 3. E again: stood up, the posture stopped, back where they stood
@@ -128,8 +135,9 @@ P[4] = { x = s1[1] - math.cos(math.rad(s1[4] + 90)) * 0.9, y = s1[2] - math.sin(
 H.deliver("crystal_palace:seats:sit", 4, {})
 H.run(H.now + 200)
 local p4 = plays[#plays]
-check("r37.3 seats: a Food Hall stool: the barsit posture on the floor under the stool, facing its counter (its heading)",
-    p4 and p4.id == 4 and p4.profile == "barsit" and math.abs(p4.anchor.x - s1[1]) < 1e-9 and math.abs(p4.anchor.y - s1[2]) < 1e-9
+local sa = math.rad(s1[4])
+check("r37.3 seats: a Food Hall stool: the barsit posture on the floor at the stool's front edge (r44), facing its counter (its heading)",
+    p4 and p4.id == 4 and p4.profile == "barsit" and math.abs(p4.anchor.x - (s1[1] - math.sin(sa) * 0.174)) < 1e-9 and math.abs(p4.anchor.y - (s1[2] + math.cos(sa) * 0.174)) < 1e-9
     and math.abs(p4.anchor.z - s1[3]) < 1e-9 and math.abs(p4.yaw - s1[4]) < 1e-6, p4)
 
 -- 6. a refusal that passes: tried again; one that does not: told
@@ -192,6 +200,31 @@ H.deliver("crystal_palace:seats:sit", 21, {})
 H.run(H.now + 300)
 CrystalPalace.studioServer = nil
 
+-- r44: a sofa (the way it faces, its seat's front edge), two side by side; an armchair
+local function sofaOf(name, n)
+    for i, v in ipairs(SO.list) do local k = SO.kinds[v[5]] if k.name == name and #k.at >= n then return i, v, k end end
+end
+for _, want in ipairs({ { "a sofa", 2, 31 }, { "an armchair", 1, 41 } }) do
+    local i, v, k = sofaOf(want[1], want[2])
+    local va = math.rad(v[4])
+    local function W(q) return v[1] + q[1] * math.cos(va) - q[2] * math.sin(va), v[2] + q[1] * math.sin(va) + q[2] * math.cos(va) end
+    local fx0, fy0 = W({ k.face[1], k.face[2] })
+    local wx, wy = fx0 - v[1], fy0 - v[2]                         -- the way it faces, in the world
+    for j = 1, want[2] do
+        local ax, ay = W(k.at[j])
+        local who = want[3] + j
+        P[who] = { x = ax + wx * 0.5, y = ay + wy * 0.5, z = v[3] + 0.02 }
+        H.deliver("crystal_palace:seats:sit", who, {})
+        H.run(H.now + 300)
+        local ps, seat = plays[#plays], CrystalPalace.seatOf(who)
+        local yaw = math.rad(ps and ps.yaw or 0)
+        check(("r44 seats: %s, place %d: E sits down there -- the anchor on the floor at the seat's front edge, facing out of it"):format(want[1], j),
+            ps and ps.id == who and ps.profile == "chair" and seat and seat.key == ("sofa:%d:%d"):format(i, j) and math.abs(ps.anchor.x - ax) < 1e-6 and
+            math.abs(ps.anchor.y - ay) < 1e-6 and math.abs(ps.anchor.z - v[3]) < 1e-9 and -math.sin(yaw) * wx + math.cos(yaw) * wy > 0.9999,
+            { ps and ps.anchor, ps and ps.yaw, seat and seat.key, ax, ay })
+    end
+end
+
 -- 8. dropped while seated: the place free; the status
 source = 4
 TriggerEvent("playerDropped")
@@ -200,7 +233,7 @@ check("r37.3 seats: a player who leaves frees the place", CrystalPalace.seatOf(4
 H.command("cp_seats", 0, {})
 H.run(H.now + 100)
 check("r37.3 seats: /cp_seats prints who sits where and the counts",
-    H.find("seats 0%.36%.0: on; %d+ places %(%d+ benches, 51 stools, 6 chairs in the Sky Studio%); %d+ sitting.-; %d+ sat down, "
+    H.find("seats 0%.44%.0: on; %d+ places %(%d+ on %d+ sofas and armchairs, %d+ benches, 51 stools, 6 chairs in the Sky Studio%); %d+ sitting.-; %d+ sat down, "
         .. "%d+ stood up, 1 refused, %d+ found no place") ~= nil)
 check("r37.3 seats: no Lua errors", (H.errors or 0) == 0, H.errors)
 return results

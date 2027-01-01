@@ -7,7 +7,8 @@
 -- Open77 log: the start line, every ask and its answer, the prompt's place; /cp_seats_client prints the state.
 -- r37.6 (0.36.0): the Sky Studio's six club chairs too, where the studio stands now (client/studio.lua's
 -- CrystalPalace.studioChairs: up, or down in its pit; none while it rides).
-local VERSION = "0.36.0"
+-- r44: every sofa and armchair of the palace too, and each place at its seat's front edge (as server/seats.lua has them).
+local VERSION = "0.44.0"
 local SCAN_MS = 300
 local REACH = 1.7
 local L = CrystalPalace and CrystalPalace.layout or {}
@@ -67,7 +68,7 @@ do
     for bi, b in ipairs(B and B.list or {}) do
         local a = math.rad(tonumber(b[4]) or 0)
         local c, s = math.cos(a), math.sin(a)
-        local depth = tonumber(B.depth) or 0.05
+        local depth = tonumber(B.depth) or 0.297
         for si, off in ipairs(B.seats or { -0.5, 0.5 }) do
             add({ key = ("bench:%d:%d"):format(bi, si), kind = "bench", x = b[1] + off * c - depth * s,
                   y = b[2] + off * s + depth * c, z = b[3], label = "Sit", sub = "Bench" })
@@ -77,7 +78,8 @@ do
     local names = {}
     for _, v in ipairs(F and F.venues or {}) do names[v.id] = v.name end
     for si, st in ipairs(F and F.stools or {}) do
-        add({ key = ("stool:%d"):format(si), kind = "stool", x = st[1], y = st[2], z = st[3], label = "Sit",
+        local sa = math.rad(tonumber(st[4]) or 0)
+        add({ key = ("stool:%d"):format(si), kind = "stool", x = st[1] - math.sin(sa) * 0.174, y = st[2] + math.cos(sa) * 0.174, z = st[3], label = "Sit",
               sub = names[st[5]] or "Food Hall" })
     end
     -- r37.6: the Sky Studio's chairs (their place across is fixed; their height is the studio's now)
@@ -88,8 +90,21 @@ do
         for i, ch in ipairs(STU.chairs) do
             local a = math.rad(((tonumber(STU.yaw) or 0) + ch[3]) % 360.0)
             local x, y = STU.x + c0 * ch[1] - s0 * ch[2], STU.y + s0 * ch[1] + c0 * ch[2]
-            add({ key = ("studio:%d"):format(i), kind = "chair", x = x - math.sin(a) * 0.05, y = y + math.cos(a) * 0.05,
+            add({ key = ("studio:%d"):format(i), kind = "chair", x = x - math.sin(a) * 0.317, y = y + math.cos(a) * 0.317,
                   z = STU.floor, label = "Sit", sub = "The Sky Studio", studio = i })
+        end
+    end
+    -- r44: the sofas and armchairs
+    local SO = type(L.sofas) == "table" and L.sofas or nil
+    for i, v in ipairs(SO and SO.list or {}) do
+        local k = SO.kinds[v[5]]
+        if k then
+            local a = math.rad(v[4])
+            local co, si = math.cos(a), math.sin(a)
+            for j, q in ipairs(k.at) do
+                add({ key = ("sofa:%d:%d"):format(i, j), kind = "sofa", x = v[1] + q[1] * co - q[2] * si, y = v[2] + q[1] * si + q[2] * co,
+                      z = v[3], label = "Sit", sub = k.name == "an armchair" and "Armchair" or "Sofa" })
+            end
         end
     end
     S.places = #PLACES
@@ -178,7 +193,7 @@ end)
 
 local keyState = "no RegisterKeyMapping in this game"
 if type(RegisterKeyMapping) == "function" then
-    local ok, res, why = pcall(RegisterKeyMapping, "cp_sit", "Benches and stools: sit down / stand up", "E", onKey)
+    local ok, res, why = pcall(RegisterKeyMapping, "cp_sit", "Sofas, benches and stools: sit down / stand up", "E", onKey)
     keyState = (ok and res ~= false) and "E" or ("refused: " .. tostring(ok and why or res))
 elseif type(RegisterCommand) == "function" then
     RegisterCommand("cp_sit", function() onKey() end, false)
@@ -194,10 +209,10 @@ end
 
 CreateThread(function()
     if S.places == 0 then
-        log("%s: no benches or stools in this layout: off", VERSION)
+        log("%s: no seats in this layout: off", VERSION)
         return
     end
-    log("%s: %d places (benches and the Food Hall's stools; r37.6: the Sky Studio's chairs, where it stands); the nearest "
+    log("%s: %d places (sofas, armchairs, benches, the Food Hall's stools, the Sky Studio's chairs where it stands); the nearest "
         .. "within %.1f m gets a card, E sits down / stands up (key %s)", VERSION, S.places, REACH, keyState)
     while true do
         Wait(SCAN_MS)

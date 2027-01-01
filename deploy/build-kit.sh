@@ -41,6 +41,7 @@ for need in "$ROOT/deploy/deploy.sh" "$ROOT/deploy/rollback.sh" "$ROOT/deploy/to
             "$ROOT/resources/crystal_palace/server/vantaos.lua" \
             "$ROOT/resources/crystal_palace/shared/rocket.lua" "$ROOT/resources/crystal_palace/server/rocket.lua" \
             "$ROOT/resources/crystal_palace/client/rocket.lua" "$ROOT/resources/crystal_palace/client/ncart_board.lua" \
+            "$ROOT/resources/crystal_palace/shared/walkways.lua" "$ROOT/resources/crystal_palace/client/walkways.lua" \
             "$ROOT/resources/open77_ncart/open77.lua" "$ROOT/resources/open77_ncart/client/boards.lua"; do
   [ -e "$need" ] || { say "missing: $need"; exit 1; }
 done

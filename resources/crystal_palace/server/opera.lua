@@ -6,8 +6,8 @@
 -- opera: every run of seats as an arc, the boxes' seats one by one), sits them down in it (Open77.animations.playAt, the
 -- chair posture on the seat, facing the stage) and keeps it theirs.
 -- r37.3 (the owner: "at the opera house when users sit down they are sitting down above the chair like a foot or two in
--- the air ... fix it"): the posture's anchor is the floor under the seat's pan (0.25 m behind its front edge) -- r36 put
--- it 0.15 m in front of the seat and sent the player's own body to wait on top of the row's collision (1.15 m up): the
+-- the air ... fix it"): the posture's anchor is the floor under the seat (r44: under its front edge, where the game anchors
+-- its own sitters; 0.25 m behind it until then: bodies sat in the backs) -- r36 put it 0.15 m in front of the seat and sent the player's own body to wait on top of the row's collision (1.15 m up): the
 -- platform moves the body there, and a body up there sat up there. No standAt now: the body comes to the seat itself
 -- (arrivalRadius 1 m: the seat's pan stops it short, as a bar stool's counter does), and the seats' collision is their
 -- backs and their pans under the cushion (generator/build30_theater.py), so nothing pushes a seated body up. E again -- or the posture ending: walking off, its time running out -- stands them up where they were
@@ -21,8 +21,9 @@ local OP = CrystalPalace.layout and CrystalPalace.layout.opera
 local enabled = ocfg.enabled ~= false and type(OP) == "table" and type(OP.runs) == "table" and
     CrystalPalace.operaSeats ~= nil and CrystalPalace.operaSeats.available
 local REACH = tonumber(ocfg.reach) or 4.5           -- the seat's middle this close to the player (playAt reaches 5 m)
-local PAN = tonumber(ocfg.pan) or 0.25              -- r37.3: the posture's anchor: the floor under the seat's pan, this far
-                                                    -- behind its front edge
+local PAN = tonumber(ocfg.pan) or 0.0               -- the posture's anchor: on the row's floor, this far behind the seat's front
+                                                    -- edge. r44: none -- the game anchors its own sitters at the edge itself
+                                                    -- (generator/data/r44_seats.json); r37.3's 0.25 m sat them in the backs
 local ARRIVE = math.max(0.5, math.min(1.5, tonumber(ocfg.arrivalRadius) or 1.0))   -- r37.3: how close the body must come
 local SIT_MS = math.max(60000, math.min(600000, tonumber(ocfg.sitMs) or 600000))
 local TRIES = tonumber(ocfg.sitTries) or 3
@@ -70,7 +71,7 @@ local function sitDown(pid)
         stats.sat = stats.sat + 1
         TriggerClientEvent("crystal_palace:seat", pid, { seated = true, seat = "the opera, " .. s.label })
         TriggerClientEvent("crystal_palace:opera:seated", pid, { seated = true, label = s.label })
-        log("opera: player %d sits down in %s (seat %d, the posture on the floor under its pan at %s, facing %.0f, arrival "
+        log("opera: player %d sits down in %s (seat %d, the posture on the floor at its front edge, %s, facing %.0f, arrival "
             .. "%.2f m; playback %s), from %s", pid, s.label, s.key, fmtPos(anchor), s.heading, ARRIVE, st.playback,
             fmtPos(st.from))
         notify(pid, "info", "Opera: you take your seat. E to stand up.", 4000)

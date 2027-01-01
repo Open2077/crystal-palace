@@ -793,8 +793,10 @@ exec(open("build41_shops.py").read())   # r41: two clothing stores (the Galleria
 exec(open("build41_speakers.py").read())  # r41: the speakers left inside a lift's portal (r37 framed the landings after r36 hung them)
 exec(open("build42_clear.py").read())   # r42: the lifts' shafts cut out of the models they pass through; what stands in a way
 exec(open("build42_rocket.py").read())  # r42: the rocket ride -- where its cabin docks, what is in it (shared/rocket.lua)
-exec(open("build42_cut_order.py").read())   # r42: the hull's cut boxes in the order that leaves the fewest vertices
 exec(open("build36_ncart_occl.py").read())   # r36: no occluder on any project's meshes round the NCART stations (after every build step)
+exec(open("build44_cinema.py").read())    # r44: the cinema's sofas ran into one another: cinema seats, each facing the screen (the opera's project)
+exec(open("build44_walkways.py").read())  # r44: moving walkways on the ten long bridges and spokes (the Sky Port's project)
+exec(open("build44_station.py").read())   # r44: the game's finished station round the rooms instead of its grey stand-in (the Sky Port's project)
 exec(open("build5_shift.py").read())
 p.save(dst)
 CASINO_P.save(_casino_path)
@@ -867,3 +869,28 @@ try:
         sys.exit("build5: after the placement sweep fix_seats.py --check finds seats to turn")
 finally:
     _fs39_shutil.rmtree(_fp41_tmp, ignore_errors=True)
+
+# r44: the sofas, armchairs and cinema seats to sit on, each where the sweeps above left it -- generator/build44_seats.py: it
+# lists them in the layout (r44.sofas) and splits their solid boxes into back and seat.
+if _fs39_sp.call([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "build44_seats.py"), _fp41_layout]
+                 + [q_ for q_ in _fs39_paths if q_ != os.path.abspath(_skyport_path)] + ["--into", os.path.abspath(_skyport_path)]) != 0:
+    sys.exit("build5: build44_seats.py failed -- the projects are as built, their sofas solid blocks nobody can sit on")
+
+# r44: every wall a designed one -- generator/build44_walls.py over every project written above, last of all: the sweeps
+# above measure against the modules it replaces. The models of the walls go to <out>.walls.zip (ncwe_library.py installs
+# them), what was taken out and put up to <out>.walls.json (the tests put the modules back before they measure).
+_w44_base = os.path.join(os.path.dirname(os.path.abspath(dst)), os.path.splitext(os.path.basename(dst))[0])
+if _fs39_sp.call([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "build44_walls.py"), _w44_base + ".walls.zip", _w44_base + ".walls.json"]
+                 + [q_ for q_ in _fs39_paths if q_ != os.path.abspath(_skyport_path)] + ["--into", os.path.abspath(_skyport_path)]) != 0:
+    sys.exit("build5: build44_walls.py failed -- the projects are as built, their walls the old modules")
+
+# r44: sphagnum moss all round the Terrarium -- generator/build44_moss.py: the gardens' floor, the outer wall and the Snow Realm's
+# wall as living walls, in the Sky Port's project; its models go to <out>.moss.zip, what was put where to the layout (r44.moss).
+if _fs39_sp.call([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "build44_moss.py"), _w44_base + ".moss.zip", "--layout", _fp41_layout,
+                  "--into", os.path.abspath(_skyport_path)]) != 0:
+    sys.exit("build5: build44_moss.py failed -- the projects are as built, the Terrarium without its moss")
+
+# r44: what the running game showed -- generator/build44_fit.py, over every project, last of all: the floor from every landing up to its
+# lift's cabin, things with a face in one plane a few millimetres apart (data/r44_fit.json), no occluder a player meets before its wall.
+if _fs39_sp.call([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "build44_fit.py")] + _fs39_paths) != 0:
+    sys.exit("build5: build44_fit.py failed -- the projects are as built")

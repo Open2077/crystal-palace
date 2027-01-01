@@ -1,5 +1,5 @@
 resource "crystal_palace"
-version "0.43.0"
+version "0.44.0"
 auto_start true
 
 -- The station's geometry (shared/station.lua, generated with the world build) runs on both sides: the server logs and
@@ -18,6 +18,8 @@ shared_script "shared/citycart_data.lua"
 shared_script "shared/citycart.lua"
 -- r36: the Holo Opera House's seats as places to sit (its runs of seats from the layout)
 shared_script "shared/opera.lua"
+-- r44: the moving walkways on the long bridges and spokes: where their belts are, how fast they run
+shared_script "shared/walkways.lua"
 server_script "shared/config.lua"
 server_script "server/main.lua"
 -- r37.3: paying for things through the server's RP framework (the Food Hall, the flights)
@@ -95,6 +97,7 @@ client_script "client/clothing.lua"           -- r41: a card at each clothing sp
 client_script "client/music.lua"              -- r36: the palace's music (a hidden YouTube player; the staff's panel)
 client_script "client/studio.lua"             -- r37.4: the Sky Studio drawn here, raised and lowered on the server's clock
 client_script "client/djbooth.lua"            -- r37: the DJ booth's three screens (r37.4: world screens riding the studio)
+client_script "client/walkways.lua"           -- r44: the moving walkways carry whoever stands on their belts
 client_script "client/opera.lua"              -- r36: the opera's seats (a card on the nearest, E sits down / stands up)
 client_script "client/seats.lua"              -- r37.3: the benches and the Food Hall's stools (a card, E sits / stands)
 client_script "client/food.lua"               -- r37.3: the Food Hall's vendors (a card at each, E: the menu)
@@ -175,11 +178,14 @@ web_ui_auto_create false
 -- players.life.visibility, ghost, freeze, falldamage, players.teleport and the routing buckets).
 -- r37.2: rtti.native -- the base game's phone off for good (client/vanilla.lua): a client mod that brings the missions
 -- back into a session brings the phone with them; its own switch is a quest fact, set with the game's own SetFactValue
--- (Open77.rtti.call, read back with GetFact). Nothing else is called.
+-- (Open77.rtti.call, read back with GetFact).
+-- r44: rtti.native too for the moving walkways (client/walkways.lua): a rider's own body gets the game's own push, a
+-- PSMImpulse event (Open77.rtti.new, QueueEvent), along the belt it stands on. Nothing else is called. players.read -- is the
+-- player sprinting (Open77.players.isSprinting): what their own steps add to the belt's speed.
 permissions { "players.teleport", "players.life.read", "players.life.falldamage", "players.animations.control",
               "players.screenfx", "world.environment", "network.events", "acl.read", "perspective.policy",
               "world.elevators", "elevators.read", "ui.vanilla.hud", "world.doors", "input.actions",
               "players.stats.apply", "players.damage.apply", "world.props", "audio.network", "world.effects",
               "audio.play", "camera.script", "players.local.visibility", "players.life.visibility", "players.life.ghost",
               "players.life.freeze", "voice.manage", "screen.effects", "player.travel", "players.controls", "world.devices", "session.menus",
-              "vehicles.read", "vehicles.adopt", "world.query", "rtti.native" }
+              "vehicles.read", "vehicles.adopt", "world.query", "rtti.native", "players.read" }

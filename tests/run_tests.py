@@ -8,6 +8,7 @@ usage: run_tests.py <resource dir> <layout.json> [--echo]
            restarts, stale hashes, refusals, /cp_lifts (lifts_e2e.py against elevators_fake.lua)
   world:   the generated world project next to the layout: station cut-out, real water, furnishing, seats, backdrop,
            the lift area, holo fish, red runners, art (world_checks.py)
+           and (r44) a walk through the whole of it, every 10 cm: nowhere to fall from (walk_palace.py)
   games:   crystal_palace_games (r21): the table games' server, client and screen (games_*_test.*)
            and (r29) pool: the physics, the server's 8-ball rules and a player's game (pool_*_test.lua)
   audio:   (r26d) the palace's sounds: client/audio.lua (audio_client_test.lua, 8 ways) and with the real page and clips in
@@ -1050,6 +1051,13 @@ if os.path.exists(world):
     if r.returncode != 0:
         failures += max(1, sum(1 for line in r.stdout.splitlines() if line.startswith("  FAIL")))
         sys.stdout.write(r.stderr)
+    # r44: a body walks out of every lift, through the whole palace (half a minute): nobody falls anywhere
+    print("== world project: walking through it")
+    r = subprocess.run([sys.executable, os.path.join(here, "walk_palace.py"), os.path.dirname(world), layout_path], capture_output=True, text=True)
+    sys.stdout.write(r.stdout)
+    if r.returncode != 0:
+        failures += max(1, sum(1 for line in r.stdout.splitlines() if line.startswith("  FAIL")))
+        sys.stdout.write(r.stderr[-3000:])
 else:
     print("== world project: %s not found, skipped" % world)
 # ---------------------------------------------------------------------------------------------- the deploy kit (r29.1)
@@ -1085,6 +1093,12 @@ r = subprocess.run([sys.executable, os.path.join(here, "moss_test.py")], capture
 sys.stdout.write("".join("  " + line + "\n" for line in r.stdout.splitlines() if not line.startswith("[crystal_palace]")))
 if r.returncode != 0:
     failures += 1
+    sys.stdout.write(r.stderr[-3000:])
+# r44: the moving walkways (tests/walkways_test.py): every belt ridden with a model of the game's legs, standing, walking, at any frame rate
+r = subprocess.run([sys.executable, os.path.join(here, "walkways_test.py")], capture_output=True, text=True, env=dict(os.environ, CPRES=os.path.join(res, "")))
+sys.stdout.write("".join(line + "\n" for line in r.stdout.splitlines() if not line.startswith("[crystal_palace]")))
+if r.returncode != 0:
+    failures += max(1, sum(1 for line in r.stdout.splitlines() if line.startswith("  FAIL")))
     sys.stdout.write(r.stderr[-3000:])
 # ---------------------------------------------------------------------------------------------- r36: the 3D map
 # the pictures (generator/gen_maps.py, drawn as generator/mapview.py says) and the game's marker agree (tests/maps3d_test.py)

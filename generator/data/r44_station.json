@@ -1,0 +1,341 @@
+{
+ "_note": "made by models/m_station.py: the ring hulls' models, and the boxes (numbers in r44_boxes.json's list) each of the game's parts is cut with",
+ "boxes_sha1": "c712eadb6e020a4d33ddeb9663148762f7043bb6",
+ "hulls": {
+  "ring L": {
+   "id": "cp_hull_l_c03ff6",
+   "triangles": 22534,
+   "vertices": {
+    "plate_a": 5861,
+    "band": 5432,
+    "plate_c": 9465,
+    "plate_b": 2307,
+    "plate_e": 2310,
+    "hull_line_a": 476,
+    "hull_decals": 241,
+    "hull_line_b": 72,
+    "hull_windows": 5184,
+    "hull_line_w": 40
+   },
+   "walls": {
+    "well": 106,
+    "tunnel": 26
+   }
+  },
+  "ring U": {
+   "id": "cp_hull_u_0cb374",
+   "triangles": 20211,
+   "vertices": {
+    "plate_a": 6427,
+    "band": 5558,
+    "plate_c": 7484,
+    "plate_e": 2089,
+    "plate_b": 2416,
+    "hull_line_a": 476,
+    "hull_decals": 238,
+    "hull_line_b": 72,
+    "hull_windows": 5184,
+    "hull_line_w": 40
+   },
+   "walls": {
+    "well": 125,
+    "tunnel": 29
+   }
+  },
+  "ring D1": {
+   "id": "cp_hull_d1_480d0f",
+   "triangles": 19685,
+   "vertices": {
+    "plate_c": 3599,
+    "band": 8339,
+    "plate_a": 6000,
+    "plate_e": 2350,
+    "plate_b": 1513,
+    "hull_line_a": 700,
+    "hull_line_b": 1112,
+    "hull_windows": 3408,
+    "hull_decals": 773,
+    "hull_line_w": 32
+   },
+   "walls": {
+    "well": 60,
+    "floor": 87
+   }
+  },
+  "ring D2": {
+   "id": "cp_hull_d2_5a039a",
+   "triangles": 18406,
+   "vertices": {
+    "plate_a": 6404,
+    "plate_c": 3595,
+    "band": 8211,
+    "plate_b": 1395,
+    "plate_e": 1161,
+    "hull_line_a": 796,
+    "hull_line_b": 1112,
+    "hull_windows": 3408,
+    "hull_decals": 510,
+    "hull_line_w": 40
+   },
+   "walls": {
+    "well": 101,
+    "tunnel": 27
+   }
+  },
+  "ring D3": {
+   "id": "cp_hull_d3_120055",
+   "triangles": 17714,
+   "vertices": {
+    "plate_c": 3242,
+    "band": 8304,
+    "plate_e": 1624,
+    "plate_b": 2585,
+    "plate_a": 4455,
+    "hull_line_a": 796,
+    "hull_line_b": 1112,
+    "hull_windows": 3408,
+    "hull_decals": 444,
+    "hull_line_w": 40
+   },
+   "walls": {
+    "well": 84,
+    "tunnel": 20
+   }
+  }
+ },
+ "cuts": {
+  "cone D1": {
+   "boxes": [
+    194,
+    230,
+    234,
+    235,
+    236,
+    237,
+    238,
+    239,
+    240,
+    241,
+    242,
+    243,
+    244,
+    245,
+    246,
+    247,
+    248,
+    249,
+    250,
+    251,
+    252,
+    379,
+    383
+   ],
+   "extra": [
+    2
+   ],
+   "vertices": 261
+  },
+  "cone D1-L": {
+   "boxes": [
+    230,
+    234,
+    235,
+    236,
+    237,
+    238,
+    239,
+    240,
+    241,
+    242,
+    243,
+    244,
+    245,
+    246,
+    247,
+    248,
+    249,
+    383
+   ],
+   "extra": [],
+   "vertices": 743
+  },
+  "cone L-D2": {
+   "boxes": [
+    230,
+    231,
+    234,
+    235,
+    236,
+    237,
+    238,
+    239,
+    240,
+    241,
+    242,
+    243,
+    244,
+    245,
+    246,
+    247,
+    248,
+    249,
+    383
+   ],
+   "extra": [],
+   "vertices": 743
+  },
+  "cone D2-U": {
+   "boxes": [
+    230,
+    231,
+    234,
+    235,
+    236,
+    237,
+    238,
+    239,
+    240,
+    241,
+    242,
+    243,
+    244,
+    245,
+    246,
+    247,
+    248,
+    249,
+    383
+   ],
+   "extra": [],
+   "vertices": 743
+  },
+  "cone U-D3": {
+   "boxes": [
+    196,
+    230,
+    231,
+    234,
+    235,
+    236,
+    237,
+    238,
+    239,
+    240,
+    241,
+    242,
+    243,
+    244,
+    245,
+    246,
+    247,
+    248,
+    249
+   ],
+   "extra": [],
+   "vertices": 557
+  },
+  "cone D3-dish": {
+   "boxes": [
+    230,
+    231,
+    234,
+    235,
+    236,
+    237,
+    238,
+    239,
+    240,
+    241,
+    242,
+    243,
+    244,
+    245,
+    246,
+    247,
+    248,
+    249
+   ],
+   "extra": [],
+   "vertices": 547
+  },
+  "upper docking ring": {
+   "boxes": [
+    230,
+    231,
+    234,
+    235,
+    236,
+    237,
+    238,
+    239,
+    240,
+    241,
+    242,
+    243,
+    244,
+    245,
+    246,
+    247,
+    248,
+    249
+   ],
+   "extra": [],
+   "vertices": 1928
+  },
+  "dish": {
+   "boxes": [
+    230,
+    231,
+    234,
+    235,
+    236,
+    237,
+    238,
+    239,
+    240,
+    241,
+    242,
+    243,
+    244,
+    245,
+    246,
+    247,
+    248,
+    249
+   ],
+   "extra": [],
+   "vertices": 11908
+  },
+  "mast": {
+   "boxes": [
+    192,
+    193,
+    194,
+    195,
+    196,
+    197,
+    199,
+    234,
+    235,
+    236,
+    237,
+    238,
+    239,
+    240,
+    241,
+    242,
+    243,
+    244,
+    245,
+    246,
+    247,
+    248,
+    341
+   ],
+   "extra": [
+    2
+   ],
+   "vertices": 898
+  }
+ }
+}

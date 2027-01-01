@@ -873,6 +873,13 @@ _st = _find28(_M.added, "sky deck snack stand", 1)[0]
 relocate28([(_M.added, _st)] + [(_M.collisions, k_) for k_ in _find28(_M.collisions, "sky deck snack stand collision", 1)] +
            [(_M.elements, k_) for k_ in _find28(_M.elements, "sky deck snack stand light", 1)],
            _pos28(_M.added[_st])[:2], "sky deck snack stand")
+# r44 (a player: "Fix sofa seating alignment / clipping"): one of the deck's new benches stood inside the stand where it went
+for _pp in {id(_M): _M, id(p): p}.values():
+    for _tab, _nm in ((_pp.added, "sky deck bench"), (_pp.collisions, "sky deck bench collision")):
+        for _k in [k_ for k_, o_ in _tab.items() if o_.get("Name") == _nm and
+                   _m28.hypot(_pos28(o_)[0] - _pos28(_M.added[_st])[0], _pos28(o_)[1] - _pos28(_M.added[_st])[1]) < 2.0]:
+            _pp.delete(_k)
+            BENCHES28 -= 1 if _nm == "sky deck bench" else 0
 
 
 def _nearest28(tab, name, xy, rad):

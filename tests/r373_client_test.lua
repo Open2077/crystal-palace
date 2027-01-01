@@ -79,7 +79,7 @@ local function check(name, cond, detail) results[#results + 1] = { name = name, 
 H.run(H.now + 500)
 
 check("r37.3 client: the start lines (seats: the places; food: the venues; flights: the desk asked for)",
-    H.find("seats: 0%.36%.0: %d+ places %(benches and the Food Hall's stools; r37%.6: the Sky Studio's chairs") ~= nil and
+    H.find("seats: 0%.44%.0: %d+ places %(sofas, armchairs, benches, the Food Hall's stools, the Sky Studio's chairs") ~= nil and
     H.find("food: 0%.39%.0: 6 venues") ~= nil and lastOut("crystal_palace:flights:hello") ~= nil)
 
 -- 1. a bench: its card; E asks the server
@@ -215,7 +215,7 @@ H.command("cp_food_client", nil, {})
 H.command("cp_seats_client", nil, {})
 H.run(H.now + 100)
 check("r37.3 client: /cp_flights_client, /cp_food_client, /cp_seats_client print the state",
-    H.find("flights: 0%.42%.1: desk known; .- 1 flight%(s%) begun") ~= nil and H.find("food: 0%.39%.0: 6 venues") ~= nil and H.find("seats: 0%.36%.0: %d+ places; seated false") ~= nil)
+    H.find("flights: 0%.42%.1: desk known; .- 1 flight%(s%) begun") ~= nil and H.find("food: 0%.39%.0: 6 venues") ~= nil and H.find("seats: 0%.44%.0: %d+ places; seated false") ~= nil)
 check("r37.3 client: no Lua errors", (H.errors or 0) == 0, H.errors)
 return results
 end

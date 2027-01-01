@@ -4,9 +4,10 @@
       -> docs/images/hero.jpg (1920x840: the station + 2x3 tiles) and docs/images/social-preview.jpg (1280x640, 2x2)
 
 Needs Pillow and the Inter Display fonts (Debian/Ubuntu: apt install fonts-inter; elsewhere set CP_FONTS to the
-folder holding InterDisplay-*.otf). The station view on the left is gallery/station-and-earth.jpg, an r9 render:
-since r12b the editor draws the full-size Earth as a grey ball. The social card is uploaded by hand on GitHub
-(Settings > Social preview); a push cannot set it.
+folder holding InterDisplay-*.otf). The pictures are r44's renders (gallery/r44-*.jpg), made outside the game with its own
+textures. The social card is uploaded by hand on GitHub (Settings > Social preview); a push cannot set it.
+
+  python3 docs/images/make_hero.py OUT SUBTITLE     the banner once more with another line under the title (the single-player mod's)
 """
 import os
 import sys
@@ -15,7 +16,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 G = os.path.join(HERE, "gallery")
-EARTH = os.path.join(G, "station-and-earth.jpg")
+EARTH = os.path.join(G, "r44-station.jpg")
 BG = (5, 7, 13)
 CYAN = (62, 230, 255)
 MAGENTA = (255, 64, 190)
@@ -23,29 +24,24 @@ FONTS = os.environ.get("CP_FONTS", "/usr/share/fonts/opentype/inter/")
 
 # tile: (file, crop box or None, focus x, focus y, caption)
 TILES = {
-    "lift": ("sky-deck-spawn.jpg", (150, 120, 1156, 900), 0.5, 0.5, "GRAND LIFT  ·  RED CARPET"),
-    "fish": ("holo-fish.jpg", (0, 30, 960, 690), 0.5, 0.5, "GIANT HOLO FISH"),
-    "casino": ("casino-bar.jpg", None, 0.5, 0.45, "CASINOS  ·  BARS"),
-    "art": ("hotel-lobby.jpg", (120, 60, 1050, 781), 0.6, 0.5, "ART  ·  GRAND HOTEL LOBBY"),
-    "hotel": ("grand-hotel-corridor.jpg", None, 0.5, 0.55, "GRAND HOTEL  ·  500 ROOMS"),
-    "shuttle": ("shuttle-cabin.jpg", None, 0.45, 0.6, "SHUTTLE TO ORBIT"),
-    # r15: the newest areas (1306x972 shots)
-    "snow": ("snow-realm-hot-tubs.jpg", None, 0.35, 0.45, "SNOW REALM  ·  HOT TUBS"),
-    "penthouse": ("penthouse-pool.jpg", None, 0.5, 0.45, "40 PENTHOUSE MANSIONS"),
-    "server": ("server-room.jpg", None, 0.5, 0.5, "ARASAKA SERVER ROOM"),
-    "ops": ("palace-operations-wall.jpg", None, 0.5, 0.35, "PALACE OPERATIONS"),
+    "lobby": ("r44-resort-lobby.jpg", None, 0.3, 0.5, "RESORT  ·  MARBLE AND BRONZE"),
+    "walkway": ("r44-walkway.jpg", None, 0.5, 0.5, "MOVING WALKWAYS"),
+    "casino": ("r44-casino.jpg", None, 0.5, 0.5, "CASINOS  ·  BARS"),
+    "moss": ("r44-terrarium-end.jpg", None, 0.45, 0.5, "TERRARIUM  ·  LIVING WALL"),
+    "cinema": ("r44-cinema.jpg", None, 0.5, 0.5, "PALACE CINEMA"),
+    "penthouse": ("r44-promenade.jpg", None, 0.5, 0.5, "PENTHOUSES"),
 }
 LAYOUTS = {
-    "hero": dict(W=1920, H=840, LEFT_W=1104, cols=2, tiles=["snow", "penthouse", "casino", "fish", "server", "hotel"],
+    "hero": dict(W=1920, H=840, LEFT_W=1104, cols=2, tiles=["lobby", "walkway", "casino", "moss", "cinema", "penthouse"],
                  title=92, title_sp=9, sub=22, sub_sp=4.2, line=20, cap=17, cap_sp=2.2, pad=58, bar=(110, 32),
-                 tagline="Casinos, a Snow Realm, forty penthouses, a 500-room hotel, giant holo fish and a shuttle to orbit"),
-    "social": dict(W=1280, H=640, LEFT_W=720, cols=2, tiles=["snow", "penthouse", "fish", "casino"],
+                 tagline="Casinos, a metro, a rainforest, a snow resort, penthouses, an opera house, and a rocket to get there"),
+    "social": dict(W=1280, H=640, LEFT_W=720, cols=2, tiles=["lobby", "walkway", "casino", "moss"],
                    title=62, title_sp=6, sub=15, sub_sp=2.8, line=14.5, cap=12.5, cap_sp=1.6, pad=44, bar=(76, 22),
-                   tagline="Casinos, a Snow Realm, forty penthouses, a 500-room hotel and a shuttle to orbit"),
+                   tagline="Casinos, a metro, a rainforest, a snow resort, and a rocket to get there"),
 }
 
 
-def build(KIND, OUT):
+def build(KIND, OUT, SUB="ORBITAL LUXURY STATION  ·  OPEN77  ·  CYBERPUNK 2077"):
     LAYOUT = LAYOUTS[KIND]
     W, H, LEFT_W = LAYOUT["W"], LAYOUT["H"], LAYOUT["LEFT_W"]
     GAP = 6
@@ -90,9 +86,8 @@ def build(KIND, OUT):
 
     canvas = Image.new("RGB", (W, H), BG)
 
-    # ---- left: the station against the Earth and the Milky Way (the editor draws the full-size Earth of r12b grey,
-    # so this view keeps the r9 render of the same composition)
-    hero = cover(load(EARTH, (40, 40, 1306, 972)), LEFT_W, H, fx=0.0, fy=0.5)
+    # ---- left: the station before the Earth
+    hero = cover(load(EARTH, (70, 0, 1500, 1080)), LEFT_W, H, fx=0.5, fy=0.0)
     shade = Image.new("RGB", hero.size, (0, 0, 0))
     grad = Image.new("L", (LEFT_W, H), 0)
     gh = round(H * 0.52)
@@ -132,7 +127,7 @@ def build(KIND, OUT):
     s_font = font("InterDisplay-Medium.otf", LAYOUT["sub"])
     l_font = font("InterDisplay-Regular.otf", LAYOUT["line"])
     title = "CRYSTAL PALACE"
-    sub = "ORBITAL LUXURY STATION  ·  OPEN77  ·  CYBERPUNK 2077"
+    sub = SUB
     line = LAYOUT["tagline"]
     pad = LAYOUT["pad"]
     t_w = spaced_width(title, t_font, LAYOUT["title_sp"])
@@ -166,5 +161,8 @@ def build(KIND, OUT):
 
 
 if __name__ == "__main__":
-    build("hero", os.path.join(HERE, "hero.jpg"))
-    build("social", os.path.join(HERE, "social-preview.jpg"))
+    if len(sys.argv) == 3:
+        build("hero", sys.argv[1], sys.argv[2])
+    else:
+        build("hero", os.path.join(HERE, "hero.jpg"))
+        build("social", os.path.join(HERE, "social-preview.jpg"))

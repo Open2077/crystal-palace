@@ -2,15 +2,15 @@
   "generator": "NCWE Studio",
   "project": "Crystal Palace - Holo Opera House",
   "projectId": "30a7e5c2-41d9-4f6b-8c3e-7b2d9a1f0e30",
-  "exportedUtc": "2026-12-03T23:50:03.9703158+00:00",
-  "game": "2.5",
+  "exportedUtc": "2027-01-01T11:31:17.2847672+00:00",
+  "game": "2.51",
   "archiveXl": "1.28.0",
   "resource": "crystal_palace_theater",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "requiredMod": "crystal_palace_theater-assets",
   "package": "dist/crystal-palace-theater.zip",
-  "sha256": "f69d8d6d8e5318094ed6a39af26f98810754031d10e532515e17c19081484c9a",
-  "bytes": 2591393,
+  "sha256": "09652d3974889146797f8adeb8ecfb6964dba15799ea6f93121ceaeff1bab35e",
+  "bytes": 5372982,
   "entries": [
     "archive/pc/mod/ncwe_30a7e5c241d94f6b8c3e7b2d9a1f0e30.archive",
     "archive/pc/mod/ncwe_30a7e5c241d94f6b8c3e7b2d9a1f0e30.archive.xl"
@@ -18,7 +18,7 @@
   "changes": {
     "Transformed": 0,
     "Deleted": 0,
-    "Added": 425,
+    "Added": 1589,
     "Roads": 0,
     "Elements": 129
   },

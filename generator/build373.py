@@ -726,7 +726,8 @@ for _nm, _prj in (("main", _MAIN_P), ("casino", CASINO_P), ("skyport", SKYPORT_P
                  name=_n[:-len(" collision")] + " seat collision", folder=_bfd)
         _bcut373 += 1
 assert _bcut373 >= 100, _bcut373
-R373_LAYOUT["benches"] = {"list": _benches373, "seats": [-0.5, 0.5], "depth": 0.05, "split": _bcut373}
+# (r44: the places at the seat's front edge, where the game anchors its own sitters: data/r44_seats.json; 0.05 before)
+R373_LAYOUT["benches"] = {"list": _benches373, "seats": [-0.55, 0.55], "depth": 0.297, "split": _bcut373}
 _log373("I. %d benches (%d places to sit); %d benches' collision split into its back and its seat" % (
     len(_benches373), 2 * len(_benches373), _bcut373))
 

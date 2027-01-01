@@ -18,11 +18,15 @@
 -- r37.6 (0.36.0): the Sky Studio's six club chairs (the layout's studio.chairs) are places too, at the height the studio
 -- stands at now (up, or down in its pit: server/studio.lua's state) and none while it rides; whoever sits in one is stood
 -- up before it moves (CrystalPalace.seatsStudioMoves, from server/studio.lua).
+-- r44 (a player: "Fix sofa seating alignment / clipping"): the posture's anchor is the floor under the seat's FRONT EDGE, where
+-- the game anchors its own sitting people (generator/data/r44_seats.json: measured over the 20,795 seats they use), not
+-- under its middle: bodies sat inside the backs. And every sofa and armchair of the palace is a place to sit (the
+-- layout's sofas: two or three places side by side, 4,178 in all).
 local cfg = CrystalPalace.config
 local scfg = cfg.seats or {}
 local log, notify, fmtPos = CrystalPalace.log, CrystalPalace.notify, CrystalPalace.fmtPos
 local L = CrystalPalace.layout or {}
-local VERSION = "0.36.0"
+local VERSION = "0.44.0"
 
 local enabled = scfg.enabled ~= false
 local REACH = tonumber(scfg.reach) or 2.0                -- the place's anchor this close to the player (horizontally) ...
@@ -32,6 +36,8 @@ local SIT_MS = math.max(60000, math.min(600000, tonumber(scfg.sitMs) or 600000))
 local TRIES = tonumber(scfg.sitTries) or 3
 local BENCH_PROFILE = scfg.benchProfile or "chair"
 local STOOL_PROFILE = scfg.stoolProfile or "barsit"
+local STOOL_FRONT = tonumber(scfg.stoolFront) or 0.174   -- r44: a stool's front edge, from its middle
+local ARMCHAIR_FRONT = tonumber(scfg.armchairFront) or 0.317 -- ... an armchair's (the Sky Studio's)
 
 -- ------------------------------------------------------------------ the places
 local PLACES = {}            -- i -> { key, kind, x, y, z, heading, label, profile }
@@ -45,11 +51,11 @@ local function add(p)
     table.insert(GRID[k], p.i)
 end
 
-local nBench, nStool = 0, 0
+local nBench, nStool, nSofa, nSofaPlaces = 0, 0, 0, 0
 do
     local B = type(L.benches) == "table" and L.benches or nil
     if B and type(B.list) == "table" then
-        local depth = tonumber(B.depth) or 0.05
+        local depth = tonumber(B.depth) or 0.297
         for bi, b in ipairs(B.list) do
             local a = math.rad(tonumber(b[4]) or 0)
             local c, s = math.cos(a), math.sin(a)
@@ -66,9 +72,27 @@ do
     local names = {}
     for _, v in ipairs(F and F.venues or {}) do names[v.id] = v.name end
     for si, st in ipairs(F and F.stools or {}) do
-        add({ key = ("stool:%d"):format(si), kind = "stool", x = st[1], y = st[2], z = st[3], heading = (tonumber(st[4]) or 0) % 360.0,
+        local sa = math.rad(tonumber(st[4]) or 0)
+        add({ key = ("stool:%d"):format(si), kind = "stool", x = st[1] - math.sin(sa) * STOOL_FRONT, y = st[2] + math.cos(sa) * STOOL_FRONT,
+              z = st[3], heading = (tonumber(st[4]) or 0) % 360.0,
               label = ("a stool at %s"):format(names[st[5]] or tostring(st[5])), profile = STOOL_PROFILE, venue = st[5] })
         nStool = nStool + 1
+    end
+    -- r44: the sofas and armchairs: x, y, z, yaw, kind; a kind's places in its own frame, and the way they face
+    local SO = type(L.sofas) == "table" and L.sofas or nil
+    for i, v in ipairs(SO and SO.list or {}) do
+        local k = SO.kinds[v[5]]
+        if k then
+            local a = math.rad(v[4])
+            local c, s = math.cos(a), math.sin(a)
+            local hd = (v[4] - math.deg(math.atan(k.face[1], k.face[2]))) % 360.0
+            for j, q in ipairs(k.at) do
+                add({ key = ("sofa:%d:%d"):format(i, j), kind = "sofa", x = v[1] + q[1] * c - q[2] * s, y = v[2] + q[1] * s + q[2] * c,
+                      z = v[3], heading = hd, label = k.name, profile = BENCH_PROFILE })
+                nSofaPlaces = nSofaPlaces + 1
+            end
+            nSofa = nSofa + 1
+        end
     end
 end
 -- r37.6: the Sky Studio's chairs (its frame: x, y, the way a sitter faces): their places move with it
@@ -82,8 +106,8 @@ do
             local hd = ((tonumber(STU.yaw) or 0) + ch[3]) % 360.0
             local a = math.rad(hd)
             local x, y = STU.x + c0 * ch[1] - s0 * ch[2], STU.y + s0 * ch[1] + c0 * ch[2]
-            -- the seat 5 cm in front of the chair's middle, facing the way the chair faces
-            add({ key = ("studio:%d"):format(i), kind = "chair", x = x - math.sin(a) * 0.05, y = y + math.cos(a) * 0.05,
+            -- the front edge of its seat, facing the way the chair faces
+            add({ key = ("studio:%d"):format(i), kind = "chair", x = x - math.sin(a) * ARMCHAIR_FRONT, y = y + math.cos(a) * ARMCHAIR_FRONT,
                   z = STU.floor, heading = hd, label = ("a chair in the Sky Studio (%d)"):format(i), profile = BENCH_PROFILE,
                   studio = i })
             nStudio = nStudio + 1
@@ -256,7 +280,7 @@ local function request(pid, msg)
     if not p then
         stats.none = stats.none + 1
         log("seats: player %d at %s asked to sit: no free place within %.1f m", pid, fmtPos(pos), REACH)
-        notify(pid, "info", "No free seat right here -- step up to a bench or a stool.", 3000)
+        notify(pid, "info", "No free seat right here -- step up to a sofa, a bench or a stool.", 3000)
         return
     end
     taken[p.key] = pid
@@ -297,8 +321,9 @@ local function status()
         lines[#lines + 1] = ("player %d on %s since %.0f s"):format(pid, st.place.label, (GetGameTimer() - st.since) / 1000)
     end
     table.sort(lines)
-    return ("seats %s: %s; %d places (%d benches, %d stools, %d chairs in the Sky Studio); %d sitting%s; %d sat down, %d stood "
-        .. "up, %d refused, %d found no place"):format(VERSION, enabled and "on" or "off", #PLACES, nBench, nStool, nStudio, n,
+    return ("seats %s: %s; %d places (%d on %d sofas and armchairs, %d benches, %d stools, %d chairs in the Sky Studio); %d sitting%s; "
+        .. "%d sat down, %d stood up, %d refused, %d found no place"):format(VERSION, enabled and "on" or "off", #PLACES, nSofaPlaces, nSofa,
+        nBench, nStool, nStudio, n,
         n > 0 and (" (" .. table.concat(lines, "; ") .. ")") or "", stats.sat, stats.stood, stats.refused, stats.none)
 end
 CrystalPalace.seatsStatus = status
@@ -312,9 +337,10 @@ RegisterCommand(scfg.command or "cp_seats", function(src)
 end, true)
 
 if enabled then
-    log("seats %s: %d places to sit (%d benches, two each, the %s posture; %d stools, the %s posture; %d chairs in the Sky "
-        .. "Studio, where it stands, the %s posture): E takes the nearest free one within %.1f m, E again stands up", VERSION,
-        #PLACES, nBench, BENCH_PROFILE, nStool, STOOL_PROFILE, nStudio, BENCH_PROFILE, REACH)
+    log("seats %s: %d places to sit (%d sofas and armchairs with %d, %d benches, two each, the %s posture; %d stools, the %s posture; "
+        .. "%d chairs in the Sky Studio, where it stands, the %s posture), each at its seat's front edge: E takes the nearest free one "
+        .. "within %.1f m, E again stands up", VERSION, #PLACES, nSofa, nSofaPlaces, nBench, BENCH_PROFILE, nStool, STOOL_PROFILE,
+        nStudio, BENCH_PROFILE, REACH)
 else
-    log("seats %s: off (%s)", VERSION, scfg.enabled == false and "config.seats.enabled = false" or "no benches or stools in this layout")
+    log("seats %s: off (%s)", VERSION, scfg.enabled == false and "config.seats.enabled = false" or "no seats in this layout")
 end

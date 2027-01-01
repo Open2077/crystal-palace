@@ -1,7 +1,7 @@
 """Checks of the generated world project (world/crystal_palace.ncwe) for the r12 changes.
 
 usage: world_checks.py <world.ncwe> <layout.json>
-  cut-out:  the station mesh (orbital_station_a) carries NCWE cut boxes, and every walkable volume -- the rooms of
+  cut-out:  (r44: the finished station's parts, cut with the boxes of generator/data/r44_boxes.json) every walkable volume -- the rooms of
             both rings, every walkway and bridge, the three wheel rooms, the lift shafts, the gangway, the shuttle
             cabin -- lies inside them (sampled every 0.5 deg / 2 m at three heights)
   water:    no water sheet is left; every pool and pond cell is a copy of the game's worldWaterPatchNode
@@ -41,7 +41,60 @@ def _is_ar_wall(path):
     return bool(path) and (path.endswith(_AR_WALL_END) or path == _SHAFT_PATH37)
 
 
-d = json.loads(open(world_path, "rb").read().decode("utf-8-sig"))
+# r44: the walls are designed ones of our own now (generator/build44_walls.py), one model for a whole run; the modules they
+# replaced are recorded in world/crystal_palace.walls.json. The checks measure rooms against the modules: a project is
+# looked at with its modules back in their places and without the designed walls (those have their own section, "r44 walls").
+_GEN44 = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "generator")
+_WP44 = os.path.join(os.path.dirname(os.path.abspath(world_path)), "crystal_palace.walls.json")
+WALLS44 = json.load(open(_WP44)) if os.path.exists(_WP44) else {"gone": {}, "up": [], "models": {}}
+_UP44 = {u_["id"] for u_ in WALLS44["up"]}
+
+
+# r44: what shared a plane with something else steps back a few millimetres (generator/build44_fit.py, data/r44_fit.json). The checks
+# know the places to the millimetre: they look at things where they stood before; "r44: what the running game showed" looks at the rest.
+sys.path[:0] = [_GEN44]
+import build44_fit as _FIT44  # noqa: E402
+_fp44_ = os.path.join(_GEN44, "data", "r44_fit.json")
+_MOVE44, _OFF44 = _FIT44.unpack(json.load(open(_fp44_, encoding="utf-8"))) if os.path.exists(_fp44_) else ({}, {})
+_AFTER44 = {pr_: {"%s|%d %d %d" % (k_.rsplit("|", 1)[0], *(int(a_) + b_ for a_, b_ in zip(k_.rsplit("|", 1)[1].split(), v_))): v_ for k_, v_ in m_.items()}
+            for pr_, m_ in _MOVE44.items()}
+
+
+def _unfit(path, added):
+    """every object back where it stood before build44_fit.py moved it -> how many there were"""
+    m_, n_ = _AFTER44.get(os.path.basename(path)[:-5], {}), 0
+    for o_ in added.values() if m_ else ():
+        v_ = m_.get(_FIT44.key(o_)) if o_.get("Mesh") else None
+        if v_:
+            n_ += 1
+            for k_, d_ in zip("XYZ", v_):
+                o_["Transform"]["Position"][k_] = round(o_["Transform"]["Position"][k_] - d_ * 1e-4, 4) + 0.0
+    return n_
+
+
+def _load(path):
+    w_ = json.loads(open(path, "rb").read().decode("utf-8-sig"))
+    a_ = w_["Changes"]["Added"]
+    _unfit(path, a_)
+    for k_ in ("Added", "Collisions"):                                             # (what the same step put up has checks of its own, too)
+        for i_ in [i_ for i_, o_ in w_["Changes"][k_].items() if _FIT44.ours(o_)]:
+            del w_["Changes"][k_][i_]
+    for o_ in WALLS44["gone"].get(os.path.basename(path), []):
+        a_[o_["Id"]] = {"NodeReference": "", "Template": None, "Replaces": [], "Materials": [], "Occluder": {"Type": "None", "AutohideScale": 255},
+                        "StreamingDistance": None, "MeshEdit": None, **o_}        # (what is not there hides nothing)
+    for o_ in WALLS44.get("thin", {}).get(os.path.basename(path), []):            # (pressed flat where two stand back to back: as they were)
+        a_[o_["Id"]]["Transform"] = o_["Transform"]
+    for i_ in [i_ for i_ in a_ if i_ in _UP44]:
+        del a_[i_]
+    return w_
+
+
+def _raw_count(path):
+    """how many meshes a project really adds (what Studio exported), without _load()'s old modules, with the designed walls"""
+    return len(json.loads(open(path, "rb").read().decode("utf-8-sig"))["Changes"]["Added"])
+
+
+d = _load(world_path)
 L = json.load(open(layout_path))
 SX, SY, SZ = L["shift"]
 CX, CY = L["ring_center_design"]
@@ -66,18 +119,18 @@ R372 = L.get("r372") or {}          # r37.2: the walkways, the closed staircases
 def _in_west_shaft(x, y):
     return bool(_WS28C) and _WS28C["x0"] - 1e-6 <= x <= _WS28C["x1"] + 1e-6 and _WS28C["y0"] - 1e-6 <= y <= _WS28C["y1"] + 1e-6
 SP_PATH = os.path.join(os.path.dirname(os.path.abspath(world_path)), R28["file"]) if R28.get("file") else None
-spd = json.loads(open(SP_PATH, "rb").read().decode("utf-8-sig")) if SP_PATH and os.path.exists(SP_PATH) else None
+spd = _load(SP_PATH) if SP_PATH and os.path.exists(SP_PATH) else None
 s_added, s_elements, s_collisions = ((spd["Changes"]["Added"], spd["Changes"]["Elements"], spd["Changes"]["Collisions"]) if spd
                                      else ({}, {}, {}))
 # r29: NCART is a project of its own (its lines, stations, entrances' stairs and booths, the booths' real doors)
 NC29 = (R29.get("ncart") or {})
 NC_PATH = os.path.join(os.path.dirname(os.path.abspath(world_path)), NC29["file"]) if NC29.get("file") else None
-ncd = json.loads(open(NC_PATH, "rb").read().decode("utf-8-sig")) if NC_PATH and os.path.exists(NC_PATH) else None
+ncd = _load(NC_PATH) if NC_PATH and os.path.exists(NC_PATH) else None
 n_added, n_elements, n_collisions = ((ncd["Changes"]["Added"], ncd["Changes"]["Elements"], ncd["Changes"]["Collisions"]) if ncd
                                      else ({}, {}, {}))
 # r30: the Holo Opera House is a project of its own (crystal_palace_theater.ncwe), moved by the same shift
 TH_PATH = os.path.join(os.path.dirname(os.path.abspath(world_path)), R30["file"]) if R30.get("file") else None
-thd = json.loads(open(TH_PATH, "rb").read().decode("utf-8-sig")) if TH_PATH and os.path.exists(TH_PATH) else None
+thd = _load(TH_PATH) if TH_PATH and os.path.exists(TH_PATH) else None
 t_added, t_elements, t_collisions = ((thd["Changes"]["Added"], thd["Changes"]["Elements"], thd["Changes"]["Collisions"]) if thd
                                      else ({}, {}, {}))
 fails = 0
@@ -98,18 +151,79 @@ def design(pos):
 
 # ------------------------------------------------------------------------------------------------ cut-out
 print("== station cut-out")
-ext = [o for o in added.values() if o.get("Mesh") and o["Mesh"]["Path"].endswith("orbital_station_a.mesh")]
-ok("one station mesh", len(ext) == 1, len(ext))
-ext = ext[0]
-me = ext.get("MeshEdit") or {}
-ops = me.get("Ops") or []
-ok("the station mesh carries a mesh edit", bool(me) and me.get("Id") == ext["Id"])
-ok("the edit's source is the station mesh", (me.get("Source") or {}).get("Path") == ext["Mesh"]["Path"])
-ok("at least 200 cut boxes", len(ops) >= 200, len(ops))
-ok("every op is a cut without jambs", all(o.get("op") == "cut" and o.get("Jambs") is False for o in ops))
-ept = ext["Transform"]["Position"]
-EXT = (ept["X"], ept["Y"], ept["Z"])
-ok("the station is unturned and unscaled", ext["Transform"]["Rotation"].get("IsIdentity") and ext["Transform"]["Scale"]["X"] == 1)
+# r44: the hull was the game's unfinished stand-in, cut open for our rooms; the finished station stands in its place now (the
+# game's own parts, five ring hulls, two belts of screens and an apron of our own: generator/build44_station.py). What the stand-in was
+# cut with is what the parts leave clear: generator/data/r44_boxes.json, in the stand-in's frame.
+sys.path.insert(0, os.path.join(_GEN44, "models"))
+import m_ads as MA44  # noqa: E402
+import m_station as MS44  # noqa: E402
+
+CLEAR44 = json.load(open(os.path.join(_GEN44, "data", "r44_boxes.json")))
+ST44 = json.load(open(os.path.join(_GEN44, "data", "r44_station.json")))
+ops = CLEAR44["boxes"]
+EXT = tuple(MS44.BASE)
+ok("r44: the unfinished stand-in hull is gone, from every project",
+   not any(str((o.get("Mesh") or {}).get("Path")).endswith("orbital_station_a.mesh") for a_ in (added, s_added, n_added, t_added) for o in a_.values()))
+ok("at least 200 boxes to keep clear", len(ops) >= 200, len(ops))
+ok("every one is a cut without jambs", all(o.get("op") == "cut" and o.get("Jambs") is False for o in ops))
+STATION44 = [o for o in s_added.values() if (o.get("Name") or "").startswith("station: ")]
+_parts44 = {o["Name"][9:]: o for o in STATION44}
+ok("r44: the finished station: %d placings of the game's parts, %d ring hulls, two belts of screens and the Sky Port's apron of our own, the sheets' card"
+   % (len(MS44.PARTS) - len(MS44.HULLS), len(MS44.HULLS)), len(STATION44) == len(MS44.PARTS) + 4 and
+   {x_[0] for x_ in MS44.PARTS} | {"the Sky Port's apron", "the sheets' card", "screens L", "screens U"} == set(_parts44), sorted(_parts44)[:6])
+_bad44 = []
+_world44 = [MS44.from_op(b_) for b_ in ops]
+for _p44 in MS44.PARTS:
+    _o44 = _parts44[_p44[0]]
+    _t44 = _o44["Transform"]
+    if max(abs(_t44["Position"][k_] - v_) for k_, v_ in zip("XYZ", (EXT[0], EXT[1], EXT[2] + _p44[2]))) > 1e-3:
+        _bad44.append((_p44[0], "stands at", _t44["Position"]))
+    if _o44.get("StreamingDistance") != 10000.0 or (_o44.get("Occluder") or {}).get("Type") != "None":
+        _bad44.append((_p44[0], "seen from", _o44.get("StreamingDistance"), _o44.get("Occluder")))
+    _own44 = _p44[0] in MS44.HULLS
+    if _own44 != str(_o44["Mesh"]["Path"]).startswith("ncwe\\custom\\cp_hull_"):
+        _bad44.append((_p44[0], "is", _o44["Mesh"]["Path"]))
+    _cut44 = ST44["cuts"].get(_p44[0])
+    _me44 = ((_o44.get("MeshEdit") or {}).get("Ops")) or []
+    if len(_me44) != (len(_cut44["boxes"]) + len(_cut44["extra"]) if _cut44 else 0):
+        _bad44.append((_p44[0], "cuts", len(_me44)))
+    for _k44, _i44 in enumerate(_cut44["boxes"] if _cut44 else []):
+        _want44 = MS44.to_op(_world44[_i44], _p44)
+        if max(abs(_want44[g_][k_] - _me44[_k44][g_][k_]) for g_ in ("Center", "HalfSize") for k_ in "XYZ") > 2e-3:
+            _bad44.append((_p44[0], "box", _i44))
+ok("r44: every part where the station has it, seen from 10 km, hiding nothing by itself, cut with the boxes measured for it", not _bad44, _bad44[:4])
+# the belts of screens round the two big rings (generator/models/m_ads.py): on their rings, clear of every room, every advert the
+# right way round for whoever faces it (the game's own band has half of them back to front)
+_ads44 = MA44.build()
+_v44 = [v_ for p_ in _ads44.parts.values() for a_ in p_[0] for v_ in a_]
+_in44, _at44 = [], []
+for _k44 in "LU":
+    _t44 = _parts44["screens " + _k44]["Transform"]
+    _yw44 = 2.0 * math.atan2(_t44["Rotation"]["Z"], _t44["Rotation"]["W"])
+    if max(abs(_t44["Position"][k_] - v_) for k_, v_ in zip("XYZ", (EXT[0], EXT[1], EXT[2] + MS44.RING[_k44][0]))) > 1e-3 \
+            or "\\cp_ads_band_" not in _parts44["screens " + _k44]["Mesh"]["Path"]:
+        _at44.append((_k44, _t44["Position"], _parts44["screens " + _k44]["Mesh"]["Path"]))
+    _c44, _s44 = math.cos(_yw44), math.sin(_yw44)
+    for v_ in _v44[::3]:
+        _q44 = (v_[0] * _c44 - v_[1] * _s44, v_[0] * _s44 + v_[1] * _c44, v_[2] + MS44.RING[_k44][0])
+        for _c, _a, _h in _world44:
+            _d44 = [_q44[i_] - _c[i_] for i_ in range(3)]
+            if max(abs(d_) for d_ in _d44) < 900 and all(abs(sum(_d44[j_] * _a[i_][j_] for j_ in range(3))) < _h[i_] - 1e-3 for i_ in range(3)):
+                _in44.append((_k44, [round(x_, 1) for x_ in _q44]))
+ok("r44: a belt of screens round either big ring, in nobody's way", not _at44 and not _in44, (_at44[:2], _in44[:3]))
+_read44 = collections.Counter()
+for n_, p_ in _ads44.parts.items():
+    if n_ != "ads" and not n_.startswith("ad_live_"):
+        continue
+    for P_, N_, U_, I_ in zip(*p_[:4]):
+        (_a0, _a1, _a3), (_u0, _u1, _u3) = (P_[0], P_[1], P_[3]), (U_[0], U_[1], U_[3])
+        _nn = N_[0]
+        _right = (-_nn[1], _nn[0], 0.0)                     # to the right of somebody who faces the screen: up x towards them
+        _du = (_u1[0] - _u0[0]) * sum((_a1[i_] - _a0[i_]) * _right[i_] for i_ in range(3))
+        _dv = (_u3[1] - _u0[1]) * (_a3[2] - _a0[2])
+        _read44["reads right" if _du > 0 and _dv < 0 else "back to front"] += 1
+ok("r44: every advert on them reads the right way round (%d pieces)" % _read44["reads right"], _read44["reads right"] > 800 and not _read44["back to front"], dict(_read44))
+ok("r44: the cuts were measured against these very boxes", ST44["boxes_sha1"] == CLEAR44["sha1"] and (L.get("r44") or {}).get("station", {}).get("boxes_sha1") == CLEAR44["sha1"])
 
 
 def q_conj_rotate(q, v):
@@ -313,7 +427,7 @@ for name, (parts, counts) in SKY.items():
 atm = by_name["space_earth atmosphere"][0]
 ok("the atmosphere shell keeps its node scale (its air is drawn around a radius in mesh units)",
    atm.get("MeshEdit") is None and atm["Transform"]["Scale"]["X"] > 1000)
-streams = [o.get("StreamingDistance") for n in list(SKY) + ["space_earth atmosphere"] for o in by_name[n]] + [ext.get("StreamingDistance")]
+streams = [o.get("StreamingDistance") for n in list(SKY) + ["space_earth atmosphere"] for o in by_name[n]] + [o.get("StreamingDistance") for o in STATION44 if "card" not in o["Name"]]
 ok("backdrop and hull stream from 10 km at most (NCWE's own maximum)", all(v is not None and 0 < v <= 10000 for v in streams), streams)
 earth = [by_name[n][0]["Transform"]["Position"] for n in ("space_earth globe", "space_earth city lights", "space_earth atmosphere")]
 ok("the Earth's three layers share one centre", all(abs(e[k] - earth[0][k]) < 1e-3 for e in earth for k in "XYZ"))
@@ -648,7 +762,7 @@ def hits(pt, name_ok=None):
 # r20: the Galleria Casino is a project of its own (NCWE Studio's 64 MiB), next to the palace's, moved by the same shift
 CAS = (L.get("r20") or {}).get("casino") or {}
 CAS_PATH = os.path.join(os.path.dirname(os.path.abspath(world_path)), CAS["file"]) if CAS.get("file") else None
-cd = json.loads(open(CAS_PATH, "rb").read().decode("utf-8-sig")) if CAS_PATH and os.path.exists(CAS_PATH) else None
+cd = _load(CAS_PATH) if CAS_PATH and os.path.exists(CAS_PATH) else None
 c_added, c_elements, c_collisions = ((cd["Changes"]["Added"], cd["Changes"]["Elements"], cd["Changes"]["Collisions"]) if cd
                                      else ({}, {}, {}))
 CGRID = {}
@@ -769,9 +883,10 @@ ok("the cinema's end walls: a doorway at the cross-aisle onto the promenade, the
    door_bad[:3])
 # the bridges and the deck round the lift shafts
 br_bad = []
-for nm_, pts in (("north bridge", [(-14997.5, y_, PF1) for y_ in range(-4989, -4777, 3)]),
-                 ("east bridge", [(x_, -5000.0, PF1) for x_ in range(-14986, -14777, 3)]),
-                 ("west bridge", [(x_, -5000.0, PF1) for x_ in range(-15222, -15013, 3)]),
+# (r44: a moving walkway runs down the middle of each: the way is on either side of it; its belts have their own checks)
+for nm_, pts in (("north bridge", [(-14997.5 + o_, y_, PF1) for o_ in (-2.6, 2.6) for y_ in range(-4989, -4777, 3)]),
+                 ("east bridge", [(x_, -5000.0 + o_, PF1) for o_ in (-2.6, 2.6) for x_ in range(-14986, -14777, 3)]),
+                 ("west bridge", [(x_, -5000.0 + o_, PF1) for o_ in (-2.6, 2.6) for x_ in range(-15222, -15013, 3)]),
                  ("deck", [(-15010.0, -5006.0, PF1), (-14989.5, -5006.0, PF1), (-15009.5, -5000.0, PF1), (-14990.0, -5000.0, PF1),
                            (-15005.0, -4993.0, PF1), (-14995.0, -4993.0, PF1), (-15004.0, -5003.0, PF1)]
                   + ([(-15010.0, -5003.0, PF1), (-15010.0, -5008.5, PF1)] if R28C else []))):     # r28c: west of the West Lift
@@ -1241,7 +1356,7 @@ for v in VD:
        all(floor15(P(v["th"], v["r"] + dr) + (v["z"],)) for dr in (-2.6, 2.6)), v["id"])
 BN = DC.get("bins") or {}
 _bins = [o for o in added.values() if o["Name"] == "trash can"]
-ok("trash cans: %d, each with its collision" % len(_bins), len(_bins) == len(BN.get("all", [])) >= 200 and
+ok("trash cans: %d, each with its collision" % len(_bins), len(_bins) == len(BN.get("all", [])) - 11 >= 200 and    # (r44: eleven stood in another one)
    sum(1 for c in collisions.values() if c["Name"] == "trash can collision") == len(_bins), (len(_bins), len(BN.get("all", []))))
 _bad_bins = [tuple(round(v_, 1) for v_ in design(o["Transform"]["Position"])) for o in _bins
              if not floor15(design(o["Transform"]["Position"])) or first_sector(*design(o["Transform"]["Position"])) is None]
@@ -3327,8 +3442,11 @@ _mobst = [(o_[0], o_[1], o_[3], o_[2]) for o_ in (_WL.get("map") or {}).get("obs
 _unmatched = list(_mobst)
 _missing = []
 for w_ in _wobst:
-    m_ = next((m_ for m_ in _unmatched if m_[2] == w_[2] and abs(m_[0] - w_[0]) < 0.01 and abs(m_[1] - w_[1]) < 0.02 and
-               abs(m_[3] - w_[3]) < 0.002), None)
+    # (r44: a sofa's box is its back now, and a lower one under the seat in the Sky Port's project: the map keeps to the whole sofa)
+    _sofa23 = "sofa collision" in w_[2]
+    m_ = next((m_ for m_ in _unmatched if m_[2] == w_[2] and (
+        (_sofa23 and math.hypot(math.radians(m_[0] - w_[0]) * w_[1], m_[1] - w_[1]) < 0.7 and m_[3] >= w_[3] - 0.002) or
+        (abs(m_[0] - w_[0]) < 0.01 and abs(m_[1] - w_[1]) < 0.02 and abs(m_[3] - w_[3]) < 0.002))), None)
     if m_ is None:
         _missing.append(w_)
     else:
@@ -3586,7 +3704,7 @@ import hashlib  # noqa: E402
 import lights24 as _L24  # noqa: E402
 _R24 = L.get("r24") or {}
 _LP24 = os.path.join(os.path.dirname(os.path.abspath(world_path)), _R24.get("file") or "crystal_palace_lights.ncwe")
-ld = json.loads(open(_LP24, "rb").read().decode("utf-8-sig")) if os.path.exists(_LP24) else None
+ld = _load(_LP24) if os.path.exists(_LP24) else None
 ok("the layout records the strips (r24) and their project is there (%s)" % _R24.get("file"),
    bool(_R24) and ld is not None and _R24.get("mesh") == _L24.STRIP and _R24.get("looks") == _L24.LOOK, _LP24)
 if ld is not None:
@@ -4190,7 +4308,7 @@ if os.path.isdir(_res25):
            _man25.get("version"), _man25["changes"]["Added"], _man25["changes"]["Elements"], len(_zb25),
            _man25.get("sha256", "")[:12]),
        _man25.get("projectId") == d.get("Id") and _man25.get("resource") == "crystal_palace_world" and
-       _man25["changes"]["Added"] == len(added) and _man25["changes"]["Elements"] == len(elements) and
+       _man25["changes"]["Added"] == _raw_count(world_path) and _man25["changes"]["Elements"] == len(elements) and
        not _man25["changes"]["Transformed"] and not _man25["changes"]["Deleted"] and
        hashlib.sha256(_zb25).hexdigest() == _man25.get("sha256") and len(_zb25) == _man25.get("bytes") and
        "sourceExport" not in _man25 and re.search(r'^resource "crystal_palace_world"$', _o7725, re.M) and
@@ -4618,8 +4736,10 @@ if spd is not None:
     ok("the project: \"Crystal Palace - Sky Port\", %d added, %d elements, %d collision boxes, %.2f MiB" % (
         len(s_added), len(s_elements), len(s_collisions), _sz28 / 1048576.0),
        spd.get("Name") == "Crystal Palace - Sky Port" and spd.get("Id") == "7d2e5c1a-28a0-4b8e-9c31-5a3f0b2d6e28" and
-       len(s_elements) == _cnt28.get("elements") + len(((R29.get("dome") or {}).get("clouds") or {}).get("lights") or []) and
-       len(s_collisions) == _cnt28.get("collisions") and
+       len(s_elements) - sum(1 for o_ in s_elements.values() if (o_.get("Name") or "").startswith("walkway "))
+       == _cnt28.get("elements") + len(((R29.get("dome") or {}).get("clouds") or {}).get("lights") or []) and
+       len(s_collisions) - sum(1 for o_ in s_collisions.values() if (o_.get("Name") or "").startswith("walkway ") or "seat collision (r44)" in (o_.get("Name") or ""))
+       == _cnt28.get("collisions") and
        _sz28 < 64 * 1048576 and not spd["Changes"]["Modified"], (_cnt28, len(s_added), len(s_elements), len(s_collisions)))
     RR28 = R28.get("radius", 33.0)
     C28 = R28.get("centre") or [CX, CY]
@@ -4688,7 +4808,7 @@ if spd is not None:
            "manifest says (%d bytes, sha256 %s...), preloaded as crystal_palace_skyport-assets" % (
                _man28.get("version"), _man28["changes"]["Added"], _man28["changes"]["Elements"], len(_zb28), _man28.get("sha256", "")[:12]),
            _man28.get("projectId") == spd.get("Id") and _man28.get("resource") == "crystal_palace_skyport" and
-           _man28["changes"]["Added"] == len(s_added) and _man28["changes"]["Elements"] == len(s_elements) and
+           _man28["changes"]["Added"] == _raw_count(SP_PATH) and _man28["changes"]["Elements"] == len(s_elements) and
            not _man28["changes"]["Transformed"] and not _man28["changes"]["Deleted"] and
            hashlib.sha256(_zb28).hexdigest() == _man28.get("sha256") and len(_zb28) == _man28.get("bytes") and
            "sourceExport" not in _man28 and re.search(r'^resource "crystal_palace_skyport"$', _o7728, re.M) and
@@ -5110,7 +5230,7 @@ def _scale29(o):
 XM29 = R29.get("xmas") or {}
 print("== r29: the Christmas tree under the Sky Deck's dome (a project of its own), its train and lights")
 _xp29 = os.path.join(os.path.dirname(os.path.abspath(world_path)), XM29["file"]) if XM29.get("file") else None
-_xd29 = json.loads(open(_xp29, "rb").read().decode("utf-8-sig")) if _xp29 and os.path.exists(_xp29) else None
+_xd29 = _load(_xp29) if _xp29 and os.path.exists(_xp29) else None
 ok("the Christmas project is next to the world (%s)" % XM29.get("file"), _xd29 is not None, _xp29)
 if _xd29 is not None:
     _xa29, _xe29, _xc29 = _xd29["Changes"]["Added"], _xd29["Changes"]["Elements"], _xd29["Changes"]["Collisions"]
@@ -5974,7 +6094,8 @@ if R30:
        len(t_added), len(t_elements), len(t_collisions)),
        dict(_c30, meshes=_c30.get("meshes", 0) + sum(1 - f_["removed"] for f_ in ((L.get("r37") or {}).get("frames") or {}).get("lifts")
                                                        or [] if f_["project"] == "theater")) ==
-       {"meshes": len(t_added), "elements": len(t_elements), "collisions": len(t_collisions)}, _c30)
+       {"meshes": len(t_added) - sum(1 for o_ in t_added.values() if o_.get("Name") == "cinema seat"), "elements": len(t_elements),   # (r44: the cinema's seats)
+        "collisions": len(t_collisions) - sum(1 for o_ in t_collisions.values() if o_.get("Name") == "cinema seat collision")}, _c30)
     _fr30 = tuple(TH30.get("frame") or (0.0, 0.0, 0.0))
     _bad30 = []
     for m_ in TH30.get("models") or []:
@@ -8052,8 +8173,9 @@ if R373:
         if _dd:
             _bm373 += sum(1 for o_ in _dd["Changes"]["Added"].values()
                           if ((o_.get("Mesh") or {}).get("Path") or "").endswith(("outdoor_bench_a.mesh", "church_wooden_bench_a.mesh")))
-    ok("every bench of the palace's (%d: the walkways', the decks', the gardens') gives two places to sit (0.5 m either side of "
-       "its middle, the floor under the seat)" % len(_bl373), len(_bl373) == _bm373 >= 300 and BE373.get("seats") == [-0.5, 0.5])
+    ok("every bench of the palace's (%d: the walkways', the decks', the gardens') gives two places to sit (0.55 m either side of "
+       "its middle, r44: the floor at the seat's front edge)" % len(_bl373), len(_bl373) == _bm373 >= 300 and BE373.get("seats") == [-0.55, 0.55] and
+       BE373.get("depth") == 0.297)
 
     print("== r37.3: VANTA//OS on the operators' desks and the security desk")
     _vs373 = (R373.get("vantaos") or {}).get("stations") or []
@@ -8172,7 +8294,7 @@ ok("the sweep on record in the layout (r41.placement): %s -- palms fitted, thing
 # independent of the tool: the palms as they stand in the projects, the staircases' record
 _palm41 = []
 for p_ in _proj391:
-    for o_ in json.loads(open(p_, "rb").read().decode("utf-8-sig"))["Changes"]["Added"].values():
+    for o_ in _load(p_)["Changes"]["Added"].values():
         if (o_.get("Mesh") or {}).get("Path", "").endswith(("canary_palm_low.mesh", "fan_palm_low_a.mesh")):
             _palm41.append(o_["Transform"]["Scale"])
 _small41 = [s_ for s_ in _palm41 if s_["X"] < 0.995]
@@ -8507,5 +8629,391 @@ for o in added.values():
 _in_w41 = [h_ for h_, ws_ in _byh41.items() for i_ in range(len(ws_)) for j_ in range(i_ + 1, len(ws_)) if _wover41(ws_[i_], ws_[j_])]
 ok("no wardrobe in any home stands in another (43 homes, 4 each; each bedroom's had stood half inside the suite's second one)",
    len(_byh41) == 43 and all(len(ws_) == 4 for ws_ in _byh41.values()) and not _in_w41, sorted(set(_in_w41))[:6])
+
+# ================================================================================================ r44
+# A player (2026-12-31): "Add airport-style moving walkways", "Fix sofa seating alignment / clipping", "Improve architectural models and
+# textures": the walkways, the seats, the designed walls (the finished station outside: "station cut-out", above).
+print("== r44: the moving walkways")
+R44 = L.get("r44") or {}
+_ww44 = (R44.get("walkways") or {}).get("list") or []
+ok("ten of them, %d m of belt" % (2 * sum(w_["length"] for w_ in _ww44)), len(_ww44) == 10 and all(150 < w_["length"] < 400 for w_ in _ww44))
+_wbad44, _wlane44 = [], []
+for w_ in _ww44:
+    (ax_, ay_, az_), (dx_, dy_), n_ = w_["a"], w_["d"], int(w_["length"])
+    for k_ in range(-2, n_ + 3):
+        pt_ = lambda t: (ax_ + dx_ * k_ + dy_ * t, ay_ + dy_ * k_ - dx_ * t, az_)                            # noqa: E731
+        for t_ in (-1.25, -0.82, -0.4, 0.4, 0.82, 1.25):
+            q_ = pt_(t_)
+            if not floor_under(q_):
+                _wbad44.append((w_["id"], k_, t_, "no floor"))
+            for h_ in (0.3, 1.0, 1.7):
+                b_ = blocked((q_[0], q_[1], q_[2] + h_))
+                if b_:
+                    _wbad44.append((w_["id"], k_, t_, b_[:1]))
+        if 0 <= k_ <= n_ and not any(floor_under(pt_(t_)) and not blocked((*pt_(t_)[:2], az_ + 1.0)) for t_ in (-2.6, 2.6)):
+            _wlane44.append((w_["id"], k_))
+ok("a floor under every belt, nothing in a rider's way from two metres before it to two metres after it (every metre, both belts, three heights)",
+   not _wbad44, _wbad44[:4])
+ok("beside every walkway one can still walk, all along it", not _wlane44, _wlane44[:4])
+_hum44 = [o_ for o_ in s_elements.values() if (o_.get("Name") or "").startswith("walkway ") and o_["Name"].endswith(" hum")]
+ok("they hum: one of the game's own soft machine sounds every 30 m (%d)" % len(_hum44), len(_hum44) >= 80 and
+   all(o_["Properties"].get("SoundEvent") == "dev_fan_factory_17_jet_med_quiet" for o_ in _hum44), _hum44[:1])
+
+print("== r44: the cinema")
+_cin44 = [o_ for o_ in t_added.values() if o_.get("Name") == "cinema seat"]
+_rc44 = (R44.get("cinema") or {})
+ok("%d of the game's own cinema seats in 15 rows, no sofa left among them" % len(_cin44), len(_cin44) == _rc44.get("seats") >= 1100 and
+   len(_rc44.get("rows") or []) == 30 and all(o_["Mesh"]["Path"] == _rc44["mesh"] for o_ in _cin44) and
+   not any(o_.get("Name") == "cinema seat" for o_ in added.values()))
+_scr44 = [design(o_["Transform"]["Position"]) for o_ in added.values() if o_.get("Name") == "CINEMA SCREEN 150ft"]
+_cb44, _boxes44 = [], []
+for o_ in _cin44:
+    x_, y_, z_ = design(o_["Transform"]["Position"])
+    a_ = math.radians(yaw_of(o_))
+    r_, f_ = (math.cos(a_), math.sin(a_)), (-math.sin(a_), math.cos(a_))
+    _boxes44.append((x_, y_, z_, r_, f_))
+    row_ = round((PF1 - 0.45 - z_) / 0.45)
+    for u_, v_ in ((-0.472, -0.723), (0.472, -0.723), (-0.472, 0.377), (0.472, 0.377)):
+        rr_ = math.hypot(x_ + u_ * r_[0] + v_ * f_[0] - CX, y_ + u_ * r_[1] + v_ * f_[1] - CY)
+        if not 229.0 + row_ * 1.6 <= rr_ <= 230.62 + row_ * 1.6:
+            _cb44.append(("out of its row", row_, round(rr_, 2)))
+
+
+def _meet44(p_, q_, slack=0.01):
+    d_ = (q_[0] - p_[0], q_[1] - p_[1])
+    c_ = (d_[0] - 0.173 * (q_[4][0] - p_[4][0]), d_[1] - 0.173 * (q_[4][1] - p_[4][1]))               # (the seat's middle lies behind its pivot)
+    for ax in (p_[3], p_[4], q_[3], q_[4]):
+        rr_ = sum(0.472 * abs(b_[3][0] * ax[0] + b_[3][1] * ax[1]) + 0.55 * abs(b_[4][0] * ax[0] + b_[4][1] * ax[1]) for b_ in (p_, q_))
+        if abs(c_[0] * ax[0] + c_[1] * ax[1]) >= rr_ - slack:
+            return False
+    return True
+
+
+_cell44 = collections.defaultdict(list)
+for i_, b_ in enumerate(_boxes44):
+    _cell44[(int(b_[0] // 2), int(b_[1] // 2))].append(i_)
+_cm44 = [(i_, j_) for (cx_, cy_), v_ in _cell44.items() for i_ in v_ for ex_ in (-1, 0, 1) for ey_ in (-1, 0, 1) for j_ in _cell44.get((cx_ + ex_, cy_ + ey_), ())
+         if j_ > i_ and abs(_boxes44[i_][2] - _boxes44[j_][2]) < 1.0 and _meet44(_boxes44[i_], _boxes44[j_])]
+ok("every one within its own row, clear of the step behind it and the edge before it; none touches another", not _cb44 and not _cm44, (_cb44[:3], len(_cm44)))
+# (the screen's mesh is stretched: its middle is where the seats look)
+_look44 = [(b_[0] + b_[4][0] * t_, b_[1] + b_[4][1] * t_) for b_ in _boxes44[:: max(1, len(_boxes44) // 60)] for t_ in (0.0, 30.0)]
+_xs44 = []
+for k_ in range(0, len(_look44) - 2, 2):
+    (x1_, y1_), (x2_, y2_), (x3_, y3_), (x4_, y4_) = _look44[k_], _look44[k_ + 1], _look44[0], _look44[1]
+    den_ = (x1_ - x2_) * (y3_ - y4_) - (y1_ - y2_) * (x3_ - x4_)
+    if k_ and abs(den_) > 60.0:
+        t_ = ((x1_ - x3_) * (y3_ - y4_) - (y1_ - y3_) * (x3_ - x4_)) / den_
+        _xs44.append((x1_ + t_ * (x2_ - x1_), y1_ + t_ * (y2_ - y1_)))
+ok("every one faces the middle of the screen (the ways they face all meet in one point, %.1f m before the outer wall)" % (
+    270.0 - math.hypot(_xs44[0][0] - CX, _xs44[0][1] - CY) if _xs44 else -1), len(_xs44) > 10 and len(_scr44) == 1 and
+   all(math.hypot(x_ - _xs44[0][0], y_ - _xs44[0][1]) < 0.6 for x_, y_ in _xs44) and abs(_xs44[0][0] - CX) < 0.6, _xs44[:3])
+
+print("== r44: the seats")
+_S44 = json.load(open(os.path.join(_GEN44, "data", "r44_seats.json")))
+_so44 = R44.get("sofas") or {}
+_mesh44 = collections.defaultdict(list)
+for a_ in (added, c_added, s_added, n_added, t_added):
+    for o_ in a_.values():
+        m_ = ((o_.get("Mesh") or {}).get("Path") or "").split("\\")[-1]
+        if m_ in _S44:
+            q_ = design(o_["Transform"]["Position"])
+            _mesh44[(int(q_[0] // 1), int(q_[1] // 1))].append((m_, q_, yaw_of(o_) % 360.0, o_["Name"]))
+_sb44, _in44, _np44 = [], [], 0
+for x_, y_, z_, yaw_, k_ in _so44.get("list") or []:
+    kind_ = _so44["kinds"][k_ - 1]
+    near_ = [m_ for dx_ in (-1, 0, 1) for dy_ in (-1, 0, 1) for m_ in _mesh44.get((int(x_ // 1) + dx_, int(y_ // 1) + dy_), ())
+             if m_[0] == kind_["mesh"] and math.hypot(m_[1][0] - x_, m_[1][1] - y_) < 0.01 and abs(m_[1][2] - z_) < 0.01 and abs((m_[2] - yaw_ + 180) % 360 - 180) < 0.2]
+    if not near_ or kind_["at"] != _S44[kind_["mesh"]]["at"]:
+        _sb44.append((x_, y_, z_, kind_["name"]))
+        continue
+    a_ = math.radians(yaw_)
+    for u_, v_ in kind_["at"]:
+        _np44 += 1
+        px_, py_ = x_ + u_ * math.cos(a_) - v_ * math.sin(a_), y_ + u_ * math.sin(a_) + v_ * math.cos(a_)
+        # the sitter's body: over the seat, before the back; nothing solid in it but the seat under it
+        fx_ = (kind_["face"][0] * math.cos(a_) - kind_["face"][1] * math.sin(a_), kind_["face"][0] * math.sin(a_) + kind_["face"][1] * math.cos(a_))
+        for back_, h_ in ((0.05, 0.62), (0.15, 0.95), (0.15, 1.2)):
+            q_ = (px_ - fx_[0] * back_, py_ - fx_[1] * back_, z_ + h_)
+            b_ = [c_["Name"] for c_ in hits(q_) + hits_c(q_) + hits_n(q_)]
+            if b_:
+                _in44.append((near_[0][3], b_[:1], h_))
+ok("%d sofas, armchairs and cinema seats to sit on, each where its model stands" % len(_so44.get("list") or []), len(_so44.get("list") or []) > 2500 and not _sb44,
+   (len(_sb44), _sb44[:3]))
+ok("%d places on them, each at its seat's front edge, a body's room over every one" % _np44, _np44 > 4000 and len(_in44) <= 0.01 * 3 * _np44,
+   (len(_in44), collections.Counter((a_, b_[0]) for a_, b_, _h in _in44).most_common(6)))
+
+print("== r44: the designed walls")
+_raw44 = {}
+for f_ in sorted(set(WALLS44["gone"]) | {"crystal_palace_skyport.ncwe"}):
+    _raw44[f_] = json.loads(open(os.path.join(os.path.dirname(os.path.abspath(world_path)), f_), "rb").read().decode("utf-8-sig"))["Changes"]["Added"]
+    _unfit(f_, _raw44[f_])
+_sk44 = _raw44["crystal_palace_skyport.ncwe"]
+_still44 = [o_["Id"] for f_, v_ in WALLS44["gone"].items() for o_ in v_ if o_["Id"] in _raw44[f_]]
+ok("%d walls of our own (%d models) in the Sky Port's project; the %d modules they stand for are gone from theirs" % (
+    len(WALLS44["up"]), len(WALLS44["models"]), sum(len(v_) for v_ in WALLS44["gone"].values())),
+   len(WALLS44["up"]) > 4000 and all(u_["id"] in _sk44 and _sk44[u_["id"]]["Mesh"]["Path"] == "ncwe\\custom\\%s\\%s.mesh" % (u_["model"], u_["model"])
+                                     and u_["model"] in WALLS44["models"] for u_ in WALLS44["up"]) and not _still44, _still44[:3])
+_wc44 = collections.defaultdict(list)
+for u_ in WALLS44["up"]:
+    if u_["how"] != "inset":
+        continue
+    t_ = _sk44[u_["id"]]["Transform"]
+    a_ = 2.0 * math.atan2(t_["Rotation"].get("Z", 0.0), t_["Rotation"].get("W", 1.0))
+    q_ = (t_["Position"]["X"], t_["Position"]["Y"], t_["Position"]["Z"], math.cos(a_), math.sin(a_), u_["w"])
+    for k_ in {(int((q_[0] - q_[3] * s_) // 20), int((q_[1] - q_[4] * s_) // 20)) for s_ in [u_["w"]] + [10.0 * i_ for i_ in range(int(u_["w"] // 10) + 1)]}:
+        _wc44[k_].append(q_)
+_gap44 = []
+for v_ in WALLS44["gone"].values():
+    for o_ in v_:
+        t_ = o_["Transform"]
+        a_ = 2.0 * math.atan2(t_["Rotation"].get("Z", 0.0), t_["Rotation"].get("W", 1.0))
+        sx_ = abs(t_["Scale"]["X"]) if isinstance(t_.get("Scale"), dict) else 1.0
+        mx_, my_, mz_ = t_["Position"]["X"] - math.cos(a_) * 3.0 * sx_, t_["Position"]["Y"] - math.sin(a_) * 3.0 * sx_, t_["Position"]["Z"]
+        cover_ = False
+        for i_ in (-1, 0, 1):
+            for j_ in (-1, 0, 1):
+                for q_ in _wc44.get((int(mx_ // 20) + i_, int(my_ // 20) + j_), ()):
+                    along_ = -((mx_ - q_[0]) * q_[3] + (my_ - q_[1]) * q_[4])
+                    off_ = -(mx_ - q_[0]) * q_[4] + (my_ - q_[1]) * q_[3]
+                    if -0.05 <= along_ <= q_[5] + 0.05 and abs(off_) < 0.03 and q_[2] - 0.05 <= mz_ + 0.05 and abs(q_[3] - math.cos(a_)) < 0.02:
+                        cover_ = True
+        if not cover_:
+            _gap44.append((o_["Name"], round(mx_ - SX, 1), round(my_ - SY, 1), round(mz_ - SZ, 1)))
+ok("where a module went, a designed wall stands in its plane", not _gap44, (len(_gap44), _gap44[:3]))
+print("== r44: walls back to back")
+sys.path[:0] = [_GEN44, os.path.join(_GEN44, "models")]
+import numpy as _np  # noqa: E402
+import build44_walls as _BW44  # noqa: E402
+_dir44 = os.path.dirname(os.path.abspath(world_path))
+_ms44, _moved44, _thin44 = [], [], 0
+for f_ in sorted(f_ for f_ in os.listdir(_dir44) if f_.endswith(".ncwe")):
+    r_ = _raw44.get(f_)
+    if r_ is None:
+        r_ = _raw44[f_] = json.loads(open(os.path.join(_dir44, f_), "rb").read().decode("utf-8-sig"))["Changes"]["Added"]
+        _unfit(f_, r_)
+    was_ = {o_["Id"]: o_["Transform"] for o_ in WALLS44.get("thin", {}).get(f_, [])}
+    for i_, o_ in r_.items():
+        m_ = (o_.get("Mesh") or {}).get("Path", "").split("\\")[-1].lower()
+        if m_ not in _BW44.MODULE:
+            continue
+        t_ = o_["Transform"]
+        X_, Y_, Z_ = _BW44.axes(t_["Rotation"])
+        if Z_[2] < 0.9999 or min(t_["Scale"].values()) <= 0:
+            continue
+        P_ = _np.array([t_["Position"][k_] for k_ in "XYZ"], float)
+        F_ = P_ + Y_ * 0.2016 * t_["Scale"]["Y"]
+        if i_ in was_:
+            _thin44 += 1
+            q_ = was_[i_]
+            Q_ = _np.array([q_["Position"][k_] for k_ in "XYZ"], float) + _BW44.axes(q_["Rotation"])[1] * 0.2016 * q_["Scale"]["Y"]
+            if abs((Q_ - F_) @ Y_) > 0.001 or 0.2016 * t_["Scale"]["Y"] > 0.011:
+                _moved44.append((o_["Name"], round(float((Q_ - F_) @ Y_), 4)))
+        _ms44.append((o_["Name"], P_, X_, Y_, t_["Scale"]["X"] * _BW44.MODULE[m_][0], t_["Scale"]["Z"] * _BW44.MODULE[m_][1], F_, 0.2016 * t_["Scale"]["Y"]))
+_cl44 = collections.defaultdict(list)
+for k_, m_ in enumerate(_ms44):
+    c_ = m_[1] - m_[2] * m_[4] / 2 + _np.array([0, 0, m_[5] / 2])
+    _cl44[tuple(_np.floor(c_ / 9.0).astype(int))].append(k_)
+_blade44 = []
+for (a_, b_, e_), v_ in _cl44.items():
+    for k_ in v_:
+        n_, P_, X_, Y_, L_, H_, F_, D_ = _ms44[k_]
+        if D_ < 0.011:
+            continue                                         # (its edges stand 8 mm out at most)
+        for j_ in (j_ for da_ in (-1, 0, 1) for db_ in (-1, 0, 1) for de_ in (-1, 0, 1) for j_ in _cl44.get((a_ + da_, b_ + db_, e_ + de_), ())):
+            q_ = _ms44[j_]
+            if q_[3] @ Y_ > -0.9995 or abs((q_[6] - F_) @ Y_) > 0.012:
+                continue
+            u_ = (q_[1] - P_) @ X_
+            if min(u_ + q_[4], 0.0) - max(u_, -L_) > 0.02 and min(q_[1][2] + q_[5], P_[2] + H_) - max(q_[1][2], P_[2]) > 0.02:
+                _blade44.append((n_, q_[0], P_.round(1).tolist()))
+                break
+ok("no wall module's edge stands out of the wall at its back: %d pressed flat, their faces where they were" % _thin44, _thin44 > 7000 and not _moved44 and not _blade44,
+   (len(_moved44), _moved44[:3], len(_blade44), _blade44[:3]))
+
+print("== r44: moss all round the Terrarium")
+import build44_moss as _BM44  # noqa: E402
+import m_moss as _MM44  # noqa: E402
+_m44 = L["r44"]["moss"]
+_mo44 = collections.defaultdict(list)
+for o_ in _sk44.values():
+    if (o_.get("Name") or "").startswith("terrarium moss"):
+        _mo44[o_["Name"][15:]].append(o_)
+ok("the moss is in the Sky Port's project: %d pieces of ground, %d of living wall, %d tufts, %d ferns in the troughs" % tuple(len(_mo44[k_]) for k_ in ("ground", "wall", "tuft", "fern")),
+   len(_mo44["ground"]) == _m44["ground"] == 18 and len(_mo44["wall"]) == _m44["wall"] == 35 and len(_mo44["tuft"]) == _m44["tufts"] > 500 and len(_mo44["fern"]) == _m44["ferns"] > 150)
+_want44 = {"ncwe\\custom\\%s\\%s.mesh" % (i_, i_) for i_ in _m44["models"].values()}
+_have44 = {o_["Mesh"]["Path"] for k_ in ("ground", "wall") for o_ in _mo44[k_]}
+ok("every model of it (%d) is hung up, and no other" % len(_want44), _want44 == _have44, (sorted(_want44 - _have44)[:2], sorted(_have44 - _want44)[:2]))
+_g44 = _BM44.garden(L)
+_fl44 = L["r23"]["wildlife"]["floor"]
+_caps44 = json.load(open(os.path.join(_GEN44, "data", "r44_moss.json")))["caps"]
+_walk44, _way44, _pond44, _bare44, _up44, _high44 = [], [], [], 0, 0, 0.0
+for k_ in range(18):
+    mid_ = -30.0 + 1.5 * (k_ + 0.5)
+    o_, t_ = _np.array(_MM44.ring(mid_, 1.0)), _np.array([-math.sin(math.radians(mid_)), math.cos(math.radians(mid_))])
+    m_ = _MM44.ground(k_, _g44, [])
+    assert _MM44.item(_MM44.ground(k_, _g44, [c_ for c_ in _caps44 if mid_ - 0.75 <= math.degrees(math.atan2(c_["y"], c_["x"])) < mid_ + 0.75])).id == _m44["models"][m_.name], m_.name
+    V_ = _np.concatenate([_np.concatenate(p_[0]) for p_ in m_.parts.values()])
+    xy_ = 424.5 * o_ + V_[:, :1] * t_ - V_[:, 1:2] * o_
+    r_, th_ = _np.hypot(xy_[:, 0], xy_[:, 1]), _np.degrees(_np.arctan2(xy_[:, 1], xy_[:, 0]))
+    z_ = V_[:, 2]
+    _high44 = max(_high44, float(z_.max()))
+    b_ = (_np.minimum(r_ - 421.5, 427.5 - r_) > 0.25) & (z_ > 0.0)
+    _walk44 += [(k_, round(float(v_), 2)) for v_ in r_[b_][:2]]
+    w_ = _g44.way(xy_[:, 0], xy_[:, 1])
+    b_ = (w_ < 0.12) & (z_ > 0.03)
+    _way44 += [(k_, round(float(v_), 3)) for v_ in z_[b_][:2]]
+    pd_ = _g44.rims(th_, r_)[0]
+    b_ = (pd_ < -0.45) & (z_ > -0.05)
+    _pond44 += [(k_, round(float(v_), 2)) for v_ in pd_[b_][:2]]
+ok("the carpet keeps off the walk (a hand's breadth over its boards' edge), and is thin where the animals go (3 cm at most)", not _walk44 and not _way44, (_walk44[:3], _way44[:3]))
+ok("...and off the ponds (their banks' moss reaches 45 cm at most); nowhere higher than half a metre (%.2f m)" % _high44, not _pond44 and _high44 < 0.55, _pond44[:3])
+_th44, _r44 = _np.meshgrid(_np.arange(-29.9, -3.05, 0.1), _np.r_[_np.arange(412.5, 421.4, 0.3), _np.arange(427.7, 436.6, 0.3)])
+_pd44, _, _ = _g44.rims(_th44, _r44)
+_h44 = _g44.height(_th44, _r44)
+ok("the gardens' floor is under moss everywhere on land (%d places looked at)" % int((_pd44 > 0.4).sum()), bool((_h44[_pd44 > 0.4] > 0.008).all()), float(_h44[_pd44 > 0.4].min()))
+# the living walls: what hangs on them keeps its place
+_b44 = []
+_A44 = _np.array([L["ring_center_design"][0], L["ring_center_design"][1]])
+_gr44, _sp44 = _BM44.on_the_wall([o_ for f_ in ("crystal_palace.ncwe", "crystal_palace_lights.ncwe") for o_ in _raw44[f_].values() if (o_.get("Name") or "").startswith(("terrarium outer wall", "palace speaker"))],
+                                 (_A44[0] + SX, _A44[1] + SY), _fl44 + SZ)
+for o_ in _mo44["tuft"] + _mo44["fern"]:
+    q_ = _np.array([o_["Transform"]["Position"][k_] for k_ in "XYZ"]) - (_A44[0] + SX, _A44[1] + SY, _fl44 + SZ)
+    r_, th_ = math.hypot(q_[0], q_[1]), math.degrees(math.atan2(q_[1], q_[0]))
+    if r_ < 436.0 or q_[2] < 0.5:
+        if q_[2] < 0.5 and 421.5 < r_ < 427.5:
+            _b44.append(("on the walk", round(th_, 2), round(r_, 2)))
+        continue
+    k_ = min(17, int((th_ + 30.0) / 1.5))
+    a_ = math.radians(-30.0 + 1.5 * (k_ + 0.5))
+    x_ = -q_[0] * math.sin(a_) + q_[1] * math.cos(a_)
+    s_ = o_["Transform"]["Scale"]["X"]
+    for x0_, x1_, z0_, z1_ in [(gx_ - w_ / 2, gx_ + w_ / 2, gz_, gz_ + h_) for gx_, gz_, w_, h_ in _gr44.get(k_, [])] + _sp44.get(k_, []):
+        if o_["Name"].endswith("tuft") and x0_ - 0.3 * s_ < x_ < x1_ + 0.3 * s_ and z0_ - 0.3 * s_ < q_[2] < z1_ + 0.3 * s_:
+            _b44.append((k_, round(x_, 2), round(float(q_[2]), 2)))
+ok("no tuft of it before a grille or a speaker of the wall (%d, %d), none on the walk" % (sum(map(len, _gr44.values())), sum(map(len, _sp44.values()))),
+   sum(map(len, _gr44.values())) == 9 and sum(map(len, _sp44.values())) == 15 and not _b44, _b44[:4])
+_let44 = []
+for k_, x0_, x1_ in ((8, 0.45, 5.72), (9, -5.72, -0.60)):
+    m_ = _MM44.wall_high(k_ - 8, sign=(x0_, x1_))[0]
+    assert _MM44.item(m_).id == _m44["models"][m_.name], m_.name
+    V_ = _np.concatenate([_np.concatenate(p_[0]) for n_, p_ in m_.parts.items() if n_.startswith("moss")])
+    b_ = (V_[:, 0] > x0_ + 0.35) & (V_[:, 0] < x1_ - 0.35) & (V_[:, 2] > 8.9) & (V_[:, 2] < 10.05) & (V_[:, 1] > 0.02)
+    _let44 += V_[b_][:2].round(2).tolist()
+ok("the room's name hangs on a plate of its own: no moss before its letters", not _let44, _let44)
+
+print("== r44: what the running game showed")
+_pr44 = [(os.path.join(_dir44, f_), json.loads(open(os.path.join(_dir44, f_), "rb").read().decode("utf-8-sig"))) for f_ in sorted(os.listdir(_dir44)) if f_.endswith(".ncwe")]
+_B44 = _FIT44.boxes(_pr44)
+_gap44, _st44, _wide44 = [], 0, 0.0
+for d_, e_, n_, z_ in _FIT44.stops(_pr44):
+    _st44 += 1
+    # (before the door there has to be a floor; beside it may be the shaft's wall, but then no gap a foot goes into)
+    v_ = [99.0 if g_ is None else g_ for x_, g_ in _FIT44.reach(_B44, e_, z_) if g_ is not None or abs(x_) < e_["TypeInfo"]["DoorWidth"] / 2]
+    _wide44 = max(_wide44, max(v_))
+    if max(v_) > 0.081:
+        _gap44.append((e_["Name"], n_, round(max(v_), 2)))
+ok("every lift's every stop (%d): a floor from the landing up to the cabin, over its whole width (the widest slit %.0f mm)" % (_st44, 1000 * _wide44),
+   _st44 == 91 and not _gap44, _gap44[:6])
+_pa44 = [o_ for p_, d_ in _pr44 for k_ in ("Added", "Collisions") for o_ in d_["Changes"][k_].values() if o_["Name"].startswith("north spoke lifts partition")]
+_ns44 = {e_["Name"]: e_ for d_, e_, n_, z_ in _FIT44.stops(_pr44)}
+ok("between the two North spoke lifts' doorways at the upper stop a panel, and it is solid: nobody steps out of the one into the other's shaft",
+   len(_pa44) == 2 and all(_ns44["North spoke lift 1"]["Position"]["X"] + 1.6 < o_["Transform"]["Position"]["X"] < _ns44["North spoke lift 2"]["Position"]["X"] - 1.6 for o_ in _pa44), len(_pa44))
+_rec44 = json.load(open(_fp44_, encoding="utf-8"))
+_bad44, _n44, _solid44 = [], 0, 0
+for p_, d_ in _pr44:
+    t_ = {k_: v_ for k_, v_ in d_["Changes"]["Added"].items() if v_["Name"].endswith(" seam")}
+    c_ = {k_: v_ for k_, v_ in d_["Changes"]["Collisions"].items() if v_["Name"].endswith(" seam floor collision")}
+    rows_ = _rec44["seams"].get(os.path.basename(p_)[:-5], [])
+    _n44 += len(t_)
+    _solid44 += len(c_)
+    if len(t_) != len(rows_) or len(c_) != sum(r_[8] for r_ in rows_):
+        _bad44.append((os.path.basename(p_), len(t_), len(c_), len(rows_)))
+    for i_, o_ in t_.items():
+        q_ = o_["Transform"]
+        m_ = _FIT44.rot(q_["Rotation"])
+        x_, y_ = (q_["Position"][k_] + m_[j_, 0] * -3.0 * q_["Scale"]["X"] + m_[j_, 1] * -3.0 * q_["Scale"]["Y"] for j_, k_ in enumerate("XY"))
+        r_ = min(rows_, key=lambda r_: abs(r_[2] - x_) + abs(r_[3] - y_) + abs(r_[4] - q_["Position"]["Z"]))
+        if abs(r_[2] - x_) + abs(r_[3] - y_) > 0.04 or not -0.0205 < q_["Position"]["Z"] - r_[4] < 0.0005:
+            _bad44.append((o_["Name"], round(x_, 2), round(y_, 2), round(q_["Position"]["Z"] - r_[4], 4)))
+        k_ = c_.get("c:" + i_[2:])
+        if r_[8] and (k_ is None or abs(k_["Transform"]["Position"]["Z"] + k_["Shapes"][0]["Size"]["Z"] - r_[4]) > 0.0015):
+            _bad44.append((o_["Name"], "no floor", k_ and k_["Transform"]["Position"]))
+ok("the slits between the strips of the residences', the penthouses' and the spa's floors: a tile under every one (%d), 2 cm lower at most, and a floor where there was none (%d)" % (_n44, _solid44),
+   _n44 > 200 and _solid44 > 150 and not _bad44, _bad44[:5])
+_cl44 = collections.Counter(c_["Name"] for p_, d_ in _pr44 for c_ in d_["Changes"]["Collisions"].values())
+ok("the opera house is shut beside its stage, behind its last row and at its galleries' ends, and nobody walks along the cinema's wall in the air (%d boxes)" % (2 * len(_FIT44.CLOSE)),
+   all(_cl44[n_] == 2 * sum(c_[1] == n_ for c_ in _FIT44.CLOSE) for n_ in {c_[1] for c_ in _FIT44.CLOSE}), {c_[1]: _cl44[c_[1]] for c_ in _FIT44.CLOSE})
+_can44 = [[o_["Transform"]["Position"][k_] for k_ in "XYZ"] for p_, d_ in _pr44 for o_ in d_["Changes"]["Added"].values() if o_["Name"] == "trash can"]
+_sig44 = [o_["Transform"]["Scale"]["Y"] for p_, d_ in _pr44 for o_ in d_["Changes"]["Added"].values() if o_["Name"].startswith("walkway C") and " sign " in o_["Name"]]
+ok("no trash can stands in another one (%d), and the walkways' signs (%d) stand 6 mm before their boards" % (len(_can44), len(_sig44)),
+   len(_can44) == len({tuple(round(v_, 1) for v_ in p_) for p_ in _can44}) > 200 and len(_sig44) == 20 and all(abs(0.0465 * v_ - 0.051) < 1e-4 for v_ in _sig44), (len(_can44), _sig44[:3]))
+_there44, _old44, _occ44, _spk44 = set(), [], [], 0
+for p_, d_ in _pr44:
+    pr_ = os.path.basename(p_)[:-5]
+    for o_ in d_["Changes"]["Added"].values():
+        if not o_.get("Mesh"):
+            continue
+        k_ = _FIT44.key(o_)
+        if k_ in _AFTER44.get(pr_, {}):
+            _there44.add((pr_, k_))
+            _spk44 += o_["Name"].startswith("palace speaker") and max(map(abs, _AFTER44[pr_][k_])) > 100
+        elif k_ in _MOVE44.get(pr_, {}):
+            _old44.append(k_)
+        b_ = _AFTER44.get(pr_, {}).get(k_, (0, 0, 0))
+        if _FIT44.key(o_, [-v_ for v_ in b_]) in _OFF44.get(pr_, set()) and o_.get("Occluder") != _FIT44.OFF:
+            _occ44.append(k_)
+_sn44 = {k_: v_ for m_ in _MOVE44.values() for k_, v_ in m_.items() if "refreshment bar snack|" in k_}
+ok("what shared a plane with something else has stepped back: %d things, by 23 mm at most" % len(_there44), len(_there44) == sum(map(len, _MOVE44.values())) > 20000 and not _old44 and
+   max(max(map(abs, v_)) for m_ in _MOVE44.values() for k_, v_ in m_.items() if k_ not in _sn44) <= 230, (len(_there44), sum(map(len, _MOVE44.values())), _old44[:3]))
+ok("the snacks on the refreshment bars stand on the counters (%d were 6 to 8 cm in them)" % sum(v_[2] > 500 for v_ in _sn44.values()), sum(500 < v_[2] < 900 for v_ in _sn44.values()) == 40, len(_sn44))
+ok("the wall speakers the panelling had swallowed (%d) stand before it again" % _spk44, _spk44 > 90, _spk44)
+ok("no occluder a player meets before anything that is drawn (%d taken off)" % sum(map(len, _OFF44.values())), sum(map(len, _OFF44.values())) > 900 and not _occ44, _occ44[:3])
+
+
+def _clip44(a_, b_):
+    """the area two convex outlines share"""
+    for i_ in range(len(b_)):
+        p_, q_ = b_[i_], b_[(i_ + 1) % len(b_)]
+        side_ = [(q_[0] - p_[0]) * (r_[1] - p_[1]) - (q_[1] - p_[1]) * (r_[0] - p_[0]) for r_ in a_]
+        out_ = []
+        for j_ in range(len(a_)):
+            u_, v_, su_, sv_ = a_[j_], a_[(j_ + 1) % len(a_)], side_[j_], side_[(j_ + 1) % len(a_)]
+            if su_ >= 0:
+                out_.append(u_)
+            if (su_ > 0) != (sv_ > 0) and su_ != sv_:
+                t_ = su_ / (su_ - sv_)
+                out_.append((u_[0] + t_ * (v_[0] - u_[0]), u_[1] + t_ * (v_[1] - u_[1])))
+        a_ = out_
+        if len(a_) < 3:
+            return 0.0
+    return abs(sum(a_[i_][0] * a_[i_ - 1][1] - a_[i_ - 1][0] * a_[i_][1] for i_ in range(len(a_)))) / 2
+
+
+# the floors' own module (9,000 of them), by its measures alone: no two of them show in one plane any more
+_til44, _tg44 = [], collections.defaultdict(list)
+for p_, d_ in _pr44:
+    for o_ in d_["Changes"]["Added"].values():
+        if (o_.get("Mesh") or {}).get("Path") != _FIT44.FLOOR:
+            continue
+        t_ = o_["Transform"]
+        m_ = _FIT44.rot(t_["Rotation"])
+        if m_[2, 2] < 0.9999:
+            continue
+        q_ = [tuple(t_["Position"][k_] + m_[i_, 0] * x_ * t_["Scale"]["X"] + m_[i_, 1] * y_ * t_["Scale"]["Y"] for i_, k_ in enumerate("XY")) for x_, y_ in ((-6, -6), (0, -6), (0, 0), (-6, 0))]
+        _til44.append((o_["Name"], q_, t_["Position"]["Z"]))
+        for gx_ in range(int(min(a_ for a_, b_ in q_) // 8), int(max(a_ for a_, b_ in q_) // 8) + 1):
+            for gy_ in range(int(min(b_ for a_, b_ in q_) // 8), int(max(b_ for a_, b_ in q_) // 8) + 1):
+                _tg44[(gx_, gy_, int(t_["Position"]["Z"] // 2))].append(len(_til44) - 1)
+_two44, _done44 = collections.Counter(), set()
+for v_ in _tg44.values():
+    for i_ in range(len(v_)):
+        for j_ in v_[i_ + 1:]:
+            a_, b_ = _til44[v_[i_]], _til44[j_]
+            if abs(a_[2] - b_[2]) < 0.0015 and (v_[i_], j_) not in _done44:
+                _done44.add((v_[i_], j_))
+                s_ = _clip44(a_[1], b_[1])
+                if s_ > 0.05:
+                    _two44[(a_[0], b_[0])] += s_
+ok("the floors' tiles (%d): no two share a plane where they overlap (%.1f m2 left of 2,000, under a third one)" % (len(_til44), sum(_two44.values())), len(_til44) > 5000 and sum(_two44.values()) < 70.0, _two44.most_common(4))
 print("world checks: %d, failed %d" % (checks, fails))
 sys.exit(1 if fails else 0)
