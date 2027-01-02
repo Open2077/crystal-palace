@@ -1,5 +1,5 @@
 resource "crystal_palace"
-version "0.44.0"
+version "0.45.0"
 auto_start true
 
 -- The station's geometry (shared/station.lua, generated with the world build) runs on both sides: the server logs and
@@ -64,6 +64,7 @@ server_script "server/clothing.lua"
 server_script "server/brendan_lines.lua"
 server_script "server/brendan_voice.lua"
 server_script "server/brendan.lua"
+server_script "server/walker.lua"              -- r45: /cp_walker: somebody follows an operator over the walking map
 client_script "client/main.lua"
 -- r26d: the palace's sounds (Brendan, the airlock) with Web Audio on its page: before brendan.lua and airlock.lua use it
 client_script "client/audio.lua"
@@ -101,7 +102,9 @@ client_script "client/walkways.lua"           -- r44: the moving walkways carry 
 client_script "client/opera.lua"              -- r36: the opera's seats (a card on the nearest, E sits down / stands up)
 client_script "client/seats.lua"              -- r37.3: the benches and the Food Hall's stools (a card, E sits / stands)
 client_script "client/food.lua"               -- r37.3: the Food Hall's vendors (a card at each, E: the menu)
-client_script "client/rocket.lua"             -- r42: the rocket ride seen from inside; launches and landings seen from the ground
+client_script "client/ship.lua"               -- r45: the Orbital Air rocket itself, whole (the files in the Sky Port's package)
+client_script "client/rocket.lua"             -- r42: the rocket ride seen from inside, and the ship from outside (V)
+client_script "client/launchpad.lua"          -- r45: the ship on NCX's mount, its launches and landings: seen by all of Night City
 client_script "client/flights.lua"            -- r37.3: Orbital Air's desk at NCX (the booking menu)
 client_script "client/airlock.lua"
 client_script "client/scanners.lua"
@@ -125,8 +128,10 @@ files { "ui/monitor.rml", "ui/zone.rml", "ui/cctv.rml", "ui/ncart.rml", "ui/ncar
         "audio/rocket_cabin.mp3", "audio/rocket_thrusters.mp3", "audio/rocket_shades.mp3", "audio/rocket_dock.mp3" }
 
 -- r25: Brendan's menu (client/brendan.lua makes the page itself: a transparent layer that hides its own content);
--- r26d: web/audio.js plays the palace's sounds on Brendan's page (client/audio.lua; web/audio.html is its own small page
--- for a game without Brendan's); the clips come from `files` above as open77://crystal_palace/audio/...
+-- r26d: web/audio.js plays the palace's sounds (client/audio.lua) on web/audio.html, 16 x 16 pixels and never drawn; the
+-- clips come from `files` above as open77://crystal_palace/audio/...
+-- r45: every full-screen page here is made when it is wanted and destroyed soon after (each keeps pictures as big as the
+-- screen in the graphics card's memory); what is always there is the sounds' page and, while music plays, its player.
 -- r34: NCART's boards and car screens as a web page, when the NativeUI documents draw nothing on a world screen
 -- r37: the DJ booth's screens likewise (web/dj_screen.html: one page, the three layouts)
 web_files { "web/brendan.html", "web/brendan.css", "web/brendan.js", "web/audio.html", "web/audio.js", "web/ncart_screen.html",
@@ -179,6 +184,9 @@ web_ui_auto_create false
 -- r37.2: rtti.native -- the base game's phone off for good (client/vanilla.lua): a client mod that brings the missions
 -- back into a session brings the phone with them; its own switch is a quest fact, set with the game's own SetFactValue
 -- (Open77.rtti.call, read back with GetFact).
+-- r45: screen.read -- is the game's own loading screen up (client/rocket.lua: the ride waits behind its veil for it)
+-- r45: world.npcs -- /cp_walker, an operator's command: one NPC that follows them and shows whether the walking map carries somebody
+-- (server/walker.lua). Nothing else makes one.
 -- r44: rtti.native too for the moving walkways (client/walkways.lua): a rider's own body gets the game's own push, a
 -- PSMImpulse event (Open77.rtti.new, QueueEvent), along the belt it stands on. Nothing else is called. players.read -- is the
 -- player sprinting (Open77.players.isSprinting): what their own steps add to the belt's speed.
@@ -188,4 +196,4 @@ permissions { "players.teleport", "players.life.read", "players.life.falldamage"
               "players.stats.apply", "players.damage.apply", "world.props", "audio.network", "world.effects",
               "audio.play", "camera.script", "players.local.visibility", "players.life.visibility", "players.life.ghost",
               "players.life.freeze", "voice.manage", "screen.effects", "player.travel", "players.controls", "world.devices", "session.menus",
-              "vehicles.read", "vehicles.adopt", "world.query", "rtti.native", "players.read" }
+              "vehicles.read", "vehicles.adopt", "world.query", "rtti.native", "players.read", "screen.read", "world.npcs" }

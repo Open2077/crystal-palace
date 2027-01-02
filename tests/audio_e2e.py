@@ -1,5 +1,5 @@
 """r26d: the palace's sounds end to end -- client/audio.lua (in lupa, on the test harness's clock) driving web/audio.js on
-the real pages in Chromium (web/brendan.html with brendan.js, and web/audio.html), with the real clips.
+the palace's sound page in Chromium (web/audio.html), with the real clips.
 
 usage: audio_e2e.py <resource dir> [<log dir>]
 
@@ -228,14 +228,6 @@ class World:
         self.links.append(lk)
         return lk
 
-    def open_brendan(self):
-        """client/brendan.lua's page: made by him, handed over to the audio module"""
-        lk = self._create("web/brendan.html")
-        pages = self.E["pages"]
-        self.E.mkpage(lk)
-        lk.lua_page = pages[len(pages)]
-        return lk                      # opened by the next pump, after the caller handed it over (as brendan.lua does)
-
     def flush(self):
         for lk in self.links:
             if lk.lua_page is None:
@@ -305,22 +297,21 @@ OPTS = None
 with sync_playwright() as pw:
     browser = pw.chromium.launch(args=["--autoplay-policy=no-user-gesture-required"])
 
-    # ============================================================== 1. Brendan's page carries the palace's sounds
-    print("== audio end to end (r26d: client/audio.lua and web/audio.js on Brendan's page in Chromium, the real clips)")
+    # ============================================================== 1. the palace's sounds on their page
+    print("== audio end to end (r26d: client/audio.lua and web/audio.js on the palace's sound page in Chromium, the real clips)")
     w = World(browser)
-    lk = w.open_brendan()
-    w.S.adopt(lk.lua_page, "web/brendan.html")
+    w.pump(3000, until=lambda: len(w.links) > 0)
+    lk = w.links[0]
     AT = w.lua.table_from({"x": 102.0, "y": 200.0, "z": 31.45})
     OPTS = w.lua.table_from({"volume": 1.0, "minDistance": 2.5, "maxDistance": 16.0})
-    ok = w.pump(8000, until=lambda: w.find(r"audio: the palace's page \(web/brendan\.html\) is ready in") is not None)
-    line = w.find(r"audio: the palace's page \(web/brendan\.html\) is ready in \d+ ms: Web Audio running at \d+ Hz -- the "
+    ok = w.pump(8000, until=lambda: w.find(r"audio: the palace's page \(web/audio\.html\) is ready in") is not None)
+    line = w.find(r"audio: the palace's page \(web/audio\.html\) is ready in \d+ ms: Web Audio running at \d+ Hz -- the "
                   r"palace's sounds play on it, where the game's sound plays")
-    report("the page (brendan.html with audio.js) says it is ready: Web Audio running", ok and line is not None, line)
-    report("on his page only brendan.js says ui:ready (audio.js leaves it to him)",
-           lk.page.evaluate("() => window.__readyCalls") == 1, lk.page.evaluate("() => window.__readyCalls"))
-    report("brendan.js is there too (his menu's handlers on the same page)",
-           lk.page.evaluate("() => !!document.getElementById('menu')") and
-           lk.page.evaluate("() => typeof window.PalaceAudio === 'object'"))
+    report("the sound page (web/audio.html) says it is ready: Web Audio running", ok and line is not None, line)
+    report("audio.js says ui:ready itself (data-ready), once", lk.page.evaluate("() => window.__readyCalls") == 1, lk.page.evaluate("() => window.__readyCalls"))
+    report("r45: it is the only page, made at the start: 16 x 16 pixels, never drawn", len(w.links) == 1 and lk.entry == "web/audio.html"
+           and w.find(r"audio: \d+\.\d+\.\d+: the palace's sounds \(Brendan, the airlock\) play on their own page, 16 x 16 and never drawn \(web/audio\.html") is not None,
+           [k.entry for k in w.links])
 
     # a long line of his, 3D, 2 m to the camera's right
     long_line = max(LINES, key=lambda f: LINES[f])
@@ -436,18 +427,13 @@ with sync_playwright() as pw:
         w.S.destroy(hh)
     w.pump(300)
     report("no task errors in the game", w.errors() == 0, w.errors())
-    w.save("audio-e2e-brendanpage.log")
+    w.save("audio-e2e-page.log")
     w.ctx.close()
 
-    # ============================================================== 2. no Brendan: the palace's own page
-    print("== audio end to end (r26d: the palace's own page, web/audio.html, when there is no Brendan page)")
+    # ============================================================== 2. the PA's welcome, 2D
+    print("== audio end to end (r26d: a 2D sound: the airlock's PA)")
     w = World(browser)
-    ok = w.pump(9000, until=lambda: w.find(r"audio: the palace's page \(web/audio\.html\) is ready in") is not None)
-    report("after 5 s with no Brendan page the palace makes its own (web/audio.html) and it says it is ready",
-           ok and len(w.links) == 1 and w.links[0].entry == "web/audio.html"
-           and w.find(r"audio: \d+\.\d+\.\d+: the palace's sounds \(Brendan, the airlock\) play on its own audio page \(web/audio\.html") is not None,
-           [lk_.entry for lk_ in w.links])
-    report("on its own page audio.js says ui:ready itself (data-ready)", w.links and w.links[0].page.evaluate("() => window.__readyCalls") == 1)
+    w.pump(9000, until=lambda: w.find(r"audio: the palace's page \(web/audio\.html\) is ready in") is not None)
     h = w.S.play2D("audio/airlock_welcome_heart.mp3", w.lua.table_from({"volume": 1.0}))
     w.pump(4000, until=lambda: (w.state(h) or {}).get("status") == "playing")
     lv = w.links[0].page.evaluate("(ms) => window.__levels(ms)", 600)
@@ -456,17 +442,17 @@ with sync_playwright() as pw:
     w.S.destroy(h)
     w.pump(300)
     report("no task errors in the game", w.errors() == 0, w.errors())
-    w.save("audio-e2e-ownpage.log")
+    w.save("audio-e2e-pa.log")
     w.ctx.close()
 
     # ============================================================== 3. a browser that wants a click first
     print("== audio end to end (r26d: Web Audio waiting for a click on the page)")
     w = World(browser, block=True)
-    lk = w.open_brendan()
-    w.S.adopt(lk.lua_page, "web/brendan.html")
+    w.pump(3000, until=lambda: len(w.links) > 0)
+    lk = w.links[0]
     AT = w.lua.table_from({"x": 102.0, "y": 200.0, "z": 31.45})
     OPTS = w.lua.table_from({"volume": 1.0, "minDistance": 2.5, "maxDistance": 16.0})
-    ok = w.pump(9000, until=lambda: w.find(r"audio: the palace's page \(web/brendan\.html\) is ready in") is not None)
+    ok = w.pump(9000, until=lambda: w.find(r"audio: the palace's page \(web/audio\.html\) is ready in") is not None)
     line = w.find(r"is ready in \d+ ms: Web Audio suspended at \d+ Hz -- not running yet \(audio_blocked: suspended\): "
                   r"Open77's package audio until it runs \(a click or a key on the page starts it\)")
     report("the page says it is ready, its Web Audio not running yet (waiting for a click)", ok and line is not None, line)
@@ -478,7 +464,7 @@ with sync_playwright() as pw:
     w.S.destroy(h)
     lk.page.mouse.click(5, 5)
     ok = w.pump(3000, until=lambda: w.find(r"audio: the page's Web Audio is running now: the palace's sounds play on it") is not None)
-    report("a click on the page (as on his menu): its Web Audio runs, logged", ok)
+    report("a click on the page: its Web Audio runs, logged", ok)
     h = w.S.play3D(long_line, AT, OPTS)
     w.pump(4000, until=lambda: (w.state(h) or {}).get("status") == "playing")
     lv = lk.page.evaluate("(ms) => window.__levels(ms)", 500)

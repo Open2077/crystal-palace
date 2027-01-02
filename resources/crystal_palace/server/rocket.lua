@@ -16,10 +16,11 @@
 -- A game that cannot fly (no scripted camera, no props, the palace's world package missing, no answer in ackMs) is given back at
 -- once, and the flight goes the way it went until r41 (the docked cabin, its seat, the messages).
 -- With Open77's framed placements (Open77.frames, our pull request #245) the riders of a flight see each other in their seats;
--- without, a rider is unseen for the ride. Everyone near the pad sees the ship lift off and come down (crystal_palace:rocket:flights).
+-- without, a rider is unseen for the ride. Everyone in Night City sees the ship lift off and come down (crystal_palace:rocket:flights;
+-- client/launchpad.lua, r45).
 -- A rider's body is the palace's own doing: the guards, the hotel and the left-behind watch leave it alone (CrystalPalace.rocketAway).
 -- Every step is logged as "[crystal_palace] rocket: ..." with the flight's and the rider's numbers; /cp_rocket prints the state.
-local VERSION = "0.42.1"
+local VERSION = "0.45.0"
 local cfg = CrystalPalace.config
 local rcfg = type(cfg.rocket) == "table" and cfg.rocket or {}
 local log, notify, fmtPos = CrystalPalace.log, CrystalPalace.notify, CrystalPalace.fmtPos
@@ -76,13 +77,14 @@ end
 function CrystalPalace.rocketAway(playerId) return rides[tonumber(playerId) or -1] ~= nil end
 function R.riding(playerId) return rides[tonumber(playerId) or -1] end
 
--- ------------------------------------------------------------------ the launches and landings everyone near the pad sees
+-- ------------------------------------------------------------------ the launches and landings everyone in Night City sees
+-- r45: and that a ship stands on NCX's mount between them (client/launchpad.lua), unless config rocket.seen is off
 local function flightsSay(to)
-    if rcfg.seen == false then return end
+    local shows = ENABLED and rcfg.seen ~= false
     local list = {}
-    for _, f in pairs(flights) do list[#list + 1] = { key = f.key, dir = f.dir, T0 = f.T0 } end
+    if shows then for _, f in pairs(flights) do list[#list + 1] = { key = f.key, dir = f.dir, T0 = f.T0 } end end
     table.sort(list, function(a, b) return a.T0 < b.T0 end)
-    TriggerClientEvent("crystal_palace:rocket:flights", to or -1, { list = list, now = wallT() })
+    TriggerClientEvent("crystal_palace:rocket:flights", to or -1, { list = list, now = wallT(), stands = shows })
 end
 RegisterNetEvent("crystal_palace:rocket:flights?", function()
     local id = tonumber(source)
@@ -362,17 +364,19 @@ end
 -- ------------------------------------------------------------------ the ride, watched over
 -- r42.1: after a hitch a game's flight is a few seconds behind this clock and catches up without a surge (client/rocket.lua, PACE:
 -- at most 4 s): the body counts as with the ship when it is near any of the ship's places of the last LATE_S seconds
-local LATE_S = 6.0
+-- r45: and over the jump it waits for the game to have loaded the place, at most 14 s (client/rocket.lua, LOAD_MAX)
+local LATE_S = 20.0
 local function watch(r, t)
     local pos = Open77.players.position(r.player)
     if not pos then return end
     local p = RK.at(r.dir, t)
     local d = math.huge
-    for k = 0, 26 do
+    for k = 0, math.ceil((LATE_S + 0.5) / 0.25) do
         local q = RK.at(r.dir, t + 0.5 - k * 0.25)
         d = math.min(d, math.sqrt((pos.x - q.x) ^ 2 + (pos.y - q.y) ^ 2 + (pos.z - q.z) ^ 2))
     end
-    if math.abs(t - RK.JUMP[r.dir]) < LATE_S then return end   -- (its place comes to this server a moment late: over the jump either side counts)
+    local past = t - RK.JUMP[r.dir]
+    if past > -6.0 and past < LATE_S then return end           -- (its place comes to this server a moment late: over the jump either side counts)
     if d > (r.watchMax or 0) then r.watchMax = d end
     if d <= WATCH_M then r.watchMiss = 0 return end
     r.watchMiss = (r.watchMiss or 0) + 1

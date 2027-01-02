@@ -118,7 +118,7 @@ local function stand(x, y, z) me.x, me.y, me.z = x, y, z end
 
 H.run(H.now + 500)
 check("r28b.2 cctv client: the start line names the cameras, the prompt's place, the camera API, the overlay and the keys",
-    H.find("cctv: 0%.41%.0 ready: " .. #CAMS .. " camera%(s%), the prompts dome at %-15%d+%.%d %d+%.%d 154%d%d%.%d %(6 screen%(s%), "
+    H.find("cctv: 0%.45%.0 ready: " .. #CAMS .. " camera%(s%), the prompts dome at %-15%d+%.%d %d+%.%d 154%d%d%.%d %(6 screen%(s%), "
         .. "T2/T2M/T2S%); maintenance at %-150%d%d%.%d 104%d%d%.%d 149%d%d%.%d %(6 screen%(s%), MT%), scripted cameras "
         .. (NOCAM and "NOT available %(no Open77%.camera%.create%)" or "available") .. ", the overlay NativeUI, keys E ok, RIGHT ok, LEFT ok, BACKSPACE ok") ~= nil,
     H.logs[#H.logs])
@@ -306,6 +306,40 @@ check("r41 cctv client: at each of the monitoring office's four consoles (3.7 to
 stand(sx + nx * 0.8, sy + ny * 0.8, sz - 2.135)
 H.run(H.now + 600)
 check("r41 cctv client: at the dome's wall itself the CCTV's prompt still shows", #live("cctv-prompt") == 1)
+-- r45: "Watch live" in the palace program of a VANTA//OS console
+do
+    local used = 0
+    AddEventHandler("open77_vantaos:use", function() used = used + 1 end)
+    local con
+    for _, st in ipairs(vst) do if st.id == "palace_monitoring_3" then con = st end end
+    local x, y, z = front(con)
+    stand(x, y, z)
+    H.run(H.now + 600)
+    local n0 = countAsks("crystal_palace:cctv:ask", "start")
+    TriggerEvent("open77_vantaos:camera", "CAM11", con.id)
+    H.run(H.now + 50)
+    check("r45 cctv client: a camera picked on a console: the server is asked for it", countAsks("crystal_palace:cctv:ask", "start") == n0 + 1)
+    H.deliver("crystal_palace:cctv:view", 0, { op = "open", n = 11, of = #CAMS })
+    H.deliver("crystal_palace:cctv:view", 0, { op = "show", n = 11, seq = 901 })
+    H.run(H.now + 9000)
+    check("r45 cctv client: while the camera shows, nobody is put back at the console", used == 0, used)
+    stand(x + 60.0, y, z)                              -- the body is by the camera; the server brings it back a moment after the close
+    H.deliver("crystal_palace:cctv:view", 0, { op = "close", why = "they left (key)" })
+    H.run(H.now + 1500)
+    check("r45 cctv client: the view closed, the body not back yet: it waits", used == 0, used)
+    stand(x, y, z)
+    H.run(H.now + 1200)
+    check("r45 cctv client: back at the desk: the console opens again, once", used == 1, used)
+    H.run(H.now + 8000)
+    check("r45 cctv client: ... and only once", used == 1, used)
+    TriggerEvent("open77_vantaos:camera", "CAM05", con.id)     -- refused by the server: no view comes
+    H.run(H.now + 7000)
+    check("r45 cctv client: no view within 6 s (refused): back at the console", used == 2, used)
+    TriggerEvent("open77_vantaos:camera", "CAM05", con.id)
+    stand(x + 60.0, y, z)
+    H.run(H.now + 14000)
+    check("r45 cctv client: not back at the desk in time: left alone (logged)", used == 2 and H.find("cctv: not back at the console in time") ~= nil, used)
+end
 check("r28b.2 cctv client: no errors", (H.errors or 0) == 0, H.errors)
 return results
 end

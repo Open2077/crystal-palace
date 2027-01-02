@@ -765,6 +765,13 @@ CAS_PATH = os.path.join(os.path.dirname(os.path.abspath(world_path)), CAS["file"
 cd = _load(CAS_PATH) if CAS_PATH and os.path.exists(CAS_PATH) else None
 c_added, c_elements, c_collisions = ((cd["Changes"]["Added"], cd["Changes"]["Elements"], cd["Changes"]["Collisions"]) if cd
                                      else ({}, {}, {}))
+# r45: what that release put into the projects, as generator/build45_world.py makes it (each thing's id comes from its name and place):
+# the security consoles (the palace's own project), the adverts and the neon signs (the lights'), the models' carriers (the casino's)
+import build45_world as _B45  # noqa: E402
+_R45 = {n_: {"Added": {}, "Elements": {}} for n_ in ("main", "lights", "casino")}
+_B45.consoles(_R45["main"])
+_N45 = _B45.adverts({}, _R45["lights"])[1]
+_B45.carriers(_R45["casino"])
 CGRID = {}
 for c in c_collisions.values():
     x, y, z, hx, hy, hz, a = box_parts(c)
@@ -2381,7 +2388,8 @@ print("== r20: the Galleria Casino (its own project)")
 ok("the casino's project is there (%s): %d meshes, %d elements, %d collision boxes" % (
     CAS.get("file"), len(c_added), len(c_elements), len(c_collisions)),
    # (r37.3 records the project's counts as it leaves the generator: r37's frames in them)
-   cd is not None and len(c_added) == (CAS.get("objects") or {}).get("meshes", 0) + (0 if (L.get("r373") or {}).get("counts") else sum(
+   # (r45: and a carrier for each model that only a script or an entity uses)
+   cd is not None and len(c_added) - len(_R45["casino"]["Added"]) == (CAS.get("objects") or {}).get("meshes", 0) + (0 if (L.get("r373") or {}).get("counts") else sum(
        1 - f_["removed"] for f_ in ((L.get("r37") or {}).get("frames") or {}).get("lifts") or [] if f_["project"] == "casino")) >= 8000 and
    len(c_collisions) == (CAS.get("objects") or {}).get("collisions") >= 1000, CAS.get("objects"))
 _csize = os.path.getsize(CAS_PATH) if CAS_PATH and os.path.exists(CAS_PATH) else 0
@@ -3710,9 +3718,10 @@ ok("the layout records the strips (r24) and their project is there (%s)" % _R24.
 if ld is not None:
     # (r36: the project also carries the palace's speakers -- checked with r36; these checks are the strips')
     # (r37: and the doors' portals and the storefronts' frames, with their collision: checked with r37)
+    # (r45: and the animated adverts and the neon signs: checked with r45)
     l_added = {k_: v_ for k_, v_ in ld["Changes"]["Added"].items() if not (v_.get("Name") or "").startswith("palace speaker")
-               and not (v_.get("Name") or "").endswith("(r37)")}
-    l_elements = ld["Changes"]["Elements"]
+               and not (v_.get("Name") or "").endswith("(r37)") and k_ not in _R45["lights"]["Added"]}
+    l_elements = {k_: v_ for k_, v_ in ld["Changes"]["Elements"].items() if k_ not in _R45["lights"]["Elements"]}
     _size24 = os.path.getsize(_LP24)
     _SG28 = sum(((L.get("r28") or {}).get("strips_gone") or {}).values())    # r28: the square deck's and gangway's floor lines
     _NG28C = ((R28C.get("strips") or {}).get("net_gone") or {})              # r28c: lines cut back round the West Lift
@@ -4006,7 +4015,7 @@ if ld is not None:
                _man24.get("version"), _man24["changes"]["Added"], _man24["changes"]["Elements"], len(_zb),
                _man24.get("sha256", "")[:12]),
            _man24.get("projectId") == ld.get("Id") and _man24.get("resource") == "crystal_palace_lights" and
-           _man24["changes"]["Added"] == len(ld["Changes"]["Added"]) and _man24["changes"]["Elements"] == len(l_elements) and
+           _man24["changes"]["Added"] == len(ld["Changes"]["Added"]) and _man24["changes"]["Elements"] == len(ld["Changes"]["Elements"]) and
            not _man24["changes"]["Transformed"] and not _man24["changes"]["Deleted"] and
            hashlib.sha256(_zb).hexdigest() == _man24.get("sha256") and len(_zb) == _man24.get("bytes") and
            "sourceExport" not in _man24 and re.search(r'^resource "crystal_palace_lights"$', _o77, re.M) and
@@ -4208,8 +4217,9 @@ _groups25 = {}
 for o in added.values():
     if o["Mesh"]["Path"].endswith("billboard_frame_a_screen_a.mesh"):
         _groups25[o["Name"]] = _groups25.get(o["Name"], 0) + 1
-ok("every third billboard of each walkway, bridge and ring in turn (none twice)",
-   all(_per25.get(k_, 0) == v_ // 3 + (1 if v_ % 3 == 2 else 0) for k_, v_ in _groups25.items()) and
+# (r45: the other two thirds were black screens and are gone; the animated adverts hang in their places: checked with r45)
+ok("every billboard's screen that is left carries the airline's panel (r45), none twice",
+   all(_per25.get(k_, 0) == v_ for k_, v_ in _groups25.items()) and
    len(set(b_["billboard"] for b_ in _bills25)) == len(_bills25), {k_: (v_, _per25.get(k_, 0)) for k_, v_ in _groups25.items()})
 # r42: the three docked ships' cabins are the rocket ride's own cabin (models/m_rocket.py: windows with their shades shut,
 # ribs, lights, the airline's sign and screen in one model -- the same one that flies): dock 1's in the palace's project,
@@ -9015,5 +9025,40 @@ for v_ in _tg44.values():
                 if s_ > 0.05:
                     _two44[(a_[0], b_[0])] += s_
 ok("the floors' tiles (%d): no two share a plane where they overlap (%.1f m2 left of 2,000, under a third one)" % (len(_til44), sum(_two44.values())), len(_til44) > 5000 and sum(_two44.values()) < 70.0, _two44.most_common(4))
+print("== r45: the security consoles, the animated adverts, the neon signs")
+_p45 = {"main": added, "casino": c_added, "lights": ld["Changes"]["Added"] if ld else {}}
+_e45 = {"main": elements, "casino": c_elements, "lights": ld["Changes"]["Elements"] if ld else {}}
+_off45 = [(n_, o_["Name"]) for n_, w_ in _R45.items() for i_, o_ in w_["Added"].items()
+          if i_ not in _p45[n_] or any(_p45[n_][i_].get(k_) != o_[k_] for k_ in ("Mesh", "Transform", "Occluder"))]
+_off45 += [(n_, o_["Name"]) for n_, w_ in _R45.items() for i_, o_ in w_["Elements"].items()
+           if i_ not in _e45[n_] or _e45[n_][i_]["Properties"]["Resource"] != o_["Properties"]["Resource"] or _e45[n_][i_]["Transform"] != o_["Transform"]]
+ok("the projects carry what build45_world.py makes, each thing where it says: %d consoles, %d cases and %d hanging pairs with %d pictures, %d neon signs, %d carriers" % (
+    len(_R45["main"]["Added"]), _N45["case"], _N45["twin"], _N45["pictures"], _N45["neon"], len(_R45["casino"]["Added"])),
+   not _off45 and len(_R45["main"]["Added"]) == 5 and _N45["case"] + _N45["twin"] == 121 and _N45["neon"] == 22, (len(_off45), _off45[:3]))
+# a screen's mesh shows nothing of itself: every one that is left carries a panel; none of those taken out is still there
+_at45 = lambda o_: tuple(o_["Transform"]["Position"][k_] for k_ in "XYZ")
+_scr45 = [o_ for o_ in added.values() if o_["Mesh"]["Path"].endswith(_B45.DEAD)]
+_pan45 = [_at45(o_) for o_ in added.values() if o_["Mesh"]["Path"].endswith("corporation_b_orbital_air.mesh")]
+_bare45 = [o_["Name"] for o_ in _scr45 if not any(sum(abs(a_ - b_) for a_, b_ in zip(_at45(o_), q_)) < 1.2 for q_ in _pan45)]
+ok("no billboard without a picture (%d of the old ones are left, each with its Orbital Air panel; 64 black ones are gone)" % len(_scr45),
+   len(_scr45) == 32 and not _bare45 and not [1 for o_ in _scr45 for g_ in _B45.DATA["gone"] if sum(abs(a_ - b_) for a_, b_ in zip(_at45(o_), g_)) < 0.05], _bare45[:3])
+# each picture in the middle of its case, looking the way the case does; both sides of a hanging one
+_case45 = collections.defaultdict(list)
+for o_ in _R45["lights"]["Added"].values():
+    if o_["Name"].endswith(" case"):
+        _case45[o_["Name"][:-5]].append(o_)
+_loose45 = []
+for o_ in _R45["lights"]["Elements"].values():
+    n_ = o_["Name"]
+    c_ = _case45.get(n_) or _case45.get(n_[:-2], [])
+    if not any(sum(abs(a_ - b_) for a_, b_ in zip(_at45(o_), _at45(q_))) < 0.25 for q_ in c_):
+        _loose45.append(n_)
+ok("every animated picture hangs in a case of its own", not _loose45, _loose45[:3])
+# the consoles stand where the desks' people sit down (shared/layout's vantaos stations)
+_st45 = {s_["id"]: s_ for s_ in (((L.get("r373") or {}).get("vantaos") or {}).get("stations") or [])}
+_con45 = {n_: (x_, y_, z_, a_) for n_, x_, y_, z_, a_ in _B45.CONSOLES}
+ok("the five consoles stand at VANTA//OS's five stations", sorted(_st45) == sorted(_con45) and all(
+    abs(_con45[n_][0] - SX - s_["x"]) + abs(_con45[n_][1] - SY - s_["y"]) + abs(_con45[n_][2] - SZ - s_["z"]) < 0.02 and abs(_con45[n_][3] - s_["yaw"]) < 0.01
+    for n_, s_ in _st45.items()), (list(_st45.items())[:1], list(_con45.items())[:1]))
 print("world checks: %d, failed %d" % (checks, fails))
 sys.exit(1 if fails else 0)

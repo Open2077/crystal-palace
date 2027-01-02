@@ -17,7 +17,7 @@
 -- Logged as "[crystal_palace] cctv: ..." in the game's Open77 log: the start line (the camera API, the overlay, the
 -- keys, each wall's prompt), every camera shown with what the scripted camera answered, every refusal and loss with its
 -- reason.
-local VERSION = "0.41.0"
+local VERSION = "0.45.0"
 local CAMS = (CrystalPalace.layout and CrystalPalace.layout.cctv and CrystalPalace.layout.cctv.cameras) or {}
 local SCREENS = (CrystalPalace.layout and CrystalPalace.layout.cctv and CrystalPalace.layout.cctv.screens) or {}
 local WALLS = (CrystalPalace.layout and CrystalPalace.layout.cctv and CrystalPalace.layout.cctv.walls) or {}
@@ -222,7 +222,16 @@ local function close(why)
         counts.lost)
     view = nil
     CrystalPalace.cctvViewing = false
+    if CrystalPalace.cctvBackTo then CrystalPalace.cctvBackTo.at, CrystalPalace.cctvBackTo.wait = nowMs(), 700 end
 end
+
+-- r45: "Watch live" in the palace program of a VANTA//OS console: the camera asked for, over the whole screen; after it
+-- (or when the server showed none) the player sits down at the console again
+AddEventHandler("open77_vantaos:camera", function(cam, console)
+    CrystalPalace.cctvBackTo = { at = nowMs(), wait = 6000, tries = 0 }
+    log("the console %s asks for camera %s", tostring(console), tostring(cam))
+    TriggerServerEvent("crystal_palace:cctv:ask", "start", tostring(cam))
+end)
 
 RegisterNetEvent("crystal_palace:cctv:view", function(msg)
     if type(msg) ~= "table" then return end
@@ -278,6 +287,20 @@ end)
 CreateThread(function()
     while true do
         Wait(500)
+        local back = CrystalPalace.cctvBackTo
+        if back and view then
+            back.wait, back.at = 1e9, nowMs()                   -- watching: nothing to do until it closes
+        elseif back and nowMs() - back.at >= back.wait then
+            local p = myPos()
+            if p and CrystalPalace.cctvAtConsole and CrystalPalace.cctvAtConsole(p, 3.5) then
+                CrystalPalace.cctvBackTo = nil
+                log("back to the console")
+                TriggerEvent("open77_vantaos:use")
+            elseif nowMs() - back.at > back.wait + 6000 then
+                CrystalPalace.cctvBackTo = nil
+                log("not back at the console in time: left alone")
+            end
+        end
         if view and view.state == "live" and view.cam then
             local C = camApi()
             local held = C and type(C.cameras) == "function" and C.cameras() or nil
@@ -342,11 +365,12 @@ for _, st in ipairs(VOS) do
 end
 local yielded = nil             -- the console the CCTV last stood back for (logged once per console)
 
-local function atConsole(p)
+local function atConsole(p, reach)
+    reach = reach or VOS_REACH
     for _, c in ipairs(VOS_PTS) do
         if math.abs((p.z or 0) - c.z) < 3.0 then
             local dx, dy = p.x - c.x, p.y - c.y
-            if dx * dx + dy * dy <= VOS_REACH * VOS_REACH then return c end
+            if dx * dx + dy * dy <= reach * reach then return c end
         end
     end
     return nil

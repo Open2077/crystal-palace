@@ -66,16 +66,22 @@ end
 for _, dir in ipairs({ "up", "down" }) do
     local J, T1, dt = RK.JUMP[dir], RK.T1[dir], 0.02
     local vMax, aMax, wMax, vOff, low, jumps, aAt, wAt = 0, 0, 0, 0, 1e9, 0, nil, nil
+    local berths, berthBad = 0, 0                            -- r45: into the dock (up) or out of it (down) behind the shut shades
     local p0, v0, M0
     local t = -4.0
     while t < T1 + 4 do
         local p = RK.at(dir, t)
         local M = rot(p.yaw, p.pitch, p.roll)
-        if p0 and p0.place == p.place then
+        if p0 and p0.place == p.place and p0.berthed ~= p.berthed then
+            berths = berths + 1
+            local q = p.berthed and p or p0
+            if p0.shades > 1e-9 or p.shades > 1e-9 or p0.hatch > 0 or p.hatch > 0 or not atDock(q) or angleOf(M, M0) > 1e-4 then berthBad = berthBad + 1 end
+            v0 = nil
+        elseif p0 and p0.place == p.place then
             local v = { (p.x - p0.x) / dt, (p.y - p0.y) / dt, (p.z - p0.z) / dt }
             local s = sqrt(v[1] ^ 2 + v[2] ^ 2 + v[3] ^ 2)
             vMax = math.max(vMax, s)
-            vOff = math.max(vOff, abs(s - (p.v + p0.v) / 2) / math.max(5, s))
+            if not p.berthed then vOff = math.max(vOff, abs(s - (p.v + p0.v) / 2) / math.max(5, s)) end
             if v0 then
                 local a = sqrt((v[1] - v0[1]) ^ 2 + (v[2] - v0[2]) ^ 2 + (v[3] - v0[3]) ^ 2) / dt
                 if a > aMax then aMax, aAt = a, t end
@@ -94,7 +100,49 @@ for _, dir in ipairs({ "up", "down" }) do
     check(("r42 rocket way %s: one jump only (at %.0f s: over the city <-> orbit); at most %.0f m/s, %.1f m/s2, turning %.1f degrees a second; the pace it says is "
         .. "its own; never under the mount"):format(dir, J, vMax, aMax, wMax), jumps == 1 and vMax <= 232 and aMax <= 20 and wMax <= 19 and vOff < 0.02
         and low >= RK.PAD.z - 1e-6, { v = vMax, a = aMax, aAt = aAt, w = wMax, wAt = wAt, off = vOff, low = low, jumps = jumps })
+    check(("r45 rocket way %s: once %s the dock while nothing outside can be seen: the shades and the hatch shut, turned alike"):format(dir, dir == "up" and "into" or "out of"),
+        berths == 1 and berthBad == 0, { berths, berthBad })
 end
+-- r45 (issue #4): the flying ship and the one that lies in the dock: the same one, or well clear of each other -- its whole length
+-- (176 m, the widest 22 m from its middle)
+local function segDist(a, b, c, d)                            -- the least distance of two lines' pieces, looked at every 2 m
+    local m = 1e9
+    for i = 0, 88 do
+        local u = i / 88
+        local px, py, pz = a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u, a[3] + (b[3] - a[3]) * u
+        local dx, dy, dz = d[1] - c[1], d[2] - c[2], d[3] - c[3]
+        local t = math.max(0, math.min(1, ((px - c[1]) * dx + (py - c[2]) * dy + (pz - c[3]) * dz) / (dx * dx + dy * dy + dz * dz)))
+        m = math.min(m, sqrt((px - c[1] - dx * t) ^ 2 + (py - c[2] - dy * t) ^ 2 + (pz - c[3] - dz * t) ^ 2))
+    end
+    return m
+end
+local function hull(p)
+    local x, y, z = RK.ship(p)
+    local _, _, _, ax, ay, az = RK.axes(p.yaw, p.pitch, p.roll)
+    return { x + ax * 11, y + ay * 11, z + az * 11 }, { x + ax * 176.4, y + ay * 176.4, z + az * 176.4 }
+end
+local D0, D1 = hull(RK.at("up", RK.T1.up + 5))
+local clearAt, clearM = nil, 1e9
+for _, dir in ipairs({ "up", "down" }) do
+    for t = -20, RK.T1[dir] + 5, 0.05 do
+        local p = RK.at(dir, t)
+        if p.place == "space" and not p.berthed then
+            local a, b = hull(p)
+            local m = segDist(a, b, D0, D1)
+            if m < clearM then clearM, clearAt = m, dir .. " " .. string.format("%.1f", t) end
+        elseif p.place == "space" and not atDock(p) then clearM, clearAt = -1, "berthed, not at the dock: " .. dir .. " " .. t end
+    end
+end
+check(("r45 rocket way: the flying ship never goes through the one in the dock: %.0f m clear of it, end to end"):format(clearM), clearM > 12.0, { clearM, clearAt })
+local lampsBad = 0
+for _, dir in ipairs({ "up", "down" }) do
+    for t = -30, RK.T1[dir] + 5, 0.1 do
+        local p = RK.at(dir, t)
+        if p.lamps == false and not p.berthed then lampsBad = lampsBad + 1 end               -- never dark where no other cabin is
+        if p.state == "docked" and p.lamps ~= false then lampsBad = lampsBad + 1 end
+    end
+end
+check("r45 rocket way: the flying cabin's own lamps are off only in the dock, where the docked cabin's are on", lampsBad == 0, { lampsBad })
 
 -- 4. the jump is veiled: the picture whole white, black or glowing over it, long enough for the game to bring the place in
 local function opacity(dir, t)

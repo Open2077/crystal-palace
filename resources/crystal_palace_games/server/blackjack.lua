@@ -199,7 +199,10 @@ local function playSeat(T, gen, n)
                 C.tlog(T, "seat %d hand %d stands (the player left)", n, h)
                 break
             end
-            s.phase, s.turn, s.pending = "players", { seat = n, hand = h }, nil
+            s.phase, s.turn = "players", { seat = n, hand = h }
+            -- (a move pressed while the last card still slid in counts: it was made for this hand as it lies now)
+            local q = s.pending
+            if q and not (q.seat == n and q.hand == h and q.cards == #hand.cards) then s.pending = nil end
             local tt, soft = R.bjTotal(hand.cards)
             s.msg = ("%s to play%s: %s%d."):format(seat.name, #s.hands[n] > 1 and (" hand " .. h) or "", soft and "soft " or "", tt)
             C.timer(T, cfg.turnMs)
@@ -427,7 +430,7 @@ function E.act(T, n, act, a)
     elseif act == "hit" or act == "stand" or act == "double" or act == "split" then
         if s.phase ~= "players" or not s.turn or s.turn.seat ~= n or s.pending then return false, "not_your_turn" end
         local hand = s.hands[n][s.turn.hand]
-        if not hand or hand.done then return false, "not_your_turn" end
+        if not hand or hand.done or hand.doubled or #hand.cards < 2 or R.bjTotal(hand.cards) >= 21 then return false, "not_your_turn" end
         if act == "double" then
             if not canDouble(T, n, hand) then return false, "cannot" end
             local okS, whyS = C.stake(T, n, hand.bet, "double")
@@ -438,7 +441,7 @@ function E.act(T, n, act, a)
             local okS, whyS = C.stake(T, n, hand.bet, "split")
             if not okS then return false, whyS end
         end
-        s.pending = { act = act }
+        s.pending = { act = act, seat = n, hand = s.turn.hand, cards = #hand.cards }
         return true
     end
     return false, "bad_request"
@@ -504,7 +507,8 @@ function E.view(T, pid)
         v.you.lastBet = s.lastBet[me]
         if s.phase == "players" and s.turn and s.turn.seat == me and s.hands[me] then
             local hand = s.hands[me][s.turn.hand]
-            if hand and not hand.done then
+            -- (at 21 and after a double the hand ends by itself, and a split hand's second card is on its way: nothing to press then)
+            if hand and not hand.done and not hand.doubled and #hand.cards >= 2 and R.bjTotal(hand.cards) < 21 then
                 v.you.can = { hit = true, stand = true, double = canDouble(T, me, hand), split = canSplit(T, me, hand) }
             end
         end

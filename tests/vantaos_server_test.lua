@@ -21,7 +21,7 @@ Open77 = {
             if name == "list" then
                 if NO_LIST then error("no export list") end
                 local out = {}
-                for id, d in pairs(placed) do out[#out + 1] = { id = id, position = d.position, yaw = d.yaw, operator = OPERATOR or 0, viewers = VIEWERS or 0 } end
+                for id, d in pairs(placed) do out[#out + 1] = { id = id, position = d.position, yaw = d.yaw, desk = d.desk, operator = OPERATOR or 0, viewers = VIEWERS or 0 } end
                 return out
             end
             if name ~= "place" then error("no export " .. tostring(name)) end
@@ -57,6 +57,16 @@ check("r37.3 vantaos: every console placed through open77_vantaos's place export
     .. "palace's bucket", s1 and s1.position.x == ST[1].x and s1.position.z == ST[1].z and s1.yaw == ST[1].yaw and s1.bucket == cfg.bucket
     and placed.palace_monitoring_2 and placed.palace_monitoring_5 and H.find("vantaos: 5 of 5 consoles placed %(crystal_palace started%)") ~= nil,
     s1)
+do  -- r45: on the palace's own desks: no television of open77_vantaos's in front of their monitors
+    local n = 0
+    for _, d in pairs(placed) do if d.desk == true then n = n + 1 end end
+    check("r45 vantaos: all five are placed as desks (their monitors are the world's)", n == 5, n)
+    check("r45 vantaos: the palace knows that its consoles stand", CrystalPalace.vantaosRunning() == true)
+    local old = placed.palace_monitoring_3
+    placed.palace_monitoring_3 = { id = old.id, position = old.position, yaw = old.yaw }      -- put up by an older palace
+    H.run(H.now + 61000)
+    check("r45 vantaos: a console that stands as it used to (with a screen of its own) is put up anew as a desk", placed.palace_monitoring_3.desk == true)
+end
 -- open77_vantaos restarted: placed again
 placed = {}
 TriggerEvent("onResourceStart", "open77_vantaos")
@@ -68,7 +78,7 @@ H.command("cp_vantaos", 0, { "place" })
 H.run(H.now + 100)
 check("r37.3 vantaos: a console refused is logged with the reason; /cp_vantaos says how many stand",
     H.find("vantaos: console palace_monitoring_4 REFUSED by open77_vantaos: bad_position") ~= nil and
-    H.find("vantaos 0%.41%.0: on; open77_vantaos running; 4 of 5 consoles placed %(last: bad_position%)") ~= nil)
+    H.find("vantaos 0%.45%.0: on; open77_vantaos running; 4 of 5 consoles placed %(last: bad_position%)") ~= nil)
 -- r41: a console that stands is left alone; a missing one is put back by the look; /cp_vantaos says more
 REFUSE_ONE = nil
 placed.palace_monitoring_4 = nil                  -- the one refused does not stand
@@ -88,7 +98,7 @@ check("r41 vantaos: a console gone (taken down behind the palace's back) is put 
 H.command("cp_vantaos", 0, {})
 H.run(H.now + 100)
 check("r41 vantaos: /cp_vantaos says the consoles' state, how often one was put back and that E at a console is the console's",
-    H.find("vantaos 0%.41%.0: on; open77_vantaos running; 5 of 5 consoles placed.*put back 1 time%(s%); at a console E is the console's") ~= nil,
+    H.find("vantaos 0%.45%.0: on; open77_vantaos running; 5 of 5 consoles placed.*put back 2 time%(s%); at a console E is the console's") ~= nil,
     H.logs[#H.logs])
 check("r37.3 vantaos: no Lua errors", (H.errors or 0) == 0, H.errors)
 return results

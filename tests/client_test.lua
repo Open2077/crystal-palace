@@ -134,6 +134,8 @@ local function zoneDoc()
     function d:hide() ZUI.calls[#ZUI.calls + 1] = "hide" self.shown = false return true end
     function d:animate(sel, spec, onDone)
         ZUI.calls[#ZUI.calls + 1] = "animate " .. sel
+        ZUI.anim = ZUI.anim or {}
+        ZUI.anim[sel] = spec
         if onDone then onDone({}) end
         return true
     end
@@ -164,10 +166,28 @@ if AUTHORITY ~= false then
         type(c1.models) == "table" and type(c1.models.zone) == "table", #ZUI.created)
     check("zones: arriving in the shuttle cabin shows its name and its part of the palace", ZUI.doc and ZUI.doc.shown and
         ZUI.doc.model.title == "Shuttle cabin" and ZUI.doc.model.sub == "SKY PORT / DOCK 1" and ZUI.doc.model.staff == false and
-        zonesShown('SH: "Shuttle cabin" %(SKY PORT / DOCK 1%)$') ~= nil, ZUI.doc and ZUI.doc.model.title)
+        zonesShown('SH: "Shuttle cabin" %(SKY PORT / DOCK 1%), level 8$') ~= nil, ZUI.doc and ZUI.doc.model.title)
     H.run(H.now + 5500)
     check("zones: the name goes after 4.5 s (slid out, then hidden)", ZUI.doc.shown == false and ZUI.calls[#ZUI.calls] == "hide",
         table.concat(ZUI.calls, ","))
+    check("r45 zones: no card: the line grows from its middle, the light on it stands at the Sky Port's level (8 of 9)", ZUI.anim and ZUI.anim["#card"] == nil and
+        ZUI.anim["#mark"] and ZUI.anim["#mark"].to.x == 126 and ZUI.doc.model.level == 8, ZUI.anim and ZUI.anim["#mark"])
+    -- every place of the palace: a name without brackets, its level from its height
+    local WANT = { ["HEAD ADMIN DOME"] = 9, ["SKY PORT"] = 8, ["STAFF RESIDENCES"] = 7, ["SKY GARDEN LEVEL"] = 6, ["RESORT RING"] = 5, ["GRAND HOTEL / RESORT RING"] = 5,
+                   ["GALLERIA LEVEL"] = 4, ["CASINO RING"] = 3, ["MEDBAY"] = 3, ["PALACE CORE"] = 3, ["CINEMA LEVEL"] = 2, ["PENTHOUSES"] = 2, ["HOLO OPERA HOUSE"] = 2, ["MAINTENANCE"] = 1 }
+    local bad, n = {}, 0
+    for _, sec in ipairs(CrystalPalace.layout.sectors) do
+        local title, subt = CrystalPalace.zoneWords({ id = sec.id, sector = sec.id, name = sec.name, guard = sec.guard })
+        local part = subt:gsub(" / DOCK %d$", ""):gsub(" / VIP$", "")
+        part = WANT[part] and part or subt:match("/ ([%u ]+)$") or part
+        local lv = CrystalPalace.levelAt(sec.z0 + 2.0)                     -- by its height alone
+        if sec.id == "W1" then lv = lv + 1 end                            -- (the cinema's stalls lie 9 m under its level)
+        n = n + 1
+        if title == "" or title:find("[%(%)]") or subt:find("[%(%)]") or (WANT[part] and lv ~= WANT[part]) then bad[#bad + 1] = ("%s: %s | %s | level %d"):format(sec.id, title, subt, lv) end
+    end
+    check(("r45 zones: all %d places: no brackets in a name, every one on its level"):format(n), #bad == 0, table.concat(bad, "; "):sub(1, 400))
+    local t5, s5 = CrystalPalace.zoneWords({ id = "PH05", sector = "PH05", name = "Penthouse 5 (Midnight Violet)" })
+    check("r45 zones: what stands in brackets goes to the line under the name", t5 == "Penthouse 5" and s5 == "MIDNIGHT VIOLET / PENTHOUSES", s5)
 else
     check("zones: without NativeUI the name is the game's own side toast", ZUI.toasts[1] == "Shuttle cabin  -  SKY PORT / DOCK 1" and
         zonesShown('SH: "Shuttle cabin" %(SKY PORT / DOCK 1%) as a side toast %-%- no banner: no NativeUI') ~= nil, ZUI.toasts[1])
@@ -219,13 +239,13 @@ local rm = CrystalPalace.layout.hotel.rooms[123]
 local hx, hy = rm.x - math.sin(math.rad(rm.heading)) * 2.0, rm.y + math.cos(math.rad(rm.heading)) * 2.0
 player.x, player.y, player.z = hx, hy, rm.z
 H.run(H.now + 1000)
-check("zones: a hotel room is named by its number, its wing under it", zonesShown('HE#123: "Room 123" %(GRAND HOTEL EAST WING%)') ~= nil)
+check("zones: a hotel room is named by its number, its wing under it", zonesShown('HE#123: "Room 123" %(GRAND HOTEL EAST WING / RESORT RING%)') ~= nil)
 -- a staff area: STAFF ONLY under its name
 H.run(H.now + 9000)
 local u5 = { x = -15000 + 424.5 * math.cos(math.rad(-21.0)), y = 10500 + 424.5 * math.sin(math.rad(-21.0)), z = 15192.05 }
 player.x, player.y, player.z = u5.x, u5.y, u5.z
 H.run(H.now + 1000)
-check("zones: a guarded area says STAFF ONLY", zonesShown('U5: "Staff area" %(RING U / RESORT RING%) STAFF ONLY') ~= nil)
+check("zones: a guarded area says STAFF ONLY", zonesShown('U5: "Staff area" %(RESORT RING%) STAFF ONLY') ~= nil)
 if AUTHORITY ~= false then
     check("zones: ...on the banner too", ZUI.doc.model.staff == true and ZUI.doc.model.title == "Staff area")
 end
@@ -241,7 +261,7 @@ H.command("cp_zones", 0, { "on" })
 H.run(H.now + 9000)
 player.x, player.y, player.z = -15000 + 424.5 * math.cos(math.rad(-60.0)), 10500 + 424.5 * math.sin(math.rad(-60.0)), 15192.05
 H.run(H.now + 1000)
-check("zones: /cp_zones on names areas again", zonesShown('U2: "Pool deck and Sky Bar" %(RING U / RESORT RING%)', z1) ~= nil)
+check("zones: /cp_zones on names areas again", zonesShown('U2: "Pool deck and Sky Bar" %(RESORT RING%)', z1) ~= nil)
 player.x, player.y, player.z = deck.x, deck.y, deck.z
 H.run(H.now + 1000)
 
@@ -343,6 +363,29 @@ if AUTHORITY ~= false then
     H.deliver("crystal_palace:monitor", 0, LIST)
     H.run(H.now + 100)
     check("monitor: on again: the same panel shows again", #UI.created == 1 and UI.doc.shown == true)
+    do  -- r45: at a VANTA//OS console the list is the console's, nothing lies over the screen
+        local fed = {}
+        AddEventHandler("open77_vantaos:palace", function(l) fed[#fed + 1] = l or "none" end)
+        local e45 = #serverEvents
+        TriggerEvent("open77_vantaos:sat", "palace_monitoring_2", true)
+        H.run(H.now + 1)
+        check("r45 monitor: sat down at a console: the panel goes, the server is told", UI.doc.shown == false and serverEvents[e45 + 1] and
+            serverEvents[e45 + 1].name == "crystal_palace:monitor:console" and serverEvents[e45 + 1].payload == true, serverEvents[e45 + 1])
+        H.deliver("crystal_palace:monitor", 0, LIST)
+        H.run(H.now + 1)
+        check("r45 monitor: ... and the lists go to the console, not over the screen", UI.doc.shown == false and #fed == 1 and fed[1].aboard == 7 and #fed[1].rows == #LIST.rows, #fed)
+        TriggerEvent("open77_vantaos:sat", "palace_monitoring_2", false)
+        H.run(H.now + 1)
+        check("r45 monitor: up from it: the console's list is taken away, the server told", fed[2] == "none" and serverEvents[#serverEvents].payload == false)
+        LIST.console = true
+        H.deliver("crystal_palace:monitor", 0, LIST)
+        H.run(H.now + 1)
+        check("r45 monitor: a list for the console that comes late draws no panel", UI.doc.shown == false)
+        LIST.console = nil
+        H.deliver("crystal_palace:monitor", 0, LIST)
+        H.run(H.now + 1)
+        check("r45 monitor: a list for the panel (the command, a checkpoint's desk) shows it again", UI.doc.shown == true)
+    end
     H.deliver("crystal_palace:monitor", 0, { on = false, why = "/cp_monitor off" })
     H.run(H.now + 100)
 else

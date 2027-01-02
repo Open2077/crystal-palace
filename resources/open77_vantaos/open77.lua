@@ -11,21 +11,28 @@
 --   vos_place            (in game, ACL command.vos_place) a console in front of you
 --   E / J                use the console; Escape leaves it
 --   vos_demo             (ACL) a scripted operator drives the nearest console
+--
+-- The Crystal Palace's copy (CRYSTAL_PALACE.md says what differs): its consoles stand on the palace's desks, and the
+-- desktop opens over the whole screen (client/desk.lua, web/full.html) -- on every game version, with no page open
+-- while nobody sits at one.
 resource "open77_vantaos"
-version "0.1.0"
+version "0.2.0"
 open77_version ">=0.0.1"
 auto_start true
 
 dependency "open77_worldui >=0.1.0"
 
 shared_script "shared/config.lua"
+client_script "client/desk.lua"
 client_script "client/main.lua"
 server_script "server/doc.lua"
 server_script "server/splice.lua"
 server_script "server/main.lua"
 
 -- web/splice.js is the offline twin of the server rules; the game page never loads it.
-web_files { "web/index.html", "web/os.css", "web/core.js", "web/icons.js", "web/sites.js", "web/apps.js", "web/os.js" }
+-- The second line is the Crystal Palace's: the desktop over the whole screen, its own program, the cameras' pictures.
+web_files { "web/index.html", "web/os.css", "web/core.js", "web/icons.js", "web/sites.js", "web/apps.js", "web/os.js",
+            "web/full.html", "web/full.css", "web/bridge.js", "web/palace.js", "web/palace/*.jpg" }
 
 -- world.props     : the console props (server) and attaching a screen to them (client)
 -- camera.script   : Open77.screens.interact (the operator's camera on the panel)

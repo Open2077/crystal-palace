@@ -204,6 +204,16 @@ CrystalPalace.config = {
         sounds = true,                 -- the game's own NCART sounds in the car and the stop list
     },
 
+    -- r45: the walking map tried out in the running game (server/walker.lua): /cp_walker, an operator's command -- somebody appears and
+    -- follows you through the palace, by the game's own navigation. They go at the second /cp_walker.
+    walker = {
+        command = "cp_walker",
+        template = "civilian_female_relaxed_01",   -- Open77's own name for somebody harmless; record = "Character...." takes its place
+        distance = 2.5,                -- they keep this far behind you (m)
+        minutes = 10,                  -- and go by themselves after this long
+        logEveryMs = 10000,            -- where you both are, in the log
+    },
+
     -- r42: the rocket ride (server/rocket.lua, client/rocket.lua, shared/rocket.lua: its way): /shuttle and the flights booked at
     -- Orbital Air's desk are flown -- the player sits by a window of the rocket and rides it from NCX's launch mount to the Sky
     -- Port, or down again. A game that cannot (no scripted camera or props, the palace's world package missing) flies the way
@@ -212,7 +222,7 @@ CrystalPalace.config = {
         enabled = true,
         shuttle = true,                -- /shuttle flies it
         booked = true,                 -- ... and so do the booked flights
-        seen = true,                   -- everyone near NCX's pad sees the ship lift off and come down
+        seen = true,                   -- everyone in Night City sees the ship on NCX's mount, its lift-offs and landings (r45)
         command = "cp_rocket",         -- operators: /cp_rocket (the flights, the riders, the counts)
         countdownS = 20.0,             -- from boarding to the lift-off (a rider's game needs a few seconds to be ready)
         undockS = 16.0,                -- from boarding to the undocking on the way down

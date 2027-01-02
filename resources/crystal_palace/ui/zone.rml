@@ -3,30 +3,45 @@
     <title>Crystal Palace area</title>
     <link type="text/rcss" href="nui://open77/open77.rcss"/>
     <style>
+        /* r45: the name of the place, and where its level lies in the station: one thin line with the palace's nine
+           levels on it (the maintenance level left, the Head Admin Dome right), the one you are on lit. No box. */
         body, #root { width: 100%; height: 100%; pointer-events: none; }
-        #banner { position: absolute; left: 0dp; right: 0dp; top: 96dp; align-items: center; }
-        #card { padding: 10dp 34dp 12dp 34dp; align-items: center; min-width: 420dp;
-                decorator: fx(chamfer 12 1 0.85 5 #c9a45c); }
-        #goldline { width: 100%; height: 2dp; margin-bottom: 8dp; background-color: #c9a45c; }
-        #brand { display: block; font-family: "Roboto Mono"; font-size: 11dp; color: #c9a45c; letter-spacing: 4dp; }
-        #title { display: block; font-family: "Chakra Petch"; font-size: 30dp; color: #f4f6f9; letter-spacing: 1dp;
-                 text-align: center; }
-        #sub { display: block; font-family: "Roboto Mono"; font-size: 12dp; color: #9aa6b4; letter-spacing: 3dp;
-               margin-top: 2dp; }
-        #staff { display: block; margin-top: 6dp; padding: 2dp 10dp; font-family: "Roboto Mono"; font-size: 11dp;
-                 color: #ff4d5e; letter-spacing: 3dp; border-width: 1dp; border-color: #ff4d5e; }
+        #banner { position: absolute; left: 0; right: 0; top: 132dp; height: 170dp; }
+        #shade { position: absolute; left: 50%; margin-left: -620dp; top: -70dp; width: 1240dp; height: 260dp;
+                 decorator: radial-gradient(ellipse farthest-side, #000000a8 0%, #00000070 42%, #00000000 100%); }
+        #title { position: absolute; left: 0; top: 0; width: 100%; text-align: center; font-family: "Rajdhani"; font-size: 46dp; line-height: 50dp;
+                 letter-spacing: 15dp; padding-left: 15dp; color: #f6f1e7; text-transform: uppercase; white-space: nowrap;
+                 font-effect: glow(0dp 7dp 0dp 0dp #000000b0); }
+        #title.small { font-size: 37dp; letter-spacing: 10dp; padding-left: 10dp; }
+        #rule { position: absolute; left: 50%; margin-left: -210dp; top: 62dp; width: 420dp; height: 14dp; }
+        #line { position: absolute; left: 0; top: 6.5dp; width: 420dp; height: 1dp;
+                decorator: linear-gradient(90deg, #e2bd7400 0%, #e2bd74 16%, #e2bd74 84%, #e2bd7400 100%); }
+        .dot { position: absolute; top: 4.5dp; width: 5dp; height: 5dp; margin-left: -2.5dp; background-color: #b9995f; transform: rotate(45deg); }
+        #mark { position: absolute; left: 210dp; top: 1.5dp; width: 11dp; height: 11dp; margin-left: -5.5dp; }
+        #gem { width: 11dp; height: 11dp; background-color: #ffe2a6; transform: rotate(45deg); box-shadow: #ffc65cc0 0 0 14dp 2dp; }
+        #sub { position: absolute; left: 0; top: 88dp; width: 100%; text-align: center; font-family: "Rajdhani"; font-size: 19dp; line-height: 22dp;
+               letter-spacing: 8dp; padding-left: 8dp; color: #ecc887; text-transform: uppercase; white-space: nowrap;
+               font-effect: glow(0dp 5dp 0dp 0dp #000000c0); }
+        #staff { position: absolute; left: 0; top: 120dp; width: 100%; text-align: center; font-family: "Rajdhani"; font-size: 16dp; line-height: 18dp;
+                 letter-spacing: 6dp; padding-left: 6dp; color: #ff6a70; font-effect: glow(0dp 5dp 0dp 0dp #000000c0); }
     </style>
 </head>
 <body data-model="zone">
 <div id="root">
-    <div id="banner" class="col">
-        <div id="card" class="col">
-            <div id="goldline"></div>
-            <span id="brand">CRYSTAL PALACE</span>
-            <span id="title">{{title}}</span>
-            <span id="sub">{{sub}}</span>
-            <span id="staff" data-if="staff">STAFF ONLY</span>
+    <div id="banner">
+        <div id="shade"></div>
+        <div id="title" data-class-small="small">{{title}}</div>
+        <div id="rule">
+            <div id="line"></div>
+            <div id="dots" data-if="level > 0">
+                <div class="dot" style="left: 42dp;"></div><div class="dot" style="left: 84dp;"></div><div class="dot" style="left: 126dp;"></div>
+                <div class="dot" style="left: 168dp;"></div><div class="dot" style="left: 210dp;"></div><div class="dot" style="left: 252dp;"></div>
+                <div class="dot" style="left: 294dp;"></div><div class="dot" style="left: 336dp;"></div><div class="dot" style="left: 378dp;"></div>
+            </div>
+            <div id="mark"><div id="gem"></div></div>
         </div>
+        <div id="sub">{{sub}}</div>
+        <div id="staff" data-if="staff">STAFF ONLY</div>
     </div>
 </div>
 </body>

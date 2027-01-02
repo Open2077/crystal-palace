@@ -2,23 +2,25 @@
   "generator": "NCWE Studio",
   "project": "Crystal Palace",
   "projectId": "1cc0ba47-edc3-4cdc-90f4-3eb3bb254c31",
-  "exportedUtc": "2027-01-01T11:29:17.170014+00:00",
+  "exportedUtc": "2027-01-02T04:25:17.6562949+00:00",
   "game": "2.51",
   "archiveXl": "1.28.0",
   "resource": "crystal_palace_world",
-  "version": "1.0.41",
+  "version": "1.0.42",
   "requiredMod": "crystal_palace_world-assets",
   "package": "dist/crystal-palace-world.zip",
-  "sha256": "68d0fb29c342d369c7ca624c1e222e321e75f97e9c61ecefc5d6c6494c3398c9",
-  "bytes": 18250023,
+  "sha256": "12ff14b67699d4edcfeab1b874fbf4858c8ec2a9b2ec0efdfd39e9e7107d6abb",
+  "bytes": 21086293,
   "entries": [
     "archive/pc/mod/ncwe_1cc0ba47edc34cdc90f43eb3bb254c31.archive",
-    "archive/pc/mod/ncwe_1cc0ba47edc34cdc90f43eb3bb254c31.archive.xl"
+    "archive/pc/mod/ncwe_1cc0ba47edc34cdc90f43eb3bb254c31.archive.xl",
+    "archive/pc/mod/crystal_palace_walk.archive",
+    "archive/pc/mod/crystal_palace_walk.archive.xl"
   ],
   "changes": {
     "Transformed": 0,
     "Deleted": 0,
-    "Added": 71641,
+    "Added": 71582,
     "Roads": 0,
     "Elements": 5106
   },

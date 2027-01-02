@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The name opens NCWE's own navigation writer (NCWE.Formats lets a program of this name in). NCWE: the folder of NCWE-CE's sources. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <RestorePackagesWithLockFile>false</RestorePackagesWithLockFile>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <ProjectReference Include="$(NCWE)/src/NCWE.Formats/NCWE.Formats.csproj" />
+    <!-- its content: WolvenKit's own Kraken, which packs a sector's buffers without the game's Oodle -->
+    <PackageReference Include="WolvenKit.Core" Version="9.1.1-ncwe25.2" />
+  </ItemGroup>
+</Project>

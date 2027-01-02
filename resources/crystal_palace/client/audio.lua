@@ -6,12 +6,11 @@
 -- which plays to Windows' default COMMUNICATIONS device; the game plays to the default device. On a PC where the two
 -- differ (his laptop), none of Open77's own sounds reach the speakers the game uses -- and no player should have to change
 -- a Windows setting for the palace to be heard. The in-game TVs were heard: WebUI audio plays where the game does.
--- So the palace's sounds now play with Web Audio on the palace's page: Brendan's page (web/brendan.html, made by
--- client/brendan.lua, which hands it over with CrystalPalace.sound.adopt) carries web/audio.js; a game without Brendan's
--- page gets a small page of its own (web/audio.html) after ADOPT_WAIT_MS. Every WebUI page is a whole browser (as much
--- memory as a full-screen menu, one of the server's 32 page slots), so the palace does not make a second one when it has
--- Brendan's. The clip is fetched as open77://crystal_palace/<file> (then by its path relative to the page), decoded once
--- and kept. This module works out where each sound is, ten times a second while it plays -- the gain from the player's
+-- So the palace's sounds now play with Web Audio on a page of the palace's (web/audio.html, which carries web/audio.js).
+-- r45 (0.45.0): that page is 16 x 16 pixels, painted once a second and never drawn over the game (a "world screen's" page
+-- keeps its size: every other page is as big as the screen in the graphics card's memory, 62 MiB at 2560 x 1600). Until
+-- then Brendan's full-screen page carried the sounds and had to be there all the time.
+-- The clip is fetched as open77://crystal_palace/<file> (then by its path relative to the page), decoded once and kept. This module works out where each sound is, ten times a second while it plays -- the gain from the player's
 -- distance (full within minDistance, silent at maxDistance, linear) and the pan from the camera's left and right -- and
 -- sends it to the page.
 -- Open77's package audio stays the fallback, with the same calls: a game without WebUI, a page that has not said it is
@@ -24,10 +23,11 @@
 -- Audio state and rate, how long it took), its Web Audio starting or stopping, a page that never said it is ready, every
 -- failure on the page (once a minute per file and reason), each fallback and why, and a summary every minute after
 -- anything played.
-local VERSION = "0.26.0"
+local VERSION = "0.45.0"
 local RESOURCE = "crystal_palace"
 local UPDATE_MS = 100            -- gain and pan of the page's 3D sounds are worked out this often while they play
-local ADOPT_WAIT_MS = 5000       -- Brendan's page is waited for this long; then the palace makes its own (web/audio.html)
+local RETRY_MS = 1000            -- a page that could not be made yet (the resource is still coming) is asked for again so often
+local RETRIES = 30
 local READY_WAIT_MS = 20000      -- the page has this long to say it is ready; until then (and if it never does) native
 local FALLBACK_AFTER = 3         -- this many page failures in a row: the page is no longer used (native from then on)
 local SUMMARY_MS = 60000
@@ -65,11 +65,11 @@ local S = {}
 CrystalPalace = CrystalPalace or {}
 CrystalPalace.sound = S
 
-local page, pageName, pageOwn = nil, nil, false
+local page, pageName = nil, nil
 local pageReady, pageInfo, running = false, nil, false
 local pageWhy = "not made yet"   -- why there is no page (when there is none)
 local pageOff = nil              -- why the page is no longer used (nil while it is)
-local waiting = true             -- the start still waits for Brendan's page
+local waiting = true             -- the page is still to be made
 local createdMs, readyMs = 0, nil
 local failsInARow = 0
 local nextId = 0
@@ -234,19 +234,11 @@ local function listen()
     onPage("audio:log", function(m) logOnce("pagelog:" .. tostring(m.text), "audio: the page says: %s", tostring(m.text)) end)
 end
 
-local function attach(p, name, own)
-    page, pageName, pageOwn = p, name, own
+local function attach(p, name)
+    page, pageName = p, name
     createdMs = nowMs()
     pageWhy = "has not said it is ready"
     listen()
-end
-
---- client/brendan.lua hands its page over (web/brendan.html carries web/audio.js): the palace's sounds play on it
-function S.adopt(p, name)
-    if page then return false, "the palace already has its page" end
-    if p == nil then return false, "no page" end
-    attach(p, tostring(name or "web/brendan.html"), false)
-    return true
 end
 
 local function createOwnPage()
@@ -256,13 +248,15 @@ local function createOwnPage()
         pageWhy = "no WebUI in this client"
         return
     end
+    -- (worldScreen: the page keeps these few pixels instead of the screen's size, and nothing of it is drawn)
     local ok, p, why = pcall(make, { entry = "web/audio.html", layer = "hud", width = 16, height = 16, fps = 1,
-                                     transparent = true, visible = true, zIndex = -10 })
+                                     transparent = true, visible = true, zIndex = -10, worldScreen = true, hudSuppressed = true })
     if not ok or not p then
-        pageWhy = "its own page was refused: " .. tostring(ok and why or p)
-        return
+        why = tostring(ok and why or p)
+        pageWhy = "its page was refused: " .. why
+        return why == "resource_preparing"
     end
-    attach(p, "web/audio.html", true)
+    attach(p, "web/audio.html")
 end
 
 -- ------------------------------------------------------------------ the calls (as the natives)
@@ -394,13 +388,14 @@ end
 
 -- ------------------------------------------------------------------ the start, the 3D sounds kept in place, the log
 CreateThread(function()
-    local t0 = nowMs()
-    while not page and nowMs() - t0 < ADOPT_WAIT_MS do Wait(100) end
-    if not page then createOwnPage() end
+    for _ = 1, RETRIES do
+        if not createOwnPage() then break end
+        Wait(RETRY_MS)
+    end
     waiting = false
     log("audio: %s: the palace's sounds (Brendan, the airlock) play %s", VERSION,
         page and (("on %s (%s: Web Audio, where the game's sound plays), Open77's package audio as the fallback%s"):format(
-                pageOwn and "its own audio page" or "Brendan's page", pageName, hasNative() and "" or " -- this game has none"))
+                "their own page, 16 x 16 and never drawn", pageName, hasNative() and "" or " -- this game has none"))
             or hasNative() and ("with Open77's package audio (no page: %s)"):format(pageWhy)
             or ("nowhere: no page (%s) and no package audio in this game"):format(pageWhy))
     local lastSummary, lastText, warned = 0, "", false

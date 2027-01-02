@@ -2,8 +2,9 @@
 -- harness.lua and shared/station.lua, with client/audio.lua. The pages are stand-ins that record what the game sends them;
 -- the test answers as web/audio.js does (the page itself runs for real in Chromium in tests/audio_e2e.py). The player,
 -- the camera and Open77's package audio (Play2DSound, Play3DSound, GetSoundState, DestroySound) are stand-ins too.
--- AUDIO_MODE: nil (Brendan's page is handed over), "ownpage" (no Brendan: the palace makes its own page), "neverready"
--- (the page never says it is ready), "blocked" (the page's Web Audio does not run until a click), "sendfail" (the page
+-- The page is the palace's own since r45 (web/audio.html, 16 x 16 and never drawn; before, Brendan's page carried it).
+-- AUDIO_MODE: nil (the page answers as it should), "ownpage" (the whole of its start, with the page's stand-in of
+-- harness.lua), "neverready" (the page never says it is ready), "blocked" (the page's Web Audio does not run until a click), "sendfail" (the page
 -- refuses what the game sends it), "refused" (the game refuses the palace a page), "nowebui" (no WebUI: package audio
 -- only), "nothing" (neither).
 local MODE = AUDIO_MODE
@@ -62,7 +63,7 @@ local function lit(text) return (text:gsub("[%^%$%(%)%%%.%[%]%*%+%-%?]", "%%%0")
 local S = CrystalPalace.sound
 local AT = { x = 102.0, y = 200.0, z = 31.45 }          -- 2 m east of the player
 local OPTS = { volume = 1.0, minDistance = 2.5, maxDistance = 16.0 }
-local START = "audio: 0.26.0: the palace's sounds (Brendan, the airlock) play "
+local START = "audio: 0.45.0: the palace's sounds (Brendan, the airlock) play "
 local pg = nil
 local function sent(ev, from)
     local out = {}
@@ -74,18 +75,18 @@ end
 local function nSent() return pg and #pg.sent or 0 end
 local function walk(x) me.x, cam.pos.x = x, x end
 
-check("r26d audio: CrystalPalace.sound offers the natives' calls (play2D, play3D, state, destroy, output) and adopt, describe, "
-    .. "available", type(S) == "table" and type(S.play2D) == "function" and type(S.play3D) == "function"
+check("r26d audio: CrystalPalace.sound offers the natives' calls (play2D, play3D, state, destroy, output) and describe, "
+    .. "available; no page is handed over any more (r45)", type(S) == "table" and type(S.play2D) == "function" and type(S.play3D) == "function"
     and type(S.state) == "function" and type(S.destroy) == "function" and type(S.output) == "function"
-    and type(S.adopt) == "function" and type(S.describe) == "function" and type(S.available) == "function")
-check("r26d audio: until the start has waited for Brendan's page, describe() says so",
+    and S.adopt == nil and type(S.describe) == "function" and type(S.available) == "function")
+check("r26d audio: until its page is made, describe() says so",
     S.describe() == ((MODE == "nothing") and "the palace's page once it is made (this game has no package audio meanwhile)"
         or "the palace's page once it is made (Open77's package audio until then)") and S.available() == true, S.describe())
 
 -- ------------------------------------------------------------------ no page
 if MODE == "nothing" or MODE == "nowebui" or MODE == "refused" then
-    H.run(H.now + 5300)
-    local why = (MODE == "refused") and "its own page was refused: webui_surface_quota" or "no WebUI in this client"
+    H.run(H.now + 300)
+    local why = (MODE == "refused") and "its page was refused: webui_surface_quota" or "no WebUI in this client"
     if MODE == "nothing" then
         check("r26d audio (no WebUI, no package audio): the start line says nothing plays them",
             H.find(lit(START .. "nowhere: no page (no WebUI in this client) and no package audio in this game")) ~= nil)
@@ -94,7 +95,7 @@ if MODE == "nothing" or MODE == "nowebui" or MODE == "refused" then
             S.available() == false and S.describe() == "nothing: no page (no WebUI in this client) and no package audio in this game"
             and h == nil and why2 == "this game has no Play3DSound (audio.play)", { S.describe(), h, why2 })
     else
-        check(("r26d audio (%s): after 5 s with no page handed over, the start line says the package audio plays them, and why"):format(
+        check(("r26d audio (%s): the start line says at once that the package audio plays them, and why"):format(
             MODE == "refused" and "the game refuses it a page" or "no WebUI"),
             H.find(lit(START .. "with Open77's package audio (no page: " .. why .. ")")) ~= nil)
         local h = S.play3D("audio/brendan/greet_01.mp3", AT, OPTS)
@@ -111,19 +112,18 @@ if MODE == "nothing" or MODE == "nowebui" or MODE == "refused" then
     return results
 end
 
--- ------------------------------------------------------------------ the page: Brendan's, or the palace's own
-if MODE == "ownpage" then
-    H.run(H.now + 4900)
-    check("r26d audio (no Brendan page): nothing made for 5 s while it waits for his", #created == 0)
-    H.run(H.now + 400)
-    pg = created[1]
+-- ------------------------------------------------------------------ the page: the palace's own
+H.run(H.now + 300)
+pg = created[1]
+do
     local o = pg and pg.opts or {}
-    check("r26d audio (no Brendan page): then its own page: web/audio.html, a 16x16 transparent HUD layer at 1 fps that draws "
-        .. "nothing and takes no input", #created == 1 and o.entry == "web/audio.html" and o.layer == "hud" and o.width == 16
-        and o.height == 16 and o.fps == 1 and o.transparent == true and o.visible == true, o)
-    check("r26d audio (own page): the start line names it",
-        H.find(lit(START .. "on its own audio page (web/audio.html: Web Audio, where the game's sound plays), Open77's package "
-            .. "audio as the fallback")) ~= nil)
+    check("r45 audio: its own page at once: web/audio.html, 16 x 16 at 1 fps, a world screen's page that keeps its size and is never "
+        .. "drawn, takes no input", #created == 1 and o.entry == "web/audio.html" and o.layer == "hud" and o.width == 16 and o.height == 16
+        and o.fps == 1 and o.transparent == true and o.visible == true and o.worldScreen == true and o.hudSuppressed == true and o.focus == nil, o)
+    check("r45 audio: the start line names it", H.find(lit(START .. "on their own page, 16 x 16 and never drawn (web/audio.html: Web Audio, "
+        .. "where the game's sound plays), Open77's package audio as the fallback")) ~= nil)
+end
+if MODE == "ownpage" then
     local A = H.audioPage(pg, { len = { ["audio/airlock_pressure_heart.mp3"] = 6.50 } })
     H.run(H.now + 600)
     A.hello()
@@ -140,33 +140,24 @@ if MODE == "ownpage" then
     return results
 end
 
-pg = makePage({ entry = "web/brendan.html" })      -- client/brendan.lua's page, made by it and handed over
-local okA = S.adopt(pg, "web/brendan.html")
-local okB, whyB = S.adopt(makePage({}), "another")
-check("r26d audio: Brendan's page is handed over (once: a second page is refused)", okA == true and okB == false
-    and whyB == "the palace already has its page")
-H.run(H.now + 300)
-check("r26d audio: the start line: Brendan's page, Open77's package audio as the fallback",
-    H.find(lit(START .. "on Brendan's page (web/brendan.html: Web Audio, where the game's sound plays), Open77's package "
-        .. "audio as the fallback")) ~= nil)
 local evs = {}
 for ev in pairs(pg.handlers) do evs[#evs + 1] = ev end
 table.sort(evs)
-check("r26d audio: on his page it listens to its own events only (his ui:ready stays his); no page of its own",
-    table.concat(evs, ",") == "audio:context,audio:hello,audio:log,audio:state" and #created == 0, evs)
+check("r26d audio: it listens to its own events only, and makes no second page",
+    table.concat(evs, ",") == "audio:context,audio:hello,audio:log,audio:state" and #created == 1, evs)
 
 -- before the page is ready: Open77's package audio
 local h0 = S.play3D("audio/brendan/greet_01.mp3", AT, OPTS)
 check("r26d audio: before the page is ready a sound is Open77's package audio (Play3DSound, a number)",
     type(h0) == "number" and #natives == 1 and nSent() == 0 and S.output(h0) == "Open77's package audio")
 check("r26d audio: describe() says the page plays them once it is ready",
-    S.describe() == "the palace's page (web/brendan.html) once it is ready (Open77's package audio until then)", S.describe())
+    S.describe() == "the palace's page (web/audio.html) once it is ready (Open77's package audio until then)", S.describe())
 S.destroy(h0)
 
 if MODE == "neverready" then
     H.run(H.now + 21000)
     check("r26d audio (never ready): after 20 s the log says the page has not said it is ready -- once",
-        H.count(lit("audio: the palace's page (web/brendan.html) has not said it is ready after 20 s: Open77's package audio "
+        H.count(lit("audio: the palace's page (web/audio.html) has not said it is ready after 20 s: Open77's package audio "
             .. "until it does")) == 1)
     local h = S.play2D("audio/airlock_pressure_heart.mp3", { volume = 0.9 })
     check("r26d audio (never ready): sounds keep playing with the package audio", type(h) == "number"
@@ -180,11 +171,11 @@ H.run(H.now + 700)
 if MODE == "blocked" then
     pg.handlers["audio:hello"]({ state = "suspended", rate = 48000, waiting = "audio_blocked: suspended" })
     check("r26d audio (Web Audio not running): the ready line says so, and that a click or a key starts it",
-        H.find(lit("audio: the palace's page (web/brendan.html) is ready in ") .. "%d+" .. lit(" ms: Web Audio suspended at "
+        H.find(lit("audio: the palace's page (web/audio.html) is ready in ") .. "%d+" .. lit(" ms: Web Audio suspended at "
             .. "48000 Hz -- not running yet (audio_blocked: suspended): Open77's package audio until it runs (a click or a key "
             .. "on the page starts it)")) ~= nil)
     check("r26d audio (not running): describe() says so",
-        S.describe() == "the palace's page (web/brendan.html) once its Web Audio runs (Open77's package audio until then)", S.describe())
+        S.describe() == "the palace's page (web/audio.html) once its Web Audio runs (Open77's package audio until then)", S.describe())
     local h1 = S.play3D("audio/brendan/joke_01.mp3", AT, OPTS)
     check("r26d audio (not running): sounds play with the package audio at once (nothing sent to the page, no failure)",
         type(h1) == "number" and nSent() == 0 and natives[#natives].file == "audio/brendan/joke_01.mp3")
@@ -203,10 +194,10 @@ if MODE == "blocked" then
 end
 pg.handlers["audio:hello"]({ state = "running", rate = 48000 })
 check("r26d audio: the page ready is logged: how long it took, its Web Audio state and rate",
-    H.find(lit("audio: the palace's page (web/brendan.html) is ready in ") .. "%d+" .. lit(" ms: Web Audio running at 48000 Hz -- "
+    H.find(lit("audio: the palace's page (web/audio.html) is ready in ") .. "%d+" .. lit(" ms: Web Audio running at 48000 Hz -- "
         .. "the palace's sounds play on it, where the game's sound plays")) ~= nil)
 check("r26d audio: describe() now names the page",
-    S.describe() == "the palace's page (web/brendan.html: Web Audio, where the game's sound plays)", S.describe())
+    S.describe() == "the palace's page (web/audio.html: Web Audio, where the game's sound plays)", S.describe())
 
 if MODE == "sendfail" then
     local h = S.play3D("audio/brendan/greet_02.mp3", AT, OPTS)
@@ -325,7 +316,7 @@ pg.handlers["audio:state"]({ id = h7, status = "error", error = "decode_failed: 
 local h8 = S.play3D("audio/brendan/bad_02.mp3", AT, OPTS)
 pg.handlers["audio:state"]({ id = h8, status = "error", error = "decode_failed: bad audio" })
 check("r26d audio: a good sound resets the count: two failures after it, the page is still used",
-    S.describe() == "the palace's page (web/brendan.html: Web Audio, where the game's sound plays)")
+    S.describe() == "the palace's page (web/audio.html: Web Audio, where the game's sound plays)")
 local h9 = S.play3D("audio/brendan/bad_03.mp3", AT, OPTS)
 pg.handlers["audio:state"]({ id = h9, status = "error", error = "decode_failed: bad audio" })
 check("r26d audio: the third failure in a row: the page is no longer used (logged with the last reason)",

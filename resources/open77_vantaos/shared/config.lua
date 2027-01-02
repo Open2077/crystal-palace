@@ -15,6 +15,12 @@ VantaConfig = {
     -- the station's frame: x right, y forward, z up), yaw = degrees relative to the station }.
     decor = {},
 
+    -- crystal_palace (r45): a station placed with `desk = true` stands on a desk of the world's, whose monitors are part of
+    -- it (generator/models/m_vanta.py). E sits down at it: the view goes to `away` metres before the middle monitor (its
+    -- face stands `face` metres before the station's origin, its middle `up` over the floor), and the desktop opens over
+    -- the whole screen `pageAfterMs` later.
+    desk = { up = 1.2175, face = -0.50, over = 0.01, away = 0.92, fov = 45.0, blendMs = 500, pageAfterMs = 150 },
+
     -- Streaming: the server sends a station's state to the players inside
     -- `streamRadius` (and keeps them until `streamRadius + streamHysteresis`).
     streamRadius = 28.0,

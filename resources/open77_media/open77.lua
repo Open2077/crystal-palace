@@ -1,5 +1,5 @@
 resource "open77_media"
-version "0.1.3"
+version "0.1.4"
 open77_version ">=0.0.1"
 auto_start true
 reload_policy "local"

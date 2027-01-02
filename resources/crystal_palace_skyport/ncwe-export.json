@@ -6,14 +6,15 @@
   "game": "2.51",
   "archiveXl": "1.28.0",
   "resource": "crystal_palace_skyport",
-  "version": "1.0.10",
+  "version": "1.0.11",
   "requiredMod": "crystal_palace_skyport-assets",
   "package": "dist/crystal-palace-skyport.zip",
-  "sha256": "4d28aef91d1092f4a975662032205c9b40fe336b0d45710b48e924b5fe64d914",
-  "bytes": 15895196,
+  "sha256": "6035ecbef4d671f89fb8d149a66ff26dba0d22f4740b9517984487e1e01cafcb",
+  "bytes": 15909164,
   "entries": [
     "archive/pc/mod/ncwe_7d2e5c1a28a04b8e9c315a3f0b2d6e28.archive",
-    "archive/pc/mod/ncwe_7d2e5c1a28a04b8e9c315a3f0b2d6e28.archive.xl"
+    "archive/pc/mod/ncwe_7d2e5c1a28a04b8e9c315a3f0b2d6e28.archive.xl",
+    "archive/pc/mod/crystal_palace_parts.archive"
   ],
   "changes": {
     "Transformed": 0,

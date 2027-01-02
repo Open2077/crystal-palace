@@ -104,7 +104,7 @@ local function lit(text) return (text:gsub("[%^%$%(%)%%%.%[%]%*%+%-%?]", "%%%0")
 H.run(H.now + 3100)
 check("r26b client: the start line says the sounds play in this game on the server's cue, decoded ahead within 60 m",
     H.find("airlock: 0%.26%.0: the airlock's sounds play in this game on the server's cue %(the announcer as the PA, the machine "
-        .. "at the door%) through " .. lit(MODE == "pageaudio" and "the palace's page once it is made (Open77's package audio until then)"
+        .. "at the door%) through " .. lit(MODE == "pageaudio" and "the palace's page (web/audio.html) once it is ready (Open77's package audio until then)"
             or "Open77's package audio") .. "; its clips are decoded ahead within 60 m of an airlock") ~= nil)
 CrystalPalace.airlockAudio = { mode = "client", hear = 40.0, full = 4.0, paRadius = 12.0, doors = { D028 = { x = BORE.x, y = BORE.y, z = BORE.z } },
     files = { { kind = "vent", file = "audio/airlock_vent.mp3", seconds = 6.87, pa = false },
@@ -117,9 +117,10 @@ H.run(H.now + 5000)
 check("r26b client: far from the airlock (NCX): nothing decoded", #allocs == 0)
 
 if MODE == "pageaudio" then
-    -- r26d: no Brendan page here: after 5 s the palace makes its own (web/audio.html); it says it is ready
+    -- r26d: the palace's sound page (web/audio.html; r45: the only one they ever play on); it says it is ready
     local pg = pages[1]
-    check("r26d client: the palace's own page made (no Brendan page to share)", #pages == 1 and pg.opts.entry == "web/audio.html")
+    check("r26d client: the palace's sound page made at the start (r45: 16 x 16, never drawn)", #pages == 1 and pg.opts.entry == "web/audio.html"
+        and pg.opts.worldScreen == true and pg.opts.width == 16)
     local A = H.audioPage(pg, { len = DUR, bad = { [BROKEN] = "decode_failed: bad audio" } })
     A.hello()
     player.x, player.y, player.z = D.cx, D.cy - 50.0, D.z + 0.05

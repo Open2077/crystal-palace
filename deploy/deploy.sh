@@ -37,7 +37,7 @@
 #      r26c: Brendan speaks -- his line says how many of his lines have their clip: every one of the kit's (the kit's
 #      audio/brendan/ clips), else the server is put back; his voice off in the config: a warning
 #      r26d: (step 1) every file crystal_palace's manifest declares for players' games (files, web_files) is in the
-#      kit -- the palace's sounds play with Web Audio on Brendan's page (web/audio.js) -- else nothing is changed
+#      kit -- the palace's sounds play with Web Audio on a page of their own (web/audio.html, r45) -- else nothing is changed
 #      r27: the Sky Port's two doors are Cynosure's airlock door: the airlock line says its steam comes out of the
 #      door's crevices (its jets and vapour, reported), and the kit's config has those crevices, else a warning
 #      r27b: the slow doors (the Sky Port's two airlock doors, followed in every game: told again, acknowledged, held
@@ -194,7 +194,8 @@ if grep -qE '\{ id = "OH", name = "Holo Opera House"' "$KIT/resources/crystal_pa
 fi
 ( cd "$KIT" && sha256sum --quiet -c SHA256SUMS ) || fail "kit files do not match SHA256SUMS -- copy the kit again"
 # r26d: every file crystal_palace's manifest declares for players' games (files, web_files) is in the kit: a game that
-# joins downloads them -- web/audio.js plays the palace's sounds (Brendan's voice, the airlock) on Brendan's page
+# joins downloads them -- web/audio.js plays the palace's sounds (Brendan's voice, the airlock) on web/audio.html, a page
+# of 16 x 16 points that is never drawn (r45; before: on Brendan's page)
 CP_DECLARED="$(python3 - "$KIT/resources/crystal_palace" <<'PY'
 import glob, os, re, sys
 root = sys.argv[1]
@@ -211,9 +212,9 @@ CP_MISSING="${CP_DECLARED#* }"
 [ "$CP_DECLARED" != "$CP_DECLARED_N" ] || CP_MISSING=""
 [ "${CP_DECLARED_N:-0}" -gt 0 ] || fail "crystal_palace's manifest in the kit declares no files for players' games -- nothing changed"
 [ -z "$CP_MISSING" ] || fail "the kit's crystal_palace lacks files its manifest declares for players' games: $CP_MISSING -- nothing changed"
-grep -q '<script src="audio.js"></script>' "$KIT/resources/crystal_palace/web/brendan.html" \
-  || fail "the kit's web/brendan.html does not carry web/audio.js (the palace's sounds) -- nothing changed"
-log "crystal_palace's ${CP_DECLARED_N} declared file patterns for players' games are all in the kit (r26d: the palace's sounds play with Web Audio on Brendan's page)"
+grep -q '<script src="audio.js"' "$KIT/resources/crystal_palace/web/audio.html" \
+  || fail "the kit's web/audio.html does not carry web/audio.js (the palace's sounds) -- nothing changed"
+log "crystal_palace's ${CP_DECLARED_N} declared file patterns for players' games are all in the kit (r26d, r45: the palace's sounds play with Web Audio on a page of their own)"
 [ -d "$TARGET/resources" ] && [ -f "$TARGET/server.jsonc" ] || fail "$TARGET is not an Open77 server folder"
 UNIT_TEXT="$("$SYSTEMCTL" cat "$UNIT" 2>/dev/null || true)"
 [ -n "$UNIT_TEXT" ] || fail "no systemd unit $UNIT"
@@ -1136,6 +1137,16 @@ fi
 if [ "$NCC_INSTALL" = 1 ]; then
   log "in game (r42): Night City's NCART -- its trains, rides and stations are open77_ncart's now (/citycart as before, or E in a station): the same smooth ride, slower through sharp bends, the stations' own timetables show the trains' real times; ducts, a scaffold and a handrail out of the trains' way (open77_ncart_city: players get it with the launcher)"
 fi
+if [ -f "$KIT/resources/crystal_palace/client/launchpad.lua" ]; then
+  log "in game (r45): the rocket is seen from Night City -- the ship stands on NCX Spaceport's launch mount at the Tycho terminal, and whoever is in the city sees it lift off with every flight to the palace and come down with every flight back; beside the ship (V) the riders see the same one; the game's log has 'launchpad:' lines"
+fi
+if [ -f "$KIT/resources/crystal_palace_games/client/felt.lua" ]; then
+  log "in game (r45): the casino's tables, pool, hold'em and the slot machines are played on the tables themselves, with the mouse alone: no page over the picture any more -- engraved plates on the rim (HIT, STAND, SPIN ...), your chips on the rail, the box under the pointer lights up; the game's log has 'the hand is on ...' lines"
+fi
+if [ -f "$KIT/resources/open77_vantaos/web/full.html" ]; then
+  log "in game (r45): VANTA//OS on the security office's and the monitoring office's consoles -- E at a console opens its desktop over the whole screen (ESC leaves), with the palace's own program: the cameras (WATCH LIVE), the station, the checkpoints"
+  log "in game (r45): NPCs can walk in the palace (a walking map, in the world's package): an operator aboard types /cp_walker -- somebody appears and follows them; again: they go, and the log says how far both walked"
+fi
 if [ -f "$KIT/resources/crystal_palace/server/opera.lua" ]; then
   log "in game (r36): the Holo Opera House -- E at a seat sits down (E again stands up), an aisle down the middle, a lift in each tower; NCART: a lift down to every platform; the slot machines in the Galleria Casino (four games); the Medbay's rooms and the Palace Core's engineering; /palacemap shows each level in 3D"
 fi
@@ -1166,7 +1177,7 @@ if [ "$KIT_BRENDAN_CLIPS" -gt 0 ]; then
   log "in game (r26c): Brendan speaks -- every line he says is heard at his machine by everyone near (within 16 m), the same words as his bubble and the chat, in the manner of the game's own Brendan; the game's log has a 'brendan: B.. says' line for each"
 fi
 if [ -f "$KIT/resources/crystal_palace/client/audio.lua" ]; then
-  log "in game (r26d): Brendan's voice and the airlock's sounds play on the speakers the game uses, on every PC (Web Audio on Brendan's page, as the TVs play; no Windows setting); the game's log has 'audio: the palace's page (web/brendan.html) is ready ...' and each line '-- handle w.., the palace's page'; Open77's own sound only as the fallback"
+  log "in game (r26d): Brendan's voice and the airlock's sounds play on the speakers the game uses, on every PC (Web Audio on a small page that is never drawn, as the TVs play; no Windows setting); the game's log has 'audio: the palace's page (web/audio.html) is ready ...' and each line '-- handle w.., the palace's page'; Open77's own sound only as the fallback"
 fi
 if [ -f "$KIT/resources/crystal_palace/server/scanners.lua" ]; then
   log "in game (r28): the Sky Deck is a perfect circle round the lift core with three docks 120 degrees apart, an NCX ship and its shuttle cabin at each (dock 1 where it was, docks 2 and 3 new), each dock's gate an airlock; between each gate and the deck an NCX-style arrival checkpoint -- three scanner gates, lockers, queue lanes, SECURITY over the gates and ARRIVALS / DOCK n on the deck's side -- and a staff desk beside it. Walking in through a scanner gate scans you: its light sweeps, the scanner sounds, 'SCAN COMPLETE' (never stops anyone); staff at a checkpoint desk (and in /cp_monitor) see the latest scans; joiners and arriving flights take turns between the three docks; players see the world after their next game launch (new world, lights and Sky Port packages)"

@@ -183,31 +183,15 @@ function E.onFree(T, n)
     s.bet[n], s.free[n], s.last[n], s.session[n] = nil, nil, nil, nil
 end
 
-local themeCache = {}
---- What the machine shows (its game, the reels' strips, the lines, the paytable: the same every time -- kept), and the
---- seat's state: the stake, the last spin, the free spins left, the jackpot.
-local function themeView(G)
-    if themeCache[G.id] then return themeCache[G.id] end
-    local symbols = {}
-    for sym, d in pairs(G.symbols) do
-        symbols[sym] = { name = d.name, wild = d.wild or nil, scatter = d.scatter or nil, jackpot = d.jackpot or nil,
-                         blank = d.blank or nil }
-    end
-    local v = { id = G.id, name = G.name, tagline = G.tagline, reels = G.reels, rows = G.rows, lines = G.lines,
-                strips = G.strips, symbols = symbols, paytable = SL.paytable(G), color = G.color, accent = G.accent,
-                scatter = G.scatter and { sym = G.scatter.sym, pays = G.scatter.pays, free = G.scatter.free, mult = G.scatter.mult } or nil,
-                jackpot = G.jackpot and { sym = G.jackpot.sym } or nil, rtp = G.rtp }
-    themeCache[G.id] = v
-    return v
-end
-
+--- What a seat at the machine is told: the game's id (its reels, lines and pays are in shared/slots.lua, on both sides), the
+--- stake, the last spin, the free spins left, the jackpot.
 function E.view(T, pid)
     local s = T.st
     local v = C.baseView(T, pid)
     local G = themeOf(T)
     local mine = v.you.seat
     v.slots = {
-        theme = themeView(G),
+        theme = { id = G.id, name = G.name },
         bets = betsFor(T),
         bet = mine and (s.bet[mine] or betsFor(T)[1]) or betsFor(T)[1],
         last = mine and s.last[mine] or nil,

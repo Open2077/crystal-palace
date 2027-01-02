@@ -337,11 +337,10 @@ check("r36 slots: a player sits at a NEON SEVENS machine (the bar posture on its
     played[#played].profile == "barsit", C.players[p1].table)
 run(150)
 local v = lastState(p1, MN.id)
-check("r36 slots: the view: the game, its reels' strips, its lines and paytable, the stakes within the limits",
-    v and v.slots and v.slots.theme.name == "NEON SEVENS" and #v.slots.theme.strips == 3 and #v.slots.theme.lines == 5 and
-    #v.slots.bets == 8 and v.slots.bets[1] == 10 and v.slots.bets[8] == 2000 and v.slots.bet == 10 and #v.slots.theme.paytable == 6,
-    v and v.slots and ("%s %d %d %d %s %d"):format(v.slots.theme.name, #v.slots.theme.strips, #v.slots.theme.lines, #v.slots.bets,
-    tostring(v.slots.bet), #v.slots.theme.paytable) or tostring(v))
+check("r45 slots: the view: the game's id (its strips, lines and pays are in shared/slots.lua on both sides: not sent with every spin), the stakes within the limits",
+    v and v.slots and v.slots.theme.id == "neon" and v.slots.theme.name == "NEON SEVENS" and v.slots.theme.strips == nil and
+    #v.slots.bets == 8 and v.slots.bets[1] == 10 and v.slots.bets[8] == 2000 and v.slots.bet == 10,
+    v and v.slots and ("%s %d %s"):format(tostring(v.slots.theme.name), #v.slots.bets, tostring(v.slots.bet)) or tostring(v))
 -- a stake that is not offered is refused; one that is is kept
 local mark = #H.sent + 1
 act(p1, MN, "bet", { amount = 33 })

@@ -72,6 +72,14 @@ check("r29 pool: the back corners a solid and a stripe", #backs == 2 and backs[1
 local okRest = restOk({ balls = rk })
 check("r29 pool: nothing in the rack overlaps, all on the felt, the cue ball in the kitchen", okRest and rk[0].x < P.HEAD_X)
 -- 2. a lone ball runs v^2 / (2 DECEL) and stops
+-- r45: dead straight breaks whose rack pushed back and forth without an end (one in thirteen hundred; the guard stopped them after
+-- 400,000 steps, 26 seconds of the server's time)
+for _, q in ipairs({ { -0.9, 0.0, 0.0, 0.25 }, { -0.904, 0.0, 0.0, 0.25 }, { -0.748, 0.272, -0.1863, 0.42 } }) do
+    local b = P.rack(nil, { x = q[1], y = q[2] })
+    local r = P.simulate(b, q[3], P.speed(q[4]), 0)
+    check(("r45 pool: a straight break from %.3f %.3f at %.2f of the power comes to its end (%d steps, %.1f s)"):format(q[1], q[2], q[4], r.steps, r.t),
+        r.steps < 600 and r.t < 15 and r.first ~= nil, { steps = r.steps, t = r.t })
+end
 local res = P.simulate(setup({ { 0, -1.0, 0.0 } }), 0.0, 0.6, 0)
 local want = 0.6 * 0.6 / (2 * P.DECEL)
 check(("r29 pool: a lone ball at 0.6 m/s runs %.3f m and stops"):format(want), math.abs(res.balls[0].x - (-1.0 + want)) < 1e-9 and

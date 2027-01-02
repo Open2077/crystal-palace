@@ -1,7 +1,7 @@
 -- Crystal Palace table games (r21): settings both sides read. Times are milliseconds, distances metres, money is
 -- casino chips (the casino's own play chips: kept per player by the server, never the server's money).
 CasinoConfig = {
-    version = "1.4.0",
+    version = "1.5.0",
 
     -- the chips wallet (server/wallet.lua): a new player starts with `start`; once a day (UTC) the cashier tops a
     -- wallet that is under `daily` back up to `daily`

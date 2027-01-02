@@ -211,6 +211,7 @@ function E.run(T, gen)
                     C.timer(T, cfg.overMs)
                     C.dirty(T)
                     if not C.sleep(T, gen, cfg.overMs) then return end
+                    if #C.seated(T) == 0 then break end                 -- (the winner has gone too)
                     newRack(T, "the other player left")
                 else
                     s.turn = list[1]

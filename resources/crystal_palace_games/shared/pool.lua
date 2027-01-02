@@ -391,6 +391,9 @@ function P.simulate(balls0, angle, speed, spin, onStep)
                     if cueSpeed > 0 then cdx, cdy = c.vx / cueSpeed, c.vy / cueSpeed end
                 end
                 local k = (1 + P.E_BALL) / 2 * (ua - ub)
+                -- r45: balls that lie against each other in the rack push back and forth; a push too weak to see ends it, and they part a hair
+                -- (one dead straight break in ten thousand would run to the guard, 26 seconds of the server's time, otherwise)
+                if ua - ub < 0.002 then k = 0.5 * (ua - ub) + 0.0005 end
                 a.vx, a.vy = a.vx - k * nx, a.vy - k * ny
                 b.vx, b.vy = b.vx + k * nx, b.vy + k * ny
                 if firstContact then

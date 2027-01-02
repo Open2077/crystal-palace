@@ -3,13 +3,15 @@
 -- prompt and the bubbles), the WebUI page, the E key and the game's sound (Play3DSound, GetSoundState, DestroySound) are
 -- stand-ins; what the game asks the server and every sound it plays are recorded.
 -- BRENDAN_MODE = "nopage": a game without WebUI; "noaudio": a game without the audio API; "pageaudio" (r26d, with
--- client/audio.lua): his voice with Web Audio on his page (H.audioPage answers as web/audio.js does).
+-- client/audio.lua): his voice with Web Audio on the palace's sound page (H.audioPage answers as web/audio.js does).
 local L = CrystalPalace.layout
 local me = { x = 0, y = 0, z = 0 }
 local anchors = {}       -- handle -> { opts, live, updates }
 local nAnchors = 0
 local asks = {}          -- the server events: { name, payload }
-local page = nil
+local page = nil          -- his menu's page (r45: there only near a machine); gone: destroyed = true
+local soundPage = nil     -- r45: the palace's sounds have a page of their own
+local made = {}
 local keyFn = nil
 
 local function makePage()
@@ -21,6 +23,7 @@ local function makePage()
         return true
     end
     function pg.setFocus(self, a, b) self.focus[#self.focus + 1] = a return true end
+    function pg.destroy(self) self.destroyed = true return true end
     return pg
 end
 
@@ -42,7 +45,13 @@ Open77 = {
         end,
         remove = function(h) if anchors[h] then anchors[h].live = false end return true end,
     },
-    webui = (BRENDAN_MODE ~= "nopage") and { create = function(opts) page = makePage() page.opts = opts return page end } or nil,
+    webui = (BRENDAN_MODE ~= "nopage") and { create = function(opts)
+        local pg = makePage()
+        pg.opts = opts
+        made[#made + 1] = pg
+        if opts.entry == "web/audio.html" then soundPage = pg else page = pg end
+        return pg
+    end } or nil,
     time = { monotonic = function() return H.now / 1000 end },
 }
 function RegisterKeyMapping(id, desc, key, fn) keyFn = fn return true, key end
@@ -95,7 +104,7 @@ stand(SKY, 30, 0)
 H.run(H.now + 500)
 if BRENDAN_MODE == "nopage" then
     check("r25 (no WebUI): the start line says the menu could not be made",
-        H.find("brendan: 0%.26%.0 %-%- 16 machines, anchors available, key E, menu NOT made: no WebUI in this client") ~= nil)
+        H.find("brendan: 0%.45%.0 %-%- 16 machines, anchors available, key E, menu NOT shown: no WebUI in this client") ~= nil)
     stand(SKY, 1.0, 0.5)
     H.run(H.now + 400)
     keyFn()
@@ -107,7 +116,7 @@ if BRENDAN_MODE == "nopage" then
 end
 if BRENDAN_MODE == "noaudio" then
     check("r26c (no audio API): the start line says his lines cannot be played",
-        H.find("brendan: 0%.26%.0 %-%- 16 machines, anchors available, key E, menu made, voice NOT played: no Play3DSound in this "
+        H.find("brendan: 0%.45%.0 %-%- 16 machines, anchors available, key E, menu made within 6%.5 m of a machine, voice NOT played: no Play3DSound in this "
             .. "game %(audio%.play%)$") ~= nil)
     stand(SKY, 1.5, 0.0)
     H.run(H.now + 400)
@@ -123,35 +132,58 @@ if BRENDAN_MODE == "noaudio" then
     return results
 end
 if BRENDAN_MODE == "pageaudio" then
-    check("r26d: the start line: his voice on his page once it is ready (Open77's package audio until then)",
-        H.find("brendan: 0%.26%.0 %-%- 16 machines, anchors available, key E, menu made, voice plays his lines at the machine "
-            .. "through the palace's page %(web/brendan%.html%) once it is ready %(Open77's package audio until then%)$") ~= nil)
+    check("r26d: the start line: his voice on the palace's page once it is ready (Open77's package audio until then)",
+        H.find("brendan: 0%.45%.0 %-%- 16 machines, anchors available, key E, menu made within 6%.5 m of a machine, voice plays his lines at the machine "
+            .. "through the palace's page %(web/audio%.html%) once it is ready %(Open77's package audio until then%)$") ~= nil)
     local evs = {}
-    for ev in pairs(page.handlers) do evs[#evs + 1] = ev end
+    for ev in pairs(soundPage.handlers) do evs[#evs + 1] = ev end
     table.sort(evs)
-    check("r26d: his page carries the palace's sounds (the audio module listens on it; no second page)",
-        table.concat(evs, ",") == "act,audio:context,audio:hello,audio:log,audio:state,close,log,ui:ready", evs)
+    check("r45: the palace's sounds have a page of their own: 16 x 16 pixels, painted once a second, never drawn over the game",
+        #made == 1 and soundPage.opts.width == 16 and soundPage.opts.height == 16 and soundPage.opts.fps == 1 and soundPage.opts.worldScreen == true
+        and soundPage.opts.hudSuppressed == true and table.concat(evs, ",") == "audio:context,audio:hello,audio:log,audio:state", evs)
 else
-    check("r25: the start line: 16 machines, the anchors, the E key, the menu made (r26c: and his voice played at the machine)",
-        H.find("brendan: 0%.26%.0 %-%- 16 machines, anchors available, key E, menu made, voice plays his lines at the machine "
+    check("r25: the start line: 16 machines, the anchors, the E key, the menu (r26c: and his voice played at the machine)",
+        H.find("brendan: 0%.45%.0 %-%- 16 machines, anchors available, key E, menu made within 6%.5 m of a machine, voice plays his lines at the machine "
             .. "%(Play3DSound%)$") ~= nil)
 end
-local A = (BRENDAN_MODE == "pageaudio") and H.audioPage(page, { len = fakeLen, bad = { ["audio/brendan/help_03.mp3"] = "decode_failed: bad audio" } }) or nil
-check("r25: the page is a transparent full-screen layer (the menu draws itself)", page and page.opts.entry == "web/brendan.html"
+local A = (BRENDAN_MODE == "pageaudio") and H.audioPage(soundPage, { len = fakeLen, bad = { ["audio/brendan/help_03.mp3"] = "decode_failed: bad audio" } }) or nil
+check("r45: 30 m from every machine: no page of his at all", page == nil)
+stand(SKY, 6.0, 0.0)
+H.run(H.now + 400)
+check("r25: the page is a transparent full-screen layer (the menu draws itself); r45: made 6.5 m before the machine", page and page.opts.entry == "web/brendan.html"
     and page.opts.transparent == true and page.opts.layer == "menu")
--- 0. before the page says it is ready: E only says hello (a menu that may not draw never takes the keyboard)
+-- 0. E before the page says it is ready: a menu that may not draw never takes the keyboard; it opens as soon as the page is ready
 stand(SKY, 1.0, 0.5)
 H.run(H.now + 400)
 keyFn()
 H.run(H.now + 100)
-check("r25: E before the page is ready: no menu, no keyboard taken, hello instead",
-    #pageSent("open") == 0 and #page.focus == 0 and lastAsk() and lastAsk().act == "hello"
-    and H.find("brendan: no menu %(the page has not said it is ready%)") ~= nil, page.focus)
+check("r25: E before the page is ready: no menu, no keyboard taken", #pageSent("open") == 0 and #page.focus == 0 and #asks == 0, page.focus)
+page.handlers["ui:ready"]({})
+if A then A.hello() end
+check("r45: ... and the page ready a moment later: the menu opens by itself", #pageSent("open") == 1 and page.focus[#page.focus] == true
+    and lastAsk() and lastAsk().act == "hello" and H.find("brendan: his menu's page is ready after %d+ ms %(made 1 time%(s%), %d+ ms at most%)") ~= nil)
+page.handlers["close"]({})
+H.run(H.now + 100)
+-- away from him: the page goes after 15 s; back at him: a new one
+stand(SKY, 30, 0)
+H.run(H.now + 14000)
+check("r45: walked away: his page stays a while", page.destroyed == nil)
+H.run(H.now + 1500)
+check("r45: ... and after 15 s it is gone (nothing of it in the graphics card's memory)", page.destroyed == true
+    and H.find("brendan: his menu's page is gone %(nobody at a machine for 15 s%)") ~= nil)
+local first = page
+H.run(H.now + 30000)
+check("r45: no other is made while nobody is near him", page == first)
+stand(SKY, 1.0, 0.5)
+H.run(H.now + 400)
+check("r45: back at the machine: a new page", page ~= first and page.destroyed == nil)
+keyFn()
+H.run(H.now + 5000)
+page.handlers["ui:ready"]({})
+check("r45: E, and the page ready only 5 s later: the menu does not jump up any more", #pageSent("open") == 0 and #page.focus == 0)
 asks = {}
 stand(SKY, 30, 0)
 H.run(H.now + 400)
-page.handlers["ui:ready"]({})
-if A then A.hello() end
 check("r25: no prompt far from every machine", #prompts() == 0)
 
 -- 1. walking up: the prompt over the machine; walking away: gone

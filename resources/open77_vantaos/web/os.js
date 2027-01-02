@@ -22,6 +22,25 @@
   const SAMPLE_MS = 33;
   const $ = (sel) => document.querySelector(sel);
 
+  // full.html (Crystal Palace, r45): the same desktop over the player's whole screen, in a monitor drawn by the page.
+  // #mon is scaled to the screen; VIEW is where the 1600x900 page stands in the window, and every pointer position
+  // goes through it. On a console's panel (index.html) the page IS the window: 1:1.
+  const FULL = document.documentElement.classList.contains("full");
+  const VIEW = { k: 1, x: 0, y: 0 };
+  function fit() {
+    if (!FULL) return;
+    const w = window.innerWidth || C.PAGE.w;
+    const h = window.innerHeight || C.PAGE.h;
+    const k = Math.min((w * 0.965) / (C.PAGE.w + 44), (h * 0.965) / (C.PAGE.h + 80));
+    VIEW.k = k;
+    VIEW.x = Math.round((w - C.PAGE.w * k) / 2);
+    VIEW.y = Math.round((h - (C.PAGE.h + 80) * k) / 2 + 22 * k);
+    $("#mon").style.transform = "translate(" + VIEW.x + "px," + VIEW.y + "px) scale(" + k + ")";
+  }
+  const toPage = (cx, cy) => ({ x: (cx - VIEW.x) / VIEW.k, y: (cy - VIEW.y) / VIEW.k });
+  const under = (x, y) => document.elementFromPoint(x * VIEW.k + VIEW.x, y * VIEW.k + VIEW.y);
+  const inPage = (p) => p.x >= 0 && p.y >= 0 && p.x < C.PAGE.w && p.y < C.PAGE.h;
+
   const S = {
     doc: C.freshDoc(),
     rev: -1,
@@ -133,6 +152,7 @@
   const isOp = () => S.me !== 0 && S.ctl.op === S.me;
 
   function setCursorStyle(style) {
+    if (FULL) return; // the stylesheet says it: none over the desktop, the plain one over the monitor's frame
     try {
       if (B.cursor && B.cursor.set) B.cursor.set(style).catch(() => {});
     } catch (e) {
@@ -178,6 +198,10 @@
       if (!isOp()) return;
       S.outbox.command(c);
       S.lastLocal = performance.now();
+    },
+    /** a message to the game that is not part of the shared desktop (the palace's cameras) */
+    emit(name, payload) {
+      if (isOp()) B.emit(name, payload || {});
     },
     serverNow,
     serverSec,
@@ -283,6 +307,12 @@
   });
 
   B.on("os:notice", (p) => toast((p && p.text) || ""));
+  // Crystal Palace: the staff monitor's list, for its program; the game closing the page
+  B.on("os:palace", (p) => {
+    if (A.palace && A.palace.feed) A.palace.feed(p);
+    S.dirty = true;
+  });
+  B.on("os:bye", () => document.body.classList.add("bye"));
 
   // Over a cross-origin frame (a site in Glint) the page gets no pointer events.
   // While a frame is on the page, the client script feeds the pointer's page
@@ -304,7 +334,7 @@
       if (S.inFrame) S.ptr.off = true;
       return;
     }
-    const hit = document.elementFromPoint(p.x, p.y);
+    const hit = under(p.x, p.y);
     const over = !!(hit && hit.tagName === "IFRAME");
     setFrameMode(over);
     if (!over) return;
@@ -505,6 +535,7 @@
     }
     renderBanner();
     renderStatus();
+    renderRole();
   }
 
   function escapeHtml(s) {
@@ -630,7 +661,7 @@
   // Viewers have no mouse: hover styles follow the shared pointer instead.
   const HOVERABLE = ".app, .btn, .task, .cell.on, .tile, .ent, .item, button, [data-href]";
   function hoverAt(x, y) {
-    const hit = document.elementFromPoint(x, y);
+    const hit = under(x, y);
     const target = hit && hit.closest ? hit.closest(HOVERABLE) : null;
     if (target === S.hoverEl) return;
     if (S.hoverEl) S.hoverEl.classList.remove("hover");
@@ -688,10 +719,11 @@
   // A pointer that left the panel reaches the page as (-1, -1) (the world-screen
   // input path): the pointer is then hidden, not parked in a corner.
   function pagePoint(e) {
+    const p = toPage(e.clientX, e.clientY);
     return {
-      x: Math.round(C.clamp(e.clientX, 0, C.PAGE.w - 1)),
-      y: Math.round(C.clamp(e.clientY, 0, C.PAGE.h - 1)),
-      off: e.clientX < 0 || e.clientY < 0,
+      x: Math.round(C.clamp(p.x, 0, C.PAGE.w - 1)),
+      y: Math.round(C.clamp(p.y, 0, C.PAGE.h - 1)),
+      off: FULL ? !inPage(p) : e.clientX < 0 || e.clientY < 0,
     };
   }
 
@@ -703,7 +735,7 @@
       if (S.inFrame && S.fed && performance.now() - S.fed.t < 300 &&
           (Math.abs(p.x - S.fed.x) > 6 || Math.abs(p.y - S.fed.y) > 6)) return; // not the real pointer
       S.ptr.off = p.off;
-      if (p.off) return;
+      if (p.off && !(FULL && S.drag)) return; // a window being dragged follows along the edge
       S.ptr.x = p.x;
       S.ptr.y = p.y;
       setFrameMode(false);
@@ -759,7 +791,7 @@
   let dropped = 0;
   document.addEventListener("mousemove", (e) => (lastMove = { x: e.clientX, y: e.clientY }), true);
   function offPointer(e) {
-    if (!lastMove || e.clientX < 0 || e.clientY < 0) return false;
+    if (FULL || !lastMove || e.clientX < 0 || e.clientY < 0) return false; // (only a panel's clicks come twice)
     return Math.abs(e.clientX - lastMove.x) > 6 || Math.abs(e.clientY - lastMove.y) > 6;
   }
   for (const type of ["mousedown", "mouseup", "click", "dblclick", "auxclick", "contextmenu"]) {
@@ -821,7 +853,7 @@
         break;
       case "leave":
         ctx.act(menuOff);
-        B.emit("os:leave", {});
+        leave("menu");
         break;
       case "allow":
         ctx.cmd(["ca"]);
@@ -841,6 +873,56 @@
     const w = S.wins[focus];
     if (w && w.inst && w.inst.key && w.inst.key(e)) e.preventDefault();
   });
+
+  // ---------------------------------------------------------------------------
+  // The whole-screen console: its frame, its way out, and who only watches
+  // ---------------------------------------------------------------------------
+  let left = false;
+  function leave(how) {
+    if (left) return;
+    left = true;
+    setTimeout(() => (left = false), 1500); // (the game closes the page; if it did not hear, it can be asked again)
+    B.emit("os:leave", { how });
+  }
+  if (FULL) {
+    fit();
+    window.addEventListener("resize", fit);
+    $("#leave").addEventListener("click", () => leave("button"));
+    window.addEventListener(
+      "keydown",
+      (e) => {
+        if (e.key !== "Escape") return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        leave("Esc");
+      },
+      true
+    );
+    // over a site in Glint the page hears nothing of the pointer: the site draws its own
+    document.addEventListener("mouseover", (e) => isOp() && setFrameMode(e.target.tagName === "IFRAME"), true);
+    // a click of somebody who does not have the console asks for it
+    let askedAt = -1e9;
+    $("#screen").addEventListener("mousedown", () => {
+      if (isOp() || performance.now() - askedAt < 1200) return;
+      askedAt = performance.now();
+      B.emit("os:use", {});
+    });
+  }
+  let roleKey = "";
+  function renderRole() {
+    if (!FULL) return;
+    const mine = S.ctl.reqs.some((r) => r.id === S.me);
+    const n = S.ctl.reqs.length;
+    const html = isOp()
+      ? n ? "<b>" + escapeHtml(S.ctl.reqs[0].name) + "</b> is waiting for the console" : "CRYSTAL PALACE SECURITY"
+      : !S.ctl.op ? "The console is free: <b>click to take it</b>"
+      : mine ? "You asked <b>" + escapeHtml(S.ctl.name) + "</b> for the console"
+      : "<b>" + escapeHtml(S.ctl.name) + "</b> has the console: watch, or <b>click to ask for it</b>";
+    if (html !== roleKey) {
+      roleKey = html;
+      $("#role").innerHTML = html;
+    }
+  }
 
   // Nothing in the page may scroll: the pointer is drawn in viewport coordinates,
   // and a scrolled container would put every click somewhere else than the
@@ -869,6 +951,10 @@
   el.start.setAttribute("data-act", "start");
   document.body.classList.add("viewer");
   requestAnimationFrame(frame);
-  B.emit("os:ready", { version: 1 });
+  if (FULL) {
+    if (B.cursor && B.cursor.set) B.cursor.set("css").catch(() => {});
+    setTimeout(() => document.body.classList.add("in"), 30);
+  }
+  B.emit("os:ready", { version: 1, full: FULL, w: window.innerWidth, h: window.innerHeight });
   window.VantaOS = { state: S, ctx, render: () => (S.dirty = true) };
 })();

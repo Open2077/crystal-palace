@@ -5,7 +5,6 @@
 local D, R, cfg = CasinoData, CasinoRules, CasinoConfig
 local ME = { x = 0, y = 0, z = 0 }
 local sent = {}          -- TriggerServerEvent calls
-local page = nil         -- the WebUI stand-in
 local cams, camLog = {}, {}
 local props, propLog = {}, { created = 0, removed = 0, moved = 0 }
 local blocks = {}
@@ -14,17 +13,9 @@ local nextCam, nextProp = 0, 0
 
 function vector3(x, y, z) return { x = x, y = y, z = z } end
 CasinoClient = { frameMs = 16 }      -- the harness's Wait(0) does not move the clock: frames here are 16 ms
-local function newPage(opts)
-    local p = { opts = opts, handlers = {}, sent = {}, focus = { false, false } }
-    function p:on(ev, fn) self.handlers[ev] = fn return #self.sent end
-    function p:send(ev, payload) table.insert(self.sent, { ev = ev, payload = payload, at = H.now }) return true end
-    function p:setFocus(kb, cur) self.focus = { kb, cur } return true end
-    function p:emit(ev, payload) local fn = self.handlers[ev] assert(fn, "no page handler " .. ev) fn(payload or {}) end
-    return p
-end
 Open77 = {
     character = { position = function() return ME.x, ME.y, ME.z end },
-    webui = { create = function(opts) page = newPage(opts) return page end },
+    webui = { create = function() error("r45: no page is made any more") end },
     camera = {
         create = function(o)
             nextCam = nextCam + 1
@@ -67,6 +58,7 @@ Open77 = {
 }
 function RegisterKeyMapping(id, name, key, fn) keys[id] = { key = key, fn = fn } return true, key end
 function TriggerServerEvent(name, payload) sent[#sent + 1] = { name = name, payload = payload, at = H.now } return true end
+HS.install(cams)
 
 local T = {}
 function T.run()
@@ -78,9 +70,41 @@ local function server(ev, payload) H.deliver(ev, 0, payload) run(10) end
 local function lastSent(name, from)
     for i = #sent, from or 1, -1 do if sent[i].name == name then return sent[i].payload, i end end
 end
-local function pageSent(ev, from)
-    if not page then return nil end
-    for i = #page.sent, from or 1, -1 do if page.sent[i].ev == ev then return page.sent[i].payload, i end end
+--- the prop of that model nearest to a place of a table's frame: it, how far off
+local function propAt(model, def, x, y, z)
+    local wx, wy, wz = CC.world(def, x, y, z)
+    local best, far = nil, 99
+    for _, p in pairs(props) do
+        if p.model:find(model, 1, true) then
+            local d = math.sqrt((p.pos.x - wx) ^ 2 + (p.pos.y - wy) ^ 2 + (p.pos.z - wz) ^ 2)
+            if d < far then best, far = p, d end
+        end
+    end
+    return best, far
+end
+--- the hand goes to a place of a table's frame (and clicks)
+local function hand(def, x, y, z, button)
+    local wx, wy, wz = CC.world(def, x, y, z)
+    local s, why = HS.point({ x = wx, y = wy, z = wz })
+    run(40)
+    if s and button then HS.down(button) run(20) HS.up(button) run(40) end
+    return s ~= nil, why
+end
+--- presses the plate that says so; false when it does not lie there
+local function press(word)
+    local S = CC.felt.S()
+    for i, w in pairs(S and S.plates or {}) do
+        if w[1] == word then
+            local p = S.rail.plates[i]
+            return hand(S.def, p[1], p[2], p[3] + 0.006, 0)
+        end
+    end
+    return false, "no plate " .. word
+end
+local function plates()
+    local S, t = CC.felt.S(), {}
+    for i = 1, 6 do if S and S.plates[i] then t[#t + 1] = S.plates[i][1] end end
+    return table.concat(t, " ")
 end
 local function propCount(model)
     local n = 0
@@ -95,13 +119,11 @@ end
 
 -- ============================================================================================ start
 run(1700)
-check("the screen is made (menu layer, 1920x1080, transparent, visible) and hello goes to the server", page ~= nil
-    and page.opts.layer == "menu" and page.opts.entry == "web/index.html" and page.opts.visible == true and lastSent("cp_games:hello") ~= nil)
+check("r45: no page: one small document (ui/table.rml) and hello goes to the server", HS.doc ~= nil and HS.doc.opts.document == "ui/table.rml"
+    and HS.doc.opts.visible == true and #HS.docs == 1 and lastSent("cp_games:hello") ~= nil)
 check("E is the key for sitting down and the cashier (rebindable)", keys.cp_games_use and keys.cp_games_use.key == "E")
 server("cp_games:hello", { version = "1.2.0", wallet = { chips = 12345, topup = true, daily = 10000 } })
-check("messages wait for the screen to say it is ready", pageSent("wallet") == nil)
-page:emit("ui:ready")
-check("ready: init, then what waited", pageSent("init") ~= nil and pageSent("wallet") ~= nil and pageSent("wallet").chips == 12345)
+check("the chips the server keeps are known", CC.wallet.chips == 12345)
 
 -- ============================================================================================ walking up to a table
 local byId = {}
@@ -116,15 +138,15 @@ local mark = #sent
 run(600)
 local watch = lastSent("cp_games:watch", mark)
 check("near a table the game follows it (and its neighbours) on the server", watch and watch[1] == BJ.id, watch)
-local hint = pageSent("hint")
-check("the prompt: E, sit down at blackjack, the room and the limits", hint and hint.show and hint.kind == "seat" and hint.title == "Blackjack"
-    and hint.limits == "10 - 1,000" and hint.taken == false and hint.seat == bj.seated.seat, hint)
+local hint = HS.hint()
+check("the prompt: E, sit down at blackjack, the room and the limits", hint and hint.what == "Sit down" and hint.where:find("Blackjack") and hint.where:find("10 %- 1,000")
+    and not hint.taken, hint and (hint.what .. " / " .. hint.where))
 -- the seat is taken on the server: the prompt says so and E does nothing
 local view = bj.state
 server("cp_games:state", view)
 run(300)
-hint = pageSent("hint")
-check("a seat someone sits on (the server's view) is offered as taken", hint and hint.taken == true and hint.by == "Matt", hint)
+hint = HS.hint()
+check("a seat someone sits on (the server's view) is offered as taken", hint and hint.taken == true and hint.what == "Taken by Matt", hint and hint.what)
 mark = #sent
 keys.cp_games_use.fn()
 run(50)
@@ -134,8 +156,8 @@ local free
 for n, sv in ipairs(view.seats) do if sv.empty then free = n end end
 near(BJ, free)
 run(400)
-hint = pageSent("hint")
-check("at a free seat the prompt offers it", hint and hint.taken == false and hint.seat == free, hint)
+hint = HS.hint()
+check("at a free seat the prompt offers it", hint and not hint.taken and hint.what == "Sit down", hint and hint.what)
 mark = #sent
 keys.cp_games_use.fn()
 run(20)
@@ -148,10 +170,9 @@ server("cp_games:seated", { table = BJ.id, seat = bj.seated.seat, game = "blackj
 run(100)
 check("seated: a table camera takes the view (blended)", nextCam > camsBefore and cams.active == nextCam and camLog[#camLog]:find("activate") ~= nil, camLog)
 check("seated: movement and weapons are held", blocks.Movement and blocks.Attack and blocks.WeaponWheel)
-check("seated: the screen takes the mouse and the keyboard", page.focus[1] == true and page.focus[2] == true)
-local seatedMsg = pageSent("seated")
-check("seated: the screen is told the table, the seat, the game and the chips", seatedMsg and seatedMsg.table == BJ.id and seatedMsg.game == "blackjack"
-    and seatedMsg.chips == 9900 and seatedMsg.limits[1] == 10)
+check("seated: the mouse and the keys go to the table, the prompt is gone", type(HS.doc.focus_) == "table" and HS.doc.focus_.keyboard and HS.doc.focus_.cursor
+    and HS.doc.style_["#hit"].display == "block" and HS.hint() == nil)
+check("seated: what the mouse does stands there for a while", HS.doc.style_["#keys"].opacity > 0 and HS.doc.text_["#keys"]:find("circle") ~= nil)
 -- the camera looks at the felt from behind the seat
 local c = cams[cams.active]
 local seat = BJ.seats[bj.seated.seat]
@@ -160,12 +181,15 @@ local cx, cy = CC.world(BJ, K.center[1], K.center[2], 0)
 local dSeat = math.sqrt((c.pos.x - seat.x) ^ 2 + (c.pos.y - seat.y) ^ 2)
 local camToCentre = math.sqrt((c.pos.x - cx) ^ 2 + (c.pos.y - cy) ^ 2)
 local seatToCentre = math.sqrt((seat.x - cx) ^ 2 + (seat.y - cy) ^ 2)
-check("the seat view: behind the seat (farther from the table's middle), above eye level, looking at the felt",
-    dSeat < 0.9 and camToCentre > seatToCentre and c.pos.z > BJ.z + 1.4 and c.pos.z < BJ.z + 2.2 and math.abs(c.look.z - (BJ.z + K.felt)) < 0.05,
+check("r45: the seat view: over the sitter's hands (between the seat and the table), above the head, looking down at the felt",
+    dSeat < 0.9 and camToCentre < seatToCentre and c.pos.z > BJ.z + 1.6 and c.pos.z < BJ.z + 2.3 and math.abs(c.look.z - (BJ.z + K.felt)) < 0.2,
     { dSeat, camToCentre, seatToCentre, c.pos.z - BJ.z })
 server("cp_games:state", view)
 run(500)
-check("the state reaches the screen", pageSent("state") and pageSent("state").id == BJ.id)
+check("r45: my hand can hit or stand: the plates for it lie on the rim, and the way out", plates() == "hit stand double split leave", plates())
+check("r45: the plates lie there as brass things (five of them), the chips I can bet before me",
+    propCount("cp_plate_") == 5 and propCount("cp_plate_hit") == 1 and propCount("cp_hand_ring") == 1, { propCount("cp_plate_"), propCount("cp_hand_ring") })
+check("r45: my total by my cards, the dealer's by his", HS.label("^16$") ~= nil and HS.label("^%d+$") ~= nil, (function() local t = {} for _, l in ipairs(HS.labels()) do t[#t + 1] = l.text end return table.concat(t, " | ") end)())
 -- props: every card and chip of the view
 local cards, chipsN = 0, 0
 for _, sv in ipairs(view.seats) do
@@ -175,6 +199,8 @@ cards = cards + #view.dealer.cards
 check(("the cards on the felt: %d (the players' and the dealer's, the hole card face down)"):format(cards),
     propCount("cp_card_") == cards and propCount("cp_card_back") == 1, { propCount("cp_card_"), cards })
 check("the bets are chip stacks", propCount("cp_chip_") >= 2, propCount("cp_chip_"))
+-- (the player's own things -- plates, the chips to bet with -- are left out of the counts of what the play laid there)
+
 -- every prop lies on this table: within 1.6 m of its pivot, at the felt's height
 local bad = {}
 for id, p in pairs(props) do
@@ -208,28 +234,38 @@ server("cp_games:state", split)
 run(800)
 check("after the split: the new cards are dealt (only the new ones are made)", propLog.created - before <= 8 and propCount("cp_card_") >= cards + 1,
     { propLog.created - before, propCount("cp_card_") })
--- the screen's asks go to the server with the table
+-- a plate pressed asks the server, for the table
 mark = #sent
-page:emit("act", { act = "hit" })
+local okP, whyP = press("hit")
 local a = lastSent("cp_games:act", mark)
-check("a button on the screen asks the server, for the table the player sits at", a and a.act == "hit" and a.table == BJ.id, a)
+check("r45: the plate HIT pressed asks the server, for the table the player sits at", okP and a and a.act == "hit" and a.table == BJ.id, { okP, whyP, a and a.act })
+do  -- the pressed plate goes down and comes up again; under the pointer it stands a little proud
+    local S = CC.felt.S()
+    local p = S.rail.plates[1]
+    local pl = propAt("cp_plate_hit", BJ, p[1], p[2], p[3])
+    HS.down(0) run(30)
+    local low = pl.pos.z - BJ.z - p[3]
+    run(300)
+    local high = pl.pos.z - BJ.z - p[3]
+    check(("r45: the plate goes down under the finger (%.1f mm) and stands proud under the pointer (%.1f mm)"):format(low * 1000, high * 1000), low < -0.002 and high > 0.003, { low, high })
+end
+mark = #sent
+HS.key("s") run(30)
+a = lastSent("cp_games:act", mark)
+check("r45: the keys still play (S: stand)", a and a.act == "stand", a and a.act)
 -- camera: V cycles
 local active = cams.active
-page:emit("camera", { mode = "next" })
+HS.key("v")
 run(50)
-check("V: the next view (above the table) blends in; the old camera goes after the blend", cams.active ~= active and pageSent("camera").mode == "table")
+check("V: the next view (above the table) blends in; the old camera goes after the blend", cams.active ~= active and CC.cam.mode() == "table")
 run(2000)
 check("the camera blended away from is destroyed", cams[active].alive == false)
 local top = cams[cams.active]
 check("the table view looks down from above the middle", top.pos.z > BJ.z + 2.5 and math.abs(top.look.z - (BJ.z + K.felt)) < 0.05)
-page:emit("camera", { mode = "free" })
+HS.key("v") HS.key("v") HS.key("v")
 run(50)
-local free = cams.active
-local p0 = { x = cams[free].pos.x, y = cams[free].pos.y }
-page:emit("orbit", { dx = 120, dy = 0, zoom = 0 })
-check("the free camera turns round the table when dragged", math.abs(cams[free].pos.x - p0.x) + math.abs(cams[free].pos.y - p0.y) > 0.3)
-page:emit("camera", { mode = "seat" })
-run(50)
+check("V again and again: round the views and back to the seat", CC.cam.mode() == "seat")
+run(1500)
 -- the settle: winnings beside the bets
 server("cp_games:state", snapsByLabel["blackjack settle"].state)
 run(800)
@@ -238,12 +274,16 @@ check("at the settle the dealer's hole card is turned (no card back) and the win
 
 -- ============================================================================================ standing up
 mark = #sent
-page:emit("leave", {})
-check("Backspace on the screen asks to stand up", lastSent("cp_games:leave", mark) ~= nil)
+local okL, whyL = press("leave")
+check("r45: the plate STAND UP asks to stand up", okL and lastSent("cp_games:leave", mark) ~= nil, whyL)
+mark = #sent
+HS.key("backspace")
+check("... and so does Backspace", lastSent("cp_games:leave", mark) ~= nil)
 server("cp_games:left", { why = "left the table", chips = 10200 })
 run(100)
-check("stood up: the player's own view comes back (blended), movement is free, the screen lets go",
-    camLog[#camLog]:find("deactivate") and not blocks.Movement and page.focus[1] == false and pageSent("left") ~= nil, camLog[#camLog])
+check("stood up: the player's own view comes back (blended), movement is free, the mouse is given back, plates and chips are gone, no number is left",
+    camLog[#camLog]:find("deactivate") and not blocks.Movement and HS.doc.focus_ == false and HS.doc.style_["#hit"].display == "none" and propCount("cp_plate_") == 0
+    and propCount("cp_hand_ring") == 0 and #HS.labels() == 0, { camLog[#camLog], propCount("cp_plate_"), #HS.labels() })
 -- walking away: the table's props go
 ME = { x = BJ.x + 200, y = BJ.y, z = BJ.z }
 run(800)
@@ -397,9 +437,28 @@ run(400)
 server("cp_games:seated", { table = PKt.id, seat = pk.seated.seat, game = "poker", chips = 7000 })
 server("cp_games:state", pk.state)
 run(600)
-check("poker: three players' hole cards face down, the flop face up, the dealer button, stacks",
-    propCount("cp_card_back") == 6 and propCount("cp_card_") == 9 and propCount("cp_dealer_button") == 1 and propCount("cp_chip_") >= 3,
+check("poker: my two cards face up before me (r45), the others' face down, the flop face up, the dealer button, stacks",
+    propCount("cp_card_back") == 4 and propCount("cp_card_") == 9 and propCount("cp_dealer_button") == 1 and propCount("cp_chip_") >= 3,
     { propCount("cp_card_back"), propCount("cp_card_"), propCount("cp_dealer_button") })
+do  -- r45: the moves as plates, what they cost over them, the raise by the wheel
+    local t = pk.state.you.turn
+    check("r45 poker: my move: the plates", plates() == ("fold %s %s allin leave"):format(t.canCheck and "check" or "call", t.current > 0 and "raise" or "bet"), plates())
+    local K = CC.kind(PKt)
+    local mc = pk.state.seats[pk.seated.seat].cards
+    local c1, far = propAt("cp_card_" .. mc[1]:lower(), PKt, K.seats[pk.seated.seat].cards[1], K.seats[pk.seated.seat].cards[2], K.card_z)
+    check(("r45 poker: my first card (%s) lies face up before my seat"):format(mc[1]), c1 and far < 0.08, far)
+    local label0 = HS.label("^" .. R.fmt(t.minTo):gsub("%p", "%%%0") .. "$")
+    check("r45 poker: the smallest raise stands over its plate", label0 ~= nil, t.minTo)
+    HS.wheel(1) HS.wheel(1) run(80)
+    local bb = pk.state.blinds[2]
+    local up = math.min(t.maxTo, t.minTo + 2 * bb)
+    check("r45 poker: two notches of the wheel: two big blinds more", HS.label("^" .. R.fmt(up):gsub("%p", "%%%0") .. "$") ~= nil, up)
+    local mk = #sent
+    press(t.current > 0 and "raise" or "bet")
+    local a = lastSent("cp_games:act", mk)
+    check("r45 poker: the plate asks for exactly that raise", a and a.act == "raise" and a.to == up, a and a.to)
+    check("r45 poker: what I hold is named by my cards, the pot in the middle", HS.label("^Pot ") ~= nil and (HS.label("pair") or HS.label("high") or HS.label("Pair") or HS.label("of a kind") or HS.label("Flush") or HS.label("Straight")) ~= nil)
+end
 server("cp_games:state", snapsByLabel["poker showdown"].state)
 run(600)
 check("the showdown turns the hands up", propCount("cp_card_back") == 0 and propCount("cp_card_") == 11, propCount("cp_card_"))
@@ -468,12 +527,11 @@ local SLOT
 for _, t in ipairs(D.tables) do if t.game == "slots" and t.theme == "crystal" then SLOT = t break end end
 -- at the machine's stool: the prompt names its game and its stakes; no slot machine is followed (only its player's)
 ME = { x = SLOT.seats[1].x + 0.2, y = SLOT.seats[1].y, z = SLOT.z }
-local pmark = page and #page.sent + 1 or 1
 local smark = #sent + 1
 run(1500)
-local hint = pageSent("hint", pmark)
-check("r36 slots: at a machine's stool the prompt says Play - CRYSTAL FORTUNE, its stakes (10 - 2,000)", hint and hint.show and
-    hint.game == "slots" and hint.title == "CRYSTAL FORTUNE" and hint.limits == "stakes 10 - 2,000", hint and (tostring(hint.title) .. " / " .. tostring(hint.limits)))
+local hint = HS.hint()
+check("r36 slots: at a machine's stool the prompt says Play CRYSTAL FORTUNE, its stakes (10 - 2,000)", hint and hint.what == "Play CRYSTAL FORTUNE"
+    and hint.where:find("stakes 10 %- 2,000") ~= nil, hint and (tostring(hint.what) .. " / " .. tostring(hint.where)))
 local wl = lastSent("cp_games:watch", smark)
 local anySlot = false
 for _, id in ipairs(wl or {}) do if byId[id] and byId[id].game == "slots" then anySlot = true end end
@@ -483,15 +541,21 @@ local sitReq = lastSent("cp_games:sit", smark)
 check("r36 slots: E asks for the machine's one seat", sitReq and sitReq.table == SLOT.id and sitReq.seat == 1)
 server("cp_games:seated", { table = SLOT.id, seat = 1, game = "slots", chips = 5000, posed = true, pose = "barsit" })
 run(300)
-local seatedMsg = pageSent("seated", pmark)
-check("r36 slots: seated: the screen is told the machine's game", seatedMsg and seatedMsg.game == "slots" and seatedMsg.title == "CRYSTAL FORTUNE")
--- the camera: over the shoulder onto the machine's screen (in front of the face, looking at it)
+-- the camera: before the reels (r45: in front of the face, over the stool, the whole cabinet in the picture)
 local cam = cams[cams.active]
 local fx, fy = -math.sin(math.rad(SLOT.yaw)), math.cos(math.rad(SLOT.yaw))
 local out_ = cam and ((cam.pos.x - SLOT.x) * fx + (cam.pos.y - SLOT.y) * fy) or -1
-local lookAt = cam and math.sqrt((cam.look.x - SLOT.x) ^ 2 + (cam.look.y - SLOT.y) ^ 2) or 99
-check("r36 slots: the seat camera stands in front of the machine (1.0-1.4 m out, over the stool) and looks at its screen",
-    cam and out_ > 1.0 and out_ < 1.4 and lookAt < 0.05 and math.abs(cam.look.z - (SLOT.z + 1.30)) < 0.01, { out_, lookAt })
+check("r45 slots: the camera stands before the machine (1.0-1.4 m out, over the stool) and looks at its reels", cam and out_ > 1.0 and out_ < 1.4
+    and cam.look.z > SLOT.z + 1.6 and cam.look.z < SLOT.z + 1.9, { out_, cam and cam.look.z - SLOT.z })
+do
+    local X, out2 = 0.622, {}
+    for _, q in ipairs({ { -X, 0.055, 1.385 }, { X, 0.055, 1.385 }, { -X, -0.035, 2.275 }, { X, -0.035, 2.275 } }) do
+        local wx, wy, wz = CC.world(SLOT, q[1], q[2], q[3])
+        local pr = HS.project(cam, { x = wx, y = wy, z = wz })
+        if not pr.onScreen then out2[#out2 + 1] = ("%.2f %.2f"):format(pr.x, pr.y) end
+    end
+    check("r45 slots: the cabinet's four corners are in the picture", #out2 == 0, out2)
+end
 server("cp_games:left", { why = "test", chips = 5000 })
 run(300)
 check("the client logged no errors", errors() == 0, H.find("ERROR") and H.logs[H.find("ERROR")])

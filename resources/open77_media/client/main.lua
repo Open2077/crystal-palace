@@ -35,7 +35,8 @@
 -- gamemode, for the same reason the screens do: this file already knows which
 -- sets are near and who is standing at one, and a menu that re-implemented
 -- "spawn a television" and "change its volume" was a second copy of both. So
--- `web/remote.html` is created here, at resource start, and toggled by a key the
+-- `web/remote.html` is created here, when it is first asked for (crystal_palace
+-- r45: not at resource start, see createRemote), and toggled by a key the
 -- player chooses (or by `/tv`); this half decides WHICH set it drives -- the
 -- nearest one inside each set's own reach, a distance only a client can measure
 -- -- and forwards every request the panel makes to the server, which is the only
@@ -132,6 +133,12 @@ local state = { version = 0 }
 -- catalogue answer -- send to the panel, and a `local` declared further down is
 -- simply not in scope for them.
 local remote = nil
+---Whether its document runs, whether the key chooser waits for that, when the
+---panel closed: the page goes REMOTE_IDLE_MS after it (crystal_palace r45).
+local REMOTE_IDLE_MS = 30000
+local remoteReady = false
+local remoteChoose = false
+local remoteClosedMs = nil
 local remoteOpen = false
 local remoteTarget = nil
 local remoteSignature = ""
@@ -1335,8 +1342,10 @@ local function pushRemote(force)
 end
 
 ---Opens or closes the panel, and takes the pointer and keyboard with it.
+local createRemote
 local function setRemoteOpen(value, reason)
     value = value == true
+    if value and remote == nil then createRemote() end
     if remote == nil then
         print("[open77_media] no remote panel: " .. tostring(reason or "the page was refused"))
         return false
@@ -1368,6 +1377,7 @@ local function setRemoteOpen(value, reason)
     else
         remote:setFocus(false, false)
         remoteFocused = false
+        remoteClosedMs = type(GetGameTimer) == "function" and GetGameTimer() or nil
         print("[open77_media] remote closed")
     end
     pushRemote(true)
@@ -1584,8 +1594,13 @@ local function startRemoteKey()
     end
 end
 
----Creates the panel surface, once, at resource start.
-local function createRemote()
+---Creates the panel surface, when the panel is asked for.
+---
+---crystal_palace (r45): it used to be created at resource start and kept. A page of
+---the viewport keeps pictures as big as the screen in the graphics card's memory
+---(62 MiB at 2560 x 1600) whether anything is on it or not, and the palace ran slow
+---once the card was full. It goes again REMOTE_IDLE_MS after the panel closed.
+createRemote = function()
     local page, reason = WebUI.create({
         entry = "web/remote.html",
         layer = "menu",
@@ -1605,13 +1620,22 @@ local function createRemote()
             " (spawning and driving a set needs this surface)")
         return
     end
-    remote = page
+    remote, remoteReady = page, false
 
     -- The panel announces itself once its document is live; the state goes then
     -- rather than at creation, because a `send` before the page has run its
-    -- script is delivered to nothing.
+    -- script is delivered to nothing. So do the caret (a browser drops a focus
+    -- request that comes before it exists), the catalogue and the key chooser.
     page:on("remote:ready", function()
+        if remote ~= page then return end
+        remoteReady = true
+        if remoteOpen then page:setFocus(true, true) end
         pushRemote(true)
+        if remoteCatalogue ~= nil then page:send("remote:catalogue", { catalogue = remoteCatalogue }) end
+        if remoteChoose then
+            remoteChoose = false
+            page:send("remote:chooseKey", {})
+        end
     end)
 
     -- Every request the panel makes, and the one place a set's id is decided.
@@ -1779,7 +1803,7 @@ RegisterNetEvent("open77:media:remote:key", function(payload)
     if type(payload) ~= "table" then return end
     if payload.choose == true then
         if setRemoteOpen(true, "there is no panel to choose a key on") and remote ~= nil then
-            remote:send("remote:chooseKey", {})
+            if remoteReady then remote:send("remote:chooseKey", {}) else remoteChoose = true end
         end
         return
     end
@@ -1922,15 +1946,19 @@ AddEventHandler("onClientResourceStart", function(name)
     lastLocalSignature = ""
     TriggerServerEvent("open77:media:ready")
 
-    createRemote()
-
     -- One thread, one second, one job: which screens exist. See the file header
-    -- for why this is not a per-frame concern.
+    -- for why this is not a per-frame concern. (And the panel's page, when the
+    -- panel has been closed for a while: crystal_palace r45.)
     CreateThread(function()
         while true do
             local ok, err = pcall(reselect)
             if not ok then
                 print("[open77_media] materialisation failed: " .. tostring(err))
+            end
+            if remote ~= nil and not remoteOpen and remoteClosedMs ~= nil and GetGameTimer() - remoteClosedMs >= REMOTE_IDLE_MS then
+                remote:destroy()
+                remote, remoteReady, remoteClosedMs, remoteSignature = nil, false, nil, nil
+                print("[open77_media] remote panel's page is gone (closed for 30 s)")
             end
             Wait(1000)
         end

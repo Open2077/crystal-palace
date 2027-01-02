@@ -9,6 +9,7 @@ usage: run_tests.py <resource dir> <layout.json> [--echo]
   world:   the generated world project next to the layout: station cut-out, real water, furnishing, seats, backdrop,
            the lift area, holo fish, red runners, art (world_checks.py)
            and (r44) a walk through the whole of it, every 10 cm: nowhere to fall from (walk_palace.py)
+           and (r45) the map its people find their way by, held against that walk (walkmap_test.py)
   games:   crystal_palace_games (r21): the table games' server, client and screen (games_*_test.*)
            and (r29) pool: the physics, the server's 8-ball rules and a player's game (pool_*_test.lua)
   audio:   (r26d) the palace's sounds: client/audio.lua (audio_client_test.lua, 8 ways) and with the real page and clips in
@@ -18,6 +19,7 @@ import json
 import math
 import os
 import sys
+import tempfile
 
 try:
     from lupa.lua54 import LuaRuntime      # the Open77 server runs Lua 5.4: test on the same language
@@ -425,7 +427,7 @@ report("Brendan's voice (r26c)", {i + 1: r for i, r in enumerate(results)})
 
 # ---------------------------------------------------------------------------------------------- server, client
 # r26d: the audio module's test modes (AUDIO_MODE), by the words in the variant's title
-AUDIO_MODES = (("no Brendan page", "ownpage"), ("never says it is ready", "neverready"), ("not running until a click", "blocked"),
+AUDIO_MODES = (("how its own page starts", "ownpage"), ("never says it is ready", "neverready"), ("not running until a click", "blocked"),
                ("refuses what it is sent", "sendfail"), ("refuses it a page", "refused"), ("no WebUI at all", "nowebui"),
                ("no WebUI or package audio", "nothing"))
 for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua", "server/main.lua", "server/spawn.lua", "server/shuttle.lua", "server/hotel.lua", "server/lifts.lua", "server/monitor.lua", "server/doors.lua", "server/ncdoors.lua", "server/terrarium.lua", "server/brendan_lines.lua", "server/brendan_voice.lua", "server/brendan.lua", "server/airlock.lua")),
@@ -477,8 +479,8 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
                               ("client/airlock.lua",)),
                              ("client airlock (r26b: a game without the audio API)", "airlock_client_test.lua",
                               ("client/airlock.lua",)),
-                             ("client audio (r26d: the palace's sounds with Web Audio on Brendan's page)", "audio_client_test.lua", ("client/audio.lua",)),
-                             ("client audio (r26d: no Brendan page: the palace makes its own)", "audio_client_test.lua", ("client/audio.lua",)),
+                             ("client audio (r26d, r45: the palace's sounds with Web Audio on a page of their own)", "audio_client_test.lua", ("client/audio.lua",)),
+                             ("client audio (r45: how its own page starts)", "audio_client_test.lua", ("client/audio.lua",)),
                              ("client audio (r26d: a page that never says it is ready)", "audio_client_test.lua", ("client/audio.lua",)),
                              ("client audio (r26d: the page's Web Audio not running until a click)", "audio_client_test.lua", ("client/audio.lua",)),
                              ("client audio (r26d: a page that refuses what it is sent)", "audio_client_test.lua", ("client/audio.lua",)),
@@ -571,13 +573,16 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
                               ("shared/config.lua", "server/main.lua", "shared/rocket.lua", "server/rocket.lua", "server/shuttle.lua", "server/seats.lua")),
                              ("client rocket (r42: whole rocket rides as the game draws them: the eye still in the cabin, the veils, "
                               "the shades, the views, the mouse, the docking, launches seen from the ground)", "rocket42_client_test.lua",
-                              ("shared/rocket.lua", "client/clock.lua", "client/main.lua", "client/ncart_rig.lua", "client/rocket.lua")),
+                              ("shared/rocket.lua", "client/clock.lua", "client/main.lua", "client/ncart_rig.lua", "client/ship.lua", "client/rocket.lua")),
                              ("client rocket (r42: an Open77 with framed placements)", "rocket42_client_test.lua",
-                              ("shared/rocket.lua", "client/clock.lua", "client/main.lua", "client/ncart_rig.lua", "client/rocket.lua")),
+                              ("shared/rocket.lua", "client/clock.lua", "client/main.lua", "client/ncart_rig.lua", "client/ship.lua", "client/rocket.lua")),
                              ("client rocket (r42: a game without scripted cameras)", "rocket42_client_test.lua",
-                              ("shared/rocket.lua", "client/clock.lua", "client/main.lua", "client/ncart_rig.lua", "client/rocket.lua")),
+                              ("shared/rocket.lua", "client/clock.lua", "client/main.lua", "client/ncart_rig.lua", "client/ship.lua", "client/rocket.lua")),
                              ("client rocket (r42: a game that refuses the palace's models)", "rocket42_client_test.lua",
-                              ("shared/rocket.lua", "client/clock.lua", "client/main.lua", "client/ncart_rig.lua", "client/rocket.lua")),
+                              ("shared/rocket.lua", "client/clock.lua", "client/main.lua", "client/ncart_rig.lua", "client/ship.lua", "client/rocket.lua")),
+                             ("client launchpad (r45: NCX's mount as all of Night City sees it: the ship that stands there, launches, landings, "
+                              "from near and far)", "launchpad45_test.lua",
+                              ("shared/rocket.lua", "client/clock.lua", "client/ship.lua", "client/launchpad.lua")),
                              ("client vanilla (r36: the quest tracker, the radioport, the metro gates' prompts off, the base "
                               "game's trains removed round the player; the server's config.vanilla; r36.3: only near the "
                               "city's rails, timed; r37.2: the base game's phone off, a missions mod's switch)", "vanilla_client_test.lua",
@@ -626,6 +631,10 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
                               "djbooth_server_test.lua", ("shared/config.lua", "server/main.lua", "server/music.lua", "server/djbooth.lua")),
                              ("server opera seats (r36: the opera's rows are solid -- E takes the nearest free seat, E stands up)",
                               "opera_server_test.lua", ("shared/config.lua", "server/main.lua", "shared/opera.lua", "server/opera.lua")),
+                             ("server walker (r45: /cp_walker, somebody who follows an operator over the walking map: what they walked, "
+                              "lifts, leaving, refusals)", "walker_server_test.lua", ("shared/config.lua", "server/main.lua", "server/walker.lua")),
+                             ("server walker (r45: a server without NPCs of its own)", "walker_server_test.lua",
+                              ("shared/config.lua", "server/main.lua", "server/walker.lua")),
                              ("server seats r37.3 (the benches and the Food Hall's stools: the posture on the floor under the "
                               "seat, the places, E, the shuttle's held seat)", "seats_server_test.lua",
                               ("shared/config.lua", "server/main.lua", "server/seats.lua")),
@@ -704,6 +713,8 @@ for title, test, scripts in (("server", "server_test.lua", ("shared/config.lua",
         lua.execute("TERRARIUM_MODE = 'noprops'")
         lua.execute("XMAS_MODE = 'noprops'")
         lua.execute("NCART_MODE = 'noprops'")
+    if "without NPCs" in title:
+        lua.execute("NO_NPCS = true")
     if "without a wall clock" in title:
         lua.execute("CLOCK_SERVER_MODE = 'nounix'")
     if "without WebUI" in title:
@@ -925,6 +936,14 @@ if E2E:
         if r.returncode != 0:
             failures += max(1, sum(1 for line in r.stdout.splitlines() if line.startswith("  FAIL")))
             sys.stdout.write(r.stderr[-3000:])
+        # r45: VANTA//OS on the palace's desks: its real server, two players' real client scripts, the real page
+        r = subprocess.run([sys.executable, os.path.join(here, "vantaos_e2e.py"), os.path.join(res, "..", "open77_vantaos")], capture_output=True, text=True)
+        print("== the security consoles end to end (r45: E sits down, the desktop over the whole screen on 16:10 and 32:9, its "
+              "programs, somebody watching, asking, handed over, a camera live, Esc; no page while nobody sits there; what can go wrong)")
+        sys.stdout.write(r.stdout)
+        if r.returncode != 0:
+            failures += max(1, sum(1 for line in r.stdout.splitlines() if line.startswith("  FAIL")))
+            sys.stdout.write(r.stderr[-3000:])
         # r36.2: the same page against the REAL YouTube (the network), under the policy the game makes it with
         if os.environ.get("NO_NETWORK_TESTS"):
             print("== the music page against the real YouTube: NO_NETWORK_TESTS set, skipped")
@@ -968,15 +987,15 @@ if E2E:
 # ---------------------------------------------------------------------------------------------- the table games (r21)
 # crystal_palace_games next to crystal_palace: the server's games with rigged decks and dice and three simulated hours of
 # bots (games_server_test.lua), the game side fed the server's own views (games_client_test.lua, games_states.json made
-# by games_states.py), the table's screen in a real browser (games_screen_test.py, when Playwright is installed)
+# by games_states.py), and (r45) two people at every table end to end (tables_e2e.py)
 games = os.path.join(os.path.dirname(os.path.abspath(res)), "crystal_palace_games")
 if os.path.isdir(games):
     # the shared and side scripts in the manifest's order (open77.lua): each suite loads what a real server or game loads
-    GSHARED = ("shared/tables.lua", "shared/rules.lua", "shared/config.lua", "shared/pool.lua", "shared/slots_data.lua",
-               "shared/slots.lua")
+    GSHARED = ("shared/tables.lua", "shared/rules.lua", "shared/config.lua", "shared/rails.lua", "shared/pool.lua",
+               "shared/slots_data.lua", "shared/slots.lua")
     GSERVER = ("server/main.lua", "server/wallet.lua", "server/blackjack.lua", "server/baccarat.lua", "server/roulette.lua",
                "server/craps.lua", "server/poker.lua", "server/pool.lua", "server/slots.lua")
-    GCLIENT = ("client/main.lua", "client/camera.lua", "client/props.lua")
+    GCLIENT = ("client/main.lua", "client/camera.lua", "client/props.lua", "client/reels.lua", "client/felt.lua")
     GONLY = ONLY.split(":", 1)[1] if GAMES_ONLY and ":" in ONLY else None
     for title, test, shared, scripts, logname in (
             ("games server (r21: blackjack, baccarat, roulette, craps, poker, the wallet)", "games_server_test.lua",
@@ -1003,6 +1022,8 @@ if os.path.isdir(games):
         lua = runtime()
         for f in shared:
             load(lua, os.path.join(games, f), f)
+        if scripts is GCLIENT:          # r45: the document, the camera that projects, the hand
+            load(lua, os.path.join(here, "hand_stub.lua"), "hand_stub.lua")
         T = load(lua, os.path.join(here, test), test)
         if test == "games_client_test.lua":
             lua.globals().STATES = lua.table_from(json.load(open(os.path.join(here, "games_states.json"))), recursive=True)
@@ -1015,29 +1036,16 @@ if os.path.isdir(games):
         with open(os.path.join(here, logname), "w") as f:
             f.write("\n".join(logs[i] for i in range(1, len(logs) + 1)) + "\n")
         print("  (%d log lines in %s)" % (len(logs), logname))
-    try:
-        import playwright  # noqa: F401
-        r = subprocess.run([sys.executable, os.path.join(here, "games_screen_test.py"), games, here], capture_output=True, text=True)
-        print("== games screen (r21: the table's screen in Chromium)")
-        sys.stdout.write(r.stdout)
-        if r.returncode != 0:
-            failures += max(1, sum(1 for line in r.stdout.splitlines() if line.startswith("  FAIL")))
-            sys.stdout.write(r.stderr[-3000:])
-        r = subprocess.run([sys.executable, os.path.join(here, "pool_screen_test.py"), games, here], capture_output=True, text=True)
-        print("== pool screen (r29: aiming, ball in hand, the replay, watching, the game over, practice in Chromium)")
-        sys.stdout.write(r.stdout)
-        if r.returncode != 0:
-            failures += max(1, sum(1 for line in r.stdout.splitlines() if line.startswith("  FAIL")))
-            sys.stdout.write(r.stderr[-3000:])
-        # r36: the slot machines' screen: the reels landing where the server stopped them, the wins, free spins, auto, the jackpot
-        r = subprocess.run([sys.executable, os.path.join(here, "slots_screen_test.py"), games, here], capture_output=True, text=True)
-        print("== slots screen (r36: the machines' screen in Chromium -- the reels, the lines, free spins, auto, the jackpot)")
-        sys.stdout.write(r.stdout)
-        if r.returncode != 0:
-            failures += max(1, sum(1 for line in r.stdout.splitlines() if line.startswith("  FAIL")))
-            sys.stdout.write(r.stderr[-3000:])
-    except ImportError:
-        print("== games screen: Playwright is not installed here, skipped")
+    # r45: the real server and two players' games, every table played with nothing but the mouse
+    if not GONLY or GONLY in "tables end to end":
+        # (on the usual screens, then on narrow ones, and where the game takes a camera's angle for the picture's width)
+        for pictures in ("2560x1440,3440x1440", "1280x800,1024x768", "1920x1200w,5120x1440w"):
+            r = subprocess.run([sys.executable, os.path.join(here, "tables_e2e.py"), games, "4", pictures], capture_output=True, text=True)
+            print("== tables end to end (r45: two people at every table, playing with the hand on the felt; their pictures: %s)" % pictures.replace(",", ", "))
+            sys.stdout.write(r.stdout)
+            if r.returncode != 0:
+                failures += max(1, sum(1 for line in r.stdout.splitlines() if line.startswith("  FAIL")))
+                sys.stdout.write(r.stderr[-3000:])
 else:
     print("== games: %s not found, skipped" % games)
 if GAMES_ONLY:
@@ -1053,11 +1061,22 @@ if os.path.exists(world):
         sys.stdout.write(r.stderr)
     # r44: a body walks out of every lift, through the whole palace (half a minute): nobody falls anywhere
     print("== world project: walking through it")
-    r = subprocess.run([sys.executable, os.path.join(here, "walk_palace.py"), os.path.dirname(world), layout_path], capture_output=True, text=True)
+    fd, kept = tempfile.mkstemp(prefix="walk_", suffix=".txt")
+    os.close(fd)
+    r = subprocess.run([sys.executable, os.path.join(here, "walk_palace.py"), os.path.dirname(world), layout_path, kept], capture_output=True, text=True)
     sys.stdout.write(r.stdout)
     if r.returncode != 0:
         failures += max(1, sum(1 for line in r.stdout.splitlines() if line.startswith("  FAIL")))
         sys.stdout.write(r.stderr[-3000:])
+    # r45: the map the game's people find their way by, held against that walk (walkmap_test.py)
+    if os.path.getsize(kept):
+        print("== world project: the people's walking map")
+        r = subprocess.run([sys.executable, os.path.join(here, "walkmap_test.py"), os.path.dirname(world), layout_path, kept], capture_output=True, text=True)
+        sys.stdout.write(r.stdout)
+        if r.returncode != 0:
+            failures += max(1, sum(1 for line in r.stdout.splitlines() if line.startswith("  FAIL")))
+            sys.stdout.write(r.stderr[-3000:])
+    os.unlink(kept)
 else:
     print("== world project: %s not found, skipped" % world)
 # ---------------------------------------------------------------------------------------------- the deploy kit (r29.1)

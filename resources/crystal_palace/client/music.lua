@@ -58,7 +58,7 @@
 -- make the studio its own location to play music". The DJ booth's card and its E go where the Sky Studio stands -- up, or
 -- down in its pit (none while it rides); its sector follows it (client/studio.lua), so what is set for it plays in it up
 -- or down, at full volume (its own PA stacks: the palace's speakers are not near it), and the panel opened in it is on it.
-local VERSION = "0.35.0"
+local VERSION = "0.45.0"
 local HOLD_MS = 3000          -- r36.5: a new setting where the player stands must hold this long before the music changes
 local TICK_MS = 1000
 local CONSOLE_R = 1.8
@@ -75,7 +75,7 @@ local PAGES = {
                what = "the hidden YouTube player: 356 x 200, never drawn over the game, 30 frames a second, policy media" },
     panel = { opts = { entry = "web/music.html", layer = "menu", width = 1920, height = 1080, fps = 30, transparent = true,
                        visible = true, zIndex = 5 },
-              what = "the staff's panel: full screen, empty (so free) while closed" },
+              what = "the staff's panel: full screen, gone 20 s after it was closed" },
 }
 local S = { wire = nil, pages = { player = {}, panel = {} }, playing = nil, volume = nil, mine = 100, off = false,
             panel = false, place = nil, errors = {}, stats = { plays = 0, stops = 0, errors = 0, fx = 0 }, now = nil,
@@ -155,6 +155,22 @@ local function focus(on, why)
     local ok, res, reason = pcall(pg.page.setFocus, pg.page, on, on)
     log("the panel %s the keyboard and mouse (%s)%s", on and "takes" or "gives back", why,
         (ok and res ~= false) and "" or (" -- refused: " .. tostring(ok and reason or res)))
+end
+
+--- r45: the panel's page goes when it has been closed for a while: a full-screen page keeps pictures as big as the screen in
+--- the graphics card's memory, whether anything is on it or not.
+local PANEL_LINGER_MS = 20000
+local function panelLater()
+    local pg = S.pages.panel
+    local p, n = pg.page, (pg.closed or 0) + 1
+    pg.closed = n
+    if not p then return end
+    SetTimeout(PANEL_LINGER_MS, function()
+        if pg.page ~= p or pg.closed ~= n or S.panel then return end
+        pg.page, pg.ready, pg.queue = nil, false, {}
+        if type(p.destroy) == "function" then pcall(p.destroy, p) end
+        log("the music panel's page is gone (closed for %d s)", PANEL_LINGER_MS // 1000)
+    end)
 end
 
 --- The player's or the panel's page, made the first time it is wanted.
@@ -258,6 +274,7 @@ local function makePage(kind)
     on("music:close", function()
         S.panel = false
         focus(false, "the panel closed")
+        panelLater()
     end)
     on("music:log", function(m) log("%s page: %s", kind, tostring(m.text):sub(1, 200)) end)
     log("the music %s page made (web/music.html: %s)", kind, PAGES[kind].what)
@@ -573,6 +590,7 @@ AddEventHandler("open77:pauseKey", function()
         S.panel = false
         send("panel", "panel:close", {})
         focus(false, "Esc")
+        panelLater()
     end
 end)
 

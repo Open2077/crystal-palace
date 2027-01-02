@@ -1,0 +1,87 @@
+<rml>
+<head>
+    <title>Crystal Palace tables</title>
+    <link type="text/rcss" href="nui://open77/open77.rcss"/>
+    <style>
+        /* r45: no panels, no buttons -- the tables are played on the tables (client/felt.lua). What is drawn here: the small
+           numbers that lie by the chips and the cards (#n1 .. #n40, put where those are by the script), the dealer's words,
+           the prompt at a free seat and, for the first seconds of a sitting, what the mouse does. The words stand at the top of the
+           picture, where the dealer is, if the plates are at its bottom; else (.low: roulette, pool, the slot machines) below the plates.
+           #hit takes the pointer. */
+        body, #root { width: 100%; height: 100%; pointer-events: none; }
+        #hit { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: auto; display: none; }
+        .n { position: absolute; left: 0; top: 0; width: 420dp; margin-left: -210dp; margin-top: -12dp; text-align: center; font-family: "Rajdhani"; font-size: 21dp; line-height: 24dp;
+             color: #f6f1e7; white-space: nowrap; display: none; font-effect: glow(0dp 4dp 0dp 0dp #000000e0); }
+        .gold { color: #ffd98a; }
+        .dim { color: #c9c2b4; font-size: 18dp; }
+        .red { color: #ff9087; }
+        .green { color: #9ff0b8; }
+        .big { font-size: 34dp; line-height: 38dp; margin-top: -19dp; }
+        .huge { font-size: 54dp; line-height: 58dp; margin-top: -29dp; }
+        .led { font-family: "Chakra Petch"; color: #ffcf70; font-effect: glow(0dp 6dp 0dp 0dp #ff9a2090); }
+        #say { position: absolute; left: 0; top: 44dp; width: 100%; text-align: center; font-family: "Rajdhani"; font-size: 28dp; line-height: 34dp; color: #f6f1e7;
+               font-effect: glow(0dp 6dp 0dp 0dp #000000d8); opacity: 0; }
+        #say.low { top: auto; bottom: 92dp; }
+        #say.win { color: #ffd98a; }
+        #say.no { color: #ffb0a6; }
+        #keys { position: absolute; left: 0; top: 84dp; width: 100%; text-align: center; font-family: "Rajdhani"; font-size: 19dp; line-height: 24dp; color: #d8d0c0; letter-spacing: 1dp;
+                font-effect: glow(0dp 5dp 0dp 0dp #000000d8); opacity: 0; }
+        #keys.low { top: auto; bottom: 44dp; }
+        #hint { position: absolute; left: 0; bottom: 168dp; width: 100%; text-align: center; opacity: 0; }
+        #key { display: inline-block; width: 34dp; height: 34dp; line-height: 34dp; margin-right: 14dp; text-align: center; font-family: "Chakra Petch"; font-size: 20dp; color: #14110a;
+               background-color: #ecc887; border-radius: 3dp; vertical-align: middle; }
+        #what { display: inline-block; font-family: "Rajdhani"; font-size: 27dp; line-height: 34dp; color: #f6f1e7; vertical-align: middle; font-effect: glow(0dp 5dp 0dp 0dp #000000d8); }
+        #where { font-family: "Rajdhani"; font-size: 19dp; line-height: 26dp; color: #ecc887; letter-spacing: 1dp; font-effect: glow(0dp 5dp 0dp 0dp #000000d8); }
+        #hint.taken #key { background-color: #77706a; }
+        #hint.taken #what { color: #c9c2b4; }
+    </style>
+</head>
+<body>
+<div id="root">
+    <div class="n" id="n1"></div>
+    <div class="n" id="n2"></div>
+    <div class="n" id="n3"></div>
+    <div class="n" id="n4"></div>
+    <div class="n" id="n5"></div>
+    <div class="n" id="n6"></div>
+    <div class="n" id="n7"></div>
+    <div class="n" id="n8"></div>
+    <div class="n" id="n9"></div>
+    <div class="n" id="n10"></div>
+    <div class="n" id="n11"></div>
+    <div class="n" id="n12"></div>
+    <div class="n" id="n13"></div>
+    <div class="n" id="n14"></div>
+    <div class="n" id="n15"></div>
+    <div class="n" id="n16"></div>
+    <div class="n" id="n17"></div>
+    <div class="n" id="n18"></div>
+    <div class="n" id="n19"></div>
+    <div class="n" id="n20"></div>
+    <div class="n" id="n21"></div>
+    <div class="n" id="n22"></div>
+    <div class="n" id="n23"></div>
+    <div class="n" id="n24"></div>
+    <div class="n" id="n25"></div>
+    <div class="n" id="n26"></div>
+    <div class="n" id="n27"></div>
+    <div class="n" id="n28"></div>
+    <div class="n" id="n29"></div>
+    <div class="n" id="n30"></div>
+    <div class="n" id="n31"></div>
+    <div class="n" id="n32"></div>
+    <div class="n" id="n33"></div>
+    <div class="n" id="n34"></div>
+    <div class="n" id="n35"></div>
+    <div class="n" id="n36"></div>
+    <div class="n" id="n37"></div>
+    <div class="n" id="n38"></div>
+    <div class="n" id="n39"></div>
+    <div class="n" id="n40"></div>
+    <div id="say"></div>
+    <div id="keys"></div>
+    <div id="hint"><div><span id="key">E</span><span id="what"></span></div><div id="where"></div></div>
+    <div id="hit"></div>
+</div>
+</body>
+</rml>

@@ -1,7 +1,7 @@
 -- Crystal Palace table games (r36): the SLOT MACHINES' rules -- four games, one for each look of the casino's machines
 -- (the owner, 2026-12-01: "make new slot machine games fully working end to end"). Pure functions (no Open77 call): the
--- server spins and pays with them (server/slots.lua), the screen draws the reels and the paytable from them
--- (web/slots.js gets them in the table's view), the tests check every game's return against an exact reckoning
+-- server spins and pays with them (server/slots.lua), the machines' reels are turned from them (client/reels.lua), the
+-- cabinets' pay plates are drawn from them (generator/models/reels), the tests check every game's return against an exact reckoning
 -- (tests/slots_rtp.py) and a long run of spins.
 --
 -- A game: its reels (each a strip of symbols, the machine stops each reel at a random place and shows `rows` symbols of

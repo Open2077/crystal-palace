@@ -1,0 +1,512 @@
+{
+ "combat": {
+  "jackpot": null,
+  "lines": 20,
+  "name": "COMBAT ZONE",
+  "reels": 5,
+  "rows": [
+   {
+    "name": "Skull Wild",
+    "pays": [
+     [
+      3,
+      30
+     ],
+     [
+      4,
+      150
+     ],
+     [
+      5,
+      1000
+     ]
+    ],
+    "sym": "SK"
+   },
+   {
+    "name": "Badge",
+    "pays": [
+     [
+      3,
+      25
+     ],
+     [
+      4,
+      100
+     ],
+     [
+      5,
+      500
+     ]
+    ],
+    "sym": "BD"
+   },
+   {
+    "name": "Chrome",
+    "pays": [
+     [
+      3,
+      20
+     ],
+     [
+      4,
+      75
+     ],
+     [
+      5,
+      300
+     ]
+    ],
+    "sym": "CM"
+   },
+   {
+    "name": "Rifle",
+    "pays": [
+     [
+      3,
+      15
+     ],
+     [
+      4,
+      50
+     ],
+     [
+      5,
+      200
+     ]
+    ],
+    "sym": "RF"
+   },
+   {
+    "name": "Pistol",
+    "pays": [
+     [
+      3,
+      10
+     ],
+     [
+      4,
+      30
+     ],
+     [
+      5,
+      100
+     ]
+    ],
+    "sym": "PS"
+   },
+   {
+    "name": "Knife",
+    "pays": [
+     [
+      3,
+      5
+     ],
+     [
+      4,
+      15
+     ],
+     [
+      5,
+      60
+     ]
+    ],
+    "sym": "KN"
+   },
+   {
+    "name": "Ammo",
+    "pays": [
+     [
+      3,
+      3
+     ],
+     [
+      4,
+      10
+     ],
+     [
+      5,
+      40
+     ]
+    ],
+    "sym": "AM"
+   }
+  ],
+  "scatter": {
+   "free": {
+    "3": 10,
+    "4": 12,
+    "5": 15
+   },
+   "mult": 3,
+   "name": "Grenade",
+   "pays": {
+    "3": 3,
+    "4": 20,
+    "5": 100
+   },
+   "sym": "GR"
+  },
+  "wild": "SK",
+  "wildName": "Skull Wild"
+ },
+ "crystal": {
+  "jackpot": null,
+  "lines": 10,
+  "name": "CRYSTAL FORTUNE",
+  "reels": 5,
+  "rows": [
+   {
+    "name": "Palace",
+    "pays": [
+     [
+      3,
+      50
+     ],
+     [
+      4,
+      200
+     ],
+     [
+      5,
+      1000
+     ]
+    ],
+    "sym": "PL"
+   },
+   {
+    "name": "Crown",
+    "pays": [
+     [
+      3,
+      30
+     ],
+     [
+      4,
+      100
+     ],
+     [
+      5,
+      400
+     ]
+    ],
+    "sym": "CR"
+   },
+   {
+    "name": "Diamond",
+    "pays": [
+     [
+      3,
+      20
+     ],
+     [
+      4,
+      60
+     ],
+     [
+      5,
+      250
+     ]
+    ],
+    "sym": "DM"
+   },
+   {
+    "name": "Ace",
+    "pays": [
+     [
+      3,
+      10
+     ],
+     [
+      4,
+      30
+     ],
+     [
+      5,
+      120
+     ]
+    ],
+    "sym": "AC"
+   },
+   {
+    "name": "King",
+    "pays": [
+     [
+      3,
+      8
+     ],
+     [
+      4,
+      25
+     ],
+     [
+      5,
+      100
+     ]
+    ],
+    "sym": "KG"
+   },
+   {
+    "name": "Queen",
+    "pays": [
+     [
+      3,
+      6
+     ],
+     [
+      4,
+      18
+     ],
+     [
+      5,
+      80
+     ]
+    ],
+    "sym": "QN"
+   },
+   {
+    "name": "Jack",
+    "pays": [
+     [
+      3,
+      5
+     ],
+     [
+      4,
+      15
+     ],
+     [
+      5,
+      60
+     ]
+    ],
+    "sym": "JK"
+   },
+   {
+    "name": "Ten",
+    "pays": [
+     [
+      3,
+      5
+     ],
+     [
+      4,
+      12
+     ],
+     [
+      5,
+      50
+     ]
+    ],
+    "sym": "TN"
+   }
+  ],
+  "scatter": {
+   "free": {
+    "3": 8,
+    "4": 10,
+    "5": 15
+   },
+   "mult": 2,
+   "name": "Star",
+   "pays": {
+    "3": 2,
+    "4": 10,
+    "5": 50
+   },
+   "sym": "SC"
+  },
+  "wild": "WD",
+  "wildName": "Crystal Wild"
+ },
+ "jackpot": {
+  "jackpot": "JP",
+  "lines": 25,
+  "name": "NIGHT CITY JACKPOT",
+  "reels": 5,
+  "rows": [
+   {
+    "name": "Gold",
+    "pays": [
+     [
+      3,
+      30
+     ],
+     [
+      4,
+      120
+     ],
+     [
+      5,
+      600
+     ]
+    ],
+    "sym": "GD"
+   },
+   {
+    "name": "Horseshoe",
+    "pays": [
+     [
+      3,
+      20
+     ],
+     [
+      4,
+      75
+     ],
+     [
+      5,
+      300
+     ]
+    ],
+    "sym": "HS"
+   },
+   {
+    "name": "Jackpot",
+    "pays": [
+     [
+      3,
+      20
+     ],
+     [
+      4,
+      200
+     ]
+    ],
+    "sym": "JP"
+   },
+   {
+    "name": "Bell",
+    "pays": [
+     [
+      3,
+      12
+     ],
+     [
+      4,
+      40
+     ],
+     [
+      5,
+      150
+     ]
+    ],
+    "sym": "BL"
+   },
+   {
+    "name": "Dice",
+    "pays": [
+     [
+      3,
+      7
+     ],
+     [
+      4,
+      20
+     ],
+     [
+      5,
+      80
+     ]
+    ],
+    "sym": "DC"
+   },
+   {
+    "name": "Chip",
+    "pays": [
+     [
+      3,
+      7
+     ],
+     [
+      4,
+      16
+     ],
+     [
+      5,
+      50
+     ]
+    ],
+    "sym": "CN"
+   }
+  ],
+  "scatter": null,
+  "wild": "NE",
+  "wildName": "Neon Wild"
+ },
+ "neon": {
+  "jackpot": null,
+  "lines": 5,
+  "name": "NEON SEVENS",
+  "reels": 3,
+  "rows": [
+   {
+    "name": "Crystal Wild",
+    "pays": [
+     [
+      3,
+      250
+     ]
+    ],
+    "sym": "WD"
+   },
+   {
+    "name": "Seven",
+    "pays": [
+     [
+      3,
+      100
+     ]
+    ],
+    "sym": "S7"
+   },
+   {
+    "name": "Triple Bar",
+    "pays": [
+     [
+      3,
+      50
+     ]
+    ],
+    "sym": "B3"
+   },
+   {
+    "name": "Double Bar",
+    "pays": [
+     [
+      3,
+      25
+     ]
+    ],
+    "sym": "B2"
+   },
+   {
+    "name": "Bar",
+    "pays": [
+     [
+      3,
+      12
+     ]
+    ],
+    "sym": "BR"
+   },
+   {
+    "name": "Cherry",
+    "pays": [
+     [
+      2,
+      2
+     ],
+     [
+      3,
+      12
+     ]
+    ],
+    "sym": "CH"
+   }
+  ],
+  "scatter": null,
+  "wild": "WD",
+  "wildName": "Crystal Wild"
+ }
+}

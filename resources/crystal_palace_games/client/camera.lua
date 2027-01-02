@@ -1,19 +1,21 @@
 -- Crystal Palace table games (client): the table cameras. Seated, the view leaves the player's head for a shot of the
--- felt, GTA style: "seat" (over your shoulder), "table" (from above, your side at the bottom), "dealer" (across from
--- you), "wide" (the whole table and its players) and "free" (drag with the mouse to turn round the table, the wheel to
--- come closer). V (or the camera button) cycles them. Roulette's wheel and craps' dice take the shot while they roll
--- and give it back. Every switch blends; standing up blends back to the player's own view.
+-- felt: "seat" (your own eyes over your hands -- r45: shared/rails.lua has every seat's, found so that all you play with is in the
+-- picture), "table" (from above, your side at the bottom; the pool table from its head end, under the lamp; a slot machine: the glass that
+-- says what pays), "dealer" (across from you) and "wide" (the whole table and its players). V (or the middle mouse button) cycles them.
+-- Roulette's wheel and craps' dice take the shot while they roll and give it back. Every switch blends; standing up blends back to the
+-- player's own view.
 local CC = CasinoClient
-local D = CasinoData
+local D, RL = CasinoData, CasinoRails
 local M = {}
 CC.cam = M
 local log = CC.log
 
 local CAM = Open77.camera
-local MODES = { "seat", "table", "dealer", "wide", "free" }
+local MODES = { "seat", "table", "dealer", "wide" }
 local cur = { id = nil, mode = "seat", user = "seat", def = nil, seat = nil, auto = nil }
 local old = {}            -- cameras blended away from: { id, at }
-local orbitS = nil        -- the free camera: { yaw, pitch, dist, centre }
+local movingTill = 0      -- a blend is under way until then
+local lens = nil          -- "height" or "width": what a camera's angle means in this game (found out at the first sitting)
 local failures = 0
 
 local function V(x, y, z)
@@ -38,31 +40,36 @@ function M.shot(def, seat, mode)
     dx, dy = dx / L, dy / L                      -- from the seat to the table's middle
     local rx, ry = dy, -dx                       -- to the sitter's right
     local eye = def.z + (SEAT_EYE[s.type] or 1.3)
+    local rail = RL and RL.kinds[def.spots] and (RL.kinds[def.spots][seat] or RL.kinds[def.spots][1])
+    if mode == "seat" and rail and rail.eye then
+        local ex, ey, ez = CC.world(def, rail.eye[1], rail.eye[2], rail.eye[3])
+        local lx, ly, lz = CC.world(def, rail.look[1], rail.look[2], rail.look[3])
+        return V(ex, ey, ez), V(lx, ly, lz), RL.fov[def.spots] or RL.fov.default
+    end
     if def.game == "slots" then
-        -- r36: a slot machine -- "seat" over the player's shoulder onto the screen, "table" the screen close up, "dealer"
-        -- the machine from the side, "wide" the bank
-        if mode == "table" then
-            return V(cx - dx * 0.95, cy - dy * 0.95, cz + 0.08), V(cx, cy, cz), 50
+        -- r45: a slot machine -- "seat" its reels, "table" the glass that says what pays, "dealer" the machine from the side, "wide" the bank
+        if mode == "table" and RL and RL.reels then
+            local p = RL.reels.pays
+            local ex, ey, ez = CC.world(def, p.eye[1], p.eye[2], p.eye[3])
+            local lx, ly, lz = CC.world(def, p.look[1], p.look[2], p.look[3])
+            return V(ex, ey, ez), V(lx, ly, lz), p.fov
         elseif mode == "dealer" then
-            return V(cx - dx * 1.2 + rx * 1.1, cy - dy * 1.2 + ry * 1.1, cz + 0.35), V(cx, cy, cz - 0.1), 56
-        elseif mode == "wide" then
-            return V(s.x - dx * 1.3 - rx * 1.6, s.y - dy * 1.3 - ry * 1.6, eye + 0.9), V(cx, cy, cz - 0.2), 60
+            return V(cx - dx * 1.2 + rx * 1.1, cy - dy * 1.2 + ry * 1.1, cz + 0.45), V(cx, cy, cz + 0.3), 50
         end
-        return V(s.x - dx * 0.45 + rx * 0.18, s.y - dy * 0.45 + ry * 0.18, eye + 0.30), V(cx, cy, cz), 55
+        return V(s.x - dx * 1.3 - rx * 1.6, s.y - dy * 1.3 - ry * 1.6, eye + 0.9), V(cx, cy, cz + 0.1), 52
     end
     if def.game == "pool" then
-        -- r29: pool -- "table" straight down over the felt (the screen's own view), "seat" high over the player's
-        -- shoulder, "dealer" from across, "wide" from a corner
+        -- r45: pool -- every view goes under the lamp (three shades 1.52 m up, a quarter of a metre either side of the middle): "table" along
+        -- the table from its head, "dealer" from across, "wide" from a corner
         local ax, ay = CC.world(def, 1.0, 0.0, 0.0)            -- the table's long axis
-        local lx, ly = ax - cx, ay - cy
+        local lx, ly = ax - def.x, ay - def.y
         if mode == "table" then
-            return V(cx + 0.001, cy + 0.001, cz + 3.25), V(cx, cy, cz), 64
+            -- (beside the lamp's post, which stands 1.95 m out on the middle line)
+            return V(cx - lx * 2.60 - dx * 0.78, cy - ly * 2.60 - dy * 0.78, cz + 0.95), V(cx - lx * 0.10, cy - ly * 0.10, cz), 48
         elseif mode == "dealer" then
-            return V(cx + dx * 2.1, cy + dy * 2.1, cz + 1.55), V(cx - dx * 0.2, cy - dy * 0.2, cz), 60
-        elseif mode == "wide" then
-            return V(cx - lx * 3.2 - dx * 1.6, cy - ly * 3.2 - dy * 1.6, cz + 2.2), V(cx, cy, cz), 58
+            return V(cx + dx * 1.73, cy + dy * 1.73, cz + 1.45), V(cx + dx * 0.2, cy + dy * 0.2, cz - 0.1), 58
         end
-        return V(s.x - dx * 0.55, s.y - dy * 0.55, cz + 1.85), V(cx + dx * 0.35, cy + dy * 0.35, cz), 62
+        return V(cx - lx * 2.5 - dx * 1.6, cy - ly * 2.5 - dy * 1.6, cz + 1.35), V(cx, cy, cz), 50
     end
     local big = def.game == "poker" or def.game == "craps"
     if mode == "table" then
@@ -94,7 +101,8 @@ local function retire(id)
     if id then old[#old + 1] = { id = id, at = CC.now() + 1600 } end
 end
 
-local function go(mode, blendMs)
+local go
+go = function(mode, blendMs)
     if not available() then
         CC.logOnce("nocam", "no Open77.camera in this client: the table is played from the player's own view")
         return false
@@ -102,6 +110,12 @@ local function go(mode, blendMs)
     local def, seat = cur.def, cur.seat
     if not def then return false end
     local pos, look, fov = M.shot(def, seat, mode)
+    -- (the views are made for 16:9; a picture less wide than that -- 16:10, 4:3 -- shows as much to the sides and more above and below)
+    local aspect = CC.felt.aspect()
+    local more = math.max(1, math.min(1.5, 16 / 9 / aspect))
+    if more > 1.001 then fov = math.deg(2 * math.atan(math.tan(math.rad(fov) / 2) * more)) end
+    cur.fov, cur.pos, cur.look = fov, pos, look
+    if lens == "width" then fov = math.deg(2 * math.atan(math.tan(math.rad(fov) / 2) * aspect)) end
     local okC, id, why = pcall(CAM.create, { position = pos, lookAt = look, fov = fov })
     if not okC or not id then
         failures = failures + 1
@@ -117,20 +131,14 @@ local function go(mode, blendMs)
     end
     retire(cur.id)
     cur.id, cur.mode = id, mode
-    if mode == "free" then
-        local cx, cy, cz = CC.world(def, CC.kind(def).center[1], CC.kind(def).center[2], CC.kind(def).felt or 0.8)
-        local px, py, pz = pos.x - cx, pos.y - cy, pos.z - cz
-        local dist = math.sqrt(px * px + py * py + pz * pz)
-        orbitS = { cx = cx, cy = cy, cz = cz, dist = dist, yaw = math.deg(math.atan(py, px)),
-                   pitch = math.deg(math.asin(math.max(-1, math.min(1, pz / math.max(dist, 0.01))))) }
-    end
+    movingTill = CC.now() + (blendMs or 700) + 250
+    M.measure((blendMs or 700) + 300)
     return true
 end
 
 function M.start(def, seat)
     cur.def, cur.seat, cur.auto = def, seat, nil
-    if cur.user == "free" then cur.user = "seat" end
-    if def.game == "pool" and not cur.poolChosen then cur.user = "table" end     -- r29: pool starts from above
+    cur.user = "seat"
     if go(cur.user, 900) then
         log("camera: %s view of %s seat %d", cur.user, def.id, seat)
     end
@@ -142,7 +150,50 @@ function M.stop()
         retire(cur.id)
     end
     cur.id, cur.def, cur.seat, cur.auto = nil, nil, nil, nil
-    orbitS = nil
+end
+
+function M.moving() return cur.def ~= nil and CC.now() < movingTill end
+
+local function project(x, y, z)
+    if type(CAM) ~= "table" or type(CAM.project) ~= "function" then return nil end
+    local ok, p = pcall(CAM.project, { x = x, y = y, z = z })
+    if not ok or type(p) ~= "table" or not tonumber(p.x) or not tonumber(p.y) then return nil end
+    return tonumber(p.x), tonumber(p.y)
+end
+
+--- So many metres upright at x, y, z of a table's frame: how many pixels of the picture.
+function M.px(def, x, y, z, metres)
+    local wx, wy, wz = CC.world(def, x, y, z)
+    local _, a = project(wx, wy, wz - metres / 2)
+    local _, b = project(wx, wy, wz + metres / 2)
+    local _, h = CC.felt.size()
+    return a and b and math.max(8, math.abs(a - b) * h) or nil
+end
+
+--- r45: a camera's angle is the height of its picture in the games seen so far. Should another game take it for the width, the first sitting
+--- notices -- a quarter of a metre beside the middle stands elsewhere than it should -- and every view is made again accordingly.
+function M.measure(after)
+    if lens or cur.measuring then return end
+    cur.measuring = true
+    CC.after(after, function()
+        cur.measuring = nil
+        if lens or not cur.def or CC.now() < movingTill - 200 or not cur.pos then return end
+        local p, l = cur.pos, cur.look
+        local dx, dy, dz = l.x - p.x, l.y - p.y, l.z - p.z
+        local flat, far = math.sqrt(dx * dx + dy * dy), math.sqrt(dx * dx + dy * dy + dz * dz)
+        if flat < 0.05 then return end
+        local rx, ry = dy / flat, -dx / flat
+        local x0, x1 = project(l.x, l.y, l.z), project(l.x + rx * 0.25, l.y + ry * 0.25, l.z)
+        if not x0 or not x1 or math.abs(x0 - 0.5) > 0.03 then
+            CC.logOnce("lens?", "camera: the angle could not be measured (the middle stands at %s)", tostring(x0))
+            return
+        end
+        local t, aspect = math.tan(math.rad(cur.fov) / 2), CC.felt.aspect()
+        local tall, wide, is = 0.25 / (2 * far * t * aspect), 0.25 / (2 * far * t), math.abs(x1 - x0)
+        lens = math.abs(is - tall) <= math.abs(is - wide) and "height" or "width"
+        log("camera: an angle of %.0f is the picture's %s in this game (0.25 m beside the middle: %.4f of the width, %.4f as height, %.4f as width)", cur.fov, lens, is, tall, wide)
+        if lens == "width" then go(cur.auto or cur.user, 500) end
+    end)
 end
 
 function M.mode() return cur.auto or cur.user end
@@ -159,23 +210,8 @@ function M.choose(mode)
     for _, m in ipairs(MODES) do if m == mode then okMode = true end end
     if not okMode then return end
     cur.user = mode
-    if cur.def.game == "pool" then cur.poolChosen = true end
     if cur.auto then return end            -- the wheel or the dice hold the shot; the choice comes after
-    if go(mode, 650) then CC.ui("camera", { mode = mode }) end
-end
-
---- The free camera: dragged (degrees per pixel) and zoomed (the wheel).
-function M.orbit(dx, dy, zoom)
-    if cur.mode ~= "free" or not orbitS or not cur.id then return end
-    local o = orbitS
-    o.yaw = o.yaw - dx * 0.25
-    o.pitch = math.max(8, math.min(80, o.pitch + dy * 0.2))
-    o.dist = math.max(1.0, math.min(6.0, o.dist * (1 + zoom * 0.1)))
-    local p, y = math.rad(o.pitch), math.rad(o.yaw)
-    local x = o.cx + o.dist * math.cos(p) * math.cos(y)
-    local yy = o.cy + o.dist * math.cos(p) * math.sin(y)
-    local z = o.cz + o.dist * math.sin(p)
-    pcall(CAM.setTransform, cur.id, V(x, yy, z))
+    go(mode, 650)
 end
 
 --- The game's moments take the shot: roulette's spin, craps' roll.
@@ -184,7 +220,7 @@ function M.onState(v)
     local want = nil
     if v.game == "roulette" and v.phase == "spinning" then want = "wheel" end
     if v.game == "craps" and v.phase == "rolling" then want = "dice" end
-    if want and cur.auto ~= want and cur.user ~= "free" then
+    if want and cur.auto ~= want then
         cur.auto = want
         go(want, 800)
     elseif not want and cur.auto then

@@ -118,8 +118,8 @@ end
 
 ---The surfaces that are SCREENS, in creation order.
 ---
----The resource also creates one page of its own -- the remote panel -- at start,
----and it is not a screen: every "a set materialised a page" assertion below counts
+---The resource also creates one page of its own -- the remote panel -- when it is
+---asked for, and it is not a screen: every "a set materialised a page" assertion below counts
 ---these, or the panel would be read as a television and the counts would be wrong
 ---in a way that only ever passes.
 local function tvPages()
@@ -379,7 +379,20 @@ check(binds[1] ~= nil and binds[1].page == tvPage,
 -- silently stopped capping, which no other assertion here would notice.
 check(tvPage ~= nil and tvPage.options.maxDeviceScale == 1.5,
     "a television caps how densely its page is rasterised")
+-- crystal_palace (r45): the panel's page is made when the panel is first asked for
+check(panelPage() == nil, "no page for the remote panel while nobody asked for it")
+handlers["open77:media:remote:toggle"]()
 local remotePage = panelPage()
+check(remotePage ~= nil and remotePage.focus[1] == true, "asked for: its page is made, and takes the pointer and the keyboard")
+if remotePage ~= nil then
+    remotePage.focus = nil
+    remotePage.events["remote:ready"]()
+    check(type(remotePage.focus) == "table" and remotePage.focus[1] == true and lastSent(remotePage, "remote:state").open == true,
+        "its document up: it is given the caret again, and told that it is open")
+    handlers["open77:media:remote:toggle"]()
+    check(remotePage.focus[1] == false and lastSent(remotePage, "remote:state").open == false, "and closed by the same way")
+    remotePage.focusCount = 0
+end
 check(remotePage ~= nil and remotePage.options.maxDeviceScale == nil,
     "and the remote panel, which is a viewport page, is left at its own density")
 
@@ -1636,8 +1649,17 @@ _G.TriggerServerEvent = function() end
 -- behind it. Each still gets F5, from the registry, and says why in the log.
 -- =============================================================================
 
+---The panel's newest page (crystal_palace r45: made when the panel is asked for).
+local function freshPanel()
+    local fresh = nil
+    for _, page in ipairs(pages) do
+        if page.options.entry == "web/remote.html" then fresh = page end
+    end
+    return fresh
+end
+
 ---Loads the client half again, into fresh handlers and threads, and starts it.
----@return table|nil the panel it created
+---@return table|nil the newest panel page there is
 ---@return table every line it printed
 local function restartClient()
     for name in pairs(handlers) do handlers[name] = nil end
@@ -1652,11 +1674,7 @@ local function restartClient()
     end)
     _G.print = realPrintRestart
     check(okStart, "the client half starts again: " .. tostring(startError))
-    local fresh = nil
-    for _, page in ipairs(pages) do
-        if page.options.entry == "web/remote.html" then fresh = page end
-    end
-    return fresh, lines
+    return freshPanel(), lines
 end
 
 local function printedLine(lines, text)
@@ -1677,6 +1695,8 @@ check(printedLine(refusedLines, "permission_denied:input.actions"),
     "and says why, in the host's own words")
 check(mappings["media.remote"] ~= nil and mappings["media.remote"].handler() == true,
     "the registered key toggles the panel")
+check(freshPanel() ~= refusedPanel, "and its page is made for it")
+refusedPanel = freshPanel()
 if refusedPanel ~= nil then
     local refusedState = lastSent(refusedPanel, "remote:state") or {}
     check(refusedState.open == true and refusedState.key == "F5", "which names the registry's key")
@@ -1716,5 +1736,31 @@ check(mappings["media.remote"] ~= nil and mappings["media.remote"].key == "F5",
     "a resource missing shared/keys.lua still opens its panel with F5")
 check(printedLine(bareLines, "shared/keys.lua"), "and names the file that did not arrive")
 Open77MediaKeys = keysTable
+
+-- crystal_palace (r45): the panel's page goes half a minute after the panel closed, and comes again with the next opening
+local clockMs = 1000000
+_G.GetGameTimer = function() return clockMs end
+restartClient()
+handlers["open77:media:remote:toggle"]()
+local kept = freshPanel()
+kept.events["remote:ready"]()
+handlers["open77:media:catalogue"]({ { id = "tv.16x9", label = "Television" } })
+clockMs = clockMs + 120000
+pcall(threads[1])
+check(kept.destroyed ~= true, "an open panel keeps its page")
+handlers["open77:media:remote:toggle"]()
+clockMs = clockMs + 29000
+pcall(threads[1])
+check(kept.destroyed ~= true, "a closed one waits half a minute for the next opening")
+clockMs = clockMs + 1500
+pcall(threads[1])
+check(kept.destroyed == true, "and then its page is destroyed")
+handlers["open77:media:remote:key"]({ choose = true })
+local again = freshPanel()
+check(again ~= kept and lastSent(again, "remote:chooseKey") == nil, "opened again: a new page; nothing but its state is sent before its document runs")
+again.events["remote:ready"]()
+check(lastSent(again, "remote:chooseKey") ~= nil and lastSent(again, "remote:catalogue") ~= nil and lastSent(again, "remote:state").open == true,
+    "and then the state, the catalogue and the key chooser it was opened for")
+_G.GetGameTimer = nil
 
 _G.TestResult = { passed = passed, failed = #failures, failures = failures }

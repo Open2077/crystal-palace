@@ -16,8 +16,10 @@
 -- backs. Docked it lies in its dock (pitch 0), and its cabin is the docked cabin of the world: the two coincide.
 --   up:    0 lift-off .. 32 s into the clouds (JUMP: from over the city to orbit) .. 83 s docked
 --   down:  0 undocked .. 39 s the entry (JUMP: from orbit to over the city) .. 70 s down on the mount
+-- r45: the city sees more of it than its riders do over the city (RK.seen): on up through the clouds until it is a spark eleven
+-- kilometres high, and down from there.
 local L = CrystalPalace.layout and CrystalPalace.layout.rocket
-local RK = { VERSION = "1.0.1", ok = type(L) == "table" and type(L.cabin) == "table" }
+local RK = { VERSION = "1.2.0", ok = type(L) == "table" and type(L.cabin) == "table" }
 CrystalPalace.rocket = RK
 
 local rad, deg, sin, cos, sqrt, abs, max, min, floor = math.rad, math.deg, math.sin, math.cos, math.sqrt, math.abs, math.max, math.min, math.floor
@@ -31,7 +33,16 @@ RK.CLIMB = { V = 220.0, T = 31.0, P = 1.4, PITCH0 = 7.0, PITCH1 = 33.0, PITCH = 
 RK.IN = { A = 0.7245, P = 2.15, TAU = 51.0, STRAIGHT = 800.0, R = 520.0, RAMP = 260.0, HIGH = 420.0, HIGH0 = 600.0, HIGH1 = 3100.0,
           ROLL = 12.0, TURN = 5.0, SHADE0 = 18.0, SHADE1 = 14.5 }
 RK.OUT = { V = 45.0, T = 16.0, FLIP0 = 13.0, FLIP1 = 31.0, BURN = 27.0, ACC = 14.0, SHADE0 = 12.3, SHADE1 = 15.3 }
+-- r45 (the owner's issue #4: "remove any objects/collision props in the shuttles path"): a ship lies in dock 1 of the world already,
+-- and the flying cabin slid through its cabin, seat by seat, for the last six seconds -- and out through it again on the way
+-- down. Now, as long as the window shades are shut, the cabin stands in the dock: from BERTH.up seconds before the docking, and
+-- until BERTH.down seconds after the undocking. Nothing outside can be seen then; the strip's words, the sounds and the shaking go on
+-- as if it still flew. The flying ship is never nearer to the docked one than 50 m (up), 14 m (down).
+RK.BERTH = { up = 14.3, down = 12.0 }
+RK.LAMPS_S = 3.5                       -- the flying cabin's own lamps go out this long after it stands in the dock
 RK.LAND_FROM = 31.0                    -- the fall back takes the climb's way from this second of it, backwards
+RK.SEEN_S = 62.0                       -- r45: from the ground a ship is seen this long after its lift-off, and this long before its landing
+RK.ASIDE = 260.0                       -- ... ships in the sky together fly this far beside each other (m)
 RK.T1 = { up = RK.JUMP.up + RK.IN.TAU, down = RK.JUMP.down + RK.LAND_FROM }
 
 -- ------------------------------------------------------------------ small things
@@ -123,7 +134,8 @@ end
 
 -- ------------------------------------------------------------------ over the city: the climb (and the fall back, backwards)
 -- The ship flies along its nose: its pace a power of the time (it hangs over the mount a moment, then goes), straight up at
--- first, then over towards PAD.heading, its right side down to the city. Summed up once, every 0.05 s.
+-- first, then over towards PAD.heading, its right side down to the city. Summed up once, every 0.05 s -- as far as the city
+-- sees it (r45).
 local CL = { dt = 0.05, x = {}, y = {}, z = {} }
 local function climbTurn(t)
     local C = RK.CLIMB
@@ -138,7 +150,7 @@ do
     -- the cabin over the mount: ALONG up the ship, BELOW towards where it tips over
     local x, y, z = P.x + BELOW * ch, P.y + BELOW * sh, P.z + ALONG
     CL.x[0], CL.y[0], CL.z[0] = x, y, z
-    CL.n = floor((RK.CLIMB.T + 3.0) / CL.dt)
+    CL.n = floor((RK.SEEN_S + 1.0) / CL.dt)
     for i = 1, CL.n do
         local t = (i - 0.5) * CL.dt
         local v, a = climbPace(t) * CL.dt, rad((climbTurn(t)))
@@ -254,9 +266,10 @@ end
 -- ------------------------------------------------------------------ the ride
 --- the ship at t seconds from its departure (dir "up": the lift-off; "down": the undocking): x, y, z (the cabin's origin), yaw,
 --- pitch, roll; place ("city" | "space"); state ("pad" | "climb" | "in" | "docked" | "out" | "fall"); v (m/s); alt (m over the
---- city) or togo (m to the dock); shades and hatch (0 shut .. 1 open); fire (0..1: the engines); shake (0..1)
+--- city) or togo (m to the dock); berthed (in the dock behind its shut shades while v and togo go on: RK.BERTH); shades and hatch
+--- (0 shut .. 1 open); fire (0..1: the engines); shake (0..1); lamps (the flying cabin's own are on)
 function RK.at(dir, t)
-    local p = { t = t, dir = dir, shades = 1.0, hatch = 0.0, fire = 0.0, shake = 0.0 }
+    local p = { t = t, dir = dir, shades = 1.0, hatch = 0.0, fire = 0.0, shake = 0.0, lamps = true }
     if dir == "up" then
         if t < RK.JUMP.up then
             p.place, p.state = "city", t < 0 and "pad" or "climb"
@@ -268,18 +281,28 @@ function RK.at(dir, t)
             local tau = RK.T1.up - t
             p.place, p.state = "space", tau > 0 and "in" or "docked"
             p.x, p.y, p.z, p.yaw, p.pitch, p.roll, p.v, p.togo = inAt(tau)
+            if tau < RK.BERTH.up then
+                p.berthed = true
+                p.x, p.y, p.z, p.yaw, p.pitch, p.roll = inAt(0.0)
+            end
             p.shades = ss((tau - RK.IN.SHADE1) / (RK.IN.SHADE0 - RK.IN.SHADE1))
             p.hatch = ss((-tau - 1.0) / 1.4)
             p.shake = 0.28 * (1.0 - ss((t - RK.JUMP.up) / 3.0)) + (tau <= 0 and 0.5 * math.exp(3.0 * tau) or 0.05 * ss((14.0 - tau) / 3.0))
             p.fire = 0.0
+            p.lamps = tau > RK.BERTH.up - RK.LAMPS_S         -- (by then the docked cabin round it is there, with lamps of its own)
         end
     elseif t < RK.JUMP.down then
         p.place, p.state = "space", t < 0 and "docked" or "out"
         p.x, p.y, p.z, p.yaw, p.pitch, p.roll, p.v = outAt(t)
         p.togo = sqrt((p.x - DOCK.x) ^ 2 + (p.y - DOCK.y) ^ 2 + (p.z - DOCK.z) ^ 2)
+        if t < RK.BERTH.down then
+            p.berthed = true
+            p.x, p.y, p.z, p.yaw, p.pitch, p.roll = outAt(0.0)
+        end
         p.shades = ss((t - RK.OUT.SHADE0) / (RK.OUT.SHADE1 - RK.OUT.SHADE0))
         p.hatch = 1.0 - ss((t + 8.0) / 1.4)
         p.fire = ss((t - RK.OUT.BURN) / 2.0)
+        p.lamps = t >= RK.BERTH.down
         p.shake = (t >= 0 and 0.45 * math.exp(-3.0 * t) or 0.0) + 0.3 * p.fire + 0.7 * ss((t - 35.5) / 3.0)
     else
         local tc = RK.LAND_FROM - (t - RK.JUMP.down)          -- the climb's second whose place this is
@@ -288,6 +311,26 @@ function RK.at(dir, t)
         p.alt = p.z - RK.GROUND - ALONG
         p.fire = tc > 0 and ss((19.0 - tc) / 1.5) or 1.0 - ss(-tc / 0.7)
         p.shake = tc > 0 and (0.7 - 0.45 * ss((RK.LAND_FROM - tc) / 4.0) + 0.55 * p.fire) or 0.8 * math.exp(4.0 * tc)
+    end
+    return p
+end
+
+--- r45: the ship as the city sees it, a pose as RK.at's. way: "up", s seconds after the lift-off (before it: negative); "down", s seconds
+--- before the touch-down (after it: negative). aside: its lane, 0 the riders' way, 1 RK.ASIDE to the left of it, -1 to the right
+function RK.seen(way, s, aside)
+    local p = { t = s, dir = way, place = "city", shades = 1.0, hatch = 0.0, shake = 0.0, lamps = true }
+    p.x, p.y, p.z, p.yaw, p.pitch, p.roll, p.v = climbAt(s)
+    p.alt = p.z - RK.GROUND - ALONG
+    if way == "down" then
+        p.state = s > 0 and "fall" or "pad"
+        p.fire = s > 0 and ss((19.0 - s) / 1.5) or 1.0 - ss(-s / 0.7)
+    else
+        p.state = s < 0 and "pad" or "climb"
+        p.fire = ss((s + 3.0) / 2.6)
+    end
+    if (aside or 0) ~= 0 then
+        local h, d = rad(RK.PAD.heading), RK.ASIDE * aside * ss((s - 5.0) / 18.0)
+        p.x, p.y = p.x - sin(h) * d, p.y + cos(h) * d
     end
     return p
 end

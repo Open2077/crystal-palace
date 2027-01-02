@@ -19,6 +19,8 @@ placed by the generator and by each game (SEATS).
   cp_shuttle_leaf    one leaf of the cabin's inner hatch (the portal's two halves: the other turned round); both faces alike
   cp_rocket_flame    the three engines' fire, in the ROCKET's frame (the game's orbital_air_rocket_basic_01.ent: z along the
                      ship, its foot at 0): turned by a third of a turn it fits again, so it flickers by turning
+  cp_ship_lamp_red   (r45) a lamp on the rocket's hull, a metre and a half long, to be seen from far: its glass towards +y (the way it
+  cp_ship_lamp_white shines), its base behind; generator/entities/make_parts.py sets them on the ship
 Deterministic.
 """
 import io
@@ -388,7 +390,29 @@ def flame():
     return m
 
 
-MODELS = {"cp_shuttle_cabin": cabin, "cp_shuttle_shades": shades, "cp_shuttle_leaf": leaf, "cp_rocket_flame": flame}
+LAMP_RED = Material("ship_lamp_red", (1.0, 0.06, 0.04), rough=0.4, emissive=(1.0, 0.05, 0.03))
+LAMP_WHITE = Material("ship_lamp_white", (1.0, 0.96, 0.9), rough=0.4, emissive=(1.0, 0.94, 0.86))
+
+
+def ship_lamp(name, glass):
+    """A bulkhead lamp: a dark round base with a collar, and the glass as a rounded cylinder along +y."""
+    m = Mesh(name)
+    def lathe(mat, prof, n=20):
+        pos = np.array([(r * math.cos(2 * math.pi * i / n), y, r * math.sin(2 * math.pi * i / n)) for (y, r) in prof for i in range(n)])
+        tri = []
+        for q in range(len(prof) - 1):
+            for i in range(n):
+                j = (i + 1) % n
+                a, b, c, d = q * n + i, q * n + j, (q + 1) * n + j, (q + 1) * n + i
+                tri += [(a, c, b), (a, d, c)]
+        m.add_smooth(mat, pos, np.array(tri))
+    lathe(DARK, [(-0.35, 0.02), (-0.35, 0.52), (-0.05, 0.58), (0.10, 0.58), (0.10, 0.44)])
+    lathe(glass, [(0.06, 0.42), (0.75, 0.42), (0.98, 0.36), (1.12, 0.22), (1.18, 0.02)])
+    return m
+
+
+MODELS = {"cp_ship_lamp_red": lambda: ship_lamp("cp_ship_lamp_red", LAMP_RED), "cp_ship_lamp_white": lambda: ship_lamp("cp_ship_lamp_white", LAMP_WHITE),
+          "cp_shuttle_cabin": cabin, "cp_shuttle_shades": shades, "cp_shuttle_leaf": leaf, "cp_rocket_flame": flame}
 
 if __name__ == "__main__":
     out = sys.argv[1]

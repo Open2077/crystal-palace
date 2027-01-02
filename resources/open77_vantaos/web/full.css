@@ -1,0 +1,70 @@
+/* open77_vantaos -- web/full.css -- the desktop over the whole screen (full.html): a monitor of its own, drawn round
+   the same 1600x900 page. os.js scales #mon to the player's screen. */
+html.full, html.full body { width: 100vw; height: 100vh; background: transparent; cursor: default; }
+html.full body { opacity: 0; transition: opacity 0.22s ease-out; }
+html.full body.in { opacity: 1; }
+html.full body.bye { opacity: 0; transition: opacity 0.16s ease-in; }
+html.full #room { position: fixed; inset: 0; background: radial-gradient(ellipse at 50% 46%, rgba(20, 4, 9, 0.80), rgba(3, 0, 2, 0.95) 72%); }
+html.full #mon { position: absolute; left: 0; top: 0; width: 1600px; height: 900px; transform-origin: 0 0; }
+html.full #bezel { position: absolute; left: -22px; right: -22px; top: -22px; bottom: -58px; border-radius: 14px; background: linear-gradient(180deg, #1b1c21, #0d0e11 60%, #141519); box-shadow: 0 0 0 1px #2c2d33, inset 0 0 0 1px #000, 0 0 130px rgba(255, 43, 69, 0.26), 0 40px 110px rgba(0, 0, 0, 0.85); }
+html.full #bezel .brand { position: absolute; left: 26px; bottom: 17px; font-size: 19px; font-weight: 700; letter-spacing: 0.34em; color: #6d7078; }
+html.full #bezel .brand i { font-style: normal; color: var(--red); }
+html.full #bezel .led { position: absolute; right: 190px; bottom: 24px; width: 7px; height: 7px; border-radius: 50%; background: var(--red); box-shadow: 0 0 10px var(--red); }
+html.full #role { position: absolute; left: 260px; right: 260px; bottom: 15px; text-align: center; font-size: 19px; letter-spacing: 0.1em; color: #9aa0aa; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html.full #role b { color: var(--cyan); }
+html.full #leave { position: absolute; right: 20px; bottom: 9px; height: 38px; padding: 0 8px 0 16px; display: flex; align-items: center; gap: 12px; border: 1px solid #34363d; border-radius: 6px; background: #191a1f; color: #b9bdc6; font-size: 17px; font-weight: 600; letter-spacing: 0.14em; cursor: pointer; }
+html.full #leave:hover { background: var(--red); color: #1a0408; border-color: var(--red); }
+html.full #leave kbd { font: 600 14px var(--mono); padding: 4px 8px; border-radius: 4px; background: rgba(0, 0, 0, 0.4); color: inherit; letter-spacing: 0; }
+html.full #screen { border-radius: 4px; cursor: none; }
+html.full #glass { position: absolute; inset: 0; z-index: 70; pointer-events: none; border-radius: 4px; box-shadow: inset 0 0 90px rgba(0, 0, 0, 0.55); background: linear-gradient(118deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.012) 26%, transparent 27%); }
+html.full #cursor { position: absolute; }
+/* who only watches has a pointer of their own (the operator's is drawn in the picture) */
+html.full body.viewer #screen, html.full body.viewer #screen * { cursor: pointer !important; }
+html.full #standby .hint { font-size: 22px; }
+
+/* the palace's program */
+.pal { height: 100%; display: flex; flex-direction: column; }
+.pal .tabs { display: flex; gap: 2px; align-items: center; padding: 8px 12px 0; border-bottom: 1px solid var(--red2); }
+.pal .tabs button { height: 34px; padding: 0 20px; border: 1px solid var(--red-dim); border-bottom: 0; background: rgba(0, 0, 0, 0.3); color: var(--muted); font-size: 15px; font-weight: 600; letter-spacing: 0.14em; }
+.pal .tabs button.on { background: var(--red2); color: #ffe9ec; border-color: var(--red); }
+.pal .tabs button:hover { color: var(--cyan); }
+.pal .grow { flex: 1; }
+.pal .live { font-family: var(--mono); font-size: 14px; color: var(--muted); letter-spacing: 0.06em; }
+.pal .live i, .pal .st i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; background: var(--green); box-shadow: 0 0 8px var(--green); }
+.pal .live b { color: var(--cyan); }
+.pal .red, .pal .live b.red { color: var(--red); }
+.pal .gr { color: var(--green); }
+.pal .mu { color: var(--muted); font-size: 16px; margin: 18px 4px; }
+.pal .pane { flex: 1; min-height: 0; padding: 14px; }
+.pal .pane.cams { display: flex; flex-direction: column; gap: 12px; }
+.pal .big { display: flex; gap: 18px; flex: 1; min-height: 0; }
+.pal .pic { flex: none; height: 100%; aspect-ratio: 16 / 9; background: #0a0204 center / cover; border: 1px solid var(--red2); box-shadow: inset 0 0 60px rgba(0, 0, 0, 0.7); position: relative; }
+.pal .pic::after { content: "REC"; position: absolute; right: 14px; top: 10px; font: 600 14px var(--mono); color: var(--red); letter-spacing: 0.1em; animation: breathe 1.6s steps(2) infinite; }
+.pal .info { flex: 1; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.pal .info .id { font-family: var(--mono); font-size: 15px; color: var(--red); }
+.pal .info .nm { font-size: 26px; font-weight: 600; color: var(--text); line-height: 1.1; }
+.pal .info .ar { font-size: 16px; color: var(--muted); }
+.pal .info .st { font-family: var(--mono); font-size: 14px; color: var(--green); margin-top: 8px; }
+.pal .info .watch { margin-top: auto; height: 46px; white-space: nowrap; border: 1px solid var(--cyan); background: var(--cyan-dim); color: var(--cyan); font-size: 16px; font-weight: 700; letter-spacing: 0.1em; padding: 0 6px; }
+.pal .info .watch:hover:not(:disabled) { background: var(--cyan); color: #06181a; box-shadow: 0 0 22px var(--cyan-glow); }
+.pal .info .watch:disabled { opacity: 0.35; }
+.pal .info .ht { font-size: 13px; color: var(--muted); }
+.pal .thumbs { flex: none; display: grid; grid-template-columns: repeat(10, 1fr); gap: 6px; }
+.pal .th { aspect-ratio: 16 / 9; background: #0a0204 center / cover; border: 1px solid var(--red-dim); position: relative; filter: brightness(0.75); }
+.pal .th span { position: absolute; left: 4px; top: 2px; font: 600 11px var(--mono); color: #fff; text-shadow: 0 0 4px #000; }
+.pal .th:hover, .pal .th.on { border-color: var(--cyan); filter: none; box-shadow: 0 0 12px var(--cyan-glow); }
+.pal .pane.station { display: flex; gap: 20px; }
+.pal .draw { flex: none; width: 372px; }
+.pal .draw svg { overflow: visible; }
+.pal .lvls { flex: 1; padding-right: 8px; }
+.pal h4 { margin: 4px 0 8px; font-size: 14px; letter-spacing: 0.22em; color: var(--red); }
+.pal .sec { border-left: 2px solid var(--cyan2); padding: 4px 0 4px 12px; margin-bottom: 8px; }
+.pal .sec div { display: flex; justify-content: space-between; font-size: 17px; }
+.pal .sec p { margin: 2px 0 0; font-family: var(--mono); font-size: 13px; color: var(--muted); word-break: break-word; }
+.pal .sec.red { border-color: var(--red); }
+.pal .lv { display: flex; justify-content: space-between; padding: 7px 10px; font-size: 16px; border-bottom: 1px solid var(--red-dim); }
+.pal .lv.on, .pal .lv:hover { background: var(--cyan-dim); color: var(--cyan); }
+.pal .lv b { color: var(--amber); }
+.pal table { width: 100%; border-collapse: collapse; font-size: 16px; }
+.pal th { text-align: left; font-size: 13px; letter-spacing: 0.16em; color: var(--red); padding: 8px 10px; border-bottom: 1px solid var(--red2); }
+.pal td { padding: 9px 10px; border-bottom: 1px solid var(--red-dim); }

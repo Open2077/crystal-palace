@@ -3,6 +3,8 @@
 -- the Head Admin Dome's monitoring office -- and this draws it on the right of the screen with NativeUI (ui/monitor.rml;
 -- Open77 clients from op77.212). A game without NativeUI tells the server, which sends the list as a notification
 -- instead. r28: at a Sky Port checkpoint desk too, and the panel lists the checkpoints' latest scans over the sectors.
+-- r45: no panel over the screen while somebody sits at a VANTA//OS console (it lay over the desktop): there the list goes
+-- to the console's own palace program (the event open77_vantaos:palace).
 -- Logged as [crystal_palace] monitor: in the game's Open77 log.
 local DOC = "ui/monitor.rml"
 
@@ -48,8 +50,34 @@ local function ensure()
     return true
 end
 
+local sitting = false       -- at a console
+local function hidePanel(why)
+    if ui and shown then
+        local ok, err = pcall(function() ui:hide() end)
+        if not ok then log("hiding the panel failed: %s", tostring(err)) end
+        log("the panel stands back (%s)", why)
+    end
+    shown = false
+end
+
+AddEventHandler("open77_vantaos:sat", function(console, on)
+    sitting = on == true
+    log("%s the console %s", sitting and "at" or "up from", tostring(console))
+    TriggerServerEvent("crystal_palace:monitor:console", sitting)
+    if sitting then hidePanel("the console has the screen") else TriggerEvent("open77_vantaos:palace", nil) end
+end)
+
 RegisterNetEvent("crystal_palace:monitor", function(m)
     if type(m) ~= "table" then return end
+    if m.on ~= false and sitting then
+        TriggerEvent("open77_vantaos:palace", {
+            at = tostring(m.at or ""), online = tonumber(m.online) or 0, aboard = tonumber(m.aboard) or 0,
+            occupied = tonumber(m.occupied) or 0, alerts = tonumber(m.alerts) or 0,
+            rows = type(m.rows) == "table" and m.rows or {}, scans = type(m.scans) == "table" and m.scans or {},
+        })
+        return
+    end
+    if m.console and not m.panel then return end       -- got up a moment ago: the server's word is on its way
     if m.on == false then
         if ui and shown then
             local ok, err = pcall(function() ui:hide() end)

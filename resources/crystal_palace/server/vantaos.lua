@@ -13,11 +13,15 @@
 -- wall behind the desk, which took the camera (client/cctv.lua stands back at a console now). Here: a console that
 -- already stands is left alone on the second ask at start; every checkMs (60 s) the consoles are counted and a missing
 -- one is put back; who is at them is logged when it changes.
+-- r45 ("security monitor vanta//os still not working"): its screen was a page drawn onto a television's panel, and
+-- Open77 can only do that on game 2.50: on 2.51 the panel stayed black. Now each desk's three monitors are part of the
+-- world, always lit (generator/models/m_vanta.py), the console is placed as a `desk`, and E opens the desktop over the
+-- whole screen -- on every game version.
 local cfg = CrystalPalace.config
 local vcfg = cfg.vantaos or {}
 local log, notify = CrystalPalace.log, CrystalPalace.notify
 local L = CrystalPalace.layout or {}
-local VERSION = "0.41.0"
+local VERSION = "0.45.0"
 local RES = vcfg.resource or "open77_vantaos"
 local STATIONS = (type(L.vantaos) == "table" and L.vantaos.stations) or {}
 local enabled = vcfg.enabled ~= false and #STATIONS > 0
@@ -58,7 +62,7 @@ local function standing()
         local e = have[s.id]
         local p = e and type(e.position) == "table" and e.position or nil
         if p and math.abs((p.x or 0) - s.x) < 0.05 and math.abs((p.y or 0) - s.y) < 0.05 and math.abs((p.z or 0) - s.z) < 0.05
-            and math.abs((((tonumber(e.yaw) or 0) - s.yaw + 180) % 360) - 180) < 0.5 then
+            and math.abs((((tonumber(e.yaw) or 0) - s.yaw + 180) % 360) - 180) < 0.5 and e.desk == true then
             out[s.id] = e
         end
     end
@@ -87,7 +91,7 @@ local function placeAll(why)
             placed[s.id] = true
             n, same = n + 1, same + 1
         else
-            local id, err = call("place", { id = s.id, position = { x = s.x, y = s.y, z = s.z }, yaw = s.yaw, bucket = cfg.bucket })
+            local id, err = call("place", { id = s.id, position = { x = s.x, y = s.y, z = s.z }, yaw = s.yaw, bucket = cfg.bucket, desk = true })
             if id then
                 placed[s.id] = true
                 n = n + 1
@@ -105,6 +109,13 @@ local function placeAll(why)
     return n
 end
 CrystalPalace.vantaosPlace = placeAll
+
+--- r45: do consoles stand here? (server/monitor.lua: their desks show the staff's list on the console, not over the screen)
+function CrystalPalace.vantaosRunning()
+    if not enabled or not next(placed) then return false end
+    local st = state()
+    return st == "running" or st == "started"
+end
 
 AddEventHandler("onResourceStart", function(name)
     if name == RES then

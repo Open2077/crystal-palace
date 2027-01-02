@@ -6,9 +6,13 @@
 -- up); then the flight itself: the rocket ride, seen from inside (r42: client/rocket.lua, which the server starts). A game that
 -- cannot fly it is taken aboard a shuttle docked at the palace straight away and sat down there (E stands up). Logged as
 -- "[crystal_palace] flights: ..." in the game's Open77 log: every step, every refusal; /cp_flights_client prints the state.
-local VERSION = "0.42.1"
+local VERSION = "0.45.0"
 local SCAN_MS = 300
 local REACH = 2.6
+-- r45: the page is there only while it is used (every full-screen page keeps pictures as big as the screen in the graphics
+-- card's memory): it goes this long after the menu closed, and one that has not said it is ready in time is given up
+local LINGER_MS = 20000
+local READY_MS = 10000
 local AN = type(Open77) == "table" and Open77.anchors or nil
 local S = { desk = nil, prompt = nil, page = nil, ready = false, queue = {}, why = nil, open = false, asks = 0, lastAsk = -10000,
             stage = nil, n = nil, launches = 0 }
@@ -58,14 +62,29 @@ local function focus(on, why)
         (ok and res ~= false) and "" or (" -- refused: " .. tostring(ok and reason or res)))
 end
 
+local function dropPage(why)
+    local p = S.page
+    if not p then return end
+    S.page, S.ready, S.queue = nil, false, {}
+    if type(p.destroy) == "function" then pcall(p.destroy, p) end
+    log("the %s page is gone (%s)", "booking", why)
+end
+
 local function close(why)
     if not S.open then return end
     S.open = false
     send("flights:hide", {})
     focus(false, why)
     log("the booking menu closed (%s)", why)
+    S.later()
 end
 S.close = close
+--- Closed: the page waits LINGER_MS for the next menu, then it goes.
+function S.later()
+    local p, n = S.page, (S.closed or 0) + 1
+    S.closed = n
+    if p then SetTimeout(LINGER_MS, function() if S.page == p and S.closed == n and not S.open then dropPage(("closed for %d s"):format(LINGER_MS // 1000)) end end) end
+end
 
 local function makePage()
     if S.page or S.why then return S.page end
@@ -79,11 +98,19 @@ local function makePage()
     local ok, p, why = pcall(make, { entry = "web/flights.html", layer = "menu", width = 1920, height = 1080, fps = 30,
                                      transparent = true, visible = true, zIndex = 6 })
     if not ok or not p then
-        S.why = tostring(ok and why or p)
-        log("the booking page could not be made: %s", S.why)
+        why = tostring(ok and why or p)
+        if why ~= "resource_preparing" then S.why = why end
+        log("the booking page could not be made: %s", why)
         return nil
     end
     S.page = p
+    SetTimeout(READY_MS, function()
+        -- (never the keyboard for a page that does not come)
+        if S.page ~= p or S.ready then return end
+        log("the page has not said it is ready after %d s", READY_MS // 1000)
+        close("the page did not come up")
+        dropPage("it never came up")
+    end)
     local function on(ev, fn)
         pcall(p.on, p, ev, function(payload)
             local okH, err = pcall(fn, type(payload) == "table" and payload or {})

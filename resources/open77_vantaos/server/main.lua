@@ -59,6 +59,7 @@ local function meta(st)
     return {
         id = st.id, x = st.pos.x, y = st.pos.y, z = st.pos.z, yaw = st.yaw,
         panel = st.props.panel or "", body = st.props.body or "", front = frontOf(st),
+        desk = st.desk or nil,      -- Crystal Palace (r45): a desk of the world's own (client/desk.lua)
     }
 end
 
@@ -529,16 +530,19 @@ local function addStation(def)
     if type(st.doc.hack) ~= "table" or st.doc.hack.st == "run" or st.doc.hack.st == "ready" then
         st.doc.hack = { st = "idle", id = 0 }
     end
-    local screenPos = { x = st.pos.x, y = st.pos.y, z = st.pos.z + (cfg.model.raise or 0) }
-    st.props.body = createProp(st, cfg.model.body, screenPos, st.yaw)
-    st.props.panel = createProp(st, cfg.model.panel, screenPos, st.yaw)
-    for _, d in ipairs(cfg.decor or {}) do
-        local id = createProp(st, d.model, rotate(st, d.offset or {}), st.yaw + (d.yaw or 0))
-        if id then st.decor[#st.decor + 1] = id end
+    st.desk = def.desk == true      -- Crystal Palace (r45): its monitors are the world's; nothing to put up here
+    if not st.desk then
+        local screenPos = { x = st.pos.x, y = st.pos.y, z = st.pos.z + (cfg.model.raise or 0) }
+        st.props.body = createProp(st, cfg.model.body, screenPos, st.yaw)
+        st.props.panel = createProp(st, cfg.model.panel, screenPos, st.yaw)
+        for _, d in ipairs(cfg.decor or {}) do
+            local id = createProp(st, d.model, rotate(st, d.offset or {}), st.yaw + (d.yaw or 0))
+            if id then st.decor[#st.decor + 1] = id end
+        end
     end
     stations[st.id] = st
-    log("console %s at %.1f %.1f %.1f yaw %.0f (panel prop %s)", st.id, st.pos.x, st.pos.y, st.pos.z, st.yaw,
-        tostring(st.props.panel))
+    log("console %s at %.1f %.1f %.1f yaw %.0f (%s)", st.id, st.pos.x, st.pos.y, st.pos.z, st.yaw,
+        st.desk and "on a desk of the world's" or ("panel prop " .. tostring(st.props.panel)))
     return st
 end
 
@@ -778,7 +782,7 @@ exports("remove", function(id) return removeStation(id) end)
 exports("list", function()
     local out = {}
     for id, st in pairs(stations) do
-        out[#out + 1] = { id = id, position = st.pos, yaw = st.yaw, operator = st.ctl.op, viewers = (function()
+        out[#out + 1] = { id = id, position = st.pos, yaw = st.yaw, desk = st.desk, operator = st.ctl.op, viewers = (function()
             local n = 0 for _ in pairs(st.subs) do n = n + 1 end return n end)() }
     end
     return out

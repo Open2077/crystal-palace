@@ -1,13 +1,13 @@
 -- crystal_palace_games client: POOL (r29), the game side of 8-ball against stand-ins for Open77's client APIs.
 -- Run by run_tests.py after harness.lua with shared/tables.lua, rules.lua, config.lua, pool.lua and the client scripts.
 -- STATES holds real views the server code sent the two players at table P01 (tests/pool_states.json, made by
--- pool_states.py): the prompt, the camera above the felt, the 16 balls on the felt, this player's cue moving with the
--- screen's aim at once, the other's cue sliding to the server's aim, the break replayed from the server's segments
+-- pool_states.py): the prompt, the view under the lamp, the 16 balls on the felt, the cue ball in the hand, this player's cue
+-- following the pointer at once (r45: hand_stub.lua's hand), the stroke drawn back and let go, the other's cue sliding to the
+-- server's aim, the break replayed from the server's segments
 -- (ending exactly where the server left the balls, the pocketed ones gone under the felt) and the game over.
 local D, R, cfg = CasinoData, CasinoRules, CasinoConfig
 local ME = { x = 0, y = 0, z = 0 }
 local sent = {}          -- TriggerServerEvent calls
-local page = nil         -- the WebUI stand-in
 local cams, camLog = {}, {}
 local props, propLog = {}, { created = 0, removed = 0, moved = 0 }
 local blocks = {}
@@ -16,17 +16,9 @@ local nextCam, nextProp = 0, 0
 
 function vector3(x, y, z) return { x = x, y = y, z = z } end
 CasinoClient = { frameMs = 16 }      -- the harness's Wait(0) does not move the clock: frames here are 16 ms
-local function newPage(opts)
-    local p = { opts = opts, handlers = {}, sent = {}, focus = { false, false } }
-    function p:on(ev, fn) self.handlers[ev] = fn return #self.sent end
-    function p:send(ev, payload) table.insert(self.sent, { ev = ev, payload = payload, at = H.now }) return true end
-    function p:setFocus(kb, cur) self.focus = { kb, cur } return true end
-    function p:emit(ev, payload) local fn = self.handlers[ev] assert(fn, "no page handler " .. ev) fn(payload or {}) end
-    return p
-end
 Open77 = {
     character = { position = function() return ME.x, ME.y, ME.z end },
-    webui = { create = function(opts) page = newPage(opts) return page end },
+    webui = { create = function() error("r45: no page is made any more") end },
     camera = {
         create = function(o)
             nextCam = nextCam + 1
@@ -64,6 +56,7 @@ Open77 = {
 }
 function RegisterKeyMapping(id, name, key, fn) keys[id] = { key = key, fn = fn } return true, key end
 function TriggerServerEvent(name, payload) sent[#sent + 1] = { name = name, payload = payload, at = H.now } return true end
+HS.install(cams)
 
 local T = {}
 function T.run()
@@ -74,10 +67,6 @@ local function run(ms) H.run(H.now + ms) end
 local function server(ev, payload) H.deliver(ev, 0, payload) run(10) end
 local function lastSent(name, from)
     for i = #sent, (from or 0) + 1, -1 do if sent[i].name == name then return sent[i].payload, i end end
-end
-local function pageSent(ev, from)
-    if not page then return nil end
-    for i = #page.sent, (from or 0) + 1, -1 do if page.sent[i].ev == ev then return page.sent[i].payload, i end end
 end
 local function errors() return H.count("ERROR") + H.count("failed") + H.count("could not") + (H.errors or 0) end
 local function copy(t)
@@ -131,7 +120,6 @@ local function yawDiff(a, b) local d = (a - b) % 360 if d > 180 then d = d - 360
 -- ============================================================================================ start
 run(1700)
 server("cp_games:hello", { version = cfg.version, wallet = { chips = 10000, topup = false, daily = 10000 } })
-page:emit("ui:ready")
 check("r29 pool client: the seven pool tables are in the game's data, P01 with its two standing places",
     P1 and P1.game == "pool" and #P1.seats == 2 and P1.seats[1].type == "stand" and K and K.felt == 0.8 and D.models.pool_cue ~= nil)
 
@@ -165,29 +153,49 @@ for _ in pairs(props) do left2 = left2 + 1 end
 check("r29 pool client: walking on to P01 forgets P02's rack", left2 == 0, left2)
 local watch = lastSent("cp_games:watch", mark)
 check("r29 pool client: near a pool table the game follows it on the server", watch and watch[1] == "P01", watch)
-local hint = pageSent("hint")
-check("r29 pool client: the prompt: E, pick up a cue at Pool (8-ball, no chips), the room", hint and hint.show and hint.kind == "seat" and
-    hint.game == "pool" and hint.title == "Pool" and hint.limits == "8-ball, no chips" and hint.room == "Sky Lounge" and hint.seat == 1, hint)
+local hint = HS.hint()
+check("r29 pool client: the prompt: E, pick up a cue at Pool (8-ball, no chips), the room", hint and hint.what == "Pick up a cue" and hint.where:find("^Pool")
+    and hint.where:find("8%-ball, no chips") and hint.where:find("Sky Lounge"), hint and (hint.what .. " / " .. hint.where))
 mark = #sent
 keys.cp_games_use.fn()
 run(20)
 local ask = lastSent("cp_games:sit", mark)
 check("r29 pool client: E asks the server for that place (no buy-in: pool is played without chips)", ask and ask.table == "P01" and ask.seat == 1 and
-    ask.buyin == nil and pageSent("buyin") == nil, ask)
+    ask.buyin == nil, ask)
 
 -- ============================================================================================ picking up a cue
 server("cp_games:seated", { table = "P01", seat = 1, game = "pool", chips = 10000, posed = true, pose = "stand" })
 run(100)
-local seatedMsg = pageSent("seated")
-check("r29 pool client: seated: the screen is told the table, Pool and its room", seatedMsg and seatedMsg.game == "pool" and seatedMsg.title == "Pool" and
-    seatedMsg.limitsText == "8-ball, no chips", seatedMsg)
 local c = cams[cams.active]
-local cx, cy = CC.world(P1, K.center[1], K.center[2], 0)
-check("r29 pool client: the camera starts straight above the felt (the screen's own view): 3.25 m up, looking at the middle",
-    c and math.abs(c.pos.z - (P1.z + K.felt + 3.25)) < 1e-6 and math.abs(c.pos.x - cx) < 0.01 and math.abs(c.pos.y - cy) < 0.01 and
-    math.abs(c.look.z - (P1.z + K.felt)) < 1e-6 and c.fov == 64, c and { c.pos.z - P1.z, c.fov })
-check("r29 pool client: movement and weapons are held, the screen takes the mouse and the keyboard", blocks.Movement and blocks.Attack and
-    page.focus[1] == true and page.focus[2] == true)
+-- r45: the whole table from the player's own side, and nothing of the lamp (its shades hang 1.52 m up, a quarter of a metre either side of the
+-- middle line, 1.2 m along it) in the way of any place on the cloth
+do
+    local out, lamp = {}, 0
+    for x = -1.35, 1.35, 0.15 do
+        for y = -0.60, 0.60, 0.15 do
+            local wx, wy, wz = CC.world(P1, x, y, K.felt)
+            local s = HS.project(c, { x = wx, y = wy, z = wz })
+            if not s.onScreen then out[#out + 1] = ("%.2f %.2f"):format(x, y) end
+            local ex, ey = toLocal(P1, c.pos.x, c.pos.y)
+            local ez = c.pos.z - P1.z
+            for u = 0, 1, 0.01 do
+                local px, py, pz = ex + (x - ex) * u, ey + (y - ey) * u, ez + (K.felt - ez) * u
+                if pz > 1.51 and pz < 1.80 and math.abs(px) < 1.21 and math.abs(py) < 0.26 then lamp = lamp + 1 break end
+            end
+        end
+    end
+    check("r45 pool client: seated: the whole cloth is in the picture, the lamp is never in the way", #out == 0 and lamp == 0, { table.concat(out, ", "), lamp })
+end
+check("r29 pool client: movement and weapons are held, the mouse and the keys go to the table", blocks.Movement and blocks.Attack and
+    type(HS.doc.focus_) == "table" and HS.doc.focus_.cursor == true)
+--- the hand at a place on the cloth
+local function at(x, y, button)
+    local wx, wy = CC.world(P1, x, y, 0)
+    local ok, why = HS.point({ x = wx, y = wy, z = ZB })
+    run(40)
+    if button then HS.down(button) run(20) HS.up(button) run(40) end
+    return ok ~= nil, why
+end
 
 -- ============================================================================================ the rack
 local vBreak = S["pool my break (ball in hand in the kitchen)"].state
@@ -196,7 +204,8 @@ run(600)
 local inFelt, onFelt, models = true, true, 0
 for n = 0, 15 do
     local p = ballProp(n)
-    if p then
+    if p and n == 0 then models = models + 1          -- (the cue ball is in the hand: below)
+    elseif p then
         models = models + 1
         local lx, ly = toLocal(P1, p.pos.x, p.pos.y)
         local b = viewBall(vBreak, n)
@@ -205,35 +214,90 @@ for n = 0, 15 do
         if math.abs(p.pos.z - ZB) > 1e-6 then onFelt = false end
     end
 end
-check("r29 pool client: the rack: sixteen balls (pool_ball_0 to 15), each where the server put it on the felt, resting on the cloth",
+check("r29 pool client: the rack: sixteen balls (pool_ball_0 to 15), the fifteen where the server put them on the felt, resting on the cloth",
     models == 16 and inFelt and onFelt, { models, inFelt, onFelt })
 check("r29 pool client: no cue on the table before anyone aims", cueProp() == nil)
--- the screen's aim: the cue at once, behind the cue ball, pulled back with the power
+-- r45: the cue ball is in the hand: it goes where the pointer goes, inside the kitchen, and lies down with a click
+check("r45 pool client: the break: the words say what to do", HS.say() and HS.say():find("behind the line") ~= nil, HS.say())
+check("r45 pool client: the cue ball is held over the cloth", ballProp(0) and math.abs(ballProp(0).pos.z - (ZB + 0.03)) < 1e-6, ballProp(0) and ballProp(0).pos.z - ZB)
+at(0.4, 0.1)
+do
+    local lx, ly = toLocal(P1, ballProp(0).pos.x, ballProp(0).pos.y)
+    check("r45 pool client: pointed beyond the line it stays behind it", math.abs(lx - Pl.HEAD_X) < 1e-4 and math.abs(ly - 0.1) < 1e-3, { lx, ly })
+end
 mark = #sent
-page:emit("aim", { table = "P01", angle = 0.5, power = 0.6, spin = 0.2 })
-run(20)
+at(-0.95, 0.06, 0)
+local put_ = lastSent("cp_games:act", mark)
+check("r45 pool client: a click puts it down there and tells the server", put_ and put_.act == "place" and math.abs(put_.x + 0.95) < 1e-3 and math.abs(put_.y - 0.06) < 1e-3
+    and math.abs(ballProp(0).pos.z - ZB) < 1e-6, put_)
+-- the pointer aims: the cue at once, behind the cue ball, along the line to the pointer
+local function cueFrom(x, y, aim)
+    local back = K.ball_r + 0.08 + 0.22 * aim.power
+    local wx, wy = CC.world(P1, x - math.cos(aim.angle) * back, y - math.sin(aim.angle) * back, 0)
+    return wx, wy, (P1.yaw + math.deg(aim.angle)) % 360
+end
+local A1 = math.atan(0.30 - 0.06, 0.40 + 0.95)
+at(0.40, 0.30)
 local cue = cueProp()
-local ex, ey, eyaw = cueExpected(P1, vBreak, { angle = 0.5, power = 0.6 })
-check("r29 pool client: this player's aim (from the screen) puts the cue behind the cue ball at once, along the aim",
-    cue and math.abs(cue.pos.x - ex) < 1e-6 and math.abs(cue.pos.y - ey) < 1e-6 and yawDiff(cue.yaw, eyaw) < 1e-6 and
-    math.abs(cue.pos.z - (ZB + 0.004)) < 1e-6, cue and { cue.pos.x - ex, cue.pos.y - ey, cue.yaw, eyaw })
-local moves0 = cue and cue.moves or 0
-page:emit("aim", { table = "P01", angle = -0.4, power = 0.1, spin = 0 })
-ex, ey, eyaw = cueExpected(P1, vBreak, { angle = -0.4, power = 0.1 })
-check("r29 pool client: ...and moves with every aim on the spot (no slide: one move, already there)",
-    cue and cue.moves == moves0 + 1 and math.abs(cue.pos.x - ex) < 1e-6 and math.abs(cue.pos.y - ey) < 1e-6 and yawDiff(cue.yaw, eyaw) < 1e-6,
-    cue and { cue.moves - moves0 })
+local ex, ey, eyaw = cueFrom(-0.95, 0.06, { angle = A1, power = 0.45 })
+check("r45 pool client: the pointer on the cloth puts the cue behind the cue ball at once, along the line to it",
+    cue and math.abs(cue.pos.x - ex) < 1e-3 and math.abs(cue.pos.y - ey) < 1e-3 and yawDiff(cue.yaw, eyaw) < 0.1, cue and { cue.pos.x - ex, cue.pos.y - ey, cue.yaw, eyaw })
+local A2 = math.atan(0 - 0.06, 0.66 + 0.95)
+at(0.66, 0.0)
+ex, ey, eyaw = cueFrom(-0.95, 0.06, { angle = A2, power = 0.45 })
+check("r45 pool client: ...and moves with it on the spot", math.abs(cue.pos.x - ex) < 1e-3 and math.abs(cue.pos.y - ey) < 1e-3 and yawDiff(cue.yaw, eyaw) < 0.1)
+do  -- the lit line to the first ball, a ring where the cue ball meets it
+    local ring, line = nil, 0
+    for _, p in pairs(props) do if p.model == D.models.aim_ring then ring = p elseif p.model:find("cp_aim_%d") then line = line + 1 end end
+    local cb, list = { x = -0.95, y = 0.06 }, vBreak.pool.balls
+    local far, b = CC.felt.firstHit(list, cb, A2)
+    local lx, ly = 0, 0
+    if ring then lx, ly = toLocal(P1, ring.pos.x, ring.pos.y) end
+    check(("r45 pool client: a lit line to the head ball (%.2f m, ball %s) and a ring where they meet"):format(far, tostring(b and b.n)), ring and line >= 3 and b and
+        math.abs(lx - (cb.x + math.cos(A2) * far)) < 2e-3 and math.abs(ly - (cb.y + math.sin(A2) * far)) < 2e-3, { ring ~= nil, line, lx, ly })
+end
+-- the others hear of the aim, not too often
+do
+    local n0 = #sent
+    for k = 1, 30 do at(0.66, 0.002 * k) end
+    local n = 0
+    for i = n0 + 1, #sent do if sent[i].name == "cp_games:act" and sent[i].payload.act == "aim" then n = n + 1 end end
+    check(("r45 pool client: the server hears the aim (%d times in %.1f s)"):format(n, 30 * 0.04), n >= 3 and n <= 6, n)
+end
+-- the wheel: the tip up (follow), down (draw): the cue goes up and down with it
+at(0.66, 0.0)
+local z0 = cue.pos.z
+HS.wheel(1) HS.wheel(1) run(40)
+check("r45 pool client: two notches of the wheel: 40% follow, the tip higher on the ball", CC.felt.S().pool.spin == 0.4 and cue.pos.z > z0 + 0.003, { CC.felt.S().pool.spin, cue.pos.z - z0 })
+HS.wheel(-1) HS.wheel(-1) run(40)
+-- the stroke: hold, draw back, let go
+mark = #sent
+HS.down(0) run(30)
+local back0 = 0.27                                  -- metres drawn back: 60 % of the half metre
+do local wx, wy = CC.world(P1, 0.66 - math.cos(A2) * back0, 0.0 - math.sin(A2) * back0, 0) HS.point({ x = wx, y = wy, z = ZB }) run(40) end
+ex, ey = cueFrom(-0.95, 0.06, { angle = A2, power = 0.60 })
+check("r45 pool client: held and drawn back 27 cm: the cue goes back with it, 60 % of a stroke, and says so", math.abs(cue.pos.x - ex) < 4e-3 and math.abs(cue.pos.y - ey) < 4e-3
+    and HS.label("^60%%$") ~= nil, { cue.pos.x - ex, cue.pos.y - ey, CC.felt.S().pool.power })
+HS.up(0) run(40)
+local shootAsk = lastSent("cp_games:act", mark)
+check("r45 pool client: let go: the stroke goes to the server -- this way, this hard, from where the cue ball was put down", shootAsk and shootAsk.act == "shoot" and math.abs(shootAsk.angle - A2) < 2e-3
+    and math.abs(shootAsk.power - 0.60) < 0.01 and math.abs(shootAsk.x + 0.95) < 1e-3, shootAsk)
+mark = #sent
+at(0.66, 0.0, 0)
+check("r45 pool client: a click alone is no stroke", lastSent("cp_games:act", mark) == nil or lastSent("cp_games:act", mark).act ~= "shoot")
+ex, ey, eyaw = cueFrom(-0.95, 0.06, { angle = A2, power = 0.45 })
+run(300)
 -- the server's echo of an older aim does not pull this player's own cue back
 server("cp_games:state", S["pool my aim"].state)
 run(400)
 cue = cueProp()
 check("r29 pool client: the server's view of this player's own (older) aim does not pull the cue back",
-    cue and math.abs(cue.pos.x - ex) < 1e-6 and math.abs(cue.pos.y - ey) < 1e-6, cue and { cue.pos.x - ex, cue.pos.y - ey })
+    cue and math.abs(cue.pos.x - ex) < 2e-3 and math.abs(cue.pos.y - ey) < 2e-3, cue and { cue.pos.x - ex, cue.pos.y - ey })
 -- the cue ball moved by ball in hand (the server's place): the cue follows it
 check("r29 pool client: the cue ball where the player placed it in the kitchen (-0.95, 0.06)", (function()
     local p = ballProp(0)
     local lx, ly = toLocal(P1, p.pos.x, p.pos.y)
-    return math.abs(lx + 0.95) < 1e-6 and math.abs(ly - 0.06) < 1e-6
+    return math.abs(lx + 0.95) < 1e-3 and math.abs(ly - 0.06) < 1e-3
 end)())
 
 -- ============================================================================================ the break, replayed
@@ -304,37 +368,32 @@ ex, ey, eyaw = cueExpected(P1, vOther, vOther.pool.aim)
 check("r29 pool client: the other player's aim (the server's view) puts their cue behind the cue ball",
     cue and math.abs(cue.pos.x - ex) < 1e-4 and math.abs(cue.pos.y - ey) < 1e-4 and yawDiff(cue.yaw, eyaw) < 0.01, cue and { cue.pos.x - ex, cue.pos.y - ey })
 mark = #sent
-page:emit("aim", { table = "P01", angle = 1.0, power = 0.5, spin = 0 })
-run(20)
+at(0.2, 0.3)
 cue = cueProp()
-check("r29 pool client: not this player's turn: the screen's aim does not move the other's cue", cue and math.abs(cue.pos.x - ex) < 1e-4)
+check("r29 pool client: not this player's turn: the pointer does not move the other's cue, and draws no line", cue and math.abs(cue.pos.x - ex) < 1e-4
+    and (function() for _, p in pairs(props) do if p.model:find("cp_aim_") then return false end end return true end)())
 
 -- ============================================================================================ the cameras
 local active = cams.active
-page:emit("camera", { mode = "next" })
-run(50)
-c = cams[cams.active]
-local s1 = P1.seats[1]
-check("r29 pool client: V: the next view (from across the table) blends in", cams.active ~= active and pageSent("camera").mode == "dealer" and
-    c.fov == 60 and math.abs(c.pos.z - (P1.z + K.felt + 1.55)) < 1e-6 and
-    math.sqrt((c.pos.x - s1.x) ^ 2 + (c.pos.y - s1.y) ^ 2) > 2.5, { pageSent("camera"), c.fov })
-page:emit("camera", { mode = "seat" })
-run(50)
-c = cams[cams.active]
-check("r29 pool client: the seat view: high over the player's shoulder, looking down at the felt",
-    c.fov == 62 and math.abs(c.pos.z - (P1.z + K.felt + 1.85)) < 1e-6 and math.abs(c.look.z - (P1.z + K.felt)) < 1e-6, c.fov)
+local seen = {}
+for k = 1, 4 do
+    HS.key("v")
+    run(50)
+    seen[k] = CC.cam.mode()
+end
+check("r45 pool client: V goes round the views and back to the seat", cams.active ~= active and table.concat(seen, " ") == "table dealer wide seat", table.concat(seen, " "))
 
 -- ============================================================================================ the game over, standing up
 server("cp_games:state", S["pool game over (conceded)"].state)
 run(500)
 check("r29 pool client: the game over: no cue, the balls stay", cueProp() == nil and ballsOn() >= 1)
 mark = #sent
-page:emit("leave", {})
+HS.key("backspace")
 check("r29 pool client: Backspace puts the cue down (asks to leave)", lastSent("cp_games:leave", mark) ~= nil)
 server("cp_games:left", { why = "left the table", chips = 10000 })
 run(100)
 check("r29 pool client: put down: the player's own view comes back, movement is free", camLog[#camLog]:find("deactivate") ~= nil and
-    not blocks.Movement and page.focus[1] == false)
+    not blocks.Movement and HS.doc.focus_ == false)
 -- a late view of a shot well under way: the balls start where the shot is now
 local late = copy(vRoll)
 late.seq = 999

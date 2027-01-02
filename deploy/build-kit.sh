@@ -36,11 +36,11 @@ for need in "$ROOT/deploy/deploy.sh" "$ROOT/deploy/rollback.sh" "$ROOT/deploy/to
             "$ROOT/resources/crystal_palace/server/cctv_view.lua" "$ROOT/resources/crystal_palace/client/cctv.lua" \
             "$ROOT/resources/crystal_palace/ui/cctv.rml" \
             "$ROOT/resources/crystal_palace_games/open77.lua" "$ROOT/resources/crystal_palace_games/shared/tables.lua" \
-            "$ROOT/resources/crystal_palace_games/web/index.html" \
+            "$ROOT/resources/crystal_palace_games/client/felt.lua" "$ROOT/resources/crystal_palace_games/shared/rails.lua" "$ROOT/resources/crystal_palace_games/ui/table.rml" \
             "$ROOT/resources/open77_vantaos/open77.lua" "$ROOT/resources/open77_vantaos/LICENSE" \
             "$ROOT/resources/crystal_palace/server/vantaos.lua" \
             "$ROOT/resources/crystal_palace/shared/rocket.lua" "$ROOT/resources/crystal_palace/server/rocket.lua" \
-            "$ROOT/resources/crystal_palace/client/rocket.lua" "$ROOT/resources/crystal_palace/client/ncart_board.lua" \
+            "$ROOT/resources/crystal_palace/client/rocket.lua" "$ROOT/resources/crystal_palace/client/ship.lua" "$ROOT/resources/crystal_palace/client/launchpad.lua" "$ROOT/resources/crystal_palace/client/ncart_board.lua" \
             "$ROOT/resources/crystal_palace/shared/walkways.lua" "$ROOT/resources/crystal_palace/client/walkways.lua" \
             "$ROOT/resources/open77_ncart/open77.lua" "$ROOT/resources/open77_ncart/client/boards.lua"; do
   [ -e "$need" ] || { say "missing: $need"; exit 1; }

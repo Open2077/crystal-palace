@@ -5,7 +5,11 @@
 -- drawing and the sync; this script only carries messages and the camera.
 
 if type(Open77.screens) ~= "table" then
-    print("[open77_vantaos] Open77.screens unavailable on this client (needs client 237+)")
+    print("[open77_vantaos] Open77.screens unavailable on this client (needs client 237+): only the desks (client/desk.lua)")
+    AddEventHandler("open77_vantaos:use", VantaDesk.use)
+    RegisterNetEvent("vantaos:useLocal", VantaDesk.use)
+    RegisterKeyMapping("vantaos.use", "VANTA//OS: use the nearest console", "J", VantaDesk.use)
+    SetTimeout(1000, function() TriggerServerEvent("vantaos:hello") end)
     return
 end
 
@@ -275,6 +279,7 @@ end
 -- ---------------------------------------------------------------------------
 RegisterNetEvent("vantaos:snap", function(meta, ctl, ...)
     if type(meta) ~= "table" or type(meta.id) ~= "string" then return end
+    if VantaDesk.is(meta) then return end       -- a desk of the Crystal Palace: client/desk.lua
     local view = views[meta.id]
     if view and view.meta.panel ~= meta.panel then
         destroyView(meta.id)
@@ -310,7 +315,7 @@ end)
 RegisterNetEvent("vantaos:notice", function(id, text)
     local view = views[id]
     if view and view.ready then view.page:send("os:notice", { text = text }) end
-    hudLog(tostring(text))
+    if not VantaDesk.busy() then hudLog(tostring(text)) end
 end)
 
 -- ---------------------------------------------------------------------------
@@ -330,6 +335,7 @@ local function nearest()
 end
 
 local function use()
+    if VantaDesk.use() then return end          -- at one of the palace's desks, or sitting there already
     if active then
         Open77.screens.leave() -- onLeave releases the console
         return
@@ -353,7 +359,7 @@ RegisterKeyMapping("vantaos.use", "VANTA//OS: use (or leave) the nearest console
 -- a hot reload runs the new script while it is still being prepared, when net
 -- events are not delivered yet. Ask again once started, and once more later.
 SetTimeout(1000, function() TriggerServerEvent("vantaos:hello") end)
-SetTimeout(4000, function() if next(views) == nil then TriggerServerEvent("vantaos:hello") end end)
+SetTimeout(4000, function() if next(views) == nil and VantaDesk.count() == 0 then TriggerServerEvent("vantaos:hello") end end)
 
 AddEventHandler("onClientResourceStop", function(name)
     if name ~= GetCurrentResourceName() then return end

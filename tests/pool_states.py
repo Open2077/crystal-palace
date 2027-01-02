@@ -1,6 +1,6 @@
 """Play pool on the real server code (lupa + the test harness: server/pool.lua with shared/pool.lua, r29) and save the
 views a player at a pool table gets, at the moments worth looking at, as JSON for the pool client test
-(pool_client_test.lua) and the pool screen test (pool_screen_test.py).
+(pool_client_test.lua).
 
 usage: pool_states.py <crystal_palace_games dir> <tests dir> <out.json>"""
 import json, os, sys

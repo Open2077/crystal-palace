@@ -1,5 +1,5 @@
-/* The palace's sounds (r26d), on Brendan's page (web/brendan.html) or on its own (web/audio.html, data-ready="yes":
- * this script then says the page is ready). client/audio.lua sends
+/* The palace's sounds (r26d), on a page of their own (web/audio.html, data-ready="yes": this script then says the page
+ * is ready). client/audio.lua sends
  *   audio:play   { id, url, rel, gain, pan, offset, preload }  -- url: open77://crystal_palace/<file>; rel: ../<file>
  *   audio:update { id, gain, pan }                             -- a 3D sound kept in place (gain 0..1, pan -1..1)
  *   audio:stop   { id }

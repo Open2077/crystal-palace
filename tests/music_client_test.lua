@@ -20,6 +20,7 @@ Open77 = {
         function p:send(ev, payload) self.sent[#self.sent + 1] = { ev = ev, payload = payload, at = H.now } return true end
         function p:on(ev, fn) self.handlers[ev] = fn return true end
         function p:setFocus(a, b) self.focus = a return true end
+        function p:destroy() self.destroyed = true return true end
         function p:emit(ev, payload) local f = self.handlers[ev] if f then f(payload or {}) end end
         pages[#pages + 1] = p
         return p
@@ -83,7 +84,7 @@ end
 at(pts.foodHall)
 FAIL_ASKS = 1
 run(3000)
-check("r36 music client: the start line (the speakers, the DJ booth)", H.find("music: 0%.35%.0: a hidden YouTube player %(an mp3 / mp4 link: the page's own player%) plays what the server sets where the player stands; 3 speaker%(s%) in the layout %(louder near them%); the Sky Studio's DJ booth %(staff: E at the DJ's spot, where the studio stands%); /palacemusic") ~= nil)
+check("r36 music client: the start line (the speakers, the DJ booth)", H.find("music: 0%.45%.0: a hidden YouTube player %(an mp3 / mp4 link: the page's own player%) plays what the server sets where the player stands; 3 speaker%(s%) in the layout %(louder near them%); the Sky Studio's DJ booth %(staff: E at the DJ's spot, where the studio stands%); /palacemusic") ~= nil)
 check("r36 music client: the game asks the server for the settings", sent("crystal_palace:music?") == 1)
 check("r36.2 music client: the first ask refused (the resource still being prepared) is logged",
     H.find("music: asking the server for the palace's music failed %(try 1%): resource_preparing") ~= nil)
@@ -219,6 +220,7 @@ check("r36 music client: the server's answer reaches the panel", lastPage("panel
 TriggerEvent("open77:pauseKey")
 run(50)
 check("r36 music client: Esc closes the panel and gives the keyboard back", lastPage("panel:close") ~= nil and pp.focus == false)
+check("r45 music client: the closed panel's page waits a moment for the next opening", pp.destroyed == nil)
 H.deliver("crystal_palace:music:panel", nil, { allowed = false })
 run(50)
 check("r36 music client: a guest's ask for the panel opens nothing", countPage("panel:open") == 1)
@@ -446,6 +448,11 @@ check("r37.6 music client (in its pit): the studio's own music plays down there 
 H.deliver("crystal_palace:music:panel", nil, { allowed = true, panel = { floors = { { id = "skydeck", name = "Sky Deck" } },
                                                                     sectors = { { id = "STU", name = "The Sky Studio" } } } })
 run(100)
+local pp6 = pages[#pages]
+check("r45 music client: the panel's old page is long gone (20 s after it was closed), this is a new one; the player's page stays",
+    pp.destroyed == true and pp6 ~= pp and pp6.opts.layer == "menu" and not p.destroyed
+    and H.find("music: the music panel's page is gone %(closed for 20 s%)") ~= nil)
+pp6:emit("music:hello")
 local po6 = lastPage("panel:open")
 check("r37.6 music client: the panel opened down there says the player is in the Sky Studio (the page opens on it)",
     po6 and po6.place and po6.place.sector == "STU" and po6.place.studio == true, po6 and po6.place)

@@ -133,6 +133,72 @@ local function tween(key, to, dur, hop)
     tweens[key] = { f = { x = h.x, y = h.y, z = h.z, yaw = h.yaw }, t = to, t0 = CC.now(), dur = dur or 220, hop = hop or 0 }
 end
 
+-- ------------------------------------------------------------------ a player's own things (r45)
+-- The plates to press, the chips before the seat, the chip in the hand, a slot machine's reels, the pool player's line: made once,
+-- moved in place as often as needed (client/felt.lua, client/reels.lua). Kept apart from what the play lays on the tables.
+local own = {}                -- key -> { id, model, x, y, z, yaw, pitch }
+local ownCount = 0
+
+local function disown(key)
+    local h = own[key]
+    if not h then return end
+    pcall(PR.remove, h.id)
+    own[key] = nil
+    ownCount, count = ownCount - 1, count - 1
+    stats.removed = stats.removed + 1
+end
+M.disown = disown
+
+--- Everything of a player's own whose key starts with `prefix` (nil: all of it) goes.
+function M.disownAll(prefix)
+    local n = 0
+    for key in pairs(own) do
+        if not prefix or key:sub(1, #prefix) == prefix then disown(key) n = n + 1 end
+    end
+    return n
+end
+
+--- `key` is a `model` at x, y, z of the table's own frame, turned yaw (and tilted pitch) degrees: made, or moved there.
+function M.own(key, model, def, x, y, z, yaw, pitch)
+    if not available() then return false end
+    local path = D.models[model]
+    if not path then
+        logOnce("model:" .. tostring(model), "props: no model %s", tostring(model))
+        return false
+    end
+    local wx, wy, wz = CC.world(def, x, y, z)
+    yaw, pitch = (def.yaw + (yaw or 0)) % 360, pitch or 0
+    local h = own[key]
+    if h and h.model ~= model then
+        disown(key)
+        h = nil
+    end
+    if h then
+        if math.abs(h.x - wx) + math.abs(h.y - wy) + math.abs(h.z - wz) > 0.0002 or math.abs(h.yaw - yaw) + math.abs(h.pitch - pitch) > 0.02 then
+            h.x, h.y, h.z, h.yaw, h.pitch = wx, wy, wz, yaw, pitch
+            pcall(PR.setTransform, h.id, { position = { x = wx, y = wy, z = wz }, yaw = yaw, pitch = pitch, roll = 0 })
+        end
+        return true
+    end
+    if count >= BUDGET then evict(def.id) end
+    local ok, id, why = pcall(PR.create, { model = path, position = { x = wx, y = wy, z = wz }, yaw = yaw, pitch = pitch, roll = 0, collision = false })
+    if not ok or not id then
+        stats.failed = stats.failed + 1
+        local now = CC.now()
+        if now - lastFail > 10000 then
+            lastFail = now
+            log("props: %s (%s) not made: %s (%d failures so far)", key, model, tostring(ok and why or id), stats.failed)
+        end
+        return false
+    end
+    own[key] = { id = id, model = model, x = wx, y = wy, z = wz, yaw = yaw, pitch = pitch }
+    ownCount, count = ownCount + 1, count + 1
+    stats.created = stats.created + 1
+    return true
+end
+function M.owns(key) return own[key] ~= nil end
+function M.ownCount() return ownCount end
+
 local function yawDiff(a, b)
     local d = (a - b) % 360
     if d > 180 then d = d - 360 end
@@ -548,11 +614,13 @@ local function poker(def, K, v, items)
         local S = K.seats[n]
         if S and not sv.empty then
             if sv.cards then
+                -- r45: my own two lie face up -- in my game only (every game lays its own cards; the others' come as "??")
+                local mine = CC.seated ~= nil and CC.seated.table == def.id and CC.seated.seat == n
                 for k = 1, 2 do
                     local c = sv.cards[k]
                     if c then
                         local dx, dy = rot((k - 1.5) * 0.05, 0, S.card_yaw)
-                        local model = sv.shown and cardModel(c) or "card_back"
+                        local model = (sv.shown or mine) and cardModel(c) or "card_back"
                         add(items, def, ("pc%d:%d"):format(n, k), model, S.cards[1] + dx, S.cards[2] + dy, K.card_z + k * 0.0004,
                             S.card_yaw + (k - 1.5) * 8, { fromL = deck, dur = 360 })
                     end
@@ -581,10 +649,11 @@ end
 local shots = {}              -- table id -> the shot being replayed: { id, t0, shot }
 
 --- The cue's place for an aim: its tip behind the cue ball (pulled back with the power), along the aim (table frame)
+--- and how high its tip meets the ball (r45: follow above the middle, draw under it)
 local function cueAt(K, cb, aim)
     local back = (K.ball_r or 0.0285) + 0.08 + 0.22 * (tonumber(aim.power) or 0.4)
     local a = tonumber(aim.angle) or 0
-    return cb.x - math.cos(a) * back, cb.y - math.sin(a) * back, math.deg(a)
+    return cb.x - math.cos(a) * back, cb.y - math.sin(a) * back, math.deg(a), 0.004 + 0.011 * (tonumber(aim.spin) or 0)
 end
 
 local function pool(def, K, v, items)
@@ -597,8 +666,12 @@ local function pool(def, K, v, items)
         shots[def.id] = sh
         log("pool: %s shot #%d (%.1f s) replayed from %d ms in", def.id, shot.id, tonumber(shot.t) or 0, tonumber(shot.elapsed) or 0)
     end
+    -- r45: the cue ball in this player's hand, or just put down by it, is where the hand has it (client/felt.lua)
+    local held = CC.poolHeld and CC.poolHeld.table == def.id and CC.poolHeld or nil
     for _, b in ipairs(P_.balls or {}) do
-        if b.on then
+        if b.n == 0 and held and not shot then
+            add(items, def, "pb0", "pool_ball_0", held.x, held.y, zb + (held.up or 0), 0, { anim = true, snap = true })
+        elseif b.on then
             local x, y, z = b.x, b.y, zb
             if shot then
                 local sx, sy, on = Pool.at(shot, b.n, (CC.now() - sh.t0) / 1000)
@@ -612,11 +685,13 @@ local function pool(def, K, v, items)
         local aim = P_.aim
         local mine = CC.seated and CC.seated.table == def.id and v.you and v.you.seat and v.you.seat == P_.turn
         if mine and CC.poolAim and CC.poolAim.table == def.id then aim = CC.poolAim end
+        if mine and CC.poolAim and CC.poolAim.hide then aim = nil end       -- the cue ball is in the hand: no cue yet
         local cb = nil
-        for _, b in ipairs(P_.balls or {}) do if b.n == 0 and b.on then cb = b end end
+        for _, b in ipairs(P_.balls or {}) do if b.n == 0 and (b.on or held) then cb = b end end
         if aim and cb then
-            local x, y, yaw = cueAt(K, cb, aim)
-            add(items, def, "pcue", "pool_cue", x, y, zb + 0.004, yaw, mine and { anim = true } or nil)
+            if held then cb = held end
+            local x, y, yaw, up = cueAt(K, cb, aim)
+            add(items, def, "pcue", "pool_cue", x, y, zb + up, yaw, mine and { anim = true } or nil)
         end
     end
 end
@@ -630,15 +705,16 @@ function M.poolAim(id)
     if not (CC.seated and CC.seated.table == id and v.you and v.you.seat and v.you.seat == v.pool.turn) then return end
     local cb = nil
     for _, b in ipairs(v.pool.balls or {}) do if b.n == 0 and b.on then cb = b end end
+    if CC.poolHeld and CC.poolHeld.table == id then cb = CC.poolHeld end
     if not h or not cb then return M.wake(id) end
     local K = CC.kind(def)
-    local x, y, yaw = cueAt(K, cb, CC.poolAim)
-    local wx, wy, wz = CC.world(def, x, y, K.felt + (K.ball_r or 0.0285) + 0.004)
+    local x, y, yaw, up = cueAt(K, cb, CC.poolAim)
+    local wx, wy, wz = CC.world(def, x, y, K.felt + (K.ball_r or 0.0285) + up)
     place(h, wx, wy, wz, (def.yaw + yaw) % 360)
 end
 
 local BUILD = { blackjack = blackjack, baccarat = baccarat, roulette = roulette, craps = craps, poker = poker, pool = pool,
-                slots = function() end }      -- r36: a slot machine's reels are on its screen (web/slots.js): no props
+                slots = function() end }      -- r45: a slot machine's reels are its player's own (client/reels.lua)
 
 local function rebuild(id)
     local v = CC.states[id]
@@ -657,7 +733,7 @@ end
 -- ------------------------------------------------------------------ the server's views come in
 function M.onState(v, old)
     if not available() then
-        logOnce("noprops", "no Open77.props in this client: the cards and chips are shown on the table's screen only")
+        logOnce("noprops", "no Open77.props in this client: the cards and chips cannot be shown")
         return
     end
     rebuild(v.id)

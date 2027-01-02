@@ -1,0 +1,53 @@
+<!doctype html><meta charset="utf-8">
+<!-- the pictures on the slot machines' reels and signs (r45): ?s=<theme>:<symbol> a symbol on its piece of the reel, ?sign=<theme> the sign over them,
+     ?pays=<theme> the glass under them: what every symbol pays (pays.json, written from shared/slots.lua) -->
+<style>
+  * { margin: 0; box-sizing: border-box }
+  body { background: #000; overflow: hidden; width: 1024px }
+  .tile { position: relative; width: 512px; height: 512px; display: flex; align-items: center; justify-content: center; overflow: hidden }
+  .tile svg { width: 440px; height: 440px; position: relative; filter: drop-shadow(0 8px 10px rgba(0,0,0,.65)) }
+  .tile i { position: absolute; left: 0; right: 0; height: 3px; opacity: .55 }
+  .sign { position: relative; width: 1024px; height: 128px; display: flex; align-items: center; justify-content: center; font-family: "Anton", "Archivo Black", sans-serif; letter-spacing: .14em; font-size: 84px; line-height: 1 }
+  .sign span { position: relative; padding-left: .14em }
+  .sign b { position: absolute; top: 50%; height: 4px; width: 90px }
+  .pays { position: relative; width: 1024px; height: 512px; padding: 18px 26px 0; color: #f4efe2; font-family: "Chakra Petch", "DejaVu Sans", sans-serif; font-weight: 600 }
+  .pays h1 { font-family: "Anton", sans-serif; font-weight: 400; font-size: 34px; letter-spacing: .16em; text-align: center; line-height: 1.1 }
+  .pays .g { display: grid; gap: 10px; margin-top: 16px }
+  .pays .c { display: flex; align-items: center; gap: 10px; height: 152px; padding: 0 10px; border-radius: 8px; background: rgba(0,0,0,.38) }
+  .pays .c svg { width: 104px; height: 104px; flex: none }
+  .pays .five svg { width: 66px; height: 66px }
+  .pays .five .c { padding: 0 8px; gap: 8px }
+  .pays .five .p { font-size: 22px }
+  .pays .p { font-size: 25px; line-height: 1.22; white-space: nowrap }
+  .pays .p b { display: inline-block; width: 22px; opacity: .7 }
+  .pays .n { position: absolute; left: 30px; right: 30px; bottom: 14px; text-align: center; font-size: 18.5px; line-height: 1.3; opacity: .92 }
+</style>
+<body></body>
+<script src="symbols.js"></script>
+<script>
+  var T = {
+    neon: { name: "NEON SEVENS", a: "#ff3d6e", b: "#ffd23d", bg: ["#2a0716", "#56102c", "#2a0716"] },
+    crystal: { name: "CRYSTAL FORTUNE", a: "#6fd6ff", b: "#d9f4ff", bg: ["#04182a", "#0c3a5c", "#04182a"] },
+    combat: { name: "COMBAT ZONE", a: "#ff7a1a", b: "#ffe1a6", bg: ["#1a0d05", "#3d2110", "#1a0d05"] },
+    jackpot: { name: "NIGHT CITY JACKPOT", a: "#b45cff", b: "#ffe066", bg: ["#16062a", "#34115c", "#16062a"] }
+  };
+  var q = new URLSearchParams(location.search), s = q.get("s"), g = q.get("sign"), B = document.body;
+  if (s) {
+    var t = T[s.split(":")[0]], k = s.split(":")[1];
+    B.innerHTML = '<div class="tile" style="background: linear-gradient(90deg, rgba(0,0,0,.55), transparent 9%, transparent 91%, rgba(0,0,0,.55)), radial-gradient(ellipse 62% 62% at 50% 50%, ' + t.bg[1] + ", " + t.bg[0] + ')">' +
+      '<i style="top:0;background:' + t.a + '"></i><i style="bottom:0;background:' + t.a + '"></i><svg viewBox="0 0 100 100">' + (k === "XX" ? "" : CPSymbols.icon[k]("g" + k)) + "</svg></div>";
+  } else if (g) {
+    var t = T[g];
+    B.innerHTML = '<div class="sign" style="background: linear-gradient(180deg, ' + t.bg[0] + ", " + t.bg[1] + " 50%, " + t.bg[0] + '); font-size:' + (t.name.length > 15 ? 74 : 84) + 'px"><b style="left:22px;background:' + t.a + '"></b><b style="right:22px;background:' + t.a + '"></b><span style="color:' + t.b +
+      ';text-shadow: 0 0 6px ' + t.a + ", 0 0 18px " + t.a + ", 0 0 34px " + t.a + '">' + t.name + "</span></div>";
+  } else if (q.get("pays")) {
+    var t = T[q.get("pays")], P = JSON.parse(decodeURIComponent(location.hash.slice(1)));
+    var cell = function (sym, lines) { return '<div class="c"><svg viewBox="0 0 100 100">' + CPSymbols.icon[sym]("p" + sym) + '</svg><div class="p">' + lines.join("<br>") + "</div></div>"; };
+    var h = P.rows.slice(0, 11).map(function (r) { return cell(r.sym, r.pays.slice().reverse().map(function (c) { return "<b>" + c[0] + "</b> " + c[1].toLocaleString("en-US"); })); });
+    var n = ["From the left reel on, times the bet on a line (the stake over " + P.lines + " lines). The wild stands for all" + (P.scatter ? " but the " + P.scatter.name.toLowerCase() : P.jackpot ? " but the jackpot" : "") + "."];
+    if (P.scatter) { h.push(cell(P.scatter.sym, [5, 4, 3].map(function (k) { return "<b>" + k + "</b> " + P.scatter.free[k] + " free"; })));
+      n.push("The " + P.scatter.name.toLowerCase() + " pays anywhere: " + [3, 4, 5].map(function (k) { return k + " pay " + P.scatter.pays[k]; }).join(", ") + " times the stake. Free spins: every win times " + P.scatter.mult + "."); }
+    if (P.jackpot) n.push("The jackpot symbol in view on every reel wins the JACKPOT: every spin on these machines feeds it.");
+    B.innerHTML = '<div class="pays" style="background: radial-gradient(ellipse 80% 90% at 50% 40%, ' + t.bg[1] + ", " + t.bg[0] + ')"><h1 style="color:' + t.b + '">' + t.name + '</h1><div class="g' + (h.length > 8 ? " five" : "") + '" style="grid-template-columns:repeat(' + Math.ceil(h.length / 2) + ',minmax(0,1fr))">' + h.join("") + '</div><div class="n">' + n.join("<br>") + "</div></div>";
+  }
+</script>

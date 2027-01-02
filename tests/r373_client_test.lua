@@ -28,6 +28,7 @@ Open77 = {
             function pg:on(ev, fn) self.handlers[ev] = fn end
             function pg:send(ev, payload) self.sent[#self.sent + 1] = { ev = ev, payload = payload } return true end
             function pg:setFocus(on) self.focused = on return true end
+            function pg:destroy() self.destroyed = true return true end
             pages[o.entry] = pg
             return pg
         end,
@@ -80,7 +81,7 @@ H.run(H.now + 500)
 
 check("r37.3 client: the start lines (seats: the places; food: the venues; flights: the desk asked for)",
     H.find("seats: 0%.44%.0: %d+ places %(sofas, armchairs, benches, the Food Hall's stools, the Sky Studio's chairs") ~= nil and
-    H.find("food: 0%.39%.0: 6 venues") ~= nil and lastOut("crystal_palace:flights:hello") ~= nil)
+    H.find("food: 0%.45%.0: 6 venues") ~= nil and lastOut("crystal_palace:flights:hello") ~= nil)
 
 -- 1. a bench: its card; E asks the server
 local b = L.benches.list[1]
@@ -175,6 +176,32 @@ player.x = v.x + 9
 H.run(H.now + 700)
 check("r37.3 food client: walking away closes the menu (the mouse given back)", pg.focused == false and lastSent(pg, "food:hide") ~= nil
     and H.find("food: the ramen menu closed %(walked away%)") ~= nil)
+-- r45: the page goes 20 s after the menu closed; opened again before that, it is the same one
+H.deliver("crystal_palace:food:menu", nil, { venue = "ramen", name = "Ramen Bar", open = true, items = {} })
+player.x = v.x
+H.run(H.now + 15000)
+check("r45 food client: the menu opened again soon after: the same page, and it stays while the menu is open", pages["web/food.html"] == pg and not pg.destroyed and pg.focused == true)
+H.run(H.now + 15000)
+check("r45 food client: ... the first closing's clock does not take it away", not pg.destroyed)
+pg.handlers["food:close"]({})
+H.run(H.now + 19000)
+check("r45 food client: closed: the page waits 20 s", not pg.destroyed)
+H.run(H.now + 1500)
+check("r45 food client: ... and is gone then", pg.destroyed == true and H.find("food: the menu page is gone %(closed for 20 s%)") ~= nil)
+H.deliver("crystal_palace:food:menu", nil, { venue = "ramen", name = "Ramen Bar", open = true, items = { { id = "x", label = "X", price = 1, stock = 1 } } })
+H.run(H.now + 100)
+local pg2 = pages["web/food.html"]
+check("r45 food client: the next menu: a new page, sent its menu when it is ready", pg2 ~= pg and lastSent(pg2, "food:menu") == nil)
+pg2.handlers["ui:ready"]({})
+check("r45 food client: ... (sent)", (lastSent(pg2, "food:menu") or {}).venue == "ramen")
+pg2.handlers["food:close"]({})
+H.run(H.now + 21000)
+-- a page that never says it is ready does not keep the keyboard
+H.deliver("crystal_palace:food:menu", nil, { venue = "ramen", name = "Ramen Bar", open = true, items = {} })
+H.run(H.now + 10500)
+local pg3 = pages["web/food.html"]
+check("r45 food client: a page that has not come up after 10 s: the keyboard given back, the page gone", pg3 ~= pg2 and pg3.focused == false and pg3.destroyed == true
+    and H.find("food: the menu page is gone %(it never came up%)") ~= nil)
 
 -- 3. Orbital Air's desk: the server says where; the card; E; the menu; book; the scan; the launch; the arrival
 local D = { name = "Orbital Air -- flights to the Crystal Palace", x = -3564.84, y = 384.03, z = 32.87, heading = 94.4 }
@@ -210,12 +237,14 @@ check("r42 flights client: a flight that went without the ride: aboard the docke
 keys.cp_flights.fn()
 H.run(H.now + 100)
 check("r42 flights client: the desk's E works again after a flight", (function() local n = 0 for _, o in ipairs(out) do if o.name == "crystal_palace:flights:open" then n = n + 1 end end return n end)() == 2)
+H.run(H.now + 21000)
+check("r45 flights client: the booking page is gone 20 s after it closed", fp.destroyed == true and H.find("flights: the booking page is gone %(closed for 20 s%)") ~= nil)
 H.command("cp_flights_client", nil, {})
 H.command("cp_food_client", nil, {})
 H.command("cp_seats_client", nil, {})
 H.run(H.now + 100)
 check("r37.3 client: /cp_flights_client, /cp_food_client, /cp_seats_client print the state",
-    H.find("flights: 0%.42%.1: desk known; .- 1 flight%(s%) begun") ~= nil and H.find("food: 0%.39%.0: 6 venues") ~= nil and H.find("seats: 0%.44%.0: %d+ places; seated false") ~= nil)
+    H.find("flights: 0%.45%.0: desk known; .- 1 flight%(s%) begun") ~= nil and H.find("food: 0%.45%.0: 6 venues") ~= nil and H.find("seats: 0%.44%.0: %d+ places; seated false") ~= nil)
 check("r37.3 client: no Lua errors", (H.errors or 0) == 0, H.errors)
 return results
 end

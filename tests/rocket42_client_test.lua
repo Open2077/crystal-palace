@@ -156,7 +156,9 @@ local function pass(ms, each) local t1 = H.now + ms while H.now < t1 do fi = fi 
 local function byModel(pat) local out = {} for id, p in pairs(props) do if p.model:find(pat, 1, true) then p.id = id out[#out + 1] = p end end return out end
 local function lastSent(name) for i = #sent, 1, -1 do if sent[i].name == name then return sent[i] end end end
 local function count(t) local n = 0 for _ in pairs(t) do n = n + 1 end return n end
+local brakeAt
 
+local SHIP = "ship\\orbital_air.ent"
 local T = {}
 function T.run()
 local RK, L, S = CrystalPalace.rocket, CrystalPalace.layout.rocket, CrystalPalace.rocketClient
@@ -237,17 +239,26 @@ local function through(T0, t1, seatName, each)
             local st = len({ view.eye.x - last.x, view.eye.y - last.y, view.eye.z - last.z })
             if st > 100 then
                 m.cut = m.cut + 1
-                if clear then m.cutSeen = (m.cutSeen or 0) + 1 end
+                -- r45: into the dock, or out of it, with the shades shut: nothing of it can be seen
+                local sh = c and byModel("shuttle_shades")[1]
+                local shut = sh and sh.drawn and math.abs(applyT(R, { sh.drawn.x - c.x, sh.drawn.y - c.y, sh.drawn.z - c.z })[3]) < 0.005
+                if clear and shut then m.berths = (m.berths or 0) + 1
+                elseif clear then m.cutSeen = (m.cutSeen or 0) + 1 end
             else m.stepMax = math.max(m.stepMax, st) end
         end
         last = view.eye and copy(view.eye) or nil
+        -- r45 (issue #4): the docked cabin's seats and walls never slide through the flying one
+        if c and clear then
+            local d = sqrt((c.x - L.cabin.x) ^ 2 + (c.y - L.cabin.y) ^ 2 + (c.z - L.cabin.z) ^ 2)
+            if d > 0.002 and d < 150 then m.through = (m.through or 0) + 1 end
+        end
         if each then each(t, m) end
     end
     return m
 end
 
 pass(600)
-check("r42 rocket: the start line", H.find("rocket: 0%.42%.1: the ship's way 1%.0%.1: 83 s up, 70 s down; " .. (MODE == "frames" and "riders see each other" or "riders unseen by each other")) ~= nil)
+check("r42 rocket: the start line", H.find("rocket: 0%.45%.0: the ship's way 1%.2%.0: 83 s up, 70 s down; " .. (MODE == "frames" and "riders see each other" or "riders unseen by each other")) ~= nil)
 
 if MODE == "nocamera" or MODE == "noprops" then
     start("up", "5A")
@@ -270,9 +281,10 @@ local b0 = veilNow()
 check("r42 rocket up: black while the cabin is made", b0 > 0.98 and S.ride ~= nil and docs[1].model.text == "BOARDING")
 pass(3200)
 local v = lastSent("crystal_palace:rocket:view")
-check("r42 rocket up: aboard (camera_unavailable asked again): the server told; the cabin whole (its shell, shades, two hatch leaves, 44 seats, 5 lights), the ship and its fire",
+check("r42 rocket up: aboard (camera_unavailable asked again): the server told; the cabin whole (its shell, shades, two hatch leaves, 44 seats, 5 lights), the ship ready under the ground (r45: its hull, lamps, legs, flames, engines, trail, vapour)",
     v and v.payload.ok == true and #byModel("shuttle_cabin") == 1 and #byModel("shuttle_shades") == 1 and #byModel("shuttle_leaf") == 2 and #byModel("interior_seat_a") == 44
-    and #byModel("light") == 5 and #byModel("orbital_air_rocket") == 1 and #byModel("rocket_flame") == 1, { props = count(props), ok = v and v.payload.ok, why = v and v.payload.why })
+    and #byModel("light") == 5 and #byModel(SHIP) == 1 and #byModel("crystal_palace\\ship") == 7
+    and byModel(SHIP)[1].set.z == -3000 and byModel(SHIP)[1].drawn ~= nil and count(props) == 60, { props = count(props), ok = v and v.payload.ok, why = v and v.payload.why })
 check("r42 rocket up: the avatar hidden, the mouse not turning the body, the picture clear on the pad", puppet.visible == false and puppet.turnHeld == true and veilNow() == 0)
 local e, f, u, cab = inCabin()
 check("r42 rocket up: on the mount: 116 m up the ship, lying on the back (the cabin's nose straight up), by the window, looking out of it to the city, a little ahead",
@@ -292,11 +304,9 @@ local m = through(T0, RK.T1.up + 3, "5A", function(t, m)
         local b, w = veilNow()
         if d < 200 and q[3] > 0.01 then shadesBad = shadesBad + 1 end                     -- by the docked ship: shut
         if d > 420 and q[3] < 1.19 then shadesBad = shadesBad + 1 end                      -- far from it: open
-        -- the ship itself never in a window while the view is inside: under the cabin, far off
-        local o = byModel("orbital_air_rocket")[1]
-        if o and o.drawn and b < 0.98 and w < 0.98 then
-            local x = applyT(R, { o.drawn.x - c.drawn.x, o.drawn.y - c.drawn.y, o.drawn.z - c.drawn.z })
-            if x[3] > -300 then winBad = winBad + 1 end
+        -- the ship itself never in a window while the view is inside: under the ground, far off
+        for _, o in ipairs(byModel("crystal_palace\\ship")) do
+            if o.drawn and b < 0.98 and w < 0.98 and not o.model:find("mount_smoke", 1, true) and o.drawn.z > -2900 then winBad = winBad + 1 end
         end
     end
     local J = RK.JUMP.up
@@ -305,6 +315,8 @@ end)
 check(("r42 rocket up: the whole way in the window seat (%d frames): the eye does not leave its place in the cabin as drawn by more than the shaking's (%.4f m), no part of "
     .. "the cabin out of place, the cabin always there"):format(m.n, m.off), m.n > 3500 and m.off < 0.014 and m.partsOff < 0.003 and m.unveiled == 0, m)
 check("r42 rocket up: one cut (over the jump), under the veil", m.cut >= 1 and (m.cutSeen or 0) == 0 and m.stepMax < 14, { cut = m.cut, seen = m.cutSeen, step = m.stepMax })
+check("r45 rocket up: no seat, wall or lamp of the docked cabin ever comes through the flying one (they are one, or 150 m apart)", (m.through or 0) == 0 and m.berths == 1,
+    { through = m.through, berths = m.berths })
 check("r42 rocket up: the window shades open in flight, shut near the docked ship; the ship itself never in a window", shadesBad == 0 and winBad == 0, { shadesBad, winBad })
 check("r42 rocket up: after the jump the body stands a moment behind the veil (the game brings the palace in)", tpsHeld <= 14, { tpsHeld })
 local texts, ok = { "GO FOR LAUNCH", "MAIN ENGINES START", "LIFT-OFF", "MAX Q", "ENGINE CUT-OFF", "FINAL APPROACH", "DOCKING", "DOCKED" }, true
@@ -377,19 +389,32 @@ check("r42 rocket down: V: the aisle: standing at the cabin's back, looking alon
     { e3[1], e3[2], e3[3], f3[2] })
 keys.cp_rocket_view.fn()
 pass(120)
-local o = byModel("orbital_air_rocket")[1]
+local o = byModel(SHIP)[1]
 local Ro = rot(o.drawn.yaw, o.drawn.pitch, o.drawn.roll)
 local mid = { o.drawn.x + 88 * Ro[1][3], o.drawn.y + 88 * Ro[2][3], o.drawn.z + 88 * Ro[3][3] }
 local to = { mid[1] - view.eye.x, mid[2] - view.eye.y, mid[3] - view.eye.z }
 local dd = len(to)
 local dot = (to[1] * view.R[1][2] + to[2] * view.R[2][2] + to[3] * view.R[3][2]) / dd
-check("r42 rocket down: V: outside: the whole ship 200 m off, in the middle of the picture as drawn, no longer under the cabin; the palace behind it", S.ride.view == 3 and dd > 180 and dd < 210 and dot > 0.9999
+check("r42 rocket down: V: outside: the whole ship 200 m off, in the middle of the picture as drawn; the palace behind it; the bare cabin out of sight (r45)", S.ride.view == 3 and dd > 180 and dd < 210 and dot > 0.9999
+    and byModel("shuttle_cabin")[1].drawn.z == -3000 and byModel("interior_seat_a")[7].drawn.z == -3000
     and ((L.axis.x - view.eye.x) * view.R[1][2] + (L.axis.y - view.eye.y) * view.R[2][2]) > 0, { dd = dd, dot = dot })
-local flameOff = byModel("rocket_flame")[1]
 local lo = { max = 0, dot = 1, n = 0 }
-local vfx0, flamed = #vfx, false
+local vfx0, flamed, brake, legsIn, legsOut = #vfx, false, 0, 0, 0
+local orb = { game = 0, ours = 0, none = 0, early = 0 }
 local m3 = through(T0, RK.T1.down - 3.0, "4D", function(t)
-    local s = byModel("orbital_air_rocket")[1]
+    local s = byModel(SHIP)[1]
+    if t < RK.JUMP.down - 0.2 and s and s.drawn then
+        for _, k in ipairs({ "orbital_air_fire", "orbital_air_brake" }) do for _, q in ipairs(byModel(k)) do if q.drawn and q.drawn.z > -2900 then orb.game = orb.game + 1 end end end
+        local fl = (byModel("orbital_air_flame")[1] or {}).drawn
+        local near = fl and len({ fl.x - s.drawn.x, fl.y - s.drawn.y, fl.z - s.drawn.z }) or 1e9
+        if t > RK.OUT.BURN + 2.1 then if near < 2.0 then orb.ours = orb.ours + 1 else orb.none = orb.none + 1 end
+        elseif t < RK.OUT.BURN - 0.1 and near < 200 then orb.early = orb.early + 1 end
+    end
+    local br = byModel("orbital_air_brake")[1]
+    if br and br.drawn and s and br.drawn.z == s.drawn.z then brake = brake + 1 brakeAt = brakeAt or t end
+    local lg = (byModel("orbital_air_legs")[1] or {}).drawn
+    if t < RK.JUMP.down - 0.1 and lg and lg.z > -2900 then legsIn = legsIn + 1 end
+    if t > RK.JUMP.down + 0.5 and not (lg and lg.z > 0) then legsOut = legsOut + 1 end
     if S.ride.view == 3 and s and s.drawn and view.eye then
         local R = rot(s.drawn.yaw, s.drawn.pitch, s.drawn.roll)
         local q = { s.drawn.x + 88 * R[1][3] - view.eye.x, s.drawn.y + 88 * R[2][3] - view.eye.y, s.drawn.z + 88 * R[3][3] - view.eye.z }
@@ -399,8 +424,8 @@ local m3 = through(T0, RK.T1.down - 3.0, "4D", function(t)
             lo.n = lo.n + 1
             lo.max = math.max(lo.max, d)
             lo.dot = math.min(lo.dot, (q[1] * view.R[1][2] + q[2] * view.R[2][2] + q[3] * view.R[3][2]) / d)
-            local fl = byModel("rocket_flame")[1]
-            if fl.drawn and t > RK.T1.down - 15 then
+            local fl = byModel("orbital_air_flame")[1]
+            if fl and fl.drawn and t > RK.T1.down - 15 then
                 local g = { fl.drawn.x - s.drawn.x, fl.drawn.y - s.drawn.y, fl.drawn.z - s.drawn.z }
                 flamed = flamed or len(g) < 2.0
             end
@@ -409,6 +434,11 @@ local m3 = through(T0, RK.T1.down - 3.0, "4D", function(t)
 end)
 check(("r42 rocket down: outside all the way down to the mount: the ship held in the picture (%d frames, never more than %.2f degrees off), its engines burning for the landing, smoke"):format(lo.n,
     math.deg(math.acos(math.min(1, lo.dot)))), lo.n > 1500 and lo.dot > 0.9998 and flamed and #vfx > vfx0 + 20 and (m3.cutSeen or 0) == 0, { n = lo.n, dot = lo.dot, flamed = flamed, vfx = #vfx - vfx0, cut = m3.cutSeen })
+check("r45 rocket down: the game's landing flames on its engines from the burn on (19 s before the mount), its legs in in space and out over the city, clouds round the mount at the end",
+    brake > 200 and brakeAt and abs(brakeAt - (RK.T1.down - 18.5)) < 1.2 and legsIn == 0 and legsOut == 0 and #byModel("mount_smoke") == 1, { brake = brake, at = brakeAt, legsIn = legsIn, legsOut = legsOut,
+    clouds = #byModel("mount_smoke") })
+check("r45 rocket down: in space the palace's own flames alone stand in the engines, from the burn on (the game's hang straight down there, whichever way the ship lies)",
+    orb.game == 0 and orb.ours > 200 and orb.none == 0 and orb.early == 0, orb)
 local most, liveNow = 0, 0
 for i = 1, #vfx do liveNow = 0 for j = 1, i do if vfx[j].till > vfx[i].at then liveNow = liveNow + 1 end end most = math.max(most, liveNow) end
 check("r42 rocket: never more than a fraction of a resource's 192 effects at once", most < 120, { most = most })
@@ -428,29 +458,65 @@ pass(400)
 deliver("crystal_palace:rocket:ride", { op = "end", id = rideN, why = "stepped out" })
 body.x, body.y, body.z = -3576.3, 383.35, 32.1
 pass(1600)
-check("r42 rocket down: all given back", count(props) == 0 and view.active == nil and puppet.visible and veilNow() == 0 and docs[1].visible == false and S.ride == nil)
+check("r42 rocket down: all given back (but the clouds round the mount, which thin out by themselves)", count(props) == 1 and #byModel("mount_smoke") == 1 and view.active == nil and puppet.visible and veilNow() == 0 and docs[1].visible == false and S.ride == nil)
 
--- 3. seen from the ground: another's launch and landing
+-- 3. r45 (the owner, 2027-01-01: "the shuttle ride is just a box frame and not the actual rocket"): the whole way up looked at from
+-- outside: the rocket, its engines, its trail; never the bare cabin (the launches others see: launchpad45_test.lua)
+S.view = 3
+T0 = start("up", "3D")
+pass(3400)
+local w3 = { n = 0, bare = 0, legs = 0, noLegs = 0, fire = 0, fireAt = nil, cold = 0, trail = 0, trailAt = nil, spaceTrail = 0, low = 1e9, spaceLegs = 0, apart = 0 }
+m = through(T0, RK.JUMP.up + 6, "3D", function(t)
+    local b, w = veilNow()
+    local s = byModel(SHIP)[1]
+    if b < 0.98 and w < 0.98 and s and s.drawn and view.eye then
+        w3.n = w3.n + 1
+        if (byModel("shuttle_cabin")[1].drawn or {}).z ~= -3000 then w3.bare = w3.bare + 1 end
+        local lg, fi, tr = byModel("orbital_air_legs")[1], byModel("orbital_air_fire")[1], nil
+        for _, q in ipairs(byModel("orbital_air_trail")) do if q.drawn and (not tr or q.drawn.z > tr.drawn.z) then tr = q end end
+        local legs = lg and lg.drawn and lg.drawn.z > -2900
+        if t < RK.JUMP.up then if legs then w3.legs = w3.legs + 1 else w3.noLegs = w3.noLegs + 1 end elseif legs and t > RK.JUMP.up + 0.1 then w3.spaceLegs = w3.spaceLegs + 1 end
+        if fi and fi.drawn and fi.drawn.z == s.drawn.z then w3.fire = w3.fire + 1 w3.fireAt = w3.fireAt or t elseif t > -1.5 and t < RK.JUMP.up then w3.cold = w3.cold + 1 end
+        if tr and tr.drawn and tr.drawn.z > -2900 then if t < RK.JUMP.up + 0.1 then w3.trail = w3.trail + 1 w3.trailAt = w3.trailAt or t else w3.spaceTrail = w3.spaceTrail + 1 end end
+        for _, q in ipairs(byModel("crystal_palace\\ship")) do
+            if q.drawn and not q.model:find("flame", 1, true) and not q.model:find("mount_smoke", 1, true) and q.drawn.z > -2900
+                and len({ q.drawn.x - s.drawn.x, q.drawn.y - s.drawn.y, q.drawn.z - s.drawn.z }) > 0.001 then w3.apart = w3.apart + 1 end
+        end
+    end
+end)
+check(("r45 rocket up, from outside: the real rocket all the way (%d frames), never the bare cabin; on its legs, without them in space; every part of it in one place"):format(w3.n),
+    w3.n > 1500 and w3.bare == 0 and w3.legs > 1000 and w3.noLegs == 0 and w3.spaceLegs == 0 and w3.apart == 0, w3)
+check("r45 rocket up, from outside: the engines burn from two seconds before the lift-off to the clouds, the trail from the ground to the clouds, none in space, clouds round the mount",
+    w3.fireAt and w3.fireAt > -3.0 and w3.fireAt < -1.5 and w3.cold == 0 and w3.trail > 800 and w3.trailAt > 3 and w3.trailAt < 9 and w3.spaceTrail == 0 and H.find("ship: clouds round the mount %(the engines start%): on") ~= nil, w3)
+check("r45 rocket: what the game drew of the ship is in the log", H.find("ship: flight up%-" .. rideN .. " %(ship %d+%): body drawn after %d+ ms, lamps drawn after %d+ ms, legs drawn") ~= nil
+    or H.find("ship: flight up%-" .. rideN .. " %(ship %d+%): body drawn after %d+ ms.*legs drawn") ~= nil)
+deliver("crystal_palace:rocket:release", { id = rideN, why = "skipped" })
+pass(400)
+deliver("crystal_palace:rocket:ride", { op = "end", id = rideN, why = "over" })
+body.x, body.y, body.z = -3576.3, 383.35, 32.1
+pass(1600)
+check("r45 rocket: nothing of the ship left behind but the clouds, which thin out by themselves", count(props) - #byModel("mount_smoke") == 0)
+-- a game without the Sky Port's package of this release: the hull of the game's own meshes, said in the log
+do
+    local real = Open77.props.create
+    Open77.props.create = function(o) if tostring(o.model):find("crystal_palace\\ship", 1, true) then return nil, "unknown_model" end return real(o) end
+    S.view = 3
+    T0 = start("up", "3D")
+    pass(5000)
+    local hull = byModel("orbital_air_rocket_ext01")
+    check("r45 rocket: without the palace's files the hull is made of the game's three meshes, moved with the ship; the log says what is missing", #hull == 3 and hull[1].set.z > 30 and hull[1].set.z == hull[3].set.z
+        and S.ride ~= nil and S.ride.cam ~= nil and H.find("ship: .-its own file was not taken %(unknown_model%)") ~= nil, { #hull, hull[1] and hull[1].set.z })
+    deliver("crystal_palace:rocket:release", { id = rideN, why = "skipped" })
+    pass(400)
+    deliver("crystal_palace:rocket:ride", { op = "end", id = rideN, why = "over" })
+    body.x, body.y, body.z = -3576.3, 383.35, 32.1
+    pass(1600)
+    Open77.props.create = real
+end
 S.view = 1
-local T1 = unix() + 6
-deliver("crystal_palace:rocket:flights", { list = { { key = "up-77", dir = "up", T0 = T1 } }, now = unix() })
-pass(1500)
-local g = byModel("orbital_air_rocket")[1]
-check("r42 rocket: from the terminal another flight's ship is seen on the mount, its engines off", g and abs(g.set.x - RK.PAD.x) < 0.01 and abs(g.set.z - RK.PAD.z) < 0.01 and count(props) == 2, { count(props) })
-pass(5000 + 14000)
-g = byModel("orbital_air_rocket")[1]
-local clip3 = clips[#clips]
-check("r42 rocket: ... it lifts off and climbs, burning, heard from its mount", g and g.set.z > RK.PAD.z + 300 and clip3.file == "audio/rocket_launch.mp3" and clip3.pos and clip3.far > 1000, g and { g.set.z, clip3.file })
-pass(22000)
-check("r42 rocket: ... and is gone in the clouds", count(props) == 0)
-deliver("crystal_palace:rocket:flights", { list = { { key = "down-78", dir = "down", T0 = unix() - RK.JUMP.down + 1 } }, now = unix() })
-pass(20000)
-g = byModel("orbital_air_rocket")[1]
-check("r42 rocket: a landing is seen coming down", g and g.set.z > RK.PAD.z + 50 and g.set.z < 1200, g and { g.set.z })
-body.x, body.y = 2000, 0
-pass(1500)
-check("r42 rocket: far from the pad nothing is drawn", count(props) == 0)
-deliver("crystal_palace:rocket:flights", { list = {}, now = unix() })
+pass(40000)
+CrystalPalace.ship.cloudsStep()
+check("r45 rocket: ... and the clouds are away after a while", #byModel("mount_smoke") == 0 and count(props) == 0, { count(props) })
 
 -- 4. the game stops moving the body: the server told
 T0 = start("up", "3A")
@@ -496,7 +562,9 @@ for _, q in ipairs({ { "up", "5A", { 20, 25, 22, 28, 20, 34, 21, 52, 23, 26 } },
             way[#way + 1] = { x = c.x, y = c.y, z = c.z, at = H.now }
             while way[1] and H.now - way[1].at > 500 do table.remove(way, 1) end
             local a = way[1]
-            if H.now - a.at > 350 and #way > 4 then
+            -- (r45: not across its step into the dock or out of it, behind the shades)
+            local u9 = RK.BERTH[dir] and (dir == "up" and RK.T1.up - RK.BERTH.up or RK.BERTH.down) or -99
+            if H.now - a.at > 350 and #way > 4 and math.abs(t - u9) > 1.2 then
                 local v, vm = len({ c.x - a.x, c.y - a.y, c.z - a.z }) / ((H.now - a.at) / 1000), 0
                 for k = 0, 40 do
                     local g, z = RK.at(dir, t - k * 0.125), RK.at(dir, t - k * 0.125 + 0.05)
@@ -528,6 +596,85 @@ do
     check(("r42.1 rocket: the flights' own measure in the log (%d lines): the drawn eye at most %.3f m off its place in the cabin"):format(k, worst), k > 20 and worst < 0.02, { k, worst })
 end
 
+-- 4c. r45 (issue #4): a slow PC (the owner's laptop on January 1st: 6 frames a second, the game's own loading screen up from half a
+-- second after the jump, for 8 s): the ride waits behind its veil, nothing of the approach is missed; a screen that never goes does
+-- not hold it for ever; a game that cannot say flies on as before
+for _, q in ipairs({ { "a loading screen of 8 s", 8.0, 160 }, { "a loading screen that never goes", 1e9, 90 }, { "a game that cannot say", nil, 90 } }) do
+    local jumpAt, T4 = nil, nil
+    Open77.screen = { loadingState = function()
+        if not q[2] then return nil, "loading_screen_unavailable" end
+        local s = jumpAt and (H.now - jumpAt) / 1000 or -1
+        return { active = s >= 0.5 and s < q[2] + 0.5, id = "1", revision = 1, kind = "unknown" }
+    end }
+    T4 = start("up", "5A")
+    local _, _, sx, sy = RK.seat("5A")
+    local want = { sx + RK.EYE.x, sy + RK.EYE.y, RK.EYE.z }
+    local open, back, worst, orbit, docked, gapMax = 0, nil, 0, nil, nil, 0
+    while unix() - T4 < RK.T1.up + 16 and not docked do
+        frame(q[3])
+        local t = unix() - T4
+        if S.ride and S.ride.jumped and not jumpAt then jumpAt = H.now end
+        local b, w = veilNow()
+        local clear = b < 0.98 and w < 0.98
+        if jumpAt and not back and H.now - jumpAt > 400 and clear then back = (H.now - jumpAt) / 1000 end
+        if jumpAt and clear and q[2] and (H.now - jumpAt) / 1000 > 0.5 and (H.now - jumpAt) / 1000 < math.min(q[2], 13.0) + 0.5 then open = open + 1 end
+        local e = inCabin()
+        if e and clear and S.ride.view == 1 then worst = math.max(worst, len({ e[1] - want[1], e[2] - want[2], e[3] - want[3] })) end
+        if docs[1].model.text == "ENGINE CUT-OFF" and not orbit then orbit = t end
+        if docs[1].model.text == "DOCKED" then docked = t end
+        if S.ride and S.ride.lag then gapMax = math.max(gapMax, S.ride.lag) end
+    end
+    local wait = q[2] and math.min(q[2] + 0.5, 14.0) or 2.0
+    check(("r45 rocket, %s: %s; the eye in its seat whenever there is a picture"):format(q[1], q[2] and "veiled until the place is there, then the whole approach is seen" or "no wait"),
+        open == 0 and back and back > wait - 0.1 and back < wait + 3.2 and worst < 0.014 and orbit and orbit > 32 + wait - 0.5 and (q[2] ~= nil or gapMax < 0.01),
+        { open = open, back = back, worst = worst, orbit = orbit, gap = gapMax })
+    check(("r45 rocket, %s: docked %.1f s late at most: the wait made up on the way"):format(q[1], docked and docked - RK.T1.up or -1), docked and docked < RK.T1.up + math.max(0.9, gapMax - 2.0) + 0.6, { docked = docked, gap = gapMax })
+    deliver("crystal_palace:rocket:release", { id = rideN, why = "stood up" })
+    pass(400)
+    deliver("crystal_palace:rocket:ride", { op = "end", id = rideN, why = "over" })
+    body.x, body.y, body.z = -3576.3, 383.35, 32.1
+    pass(1600)
+end
+-- ... and on the way down (the owner, January 2nd: "some times the shuttle's sfx from the rocket stops"): what sounds after the jump waits with
+-- the ride, and is in step with the picture when the engines start and when its legs are on the mount
+for _, q in ipairs({ { "a loading screen of 8 s", 8.0 }, { "no loading screen", 0.0 } }) do
+    local jumpAt, T4, k0, shown = nil, nil, #clips, nil
+    Open77.screen = { loadingState = function()
+        local s = jumpAt and (H.now - jumpAt) / 1000 or -1
+        return { active = s >= 0.5 and s < q[2] + 0.5, id = "1", revision = 1, kind = "unknown" }
+    end }
+    T4 = start("down", "5A")
+    local off, silent, n = { -1, -1 }, 0, 0
+    local function at(t)                     -- the landing's clip that plays now, and its place in the recording
+        for k = #clips, k0 + 1, -1 do local c = clips[k] if c.file == "audio/rocket_landing.mp3" and not c.stopped then return c, (c.offset or 0) + (H.now - c.at) / 1000 end end
+    end
+    while unix() - T4 < RK.T1.down + 24 and off[2] < 0 do
+        frame(120)
+        if S.ride and S.ride.jumped and not jumpAt then jumpAt = H.now end
+        local pt = S.ride and S.ride.pace and S.ride.pace.T
+        local b, w = veilNow()
+        if jumpAt and not shown and H.now - jumpAt > 900 and b < 0.98 and w < 0.98 then shown = H.now end
+        if jumpAt and pt then
+            local c, x = at()
+            local cue = RK.JUMP.down + 0.5
+            if shown and H.now > shown + 300 then n = n + 1 if not c then silent = silent + 1 end end
+            for k, m in ipairs({ 11.3, 30.3 }) do if c and pt >= cue + m + 0.3 and off[k] < 0 then off[k] = abs(x - (pt - cue)) end end
+        end
+    end
+    local first
+    for k = k0 + 1, #clips do if clips[k].file == "audio/rocket_landing.mp3" then first = first or (clips[k].at - jumpAt) / 1000 end end
+    check(("r45 rocket down, %s: the landing is heard from when it is seen (%.1f s after the jump) and in step with it: %.2f s off as the engines start, %.2f s at the mount"):format(q[1], first or -1, off[1], off[2]),
+        first and first >= q[2] and first < q[2] + 2.0 and n > 100 and silent == 0 and off[1] >= 0 and off[1] < 0.5 and off[2] >= 0 and off[2] < 0.5, { first = first, silent = silent, n = n })
+    deliver("crystal_palace:rocket:release", { id = rideN, why = "stepped out" })
+    pass(400)
+    deliver("crystal_palace:rocket:ride", { op = "end", id = rideN, why = "over" })
+    body.x, body.y, body.z = -3576.3, 383.35, 32.1
+    pass(1600)
+end
+check("r45 rocket: how long the ride waited is in the log", H.find("flight #%d+: the place in orbit is loaded: the ride waited [678]%.%d s") ~= nil
+    and H.find("flight #%d+: the place in orbit still loading after 14 s, it goes on: the ride waited 1[0-3]%.%d s") ~= nil)
+Open77.screen = nil
+
 -- 5. the view taken by something else: taken back
 T0 = start("up", "3A")
 pass(4000)
@@ -539,7 +686,7 @@ pass(200)
 check("r42 rocket: the resource stopping gives everything back", count(props) == 0 and view.active == nil and puppet.visible)
 H.command("cp_rocket_client", nil, {})
 pass(50)
-check("r42 rocket: /cp_rocket_client prints the state", H.find("rocket: 0%.42%.1: .-flight%(s%) flown here, 2 ship%(s%) seen from the ground") ~= nil)
+check("r42 rocket: /cp_rocket_client prints the state", H.find("rocket: 0%.45%.0: .-flight%(s%) flown here; props %d+ made, 0 refused") ~= nil)
 check("r42 rocket: the flights' lines in the log (every 10 s and as a whole)", H.count("flight #1: the last %d+ s") >= 6 and H.count("flight #1: the whole flight") == 1)
 check("r42 rocket: no Lua errors, nothing refused", (H.errors or 0) == 0 and H.find("a frame of the flight failed") == nil and H.find("moving the ship failed") == nil, { H.errors, H.find("failed") and select(2, H.find("failed")) })
 return results

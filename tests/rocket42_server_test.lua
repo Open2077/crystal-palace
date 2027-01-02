@@ -105,7 +105,7 @@ local function release(id) flying[id] = nil end
 
 TriggerEvent("onResourceStart", "crystal_palace")
 H.run(H.now + 100)
-check("r42 rocket server: the start line (the way, the times, who flies it)", H.find("rocket: 0%.42%.1: the ship's way 1%.0%.1: up 83 s, down 70 s; lift%-off 20 s after boarding, undocking 16 s; riders join until 8 s before; 44 seats; "
+check("r42 rocket server: the start line (the way, the times, who flies it)", H.find("rocket: 0%.45%.0: the ship's way 1%.2%.0: up 83 s, down 70 s; lift%-off 20 s after boarding, undocking 16 s; riders join until 8 s before; 44 seats; "
     .. "/shuttle flies it, so do booked flights") ~= nil)
 
 -- 1. /shuttle at NCX: up
@@ -228,7 +228,7 @@ player(5)
 H.command("shuttle", 5)
 games(300)
 local s5 = takeOff(5)
-games((s5.T0 + 20 - unix()) * 1000)
+games((s5.T0 + 54 - unix()) * 1000)                     -- (r45: from 20 s after the jump on it is looked for)
 flying[5].stop = true
 P[5].pos = { x = NCX.x, y = NCX.y, z = NCX.z }
 games(9000)
@@ -278,7 +278,7 @@ check("r42 rocket server: an error in a ride's loop: logged, the rider set down 
     and not P[8].ghost and not P[8].frozen and #P[8].tp >= 1 and H.find("ERROR in player 8's flight: .*a stand%-in error") ~= nil and H.find("player 8's flight is over %(an error here%): set down at the Sky Port") ~= nil, P[8])
 H.command("cp_rocket", 0)
 games(100)
-check("r42 rocket server: /cp_rocket prints the flights and the counts", H.find("rocket 0%.42%.1: on; %d+ flight%(s%), %d+ rider%(s%) %(2 joined one%), %d+ flown, 3 docked, 1 landed, 1 skipped, 1 lost, 2 the old way, 1 left, 0 not set down, 0 refused, 1 error%(s%)") ~= nil, { select(2, H.find("rocket 0%.42%.1: on")) })
+check("r42 rocket server: /cp_rocket prints the flights and the counts", H.find("rocket 0%.45%.0: on; %d+ flight%(s%), %d+ rider%(s%) %(2 joined one%), %d+ flown, 3 docked, 1 landed, 1 skipped, 1 lost, 2 the old way, 1 left, 0 not set down, 0 refused, 1 error%(s%)") ~= nil, { select(2, H.find("rocket 0%.42%.1: on")) })
 TriggerEvent("onResourceStop", "crystal_palace")
 games(settleMs + 500)
 check("r42 rocket server: the resource stops in a flight: the rider seen, solid and free, moved to where they were going", P[7].visible and not P[7].frozen and not P[7].ghost and P[7].bucket == cfg.bucket, P[7].pos)

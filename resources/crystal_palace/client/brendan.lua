@@ -17,15 +17,23 @@
 -- Logged: every line (which, how far, how loud, the handle), its decoder state 0.4 s in (playing, cached, or its error),
 -- a line that has not ended when it should, a line cut short, one too far off to play, and a summary every minute after
 -- anything happened.
--- r26d (0.18.3): his lines play with Web Audio on his own page (client/audio.lua: CrystalPalace.sound, the same calls as
--- Play3DSound / GetSoundState / DestroySound; this file hands it the page with CrystalPalace.sound.adopt, and
--- web/brendan.html carries web/audio.js), which plays where the game's sound plays: Open77's package audio plays to
--- Windows' default communications device, which on some PCs is not the speakers the game uses (the owner heard nothing).
--- Open77's package audio stays the fallback.
-local VERSION = "0.26.0"
+-- r26d (0.18.3): his lines play with Web Audio on the palace's sound page (client/audio.lua: CrystalPalace.sound, the same
+-- calls as Play3DSound / GetSoundState / DestroySound), which plays where the game's sound plays: Open77's package audio
+-- plays to Windows' default communications device, which on some PCs is not the speakers the game uses (the owner heard
+-- nothing). Open77's package audio stays the fallback.
+-- r45 (0.45.0): his menu's page is there only while somebody is near him. Every full-screen web page keeps pictures as big as
+-- the screen in the graphics card's memory (62 MiB at 2560 x 1600) whether anything is on it or not, and the halls ran slow
+-- once the card was full. The page is made some steps before a machine (NEAR_PAGE), is ready when E is pressed, and goes
+-- PAGE_IDLE_MS after its last use; E before it is ready opens the menu as soon as it is. His voice has the sound page.
+local VERSION = "0.45.0"
 local MACHINES = (CrystalPalace.layout and CrystalPalace.layout.brendans) or {}
 local TALK = 3.2          -- the prompt and E work this close (the server's config.brendan.talkRadius)
 local LEAVE = 5.0         -- the menu closes past this
+local NEAR_PAGE = 6.5     -- r45: his page is made this close to a machine ...
+local FAR_PAGE = 9.0      -- ... and, when none is within this ...
+local PAGE_IDLE_MS = 15000   -- ... for so long, it goes again
+local READY_MS = 15000    -- a page that has not said it is ready by then is no use
+local WISH_MS = 4000      -- E before the page is ready: the menu opens when it is, within this
 local IDLE_MS = 60000     -- and after this long with no choice (the menu holds the keyboard: never leave a player stuck)
 local SCAN_MS = 200
 local PROMPT_Z = 1.75     -- the prompt's height over the machine's foot
@@ -134,6 +142,9 @@ end
 
 -- ------------------------------------------------------------------ the menu (WebUI)
 local page, pageReady, pageWhy = nil, false, nil
+local pageMs, usedMs = 0, 0          -- when it was made, when it was last of use
+local made, longest = 0, 0           -- how often, and how long it took at most (for the log)
+local wish = nil                     -- { machine, untilMs }: E was pressed before the page was ready
 local menu = nil          -- { machine = m, since = ms } while open
 local queue = {}
 
@@ -175,15 +186,22 @@ local function closeMenu(why)
     log("brendan: menu at %s (%s) closed: %s", m.id, m.name, why)
 end
 
+local createPage
 local function openMenu(m)
     if menu then return end
+    if not page and not pageWhy then createPage() end
+    if page and not pageReady and nowMs() - pageMs < READY_MS then
+        -- (never take the keyboard for a menu that may not draw: it opens when the page says it is ready)
+        wish = { machine = m, untilMs = nowMs() + WISH_MS }
+        return
+    end
     if not page or not pageReady then
-        -- no page, or one that never said it is ready: never take the keyboard for a menu that may not draw
         logOnce("nopage", "brendan: no menu (%s): say it in the chat next to him, or /brendan",
             page and "the page has not said it is ready" or tostring(pageWhy))
         ask(m, "hello")
         return
     end
+    wish = nil
     menu = { machine = m, since = nowMs(), lastAct = nowMs() }
     showPrompt(nil)
     send("open", { machine = m.id, place = m.name, drinks = DRINKS, key = "E" })
@@ -201,7 +219,15 @@ local function onPage(event, fn)
     end)
 end
 
-local function createPage()
+local function dropPage(why)
+    local p = page
+    if not p then return end
+    page, pageReady, queue, wish, focused = nil, false, {}, nil, false
+    if type(p.destroy) == "function" then pcall(p.destroy, p) end
+    log("brendan: his menu's page is gone (%s)", why)
+end
+
+createPage = function()
     local make = (type(Open77.webui) == "table" and Open77.webui.create) or (type(WebUI) == "table" and WebUI.create) or nil
     if not make then
         pageWhy = "no WebUI in this client"
@@ -210,18 +236,27 @@ local function createPage()
     local ok, p, why = pcall(make, { entry = "web/brendan.html", layer = "menu", width = 1920, height = 1080, fps = 30,
                                      transparent = true, visible = true })
     if not ok or not p then
-        pageWhy = tostring(ok and why or p)
+        why = tostring(ok and why or p)
+        if why ~= "resource_preparing" then pageWhy = why end          -- (that one is asked again at the next look)
+        logOnce("make:" .. why, "brendan: his menu's page could not be made: %s", why)
         return
     end
-    page = p
+    page, pageReady, pageMs, usedMs = p, false, nowMs(), nowMs()
+    made = made + 1
     onPage("ui:ready", function()
         pageReady = true
+        longest = math.max(longest, nowMs() - pageMs)
+        logOnce("ready", "brendan: his menu's page is ready after %d ms (made %d time(s), %d ms at most)", nowMs() - pageMs, made, longest)
         for _, q in ipairs(queue) do pcall(page.send, page, q[1], q[2]) end
         queue = {}
         if menu then
             focused = false
             send("open", { machine = menu.machine.id, place = menu.machine.name, drinks = DRINKS, key = "E" })
             focus(true, "the menu came back while talking")
+        elseif wish then
+            local w, pos = wish, myPos()
+            wish = nil
+            if nowMs() <= w.untilMs and pos and nearest(pos, TALK) == w.machine then openMenu(w.machine) end
         end
     end)
     onPage("act", function(a)
@@ -411,14 +446,11 @@ CreateThread(function()
         log("brendan: no machines in the station list (%s): nothing to do", tostring(CrystalPalace.layout and CrystalPalace.layout.build))
         return
     end
-    createPage()
-    if page and snd() and type(snd().adopt) == "function" then
-        -- r26d: the palace's sounds (his voice, the airlock's) play on this page: no second page for them
-        local ok, res, why = pcall(snd().adopt, page, "web/brendan.html")
-        if not ok or not res then log("brendan: the palace's sounds cannot use his page: %s", tostring(ok and why or res)) end
+    if not (type(Open77.webui) == "table" and Open77.webui.create) and not (type(WebUI) == "table" and WebUI.create) then
+        pageWhy = "no WebUI in this client"
     end
     log("brendan: %s -- %d machines, anchors %s, %s, menu %s, voice %s", VERSION, #MACHINES, anchorsState, keyState,
-        page and "made" or ("NOT made: " .. tostring(pageWhy)),
+        pageWhy and ("NOT shown: " .. pageWhy) or ("made within %.1f m of a machine"):format(NEAR_PAGE),
         snd() and (snd().available() and ("plays his lines at the machine through " .. snd().describe())
                                        or ("NOT played: " .. snd().describe()))
             or (type(Play3DSound) == "function" and "plays his lines at the machine (Play3DSound)"
@@ -438,6 +470,13 @@ CreateThread(function()
                 showPrompt(nil)
             else
                 showPrompt((nearest(pos, TALK)))
+            end
+            -- r45: the page while one is near a machine, and no longer
+            if menu or nearest(pos, page and FAR_PAGE or NEAR_PAGE) then
+                usedMs = t
+                if not page and not pageWhy then createPage() end
+            elseif page and t - usedMs >= PAGE_IDLE_MS then
+                dropPage(("nobody at a machine for %d s"):format(math.floor(PAGE_IDLE_MS / 1000)))
             end
         end
         for id, b in pairs(bubbles) do

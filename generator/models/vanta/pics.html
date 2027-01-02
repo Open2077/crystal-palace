@@ -1,0 +1,54 @@
+<!doctype html>
+<!-- The Crystal Palace's security consoles: what stands on their three monitors when nobody sits at them (r45), drawn in VANTA//OS's own look
+     (Open2077/open77_vantaos, MIT: resources/open77_vantaos/web/os.css). render.js takes one picture a monitor: ?m=main | cams | ops -->
+<html lang="en"><head><meta charset="utf-8"><title>Palace security</title>
+<link rel="stylesheet" href="../../../resources/open77_vantaos/web/os.css">
+<style>
+  :root { --font: "Rajdhani", sans-serif; --mono: "Roboto Mono", "DejaVu Sans Mono", monospace; }
+  body { font-size: 20px; }
+  .w { position: absolute; border: 1px solid var(--red); background: rgba(14, 3, 6, .92); box-shadow: 0 0 22px var(--red-glow); }
+  .w > .h { height: 40px; display: flex; align-items: center; gap: 12px; padding: 0 16px; background: linear-gradient(90deg, rgba(255,43,69,.85), rgba(120,16,34,.55)); color: #fff1f3; font-weight: 700; letter-spacing: .22em; font-size: 21px; text-shadow: 0 1px 2px rgba(40,0,8,.8); }
+  .w > .h i { margin-left: auto; font-style: normal; font-family: var(--mono); font-size: 18px; letter-spacing: .08em; color: #ffe9ec; }
+  .big { font-family: "Chakra Petch", sans-serif; letter-spacing: .16em; color: var(--red); text-shadow: 0 0 26px var(--red-glow); }
+  .cy { color: var(--cyan); text-shadow: 0 0 12px var(--cyan-glow); } .mu { color: var(--muted); } .gr { color: var(--green); } .am { color: var(--amber); }
+  .row { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 17px; padding: 7px 0; border-bottom: 1px solid rgba(255,43,69,.16); }
+  svg { display: block; }
+</style></head><body>
+<div id="screen"><div id="desk"><div class="wall wall-circuit"></div><div id="c"></div></div></div>
+<script>
+const M = new URLSearchParams(location.search).get("m") || "main", C = document.getElementById("c");
+const logo = (s, k = "#ff2b45") => `<svg width="${s}" height="${s}" viewBox="0 0 100 100" fill="none" stroke="${k}" stroke-width="5"><path d="M10 14h22l18 46 18-46h22L62 88H38z"/><path d="M50 20v22" stroke="#34f1ff"/></svg>`;
+const bar = (t) => `<div id="bar"><div class="start" style="font-weight:700;letter-spacing:.2em">${logo(22)}VANTA</div><div class="tasks"></div><div class="chip">${t}</div><div class="tray"><div class="spark">${[14,8,18,11,20,9,15,12].map(h=>`<i style="height:${h}px"></i>`).join("")}</div></div></div>`;
+// the palace from the side: the spindle, its rings, its decks (a drawing of our own)
+function palace(w, h, lit) {
+  const R = [[.17,.40],[.27,.30],[.36,.26],[.48,.47],[.60,.36],[.70,.24],[.80,.16]], x = w / 2; let s = "";
+  for (const [i, [y, r]] of R.entries()) { const on = lit.includes(i), k = on ? "#34f1ff" : "#ff2b45", o = on ? 1 : .55, cy = h * y, rx = w * r, ry = rx * .16;
+    s += `<ellipse cx="${x}" cy="${cy}" rx="${rx}" ry="${ry}" stroke="${k}" stroke-opacity="${o}" stroke-width="${on ? 3.4 : 2}"/><ellipse cx="${x}" cy="${cy + 7}" rx="${rx * .96}" ry="${ry * .94}" stroke="${k}" stroke-opacity="${o * .5}" stroke-width="1.2"/>`;
+    for (let a = 0; a < 360; a += 30) { const c = Math.cos(a * Math.PI / 180), q = Math.sin(a * Math.PI / 180); s += `<path d="M${x + c * w * .035} ${cy + q * 6}L${x + c * rx} ${cy + q * ry}" stroke="${k}" stroke-opacity="${o * .32}" stroke-width="1"/>`; } }
+  s += `<path d="M${x - w * .03} ${h * .05}V${h * .93}M${x + w * .03} ${h * .05}V${h * .93}M${x} ${h * .01}V${h * .99}" stroke="#ff2b45" stroke-width="2.2"/>`;
+  for (let y = .08; y < .93; y += .035) s += `<path d="M${x - w * .03} ${h * y}L${x + w * .03} ${h * (y + .035)}M${x + w * .03} ${h * y}L${x - w * .03} ${h * (y + .035)}" stroke="#ff2b45" stroke-opacity=".38" stroke-width="1"/>`;
+  return `<svg width="${w}" height="${h}" fill="none">${s}</svg>`;
+}
+// a camera's picture: the palace's own (resources/open77_vantaos/web/palace/camNN.jpg, the same the console's CAMERAS panel shows)
+function feed(n, w, h, name) {
+  const id = String(n).padStart(2, "0");
+  return `<div style="position:relative;width:${w}px;height:${h}px;border:1px solid rgba(255,43,69,.7);background:#0a0204 url(../../../resources/open77_vantaos/web/palace/cam${id}.jpg) center/cover;overflow:hidden">
+    <div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(6,1,3,.45),transparent 28%,transparent 66%,rgba(6,1,3,.55))"></div>
+    <div style="position:absolute;left:12px;top:8px;font-family:var(--mono);font-size:18px;font-weight:600;color:#aef8ff">CAM ${id}</div><div style="position:absolute;right:12px;top:8px;font-family:var(--mono);font-size:18px;font-weight:600;color:#ff5066">&#9679; REC</div>
+    <div style="position:absolute;left:0;right:0;bottom:0;padding:5px 12px;background:rgba(10,2,4,.78);letter-spacing:.12em;font-weight:700;font-size:20px;color:#ffe9ec">${name}</div></div>`;
+}
+if (M == "cams") {
+  const N = [[1, "SKY PORT, DOCK 1"], [4, "SKY DECK LOBBY"], [5, "GALLERIA"], [6, "PALACE CINEMA"], [8, "WEST CASINO"], [9, "EAST CASINO"], [10, "SKY LOUNGE"], [11, "TERRARIUM"], [7, "SKY GARDEN"]];
+  C.innerHTML = `<div class="w" style="left:30px;top:26px;width:1540px;height:806px"><div class="h">CAMERAS<i>19 ONLINE &nbsp; 0 LOST</i></div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:12px">${N.map(([k, n]) => feed(k, 498, 241, n)).join("")}</div></div>` + bar("NETWORK <b>PALACE-SEC</b>");
+} else if (M == "ops") {
+  const T = [["01", "HEAD ADMIN DOME", "SEALED", "gr"], ["02", "SKY PORT", "DOCK 1 CLEAR", "cy"], ["03", "RING U  GRAND HOTEL", "QUIET", "gr"], ["04", "GALLERIA LEVEL", "OPEN", "cy"], ["05", "CINEMA LEVEL", "OPEN", "cy"], ["06", "RING L  CASINO", "HIGH TRAFFIC", "am"], ["07", "STAFF RESIDENCES", "SEALED", "gr"], ["08", "NCART", "4 LINES RUNNING", "cy"], ["09", "MAINTENANCE", "SEALED", "gr"]];
+  C.innerHTML = `<div class="w" style="left:30px;top:26px;width:690px;height:806px"><div class="h">STATION<i>L1 ORBIT &nbsp; 1 RPM</i></div><div style="padding:22px 10px">${palace(668, 720, [3])}</div></div>
+   <div class="w" style="left:742px;top:26px;width:828px;height:560px"><div class="h">SECTORS<i>9 LEVELS</i></div><div style="padding:14px 26px">${T.map(([a, b, c, k]) => `<div class="row" style="font-size:19px;padding:10px 0"><span><span class="mu">${a}</span>&nbsp;&nbsp;${b}</span><span class="${k}">${c}</span></div>`).join("")}</div></div>
+   <div class="w" style="left:742px;top:606px;width:828px;height:226px"><div class="h">CHECKPOINTS<i>24 H</i></div><div style="padding:14px 22px"><svg width="784" height="150" fill="none">${Array.from({ length: 48 }, (_, i) => { const v = 18 + 92 * Math.abs(Math.sin(i * .31) * Math.cos(i * .083 + .4)); return `<rect x="${i * 16.2 + 2}" y="${138 - v}" width="10" height="${v}" fill="${i == 31 ? "#ffc04a" : "#34f1ff"}" fill-opacity="${i == 31 ? 1 : .55}"/>`; }).join("")}<path d="M0 139H784" stroke="#ff2b45"/></svg></div></div>` + bar("ALERTS <b>0</b>");
+} else {
+  C.innerHTML = `<div style="position:absolute;left:0;right:0;top:120px;display:flex;flex-direction:column;align-items:center">${logo(230)}<div class="big" style="font-size:104px;margin-top:10px">VANTA<span class="cy">//</span>OS</div>
+   <div style="font-size:40px;letter-spacing:.42em;margin-top:2px" class="cy">CRYSTAL PALACE SECURITY</div>
+   <div style="width:760px;height:1px;background:linear-gradient(90deg,transparent,#ff2b45,transparent);margin:36px 0 26px"></div>
+   <div style="font-family:var(--mono);font-size:24px;letter-spacing:.14em" class="mu">CONSOLE LOCKED &nbsp;&nbsp;<span class="gr">READY</span></div></div>` + bar("OPERATOR <b>NONE</b>");
+}
+</script></body></html>

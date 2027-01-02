@@ -11,6 +11,10 @@
 -- it off at a desk keeps it off until they have left the desks. Typed in the server console, /cp_monitor writes the
 -- list to the server log.
 --
+-- r45: the monitoring office's desks carry VANTA//OS consoles: whoever of the staff sits down at one gets the list in the
+-- console's own palace program (crystal_palace:monitor:console; the payload says console = true and the game draws no
+-- panel over the screen); just standing there shows nothing any more.
+--
 -- A game without NativeUI (Open77 clients before op77.212) says so, and gets the list as a notification instead, at
 -- most every config.monitor.fallbackMs and only when it changed.
 --
@@ -219,8 +223,9 @@ end
 local function payloadFor(id, w, snap)
     local p = { on = true, at = snap.at, online = snap.online, aboard = snap.aboard, occupied = snap.occupied,
                 alerts = snap.alerts, rows = snap.rows, scans = snap.scans or scans(), cctv = snap.cctv or cctvWall(),
-                source = w.manual and "COMMAND" or (w.checkpoint and "CHECKPOINT" or "DESK"),
-                why = w.manual and "command" or "desk" }
+                source = w.manual and "COMMAND" or (w.checkpoint and "CHECKPOINT" or (w.console and "CONSOLE" or "DESK")),
+                why = w.manual and "command" or (w.console and "console" or "desk"), console = w.console or nil,
+                panel = w.manual or w.desk or nil }
     if w.manual then
         p.foot = ("Every %.0f s  ·  %d in Night City  ·  /%s off to close"):format(EVERY_MS / 1000, snap.away, COMMAND)
     else
@@ -250,12 +255,13 @@ end
 local function start(id, how, detail, dock)
     local w = watchers[id]
     if w then                                           -- already watching: the other way in is noted, nothing else
-        if how == "command" then w.manual = true else w.desk = true end
+        if how == "command" then w.manual = true elseif how == "console" then w.console = true else w.desk = true end
         log("monitor: player %d %s (%s) -- already on", id, how == "command" and "turned it on by command too" or
-            "at an operator desk too", tostring(detail))
+            (how == "console" and "sat down at a console too" or "at an operator desk too"), tostring(detail))
+        push(id, snapshot())
         return
     end
-    w = { manual = how == "command", desk = how ~= "command", checkpoint = dock, since = now(), sent = 0 }
+    w = { manual = how == "command", desk = how == "desk", console = how == "console" or nil, checkpoint = dock, since = now(), sent = 0 }
     watchers[id] = w
     local n = 0
     for _ in pairs(watchers) do n = n + 1 end
@@ -341,6 +347,28 @@ RegisterNetEvent("crystal_palace:monitor_noui", function(reason)
     end
 end)
 
+-- r45: sat down at a VANTA//OS console, or up from it (client/monitor.lua)
+RegisterNetEvent("crystal_palace:monitor:console", function(on)
+    local id = tonumber(source)
+    if not id then return end
+    local w = watchers[id]
+    if on == true then
+        local yes, why = permitted(id)
+        if not yes then
+            log("monitor: player %d sat down at a console without permission (%s): the list stays away", id, tostring(why))
+            return
+        end
+        start(id, "console", "VANTA//OS; " .. tostring(why))
+    elseif w and w.console then
+        w.console = nil
+        if not w.manual and not w.desk then stop(id, "up from the console") end
+    end
+end)
+
+local function consolesHere()
+    return type(CrystalPalace.vantaosRunning) == "function" and CrystalPalace.vantaosRunning() == true
+end
+
 -- the desks: on at a desk, off when walking away (unless turned on by command)
 CreateThread(function()
     if #DESKS == 0 and #CHECK_DESKS == 0 then
@@ -354,6 +382,7 @@ CreateThread(function()
             local id = tonumber(rawId)
             local desk, dist, dock = nil, nil, nil
             if id then desk, dist, dock = nearDesk(pos) end
+            if desk and not dock and consolesHere() then desk = nil end       -- r45: the console shows it
             local w = id and watchers[id] or nil
             if desk then
                 if not deskMuted[id] and not (w and w.desk) then
@@ -378,7 +407,7 @@ CreateThread(function()
         end
         -- watchers the server has no position for (loading, gone): a desk watcher is let go after 30 s
         for id, w in pairs(watchers) do
-            if not positions[id] and not positions[tostring(id)] and w.desk and not w.manual then
+            if not positions[id] and not positions[tostring(id)] and (w.desk or w.console) and not w.manual then
                 w.lost = w.lost or now()
                 if now() - w.lost > 30000 then stop(id, "no position for 30 s") end
             else

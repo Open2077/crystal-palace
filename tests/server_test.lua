@@ -1266,6 +1266,36 @@ check("r15: ...and the dome's guard moves them out", sectorId(98) == "T1", secto
 -- a game without NativeUI: notifications instead
 local l4 = #H.logs + 1
 local n0 = #(notes[93] or {})
+do  -- r45: desks with VANTA//OS consoles: the list is on the console, for whoever of the staff sits at it
+    local was = CrystalPalace.vantaosRunning
+    CrystalPalace.vantaosRunning = function() return true end
+    local lA, sA = #H.logs + 1, #H.sent
+    at(97, { x = L.monitorDesks[2].x + 20.0, y = L.monitorDesks[2].y, z = L.monitorDesks[2].z }, cfg.bucket)
+    H.run(H.now + 1500)
+    at(97, { x = L.monitorDesks[2].x + 0.4, y = L.monitorDesks[2].y, z = L.monitorDesks[2].z }, cfg.bucket)
+    H.run(H.now + 4000)
+    check("r45: consoles on the desks: standing at one brings no panel", H.find("monitor: player 97 on", lA) == nil)
+    sA = #H.sent
+    H.deliver("crystal_palace:monitor:console", 97, true)
+    H.run(H.now + 3500)
+    local g = monitorSent(97, sA)
+    check("r45: sat down at a console: the list goes to it, marked as the console's", H.find("monitor: player 97 on %(console, VANTA//OS; ", lA) ~= nil and
+        #g >= 2 and g[1].console == true and g[1].source == "CONSOLE" and not g[1].panel, #g)
+    H.deliver("crystal_palace:monitor:console", 97, false)
+    H.run(H.now + 200)
+    check("r45: up from it: no more lists", H.find("monitor: player 97 off %(up from the console%)", lA) ~= nil)
+    H.deliver("crystal_palace:monitor:console", 98, true)
+    H.run(H.now + 3500)
+    check("r45: a guest at a console gets no list (logged)", H.find("monitor: player 98 sat down at a console without permission", lA) ~= nil and #monitorSent(98) == 0)
+    H.command("cp_monitor", 97, {})
+    H.deliver("crystal_palace:monitor:console", 97, true)
+    H.deliver("crystal_palace:monitor:console", 97, false)
+    H.run(H.now + 3500)
+    g = monitorSent(97, #H.sent - 3)
+    check("r45: turned on by command: it stays on after the console", H.find("monitor: player 97 on %(command", lA) ~= nil and g[#g] and g[#g].on == true and g[#g].panel == true and not g[#g].console, #g)
+    H.command("cp_monitor", 97, { "off" })
+    CrystalPalace.vantaosRunning = was
+end
 H.deliver("crystal_palace:monitor_noui", 93, "no NativeUI (Open77.ui) on this client")
 H.run(H.now + 100)
 check("r15: a game without NativeUI is logged", H.find("monitor: player 93's game cannot draw the panel %(no NativeUI %(Open77.ui%) on this client%): notifications instead", l4) ~= nil)

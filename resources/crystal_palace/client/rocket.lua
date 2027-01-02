@@ -13,7 +13,8 @@
 --     goes from over the city to orbit; the space sky is taken there (client/main.lua);
 --   * at the dock the cabin that flew coincides with the one that is docked: the hatch opens, E stands the rider up in the
 --     aisle of the docked cabin; down on the mount E steps out into the terminal. E twice in the flight skips to its end.
--- Other games near the pad see the launches and the landings (crystal_palace:rocket:flights): the ship, its fire, its smoke.
+-- The ship itself -- what V's view from outside shows, and what everybody in Night City sees leave and land (client/launchpad.lua)
+-- -- is client/ship.lua's.
 -- r42.1 (the owner, 2026-12-30: "im falling down to other seats when i take off in rocket make sure it anchors me to seat",
 -- "also make sure the rocket ride is smooth all through"). What this game draws when (Open77's own measurements,
 -- docs/research/webui-media-and-audio.md and Props::FollowLead, and this ride's log): a prop where it was put, in the same
@@ -23,13 +24,20 @@
 -- given a frame ahead -- so the seat holds at any speed and any frame rate. The view's side of it is measured as the ship
 -- flies and followed if a game draws it otherwise. The time is paced (client/ncart_rig.lua), after a hitch it catches up
 -- gently, and the shaking is a slow rumble that fades out at a low frame rate.
+-- r45 (the owner's issue #4, "smooth out the shuttle ride and remove any objects/collision props in the shuttles path"): while
+-- the window shades are shut the cabin stands in the dock (shared/rocket.lua, RK.BERTH): it does not slide through the cabin that
+-- lies there any more. And over the jump from the clouds to orbit (17 km) the ride waits, its picture veiled, until the game has
+-- loaded the place (its own loading screen, Open77.screen.loadingState; at most LOAD_MAX seconds): on a slow PC the first ten
+-- seconds of the approach went by unseen, the rider left behind in space. The wait is made up afterwards, a tenth faster.
+-- And (the owner, 2027-01-01: "the shuttle ride is just a box frame and not the actual rocket") the view from outside shows the
+-- rocket, whole, its engines burning, with its trail; the cabin we ride in is out of sight then.
 -- Logged as "[crystal_palace] rocket: ..." in the game's Open77 log: every step, every refusal, what the ride looked like
 -- (every 10 s and as a whole); /cp_rocket_client prints the state.
-local VERSION = "0.42.1"
+local VERSION = "0.45.0"
 local DOC = "ui/rocket.rml"
 local VIEWS = { "THE WINDOW", "THE AISLE", "OUTSIDE" }
 local EYE_UP = 1.62                    -- the body's feet this far under the view
-local PARK = 400.0                     -- what the view must not see now waits this far under the cabin (its own down): never in a window
+local PARK = 400.0                     -- the cabin's own lamps, when the docked cabin's are on, wait this far under it (its own down)
 local SKIP_MS = 4000
 local LOST_AFTER = 3
 local BUILD_DOWN = 60.0                -- the cabin is made this far under where the rider stands, then goes to the ship
@@ -37,10 +45,11 @@ local DRAW_WAIT_MS = 5000              -- ... and is waited for this long
 local REVEAL_MAX = 6.0                 -- over the jump the picture stays veiled up to this much longer while the cabin is not drawn
 local HOLD_FROM, HOLD_TO = 0.05, 1.9   -- after the jump the body stands still this long (s): the game brings the place in
 local HOLD_MS = 200                    -- ... put back on its place this often
+local LOAD_MAX = 14.0                  -- ... and the ride waits there while the game's own loading screen is up, at most this long (s)
+local LOAD_LOOK = 1.2                  -- a loading screen comes up to this long after the jump
+local LAG_BACK = 0.10                  -- the wait is made up: so much of every second
 local PACE = { GAIN = 0.05, GAIN_HI = 0.05, KNEE = 1.0, MAX = 4.0, EMA = 0.15, DT_MAX = 0.25, RATE = 0.15 }     -- (RIG.pace: at most 15 % faster or slower)
 local TM_EVERY_MS = 10000
-local SEE_R = 2600.0                   -- others see a launch or a landing this close to the pad
-local SMOKE_MS = 350
 
 local RK = CrystalPalace and CrystalPalace.rocket
 local RIG = CrystalPalace and CrystalPalace.rig
@@ -48,13 +57,12 @@ local CLK = CrystalPalace and CrystalPalace.clock
 local L = CrystalPalace and CrystalPalace.layout and CrystalPalace.layout.rocket
 local PR = type(Open77) == "table" and Open77.props or nil
 local SFX = type(Open77) == "table" and Open77.sfx or nil
-local VFX = type(Open77) == "table" and Open77.vfx or nil
+local SH = CrystalPalace and CrystalPalace.ship
 local FR = type(Open77) == "table" and type(Open77.frames) == "table" and type(Open77.frames.set) == "function" and Open77.frames or nil
 local propsOk = type(PR) == "table" and type(PR.create) == "function" and type(PR.setTransform) == "function"
     and type(PR.remove) == "function"
 
-local S = { ride = nil, seen = {}, flights = {}, view = 1, stats = { rides = 0, props = 0, propFails = 0, smoke = 0, smokeFails = 0,
-            sounds = 0, soundFails = 0, seen = 0 } }
+local S = { ride = nil, view = 1, stats = { rides = 0, props = 0, propFails = 0, sounds = 0, soundFails = 0 } }
 CrystalPalace.rocketClient = S
 
 local function log(fmt, ...)
@@ -88,8 +96,8 @@ local function travelApi()
     return type(TV) == "table" and type(TV.teleport) == "function" and TV or nil
 end
 
-if not RK or not RK.ok or not L or not RIG then
-    log("%s: off (no %s in this build)", VERSION, not RIG and "client/ncart_rig.lua" or "rocket in shared/station.lua")
+if not RK or not RK.ok or not L or not RIG or not SH then
+    log("%s: off (no %s in this build)", VERSION, not RIG and "client/ncart_rig.lua" or not SH and "client/ship.lua" or "rocket in shared/station.lua")
     return
 end
 
@@ -187,13 +195,18 @@ local CUES = {
              { at = RK.OUT.SHADE0, file = "audio/rocket_shades.mp3", len = 3.4, vol = 0.5 },
              { at = 14.0, file = "audio/rocket_thrusters.mp3", len = 3.2, vol = 0.35 },
              { at = RK.OUT.BURN - 0.4, file = "audio/rocket_burn.mp3", len = 15.0, vol = 0.5 },
-             { at = RK.JUMP.down + 0.5, file = "audio/rocket_landing.mp3", len = 35.0, vol = 0.6 } },
+             { at = RK.JUMP.down + 0.5, file = "audio/rocket_landing.mp3", len = 35.0, vol = 0.6, marks = { 11.3, 30.3 } } },
 }
+-- (marks: what a long clip must meet to the moment -- the engines' start, the legs on the mount -- when the ride has waited for the
+-- game to load and makes it up again: there it is taken up once more from the right place, if it is off by more than this)
+local CLIP_OFF = 0.35
 local function cuesStep(r, t)
     r.cue = r.cue or 1
     local list = CUES[r.dir]
     while list[r.cue] and t >= list[r.cue].at do
         local c = list[r.cue]
+        -- what comes after the jump waits with the ride until the game has loaded the place: it would be over before the picture is there
+        if r.jumped and not r.loaded and c.at >= RK.JUMP[r.dir] then break end
         r.cue = r.cue + 1
         if c.ev then
             if c.keep or t - c.at < 1.5 then
@@ -201,8 +214,25 @@ local function cuesStep(r, t)
                 if c.keep and h then r.sounds[#r.sounds + 1] = { ev = h } end
             end
         elseif t - c.at < c.len - 0.5 then
-            local h = clip(c.file, { volume = c.vol, offset = math.max(0.0, t - c.at) })
-            if h then r.sounds[#r.sounds + 1] = { clip = h } end
+            local from = math.max(0.0, t - c.at)
+            local h = clip(c.file, { volume = c.vol, offset = from })
+            if h then r.sounds[#r.sounds + 1] = { clip = h, cue = c, from = from, at = nowMs(), mark = 1 } end
+        end
+    end
+    for _, s in ipairs(r.sounds) do
+        local c = s.cue
+        local m = c and c.marks and c.marks[s.mark]
+        if m and t - c.at >= m then
+            s.mark = s.mark + 1
+            local off = s.from + (nowMs() - s.at) / 1000.0 - (t - c.at)
+            if math.abs(off) > CLIP_OFF then
+                local h = clip(c.file, { volume = c.vol, offset = t - c.at })
+                if h then
+                    clipStop(s.clip)
+                    s.clip, s.from, s.at = h, t - c.at, nowMs()
+                    log("flight #%s: %s was %.1f s %s the picture: taken up again at %.1f s", tostring(r.id), c.file, math.abs(off), off > 0 and "before" or "behind", t - c.at)
+                end
+            end
         end
     end
 end
@@ -214,7 +244,7 @@ local function soundsOff(r)
     r.sounds = {}
 end
 
--- ------------------------------------------------------------------ the props: the cabin, the ship
+-- ------------------------------------------------------------------ the props: the cabin
 local function make(o, what)
     local ok, id, why = pcall(PR.create, o)
     if ok and id then S.stats.props = S.stats.props + 1 return id end
@@ -273,46 +303,15 @@ local function cabinPut(parts, p)
             end
             turns[q.yaw] = w
         end
-        local lights = q.kind == "a light" and p.state == "docked"          -- docked: the docked cabin's own lights are on
+        local lights = q.kind == "a light" and p.lamps == false              -- in the dock: the docked cabin's own lights are on
         if lights then z = z - PARK end
         put(q.id, p.x + rx * x + fx * y + ux * z, p.y + ry * x + fy * y + uy * z, p.z + rz * x + fz * y + uz * z, w[1], w[2], w[3])
     end
 end
 local function cabinGone(parts) for _, q in ipairs(parts or {}) do gone(q.id) end end
 
-local SHIP = { model = "ep1\\vehicles\\special\\orbital_air_rocket_basic_01.ent", appearance = "orbital_air_rocket_default" }
-local FLAME_IN = 34.0                  -- with the engines off the fire is this far up in the ship; it comes out as they start
---- the whole ship and its engines' fire
-local function shipMake(at)
-    local o = {}
-    o.ship = make({ kind = "prop", model = SHIP.model, appearance = SHIP.appearance, position = { x = at.x, y = at.y, z = at.z },
-                    yaw = 0.0, pitch = 0.0, roll = 0.0, collision = false }, "the ship")
-    o.fire = make({ model = L.models.flame, position = { x = at.x, y = at.y, z = at.z }, yaw = 0.0, pitch = 0.0, roll = 0.0, collision = false },
-        "the engines' fire")
-    return o
-end
---- ... at pose p; away: PARK under the cabin. The fire flickers by turning a third of a turn
-local function shipPut(o, p, away)
-    local x, y, z, yaw, pitch, roll = RK.ship(p)
-    if away then
-        local _, _, _, _, _, _, ux, uy, uz = RK.axes(p.yaw, p.pitch, p.roll)
-        x, y, z = x - ux * PARK, y - uy * PARK, z - uz * PARK
-    end
-    if o.ship then put(o.ship, x, y, z, yaw, pitch, roll) end
-    if o.fire then
-        local rx, ry, rz, fx, fy, fz, ux, uy, uz = RK.axes(p.yaw, p.pitch, p.roll)
-        o.turn = ((o.turn or 0) + 1) % 3
-        local a = math.rad(120.0 * o.turn)
-        local c, s = math.cos(a), math.sin(a)
-        -- the ship's own axes: x the cabin's up, y its right, z its nose
-        local f = (p.fire or 0.0)
-        local back = FLAME_IN * (1.0 - f) - 1.2 * (o.turn - 1) * f
-        if f <= 0.02 and not away then x, y, z = x - ux * PARK, y - uy * PARK, z - uz * PARK end      -- the engines off
-        put(o.fire, x + fx * back, y + fy * back, z + fz * back,
-            RK.angles(ux * c + rx * s, uy * c + ry * s, uz * c + rz * s, rx * c - ux * s, ry * c - uy * s, rz * c - uz * s, fx, fy, fz))
-    end
-end
-local function shipGone(o) if o then gone(o.ship) gone(o.fire) end end
+--- the cabin out of sight while the ship is looked at from outside
+local function cabinAway(parts) for _, q in ipairs(parts) do put(q.id, RK.PAD.x, RK.PAD.y, -3000.0, 0.0, 0.0, 0.0) end end
 
 --- has the game drawn these props (Open77.props.list)? true, false, or nil (no way to tell)
 local function drawn(ids)
@@ -325,33 +324,6 @@ local function drawn(ids)
         if type(e) == "table" and want[tostring(e.id)] and (e.rendered or e.failed) then want[tostring(e.id)] = nil n = n - 1 end
     end
     return n == 0
-end
-
--- ------------------------------------------------------------------ smoke and steam (the game's own effects), seen from outside
-local function puff(name, x, y, z, seconds)
-    if type(VFX) ~= "table" or type(VFX.play) ~= "function" then return end
-    local ok, h, why = pcall(VFX.play, name, { position = { x = x, y = y, z = z }, orientation = { x = 0, y = 0, z = 0, w = 1 }, duration = seconds })
-    if ok and h then S.stats.smoke = S.stats.smoke + 1 else S.stats.smokeFails = S.stats.smokeFails + 1 failed("the effect " .. name, ok and why or h) end
-end
---- the smoke of a ship at pose p with its engines on: round the mount while it is near the ground, its trail as it goes
-local function smoke(o, p)
-    if p.place ~= "city" or (p.fire or 0) < 0.15 then return end
-    local now = nowMs()
-    if o.smokeAt and now - o.smokeAt < SMOKE_MS then return end
-    o.smokeAt = now
-    local P = RK.PAD
-    local x, y, z = RK.ship(p)
-    if (p.alt or 0) < 160.0 and now - (o.steamAt or -10000) >= 1500 then
-        o.steamAt = now
-        for k = 0, 2 do
-            local a = math.rad(120.0 * k + (now % 360))
-            puff("steam.column", P.x + 20.0 * math.cos(a), P.y + 20.0 * math.sin(a), P.z - 3.0, 9)
-        end
-        puff("weather.dust", P.x, P.y, P.z, 6)
-    end
-    local _, _, _, fx, fy, fz = RK.axes(p.yaw, p.pitch, p.roll)
-    puff("fire.gas", x - fx * 2.0, y - fy * 2.0, z - fz * 2.0, 0.8)
-    if p.state ~= "pad" then puff("race.flare.smoke", x - fx * 22.0, y - fy * 22.0, z - fz * 22.0, 6) end
 end
 
 -- ------------------------------------------------------------------ the view
@@ -465,7 +437,7 @@ local function measure(r, C, p, t, fms, gap)
         if fms > 100 then m.slow = m.slow + 1 end
         m.paceOff = math.max(m.paceOff, math.abs(gap))
         local q = r.lastP
-        if q and q.place == p.place and p.t - q.t > 0.004 then
+        if q and q.place == p.place and q.berthed == p.berthed and p.t - q.t > 0.004 then
             local dt = p.t - q.t
             m.turnMax = math.max(m.turnMax, (math.abs(RK.wrap180(p.pitch - q.pitch)) + math.abs(RK.wrap180(p.yaw - q.yaw)) * math.cos(math.rad(p.pitch))) / dt)
             m.stepMax = math.max(m.stepMax, math.sqrt((p.x - q.x) ^ 2 + (p.y - q.y) ^ 2 + (p.z - q.z) ^ 2))
@@ -526,7 +498,7 @@ local function veilsStep(r, t)
     while list[r.veilN] and t >= list[r.veilN].at do
         local v = list[r.veilN]
         if v.reveal then
-            local d = drawn({ r.shell, r.out and r.view == 3 and r.out.ship or nil })
+            local d = drawn({ r.view ~= 3 and r.shell or nil, r.view == 3 and SH.bodyId(r.out) or nil })
             if d == false and t < v.at + REVEAL_MAX then
                 if not r.lateNote then r.lateNote = true log("flight #%s: the cabin is not drawn %.1f s after the jump: the picture stays veiled", tostring(r.id), t - RK.JUMP[r.dir]) end
                 return
@@ -539,9 +511,49 @@ local function veilsStep(r, t)
     end
 end
 
-local function frame(r, C, TV)
+--- is the game's own loading screen up? true, false, or nil (this game cannot say)
+local function loading()
+    local SC = type(Open77) == "table" and Open77.screen or nil
+    if type(SC) ~= "table" or type(SC.loadingState) ~= "function" then return nil, "no Open77.screen.loadingState in this game" end
+    local ok, st, why = pcall(SC.loadingState)
+    if not ok then return nil, tostring(st) end
+    if type(st) ~= "table" then return nil, tostring(why) end
+    return st.active == true
+end
+
+--- the flight's clock: the palace's, less what the ride waited behind the clouds for the game to load (made up bit by bit); and
+--- while it waits, the second it must not pass
+local function rideClock(r)
     local Tc = clockT(r)
+    local now = nowMs()
+    local dt = math.min(1.0, (now - (r.lagAt or now)) / 1000.0)
+    r.lagAt = now
+    r.lag = r.lag or 0.0
+    local J = RK.JUMP[r.dir]
+    if r.jumped and not r.loaded then
+        local stand = J + HOLD_TO - 0.15                       -- (still behind the veil, the body standing)
+        local up, why = loading()
+        local since = (now - r.jumpAt) / 1000.0
+        if up == nil or (up == false and since >= LOAD_LOOK) or since >= LOAD_MAX then
+            r.loaded = true
+            if r.lag > 0.05 or up == nil or since >= LOAD_MAX then
+                log("flight #%s: the place in orbit %s: the ride waited %.1f s", tostring(r.id), up == nil and ("loaded or not: " .. tostring(why))
+                    or up and ("still loading after " .. math.floor(since) .. " s, it goes on") or "is loaded", r.lag)
+            end
+        else
+            r.lag = math.max(r.lag, Tc - stand)
+            return Tc - r.lag, stand
+        end
+    elseif r.lag > 0.0 then
+        r.lag = math.max(0.0, r.lag - LAG_BACK * dt)
+    end
+    return Tc - r.lag
+end
+
+local function frame(r, C, TV)
+    local Tc, stand = rideClock(r)
     local t = RIG.pace(r.pace, Tc, nowMs(), PACE)
+    if stand and t > stand then t, r.pace.T = stand, stand end
     local p = RK.at(r.dir, t)
     r.calm = RIG.calm(r.calm, r.pace.dt)                       -- (the shaking: none at a low frame rate, where it is a jitter)
     local fms = nowMs() - (r.frameAt or nowMs())
@@ -565,10 +577,16 @@ local function frame(r, C, TV)
     local J = RK.JUMP[r.dir]
     if not r.jumped and t >= J then
         r.jumped = true
+        r.jumpAt = nowMs()
         r.quiet = 4
         sky(r.dir == "up", r.dir == "up" and "the rocket in orbit" or "the rocket back over the city")
         log("flight #%s: %s (%.1f s): the body %s", tostring(r.id), r.dir == "up" and "out of the clouds into orbit" or "out of orbit into the clouds", t,
             ("put at %.0f %.0f %.0f"):format(p.x, p.y, p.z))
+    end
+    if r.berthed ~= p.berthed then                            -- into the dock behind the shut shades, or out of it
+        r.berthed = p.berthed
+        r.quiet = math.max(r.quiet or 0, 4)
+        log("flight #%s: %s (the shades are shut)", tostring(r.id), p.berthed and "the cabin stands in the dock" or "the cabin leaves the dock")
     end
     measure(r, C, p, t, fms, Tc - t)
     -- this frame shows q, the place reckoned in the frame before: the cabin, the ship and the rider there, the view turned for
@@ -595,10 +613,24 @@ local function frame(r, C, TV)
     end
     camTurn(r, C, turn)
     local props = S.propsLate and p or q                      -- (/cp_rocket_sync 2: a game that draws props a frame late)
-    cabinPut(r.cabin, props)
     local outside = r.view == 3 and r.outOk
-    shipPut(r.out, props, not outside)
-    if outside then smoke(r.out, q) end
+    if outside then
+        if not r.cabinAway then r.cabinAway = true cabinAway(r.cabin) end
+        SH.dress(r.out, props, r.dir, r.dir == "down" and RK.T1.down - props.t or props.t, true)
+        SH.put(r.out, props)
+        SH.smoke(r.out, q, 0.0)
+    else
+        r.cabinAway = nil
+        cabinPut(r.cabin, props)
+        SH.park(r.out)
+    end
+    SH.look(r.out)
+    -- the clouds round the mount, from the window too: as the engines start, and for the last seconds down
+    if not r.clouded and ((r.dir == "up" and t > -3.0 and t < 20.0) or (r.dir == "down" and t > RK.T1.down - 7.0)) then
+        r.clouded = true
+        SH.burst(r.dir == "up" and "the engines start" or "a landing")
+    end
+    SH.cloudsStep()
     -- what was given in this frame, for the next one's look at what was drawn; seatAt: the eye's place in the cabin shown now (q's:
     -- a game that draws props a frame late shows what it was given in the frame before, that is q again)
     local sx, sy, sz = standAt(r, q, qt)
@@ -675,7 +707,7 @@ flightOff = function(r, why)
     r.cam = nil
     soundsOff(r)
     cabinGone(r.cabin)
-    shipGone(r.out)
+    SH.gone(r.out)
     r.cabin, r.out = {}, nil
     if FR and type(FR.clear) == "function" then pcall(FR.clear, RK.frameName(r.key)) end
     holdTurn(r, false)
@@ -702,15 +734,16 @@ local function flightOn(r)
     local at = { x = hx, y = hy, z = hz - BUILD_DOWN }
     local t0 = nowMs()
     r.cabin, r.shell = cabinMake(at)
-    r.out = shipMake({ x = hx, y = hy, z = hz - 260.0 })
+    r.out = SH.new("flight " .. r.key)
+    SH.ready(r.out, r.dir)
     if not r.shell then return false, "the cabin could not be made (is the palace's world package in this game?)" end
     cabinPut(r.cabin, { x = at.x, y = at.y, z = at.z, yaw = 0.0, pitch = 0.0, roll = 0.0, shades = 1.0, hatch = 0.0 })
     local ids = {}
     for _, q in ipairs(r.cabin) do ids[#ids + 1] = q.id end
-    if r.out.ship then ids[#ids + 1] = r.out.ship end
+    for _, id in ipairs(SH.ids(r.out)) do ids[#ids + 1] = id end
     while drawn(ids) == false and nowMs() - t0 < DRAW_WAIT_MS do Wait(50) end
     local d = drawn(ids)
-    log("flight #%s: the cabin made: %d props%s, %s after %d ms", tostring(r.id), #r.cabin, r.out.ship and " and the ship" or " (no ship)",
+    log("flight #%s: the cabin made: %d props%s, %s after %d ms", tostring(r.id), #r.cabin, SH.bodyId(r.out) and " and the ship" or " (no ship)",
         d == nil and "this game cannot say whether they are drawn" or d and "all drawn" or "NOT all drawn", nowMs() - t0)
     if S.ride ~= r then return false, "ended before it began" end
     r.byClock = CLK ~= nil and type(CLK.synced) == "function" and CLK.synced() == true
@@ -720,7 +753,6 @@ local function flightOn(r)
     local p = RK.at(r.dir, t)
     r.outOk = not RK.nearDock(p)
     cabinPut(r.cabin, p)
-    shipPut(r.out, p, true)
     r.lastP, r.t = p, t
     if r.dir == "down" then sky(true, "the flight begins at the palace") end
     local x, y, z, q = standAt(r, p, t)
@@ -860,82 +892,13 @@ end
 local keyE = map("cp_rocket", "Orbital Air: stand up after a flight (twice in the flight: skip it)", "E", onE)
 local keyV = map("cp_rocket_view", "Orbital Air: the view in a flight", "V", onV)
 
--- ------------------------------------------------------------------ launches and landings seen from the ground
--- the server says which flights there are; near the pad this game shows their ship over the city (never its own rider's)
-RegisterNetEvent("crystal_palace:rocket:flights", function(msg)
-    local list = {}
-    for _, f in ipairs(type(msg) == "table" and type(msg.list) == "table" and msg.list or {}) do
-        if type(f) == "table" and tonumber(f.T0) and (f.dir == "up" or f.dir == "down") then
-            list[#list + 1] = { key = tostring(f.key), dir = f.dir, T0 = tonumber(f.T0) }
-        end
-    end
-    S.flights = list
-    S.flightsBase = (tonumber(type(msg) == "table" and msg.now or nil) or 0.0) - nowMs() / 1000.0
-end)
---- a flight's time in this game, and is its ship over the city now (from the boarding to the clouds; from the clouds down
---- to a while on the mount)
-local function seenAt(f)
-    local t = ((CLK and type(CLK.synced) == "function" and CLK.synced()) and CLK.nowOrLocal() or (nowMs() / 1000.0 + (S.flightsBase or 0.0))) - f.T0
-    if f.dir == "up" then return t, t > -40.0 and t < RK.JUMP.up end
-    return t, t >= RK.JUMP.down and t < RK.T1.down + 25.0
-end
-local function seenGone(key, why)
-    local o = S.seen[key]
-    if not o then return end
-    shipGone(o)
-    clipStop(o.clip)
-    S.seen[key] = nil
-    log("the ship of flight %s goes out of sight (%s)", tostring(key), why)
-end
-CreateThread(function()
-    if not propsOk then return end
-    local asked = false
-    while true do
-        local busy = false
-        if not asked then asked = true TriggerServerEvent("crystal_palace:rocket:flights?", {}) end
-        local own = S.ride and S.ride.key or nil
-        local have = {}
-        if #S.flights > 0 then
-            local x, y = here()
-            local P = RK.PAD
-            local near = x and (x - P.x) ^ 2 + (y - P.y) ^ 2 < SEE_R * SEE_R
-            for _, f in ipairs(S.flights) do
-                local t, there = seenAt(f)
-                if near and there and f.key ~= own and not S.ride then
-                    have[f.key], busy = true, true
-                    local p = RK.at(f.dir, t)
-                    local o = S.seen[f.key]
-                    if not o then
-                        o = shipMake({ x = p.x, y = p.y, z = p.z })
-                        S.seen[f.key] = o
-                        S.stats.seen = S.stats.seen + 1
-                        log("the ship of flight %s (%s) is in sight: %s", f.key, f.dir, f.dir == "up" and ("lift-off in %.0f s"):format(-t) or "coming down")
-                    end
-                    shipPut(o, p, false)
-                    smoke(o, p)
-                    local from, file, len = -3.4, "audio/rocket_launch.mp3", 38.0
-                    if f.dir == "down" then from, file, len = RK.JUMP.down + 0.5, "audio/rocket_landing.mp3", 35.0 end
-                    if not o.heard and t >= from then
-                        o.heard = true
-                        if t < from + len - 2.0 then
-                            o.clip = clip(file, { volume = 0.9, minDistance = 150.0, maxDistance = 2200.0, offset = math.max(0.0, t - from) }, { x = P.x, y = P.y, z = P.z })
-                        end
-                    end
-                end
-            end
-        end
-        for key in pairs(S.seen) do if not have[key] then seenGone(key, S.ride and "this player flies" or "over, or far away") end end
-        Wait(busy and (CrystalPalace.frameMs or 0) or 500)
-    end
-end)
-
 if type(RegisterCommand) == "function" then
     RegisterCommand("cp_rocket_client", function()
         local r = S.ride
-        log("%s: %s; %d flight(s) flown here, %d ship(s) seen from the ground (%d now); props %d made, %d refused; smoke %d (%d refused); sounds %d (%d "
-            .. "refused); screen %s; keys E %s, V %s", VERSION, r and ("flight #%s %s, %.1f s, view %s, %s"):format(tostring(r.id), r.dir, r.t or 0.0, VIEWS[r.view],
-            r.arrived and "arrived" or (r.cam and "flying" or "boarding")) or "no flight", S.stats.rides, S.stats.seen, (function() local n = 0 for _ in pairs(S.seen) do n = n + 1 end return n end)(),
-            S.stats.props, S.stats.propFails, S.stats.smoke, S.stats.smokeFails, S.stats.sounds, S.stats.soundFails, ui and "made" or tostring(uiWhy or "not needed yet"), keyE, keyV)
+        log("%s: %s; %d flight(s) flown here; props %d made, %d refused; sounds %d (%d refused); screen %s; keys E %s, V %s (the ship: /cp_ship; the mount: "
+            .. "/cp_launchpad)", VERSION, r and ("flight #%s %s, %.1f s, view %s, %s"):format(tostring(r.id), r.dir, r.t or 0.0, VIEWS[r.view],
+            r.arrived and "arrived" or (r.cam and "flying" or "boarding")) or "no flight", S.stats.rides,
+            S.stats.props, S.stats.propFails, S.stats.sounds, S.stats.soundFails, ui and "made" or tostring(uiWhy or "not needed yet"), keyE, keyV)
     end, false)
     -- /cp_rocket_sync 1 | 2: the cabin's props taken for drawn in the frame they are put (1), or a frame later (2, as r42 did)
     RegisterCommand("cp_rocket_sync", function(_, args)
@@ -948,7 +911,6 @@ end
 AddEventHandler("onClientResourceStop", function(name)
     if name ~= GetCurrentResourceName() then return end
     if S.ride then flightOff(S.ride, "the resource stops") end
-    for key in pairs(S.seen) do seenGone(key, "the resource stops") end
 end)
 
 log("%s: the ship's way %s: %.0f s up, %.0f s down; %s; keys E %s, V %s", VERSION, RK.VERSION, RK.T1.up, RK.T1.down,
